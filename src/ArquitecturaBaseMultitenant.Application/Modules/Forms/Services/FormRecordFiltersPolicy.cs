@@ -96,7 +96,7 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
         if (name is null || !name.StartsWith(FormRecordFacetKeys.FieldPrefix, StringComparison.OrdinalIgnoreCase)
             || !FormConditionOperators.TryParseId(name[FormRecordFacetKeys.FieldPrefix.Length..], out var fieldId)
             || !schema.QuestionsById.TryGetValue(fieldId, out var question)
-            || question.Type is FormQuestionType.Photo or FormQuestionType.Document)
+            || question.Type is FormQuestionType.Photo or FormQuestionType.Document or FormQuestionType.Rows)
         {
             return null;
         }
@@ -108,10 +108,17 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
     /// La búsqueda mira solo los textos largos: las preguntas «Texto largo» de cualquier versión fija, también las que después se
     /// quitaron (E15, B12).
     /// </summary>
-    private static FormRecordSearch? DecideSearch(FormRecordSchema schema, string? search) => string.IsNullOrWhiteSpace(search)
-        ? null
-        : new FormRecordSearch(search.Trim(), schema.Versions.SelectMany(version => version.Questions)
-            .Where(question => question.Type == FormQuestionType.LongText).Select(question => question.FieldId).ToHashSet());
+    private static FormRecordSearch? DecideSearch(FormRecordSchema schema, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search)) return null;
+
+        var fields = new HashSet<Guid>();
+        var itemFields = new HashSet<Guid>();
+        foreach (var question in schema.Questions.Where(question => question.Type == FormQuestionType.LongText))
+            (question.RowsOf is null ? fields : itemFields).Add(question.FieldId);
+
+        return new FormRecordSearch(search.Trim(), fields) { ItemFieldIds = itemFields };
+    }
 
     /// <summary>Las versiones elegidas en «Versión», entre las fijas del pedido; un número que no existe no trae respuestas.</summary>
     private static HashSet<Guid>? DecideVersions(FormRecordSchema schema, IReadOnlyList<int>? versions)
@@ -133,9 +140,11 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
             fieldId => schema.QuestionsById.TryGetValue(fieldId, out var question) ? question.Type : null);
         if (created.IsFailure) return created.Error;
 
-        return created.Value
-            .Select(condition => new FormRecordConditionFilter(condition, schema.QuestionsById[condition.FieldId].AskedInVersionIds))
-            .ToArray();
+        return created.Value.Select(condition =>
+        {
+            var question = schema.QuestionsById[condition.FieldId];
+            return new FormRecordConditionFilter(condition, question.AskedInVersionIds) { RowsOf = question.RowsOf };
+        }).ToArray();
     }
 
     private static Result<(HashSet<Guid> Ids, bool WithoutCompany)> DecideCompanies(IReadOnlyList<string>? companies)
@@ -242,7 +251,7 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
 
         var valueType = question.Type switch
         {
-            FormQuestionType.Number => FormRecordSortValueType.Number,
+            FormQuestionType.Number or FormQuestionType.Calculation => FormRecordSortValueType.Number,
             FormQuestionType.Date => FormRecordSortValueType.Date,
             FormQuestionType.YesNo => FormRecordSortValueType.Bool,
             _ => FormRecordSortValueType.Text,

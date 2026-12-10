@@ -20,7 +20,7 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
     // La única proyección de una respuesta a su fila de la planilla: la usan la página (en SQL) y el detalle (en memoria).
     private static readonly Expression<Func<FormRecord, FormRecordPageRow>> PageRow = record => new FormRecordPageRow(record.Id,
         record.VersionId, record.Number, record.SubmittedAtUtc, record.Channel, record.RespondentKind, record.RespondentUserId,
-        record.RespondentContactId, record.RespondentCompanyIds);
+        record.RespondentContactId, record.RespondentCompanyIds) { HiddenFieldIds = record.HiddenFieldIds };
 
     // Compilada una vez y en este archivo, después de PageRow: entre archivos parciales, el orden de los campos estáticos no está fijo.
     private static readonly Func<FormRecord, FormRecordPageRow> ToPageRow = PageRow.Compile();
@@ -85,8 +85,18 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
             .OrderBy(answer => answer.RecordId).ThenBy(answer => answer.FieldId).ThenBy(answer => answer.Position)
             .Select(answer => new FormRecordValueRow(answer.RecordId, answer.FieldId, answer.Position, answer.Type, answer.TextValue,
                 answer.NumberValue, answer.DateValue, answer.BoolValue, answer.ChoiceId, answer.ChoiceLabel, answer.CatalogId,
-                answer.ChoiceCode, answer.ChoiceDetail, answer.ChoiceValue, answer.ChoiceFields))
+                answer.ChoiceCode, answer.ChoiceDetail, answer.ChoiceValue, answer.ChoiceFields, answer.Currency))
             .ToListAsync(ct);
+
+    // Los ids vienen de una sola respuesta o de un lote acotado de Excel. No se consulta una vez por ítem ni por respuesta.
+    private async Task<IReadOnlyList<FormRecordRowValueRow>> ListRowValuesByRecordIdsAsync(Guid tenantId, Guid[] recordIds,
+        CancellationToken ct) => await FormRecordQueryFilters.ItemValues(context, tenantId)
+        .Where(value => recordIds.Contains(value.RecordId))
+        .Select(value => new FormRecordRowValueRow(value.BlockFieldId, value.RowPosition,
+            new FormRecordValueRow(value.RecordId, value.FieldId, 0, value.Type, value.TextValue, value.NumberValue,
+                value.DateValue, value.BoolValue, value.ChoiceId, value.ChoiceLabel, value.CatalogId, value.ChoiceCode,
+                value.ChoiceDetail, value.ChoiceValue, value.ChoiceFields, value.Currency)))
+        .ToListAsync(ct);
 
     // Los catálogos que usan las preguntas de las versiones publicadas, con sus campos (los activos y los quitados). Las claves salen
     // del jsonb en la base: el JSON de cada versión lo lee una sola vez el armado de columnas (precisión 1).

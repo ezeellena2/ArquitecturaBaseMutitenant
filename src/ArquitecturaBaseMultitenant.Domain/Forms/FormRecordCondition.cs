@@ -31,6 +31,7 @@ public static class FormConditionOperators
     public const string Answered = "answered";
     public const string Unanswered = "unanswered";
     public const string NotAsked = "notAsked";
+    public const string NotShown = "notShown";
     public const string HasAny = "hasAny";
     public const string HasNone = "hasNone";
     public const string Is = "is";
@@ -95,6 +96,7 @@ public sealed class FormRecordCondition
         FormConditionOperators.Answered,
         FormConditionOperators.Unanswered,
         FormConditionOperators.NotAsked,
+        FormConditionOperators.NotShown,
     ];
 
     private static readonly IReadOnlyList<string> RangeOperators =
@@ -105,6 +107,7 @@ public sealed class FormRecordCondition
         FormConditionOperators.Answered,
         FormConditionOperators.Unanswered,
         FormConditionOperators.NotAsked,
+        FormConditionOperators.NotShown,
     ];
 
     private static readonly IReadOnlyList<string> InOperators =
@@ -113,6 +116,7 @@ public sealed class FormRecordCondition
         FormConditionOperators.Answered,
         FormConditionOperators.Unanswered,
         FormConditionOperators.NotAsked,
+        FormConditionOperators.NotShown,
     ];
 
     private static readonly IReadOnlyList<string> AnyOfOperators =
@@ -121,6 +125,7 @@ public sealed class FormRecordCondition
         FormConditionOperators.Answered,
         FormConditionOperators.Unanswered,
         FormConditionOperators.NotAsked,
+        FormConditionOperators.NotShown,
     ];
 
     private static readonly IReadOnlyList<string> PresenceOperators =
@@ -128,6 +133,7 @@ public sealed class FormRecordCondition
         FormConditionOperators.Answered,
         FormConditionOperators.Unanswered,
         FormConditionOperators.NotAsked,
+        FormConditionOperators.NotShown,
     ];
 
     private FormRecordCondition() { }
@@ -145,7 +151,7 @@ public sealed class FormRecordCondition
     public static IReadOnlyList<string> OperatorsOf(FormQuestionType questionType) => questionType switch
     {
         FormQuestionType.ShortText or FormQuestionType.LongText => TextOperators,
-        FormQuestionType.Number or FormQuestionType.Date => RangeOperators,
+        FormQuestionType.Number or FormQuestionType.Calculation or FormQuestionType.Date => RangeOperators,
         FormQuestionType.YesNo or FormQuestionType.Choice => InOperators,
         FormQuestionType.MultiChoice => AnyOfOperators,
         FormQuestionType.Photo or FormQuestionType.Document => PresenceOperators,
@@ -188,7 +194,7 @@ public sealed class FormRecordCondition
         return questionType switch
         {
             FormQuestionType.ShortText or FormQuestionType.LongText => CreateText(index, fieldId, questionType, parsedOperator, @operator, rawValues),
-            FormQuestionType.Number => CreateNumber(index, fieldId, parsedOperator, @operator, rawValues),
+            FormQuestionType.Number or FormQuestionType.Calculation => CreateNumber(index, fieldId, questionType, parsedOperator, @operator, rawValues),
             FormQuestionType.Date => CreateDate(index, fieldId, parsedOperator, @operator, rawValues),
             FormQuestionType.YesNo => CreateYesNo(index, fieldId, parsedOperator, @operator, rawValues),
             FormQuestionType.Choice or FormQuestionType.MultiChoice => CreateChoices(index, fieldId, questionType, parsedOperator, @operator, rawValues),
@@ -258,19 +264,19 @@ public sealed class FormRecordCondition
         {
             FormQuestionType.ShortText or FormQuestionType.LongText => row.TextValue is not null
                 && IdentifierNormalizer.FoldDiacritics(row.TextValue) == IdentifierNormalizer.FoldDiacritics(TextValue),
-            FormQuestionType.Number => row.NumberValue == NumberValue,
+            FormQuestionType.Number or FormQuestionType.Calculation => row.NumberValue == NumberValue,
             FormQuestionType.Date => row.DateValue == DateValue,
             _ => false,
         },
         FormRecordConditionOperator.GreaterOrEqual => QuestionType switch
         {
-            FormQuestionType.Number => row.NumberValue >= NumberValue,
+            FormQuestionType.Number or FormQuestionType.Calculation => row.NumberValue >= NumberValue,
             FormQuestionType.Date => row.DateValue >= DateValue,
             _ => false,
         },
         FormRecordConditionOperator.LessOrEqual => QuestionType switch
         {
-            FormQuestionType.Number => row.NumberValue <= NumberValue,
+            FormQuestionType.Number or FormQuestionType.Calculation => row.NumberValue <= NumberValue,
             FormQuestionType.Date => row.DateValue <= DateValue,
             _ => false,
         },
@@ -316,6 +322,7 @@ public sealed class FormRecordCondition
     private static Result<FormRecordCondition> CreateNumber(
         int index,
         Guid fieldId,
+        FormQuestionType questionType,
         FormRecordConditionOperator parsedOperator,
         string operatorText,
         IReadOnlyList<string> values)
@@ -329,7 +336,7 @@ public sealed class FormRecordCondition
         return new FormRecordCondition
         {
             FieldId = fieldId,
-            QuestionType = FormQuestionType.Number,
+            QuestionType = questionType,
             Operator = parsedOperator,
             OperatorText = operatorText,
             NumberValue = number,
@@ -438,7 +445,7 @@ public sealed class FormRecordCondition
         Dictionary<Guid, (decimal? Lower, decimal? Upper)> numberBounds,
         Dictionary<Guid, (DateOnly? Lower, DateOnly? Upper)> dateBounds)
     {
-        if (condition.QuestionType == FormQuestionType.Number
+        if (condition.QuestionType is FormQuestionType.Number or FormQuestionType.Calculation
             && condition.Operator is FormRecordConditionOperator.GreaterOrEqual or FormRecordConditionOperator.LessOrEqual)
         {
             numberBounds.TryGetValue(condition.FieldId, out var current);
@@ -471,7 +478,8 @@ public sealed class FormRecordCondition
     private static bool IsPresenceOperator(FormRecordConditionOperator @operator) =>
         @operator is FormRecordConditionOperator.Answered
             or FormRecordConditionOperator.Unanswered
-            or FormRecordConditionOperator.NotAsked;
+            or FormRecordConditionOperator.NotAsked
+            or FormRecordConditionOperator.NotShown;
 
     private static bool TryParseOperator(string value, out FormRecordConditionOperator parsed)
     {
@@ -503,6 +511,9 @@ public sealed class FormRecordCondition
                 return true;
             case FormConditionOperators.NotAsked:
                 parsed = FormRecordConditionOperator.NotAsked;
+                return true;
+            case FormConditionOperators.NotShown:
+                parsed = FormRecordConditionOperator.NotShown;
                 return true;
             default:
                 parsed = default;

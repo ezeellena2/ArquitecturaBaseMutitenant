@@ -101,6 +101,8 @@ public sealed record FormRecordSort(
 /// <summary>Una condición validada con las versiones fijas del pedido en que existía su pregunta, para <c>notAsked</c> (E15, B4).</summary>
 public sealed record FormRecordConditionFilter(FormRecordCondition Condition, IReadOnlySet<Guid> AskedInVersionIds)
 {
+    public Guid? RowsOf { get; init; }
+
     public override string ToString() => nameof(FormRecordConditionFilter);
 }
 
@@ -110,6 +112,8 @@ public sealed record FormRecordConditionFilter(FormRecordCondition Condition, IR
 /// </summary>
 public sealed record FormRecordSearch(string Text, IReadOnlySet<Guid> FieldIds)
 {
+    public IReadOnlySet<Guid> ItemFieldIds { get; init; } = new HashSet<Guid>();
+
     public override string ToString() => nameof(FormRecordSearch);
 }
 
@@ -151,6 +155,8 @@ public sealed record FormRecordPageRow(
     Guid? RespondentContactId,
     IReadOnlyList<Guid> CompanyIds)
 {
+    public Guid[] HiddenFieldIds { get; init; } = [];
+
     /// <summary>La cuenta del empleado o el contacto del cliente, según <see cref="RespondentKind"/> (precisión 6).</summary>
     public Guid? RespondentId => RespondentKind == FormRespondentKind.Member ? RespondentUserId : RespondentContactId;
 
@@ -192,9 +198,16 @@ public sealed record FormRecordValueRow(
     string? ChoiceCode,
     string? ChoiceDetail,
     string? ChoiceValue,
-    string? ChoiceFields)
+    string? ChoiceFields,
+    string? Currency = null)
 {
     public override string ToString() => nameof(FormRecordValueRow);
+}
+
+/// <summary>El valor sellado de una pregunta dentro del ítem de una respuesta.</summary>
+public sealed record FormRecordRowValueRow(Guid BlockFieldId, short RowPosition, FormRecordValueRow Value)
+{
+    public override string ToString() => nameof(FormRecordRowValueRow);
 }
 
 /// <summary>Los metadatos de un archivo vinculado a una pregunta de una respuesta (E18, B8).</summary>
@@ -232,6 +245,7 @@ public sealed record FormRecordDetailRow(
     IReadOnlyList<FormRecordValueRow> Values)
 {
     public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
+    public IReadOnlyList<FormRecordRowValueRow> ItemValues { get; init; } = [];
 
     public override string ToString() => nameof(FormRecordDetailRow);
 }

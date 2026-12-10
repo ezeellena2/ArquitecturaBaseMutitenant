@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// los conteos, la navegación, el Excel y el tablero. <see cref="Filter"/> parte de las respuestas del formulario en las versiones
 /// fijas del pedido y suma cada filtro de <see cref="FormRecordQuery"/> en SQL; <see cref="Order"/> pone el orden con la regla común
 /// (<c>ApplySort</c>): lo vacío al final en los dos sentidos y, con el mismo valor, <c>-submittedAtUtc</c> y después <c>Id</c>.
-/// <c>answered</c>, <c>unanswered</c> y <c>notAsked</c> dicen lo mismo que <see cref="FormRecordCondition.Matches"/> en memoria:
+/// Los operadores de presencia dicen lo mismo que <see cref="FormRecordCondition.Matches"/> en memoria:
 /// las versiones que tienen cada pregunta llegan decididas en la condición, y cero o <c>false</c> son una respuesta (tienen fila).
 /// Nada trae las respuestas a memoria ni arma un <c>CASE</c> por versión.
 /// </summary>
@@ -83,21 +83,20 @@ internal static class FormRecordQueryFilters
             if (query.ToUtc is { } toUtc) records = records.Where(record => record.SubmittedAtUtc < toUtc);
         }
 
-        if (query.Search is { } search)
-        {
-            // La búsqueda mira solo los textos largos del formulario, con la expresión del índice parcial
-            // IX_FormRecordValues_Search_TextValue: entra por (TenantId, FieldId) y nunca recorre las respuestas de toda la organización.
-            Guid[] fieldIds = [.. search.FieldIds];
-            var found = Values(context, tenantId)
-                .Where(value => fieldIds.Contains(value.FieldId) && value.Type == FormQuestionType.LongText)
-                .ApplySearch(search.Text, value => value.TextValue)
-                .Select(value => value.RecordId);
-            records = records.Where(record => found.Contains(record.Id));
-        }
+        if (query.Search is { } search) records = BySearch(records, context, tenantId, search);
 
-        foreach (var condition in query.Conditions.Where(condition => condition.Condition.FieldId != except?.FieldId))
+        var conditions = query.Conditions.Where(condition => condition.Condition.FieldId != except?.FieldId).ToArray();
+        foreach (var condition in conditions.Where(condition => !MatchesAnItem(condition)))
         {
             records = records.Where(Matches(context, tenantId, condition));
+        }
+
+        foreach (var group in conditions.Where(MatchesAnItem).GroupBy(condition => condition.RowsOf!.Value))
+        {
+            var blockValues = ValuesOfBlock(context, tenantId, group.Key);
+            var seed = MatchingItemField(blockValues, group.First());
+            var items = KeepMatchingItems(seed, blockValues, group.Skip(1));
+            records = records.Where(record => items.Any(value => value.RecordId == record.Id));
         }
 
         return records;
@@ -144,8 +143,32 @@ internal static class FormRecordQueryFilters
     internal static IQueryable<FormRecordValue> Values(ApplicationDbContext context, Guid tenantId) =>
         context.Set<FormRecordValue>().AsNoTracking().Where(value => value.TenantId == tenantId);
 
+    internal static IQueryable<FormRecordRowValue> ItemValues(ApplicationDbContext context, Guid tenantId) =>
+        context.Set<FormRecordRowValue>().AsNoTracking().Where(value => value.TenantId == tenantId);
+
     internal static IQueryable<FormRecordFile> Files(ApplicationDbContext context, Guid tenantId) =>
         context.Set<FormRecordFile>().AsNoTracking().Where(file => file.TenantId == tenantId);
+
+    // Solo las preguntas «Texto largo», por los índices trigram parciales de cada tabla. La búsqueda cuenta respuestas, no ítems.
+    private static IQueryable<FormRecord> BySearch(IQueryable<FormRecord> records, ApplicationDbContext context, Guid tenantId,
+        FormRecordSearch search)
+    {
+        Guid[] fields = [.. search.FieldIds];
+        var found = Values(context, tenantId)
+            .Where(value => fields.Contains(value.FieldId) && value.Type == FormQuestionType.LongText)
+            .ApplySearch(search.Text, value => value.TextValue)
+            .Select(value => value.RecordId);
+        if (search.ItemFieldIds.Count == 0) return records.Where(record => found.Contains(record.Id));
+
+        Guid[] itemFields = [.. search.ItemFieldIds];
+        var foundInItems = ItemValues(context, tenantId)
+            .Where(value => itemFields.Contains(value.FieldId) && value.Type == FormQuestionType.LongText)
+            .ApplySearch(search.Text, value => value.TextValue)
+            .Select(value => value.RecordId);
+        return fields.Length == 0
+            ? records.Where(record => foundInItems.Contains(record.Id))
+            : records.Where(record => found.Contains(record.Id) || foundInItems.Contains(record.Id));
+    }
 
     // Una empresa elegida o «Sin empresa» (sin ninguna): el solapamiento de arreglos usa el GIN de RespondentCompanyIds.
     private static IQueryable<FormRecord> ByCompanies(IQueryable<FormRecord> records, FormRecordQuery query)
@@ -173,32 +196,70 @@ internal static class FormRecordQueryFilters
         var fieldId = condition.FieldId;
         Guid[] askedIn = [.. filter.AskedInVersionIds];
 
-        // Una pregunta que la versión no tenía nunca se respondió.
-        if (condition.Operator == FormRecordConditionOperator.NotAsked)
-        {
-            return record => !askedIn.Contains(record.VersionId);
-        }
+        if (condition.Operator == FormRecordConditionOperator.NotAsked) return record => !askedIn.Contains(record.VersionId);
+        if (condition.Operator == FormRecordConditionOperator.NotShown)
+            return record => askedIn.Contains(record.VersionId) && record.HiddenFieldIds.Contains(fieldId);
 
-        IQueryable<Guid> matching;
-        if (condition.QuestionType is FormQuestionType.Photo or FormQuestionType.Document)
-        {
-            matching = Files(context, tenantId).Where(file => file.FieldId == fieldId).Select(file => file.RecordId);
-        }
-        else
-        {
-            var answers = Values(context, tenantId).Where(value => value.FieldId == fieldId);
-            if (condition.Operator is not (FormRecordConditionOperator.Answered or FormRecordConditionOperator.Unanswered))
-                answers = Matching(answers, condition);
-            matching = answers.Select(value => value.RecordId);
-        }
-
+        var matching = MatchingRecords(context, tenantId, filter);
         return condition.Operator == FormRecordConditionOperator.Unanswered
-            ? record => !askedIn.Contains(record.VersionId) || !matching.Any(id => id == record.Id)
-            : record => askedIn.Contains(record.VersionId) && matching.Any(id => id == record.Id);
+            ? record => !askedIn.Contains(record.VersionId) || record.HiddenFieldIds.Contains(fieldId) || !matching.Any(id => id == record.Id)
+            : record => askedIn.Contains(record.VersionId) && !record.HiddenFieldIds.Contains(fieldId) && matching.Any(id => id == record.Id);
+    }
+
+    private static IQueryable<Guid> MatchingRecords(ApplicationDbContext context, Guid tenantId, FormRecordConditionFilter filter)
+    {
+        var condition = filter.Condition;
+        var fieldId = condition.FieldId;
+        if (filter.RowsOf is { } blockId)
+            return ValuesOfBlock(context, tenantId, blockId).Where(value => value.FieldId == fieldId).Select(value => value.RecordId);
+        if (condition.QuestionType is FormQuestionType.Photo or FormQuestionType.Document)
+            return Files(context, tenantId).Where(file => file.FieldId == fieldId).Select(file => file.RecordId);
+
+        var answers = Values(context, tenantId).Where(value => value.FieldId == fieldId);
+        return (IsPresence(condition.Operator) ? answers : Matching(answers, condition)).Select(value => value.RecordId);
+    }
+
+    private static bool IsPresence(FormRecordConditionOperator op) => op is FormRecordConditionOperator.Answered
+        or FormRecordConditionOperator.Unanswered or FormRecordConditionOperator.NotAsked or FormRecordConditionOperator.NotShown;
+
+    private static bool MatchesAnItem(FormRecordConditionFilter condition) =>
+        condition.RowsOf.HasValue && !IsPresence(condition.Condition.Operator);
+
+    private static IQueryable<FormRecordRowValue> ValuesOfBlock(ApplicationDbContext context, Guid tenantId, Guid blockId) =>
+        ItemValues(context, tenantId).Where(value => value.BlockFieldId == blockId);
+
+    /// <summary>Los valores de una pregunta que están en el mismo ítem que los demás filtros del bloque, para contar sus opciones.</summary>
+    internal static IQueryable<FormRecordRowValue> ItemFacetValues(ApplicationDbContext context, Guid tenantId, Guid blockId,
+        Guid fieldId, FormRecordQuery? query)
+    {
+        var blockValues = ValuesOfBlock(context, tenantId, blockId);
+        var values = blockValues.Where(value => value.FieldId == fieldId);
+        return query is null ? values : KeepMatchingItems(values, blockValues,
+            query.Conditions.Where(condition => condition.RowsOf == blockId && condition.Condition.FieldId != fieldId
+                && MatchesAnItem(condition)));
+    }
+
+    private static IQueryable<FormRecordRowValue> KeepMatchingItems(IQueryable<FormRecordRowValue> items,
+        IQueryable<FormRecordRowValue> blockValues, IEnumerable<FormRecordConditionFilter> conditions)
+    {
+        foreach (var condition in conditions)
+        {
+            var matching = MatchingItemField(blockValues, condition);
+            items = items.Where(value => matching.Any(other => other.RecordId == value.RecordId && other.RowPosition == value.RowPosition));
+        }
+
+        return items;
+    }
+
+    private static IQueryable<FormRecordRowValue> MatchingItemField(IQueryable<FormRecordRowValue> blockValues,
+        FormRecordConditionFilter filter)
+    {
+        var fieldId = filter.Condition.FieldId;
+        return Matching(blockValues.Where(value => value.FieldId == fieldId), filter.Condition);
     }
 
     // Las filas de la pregunta que cumplen el operador; en «elegir varias», alcanza con una de las opciones elegidas.
-    private static IQueryable<FormRecordValue> Matching(IQueryable<FormRecordValue> answers, FormRecordCondition condition)
+    private static IQueryable<T> Matching<T>(IQueryable<T> answers, FormRecordCondition condition) where T : FormRecordStoredValue
     {
         var number = condition.NumberValue;
         var date = condition.DateValue;
@@ -207,11 +268,14 @@ internal static class FormRecordQueryFilters
             (FormRecordConditionOperator.Contains, _) => answers.ApplySearch(condition.TextValue, value => value.TextValue),
             (FormRecordConditionOperator.EqualTo, FormQuestionType.ShortText or FormQuestionType.LongText) =>
                 EqualText(answers, condition.TextValue!),
-            (FormRecordConditionOperator.EqualTo, FormQuestionType.Number) => answers.Where(value => value.NumberValue == number),
+            (FormRecordConditionOperator.EqualTo, FormQuestionType.Number or FormQuestionType.Calculation) =>
+                answers.Where(value => value.NumberValue == number),
             (FormRecordConditionOperator.EqualTo, FormQuestionType.Date) => answers.Where(value => value.DateValue == date),
-            (FormRecordConditionOperator.GreaterOrEqual, FormQuestionType.Number) => answers.Where(value => value.NumberValue >= number),
+            (FormRecordConditionOperator.GreaterOrEqual, FormQuestionType.Number or FormQuestionType.Calculation) =>
+                answers.Where(value => value.NumberValue >= number),
             (FormRecordConditionOperator.GreaterOrEqual, FormQuestionType.Date) => answers.Where(value => value.DateValue >= date),
-            (FormRecordConditionOperator.LessOrEqual, FormQuestionType.Number) => answers.Where(value => value.NumberValue <= number),
+            (FormRecordConditionOperator.LessOrEqual, FormQuestionType.Number or FormQuestionType.Calculation) =>
+                answers.Where(value => value.NumberValue <= number),
             (FormRecordConditionOperator.LessOrEqual, FormQuestionType.Date) => answers.Where(value => value.DateValue <= date),
             (FormRecordConditionOperator.In, FormQuestionType.YesNo) => AnyBool(answers, condition.BoolValues),
             (FormRecordConditionOperator.In, FormQuestionType.Choice) or (FormRecordConditionOperator.AnyOf, _) =>
@@ -221,7 +285,7 @@ internal static class FormRecordQueryFilters
     }
 
     // Igual sin acentos, mayúsculas ni espacios a los lados, como IdentifierNormalizer.FoldDiacritics en memoria.
-    private static IQueryable<FormRecordValue> EqualText(IQueryable<FormRecordValue> answers, string text)
+    private static IQueryable<T> EqualText<T>(IQueryable<T> answers, string text) where T : FormRecordStoredValue
     {
         var wanted = text.Trim().ToLowerInvariant();
         // ToLower() se traduce a lower() de PostgreSQL, como ApplySearch: la cultura del proceso no interviene.
@@ -231,13 +295,13 @@ internal static class FormRecordQueryFilters
 #pragma warning restore CA1304, CA1311, CA1862
     }
 
-    private static IQueryable<FormRecordValue> AnyBool(IQueryable<FormRecordValue> answers, IReadOnlyList<bool> values)
+    private static IQueryable<T> AnyBool<T>(IQueryable<T> answers, IReadOnlyList<bool> values) where T : FormRecordStoredValue
     {
         bool?[] wanted = [.. values.Select(value => (bool?)value)];
         return answers.Where(value => wanted.Contains(value.BoolValue));
     }
 
-    private static IQueryable<FormRecordValue> AnyChoice(IQueryable<FormRecordValue> answers, IReadOnlyList<Guid> choiceIds)
+    private static IQueryable<T> AnyChoice<T>(IQueryable<T> answers, IReadOnlyList<Guid> choiceIds) where T : FormRecordStoredValue
     {
         Guid?[] wanted = [.. choiceIds.Select(id => (Guid?)id)];
         return answers.Where(value => wanted.Contains(value.ChoiceId));

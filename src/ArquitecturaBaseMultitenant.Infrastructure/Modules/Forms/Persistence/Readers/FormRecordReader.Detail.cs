@@ -22,10 +22,13 @@ internal sealed partial class FormRecordReader
             .SingleOrDefaultAsync(ct);
         if (found is null) return null;
 
-        return new FormRecordDetailRow(ToPageRow(found.Record), found.Record.SourceKey, found.TitlesJson,
-            await ValuesAsync(tenantId, [recordId], ct))
+        var values = await ValuesAsync(tenantId, [recordId], ct);
+        return new FormRecordDetailRow(ToPageRow(found.Record), found.Record.SourceKey, found.TitlesJson, values)
         {
             Files = await FilesAsync(tenantId, [recordId], ct),
+            ItemValues = values.Any(value => value.Type == FormQuestionType.Rows)
+                ? await ListRowValuesByRecordIdsAsync(tenantId, [recordId], ct)
+                : [],
         };
     }
 

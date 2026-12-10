@@ -137,7 +137,7 @@ internal sealed partial class FormsContractContributor
                 .. LogicEnum(FormConditionOperators.Contains, FormConditionOperators.EqualTo,
                     FormConditionOperators.GreaterOrEqual, FormConditionOperators.LessOrEqual, FormConditionOperators.In,
                     FormConditionOperators.AnyOf, FormConditionOperators.Answered, FormConditionOperators.Unanswered,
-                    FormConditionOperators.NotAsked, "notShown").Enum!,
+                    FormConditionOperators.NotAsked, FormConditionOperators.NotShown).Enum!,
                 null!,
             ];
             conditionOperator.Description = "notShown encuentra preguntas de esa versión que quedaron ocultas por una condición.";
@@ -164,7 +164,7 @@ internal sealed partial class FormsContractContributor
             var required = properties.Keys.Where(key => key != "rows").ToArray();
             schemas[name] = LogicObject(properties, required);
             var reference = new OpenApiSchemaReference(name, document);
-            branches.Add(reference);
+            if (!mapping.ContainsKey(kind)) branches.Add(reference);
             mapping[kind] = reference;
         }
 
@@ -186,7 +186,7 @@ internal sealed partial class FormsContractContributor
                     AnyOf =
                     [
                         new OpenApiSchema { Type = JsonSchemaType.Null },
-                        .. mapping.Where(entry => entry.Key != "files").Select(entry => entry.Value),
+                        .. mapping.Where(entry => entry.Key is not ("files" or "rows")).Select(entry => entry.Value),
                     ],
                 },
             },
@@ -196,6 +196,7 @@ internal sealed partial class FormsContractContributor
             ["count"] = LogicInteger("1", "100"),
             ["rows"] = LogicArray(new OpenApiSchemaReference(RowItemName, document), 100),
         });
+        schemas.Remove("FormRecordItemResponse");
     }
 
     private static string FormLogicDescription(string path, HttpMethod method)

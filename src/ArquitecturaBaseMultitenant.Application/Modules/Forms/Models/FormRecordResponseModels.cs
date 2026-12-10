@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
@@ -31,6 +32,12 @@ public sealed record FormRecordColumnResponse(
     int? Decimals,
     FormRecordCatalogFieldResponse? CatalogField)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Currency { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<FormRecordColumnResponse>? Questions { get; init; }
+
     public override string ToString() => nameof(FormRecordColumnResponse);
 }
 
@@ -80,6 +87,9 @@ public sealed record FormRecordCompanyResponse(Guid Id, string Name)
 [JsonDerivedType(typeof(FormRecordBoolValueResponse), "bool")]
 [JsonDerivedType(typeof(FormRecordChoicesValueResponse), "choices")]
 [JsonDerivedType(typeof(FormRecordFilesValueResponse), "files")]
+[JsonDerivedType(typeof(FormRecordHiddenValueResponse), "hidden")]
+[JsonDerivedType(typeof(FormRecordMoneyValueResponse), "money")]
+[JsonDerivedType(typeof(FormRecordRowsValueResponse), "rows")]
 public abstract record FormRecordValueResponse
 {
     public override string ToString() => GetType().Name;
@@ -119,6 +129,39 @@ public sealed record FormRecordChoicesValueResponse(IReadOnlyList<FormRecordChoi
 public sealed record FormRecordFilesValueResponse(IReadOnlyList<StructuredRecordFileResponse> Files) : FormRecordValueResponse
 {
     public override string ToString() => nameof(FormRecordFilesValueResponse);
+}
+
+/// <summary>Una pregunta de la versión que no se mostró al responder.</summary>
+public sealed record FormRecordHiddenValueResponse : FormRecordValueResponse;
+
+/// <summary>Resultado monetario sellado, con su monto y código ISO.</summary>
+public sealed record FormRecordMoneyValueResponse : FormRecordValueResponse
+{
+    public FormRecordMoneyValueResponse(Money money)
+    {
+        ArgumentNullException.ThrowIfNull(money);
+        Amount = money.Amount;
+        Currency = money.Currency.Value;
+    }
+
+    public decimal Amount { get; }
+    public string Currency { get; }
+
+    public override string ToString() => nameof(FormRecordMoneyValueResponse);
+}
+
+/// <summary>Cantidad de ítems en la planilla y, en el detalle, cada ítem de la versión sellada.</summary>
+public sealed record FormRecordRowsValueResponse(int Count,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<FormRecordItemResponse>? Rows = null)
+    : FormRecordValueResponse
+{
+    public override string ToString() => nameof(FormRecordRowsValueResponse);
+}
+
+/// <summary>Un ítem, con su posición a partir de cero y un valor por pregunta, incluso si es nulo.</summary>
+public sealed record FormRecordItemResponse(short Position, IReadOnlyDictionary<Guid, FormRecordValueResponse?> Values)
+{
+    public override string ToString() => nameof(FormRecordItemResponse);
 }
 
 /// <summary>Una opción sellada en una pregunta de selección, con sus datos de catálogo si aplica (E15, precisión 5).</summary>
@@ -207,6 +250,12 @@ public sealed record FormRecordVersionQuestionResponse(
     int? Decimals,
     IReadOnlyList<FormRecordCatalogFieldResponse>? CatalogFields)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormCalculationInput? Calculation { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? RowsOf { get; init; }
+
     public override string ToString() => nameof(FormRecordVersionQuestionResponse);
 }
 

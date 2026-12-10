@@ -38,7 +38,7 @@ internal sealed partial class FormRecordReader
         {
             FormRecordFacetKind.Company => Counted(Only(CompanyKeys(universe), options), CompanyKeys(matching)),
             FormRecordFacetKind.Respondent => Counted(Only(RespondentKeys(universe), options), RespondentKeys(matching)),
-            FormRecordFacetKind.Field => CatalogOptions(tenantId, universe, matching, options),
+            FormRecordFacetKind.Field => CatalogOptions(tenantId, universe, matching, query, options),
             _ => throw new InvalidOperationException($"The {dimension.Kind} facet is counted by value, not paged in SQL."),
         };
 
@@ -88,8 +88,8 @@ internal sealed partial class FormRecordReader
                 .ToListAsync(ct);
         }
 
-        var fieldId = dimension.FieldId ?? throw new InvalidOperationException("Only a question is counted by its answers.");
-        return await (from value in FormRecordQueryFilters.Values(context, tenantId).Where(value => value.FieldId == fieldId)
+        var question = dimension.Question ?? throw new InvalidOperationException("Only a question is counted by its answers.");
+        return await (from value in FacetValues(tenantId, question, query)
                       join record in matching on value.RecordId equals record.Id
                       select value)
             .GroupBy(value => new { value.ChoiceId, value.BoolValue })
@@ -110,11 +110,12 @@ internal sealed partial class FormRecordReader
         var fieldId = question.FieldId;
         Guid[] askedIn = [.. question.AskedInVersionIds];
         var matching = FormRecordQueryFilters.Filter(context, tenantId, query, dimension);
-        var answers = FormRecordQueryFilters.Values(context, tenantId).Where(value => value.FieldId == fieldId);
+        var answers = FacetValues(tenantId, question, null);
         return await Form(tenantId, query)
             .Select(_ => new FormRecordFieldCounts(
                 matching.Count(),
-                matching.Count(record => askedIn.Contains(record.VersionId) && answers.Any(value => value.RecordId == record.Id)),
+                matching.Count(record => askedIn.Contains(record.VersionId) && !record.HiddenFieldIds.Contains(fieldId)
+                    && answers.Any(value => value.RecordId == record.Id)),
                 matching.Count(record => !askedIn.Contains(record.VersionId))))
             .FirstOrDefaultAsync(ct) ?? new FormRecordFieldCounts(0, 0, 0);
     }
@@ -148,15 +149,15 @@ internal sealed partial class FormRecordReader
     // Las opciones de una pregunta de catálogo: las que eligió alguna respuesta, con la etiqueta sellada más reciente. Retirada es la
     // opción a mano dada de baja o borrada, o cualquiera si el catálogo ya no existe.
     private IQueryable<FacetRow> CatalogOptions(Guid tenantId, IQueryable<FormRecord> universe, IQueryable<FormRecord> matching,
-        FormRecordFacetOptionsQuery options)
+        FormRecordQuery query, FormRecordFacetOptionsQuery options)
     {
-        var fieldId = options.Dimension.FieldId ?? throw new InvalidOperationException("Only a question has catalog options.");
-        var chosen = ChoiceKeys(tenantId, universe, fieldId);
+        var question = options.Dimension.Question ?? throw new InvalidOperationException("Only a question has catalog options.");
+        var chosen = ChoiceKeys(universe, FacetValues(tenantId, question, null));
         var manualCatalogId = options.ManualCatalogId;
         var catalogMissing = options.CatalogMissing;
         var activeItems = context.Set<FormCatalogItem>().AsNoTracking()
             .Where(item => item.TenantId == tenantId && item.CatalogId == manualCatalogId && item.IsActive);
-        return Counted(chosen, ChoiceKeys(tenantId, matching, fieldId)).Select(row => new FacetRow
+        return Counted(chosen, ChoiceKeys(matching, FacetValues(tenantId, question, query))).Select(row => new FacetRow
         {
             Id = row.Id,
             IsContact = row.IsContact,
@@ -168,8 +169,24 @@ internal sealed partial class FormRecordReader
         });
     }
 
-    private IQueryable<FacetKey> ChoiceKeys(Guid tenantId, IQueryable<FormRecord> records, Guid fieldId) =>
-        from value in FormRecordQueryFilters.Values(context, tenantId).Where(value => value.FieldId == fieldId && value.ChoiceId != null)
+    private IQueryable<FacetValue> FacetValues(Guid tenantId, FormRecordSchemaQuestion question, FormRecordQuery? query)
+    {
+        var fieldId = question.FieldId;
+        return question.RowsOf is { } blockId
+            ? FormRecordQueryFilters.ItemFacetValues(context, tenantId, blockId, fieldId, query)
+                .Select(value => new FacetValue
+                {
+                    RecordId = value.RecordId, ChoiceId = value.ChoiceId, BoolValue = value.BoolValue, ChoiceLabel = value.ChoiceLabel,
+                })
+            : FormRecordQueryFilters.Values(context, tenantId).Where(value => value.FieldId == fieldId)
+                .Select(value => new FacetValue
+                {
+                    RecordId = value.RecordId, ChoiceId = value.ChoiceId, BoolValue = value.BoolValue, ChoiceLabel = value.ChoiceLabel,
+                });
+    }
+
+    private static IQueryable<FacetKey> ChoiceKeys(IQueryable<FormRecord> records, IQueryable<FacetValue> values) =>
+        from value in values.Where(value => value.ChoiceId != null)
         join record in records on value.RecordId equals record.Id
         select new FacetKey
         {
@@ -257,5 +274,13 @@ internal sealed partial class FormRecordReader
         public int Count { get; init; }
         public string? Label { get; init; }
         public bool Retired { get; init; }
+    }
+
+    private sealed class FacetValue
+    {
+        public Guid RecordId { get; init; }
+        public Guid? ChoiceId { get; init; }
+        public bool? BoolValue { get; init; }
+        public string? ChoiceLabel { get; init; }
     }
 }

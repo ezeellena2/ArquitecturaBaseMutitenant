@@ -15,23 +15,38 @@ public sealed class FormRecordConditionTests
     [Fact]
     public void Each_question_type_exposes_only_its_allowed_operators()
     {
-        Assert.Equal(["contains", "equals", "answered", "unanswered", "notAsked"],
+        Assert.Equal(["contains", "equals", "answered", "unanswered", "notAsked", "notShown"],
             FormRecordCondition.OperatorsOf(FormQuestionType.ShortText));
-        Assert.Equal(["contains", "equals", "answered", "unanswered", "notAsked"],
+        Assert.Equal(["contains", "equals", "answered", "unanswered", "notAsked", "notShown"],
             FormRecordCondition.OperatorsOf(FormQuestionType.LongText));
-        Assert.Equal(["equals", "gte", "lte", "answered", "unanswered", "notAsked"],
+        Assert.Equal(["equals", "gte", "lte", "answered", "unanswered", "notAsked", "notShown"],
             FormRecordCondition.OperatorsOf(FormQuestionType.Number));
-        Assert.Equal(["equals", "gte", "lte", "answered", "unanswered", "notAsked"],
+        Assert.Equal(FormRecordCondition.OperatorsOf(FormQuestionType.Number),
+            FormRecordCondition.OperatorsOf(FormQuestionType.Calculation));
+        Assert.Equal(["equals", "gte", "lte", "answered", "unanswered", "notAsked", "notShown"],
             FormRecordCondition.OperatorsOf(FormQuestionType.Date));
-        Assert.Equal(["in", "answered", "unanswered", "notAsked"],
+        Assert.Equal(["in", "answered", "unanswered", "notAsked", "notShown"],
             FormRecordCondition.OperatorsOf(FormQuestionType.YesNo));
-        Assert.Equal(["in", "answered", "unanswered", "notAsked"],
+        Assert.Equal(["in", "answered", "unanswered", "notAsked", "notShown"],
             FormRecordCondition.OperatorsOf(FormQuestionType.Choice));
-        Assert.Equal(["anyOf", "answered", "unanswered", "notAsked"],
+        Assert.Equal(["anyOf", "answered", "unanswered", "notAsked", "notShown"],
             FormRecordCondition.OperatorsOf(FormQuestionType.MultiChoice));
-        Assert.Equal(["answered", "unanswered", "notAsked"], FormRecordCondition.OperatorsOf(FormQuestionType.Photo));
-        Assert.Equal(["answered", "unanswered", "notAsked"], FormRecordCondition.OperatorsOf(FormQuestionType.Document));
+        Assert.Equal(["answered", "unanswered", "notAsked", "notShown"], FormRecordCondition.OperatorsOf(FormQuestionType.Photo));
+        Assert.Equal(["answered", "unanswered", "notAsked", "notShown"], FormRecordCondition.OperatorsOf(FormQuestionType.Document));
+        Assert.Empty(FormRecordCondition.OperatorsOf(FormQuestionType.Rows));
         Assert.Empty(FormRecordCondition.OperatorsOf((FormQuestionType)999));
+    }
+
+    [Fact]
+    public void Calculations_compare_as_numbers_and_not_shown_distinguishes_absent_and_empty_questions()
+    {
+        var limit = FormRecordCondition.Create(0, FieldA, FormQuestionType.Calculation, "gte", ["2.5"]).Value;
+        Assert.True(limit.Matches(true, [FormRecordValue.ForCalculation(RecordId, FieldA, 12m)]));
+        Assert.False(limit.Matches(true, [FormRecordValue.ForCalculation(RecordId, FieldA, 1.5m)]));
+        var hidden = FormRecordCondition.Create(0, FieldB, FormQuestionType.LongText, "notShown", []).Value;
+        Assert.True(FormConditionEvaluator.Matches(hidden, askedInVersion: true, wasHidden: true, []));
+        Assert.False(FormConditionEvaluator.Matches(hidden, askedInVersion: true, wasHidden: false, []));
+        Assert.False(FormConditionEvaluator.Matches(hidden, askedInVersion: false, wasHidden: true, []));
     }
 
     [Theory]

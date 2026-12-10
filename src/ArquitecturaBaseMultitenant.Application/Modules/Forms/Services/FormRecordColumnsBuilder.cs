@@ -18,13 +18,18 @@ internal static class FormRecordColumnsBuilder
     public static string SubcolumnLabel(string questionLabel, string catalogFieldName) => $"{questionLabel} · {catalogFieldName}";
 
     public static bool IsSortableQuestion(FormQuestionType type) => type is not
-        (FormQuestionType.MultiChoice or FormQuestionType.Photo or FormQuestionType.Document);
+        (FormQuestionType.MultiChoice or FormQuestionType.Photo or FormQuestionType.Document or FormQuestionType.Rows);
 
     /// <summary>Los decimales con que se muestra una pregunta de número (cero si no los dice); <c>null</c> en las demás.</summary>
     public static int? DecimalsOf(FormDraftQuestion question)
     {
         ArgumentNullException.ThrowIfNull(question);
-        return question.Type == FormQuestionType.Number ? question.Decimals ?? 0 : null;
+        return question.Type switch
+        {
+            FormQuestionType.Number => question.Decimals ?? 0,
+            FormQuestionType.Calculation => question.Calculation?.Decimals,
+            _ => null,
+        };
     }
 
     public static FormRecordSchema Build(
@@ -117,7 +122,7 @@ internal static class FormRecordColumnsBuilder
             }
         }
 
-        var columns = new List<FormRecordColumnResponse>(orderedQuestions.Count);
+        var columnParts = new List<(Guid? RowsOf, FormRecordColumnResponse Column)>(orderedQuestions.Count);
         var schemaQuestions = new List<FormRecordSchemaQuestion>(orderedQuestions.Count);
         var questionsById = new Dictionary<Guid, FormRecordSchemaQuestion>(orderedQuestions.Count);
         var subcolumnsById = new Dictionary<(Guid FieldId, Guid CatalogFieldId), FormRecordSchemaSubcolumn>();
@@ -126,12 +131,12 @@ internal static class FormRecordColumnsBuilder
 
         foreach (var (question, retired) in orderedQuestions)
         {
-            var sortable = IsSortableQuestion(question.Type);
+            var sortable = question.RowsOf is null && IsSortableQuestion(question.Type);
             var decimals = DecimalsOf(question);
             var columnKey = QuestionColumnKey(question.FieldId);
             var subcolumns = BuildSubcolumns(question, retired, sortable, source.CatalogsById, sealedByQuestion);
 
-            columns.Add(new FormRecordColumnResponse(
+            columnParts.Add((question.RowsOf, new FormRecordColumnResponse(
                 columnKey,
                 question.FieldId,
                 question.Label,
@@ -139,11 +144,11 @@ internal static class FormRecordColumnsBuilder
                 retired,
                 sortable,
                 decimals,
-                CatalogField: null));
+                CatalogField: null) { Currency = question.Calculation?.Currency }));
 
             foreach (var sub in subcolumns)
             {
-                columns.Add(new FormRecordColumnResponse(
+                columnParts.Add((question.RowsOf, new FormRecordColumnResponse(
                     sub.ColumnKey,
                     sub.FieldId,
                     sub.Label,
@@ -151,7 +156,7 @@ internal static class FormRecordColumnsBuilder
                     sub.Retired,
                     sub.Sortable,
                     Decimals: null,
-                    new FormRecordCatalogFieldResponse(sub.CatalogFieldId, sub.Key, sub.Name, sub.Role)));
+                    new FormRecordCatalogFieldResponse(sub.CatalogFieldId, sub.Key, sub.Name, sub.Role))));
                 subcolumnsById[(sub.FieldId, sub.CatalogFieldId)] = sub;
             }
 
@@ -170,11 +175,15 @@ internal static class FormRecordColumnsBuilder
                 decimals,
                 question.CatalogId,
                 askedInByFieldId[question.FieldId],
-                subcolumns);
+                subcolumns) { RowsOf = question.RowsOf, Currency = question.Calculation?.Currency };
             schemaQuestions.Add(schemaQuestion);
             questionsById[question.FieldId] = schemaQuestion;
         }
 
+        var itemColumns = columnParts.Where(part => part.RowsOf.HasValue).ToLookup(part => part.RowsOf!.Value, part => part.Column);
+        var columns = columnParts.Where(part => !part.RowsOf.HasValue).Select(part => part.Column.Type == FormQuestionType.Rows
+            ? part.Column with { Questions = [.. itemColumns[part.Column.FieldId]] }
+            : part.Column).ToArray();
         var response = new FormRecordColumnsResponse(
             activeParsed.Name,
             source.Prefix,

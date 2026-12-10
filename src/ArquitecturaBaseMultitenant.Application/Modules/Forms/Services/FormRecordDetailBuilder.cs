@@ -23,7 +23,8 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(detail);
         var origin = await origins.FindAsync(detail.SourceKey, ct);
-        var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, detail.Files, origin?.SentByUserId, ct);
+        var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, detail.Files, origin?.SentByUserId,
+            detail.ItemValues, ct);
         var version = schema.VersionsById[detail.Record.VersionId];
         return new FormRecordDetailResponse(
             row.Id,
@@ -59,5 +60,9 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
         FormRecordColumnsBuilder.DecimalsOf(question),
         question.CatalogId is null || !schema.QuestionsById.TryGetValue(question.FieldId, out var unified)
             ? null
-            : [.. unified.Subcolumns.Select(field => new FormRecordCatalogFieldResponse(field.CatalogFieldId, field.Key, field.Name))]);
+            : [.. unified.Subcolumns.Select(field => new FormRecordCatalogFieldResponse(field.CatalogFieldId, field.Key, field.Name))])
+    {
+        Calculation = FormLogicPolicy.DescribeCalculation(question.Calculation),
+        RowsOf = question.RowsOf,
+    };
 }

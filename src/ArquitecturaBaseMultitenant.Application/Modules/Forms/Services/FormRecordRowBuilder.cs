@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
@@ -23,8 +24,14 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     }
 
     /// <summary>Las filas de esas respuestas, en su orden, con un pedido de nombres y uno de empresas para todas.</summary>
+    public Task<IReadOnlyList<FormRecordRowResponse>> BuildManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, CancellationToken ct) =>
+        BuildManyAsync(schema, rows, values, files, null, ct);
+
+    /// <summary>Las filas con sus ítems hidratados cuando se recibió el lote de valores del bloque.</summary>
     public async Task<IReadOnlyList<FormRecordRowResponse>> BuildManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
-        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, CancellationToken ct)
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files,
+        IReadOnlyList<FormRecordRowValueRow>? itemValues, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(rows);
@@ -35,7 +42,8 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         var people = await PeopleAsync(rows, null, ct);
         var valuesByRecord = values.ToLookup(value => value.RecordId);
         var filesByRecord = files.ToLookup(file => file.RecordId);
-        return [.. rows.Select(row => Row(schema, row, people, valuesByRecord[row.Id], filesByRecord[row.Id]))];
+        var itemsByRecord = itemValues?.ToLookup(item => item.Value.RecordId);
+        return [.. rows.Select(row => Row(schema, row, people, valuesByRecord[row.Id], filesByRecord[row.Id], itemsByRecord?[row.Id]))];
     }
 
     /// <summary>
@@ -44,14 +52,14 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     /// </summary>
     public async Task<(FormRecordRowResponse Row, FormRecordRespondentNames Names)> BuildOneAsync(FormRecordSchema schema,
         FormRecordPageRow row, IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, Guid? account,
-        CancellationToken ct)
+        IReadOnlyList<FormRecordRowValueRow> itemValues, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(files);
         var people = await PeopleAsync([row], account, ct);
-        return (Row(schema, row, people, values, files), people.Names);
+        return (Row(schema, row, people, values, files, itemValues), people.Names);
     }
 
     // Los nombres de quienes cargaron (y de una cuenta más) y los de sus empresas: un pedido de cada uno, y ninguno sin ids.
@@ -67,7 +75,8 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     }
 
     private static FormRecordRowResponse Row(FormRecordSchema schema, FormRecordPageRow row, FormRecordPeople people,
-        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files) => new(
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files,
+        IEnumerable<FormRecordRowValueRow>? itemValues) => new(
         row.Id,
         FormRecord.FormatDisplayNumber(schema.Response.Prefix, row.Number),
         schema.VersionsById[row.VersionId].Number,
@@ -75,14 +84,15 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         row.Channel,
         people.Names.Respondent(row.RespondentKind, row.RespondentId),
         [.. row.CompanyIds.Where(people.Companies.ContainsKey).Select(id => new FormRecordCompanyResponse(id, people.Companies[id]))],
-        BuildValues(schema, row.VersionId, values, files));
+        BuildValues(schema, row.VersionId, values, files, row.HiddenFieldIds, itemValues));
 
     /// <summary>
     /// Los valores de una respuesta en la forma de su versión: cada pregunta de esa versión con su valor, o <c>null</c> si quedó sin
     /// responder; «elegir varias» en el orden elegido, con los datos sellados de cada opción.
     /// </summary>
     public static IReadOnlyDictionary<Guid, FormRecordValueResponse?> BuildValues(FormRecordSchema schema, Guid versionId,
-        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow>? files = null)
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow>? files = null,
+        IReadOnlyCollection<Guid>? hiddenFieldIds = null, IEnumerable<FormRecordRowValueRow>? itemValues = null)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(values);
@@ -90,10 +100,16 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
             .ToDictionary(group => group.Key, group => group.OrderBy(value => value.Position).ToArray());
         var filesByField = (files ?? []).ToLookup(file => file.FieldId);
         var result = new Dictionary<Guid, FormRecordValueResponse?>();
-        foreach (var question in schema.VersionsById[versionId].Questions)
+        var questions = schema.VersionsById[versionId].Questions;
+        var byBlock = itemValues?.ToLookup(value => value.BlockFieldId);
+        foreach (var question in questions.Where(question => question.RowsOf is null))
         {
             var fieldId = question.FieldId;
-            if (question.Type is FormQuestionType.Photo or FormQuestionType.Document)
+            if (hiddenFieldIds?.Contains(fieldId) == true)
+            {
+                result[fieldId] = new FormRecordHiddenValueResponse();
+            }
+            else if (question.Type is FormQuestionType.Photo or FormQuestionType.Document)
             {
                 result[fieldId] = filesByField.Contains(fieldId)
                     ? new FormRecordFilesValueResponse([.. filesByField[fieldId].OrderBy(file => file.Position).Select(file => file.ToResponse())])
@@ -101,11 +117,36 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
             }
             else
             {
-                result[fieldId] = byField.TryGetValue(fieldId, out var rows) ? ToValue(schema, rows) : null;
+                result[fieldId] = !byField.TryGetValue(fieldId, out var rows) ? null
+                    : question.Type == FormQuestionType.Rows && rows[0].NumberValue is { } count
+                        ? BlockValue(schema, questions, fieldId, (int)count, byBlock?[fieldId])
+                        : ToValue(schema, rows);
             }
         }
 
         return result;
+    }
+
+    private static FormRecordRowsValueResponse BlockValue(FormRecordSchema schema, IReadOnlyList<FormDraftQuestion> questions,
+        Guid blockId, int count, IEnumerable<FormRecordRowValueRow>? itemValues)
+    {
+        if (itemValues is null) return new FormRecordRowsValueResponse(count);
+
+        var children = questions.Where(question => question.RowsOf == blockId).ToArray();
+        var values = itemValues.ToDictionary(item => (item.RowPosition, item.Value.FieldId), item => item.Value);
+        var items = new FormRecordItemResponse[count];
+        for (short position = 0; position < count; position++)
+        {
+            var row = new Dictionary<Guid, FormRecordValueResponse?>(children.Length);
+            foreach (var child in children)
+            {
+                row[child.FieldId] = values.TryGetValue((position, child.FieldId), out var value) ? ToValue(schema, [value]) : null;
+            }
+
+            items[position] = new FormRecordItemResponse(position, row);
+        }
+
+        return new FormRecordRowsValueResponse(count, items);
     }
 
     private static FormRecordValueResponse? ToValue(FormRecordSchema schema, FormRecordValueRow[] rows)
@@ -114,7 +155,10 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         return first.Type switch
         {
             FormQuestionType.ShortText or FormQuestionType.LongText when first.TextValue is { } text => new FormRecordTextValueResponse(text),
-            FormQuestionType.Number when first.NumberValue is { } number => new FormRecordNumberValueResponse(FormCatalogValueText.Number(number)),
+            FormQuestionType.Calculation when first.NumberValue is { } amount && first.Currency is { } currency =>
+                new FormRecordMoneyValueResponse(new Money(amount, CurrencyCode.Create(currency).Value)),
+            FormQuestionType.Number or FormQuestionType.Calculation when first.NumberValue is { } number =>
+                new FormRecordNumberValueResponse(FormCatalogValueText.Number(number)),
             FormQuestionType.Date when first.DateValue is { } date => new FormRecordDateValueResponse(date),
             FormQuestionType.YesNo when first.BoolValue is { } boolean => new FormRecordBoolValueResponse(boolean),
             FormQuestionType.Choice or FormQuestionType.MultiChoice =>

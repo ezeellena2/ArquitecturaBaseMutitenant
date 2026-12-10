@@ -198,6 +198,9 @@ public sealed record FormRecordSchemaQuestion(
     IReadOnlySet<Guid> AskedInVersionIds,
     IReadOnlyList<FormRecordSchemaSubcolumn> Subcolumns)
 {
+    public Guid? RowsOf { get; init; }
+    public string? Currency { get; init; }
+
     public override string ToString() => nameof(FormRecordSchemaQuestion);
 }
 
