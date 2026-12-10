@@ -83,6 +83,8 @@ internal sealed partial class FormsContractContributor
 
     private static void DescribeFormsProblemProperties(OpenApiDocument document, IDictionary<string, IOpenApiSchema> properties)
     {
+        properties["limit"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
+        properties["length"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
         properties[FormPublicationErrors.PublicationIdKey] = new OpenApiSchema
         {
             Type = JsonSchemaType.String | JsonSchemaType.Null,

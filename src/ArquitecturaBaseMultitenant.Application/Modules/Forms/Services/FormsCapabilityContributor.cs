@@ -1,18 +1,19 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Profile;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormsCapabilityContributor(ICurrentUser user) : IModuleCapabilityContributor
+internal sealed class FormsCapabilityContributor(ICurrentUser user, IFeatureService features, IFileStorageStatus storage)
+    : IModuleCapabilityContributor
 {
-    public Task<IReadOnlyList<ModuleCapabilityResponse>> ListAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ModuleCapabilityResponse>> ListAsync(CancellationToken cancellationToken)
     {
-        // B13 activa la capacidad cuando el almacenamiento está configurado y la organización tiene Forms.
-        IReadOnlyList<ModuleCapabilityResponse> capabilities = user.Access == Access.Business
-            ? [new ModuleCapabilityResponse("form-files", Available: false, CanConfigure: false, CanReadUsage: false)]
-            : [];
-        return Task.FromResult(capabilities);
+        if (user.Access != Access.Business) return [];
+        var available = storage.IsConfigured && await features.IsEnabledAsync("forms", cancellationToken);
+        return [new ModuleCapabilityResponse("form-files", available, CanConfigure: false, CanReadUsage: false)];
     }
 }

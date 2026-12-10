@@ -1,0 +1,514 @@
+{
+  "examples": [
+    {
+      "name": "Texto demasiado largo en Clientes",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/attachments",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "text": [
+            "El texto es demasiado largo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Archivo incompatible en Clientes",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/attachments",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "WhatsApp no acepta este tipo de archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileUnsupported",
+        "errors": {
+          "file": [
+            "WhatsApp no acepta este tipo de archivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Archivo aceptado en Clientes",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/attachments",
+      "status": 202,
+      "body": {
+        "messageId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Conversación con archivo en Clientes",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000003",
+          "contactName": null,
+          "displayNumber": "+5491130000001",
+          "tags": [],
+          "lastMessagePreview": "Vos: Foto",
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": false,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": ""
+          },
+          "linkedToAccount": false,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 1,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "displayNumber": "+5491130000004",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": null
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "kind": "Media",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Foto de la entrada",
+              "mediaKind": "Image",
+              "status": "Pending",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null,
+              "file": {
+                "id": "00000000-0000-4000-8000-000000000006",
+                "name": "foto.png",
+                "kind": "Image",
+                "mediaType": "image/png",
+                "size": 107,
+                "state": "Stored",
+                "hasThumbnail": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Fuera del horario de atención",
+              "mediaKind": null,
+              "status": "Pending",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000008",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Hola",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 3,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Archivo ausente en Clientes (thumbnail)",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/files/{fileId}/thumbnail",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileNotFound"
+      }
+    },
+    {
+      "name": "Archivo ausente en Clientes (content)",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/files/{fileId}/content",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileNotFound"
+      }
+    },
+    {
+      "name": "Texto demasiado largo en Internos",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/attachments",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "text": [
+            "El texto es demasiado largo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Archivo incompatible en Internos",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/attachments",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "WhatsApp no acepta este tipo de archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileUnsupported",
+        "errors": {
+          "file": [
+            "WhatsApp no acepta este tipo de archivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Archivo aceptado en Internos",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/attachments",
+      "status": 202,
+      "body": {
+        "messageId": "00000000-0000-4000-8000-000000000009"
+      }
+    },
+    {
+      "name": "Conversación con archivo en Internos",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "inbox": "Internal",
+          "contactId": null,
+          "contactName": "Empleada",
+          "displayNumber": "+5491130000002",
+          "tags": [],
+          "lastMessagePreview": "Vos: Foto",
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": false,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": ""
+          },
+          "linkedToAccount": false,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 2,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "displayNumber": "+5491130000004",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": null
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000009",
+              "kind": "Media",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Foto de la entrada",
+              "mediaKind": "Image",
+              "status": "Pending",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null,
+              "file": {
+                "id": "00000000-0000-4000-8000-000000000011",
+                "name": "foto.png",
+                "kind": "Image",
+                "mediaType": "image/png",
+                "size": 107,
+                "state": "Stored",
+                "hasThumbnail": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000012",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Consulta interna",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 2,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Archivo ausente en Internos (thumbnail)",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/files/{fileId}/thumbnail",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileNotFound"
+      }
+    },
+    {
+      "name": "Archivo ausente en Internos (content)",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/files/{fileId}/content",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileNotFound"
+      }
+    },
+    {
+      "name": "Texto demasiado largo en Plataforma",
+      "method": "POST",
+      "path": "/api/platform/whatsapp/conversations/{id}/attachments",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "text": [
+            "El texto es demasiado largo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Archivo incompatible en Plataforma",
+      "method": "POST",
+      "path": "/api/platform/whatsapp/conversations/{id}/attachments",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "WhatsApp no acepta este tipo de archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileUnsupported",
+        "errors": {
+          "file": [
+            "WhatsApp no acepta este tipo de archivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Archivo aceptado en Plataforma",
+      "method": "POST",
+      "path": "/api/platform/whatsapp/conversations/{id}/attachments",
+      "status": 202,
+      "body": {
+        "messageId": "00000000-0000-4000-8000-000000000013"
+      }
+    },
+    {
+      "name": "Conversación con archivo en Plataforma",
+      "method": "GET",
+      "path": "/api/platform/whatsapp/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000014",
+          "inbox": null,
+          "contactId": null,
+          "contactName": null,
+          "displayNumber": "+5491130000003",
+          "tags": [],
+          "lastMessagePreview": "Vos: Foto",
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": false,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000015",
+            "name": ""
+          },
+          "linkedToAccount": false,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 3,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000016",
+            "displayNumber": "",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": null
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000013",
+              "kind": "Media",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Foto de la entrada",
+              "mediaKind": "Image",
+              "status": "Pending",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null,
+              "file": {
+                "id": "00000000-0000-4000-8000-000000000017",
+                "name": "foto.png",
+                "kind": "Image",
+                "mediaType": "image/png",
+                "size": 107,
+                "state": "Stored",
+                "hasThumbnail": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000018",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Fuera del horario de atención",
+              "mediaKind": null,
+              "status": "Pending",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000019",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Consulta de Plataforma",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 3,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Archivo ausente en Plataforma (thumbnail)",
+      "method": "GET",
+      "path": "/api/platform/whatsapp/conversations/{id}/files/{fileId}/thumbnail",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileNotFound"
+      }
+    },
+    {
+      "name": "Archivo ausente en Plataforma (content)",
+      "method": "GET",
+      "path": "/api/platform/whatsapp/conversations/{id}/files/{fileId}/content",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.FileNotFound"
+      }
+    }
+  ]
+}

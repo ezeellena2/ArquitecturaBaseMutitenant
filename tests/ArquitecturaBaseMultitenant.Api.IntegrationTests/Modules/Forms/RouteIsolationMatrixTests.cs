@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -51,6 +53,10 @@ public sealed partial class RouteIsolationMatrixTests
             new { dimension = "respondent" }));
         cases[$"GET {DefinitionsRoot}/{{id:guid}}/records/{{recordid:guid}}"] = Foreign(w => As(ForeignRecord(w)),
             w => As(OwnFormForeignRecord(w)));
+        foreach (var variant in new[] { "content", "thumbnail" })
+            cases[$"GET {DefinitionsRoot}/{{id:guid}}/records/{{recordid:guid}}/files/{{fileid:guid}}/{variant}"] = Foreign(
+                w => As($"{ForeignRecord(w)}/files/{w.B("forms.record-file")}/{variant}"),
+                w => As($"{DefinitionsRoot}/{w.A("forms.definition")}/records/{w.A("forms.record")}/files/{w.B("forms.record-file")}/{variant}"));
         cases[$"POST {DefinitionsRoot}/{{id:guid}}/records/{{recordid:guid}}/navigation"] = Foreign(
             w => As(ForeignRecord(w) + "/navigation", new { }), w => As(OwnFormForeignRecord(w) + "/navigation", new { }));
         cases[$"POST {DefinitionsRoot}/{{id:guid}}/records/export"] = Foreign(w => As(Form(w) + "/records/export", new { }));
@@ -131,6 +137,8 @@ public sealed partial class RouteIsolationMatrixTests
             world.OrganizationMark, "AJE", records: 1, FormsRecordsStartUtc, text: world.OrganizationMark);
         (world.Own["forms.definition"], world.Own["forms.record"]) = (own.FormId, own.RecordIds[0]);
         (world.Foreign["forms.definition"], world.Foreign["forms.record"]) = (foreign.FormId, foreign.RecordIds[0]);
+        var ownFile = await SeedFormRecordFileAsync(world, world.OrganizationA, own.RecordIds[0], own.FieldId);
+        world.Foreign["forms.record-file"] = await SeedFormRecordFileAsync(world, world.OrganizationB, foreign.RecordIds[0], foreign.FieldId);
         using (var scope = world.Factory.Services.CreateScope())
         {
             using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(world.OrganizationB);
@@ -143,9 +151,10 @@ public sealed partial class RouteIsolationMatrixTests
         world.OpenDoors.AddRange([
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/columns"),
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/{own.RecordIds[0]}"),
+            (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/{own.RecordIds[0]}/files/{ownFile}/content"),
         ]);
         world.SeededTables.AddRange(["tenant.FormDefinitions", "tenant.FormDefinitionStates", "tenant.FormVersions",
-            "tenant.FormPublications", "tenant.FormRecords", "tenant.FormRecordValues"]);
+            "tenant.FormPublications", "tenant.FormRecords", "tenant.FormRecordValues", "tenant.FormRecordFiles"]);
 
         // Un dato de catálogo en cada lado, y en B, los valores de su persona con la marca.
         world.Own["forms.person-data"] = await PersonDataAsync(world, world.OrganizationA, world.OwnerA.UserId, world.A("forms.catalog"),
@@ -157,6 +166,16 @@ public sealed partial class RouteIsolationMatrixTests
             (Caller.Business, $"{PersonDataRoot}/members/{world.A("member")}"),
         ]);
         world.SeededTables.AddRange(["tenant.FormPersonDataDefinitions", "tenant.FormPersonDataValues"]);
+    }
+
+    private static async Task<Guid> SeedFormRecordFileAsync(World world, Guid tenantId, Guid recordId, Guid fieldId)
+    {
+        await using var scope = world.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        return await ContractExamplePhoto.StoreAsync(services, StructuredAnswerRules.RecordFileUse, "archivo.png",
+            id => db.Add(FormRecordFile.Create(recordId, fieldId, 0, id)), Ct);
     }
 
     /// <summary>El dato «Zona» de la fuente del catálogo, y un dato de texto que la persona tiene con <paramref name="text"/>.</summary>

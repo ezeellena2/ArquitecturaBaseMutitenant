@@ -2933,7 +2933,8 @@
         "version": 13,
         "deactivated": null,
         "hasRecords": false,
-        "retirement": null
+        "retirement": null,
+        "maxFileMiB": 25
       }
     },
     {
@@ -2960,7 +2961,8 @@
         "version": 14,
         "deactivated": null,
         "hasRecords": false,
-        "retirement": null
+        "retirement": null,
+        "maxFileMiB": 25
       }
     },
     {
@@ -3118,7 +3120,8 @@
         "version": 13,
         "deactivated": null,
         "hasRecords": false,
-        "retirement": null
+        "retirement": null,
+        "maxFileMiB": 25
       }
     },
     {
@@ -6586,7 +6589,8 @@
         "openSends": 2,
         "lastExpiresAtUtc": "2026-11-27T12:00:00Z",
         "recordCount": 2,
-        "retirement": null
+        "retirement": null,
+        "hasFiles": false
       }
     },
     {
@@ -6601,7 +6605,8 @@
         "retirement": {
           "state": "Pending",
           "deprecatedAtUtc": null
-        }
+        },
+        "hasFiles": false
       }
     },
     {
@@ -6616,7 +6621,8 @@
         "retirement": {
           "state": "Uncertain",
           "deprecatedAtUtc": null
-        }
+        },
+        "hasFiles": false
       }
     },
     {
@@ -6631,7 +6637,8 @@
         "retirement": {
           "state": "Deprecated",
           "deprecatedAtUtc": "2026-11-27T12:00:00Z"
-        }
+        },
+        "hasFiles": false
       }
     },
     {
@@ -6646,7 +6653,8 @@
         "retirement": {
           "state": "NeedsAttention",
           "deprecatedAtUtc": null
-        }
+        },
+        "hasFiles": false
       }
     },
     {
@@ -6833,7 +6841,8 @@
         "retirement": {
           "state": "Deprecated",
           "deprecatedAtUtc": "2026-11-27T12:00:00Z"
-        }
+        },
+        "maxFileMiB": 25
       }
     },
     {
@@ -6990,7 +6999,8 @@
         "version": 21,
         "deactivated": null,
         "hasRecords": false,
-        "retirement": null
+        "retirement": null,
+        "maxFileMiB": 25
       }
     },
     {
@@ -7104,6 +7114,519 @@
       "body": {
         "publicationId": "00000000-0000-4000-8000-000000000059",
         "state": "Accepted"
+      }
+    },
+    {
+      "name": "Guardar borrador con foto y documento",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000060",
+        "name": "Recepción con adjuntos",
+        "prefix": "REC",
+        "prefixLocked": false,
+        "audience": "Both",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000061",
+            "type": "Photo",
+            "label": "Foto de la entrada",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "photoSource": "CameraOnly",
+            "minFiles": 1,
+            "maxFiles": 6
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000062",
+            "type": "Document",
+            "label": "Remito",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "minFiles": 0,
+            "maxFiles": 5
+          }
+        ],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": true,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": "Laura Ríos",
+        "version": 22,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null,
+        "maxFileMiB": 25
+      }
+    },
+    {
+      "name": "Revisión de publicación por pedir más de diez archivos",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "WhatsApp acepta 10 archivos por respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.TooManyFiles",
+        "errors": {
+          "questions": [
+            "WhatsApp acepta 10 archivos por respuesta."
+          ]
+        },
+        "limit": 10,
+        "length": 11
+      }
+    },
+    {
+      "name": "Publicación por pedir más de diez archivos",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "WhatsApp acepta 10 archivos por respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.TooManyFiles",
+        "errors": {
+          "questions": [
+            "WhatsApp acepta 10 archivos por respuesta."
+          ]
+        },
+        "limit": 10,
+        "length": 11
+      }
+    },
+    {
+      "name": "Revisión de publicación sin almacenamiento",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "Falta configurar dónde se guardan los archivos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.FilesUnavailable"
+      }
+    },
+    {
+      "name": "Publicación sin almacenamiento",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "Falta configurar dónde se guardan los archivos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.FilesUnavailable"
+      }
+    },
+    {
+      "name": "Columnas con pregunta de foto",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/columns",
+      "status": 200,
+      "body": {
+        "formName": "Planilla con foto",
+        "prefix": "PLA",
+        "activeVersionNumber": 1,
+        "columns": [
+          {
+            "key": "field:00000000-0000-4000-8000-000000000063",
+            "fieldId": "00000000-0000-4000-8000-000000000063",
+            "label": "Foto de la entrada",
+            "type": "Photo",
+            "retired": false,
+            "sortable": false,
+            "decimals": null,
+            "catalogField": null
+          }
+        ],
+        "versions": [
+          1
+        ],
+        "searchLabels": []
+      }
+    },
+    {
+      "name": "Planilla con una respuesta que tiene foto",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/search",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000064",
+            "displayNumber": "PLA-000001",
+            "versionNumber": 1,
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "channel": "whatsapp",
+            "respondent": {
+              "kind": "Member",
+              "id": "00000000-0000-4000-8000-000000000036",
+              "name": "Laura Ríos"
+            },
+            "companies": [
+              {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "name": "Sucursal Norte"
+              }
+            ],
+            "values": {
+              "00000000-0000-4000-8000-000000000063": {
+                "kind": "files",
+                "files": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000065",
+                    "fieldId": "00000000-0000-4000-8000-000000000063",
+                    "name": "entrada.png",
+                    "kind": "Image",
+                    "mediaType": "image/png",
+                    "size": 107,
+                    "hasThumbnail": true
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Respuesta con foto",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000064",
+        "displayNumber": "PLA-000001",
+        "versionNumber": 1,
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "channel": "whatsapp",
+        "respondent": {
+          "kind": "Member",
+          "id": "00000000-0000-4000-8000-000000000036",
+          "name": "Laura Ríos"
+        },
+        "companies": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Sucursal Norte"
+          }
+        ],
+        "formName": "Planilla con foto",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000063",
+            "type": "Photo",
+            "label": "Foto de la entrada",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          }
+        ],
+        "titles": [],
+        "values": {
+          "00000000-0000-4000-8000-000000000063": {
+            "kind": "files",
+            "files": [
+              {
+                "id": "00000000-0000-4000-8000-000000000065",
+                "fieldId": "00000000-0000-4000-8000-000000000063",
+                "name": "entrada.png",
+                "kind": "Image",
+                "mediaType": "image/png",
+                "size": 107,
+                "hasThumbnail": true
+              }
+            ]
+          }
+        },
+        "sentBy": null,
+        "conversationId": null,
+        "conversationInbox": null
+      }
+    },
+    {
+      "name": "Ciclo de vida con archivos para conservar",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/lifecycle",
+      "status": 200,
+      "body": {
+        "openSends": 0,
+        "lastExpiresAtUtc": null,
+        "recordCount": 1,
+        "retirement": null,
+        "hasFiles": true
+      }
+    },
+    {
+      "name": "Archivo inexistente de una respuesta (thumbnail)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/files/{fileId}/thumbnail",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.FileNotFound"
+      }
+    },
+    {
+      "name": "Archivo inexistente de una respuesta (content)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/files/{fileId}/content",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el archivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.FileNotFound"
+      }
+    },
+    {
+      "name": "Tope de la organización sin cambios",
+      "method": "GET",
+      "path": "/api/organization/forms/settings",
+      "status": 200,
+      "body": {
+        "maxFileMiB": 25,
+        "platformMaxFileMiB": 25,
+        "version": 23
+      }
+    },
+    {
+      "name": "Tope de Plataforma sin cambios",
+      "method": "GET",
+      "path": "/api/platform/forms/settings",
+      "status": 200,
+      "body": {
+        "maxFileMiB": 25,
+        "version": 23
+      }
+    },
+    {
+      "name": "Guardar el tope sin permiso de edición de Formularios",
+      "method": "PUT",
+      "path": "/api/organization/forms/settings",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No tenés permiso para realizar esta acción.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Http.Forbidden"
+      }
+    },
+    {
+      "name": "Leer el tope de Plataforma sin su permiso de administración",
+      "method": "GET",
+      "path": "/api/platform/forms/settings",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No tenés permiso para realizar esta acción.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Http.Forbidden"
+      }
+    },
+    {
+      "name": "Leer la configuración de Formularios sin ingresar",
+      "method": "GET",
+      "path": "/api/organization/forms/settings",
+      "status": 401,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+        "title": "No autenticado",
+        "status": 401,
+        "detail": "Tenés que iniciar sesión para continuar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Http.Unauthorized"
+      }
+    },
+    {
+      "name": "Cambiar el tope de la organización",
+      "method": "PUT",
+      "path": "/api/organization/forms/settings",
+      "status": 200,
+      "body": {
+        "version": 24
+      }
+    },
+    {
+      "name": "Bajar el tope de Plataforma",
+      "method": "PUT",
+      "path": "/api/platform/forms/settings",
+      "status": 200,
+      "body": {
+        "version": 25
+      }
+    },
+    {
+      "name": "Preferencia de la organización por encima del nuevo máximo",
+      "method": "GET",
+      "path": "/api/organization/forms/settings",
+      "status": 200,
+      "body": {
+        "maxFileMiB": 18,
+        "platformMaxFileMiB": 7,
+        "version": 24
+      }
+    },
+    {
+      "name": "Nuevo tope de Plataforma",
+      "method": "GET",
+      "path": "/api/platform/forms/settings",
+      "status": 200,
+      "body": {
+        "maxFileMiB": 7,
+        "version": 25
+      }
+    },
+    {
+      "name": "Guardar la configuración de la organización sin tamaño",
+      "method": "PUT",
+      "path": "/api/organization/forms/settings",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "maxFileMiB": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar la configuración de Plataforma sin versión",
+      "method": "PUT",
+      "path": "/api/platform/forms/settings",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar la configuración de la organización con una versión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/settings",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Guardar la configuración de Plataforma con una versión vieja",
+      "method": "PUT",
+      "path": "/api/platform/forms/settings",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Guardar por encima del tope efectivo de Formularios",
+      "method": "PUT",
+      "path": "/api/organization/forms/settings",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí un tamaño dentro del rango permitido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Settings.Invalid",
+        "errors": {
+          "maxFileMiB": [
+            "Elegí un tamaño entre 1 y 7 MB."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar por encima del máximo de Plataforma",
+      "method": "PUT",
+      "path": "/api/platform/forms/settings",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Invalid data",
+        "status": 400,
+        "detail": "Choose a size within the allowed range.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Settings.Invalid",
+        "errors": {
+          "maxFileMiB": [
+            "Choose a size between 1 and 25 MB."
+          ]
+        }
       }
     }
   ]

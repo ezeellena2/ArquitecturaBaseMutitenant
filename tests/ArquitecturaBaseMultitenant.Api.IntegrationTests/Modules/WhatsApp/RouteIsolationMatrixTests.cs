@@ -1,7 +1,11 @@
+using System.Net.Http.Headers;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -91,6 +95,11 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"GET {root}/conversations/{{id:guid}}/transfer-options/teams"] = Foreign(w => new Probe(caller, Chat(w) + "/transfer-options/teams"));
         cases[$"POST {root}/conversations/{{id:guid}}/messages/{{messageid:guid}}/review"] = Foreign(
             w => new Probe(caller, Chat(w) + $"/messages/{w.B(message)}/review"));
+        cases[$"POST {root}/conversations/{{id:guid}}/attachments"] = Foreign(
+            w => new Probe(caller, Chat(w) + "/attachments", ChatFileForm()));
+        foreach (var variant in new[] { "content", "thumbnail" })
+            cases[$"GET {root}/conversations/{{id:guid}}/files/{{fileid:guid}}/{variant}"] = Foreign(
+                w => new Probe(caller, $"{Chat(w)}/files/{w.B(kind + "-file")}/{variant}"));
         if (caller == Caller.Business)
         {
             cases[$"GET {root}/conversations/{{id:guid}}/forms"] = Foreign(w => new Probe(caller, Chat(w) + "/forms"));
@@ -139,6 +148,8 @@ public sealed partial class RouteIsolationMatrixTests
         var internalNote = WhatsAppChatMessage.Note(internalChat.Id, world.OwnerB.UserId, null, "Nota", nowUtc);
         await SaveAsync(world, world.OrganizationB, (_, db) => db.AddRange(template, customer, team, customerChat, internalChat, broadcast));
         await SaveAsync(world, world.OrganizationB, (_, db) => db.AddRange(customerNote, internalNote));
+        world.Foreign["whatsapp.customer-chat-file"] = await SeedWhatsAppFileAsync(world, customerChat.Id, nowUtc);
+        world.Foreign["whatsapp.internal-chat-file"] = await SeedWhatsAppFileAsync(world, internalChat.Id, nowUtc);
         // El vínculo es compartido: se guarda desde la organización, con el acceso clasificado.
         await SaveAsync(world, world.OrganizationB, (_, db) => db.Add(link), TenantKind.Business);
 
@@ -154,7 +165,25 @@ public sealed partial class RouteIsolationMatrixTests
         world.Foreign["whatsapp.link"] = link.Id;
         world.OpenDoors.AddRange([(Caller.Business, "/api/organization/whatsapp/numbers"), (Caller.Consumer, "/api/me/whatsapp/conversations")]);
         world.SeededTables.AddRange(["identity.WhatsAppChannels", "tenant.WhatsAppChats", "tenant.WhatsAppCustomers",
-            "tenant.WhatsAppBroadcasts", "engagement.WhatsAppConversationLinks", "tenant.WhatsAppChatMessages"]);
+            "tenant.WhatsAppBroadcasts", "engagement.WhatsAppConversationLinks", "tenant.WhatsAppChatMessages", "tenant.WhatsAppChatFiles"]);
+    }
+
+    private static MultipartFormDataContent ChatFileForm()
+    {
+        var photo = new ByteArrayContent(ContractExamplePhoto.Create());
+        photo.Headers.ContentType = new MediaTypeHeaderValue(FileMediaTypes.Png);
+        return new MultipartFormDataContent { { photo, "file", "matriz.png" } };
+    }
+
+    private static async Task<Guid> SeedWhatsAppFileAsync(World world, Guid chatId, DateTime nowUtc)
+    {
+        await using var scope = world.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(world.OrganizationB);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var message = WhatsAppChatMessage.Inbound(chatId, "wamid.matrix." + Guid.NewGuid().ToString("N"), null, WhatsAppMediaKind.Image, nowUtc);
+        return await ContractExamplePhoto.StoreAsync(services, WhatsAppChatMediaPolicy.Use, "archivo.png",
+            id => db.AddRange(message, WhatsAppChatFile.Outbound(message, id)), Ct);
     }
 
     private static async Task SaveAsync(World world, Guid? tenantId, Action<IServiceProvider, ApplicationDbContext> add,

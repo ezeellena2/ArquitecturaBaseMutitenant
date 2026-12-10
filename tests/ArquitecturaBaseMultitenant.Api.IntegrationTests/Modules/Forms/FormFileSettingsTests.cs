@@ -101,7 +101,7 @@ public sealed class FormFileSettingsTests
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
-    private static async Task<HttpClient> OperatorAsync(WebApplicationFactory<Program> host, string permission)
+    internal static async Task<HttpClient> OperatorAsync(WebApplicationFactory<Program> host, string permission)
     {
         var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(host, client, Ct);

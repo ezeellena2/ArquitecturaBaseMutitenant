@@ -48,6 +48,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         using var host = CreateHost(new FakeFormChannel { ConnectedNumber = true }, clock, fileStorage: storage);
         var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Publicación con foto");
         using var http = client;
+        Assert.False(await HasFileStorageAsync(http));
         using var request = new HttpRequestMessage(HttpMethod.Post, Root)
         {
             Content = JsonContent.Create(new
@@ -66,6 +67,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal("CameraOnly", question.GetProperty("photoSource").GetString());
 
         storage.IsConfigured = true;
+        Assert.True(await HasFileStorageAsync(http));
         var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
         storage.IsConfigured = false;
         using var check = await http.PostAsync($"{Root}/{formId}/publication-checks", content: null, Ct);
@@ -92,6 +94,13 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var snapshot = await db.Set<FormVersion>().AsNoTracking().SingleAsync(row => row.DefinitionId == formId, Ct);
         Assert.Equal(14 * FormFileLimits.BytesPerMiB, snapshot.MaxFileBytes);
+    }
+
+    private static async Task<bool> HasFileStorageAsync(HttpClient client)
+    {
+        var profile = await client.GetFromJsonAsync<JsonElement>("/api/me", Ct);
+        return Assert.Single(profile.GetProperty("moduleCapabilities").EnumerateArray(),
+            item => item.GetProperty("key").GetString() == "form-files").GetProperty("available").GetBoolean();
     }
 
     private async Task<FakeTimeProvider> StartClockAsync(int plusMinutes)
@@ -1318,7 +1327,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             });
         });
 
-    private sealed class SwitchingFileStorage : IFileStorageStatus
+    internal sealed class SwitchingFileStorage : IFileStorageStatus
     {
         public bool IsConfigured { get; set; }
     }

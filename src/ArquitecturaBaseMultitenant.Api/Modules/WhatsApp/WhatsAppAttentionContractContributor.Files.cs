@@ -117,6 +117,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
             add(404, WhatsAppErrors.ChatFileNotFoundCode, null);
         if (!path.EndsWith(AttachmentPath, StringComparison.Ordinal)) return;
 
+        errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
         errors.Add(HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"));
         errors.Add(HttpContractDocumentation.CoreError(409, "Request.InProgress"));
         errors.Add(HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"));

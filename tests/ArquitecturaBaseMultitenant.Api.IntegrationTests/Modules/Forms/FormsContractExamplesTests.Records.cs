@@ -199,7 +199,8 @@ public sealed partial class FormsContractExamplesTests
 
     /// <summary>Una respuesta que entra por el puerto del canal, recibida en <paramref name="receivedUtc"/>.</summary>
     private static async Task<Guid> CaptureAsync(IServiceProvider services, ControllableClock clock, Guid tenantId, Guid formId,
-        Guid versionId, StructuredRecipient respondent, DateTime receivedUtc, IReadOnlyList<StructuredCapturedValue> values)
+        Guid versionId, StructuredRecipient respondent, DateTime receivedUtc, IReadOnlyList<StructuredCapturedValue> values,
+        IReadOnlyList<StructuredCapturedFile>? files = null)
     {
         clock.Freeze(new DateTimeOffset(receivedUtc));
         try
@@ -208,7 +209,7 @@ public sealed partial class FormsContractExamplesTests
             scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
             var captured = await scope.ServiceProvider.GetRequiredService<IStructuredRecordSink>().CaptureAsync(
                 new StructuredRecordCapture($"whatsapp:{Guid.CreateVersion7():D}", formId, versionId, respondent,
-                    receivedUtc.AddMinutes(-2), values, "es-AR"), Ct);
+                    receivedUtc.AddMinutes(-2), values, "es-AR") { Files = files ?? [] }, Ct);
             Assert.True(captured.IsSuccess, captured.IsFailure ? captured.Error.Code : null);
             return captured.Value.RecordId;
         }

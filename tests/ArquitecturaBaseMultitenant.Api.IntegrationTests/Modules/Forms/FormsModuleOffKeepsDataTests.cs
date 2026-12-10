@@ -51,6 +51,7 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
         // 1. Plataforma lo prende; la organización crea un catálogo a mano, publica la v1 de un formulario, captura una respuesta
         //    y deja aceptada una segunda publicación en curso (v2) sin procesarla todavía.
         var version = await TurnAsync(platform, tenant, true, 0);
+        await AssertFileCapabilityAsync(client, available: true);
         var catalogId = await CreateCatalogAsync(client);
         var (formId, v1Id, fieldId) = await CreateAndPublishV1Async(client, host.Services);
         var recordId = await CaptureOwnerRecordAsync(host.Services, tenant, formId, v1Id, owner.UserId, fieldId);
@@ -64,6 +65,7 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
 
         // 2. Apagado: sus rutas de Catálogos y de Formularios dan 404, y FormPublicationWorker no toma la publicación abierta ni la pasa a Failed.
         version = await TurnAsync(platform, tenant, false, version);
+        await AssertFileCapabilityAsync(client, available: false);
         foreach (var path in new[]
                  {
                      Catalogs,
@@ -73,6 +75,7 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
                      $"{Catalogs}/{catalogId:D}/export",
                      Catalogs + "/template",
                      Forms,
+                     Forms + "/settings",
                      Forms + "/filter-counts",
                      $"{Forms}/{formId:D}",
                      $"{Forms}/{formId:D}/publications/{v2PublicationId:D}",
@@ -91,6 +94,7 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
 
         // 3. Prendido otra vez: el catálogo, la respuesta y la publicación abierta siguen tal cual, y la siguiente vuelta del worker la publica.
         await TurnAsync(platform, tenant, true, version);
+        await AssertFileCapabilityAsync(client, available: true);
         Assert.Equal(catalogBefore, await ViewCatalogAsync(client, catalogId));
         Assert.Equal(countsBefore, await CountAsync(host.Services, tenant));
 
@@ -111,6 +115,16 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
         var savedValue = await verifyDb.Set<FormRecordValue>().AsNoTracking().SingleAsync(v => v.RecordId == recordId, Ct);
         Assert.Equal(1, savedRecord.Number);
         Assert.Equal("Respuesta conservada", savedValue.TextValue);
+    }
+
+    private static async Task AssertFileCapabilityAsync(HttpClient client, bool available)
+    {
+        var profile = await client.GetFromJsonAsync<JsonElement>("/api/me", Ct);
+        var capability = Assert.Single(profile.GetProperty("moduleCapabilities").EnumerateArray(),
+            item => item.GetProperty("key").GetString() == "form-files");
+        Assert.Equal(available, capability.GetProperty("available").GetBoolean());
+        Assert.False(capability.GetProperty("canConfigure").GetBoolean());
+        Assert.False(capability.GetProperty("canReadUsage").GetBoolean());
     }
 
     private static async Task<uint> TurnAsync(HttpClient platform, Guid tenant, bool enabled, uint version)

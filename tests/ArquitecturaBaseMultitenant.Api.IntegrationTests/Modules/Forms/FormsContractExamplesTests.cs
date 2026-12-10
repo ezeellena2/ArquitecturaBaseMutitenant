@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -39,6 +40,7 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
     {
         // Con el tope del cuerpo de Kestrel, que TestServer no trae: el 413 del alta de más de 512 KiB sale como en producción.
         var channel = new FormPublicationsTests.FakeFormChannel();
+        var storage = new FormPublicationsTests.SwitchingFileStorage { IsConfigured = true };
         var clock = new ControllableClock();
         using var host = factory.WithWebHostBuilder(builder =>
         {
@@ -48,6 +50,8 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
                 services.AddSingleton<IStartupFilter>(new KestrelRequestFeatures());
                 services.RemoveAll<IStructuredFormChannel>();
                 services.AddScoped<IStructuredFormChannel>(_ => channel);
+                services.RemoveAll<IFileStorageStatus>();
+                services.AddSingleton<IFileStorageStatus>(storage);
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(clock);
             });
@@ -571,6 +575,9 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
         await RecordFormRecordExamplesAsync(host.Services, clock, tenantId, ownerId, suppliersId, supplierItems[0], supplierItems[1], plazo);
         await RecordPersonDataExamplesAsync(tenantId, ownerId, memberId);
         await RecordFormLifecycleExamplesAsync(channel, tenantId, ownerId);
+        var photoForm = await RecordFormFileChecksAsync(host.Services, tenantId, storage);
+        await RecordFormFileRecordAsync(host.Services, channel, clock, tenantId, ownerId, photoForm);
+        await RecordFormFileSettingsAsync(host, tenantId);
 
         _recorder.Publish();
     }

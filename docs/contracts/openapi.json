@@ -6199,13 +6199,33 @@
             }
           },
           "400": {
-            "description": "Bad Request; Request.IdempotencyKeyRequired; WhatsApp.Chat.FileTooLarge; WhatsApp.Chat.FileUnsupported; WhatsApp.Chat.UploadTimedOut",
+            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; WhatsApp.Chat.FileTooLarge; WhatsApp.Chat.FileUnsupported; WhatsApp.Chat.UploadTimedOut",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
                   "Request.IdempotencyKeyRequired.es": {
                     "value": {
                       "type": "about:blank",
@@ -6690,6 +6710,13 @@
           },
           {
             "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 400,
             "code": "Request.IdempotencyKeyRequired",
             "field": null,
             "es": "Falta la clave para identificar esta solicitud.",
@@ -6887,33 +6914,13 @@
             }
           },
           "404": {
-            "description": "Not Found; WhatsApp.Conversation.NotFound; WhatsApp.Chat.FileNotFound",
+            "description": "Not Found; WhatsApp.Chat.FileNotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "WhatsApp.Conversation.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos esa conversación.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "WhatsApp.Conversation.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find that conversation.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "WhatsApp.Chat.FileNotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -6997,13 +7004,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 404,
-            "code": "WhatsApp.Conversation.NotFound",
-            "field": null,
-            "es": "No encontramos esa conversación.",
-            "en": "We couldn't find that conversation."
-          },
           {
             "status": 404,
             "code": "WhatsApp.Chat.FileNotFound",
@@ -7180,33 +7180,13 @@
             }
           },
           "404": {
-            "description": "Not Found; WhatsApp.Conversation.NotFound; WhatsApp.Chat.FileNotFound",
+            "description": "Not Found; WhatsApp.Chat.FileNotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "WhatsApp.Conversation.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos esa conversación.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "WhatsApp.Conversation.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find that conversation.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "WhatsApp.Chat.FileNotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -7300,13 +7280,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 404,
-            "code": "WhatsApp.Conversation.NotFound",
-            "field": null,
-            "es": "No encontramos esa conversación.",
-            "en": "We couldn't find that conversation."
-          },
           {
             "status": 404,
             "code": "WhatsApp.Chat.FileNotFound",
@@ -11240,13 +11213,33 @@
             }
           },
           "400": {
-            "description": "Bad Request; Request.IdempotencyKeyRequired; WhatsApp.Chat.FileTooLarge; WhatsApp.Chat.FileUnsupported; WhatsApp.Chat.UploadTimedOut",
+            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; WhatsApp.Chat.FileTooLarge; WhatsApp.Chat.FileUnsupported; WhatsApp.Chat.UploadTimedOut",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
                   "Request.IdempotencyKeyRequired.es": {
                     "value": {
                       "type": "about:blank",
@@ -11731,6 +11724,13 @@
           },
           {
             "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 400,
             "code": "Request.IdempotencyKeyRequired",
             "field": null,
             "es": "Falta la clave para identificar esta solicitud.",
@@ -11928,33 +11928,13 @@
             }
           },
           "404": {
-            "description": "Not Found; WhatsApp.Conversation.NotFound; WhatsApp.Chat.FileNotFound",
+            "description": "Not Found; WhatsApp.Chat.FileNotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "WhatsApp.Conversation.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos esa conversación.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "WhatsApp.Conversation.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find that conversation.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "WhatsApp.Chat.FileNotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -12038,13 +12018,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 404,
-            "code": "WhatsApp.Conversation.NotFound",
-            "field": null,
-            "es": "No encontramos esa conversación.",
-            "en": "We couldn't find that conversation."
-          },
           {
             "status": 404,
             "code": "WhatsApp.Chat.FileNotFound",
@@ -12221,33 +12194,13 @@
             }
           },
           "404": {
-            "description": "Not Found; WhatsApp.Conversation.NotFound; WhatsApp.Chat.FileNotFound",
+            "description": "Not Found; WhatsApp.Chat.FileNotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "WhatsApp.Conversation.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos esa conversación.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "WhatsApp.Conversation.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find that conversation.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "WhatsApp.Chat.FileNotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -12341,13 +12294,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 404,
-            "code": "WhatsApp.Conversation.NotFound",
-            "field": null,
-            "es": "No encontramos esa conversación.",
-            "en": "We couldn't find that conversation."
-          },
           {
             "status": 404,
             "code": "WhatsApp.Chat.FileNotFound",
@@ -15350,13 +15296,33 @@
             }
           },
           "400": {
-            "description": "Bad Request; Request.IdempotencyKeyRequired; WhatsApp.Chat.FileTooLarge; WhatsApp.Chat.FileUnsupported; WhatsApp.Chat.UploadTimedOut",
+            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; WhatsApp.Chat.FileTooLarge; WhatsApp.Chat.FileUnsupported; WhatsApp.Chat.UploadTimedOut",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
                   "Request.IdempotencyKeyRequired.es": {
                     "value": {
                       "type": "about:blank",
@@ -15841,6 +15807,13 @@
           },
           {
             "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 400,
             "code": "Request.IdempotencyKeyRequired",
             "field": null,
             "es": "Falta la clave para identificar esta solicitud.",
@@ -16038,33 +16011,13 @@
             }
           },
           "404": {
-            "description": "Not Found; WhatsApp.Conversation.NotFound; WhatsApp.Chat.FileNotFound",
+            "description": "Not Found; WhatsApp.Chat.FileNotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "WhatsApp.Conversation.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos esa conversación.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "WhatsApp.Conversation.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find that conversation.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "WhatsApp.Chat.FileNotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -16148,13 +16101,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 404,
-            "code": "WhatsApp.Conversation.NotFound",
-            "field": null,
-            "es": "No encontramos esa conversación.",
-            "en": "We couldn't find that conversation."
-          },
           {
             "status": 404,
             "code": "WhatsApp.Chat.FileNotFound",
@@ -16331,33 +16277,13 @@
             }
           },
           "404": {
-            "description": "Not Found; WhatsApp.Conversation.NotFound; WhatsApp.Chat.FileNotFound",
+            "description": "Not Found; WhatsApp.Chat.FileNotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "WhatsApp.Conversation.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos esa conversación.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "WhatsApp.Conversation.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find that conversation.",
-                      "code": "WhatsApp.Conversation.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "WhatsApp.Chat.FileNotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -16451,13 +16377,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 404,
-            "code": "WhatsApp.Conversation.NotFound",
-            "field": null,
-            "es": "No encontramos esa conversación.",
-            "en": "We couldn't find that conversation."
-          },
           {
             "status": 404,
             "code": "WhatsApp.Chat.FileNotFound",
@@ -143515,6 +143434,14 @@
                 }
               }
             }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int32"
           },
           "publicationId": {
             "type": [

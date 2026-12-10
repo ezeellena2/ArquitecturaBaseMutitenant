@@ -180,7 +180,8 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
     private static void AddConversationErrors(string path, Action<int, string, string?> add)
     {
         if (!path.Contains("/conversations/{id}", StringComparison.Ordinal)) return;
-        add(404, path.StartsWith("/api/me/", StringComparison.Ordinal) ? WhatsAppErrors.LinkNotFoundCode : WhatsAppErrors.ConversationNotFoundCode, null);
+        if (!path.Contains(ChatFilePath, StringComparison.Ordinal))
+            add(404, path.StartsWith("/api/me/", StringComparison.Ordinal) ? WhatsAppErrors.LinkNotFoundCode : WhatsAppErrors.ConversationNotFoundCode, null);
         if (path.EndsWith("/take", StringComparison.Ordinal) || path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/templates", StringComparison.Ordinal))
         {
             add(409, WhatsAppErrors.ConversationTakenByOtherCode, null);
