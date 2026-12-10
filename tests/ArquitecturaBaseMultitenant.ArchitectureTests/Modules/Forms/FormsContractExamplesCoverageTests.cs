@@ -28,15 +28,6 @@ public sealed class FormsContractExamplesCoverageTests
         ["PUT /api/organization/forms/{id}/draft 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["Forms.Draft.RecipientFilterForCustomers"] = "E16 B7: filtro según quien lo recibe en un formulario solo para clientes (K1 publica el código)",
-        ["Forms.Draft.ConditionInvalid"] = "E19 B3: condición que el borrador no puede guardar. B10 graba el ejemplo.",
-        ["Forms.Draft.FormulaInvalid"] = "E19 B3: fórmula que el borrador no puede guardar. B10 graba el ejemplo.",
-        ["Forms.Draft.RowsInvalid"] = "E19 B3: configuración de bloque que el borrador no puede guardar. B10 graba el ejemplo.",
-        ["Forms.Draft.RowsEmpty"] = "E19 B3: bloque vacío en los problemas de publicación. B10 graba el ejemplo.",
-        ["WhatsApp.Flow.ConditionNotSupported"] = "E19 B4: condición fuera del perfil del canal en los problemas de publicación. B10 graba el ejemplo.",
-        ["WhatsApp.Flow.RowsMinimumOverLimit"] = "E19 B4: mínimo del bloque fuera del límite del canal en los problemas de publicación. B10 graba el ejemplo.",
-        ["WhatsApp.Flow.ValidationUnlocated"] = "E19 B4: rechazo del canal en el estado de publicación. B10 graba el ejemplo.",
-        ["Forms.Record.RowsInvalid"] = "E19 B6: captura rechazada en la tarjeta de la respuesta. B10 graba el ejemplo.",
-        ["Forms.RecordExport.TooManyRows"] = "E19 B8: exportación con más de 100.000 filas. B10 graba el ejemplo.",
     };
 
     [Fact]
@@ -67,6 +58,30 @@ public sealed class FormsContractExamplesCoverageTests
 
         Assert.Empty(undeclared);
     }
+
+    [Theory]
+    [InlineData(ExamplesFile, Prefix + "/{id}/publication-checks", "code", "Forms.Draft.RowsEmpty")]
+    [InlineData(ExamplesFile, Prefix + "/{id}/publication-checks", "code", "WhatsApp.Flow.ConditionNotSupported")]
+    [InlineData(ExamplesFile, Prefix + "/{id}/publication-checks", "code", "WhatsApp.Flow.RowsMinimumOverLimit")]
+    [InlineData(ExamplesFile, Prefix + "/{id}/publications/{publicationId}", "errorCode", "WhatsApp.Flow.ValidationUnlocated")]
+    [InlineData("whatsapp-form-logic.json", "/api/organization/whatsapp/customers/conversations/{id}", "errorCode", "Forms.Record.RowsInvalid")]
+    public void Every_embedded_logic_error_has_an_example_of_a_real_run(string file, string path, string property, string code)
+    {
+        using var examples = Read("examples", file);
+        Assert.Contains(examples.RootElement.GetProperty("examples").EnumerateArray(), example =>
+            example.GetProperty("path").GetString() == path && example.GetProperty("status").GetInt32() == 200
+            && example.TryGetProperty("body", out var body) && ContainsCode(body, property, code));
+    }
+
+    private static bool ContainsCode(JsonElement value, string property, string code) => value.ValueKind switch
+    {
+        JsonValueKind.Array => value.EnumerateArray().Any(child => ContainsCode(child, property, code)),
+        JsonValueKind.Object => value.EnumerateObject().Any(child =>
+            (child.NameEquals(property) && child.Value.ValueKind == JsonValueKind.String && child.Value.GetString() == code)
+            || ContainsCode(child.Value, property, code)),
+        _ => false,
+    };
+
 
     [Fact]
     public void Guard_detects_a_missing_success_and_a_missing_business_error_and_accepts_them_when_recorded()

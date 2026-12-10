@@ -7628,6 +7628,2036 @@
           ]
         }
       }
+    },
+    {
+      "name": "Alta del formulario antes de mover una pregunta al bloque",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000066",
+        "name": "Pedido de materiales",
+        "prefix": "PED",
+        "prefixLocked": false,
+        "audience": "Employees",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000067",
+            "type": "Number",
+            "label": "Cantidad",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": 0,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          }
+        ],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": true,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 26,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null,
+        "maxFileMiB": 7
+      }
+    },
+    {
+      "name": "Pedido de materiales · v1",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000068",
+        "state": "Published",
+        "versionNumber": 1,
+        "flowName": "Pedido de materiales · v1 · 00000000",
+        "errorCode": null,
+        "issues": null,
+        "requestedBy": null
+      }
+    },
+    {
+      "name": "Guardar preguntas, opciones, cálculos y bloque en una operación",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 200,
+      "body": {
+        "version": 27,
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000069",
+            "type": "Choice",
+            "label": "Estado",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000070",
+                "label": "Mostrar"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000071",
+                "label": "Omitir"
+              }
+            ],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000072",
+            "type": "ShortText",
+            "label": "Nota",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "visibleIf": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000069",
+                "operator": "in",
+                "values": [
+                  "00000000-0000-4000-8000-000000000070"
+                ]
+              }
+            ]
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000073",
+            "type": "Rows",
+            "label": "Productos",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rows": {
+              "minRows": 0,
+              "maxRows": 3
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000074",
+            "type": "Number",
+            "label": "Cantidad",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": 3,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000075",
+            "type": "ShortText",
+            "label": "Producto",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000076",
+            "type": "Calculation",
+            "label": "Importe",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000074"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000077",
+            "type": "Calculation",
+            "label": "Total",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "rowSum",
+                  "fieldId": "00000000-0000-4000-8000-000000000076"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            }
+          }
+        ],
+        "titles": []
+      }
+    },
+    {
+      "name": "Copiar un formulario con condiciones, cálculos y bloque",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/copies",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000078",
+        "name": "Copia del pedido",
+        "prefix": "PEDC",
+        "prefixLocked": false,
+        "audience": "Employees",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000069",
+            "type": "Choice",
+            "label": "Estado",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000070",
+                "label": "Mostrar"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000071",
+                "label": "Omitir"
+              }
+            ],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000072",
+            "type": "ShortText",
+            "label": "Nota",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "visibleIf": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000069",
+                "operator": "in",
+                "values": [
+                  "00000000-0000-4000-8000-000000000070"
+                ]
+              }
+            ]
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000073",
+            "type": "Rows",
+            "label": "Productos",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rows": {
+              "minRows": 0,
+              "maxRows": 3
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000074",
+            "type": "Number",
+            "label": "Cantidad",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": 3,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000075",
+            "type": "ShortText",
+            "label": "Producto",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000076",
+            "type": "Calculation",
+            "label": "Importe",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000074"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000077",
+            "type": "Calculation",
+            "label": "Total",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "rowSum",
+                  "fieldId": "00000000-0000-4000-8000-000000000076"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            }
+          }
+        ],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": true,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 28,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null,
+        "maxFileMiB": 7
+      }
+    },
+    {
+      "name": "Comprobar condiciones y una pregunta que pasa al bloque",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "canPublish": true,
+        "nextVersionNumber": 2,
+        "hasConnectedNumber": true,
+        "hasAccountWithoutFlow": false,
+        "issues": [],
+        "changes": [
+          {
+            "kind": "Added",
+            "fieldId": "00000000-0000-4000-8000-000000000069",
+            "label": "Estado"
+          },
+          {
+            "kind": "Added",
+            "fieldId": "00000000-0000-4000-8000-000000000072",
+            "label": "Nota"
+          },
+          {
+            "kind": "Added",
+            "fieldId": "00000000-0000-4000-8000-000000000073",
+            "label": "Productos"
+          },
+          {
+            "kind": "movedToBlock",
+            "fieldId": "00000000-0000-4000-8000-000000000074",
+            "label": "Cantidad"
+          },
+          {
+            "kind": "Added",
+            "fieldId": "00000000-0000-4000-8000-000000000075",
+            "label": "Producto"
+          },
+          {
+            "kind": "Added",
+            "fieldId": "00000000-0000-4000-8000-000000000076",
+            "label": "Importe"
+          },
+          {
+            "kind": "Added",
+            "fieldId": "00000000-0000-4000-8000-000000000077",
+            "label": "Total"
+          }
+        ],
+        "warnings": [],
+        "nextRecordNumber": "PED-000001",
+        "reactivates": false,
+        "componentCount": 7
+      }
+    },
+    {
+      "name": "Pedido de materiales · v2",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000079",
+        "state": "Published",
+        "versionNumber": 2,
+        "flowName": "Pedido de materiales · v2 · 00000000",
+        "errorCode": null,
+        "issues": null,
+        "requestedBy": null
+      }
+    },
+    {
+      "name": "Leer la definición con condiciones, cálculos y bloque",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000066",
+        "name": "Pedido de materiales",
+        "prefix": "PED",
+        "prefixLocked": true,
+        "audience": "Employees",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000069",
+            "type": "Choice",
+            "label": "Estado",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000070",
+                "label": "Mostrar"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000071",
+                "label": "Omitir"
+              }
+            ],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000072",
+            "type": "ShortText",
+            "label": "Nota",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "visibleIf": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000069",
+                "operator": "in",
+                "values": [
+                  "00000000-0000-4000-8000-000000000070"
+                ]
+              }
+            ]
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000073",
+            "type": "Rows",
+            "label": "Productos",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rows": {
+              "minRows": 0,
+              "maxRows": 3
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000074",
+            "type": "Number",
+            "label": "Cantidad",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": 3,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000075",
+            "type": "ShortText",
+            "label": "Producto",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000076",
+            "type": "Calculation",
+            "label": "Importe",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000074"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000077",
+            "type": "Calculation",
+            "label": "Total",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "rowSum",
+                  "fieldId": "00000000-0000-4000-8000-000000000076"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            }
+          }
+        ],
+        "titles": [],
+        "activeVersion": {
+          "id": "00000000-0000-4000-8000-000000000080",
+          "number": 2,
+          "publishedAtUtc": "2026-11-27T12:00:00Z"
+        },
+        "publication": {
+          "id": "00000000-0000-4000-8000-000000000079",
+          "state": "Published",
+          "versionNumber": 2,
+          "flowName": "Pedido de materiales · v2 · 00000000",
+          "errorCode": null,
+          "issues": null,
+          "requestedBy": null
+        },
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": true,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 27,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null,
+        "maxFileMiB": 7
+      }
+    },
+    {
+      "name": "Columnas con preguntas dentro del bloque",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/columns",
+      "status": 200,
+      "body": {
+        "formName": "Pedido de materiales",
+        "prefix": "PED",
+        "activeVersionNumber": 2,
+        "columns": [
+          {
+            "key": "field:00000000-0000-4000-8000-000000000069",
+            "fieldId": "00000000-0000-4000-8000-000000000069",
+            "label": "Estado",
+            "type": "Choice",
+            "retired": false,
+            "sortable": true,
+            "decimals": null,
+            "catalogField": null
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000072",
+            "fieldId": "00000000-0000-4000-8000-000000000072",
+            "label": "Nota",
+            "type": "ShortText",
+            "retired": false,
+            "sortable": true,
+            "decimals": null,
+            "catalogField": null
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000073",
+            "fieldId": "00000000-0000-4000-8000-000000000073",
+            "label": "Productos",
+            "type": "Rows",
+            "retired": false,
+            "sortable": false,
+            "decimals": null,
+            "catalogField": null,
+            "questions": [
+              {
+                "key": "field:00000000-0000-4000-8000-000000000074",
+                "fieldId": "00000000-0000-4000-8000-000000000074",
+                "label": "Cantidad",
+                "type": "Number",
+                "retired": false,
+                "sortable": false,
+                "decimals": 3,
+                "catalogField": null
+              },
+              {
+                "key": "field:00000000-0000-4000-8000-000000000075",
+                "fieldId": "00000000-0000-4000-8000-000000000075",
+                "label": "Producto",
+                "type": "ShortText",
+                "retired": false,
+                "sortable": false,
+                "decimals": null,
+                "catalogField": null
+              },
+              {
+                "key": "field:00000000-0000-4000-8000-000000000076",
+                "fieldId": "00000000-0000-4000-8000-000000000076",
+                "label": "Importe",
+                "type": "Calculation",
+                "retired": false,
+                "sortable": false,
+                "decimals": 2,
+                "catalogField": null,
+                "currency": "ARS"
+              }
+            ]
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000077",
+            "fieldId": "00000000-0000-4000-8000-000000000077",
+            "label": "Total",
+            "type": "Calculation",
+            "retired": false,
+            "sortable": true,
+            "decimals": 2,
+            "catalogField": null,
+            "currency": "ARS"
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000067",
+            "fieldId": "00000000-0000-4000-8000-000000000067",
+            "label": "Cantidad",
+            "type": "Number",
+            "retired": true,
+            "sortable": true,
+            "decimals": 0,
+            "catalogField": null
+          }
+        ],
+        "versions": [
+          2,
+          1
+        ],
+        "searchLabels": []
+      }
+    },
+    {
+      "name": "Planilla con dos condiciones en el mismo ítem y una pregunta oculta",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/search",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000081",
+            "displayNumber": "PED-000001",
+            "versionNumber": 2,
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "channel": "whatsapp",
+            "respondent": {
+              "kind": "Member",
+              "id": "00000000-0000-4000-8000-000000000082",
+              "name": null
+            },
+            "companies": [],
+            "values": {
+              "00000000-0000-4000-8000-000000000069": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000071",
+                    "label": "Omitir",
+                    "code": null,
+                    "detail": null,
+                    "value": null,
+                    "catalogName": null,
+                    "fields": []
+                  }
+                ]
+              },
+              "00000000-0000-4000-8000-000000000072": {
+                "kind": "hidden"
+              },
+              "00000000-0000-4000-8000-000000000073": {
+                "kind": "rows",
+                "count": 2
+              },
+              "00000000-0000-4000-8000-000000000077": {
+                "kind": "money",
+                "amount": 12.2400000000,
+                "currency": "ARS"
+              }
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Respuesta con monto, bloque e ítem sin valores",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000081",
+        "displayNumber": "PED-000001",
+        "versionNumber": 2,
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "channel": "whatsapp",
+        "respondent": {
+          "kind": "Member",
+          "id": "00000000-0000-4000-8000-000000000082",
+          "name": null
+        },
+        "companies": [],
+        "formName": "Pedido de materiales",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000069",
+            "type": "Choice",
+            "label": "Estado",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000072",
+            "type": "ShortText",
+            "label": "Nota",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000073",
+            "type": "Rows",
+            "label": "Productos",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000074",
+            "type": "Number",
+            "label": "Cantidad",
+            "maxLength": null,
+            "decimals": 3,
+            "catalogFields": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000075",
+            "type": "ShortText",
+            "label": "Producto",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000076",
+            "type": "Calculation",
+            "label": "Importe",
+            "maxLength": null,
+            "decimals": 2,
+            "catalogFields": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000074"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000073"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000077",
+            "type": "Calculation",
+            "label": "Total",
+            "maxLength": null,
+            "decimals": 2,
+            "catalogFields": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "rowSum",
+                  "fieldId": "00000000-0000-4000-8000-000000000076"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            }
+          }
+        ],
+        "titles": [],
+        "values": {
+          "00000000-0000-4000-8000-000000000069": {
+            "kind": "choices",
+            "choices": [
+              {
+                "id": "00000000-0000-4000-8000-000000000071",
+                "label": "Omitir",
+                "code": null,
+                "detail": null,
+                "value": null,
+                "catalogName": null,
+                "fields": []
+              }
+            ]
+          },
+          "00000000-0000-4000-8000-000000000072": {
+            "kind": "hidden"
+          },
+          "00000000-0000-4000-8000-000000000073": {
+            "kind": "rows",
+            "count": 2,
+            "rows": [
+              {
+                "position": 0,
+                "values": {
+                  "00000000-0000-4000-8000-000000000074": {
+                    "kind": "number",
+                    "number": "12.245"
+                  },
+                  "00000000-0000-4000-8000-000000000075": {
+                    "kind": "text",
+                    "text": "Motor"
+                  },
+                  "00000000-0000-4000-8000-000000000076": {
+                    "kind": "money",
+                    "amount": 12.2400000000,
+                    "currency": "ARS"
+                  }
+                }
+              },
+              {
+                "position": 1,
+                "values": {
+                  "00000000-0000-4000-8000-000000000074": null,
+                  "00000000-0000-4000-8000-000000000075": null,
+                  "00000000-0000-4000-8000-000000000076": null
+                }
+              }
+            ]
+          },
+          "00000000-0000-4000-8000-000000000077": {
+            "kind": "money",
+            "amount": 12.2400000000,
+            "currency": "ARS"
+          }
+        },
+        "sentBy": null,
+        "conversationId": null,
+        "conversationInbox": null
+      }
+    },
+    {
+      "name": "Tablero con monto por moneda",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/dashboard",
+      "status": 200,
+      "body": {
+        "period": "Day",
+        "total": 1,
+        "buckets": [
+          {
+            "start": "2026-12-02",
+            "count": 1
+          },
+          {
+            "start": "2026-12-03",
+            "count": 0
+          }
+        ],
+        "numbers": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000077",
+            "label": "Total",
+            "decimals": 2,
+            "sum": "12.24",
+            "average": "12.24",
+            "min": "12.24",
+            "max": "12.24",
+            "buckets": [
+              {
+                "start": "2026-12-02",
+                "total": "12.24"
+              },
+              {
+                "start": "2026-12-03",
+                "total": "0"
+              }
+            ],
+            "currency": "ARS"
+          }
+        ],
+        "choices": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000069",
+            "label": "Estado",
+            "type": "Choice",
+            "catalogName": null,
+            "answered": 1,
+            "options": [
+              {
+                "label": "Omitir",
+                "count": 1,
+                "share": 1,
+                "sums": {
+                  "00000000-0000-4000-8000-000000000077": "12.24"
+                },
+                "sumShares": {
+                  "00000000-0000-4000-8000-000000000077": 1
+                },
+                "kind": null
+              }
+            ],
+            "others": null
+          }
+        ],
+        "respondents": [
+          {
+            "label": "",
+            "count": 1,
+            "share": 1,
+            "sums": {
+              "00000000-0000-4000-8000-000000000077": "12.24"
+            },
+            "sumShares": {
+              "00000000-0000-4000-8000-000000000077": 1
+            },
+            "kind": "Member"
+          }
+        ],
+        "respondentsOthers": null
+      }
+    },
+    {
+      "name": "Alta con 40 preguntas además del bloque",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000083",
+        "name": "Pedido completo",
+        "prefix": "MAX",
+        "prefixLocked": false,
+        "audience": "Employees",
+        "submitLabel": "",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000084",
+            "type": "Choice",
+            "label": "Estado",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000085",
+                "label": "Mostrar"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000086",
+                "label": "Omitir"
+              }
+            ],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000087",
+            "type": "ShortText",
+            "label": "Nota",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "visibleIf": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000084",
+                "operator": "in",
+                "values": [
+                  "00000000-0000-4000-8000-000000000085"
+                ]
+              }
+            ]
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000088",
+            "type": "Rows",
+            "label": "Productos",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rows": {
+              "minRows": 0,
+              "maxRows": 3
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000089",
+            "type": "Number",
+            "label": "Cantidad",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": 3,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000088"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000090",
+            "type": "ShortText",
+            "label": "Producto",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000088"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000091",
+            "type": "Calculation",
+            "label": "Importe",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000089"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000088"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000092",
+            "type": "Calculation",
+            "label": "Total",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "rowSum",
+                  "fieldId": "00000000-0000-4000-8000-000000000091"
+                }
+              ],
+              "currency": "ARS",
+              "decimals": 2
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000093",
+            "type": "ShortText",
+            "label": "Nota 1",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000094",
+            "type": "ShortText",
+            "label": "Nota 2",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000095",
+            "type": "ShortText",
+            "label": "Nota 3",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000096",
+            "type": "ShortText",
+            "label": "Nota 4",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000097",
+            "type": "ShortText",
+            "label": "Nota 5",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000098",
+            "type": "ShortText",
+            "label": "Nota 6",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000099",
+            "type": "ShortText",
+            "label": "Nota 7",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000100",
+            "type": "ShortText",
+            "label": "Nota 8",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000101",
+            "type": "ShortText",
+            "label": "Nota 9",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000102",
+            "type": "ShortText",
+            "label": "Nota 10",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000103",
+            "type": "ShortText",
+            "label": "Nota 11",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000104",
+            "type": "ShortText",
+            "label": "Nota 12",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000105",
+            "type": "ShortText",
+            "label": "Nota 13",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000106",
+            "type": "ShortText",
+            "label": "Nota 14",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000107",
+            "type": "ShortText",
+            "label": "Nota 15",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000108",
+            "type": "ShortText",
+            "label": "Nota 16",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000109",
+            "type": "ShortText",
+            "label": "Nota 17",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000110",
+            "type": "ShortText",
+            "label": "Nota 18",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000111",
+            "type": "ShortText",
+            "label": "Nota 19",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000112",
+            "type": "ShortText",
+            "label": "Nota 20",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000113",
+            "type": "ShortText",
+            "label": "Nota 21",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000114",
+            "type": "ShortText",
+            "label": "Nota 22",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000115",
+            "type": "ShortText",
+            "label": "Nota 23",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000116",
+            "type": "ShortText",
+            "label": "Nota 24",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000117",
+            "type": "ShortText",
+            "label": "Nota 25",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000118",
+            "type": "ShortText",
+            "label": "Nota 26",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000119",
+            "type": "ShortText",
+            "label": "Nota 27",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000120",
+            "type": "ShortText",
+            "label": "Nota 28",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000121",
+            "type": "ShortText",
+            "label": "Nota 29",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000122",
+            "type": "ShortText",
+            "label": "Nota 30",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000123",
+            "type": "ShortText",
+            "label": "Nota 31",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000124",
+            "type": "ShortText",
+            "label": "Nota 32",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000125",
+            "type": "ShortText",
+            "label": "Nota 33",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000126",
+            "type": "ShortText",
+            "label": "Nota 34",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          }
+        ],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": true,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 29,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null,
+        "maxFileMiB": 7
+      }
+    },
+    {
+      "name": "Alta con condición con una referencia ajena",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta condición.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.ConditionInvalid",
+        "errors": {
+          "questions.0.visibleIf.0": [
+            "Revisá esta condición."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar con condición con una referencia ajena",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta condición.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.ConditionInvalid",
+        "errors": {
+          "questions.0.visibleIf.0": [
+            "Revisá esta condición."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Alta con fórmula con una referencia ajena",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá la fórmula y los datos que usa.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.FormulaInvalid",
+        "errors": {
+          "questions.0.calculation": [
+            "Revisá la fórmula y los datos que usa."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar con fórmula con una referencia ajena",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá la fórmula y los datos que usa.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.FormulaInvalid",
+        "errors": {
+          "questions.0.calculation": [
+            "Revisá la fórmula y los datos que usa."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Alta con mínimo de ítems mayor al máximo",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá el mínimo, el máximo y las preguntas del bloque.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.RowsInvalid",
+        "errors": {
+          "questions.0.rows": [
+            "Revisá el mínimo, el máximo y las preguntas del bloque."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar con mínimo de ítems mayor al máximo",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá el mínimo, el máximo y las preguntas del bloque.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.RowsInvalid",
+        "errors": {
+          "questions.0.rows": [
+            "Revisá el mínimo, el máximo y las preguntas del bloque."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bloque vacío",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "contentHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "canPublish": false,
+        "nextVersionNumber": 1,
+        "hasConnectedNumber": true,
+        "hasAccountWithoutFlow": false,
+        "issues": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000127",
+            "titleId": null,
+            "choiceId": null,
+            "path": "questions.0",
+            "code": "Forms.Draft.RowsEmpty",
+            "limit": null,
+            "length": null
+          }
+        ],
+        "changes": [],
+        "warnings": [],
+        "nextRecordNumber": "VAC-000001",
+        "reactivates": false,
+        "componentCount": 5
+      }
+    },
+    {
+      "name": "Condición que no admite WhatsApp",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "contentHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "canPublish": false,
+        "nextVersionNumber": 1,
+        "hasConnectedNumber": true,
+        "hasAccountWithoutFlow": false,
+        "issues": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000128",
+            "titleId": null,
+            "choiceId": null,
+            "path": "questions.1.visibleIf.0",
+            "code": "WhatsApp.Flow.ConditionNotSupported",
+            "limit": null,
+            "length": null,
+            "reason": "number"
+          }
+        ],
+        "changes": [],
+        "warnings": [],
+        "nextRecordNumber": "CON-000001",
+        "reactivates": false
+      }
+    },
+    {
+      "name": "Mínimo fuera del límite de WhatsApp",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "contentHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "canPublish": false,
+        "nextVersionNumber": 1,
+        "hasConnectedNumber": true,
+        "hasAccountWithoutFlow": false,
+        "issues": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000129",
+            "titleId": null,
+            "choiceId": null,
+            "path": "questions.0.rows",
+            "code": "WhatsApp.Flow.RowsMinimumOverLimit",
+            "limit": 10,
+            "length": null,
+            "minimum": 11
+          }
+        ],
+        "changes": [],
+        "warnings": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000129",
+            "code": "RowsOverLimit",
+            "max": 12,
+            "maxLabel": null,
+            "limit": 10,
+            "people": null,
+            "dataName": null
+          }
+        ],
+        "nextRecordNumber": "MIN-000001",
+        "reactivates": false
+      }
+    },
+    {
+      "name": "Aviso de máximo de ítems de WhatsApp",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "contentHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "canPublish": true,
+        "nextVersionNumber": 1,
+        "hasConnectedNumber": true,
+        "hasAccountWithoutFlow": false,
+        "issues": [],
+        "changes": [],
+        "warnings": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000130",
+            "code": "RowsOverLimit",
+            "max": 12,
+            "maxLabel": null,
+            "limit": 10,
+            "people": null,
+            "dataName": null
+          }
+        ],
+        "nextRecordNumber": "LIM-000001",
+        "reactivates": false,
+        "componentCount": 6
+      }
+    },
+    {
+      "name": "WhatsApp rechazó el Flow sin indicar una pregunta",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000131",
+        "state": "Failed",
+        "versionNumber": 1,
+        "flowName": null,
+        "errorCode": "WhatsApp.Flow.ValidationUnlocated",
+        "issues": [
+          {
+            "fieldId": null,
+            "titleId": null,
+            "choiceId": null,
+            "path": "channel",
+            "code": "WhatsApp.Flow.ValidationUnlocated",
+            "limit": null,
+            "length": null
+          }
+        ],
+        "requestedBy": null
+      }
+    },
+    {
+      "name": "Excel que superaría el tope de filas por ítem",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/export",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El Excel tendría más de 100.000 filas, una por ítem. Acotá los filtros o sacá el bloque de las columnas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordExport.TooManyRows"
+      }
     }
   ]
 }

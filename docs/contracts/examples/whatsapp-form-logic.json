@@ -1,0 +1,802 @@
+{
+  "examples": [
+    {
+      "name": "Tarjeta propia con bloque e importe",
+      "method": "GET",
+      "path": "/api/me/whatsapp/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "organizationName": "La Clementina",
+          "linkedAtUtc": "2026-11-27T12:00:00Z",
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "lastMessagePreview": null,
+          "displayNumber": "+5491155550100",
+          "lastForm": {
+            "formName": "Pedido de prueba"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000003",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": "PED-000001",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000004",
+                    "label": "Productos",
+                    "type": "Rows",
+                    "value": [
+                      "Un ítem del pedido E19",
+                      ""
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000005",
+                    "label": "Total",
+                    "type": "Calculation",
+                    "value": "US$ 12,25",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000006",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Completá el formulario «Pedido de prueba».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000003",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Listo: vas a ver esta conversación en «Mensajes» de tu cuenta.",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000008",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Mensaje común",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 4,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Tarjeta de organización con bloque, ítem vacío y monto",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000010",
+          "contactName": "Cliente Flow",
+          "displayNumber": "+5491155550101",
+          "tags": [],
+          "lastMessagePreview": null,
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": true,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": ""
+          },
+          "linkedToAccount": true,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 1,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "displayNumber": "+5491155550100",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": {
+            "formName": "Pedido de prueba",
+            "state": "Saved"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000013",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000003",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": "PED-000001",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000004",
+                    "label": "Productos",
+                    "type": "Rows",
+                    "value": [
+                      "Un ítem del pedido E19",
+                      ""
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000005",
+                    "label": "Total",
+                    "type": "Calculation",
+                    "value": "US$ 12,25",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true,
+                "formId": "00000000-0000-4000-8000-000000000014",
+                "recordId": "00000000-0000-4000-8000-000000000015",
+                "files": []
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000016",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Completá el formulario «Pedido de prueba».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000003",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000017",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Listo: vas a ver esta conversación en «Mensajes» de tu cuenta.",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000018",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Mensaje común",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000019",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Vincular mi cuenta",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000020",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "¿Querés ver esta conversación en «Mensajes» de tu cuenta?",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000021",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Bienvenidos",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000022",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Quiero vincular",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 8,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Tarjeta con bloque sin permiso para leer sus valores",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000010",
+          "contactName": "Cliente Flow",
+          "displayNumber": "+5491155550101",
+          "tags": [],
+          "lastMessagePreview": null,
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": true,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": ""
+          },
+          "linkedToAccount": true,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 1,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "displayNumber": "+5491155550100",
+            "status": "Connected"
+          },
+          "assignedToMe": false,
+          "lastForm": {
+            "formName": "Pedido de prueba",
+            "state": "Saved"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000013",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000003",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": "PED-000001",
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000016",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Completá el formulario «Pedido de prueba».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000003",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000017",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Listo: vas a ver esta conversación en «Mensajes» de tu cuenta.",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000018",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Mensaje común",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000019",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Vincular mi cuenta",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000020",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "¿Querés ver esta conversación en «Mensajes» de tu cuenta?",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000021",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Bienvenidos",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000022",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Quiero vincular",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 8,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Tarjeta con una respuesta que supera los ítems del bloque",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000010",
+          "contactName": "Cliente Flow",
+          "displayNumber": "+5491155550101",
+          "tags": [],
+          "lastMessagePreview": null,
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": true,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": ""
+          },
+          "linkedToAccount": true,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 2,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "displayNumber": "+5491155550100",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": {
+            "formName": "Pedido de prueba",
+            "state": "NotSaved"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000023",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000024",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Rejected",
+                "errorCode": "Forms.Record.RowsInvalid",
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000025",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Completá el formulario «Pedido de prueba».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000024",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Waiting",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000013",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000003",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": "PED-000001",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000004",
+                    "label": "Productos",
+                    "type": "Rows",
+                    "value": [
+                      "Un ítem del pedido E19",
+                      ""
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000005",
+                    "label": "Total",
+                    "type": "Calculation",
+                    "value": "US$ 12,25",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true,
+                "formId": "00000000-0000-4000-8000-000000000014",
+                "recordId": "00000000-0000-4000-8000-000000000015",
+                "files": []
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000016",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Completá el formulario «Pedido de prueba».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000003",
+                "formName": "Pedido de prueba",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000017",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Listo: vas a ver esta conversación en «Mensajes» de tu cuenta.",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000018",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Mensaje común",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000019",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Vincular mi cuenta",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000020",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "¿Querés ver esta conversación en «Mensajes» de tu cuenta?",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000021",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Bienvenidos",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000022",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Quiero vincular",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 10,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    }
+  ]
+}

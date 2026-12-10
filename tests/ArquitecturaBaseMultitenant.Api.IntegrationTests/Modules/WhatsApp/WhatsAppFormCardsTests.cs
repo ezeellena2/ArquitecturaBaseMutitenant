@@ -560,14 +560,15 @@ public sealed class WhatsAppFormCardsTests
         await using var host = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), cloud);
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         using var owner = WhatsAppAttentionJourney.Client(host);
-        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (ownerAccount, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         await FormsTestData.EnableAsync(factory, tenant);
         using var otherOperator = await MemberClientAsync(factory, host, tenant, Permissions.WhatsApp.Customers);
 
         var phoneNumber = WhatsAppAttentionJourney.NewNumberId();
         using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumber, Ct);
         Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
-        var channelId = (await WhatsAppAttentionJourney.JsonAsync(connected, Ct)).GetProperty("id").GetGuid();
+        var connectedInfo = await WhatsAppAttentionJourney.JsonAsync(connected, Ct);
+        var channelId = connectedInfo.GetProperty("id").GetGuid();
         using var bot = await owner.PutAsJsonAsync($"/api/organization/whatsapp/numbers/{channelId}/bot", BotPayload(), Ct);
         Assert.Equal(HttpStatusCode.OK, bot.StatusCode);
 
@@ -628,6 +629,46 @@ public sealed class WhatsAppFormCardsTests
         var (_, _, cipher) = await ReadLinkedCiphersAsync(factory.AdminConnectionString, personalTenant, linkId);
         Assert.NotEmpty(cipher);
         Assert.True(cipher.AsSpan().IndexOf(Encoding.UTF8.GetBytes(privateItem)) < 0);
+
+        var recorder = new ContractExampleRecorder("whatsapp-form-logic.json");
+        recorder.Replace(await ReadTenantNameAsync(host.Services, tenant), "La Clementina");
+        recorder.Replace(connectedInfo.GetProperty("displayNumber").GetString()!, "+5491155550100");
+        recorder.Replace(phone, "+5491155550101");
+        recorder.Replace(ownerAccount.Email.Value, "lucia@example.test");
+        recorder.Replace(account.Email.Value, "tomas@example.test");
+        var ownerInfo = await owner.GetFromJsonAsync<JsonElement>("/api/me", Ct);
+        if (ownerInfo.GetProperty("displayName").GetString() is { Length: > 0 } ownerName)
+            recorder.Replace(ownerName, "Lucía Fernández");
+        var personInfo = await person.GetFromJsonAsync<JsonElement>("/api/me", Ct);
+        if (personInfo.GetProperty("displayName").GetString() is { Length: > 0 } personName)
+            recorder.Replace(personName, "Tomás Ríos");
+
+        using var ownExample = await person.GetAsync(personalUrl, Ct);
+        await recorder.RecordAsync("Tarjeta propia con bloque e importe", "GET", PersonalDetailTemplate, ownExample, Ct);
+        using var organizationExample = await owner.GetAsync(orgUrl, Ct);
+        await recorder.RecordAsync("Tarjeta de organización con bloque, ítem vacío y monto", "GET", CustomersDetailTemplate,
+            organizationExample, Ct);
+        using var redactedExample = await otherOperator.GetAsync(orgUrl, Ct);
+        await recorder.RecordAsync("Tarjeta con bloque sin permiso para leer sus valores", "GET", CustomersDetailTemplate,
+            redactedExample, Ct);
+
+        var (_, _, invalidToken) = await SendFormAndExtractTokenAsync(owner, host.Services, cloud, CustomersInbox, chatId, formId, versionId);
+        var outsideBlock = firstItem.Key[..^3] + "_r3";
+        var invalidPayload = JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["flow_token"] = invalidToken,
+            [outsideBlock] = "Ítem fuera del bloque",
+        });
+        await SendNfmReplyWebhookAsync(host, anonymous, phoneNumber, phone, "wamid.e19.invalid." + Guid.NewGuid().ToString("N"),
+            invalidPayload);
+        using var rejectedExample = await owner.GetAsync(orgUrl, Ct);
+        var rejected = await recorder.RecordAsync("Tarjeta con una respuesta que supera los ítems del bloque", "GET",
+            CustomersDetailTemplate, rejectedExample, Ct);
+        Assert.Contains(rejected.GetProperty("messages").GetProperty("items").EnumerateArray(), message =>
+            message.TryGetProperty("form", out var form) && form.ValueKind == JsonValueKind.Object
+            && form.GetProperty("state").GetString() == "Rejected"
+            && form.GetProperty("errorCode").GetString() == FormRecordErrors.RowsInvalidCode);
+        recorder.Publish();
     }
 
     private static JsonElement SavedCard(JsonElement thread) => thread.GetProperty("messages").GetProperty("items").EnumerateArray()

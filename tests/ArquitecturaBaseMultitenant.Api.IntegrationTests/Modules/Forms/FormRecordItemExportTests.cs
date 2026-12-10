@@ -25,7 +25,7 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
     [Fact]
     public async Task Excel_expands_items_and_dashboard_totals_the_sealed_money()
     {
-        var world = await SeedAsync(factory, "Ítems Excel", boundary: false);
+        var world = await SeedAsync(factory, factory, "Ítems Excel", boundary: false);
         using var response = await world.Client.PostAsJsonAsync(world.Export, new { sort = "number" }, Ct);
         Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
 
@@ -71,7 +71,7 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
             services.RemoveAll<IFormRecordSpreadsheet>();
             services.AddSingleton<IFormRecordSpreadsheet>(writer);
         }));
-        var world = await SeedAsync(host, "Tope filas Excel", boundary: true);
+        var world = await SeedAsync(factory, host, "Tope filas Excel", boundary: true);
 
         using var refused = await world.Client.PostAsJsonAsync(world.Export, new { }, Ct);
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
@@ -86,7 +86,7 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
         Assert.Equal(1, writer.Opened);
     }
 
-    private async Task<World> SeedAsync(WebApplicationFactory<Program> host, string name, bool boundary)
+    internal static async Task<World> SeedAsync(ApiFactory factory, WebApplicationFactory<Program> host, string name, bool boundary)
     {
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, name);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -177,7 +177,7 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
 
     private static string[] Headers(IXLWorksheet sheet) => [.. sheet.Row(1).CellsUsed().Select(cell => cell.GetString())];
 
-    private sealed record World(HttpClient Client, Guid FormId)
+    internal sealed record World(HttpClient Client, Guid FormId)
     {
         public string Export => $"{FormsTestData.Forms}/{FormId}/records/export";
         public string Dashboard => $"{FormsTestData.Forms}/{FormId}/records/dashboard";

@@ -579,6 +579,8 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
         await RecordFormFileRecordAsync(host.Services, channel, clock, tenantId, ownerId, photoForm);
         await RecordFormFileSettingsAsync(host, tenantId);
 
+        await RecordFormLogicExamplesAsync();
+
         _recorder.Publish();
     }
 

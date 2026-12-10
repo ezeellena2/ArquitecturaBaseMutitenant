@@ -14,8 +14,7 @@ internal sealed partial class FormsContractContributor
     private const string RecordValueName = "FormRecordValueResponse";
     private const string RowItemName = "FormRecordRowItem";
 
-    // K1 describe el contrato antes de su activación. Los DTO y las operaciones conservan la conducta previa.
-    // B3, B4, B7 y B8 reemplazan estas ampliaciones a medida que sus modelos pasan a generar el esquema.
+    // El wire reutiliza los nombres y formas del contrato publicado, incluidas las variantes estrictas de fórmula.
     private static void DescribeLogicSchemas(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
     {
         if (LogicSchema(schemas, "FormQuestionType") is not { } questionType) return;
@@ -143,11 +142,11 @@ internal sealed partial class FormsContractContributor
             conditionOperator.Description = "notShown encuentra preguntas de esa versión que quedaron ocultas por una condición.";
         }
         if (LogicSchema(schemas, "FormRecordFiltersHttpRequest") is { } filters)
-            filters.Description += " Desde B7, las condiciones de un mismo bloque se cumplen en un mismo ítem. answered, unanswered, notAsked y notShown miran la respuesta entera.";
+            filters.Description += " Las condiciones de un mismo bloque se cumplen en un mismo ítem. answered, unanswered, notAsked y notShown miran la respuesta entera.";
         if (LogicSchema(schemas, "ExportFormRecordsHttpRequest") is { Properties: { } export })
         {
             var rowsPer = LogicEnum("item", "record");
-            rowsPer.Description = "Desde B8, si se omite se usa item (una fila por ítem del bloque). Con record hay una fila por respuesta.";
+            rowsPer.Description = "En la exportación, si se omite se usa item (una fila por ítem del bloque). Con record hay una fila por respuesta.";
             export["rowsPer"] = rowsPer;
         }
         DescribeLogicRecordValues(document, schemas);
@@ -202,7 +201,7 @@ internal sealed partial class FormsContractContributor
     private static string FormLogicDescription(string path, HttpMethod method)
     {
         if (method == HttpMethod.Post && path == FormsPrefix || path.EndsWith("/draft", StringComparison.Ordinal))
-            return " K1 publica por adelantado Calculation, Rows, visibleIf, calculation, rows, rowsOf, clientFieldId y clientChoiceId. Enviá esos tipos y campos nuevos recién con B3 desplegado.";
+            return " Los borradores admiten condiciones, cálculos y bloques. Las referencias temporales de preguntas y opciones se resuelven a los identificadores definitivos al guardar.";
         if (path.EndsWith("/publication-checks", StringComparison.Ordinal))
             return " E19 suma componentCount de la pantalla más cargada, el cambio movedToBlock, el aviso RowsOverLimit con limit y max y los avisos de catálogo por destinatario también dentro del bloque.";
         if (path.EndsWith("/records/search", StringComparison.Ordinal))
@@ -210,7 +209,7 @@ internal sealed partial class FormsContractContributor
         if (path.EndsWith("/records/{recordId}", StringComparison.Ordinal))
             return " E19 suma la fórmula sellada de cada cálculo y los ítems del bloque con las preguntas de su versión. hidden identifica preguntas que quedaron ocultas.";
         if (path.EndsWith("/records/export", StringComparison.Ordinal))
-            return " E19 suma rowsPer (una fila por ítem o por respuesta) en una sola hoja. Se cuentan hasta 100.000 filas antes de escribir, se indica «No se mostró» en su celda y la moneda va en el encabezado de su columna. Enviá rowsPer recién con B8 desplegado.";
+            return " E19 suma rowsPer (una fila por ítem o por respuesta) en una sola hoja. Se cuentan hasta 100.000 filas antes de escribir, se indica «No se mostró» en su celda y la moneda va en el encabezado de su columna.";
         return string.Empty;
     }
 
