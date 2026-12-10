@@ -6495,11 +6495,43 @@
             }
           },
           "413": {
-            "description": "Payload Too Large",
+            "description": "Payload Too Large; WhatsApp.Chat.FileTooLarge",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "WhatsApp.Chat.FileTooLarge.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 413,
+                      "detail": "El archivo pasa el tope de WhatsApp para su tipo.",
+                      "code": "WhatsApp.Chat.FileTooLarge",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "El archivo pasa el tope de WhatsApp para su tipo."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Chat.FileTooLarge.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 413,
+                      "detail": "The file is over WhatsApp's limit for its type.",
+                      "code": "WhatsApp.Chat.FileTooLarge",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "The file is over WhatsApp's limit for its type."
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -6641,38 +6673,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
           }
         },
         "security": [
@@ -6711,6 +6711,13 @@
           },
           {
             "status": 400,
+            "code": "WhatsApp.Chat.FileTooLarge",
+            "field": "file",
+            "es": "El archivo pasa el tope de WhatsApp para su tipo.",
+            "en": "The file is over WhatsApp's limit for its type."
+          },
+          {
+            "status": 413,
             "code": "WhatsApp.Chat.FileTooLarge",
             "field": "file",
             "es": "El archivo pasa el tope de WhatsApp para su tipo.",
@@ -6778,13 +6785,6 @@
             "field": null,
             "es": "Hay muchos archivos subiéndose ahora. Probá de nuevo en un momento.",
             "en": "Many files are being uploaded right now. Try again in a moment."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 429,
@@ -11614,11 +11614,43 @@
             }
           },
           "413": {
-            "description": "Payload Too Large",
+            "description": "Payload Too Large; WhatsApp.Chat.FileTooLarge",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "WhatsApp.Chat.FileTooLarge.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 413,
+                      "detail": "El archivo pasa el tope de WhatsApp para su tipo.",
+                      "code": "WhatsApp.Chat.FileTooLarge",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "El archivo pasa el tope de WhatsApp para su tipo."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Chat.FileTooLarge.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 413,
+                      "detail": "The file is over WhatsApp's limit for its type.",
+                      "code": "WhatsApp.Chat.FileTooLarge",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "The file is over WhatsApp's limit for its type."
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -11760,38 +11792,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
           }
         },
         "security": [
@@ -11830,6 +11830,13 @@
           },
           {
             "status": 400,
+            "code": "WhatsApp.Chat.FileTooLarge",
+            "field": "file",
+            "es": "El archivo pasa el tope de WhatsApp para su tipo.",
+            "en": "The file is over WhatsApp's limit for its type."
+          },
+          {
+            "status": 413,
             "code": "WhatsApp.Chat.FileTooLarge",
             "field": "file",
             "es": "El archivo pasa el tope de WhatsApp para su tipo.",
@@ -11897,13 +11904,6 @@
             "field": null,
             "es": "Hay muchos archivos subiéndose ahora. Probá de nuevo en un momento.",
             "en": "Many files are being uploaded right now. Try again in a moment."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 429,
@@ -15802,11 +15802,43 @@
             }
           },
           "413": {
-            "description": "Payload Too Large",
+            "description": "Payload Too Large; WhatsApp.Chat.FileTooLarge",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "WhatsApp.Chat.FileTooLarge.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 413,
+                      "detail": "El archivo pasa el tope de WhatsApp para su tipo.",
+                      "code": "WhatsApp.Chat.FileTooLarge",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "El archivo pasa el tope de WhatsApp para su tipo."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Chat.FileTooLarge.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 413,
+                      "detail": "The file is over WhatsApp's limit for its type.",
+                      "code": "WhatsApp.Chat.FileTooLarge",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "The file is over WhatsApp's limit for its type."
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -15948,38 +15980,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
           }
         },
         "security": [
@@ -16018,6 +16018,13 @@
           },
           {
             "status": 400,
+            "code": "WhatsApp.Chat.FileTooLarge",
+            "field": "file",
+            "es": "El archivo pasa el tope de WhatsApp para su tipo.",
+            "en": "The file is over WhatsApp's limit for its type."
+          },
+          {
+            "status": 413,
             "code": "WhatsApp.Chat.FileTooLarge",
             "field": "file",
             "es": "El archivo pasa el tope de WhatsApp para su tipo.",
@@ -16085,13 +16092,6 @@
             "field": null,
             "es": "Hay muchos archivos subiéndose ahora. Probá de nuevo en un momento.",
             "en": "Many files are being uploaded right now. Try again in a moment."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 429,

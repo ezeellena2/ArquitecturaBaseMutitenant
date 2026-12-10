@@ -17,7 +17,10 @@ public sealed class CapabilityCoverageTests
         var exemptions = Exemptions();
 
         Assert.NotEmpty(covered);
-        Assert.True(exemptions.Count <= 105, "The MCP exception list may only shrink.");
+        var httpOnlyAttachments = WhatsAppAttachmentRoutes();
+        Assert.All(httpOnlyAttachments, route => Assert.Contains(route, exemptions.Keys, Routes));
+        Assert.True(exemptions.Keys.Except(httpOnlyAttachments, Routes).Count() <= 105,
+            "The historical MCP exception list may only shrink.");
         Assert.All(covered, route =>
         {
             Assert.Contains(route, business);
@@ -44,6 +47,19 @@ public sealed class CapabilityCoverageTests
                 var value = ctor.Invoke(new object?[ctor.GetParameters().Length]);
                 return (IReadOnlyList<string>)routes.GetValue(value)!;
             }).ToHashSet(Routes);
+    }
+
+    private static HashSet<string> WhatsAppAttachmentRoutes()
+    {
+        var action = typeof(ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers.WhatsAppConversationsControllerBase)
+            .GetMethod("SendAttachment")!;
+        Assert.Contains(action.GetParameters(), parameter => parameter.GetCustomAttribute<Microsoft.AspNetCore.Mvc.FromFormAttribute>() is not null);
+        Assert.Equal("multipart/form-data", Assert.Single(action.GetCustomAttribute<Microsoft.AspNetCore.Mvc.ConsumesAttribute>()!.ContentTypes));
+        return new(Routes)
+        {
+            "POST api/organization/whatsapp/customers/conversations/{id}/attachments",
+            "POST api/organization/whatsapp/internal/conversations/{id}/attachments",
+        };
     }
 
     // Las pendientes se eliminan cuando entra el writer de la acción. Las exclusiones tienen un motivo de canal.

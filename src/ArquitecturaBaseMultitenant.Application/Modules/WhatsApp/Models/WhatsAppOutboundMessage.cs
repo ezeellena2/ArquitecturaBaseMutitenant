@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -16,14 +17,22 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     string? LinkLabel = null, string? LinkUrl = null, IReadOnlyList<WhatsAppReplyButton>? ReplyButtons = null,
     DateTime? ReplyExpiresAtUtc = null, Guid? ChannelId = null, string? ListButton = null, IReadOnlyList<WhatsAppReplyButton>? ListRows = null,
     string? QuickReplyPayload = null, Guid? BroadcastOrganizationId = null, Guid? BroadcastId = null,
-    WhatsAppOutboundFlow? Flow = null)
+    WhatsAppOutboundFlow? Flow = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? OrganizationId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? FileId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhatsAppMediaKind? FileKind = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FileCaption = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? DeliveryExpiresAtUtc = null)
 {
     /// <summary>Topes de Meta para la lista interactiva: el botón que la abre y cada fila.</summary>
     public const int MaxListButton = 20;
     public const int MaxListRowTitle = 24;
     private const int MaxMenuRows = ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppFeature.MaxMenuOptions;
 
-    public WhatsAppMessageKind Kind => Body is not null
+    public WhatsAppMessageKind Kind => FileId is not null
+        ? WhatsAppMessageKind.Media
+        : ReplyKind;
+    private WhatsAppMessageKind ReplyKind => Body is not null
         ? Flow is not null || LinkUrl is not null || ReplyButtons?.Count > 0 || ListRows?.Count > 0
             ? WhatsAppMessageKind.Interactive
             : WhatsAppMessageKind.Text
@@ -33,6 +42,11 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
         ArgumentException.ThrowIfNullOrWhiteSpace(PhoneNumberId);
         if (PhoneNumberId.Length > ArquitecturaBaseMultitenant.Domain.Common.TextLimits.ShortName) throw new ArgumentException("Invalid technical number identifier.");
         if (PhoneNumber.Create(To).IsFailure) throw new ArgumentException("Canonical phone required.");
+        if (FileId is not null)
+        {
+            ValidateFile();
+            return;
+        }
         if (Body is not null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(Body);
@@ -65,14 +79,30 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
         if (IsAuthentication && (BodyParameters.Count != 1 || ButtonParameter != BodyParameters[0]))
             throw new ArgumentException("Authentication body and copy button must contain the same code.");
     }
+
+    private void ValidateFile()
+    {
+        if (FileId == Guid.Empty || OrganizationId == Guid.Empty || ChannelId is null || ChannelId == Guid.Empty
+            || FileKind is not (WhatsAppMediaKind.Image or WhatsAppMediaKind.Video or WhatsAppMediaKind.Audio or WhatsAppMediaKind.Document)
+            || Body is not null || IsAuthentication || Flow is not null || BroadcastOrganizationId is not null
+            || ReplyExpiresAtUtc is not { Kind: DateTimeKind.Utc } || DeliveryExpiresAtUtc is not { Kind: DateTimeKind.Utc }
+            || DeliveryExpiresAtUtc > ReplyExpiresAtUtc || FileCaption?.Length > WhatsAppTextLimits.ChatFileCaption)
+            throw new ArgumentException("Invalid chat file shape.");
+    }
+
     /// <summary>
     /// Cómo se encola (ADR 0066): detrás de lo anterior del mismo chat (el número que manda y el que recibe, que la cola guarda
     /// solo como HMAC), con su turno (lo que contesta antes que los avisos) y su vencimiento obligatorio (<paramref name="discardAfterUtc"/>).
     /// </summary>
     public OutboxEnqueueOptions QueueOptions(OutboxPriority priority, DateTime discardAfterUtc, DateTime? notBeforeUtc = null) =>
-        new(PhoneNumberId + "|" + To, priority, DiscardAfterUtc: discardAfterUtc, TenantId: BroadcastOrganizationId, NotBeforeUtc: notBeforeUtc);
+        new(PhoneNumberId + "|" + To, priority, DiscardAfterUtc: discardAfterUtc, TenantId: OrganizationId ?? BroadcastOrganizationId, NotBeforeUtc: notBeforeUtc);
 
     public override string ToString() => nameof(WhatsAppOutboundMessage);
+}
+
+internal sealed record WhatsAppOutboundFile(Guid Id, Guid? OrganizationId, WhatsAppMediaKind Kind, string? Caption)
+{
+    public override string ToString() => nameof(WhatsAppOutboundFile);
 }
 
 public sealed record WhatsAppReplyButton(string Id, string Title);

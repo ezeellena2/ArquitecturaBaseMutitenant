@@ -136,7 +136,10 @@ internal sealed class OutboxDeliveryProcessor(IServiceScopeFactory scopes, IPayl
             Log(claim.MessageId, exception);
             receipt = OutboxDeliveryReceipt.Uncertain(TransportFailedCode);
         }
-        await CompleteAsync(claim, receipt);
+        if (receipt.IsAccepted)
+            await SettleAsync((service, token) => service.CompleteAcceptedAsync(claim, receipt, payload, token));
+        else
+            await CompleteAsync(claim, receipt);
         return 1;
     }
 

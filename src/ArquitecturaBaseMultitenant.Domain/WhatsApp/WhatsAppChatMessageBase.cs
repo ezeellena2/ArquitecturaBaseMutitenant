@@ -75,6 +75,17 @@ public abstract class WhatsAppChatMessageBase : Entity
         OutboxMessageId = outboxMessageId; TemplateId = templateId; Status = WhatsAppChatMessageStatus.Pending;
     }
 
+    protected void InitializeOutboundMedia(Guid chatId, Guid authorUserId, string? authorName, string? caption,
+        WhatsAppMediaKind mediaKind, Guid outboxMessageId, DateTime nowUtc)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(authorUserId, Guid.Empty);
+        ArgumentOutOfRangeException.ThrowIfEqual(outboxMessageId, Guid.Empty);
+        Initialize(chatId, WhatsAppChatMessageKind.Media, WhatsAppMessageDirection.Outbound, authorUserId, authorName, caption, nowUtc);
+        MediaKind = mediaKind;
+        OutboxMessageId = outboxMessageId;
+        Status = WhatsAppChatMessageStatus.Pending;
+    }
+
     protected void InitializeNote(Guid chatId, Guid authorUserId, string? authorName, string text, DateTime nowUtc)
     {
         if (authorUserId == Guid.Empty) throw new ArgumentException("An author is required.", nameof(authorUserId));

@@ -3,10 +3,10 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.Uploads;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -129,8 +129,8 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
         }
 
         var rate = Assert.Single(kestrel.Rates);
-        Assert.Equal(FormCatalogLimits.MinUploadBytesPerSecond, rate.BytesPerSecond);
-        Assert.Equal(FormCatalogLimits.MinUploadGracePeriod, rate.GracePeriod);
+        Assert.Equal(UploadSlotAttribute.MinUploadBytesPerSecond, rate.BytesPerSecond);
+        Assert.Equal(UploadSlotAttribute.MinUploadGracePeriod, rate.GracePeriod);
     }
 
     [Fact]

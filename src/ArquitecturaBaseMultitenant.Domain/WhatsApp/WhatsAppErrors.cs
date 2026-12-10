@@ -75,6 +75,21 @@ public static class WhatsAppErrors
         "The number selection expired. Start the connection again.");
     public static readonly Error NumberSelectionInvalid = Field(NumberSelectionInvalidCode,
         "The number selection is not valid.", "selectionToken", ErrorType.Validation);
+    public static Error ChatFileTooLarge(long limit) => ChatFileSizeError(limit, ErrorType.Validation);
+
+    public static Error ChatUploadTooLarge(long limit) => ChatFileSizeError(limit, ErrorType.PayloadTooLarge);
+
+    private static Error ChatFileSizeError(long limit, ErrorType type) =>
+        Field(ChatFileTooLargeCode, "The file is over WhatsApp's limit for its type.", "file", type)
+            with { Metadata = new Dictionary<string, object?> { ["limit"] = limit } };
+    public static readonly Error ChatFileUnsupported = Field(ChatFileUnsupportedCode,
+        "WhatsApp doesn't accept this file type.", "file", ErrorType.Validation);
+    public static readonly Error ChatUploadTimedOut = Error.Validation(ChatUploadTimedOutCode,
+        "The file took too long to upload. Try again.");
+    public static Error ChatUploadBusy(int retryAfter) => Error.TooManyRequests(ChatUploadBusyCode,
+        "You're already uploading a file. Wait for it to finish.", new Dictionary<string, object?> { ["retryAfter"] = retryAfter });
+    public static Error ChatUploadQueueFull(int retryAfter) => Error.TooManyRequests(ChatUploadQueueFullCode,
+        "Many files are being uploaded right now. Try again in a moment.", new Dictionary<string, object?> { ["retryAfter"] = retryAfter });
     public static readonly Error ConversationNotFound = Error.NotFound(ConversationNotFoundCode, "Conversation not found.");
 
     /// <summary>

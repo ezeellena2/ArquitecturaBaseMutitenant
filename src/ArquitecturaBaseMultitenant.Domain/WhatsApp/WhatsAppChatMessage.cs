@@ -50,6 +50,14 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
         return message;
     }
 
+    public static WhatsAppChatMessage OutboundMedia(Guid chatId, Guid authorUserId, string? authorName, string? caption,
+        WhatsAppMediaKind mediaKind, Guid outboxMessageId, DateTime nowUtc)
+    {
+        var message = new WhatsAppChatMessage();
+        message.InitializeOutboundMedia(chatId, authorUserId, authorName, caption, mediaKind, outboxMessageId, nowUtc);
+        return message;
+    }
+
     public static WhatsAppChatMessage Note(Guid chatId, Guid authorUserId, string? authorName, string text, DateTime nowUtc)
     {
         var message = new WhatsAppChatMessage();

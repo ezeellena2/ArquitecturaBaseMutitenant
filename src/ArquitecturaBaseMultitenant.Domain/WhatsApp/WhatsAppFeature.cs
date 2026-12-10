@@ -32,6 +32,7 @@ public static class WhatsAppFeature
 /// <summary>Largos de los textos de atención; los de Meta salen de sus límites publicados.</summary>
 public static class WhatsAppTextLimits
 {
+    public const int ChatFileCaption = 1024;
     public const int MessageText = 4096;
     public const int BotText = 1024;
     public const int MenuLabel = 24;

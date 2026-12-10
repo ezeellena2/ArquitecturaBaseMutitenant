@@ -27,6 +27,7 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
             nameof(WhatsAppMessageKind.Authentication) => WhatsAppMessageKind.Authentication,
             nameof(WhatsAppMessageKind.Text) => WhatsAppMessageKind.Text,
             nameof(WhatsAppMessageKind.Interactive) => WhatsAppMessageKind.Interactive,
+            nameof(WhatsAppMessageKind.Media) => WhatsAppMessageKind.Media,
             _ => WhatsAppMessageKind.Template,
         };
         var originalUserId = await messages.GetOutboxUserIdAsync(messageId, cancellationToken);

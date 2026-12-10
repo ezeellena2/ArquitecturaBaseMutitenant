@@ -41,6 +41,18 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         return WhatsAppConversationResponseBuilder.Response(message);
     }
 
+    internal async Task<Result<WhatsAppChatMessageBase>> SendFileAsync(WhatsAppInbox? inbox, Guid id, WhatsAppOutboundFile file,
+        CancellationToken ct)
+    {
+        if (await GetForTakeAsync(inbox, id, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
+        var taken = await TakeAsync(inbox, chat, ct);
+        if (taken.IsFailure) return taken.Error;
+        var issued = await replies.IssueFileAsync(chat, file, ct);
+        if (issued.IsFailure) return issued.Error;
+        return await messages.AddOutboundMediaAsync(chat, Me, await MyNameAsync(ct), file.Caption, file.Kind, issued.Value,
+            clock.GetUtcNow().UtcDateTime, ct);
+    }
+
     internal async Task<Result<WhatsAppChatMessageResponse>> AddNoteAsync(WhatsAppInbox? inbox, Guid id, AddWhatsAppNoteRequest request,
         CancellationToken ct)
     {

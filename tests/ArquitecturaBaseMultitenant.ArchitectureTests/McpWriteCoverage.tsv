@@ -61,6 +61,7 @@ POST api/organization/whatsapp/broadcasts/{id}/cancel	KAN-334: nivelación de ac
 POST api/organization/whatsapp/broadcasts/{id}/resume	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/contacts/import	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/contacts/import/preview	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/whatsapp/customers/conversations/{id}/attachments	Exclusión permanente: el canal MCP v1 no recibe adjuntos binarios multipart.
 POST api/organization/whatsapp/customers/conversations/{id}/forms	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/customers/conversations/{id}/messages	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/customers/conversations/{id}/messages/{messageid}/review	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
@@ -68,6 +69,7 @@ POST api/organization/whatsapp/customers/conversations/{id}/notes	KAN-334: nivel
 POST api/organization/whatsapp/customers/conversations/{id}/take	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/customers/conversations/{id}/templates	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/customers/conversations/{id}/transfer	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/attachments	Exclusión permanente: el canal MCP v1 no recibe adjuntos binarios multipart.
 POST api/organization/whatsapp/internal/conversations/{id}/forms	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/internal/conversations/{id}/messages	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/internal/conversations/{id}/messages/{messageid}/review	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.

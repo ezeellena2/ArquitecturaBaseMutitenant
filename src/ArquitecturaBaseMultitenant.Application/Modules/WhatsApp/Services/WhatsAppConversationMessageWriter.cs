@@ -54,6 +54,25 @@ internal sealed class WhatsAppConversationMessageWriter(
         return platformMessage;
     }
 
+    internal async Task<WhatsAppChatMessageBase> AddOutboundMediaAsync(WhatsAppChatBase chat, Guid authorId, string? authorName,
+        string? caption, WhatsAppMediaKind kind, Guid outboxMessageId, DateTime nowUtc, CancellationToken ct)
+    {
+        chat.RecordOutbound(nowUtc, caption);
+        if (chat is WhatsAppChat)
+        {
+            var message = WhatsAppChatMessage.OutboundMedia(chat.Id, authorId, authorName, caption, kind, outboxMessageId, nowUtc);
+            chats.Add(message);
+            await links.CopyAsync(chat.Id, WhatsAppMessageDirection.Outbound, caption, kind, nowUtc, null, ct);
+            await liveNotices.ChatAsync(chat, ct);
+            return message;
+        }
+
+        var platformMessage = PlatformWhatsAppChatMessage.OutboundMedia(chat.Id, authorId, authorName, caption, kind, outboxMessageId, nowUtc);
+        platformChats.Add(platformMessage);
+        liveNotices.Platform(chat.Id);
+        return platformMessage;
+    }
+
     internal async Task SaveSentFormAsync(WhatsAppChat chat, WhatsAppChatMessage message, string formName, int versionNumber,
         string bodyText, DateTime nowUtc, CancellationToken ct)
     {

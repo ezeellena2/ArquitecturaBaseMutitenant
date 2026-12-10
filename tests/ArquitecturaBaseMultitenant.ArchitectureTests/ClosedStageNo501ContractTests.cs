@@ -25,13 +25,10 @@ public sealed class ClosedStageNo501ContractTests
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
     {
-        ["POST /api/organization/whatsapp/customers/conversations/{id}/attachments"] = 18,
         ["GET /api/organization/whatsapp/customers/conversations/{id}/files/{fileId}/thumbnail"] = 18,
         ["GET /api/organization/whatsapp/customers/conversations/{id}/files/{fileId}/content"] = 18,
-        ["POST /api/organization/whatsapp/internal/conversations/{id}/attachments"] = 18,
         ["GET /api/organization/whatsapp/internal/conversations/{id}/files/{fileId}/thumbnail"] = 18,
         ["GET /api/organization/whatsapp/internal/conversations/{id}/files/{fileId}/content"] = 18,
-        ["POST /api/platform/whatsapp/conversations/{id}/attachments"] = 18,
         ["GET /api/platform/whatsapp/conversations/{id}/files/{fileId}/thumbnail"] = 18,
         ["GET /api/platform/whatsapp/conversations/{id}/files/{fileId}/content"] = 18,
     };

@@ -7,6 +7,8 @@ public enum WhatsAppChatFileLinkState { Pending, Retrying, Stored, Failed, Skipp
 /// <summary>Vínculo del mensaje con el único registro de archivos del núcleo.</summary>
 public abstract class WhatsAppChatFileBase : Entity
 {
+    public const long MaxBytes = 100_000_000;
+
     public Guid ChatId { get; private set; }
     public Guid MessageId { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
@@ -30,6 +32,14 @@ public abstract class WhatsAppChatFileBase : Entity
         MediaType = mediaType;
         Sha256 = sha256;
         DeclaredFileName = declaredFileName;
+    }
+
+    protected void InitializeOutbound(WhatsAppChatMessageBase message, Guid fileId)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(fileId, Guid.Empty);
+        Initialize(message, null, null, null, null);
+        FileId = fileId;
+        State = WhatsAppChatFileLinkState.Stored;
     }
 
     public void ScheduleRetry()

@@ -76,6 +76,12 @@ Al adjuntar valen además `WhatsApp.Conversation.WindowClosed` y los 409 de env�
 
 **El lugar de la subida** (`KAN-460`, [0064](../../decisions/0064-reglas-de-toda-la-ia.md) §4): `AssistantUploadSlotAttribute` y `AssistantUploadLimiter` se extraen a una pieza común en `P/Uploads/` sin copia (`DuplicateCodeTests` en 0), sumando la lectura segura de `FormCatalogFileSlotAttribute` (`EnableBuffering()` antes del primer byte, `DeadlineBody` con `ReadFormAsync(CancellationToken.None)` sin abortar la conexión, `MinDataRate` en HTTP/1.1 y traducción de 413), mientras el cupo de IA queda en Asistente. Corre después de sesión y permiso, y antes de idempotencia y `[FromForm]`: toma un lugar por persona entre copias (`IExclusiveSlots`, `whatsapp-chat-upload`) y uno de la copia con cola justa por organización (Plataforma = `Guid.Empty`). Sin lugar no se lee el archivo. Topes técnicos por copia en `WhatsApp:ChatUploads:*` (`ConcurrencyLimit`, `QueueLimit`, `QueuePerOrganization`, `BodyTimeout`), validados al arrancar.
 
+Según la [0060](../../decisions/0060-dos-versiones-conviven.md) y la decisión 123, el worker de E18 sigue
+leyendo los envíos anteriores; los campos del archivo son optativos en el payload cifrado. Una versión anterior a E18 no
+entiende los adjuntos salientes de esta etapa ni el valor Media de sus confirmaciones. El primer despliegue (E10, después del
+bloque) entra con la lectura y la escritura ya presentes. Si se necesitara desplegar o volver a una imagen anterior a E18 con
+adjuntos en cola, la variante de payload y el valor de confirmación necesitarían el paso previo de compatibilidad de la 0060.
+
 ## Datos
 
 Seis migraciones: `<fecha>_StoredFiles.cs`, `<fecha>_FormSettings.cs`, `<fecha>_FormRecordFiles.cs`, `<fecha>_WhatsAppChatFiles.cs`, `<fecha>_WhatsAppFlowSessionFiles.cs` y `<fecha>_WhatsAppFlowSessionReplacement.cs`. En tablas existentes, índices con `CONCURRENTLY` y FKs/checks con `NOT VALID` (`MigrationSqlTests`). Paquetes nuevos en `Directory.Packages.props` solo para Infrastructure: `SkiaSharp` (y nativos Linux) y `OpenMcdf`. Cada migración anota la excepción de la [0060](../../decisions/0060-dos-versiones-conviven.md) para `Photo`, `Document` y `Receiving` (la E10 va después del bloque, 123).

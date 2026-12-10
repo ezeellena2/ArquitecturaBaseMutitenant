@@ -6,12 +6,12 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Tipos y topes de WhatsApp para adjuntos del chat. Los límites de Meta son MB decimales.</summary>
-internal static class WhatsAppChatMediaPolicy
+public static class WhatsAppChatMediaPolicy
 {
-    internal const string Use = "whatsapp:chat";
+    public const string Use = "whatsapp:chat";
     private const long PhotoLimit = 5_000_000;
     private const long AudioVideoLimit = 16_000_000;
-    internal const long MaxBytes = 100_000_000;
+    internal const long MaxBytes = WhatsAppChatFileBase.MaxBytes;
 
     private static readonly (WhatsAppMediaKind Kind, long Limit, string[] Types)[] Groups =
     [
@@ -32,7 +32,7 @@ internal static class WhatsAppChatMediaPolicy
         Types.ToDictionary(item => item.Key, item => (long?)item.Value.Limit, StringComparer.OrdinalIgnoreCase),
         CreateImageThumbnail: true);
 
-    internal static (WhatsAppMediaKind Kind, long Limit)? Find(string? mediaType) =>
+    public static (WhatsAppMediaKind Kind, long Limit)? Find(string? mediaType) =>
         MediaTypeHeaderValue.TryParse(mediaType, out var type)
         && Types.TryGetValue(type.MediaType!, out var entry) ? entry : null;
 

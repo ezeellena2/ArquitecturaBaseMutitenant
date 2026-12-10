@@ -81,7 +81,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
                             Properties = new Dictionary<string, IOpenApiSchema>
                             {
                                 ["file"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
-                                ["text"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 1024 },
+                                ["text"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = WhatsAppTextLimits.ChatFileCaption },
                             },
                         },
                     },
@@ -121,6 +121,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
         errors.Add(HttpContractDocumentation.CoreError(409, "Request.InProgress"));
         errors.Add(HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"));
         add(400, WhatsAppErrors.ChatFileTooLargeCode, "file");
+        add(413, WhatsAppErrors.ChatFileTooLargeCode, "file");
         add(400, WhatsAppErrors.ChatFileUnsupportedCode, "file");
         add(400, WhatsAppErrors.ChatUploadTimedOutCode, null);
         add(409, WhatsAppErrors.ConversationTakenByOtherCode, null);

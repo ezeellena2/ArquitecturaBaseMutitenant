@@ -12,6 +12,11 @@ public static class WhatsAppApiModule
     public static IServiceCollection AddWhatsAppModule(this IServiceCollection services)
     {
         services.AddScoped<Filters.WhatsAppWebhookFilter>();
+        services.AddOptions<Filters.WhatsAppChatUploadOptions>()
+            .BindConfiguration(Filters.WhatsAppChatUploadOptions.Section)
+            .Validate(Filters.WhatsAppChatUploadOptions.IsValid, "Invalid WhatsApp chat upload options.")
+            .ValidateOnStart();
+        services.AddSingleton<Filters.WhatsAppChatUploadQueue>();
         services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(options => options.Filters.AddService<Filters.WhatsAppWebhookFilter>(order: -3000));
         services.AddSingleton<IInstalledModuleRouteAvailability, WebhookAvailability>();
         services.AddSingleton<ArquitecturaBaseMultitenant.Api.OpenApi.IHttpContractContributor, WhatsAppContractContributor>();

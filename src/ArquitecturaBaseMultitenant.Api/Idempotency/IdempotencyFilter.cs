@@ -179,7 +179,8 @@ public sealed class IdempotencyFilter(
         var request = http.Request;
         request.EnableBuffering();
         request.Body.Position = 0;
-        var digest = await ComputeRequestDigestAsync(request, http.RequestAborted);
+        var (digest, malformedMultipart) = await ComputeDigestAsync(request, http.RequestAborted);
+        var rememberBadForm = metadata.RememberMalformedMultipart && malformedMultipart;
         request.Body.Position = 0;
         var route = string.Concat(request.PathBase, request.Path, request.QueryString);
         if (publicSiteContext.BusinessTenantId is { } businessTenantId)
@@ -217,10 +218,18 @@ public sealed class IdempotencyFilter(
                 return;
             case IdempotencyReservationState.Replay:
                 if (reservation.Reference is not { } completed)
-                    context.Result = Problem(http, ErrorType.Validation, ApiErrorCodes.IdempotencyKeyReused, 422);
+                    context.Result = rememberBadForm && reservation.ResponseStatusCode == StatusCodes.Status400BadRequest
+                        ? Problem(http, ErrorType.Validation, ApiErrorCodes.InvalidRequest, StatusCodes.Status400BadRequest)
+                        : Problem(http, ErrorType.Validation, ApiErrorCodes.IdempotencyKeyReused, StatusCodes.Status422UnprocessableEntity);
                 else await ReplayDurableAsync(context, completed);
                 return;
             case IdempotencyReservationState.Reserved:
+                if (rememberBadForm)
+                {
+                    await store.CompleteAsync(reservation.Id, StatusCodes.Status400BadRequest, string.Empty, null, CancellationToken.None);
+                    context.Result = Problem(http, ErrorType.Validation, ApiErrorCodes.InvalidRequest, StatusCodes.Status400BadRequest);
+                    return;
+                }
                 binding.ReservationId = reservation.Id;
                 try { await next(); }
                 finally
@@ -329,9 +338,12 @@ public sealed class IdempotencyFilter(
     /// otro cuerpo, sus bytes. Un multipart mal formado vuelve a los bytes, y el enlace del formulario responde 400. Un
     /// cuerpo de más (413) o un corte del cliente no se atrapan: el cuerpo no se vuelve a leer.
     /// </summary>
-    internal static async Task<string> ComputeRequestDigestAsync(HttpRequest request, CancellationToken ct)
+    internal static async Task<string> ComputeRequestDigestAsync(HttpRequest request, CancellationToken ct) =>
+        (await ComputeDigestAsync(request, ct)).Hash;
+
+    private static async Task<(string Hash, bool MalformedMultipart)> ComputeDigestAsync(HttpRequest request, CancellationToken ct)
     {
-        if (!request.HasFormContentType) return await RawBodyDigestAsync(request.Body, ct);
+        if (!request.HasFormContentType) return (await RawBodyDigestAsync(request.Body, ct), false);
         IFormCollection form;
         try
         {
@@ -340,7 +352,7 @@ public sealed class IdempotencyFilter(
         catch (Exception exception) when (exception is InvalidDataException
             || (exception is IOException and not BadHttpRequestException && !ct.IsCancellationRequested))
         {
-            return await RawBodyDigestAsync(request.Body, ct);
+            return (await RawBodyDigestAsync(request.Body, ct), true);
         }
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         static void Append(IncrementalHash hash, string value)
@@ -364,7 +376,7 @@ public sealed class IdempotencyFilter(
             await using var content = file.OpenReadStream();
             hash.AppendData(await SHA256.HashDataAsync(content, ct));
         }
-        return Convert.ToHexString(hash.GetHashAndReset());
+        return (Convert.ToHexString(hash.GetHashAndReset()), false);
     }
 
     private static async Task<string> RawBodyDigestAsync(Stream body, CancellationToken ct)

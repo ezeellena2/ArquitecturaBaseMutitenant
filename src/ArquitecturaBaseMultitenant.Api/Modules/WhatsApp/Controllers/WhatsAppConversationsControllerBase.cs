@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
+using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Filters;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -87,9 +88,12 @@ public abstract class WhatsAppConversationsControllerBase(IWhatsAppConversationS
         (await service.SendAsync(Inbox, id, new SendWhatsAppMessageRequest(request.Text), cancellationToken))
         .ToCreatedResult(this, nameof(Get), _ => new { id });
 
-    // K1 describe el multipart sin enlazarlo. B11 instala la barrera de subida antes de enlazar o leer el cuerpo.
     [HttpPost("conversations/{id:guid}/attachments")]
+    [WhatsAppChatUploadSlot]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(WhatsAppChatUploadSlotAttribute.MaxMultipartBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = WhatsAppChatUploadSlotAttribute.MaxMultipartBytes)]
+    [IdempotencyDurable(RememberMalformedMultipart = true)]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [ProducesResponseType<WhatsAppChatAttachmentAcceptedResponse>(202, "application/json")]
     [ProducesProblem(400)]
@@ -102,9 +106,14 @@ public abstract class WhatsAppConversationsControllerBase(IWhatsAppConversationS
     [ProducesProblem(422)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult SendAttachment() =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> SendAttachment([FromRoute] Guid id, [FromForm] SendWhatsAppAttachmentHttpRequest request,
+        [FromServices] IWhatsAppChatUploadService uploads, CancellationToken cancellationToken)
+    {
+        using var content = request.File?.OpenReadStream();
+        return (await uploads.SendAsync(Inbox, id,
+            new SendWhatsAppAttachmentRequest(request.File?.FileName, request.File?.ContentType, request.File?.Length, content, request.Text),
+            cancellationToken)).ToReferencedResult(this);
+    }
 
     [HttpGet("conversations/{id:guid}/files/{fileId:guid}/thumbnail")]
     [ProducesResponseType<byte[]>(200, "image/jpeg")]

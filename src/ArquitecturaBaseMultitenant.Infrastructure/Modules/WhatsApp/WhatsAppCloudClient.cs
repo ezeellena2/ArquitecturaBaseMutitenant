@@ -2,11 +2,15 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -17,7 +21,8 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
-/// Un único POST por intento durable; conserva sólo el código de Meta y el identificador aceptado. Clasifica cada falla sin leer
+/// Un único POST de entrega por intento durable. Un archivo primero se sube a /media, donde todavía no hay envío.
+/// Clasifica cada falla sin leer
 /// más que ese código (ADR 0066):
 /// <list type="bullet">
 /// <item>no salió (sin conexión, un 429, un código pasajero o una falla antes del POST, al buscar el número o abrir su token):
@@ -62,7 +67,7 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         try { message.Validate(); }
         catch (ArgumentException) { return Definitive(WhatsAppSendFailures.Rejected); }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (message.Body is not null && message.ReplyExpiresAtUtc <= nowUtc)
+        if (message.ReplyExpiresAtUtc <= nowUtc || message.DeliveryExpiresAtUtc <= nowUtc)
             return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.WindowClosed, retryable: false);
         WhatsAppChannelCredential? channel;
         WhatsAppSendingChannelRow? row = null;
@@ -94,10 +99,18 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         if (channel is null) return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.ReadOnly, retryable: false);
         if (await HoldBroadcastAsync(message, ct) is { } held) return held;
         if (await PaceBroadcastAsync(message, ct) is { } paced) return paced;
+        if (message.FileId is not null)
+            return await SendFileAsync(message, channel, row, ct);
+        return await SendPayloadAsync(message, channel, BuildPayload(message, options.Value.SendArgentineMobilesWithoutNine), ct);
+    }
+
+    private async Task<OutboxDeliveryReceipt> SendPayloadAsync(WhatsAppOutboundMessage message, WhatsAppChannelCredential channel,
+        object payload, CancellationToken ct)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Post,
             options.Value.GraphApiVersion + "/" + Uri.EscapeDataString(channel.PhoneNumberId) + "/messages");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", channel.Token);
-        request.Content = JsonContent.Create(BuildPayload(message, options.Value.SendArgentineMobilesWithoutNine));
+        request.Content = JsonContent.Create(payload);
         try
         {
             using var response = await client.SendAsync(request, ct);
@@ -119,6 +132,73 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
                 ? OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true, channel.PhoneNumberId)
                 : OutboxDeliveryReceipt.Uncertain(UncertainCode);
         }
+    }
+
+    private async Task<OutboxDeliveryReceipt> SendFileAsync(WhatsAppOutboundMessage message, WhatsAppChannelCredential channel,
+        WhatsAppSendingChannelRow? row, CancellationToken ct)
+    {
+        if (tenants is null || row is null || row.OrganizationId != message.OrganizationId || string.IsNullOrWhiteSpace(channel.Token))
+            return Definitive(WhatsAppSendFailures.Rejected, channel.PhoneNumberId);
+        var accessToken = channel.Token;
+
+        (WhatsAppMediaUploadResult? Upload, string? FileName) prepared;
+        try
+        {
+            prepared = await tenants.RunInScopeAsync(message.OrganizationId,
+                (services, token) => UploadFileAsync(services, message, channel.PhoneNumberId, accessToken, token), ct);
+        }
+        catch (Exception exception)
+        {
+            // Ni la lectura del objeto ni su /media pueden haber enviado un mensaje a la persona.
+            if (logger is not null) ExceptionLog.Write(logger, nameof(WhatsAppCloudClient), exception);
+            return Retry(WhatsAppSendFailures.Unavailable, channel.PhoneNumberId);
+        }
+
+        if (prepared.Upload is null) return Definitive(WhatsAppSendFailures.Rejected, channel.PhoneNumberId);
+        if (prepared.Upload is not { Outcome: WhatsAppMediaOutcome.Success, MediaId: { } mediaId } || ct.IsCancellationRequested)
+            return Retry(WhatsAppSendFailures.Unavailable, channel.PhoneNumberId);
+        if (message.DeliveryExpiresAtUtc <= clock.GetUtcNow().UtcDateTime)
+            return Definitive(WhatsAppSendFailures.WindowClosed, channel.PhoneNumberId);
+
+        var payload = BuildFilePayload(message, mediaId, prepared.FileName!, options.Value.SendArgentineMobilesWithoutNine);
+        return await SendPayloadAsync(message, channel, payload, ct);
+    }
+
+    private static async Task<(WhatsAppMediaUploadResult? Upload, string? FileName)> UploadFileAsync(IServiceProvider services,
+        WhatsAppOutboundMessage message, string phoneNumberId, string accessToken, CancellationToken ct)
+    {
+        var file = await services.GetRequiredService<IStoredFileReader>().FindActiveAsync(WhatsAppChatMediaPolicy.Use, message.FileId!.Value, ct);
+        if (file is null || WhatsAppChatMediaPolicy.Find(file.MediaType) is not { } type || type.Kind != message.FileKind)
+            return (null, null);
+
+        var name = FileNamePolicy.ForDownload(file.FileName, file.MediaType, "file");
+        var media = services.GetRequiredService<IWhatsAppMediaClient>();
+        var content = await services.GetRequiredService<IFileStore>().OpenReadAsync(file.StorageKey, ct);
+        if (content is null) return (null, null);
+
+        return (await media.UploadAsync(phoneNumberId, accessToken, content, file.MediaType, name, ct), name);
+    }
+
+    internal static JsonObject BuildFilePayload(WhatsAppOutboundMessage message, string mediaId, string fileName, bool argentinaWithoutNine)
+    {
+        var type = message.FileKind!.Value.ToString().ToLowerInvariant();
+        var file = new JsonObject { ["id"] = mediaId };
+        if (message.FileKind != WhatsAppMediaKind.Audio && message.FileCaption is { } caption) file["caption"] = caption;
+        if (message.FileKind == WhatsAppMediaKind.Document) file["filename"] = fileName;
+        return new JsonObject
+        {
+            ["messaging_product"] = "whatsapp",
+            ["recipient_type"] = "individual",
+            ["to"] = RecipientOf(message, argentinaWithoutNine),
+            ["type"] = type,
+            [type] = file,
+        };
+    }
+
+    private static string RecipientOf(WhatsAppOutboundMessage message, bool argentinaWithoutNine)
+    {
+        var to = message.To.TrimStart('+');
+        return argentinaWithoutNine && to.StartsWith("549", StringComparison.Ordinal) ? "54" + to[3..] : to;
     }
 
     /// <summary>
@@ -230,8 +310,7 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
     internal static object BuildPayload(WhatsAppOutboundMessage message, bool argentinaWithoutNine = false)
     {
         message.Validate();
-        var to = message.To.TrimStart('+');
-        if (argentinaWithoutNine && to.StartsWith("549", StringComparison.Ordinal)) to = "54" + to[3..];
+        var to = RecipientOf(message, argentinaWithoutNine);
         if (message.Body is not null)
         {
             if (message.Kind == ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppMessageKind.Text)

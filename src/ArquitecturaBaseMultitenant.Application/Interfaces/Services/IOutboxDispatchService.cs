@@ -13,6 +13,9 @@ public interface IOutboxDispatchService
     Task<Result> RecordExpiredAsync(string channel, Guid messageId, DateTime expiredAtUtc, CancellationToken cancellationToken);
     Task<Result<OutboxDispatchClaim?>> ClaimNextAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
     Task<Result> CompleteAsync(Guid messageId, Guid leaseId, OutboxDeliveryReceipt receipt, CancellationToken cancellationToken);
+    Task<Result> CompleteAcceptedAsync(OutboxDispatchClaim claim, OutboxDeliveryReceipt receipt, string originalPayload,
+        CancellationToken cancellationToken) =>
+        CompleteAsync(claim.MessageId, claim.LeaseId, receipt, cancellationToken);
     Task<Result> RecordSettlementAsync(string channel, Guid messageId, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success());
     Task<Result> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken cancellationToken);

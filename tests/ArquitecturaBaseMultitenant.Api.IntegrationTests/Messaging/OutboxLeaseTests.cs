@@ -63,7 +63,7 @@ public sealed class OutboxLeaseTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Accepted_receipt_is_applied_once_and_a_replay_does_not_call_the_observer_again()
+    public async Task An_accepted_receipt_applies_its_observer_and_continuation_once()
     {
         using var client = factory.CreateClient();
         var channel = "replay-" + Guid.NewGuid().ToString("N");
@@ -71,9 +71,12 @@ public sealed class OutboxLeaseTests(ApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var claim = (await Dispatch(scope.ServiceProvider).ClaimNextAsync([channel], Ct)).Value!;
         var observer = new Observer(channel);
-        await Dispatch(scope.ServiceProvider, observer).CompleteAsync(id, claim.LeaseId, OutboxDeliveryReceipt.Accepted("receipt"), Ct);
-        await Dispatch(scope.ServiceProvider, observer).CompleteAsync(id, claim.LeaseId, OutboxDeliveryReceipt.Accepted("replay"), Ct);
+        var continuation = new Continuation(channel);
+        var service = CreateDispatch(scope.ServiceProvider, [observer], [continuation]);
+        await service.CompleteAcceptedAsync(claim, OutboxDeliveryReceipt.Accepted("receipt"), "decrypted-for-transport", Ct);
+        await service.CompleteAcceptedAsync(claim, OutboxDeliveryReceipt.Accepted("replay"), "decrypted-for-transport", Ct);
         Assert.Equal(1, observer.Calls);
+        Assert.Equal(1, continuation.Calls);
         var saved = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
             .SingleAsync(value => value.Id == id, Ct);
         Assert.Equal(OutboxStatus.Sent, saved.Status);
@@ -106,9 +109,14 @@ public sealed class OutboxLeaseTests(ApiFactory factory)
     }
 
     private OutboxDispatchService Dispatch(IServiceProvider provider, params IOutboxDeliveryObserver[] observers) =>
+        CreateDispatch(provider, observers);
+
+    private OutboxDispatchService CreateDispatch(IServiceProvider provider, IReadOnlyCollection<IOutboxDeliveryObserver> observers,
+        IReadOnlyCollection<IOutboxAcceptanceContinuation>? continuations = null) =>
         new(provider.GetRequiredService<IUnitOfWork>(), new OutboxDispatchStore(provider.GetRequiredService<ApplicationDbContext>(),
             _clock, Options.Create(new OutboxOptions()), provider.GetRequiredService<IAfterCommit>(),
-            provider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()), observers, _clock, NullLogger<OutboxDispatchService>.Instance);
+            provider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()), observers, _clock,
+            NullLogger<OutboxDispatchService>.Instance, continuations);
     private async Task<Guid> SeedAsync(string channel)
     {
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
@@ -123,6 +131,22 @@ public sealed class OutboxLeaseTests(ApiFactory factory)
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         { await work(scope.ServiceProvider, ct); return Result.Success(); }, CommitPolicy.OnSuccess, Ct);
     }
+    private sealed class Continuation(string key) : IOutboxAcceptanceContinuation
+    {
+        public string Key => key;
+        public int Calls { get; private set; }
+
+        public Task EnqueueAsync(OutboxDispatchClaim claim, string originalPayload, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc,
+            CancellationToken ct)
+        {
+            Assert.Equal(key, claim.Channel);
+            Assert.Equal("decrypted-for-transport", originalPayload);
+            Assert.Equal("receipt", receipt.ProviderMessageId);
+            Calls++;
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class Observer(string key) : IOutboxDeliveryObserver
     {
         public string Key => key;

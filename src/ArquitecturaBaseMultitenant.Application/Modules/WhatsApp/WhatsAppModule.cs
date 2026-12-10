@@ -16,6 +16,9 @@ public static class WhatsAppModule
     public static IServiceCollection AddWhatsAppModule(this IServiceCollection services)
     {
         services.AddScoped<IWhatsAppWebhookService, WhatsAppWebhookService>();
+        services.AddScoped<IWhatsAppChatUploadService, WhatsAppChatUploadService>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency.IDurableIdempotencyContributor,
+            WhatsAppChatFileDurableContributor>();
         services.AddSingleton<IQueuedMessageContributor, WhatsAppQueuedMessageContributor>();
         services.AddScoped<IWhatsAppInboundDrainService, WhatsAppInboundDrainService>();
         services.AddScoped<IQueuedMessageConsumer<Models.DrainWhatsAppInbound>>(provider =>
@@ -60,6 +63,7 @@ public static class WhatsAppModule
         services.AddScoped<IInvitationChannel, WhatsAppInvitationChannel>();
         services.AddScoped<IAccountNoticeChannel, WhatsAppAccountNoticeChannel>();
         services.AddScoped<IOutboxDeliveryObserver, WhatsAppDeliveryObserver>();
+        services.AddScoped<IOutboxAcceptanceContinuation, WhatsAppAudioCaptionIssuer>();
         services.AddScoped<IOutboxRetentionParticipant, WhatsAppOutboxRetentionParticipant>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity.IPhoneLinkObserver, WhatsAppPhoneLinkObserver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization.IMemberAccessObserver, WhatsAppMemberAccessObserver>();

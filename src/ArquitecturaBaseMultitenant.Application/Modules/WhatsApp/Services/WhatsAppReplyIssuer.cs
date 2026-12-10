@@ -21,16 +21,24 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppReplyIssuer(IWhatsAppChannelRepository channels, ITimeZoneService zones, IOutbox outbox, IWhatsAppTemplateReader templates,
     IWhatsAppCustomerRepository customers, IOutboxValidityPolicy validity, TimeProvider clock)
 {
-    internal async Task<Result<Guid>> IssueAsync(WhatsAppChatBase chat, string text, CancellationToken ct)
+    internal Task<Result<Guid>> IssueAsync(WhatsAppChatBase chat, string text, CancellationToken ct) =>
+        IssueReplyAsync(chat, text, null, ct);
+
+    internal Task<Result<Guid>> IssueFileAsync(WhatsAppChatBase chat, WhatsAppOutboundFile file, CancellationToken ct) =>
+        IssueReplyAsync(chat, null, file, ct);
+
+    private async Task<Result<Guid>> IssueReplyAsync(WhatsAppChatBase chat, string? text, WhatsAppOutboundFile? file, CancellationToken ct)
     {
         var channel = await channels.GetAsync(chat.ChannelId, ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var allowed = await WhatsAppServiceReplyPolicy.VerifyAsync(channel, chat.WindowOpenUntilUtc, nowUtc, channels, zones, ct);
         if (allowed.IsFailure) return allowed.Error;
-        var message = new WhatsAppOutboundMessage(channel!.PhoneNumberId, chat.WaId, string.Empty, string.Empty, [], Body: text,
-            ReplyExpiresAtUtc: allowed.Value, ChannelId: channel.Id);
         var discardAfterUtc = await validity.ResolveDeadlineUtcAsync(
             OutboxValidityCategory.ChatAndTemplates, nowUtc, ct, capAtUtc: allowed.Value);
+        var message = new WhatsAppOutboundMessage(channel!.PhoneNumberId, chat.WaId, string.Empty, string.Empty, [], Body: text,
+            ReplyExpiresAtUtc: allowed.Value, ChannelId: channel.Id, OrganizationId: file?.OrganizationId,
+            FileId: file?.Id, FileKind: file?.Kind, FileCaption: file?.Caption,
+            DeliveryExpiresAtUtc: file is null ? null : discardAfterUtc);
         return outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply, discardAfterUtc));
     }
 
