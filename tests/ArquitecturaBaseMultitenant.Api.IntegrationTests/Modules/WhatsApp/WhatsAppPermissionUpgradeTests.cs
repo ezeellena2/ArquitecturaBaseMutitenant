@@ -48,8 +48,8 @@ public sealed class WhatsAppPermissionUpgradeTests
         await migrator.MigrateAsync(Upgrade, Ct);
         await migrator.MigrateAsync(previous, Ct);
         await migrator.MigrateAsync(Upgrade, Ct);
-        await migrator.MigrateAsync(cancellationToken: Ct);
 
+        // El corte de WhatsApp permite comprobar sus cambios antes de las concesiones de otros módulos.
         var after = await RolesAsync(factory, tenant);
         Assert.Equal(before.Length, after.Length);
         foreach (var role in after)
@@ -71,6 +71,7 @@ public sealed class WhatsAppPermissionUpgradeTests
         Assert.Equal([PlatformPermissions.Accounts.Read], assignments[reader.UserId].Permissions);
         var evidence = await context.SecurityEvents.AsNoTracking().Where(value => value.Reason == Reason).ToArrayAsync(Ct);
         Assert.Equal(manager.UserId, Assert.Single(evidence).TargetAccountId);
+        await migrator.MigrateAsync(cancellationToken: Ct);
     }
 
     private static HttpClient Client(ApiFactory factory) => factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

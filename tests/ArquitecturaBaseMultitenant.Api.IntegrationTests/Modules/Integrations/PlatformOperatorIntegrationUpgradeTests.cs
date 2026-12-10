@@ -54,6 +54,8 @@ public sealed class PlatformOperatorIntegrationUpgradeTests
             [PlatformPermissions.Integrations.Manage, PlatformPermissions.Integrations.Read]);
         AssertAudit(Assert.Single(events, row => row.TargetAccountId == partial), [PlatformPermissions.Integrations.Manage]);
 
+        // El seeder que prueba la revocación usa el esquema completo de la versión actual.
+        await migrator.MigrateAsync(cancellationToken: Ct);
         await PlatformOperators.GrantAsync(factory.Services, admin, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage,
             PlatformPermissions.Integrations.Read], Ct);
         await factory.Services.SeedDatabaseAsync(Ct);
