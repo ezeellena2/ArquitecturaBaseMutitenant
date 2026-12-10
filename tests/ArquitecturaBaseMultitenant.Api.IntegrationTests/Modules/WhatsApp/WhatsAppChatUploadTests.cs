@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using SkiaSharp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Filters;
@@ -235,6 +236,63 @@ public sealed class WhatsAppChatUploadTests
         Assert.Equal(["media", "messages"], replies.Calls);
     }
 
+    [Fact]
+    public async Task Attachments_and_audio_captions_expiring_during_the_module_check_do_not_send()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var module = new ModuleStateWithClock(clock);
+        var replies = new MetaReplies();
+        await using var fixture = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = WithMeta(fixture, replies, services =>
+        {
+            services.AddSingleton<TimeProvider>(clock);
+            services.AddSingleton<IWhatsAppModuleState>(module);
+        });
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = NewNumericNumberId();
+        (await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct)).Dispose();
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, customer, "Hola", Ct);
+        var list = await owner.GetFromJsonAsync<JsonElement>($"{Customers}/conversations", Ct);
+        var path = $"{Customers}/conversations/{ChatId(list, customer)}/attachments";
+        using var accepted = await UploadAsync(owner, path, Guid.NewGuid(), "Una foto");
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var messageId = (await accepted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("messageId").GetGuid();
+        var payload = await FindPayloadAsync(host.Services, tenant, messageId);
+        var file = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(payload)! with
+        {
+            DeliveryExpiresAtUtc = clock.GetUtcNow().AddSeconds(1).UtcDateTime,
+        };
+
+        await using var worker = host.Services.CreateAsyncScope();
+        var sender = worker.ServiceProvider.GetServices<IChannelSender>().OfType<WhatsAppChannelSender>().Single();
+        replies.AfterMedia = () =>
+        {
+            module.AdvanceOnNextCheck = true;
+            return Task.CompletedTask;
+        };
+        var expiredFile = await sender.SendWithReceiptAsync(JsonSerializer.Serialize(file), Ct);
+        var fileCalls = replies.Calls.ToArray();
+
+        var caption = file with
+        {
+            FileId = null, FileKind = null, FileCaption = null, Body = "Un epígrafe",
+            DeliveryExpiresAtUtc = clock.GetUtcNow().AddSeconds(1).UtcDateTime,
+        };
+        replies.Calls.Clear();
+        replies.AllowCaption = true;
+        module.AdvanceOnNextCheck = true;
+        var expiredCaption = await sender.SendWithReceiptAsync(JsonSerializer.Serialize(caption), Ct);
+        Assert.All(new[] { expiredFile, expiredCaption }, receipt =>
+            Assert.Equal((OutboxAttemptOutcome.Rejected, WhatsAppSendFailures.WindowClosed), (receipt.Outcome, receipt.SafeCode)));
+        Assert.Equal(["media"], fileCalls);
+        Assert.Empty(replies.Calls);
+    }
+
     private static async Task<uint> TurnWhatsAppAsync(HttpClient platform, string features, bool enabled, uint version)
     {
         using var response = await platform.PutAsJsonAsync(features,
@@ -297,13 +355,15 @@ public sealed class WhatsAppChatUploadTests
         }
     }
 
-    private static WebApplicationFactory<Program> WithMeta(WebApplicationFactory<Program> fixture, MetaReplies replies) =>
+    private static WebApplicationFactory<Program> WithMeta(WebApplicationFactory<Program> fixture, MetaReplies replies,
+        Action<IServiceCollection>? configure = null) =>
         fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IStartupFilter, UnreadBody>();
             services.AddHttpClient<IWhatsAppMediaClient, WhatsAppMediaClient>()
                 .ConfigurePrimaryHttpMessageHandler(() => new MetaHandler(replies));
             services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => new MetaHandler(replies));
+            configure?.Invoke(services);
         }));
 
     private static string NewNumericNumberId() =>
@@ -347,12 +407,28 @@ public sealed class WhatsAppChatUploadTests
         return await client.SendAsync(request, Ct);
     }
 
+    private sealed class ModuleStateWithClock(FakeTimeProvider clock) : IWhatsAppModuleState
+    {
+        public bool AdvanceOnNextCheck { get; set; }
+
+        public Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct)
+        {
+            if (AdvanceOnNextCheck)
+            {
+                AdvanceOnNextCheck = false;
+                clock.Advance(TimeSpan.FromSeconds(2));
+            }
+            return Task.FromResult(true);
+        }
+    }
+
     private sealed class MetaReplies
     {
         public HttpStatusCode MediaStatus { get; set; } = HttpStatusCode.OK;
         public HttpStatusCode MessageStatus { get; set; } = HttpStatusCode.OK;
         public List<string> Calls { get; } = [];
         public string? Caption { get; set; }
+        public bool AllowCaption { get; set; }
         public Func<Task>? AfterMedia { get; set; }
     }
 
@@ -371,9 +447,16 @@ public sealed class WhatsAppChatUploadTests
             }
 
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
-            var image = json.RootElement.GetProperty("image");
-            Assert.Equal("456789", image.GetProperty("id").GetString());
-            replies.Caption = image.GetProperty("caption").GetString();
+            if (replies.AllowCaption)
+            {
+                Assert.Equal("Un epígrafe", json.RootElement.GetProperty("text").GetProperty("body").GetString());
+            }
+            else
+            {
+                var image = json.RootElement.GetProperty("image");
+                Assert.Equal("456789", image.GetProperty("id").GetString());
+                replies.Caption = image.GetProperty("caption").GetString();
+            }
             return new HttpResponseMessage(replies.MessageStatus)
             {
                 Content = new StringContent(replies.MessageStatus == HttpStatusCode.OK

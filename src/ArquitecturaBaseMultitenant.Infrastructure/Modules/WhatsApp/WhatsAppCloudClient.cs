@@ -70,7 +70,7 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         try { message.Validate(); }
         catch (ArgumentException) { return Definitive(WhatsAppSendFailures.Rejected); }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (message.ReplyExpiresAtUtc <= nowUtc || message.DeliveryExpiresAtUtc <= nowUtc)
+        if (HasExpired(message, nowUtc))
             return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.WindowClosed, retryable: false);
         WhatsAppChannelCredential? channel;
         WhatsAppSendingChannelRow? row = null;
@@ -112,6 +112,10 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
     private async Task<OutboxDeliveryReceipt> SendPayloadAsync(WhatsAppOutboundMessage message, WhatsAppChannelCredential channel,
         object payload, CancellationToken ct)
     {
+        // La preparación de medios y las comprobaciones asíncronas pueden cruzar el plazo sellado.
+        if (HasExpired(message, clock.GetUtcNow().UtcDateTime))
+            return Definitive(WhatsAppSendFailures.WindowClosed, channel.PhoneNumberId);
+
         using var request = new HttpRequestMessage(HttpMethod.Post,
             options.Value.GraphApiVersion + "/" + Uri.EscapeDataString(channel.PhoneNumberId) + "/messages");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", channel.Token);
@@ -201,6 +205,9 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
             [type] = file,
         };
     }
+
+    private static bool HasExpired(WhatsAppOutboundMessage message, DateTime nowUtc) =>
+        message.ReplyExpiresAtUtc <= nowUtc || message.DeliveryExpiresAtUtc <= nowUtc;
 
     private static string RecipientOf(WhatsAppOutboundMessage message, bool argentinaWithoutNine)
     {
