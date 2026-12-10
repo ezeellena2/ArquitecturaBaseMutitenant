@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 /// outbox (pendiente, enviado, fallido con su código o «Sin confirmar», ADR 0066) con fallos de entrega posteriores guardados
 /// directamente en la fila del mensaje, y deriva los estados de formularios al leer (E14, B10 y 240).
 /// </summary>
-internal sealed class WhatsAppConversationReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock)
+internal sealed partial class WhatsAppConversationReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock)
     : IWhatsAppConversationReader
 {
     public async Task<IReadOnlyList<WhatsAppLiveNoticeRouteRow>> ListLiveNoticeRoutesAsync(
@@ -48,7 +48,9 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         var lastForms = inbox is null
             ? new Dictionary<Guid, WhatsAppConversationLastFormResponse>()
             : await ResolveLastFormsAsync(page.Items, ct);
-        return page.Map(row => Row(row, row.LastFormMessageId is { } msgId ? lastForms.GetValueOrDefault(msgId) : null));
+        var filePreviews = await ListFilePreviewChatsAsync(inbox, page.Items, ct);
+        return page.Map(row => Row(row, row.LastFormMessageId is { } msgId ? lastForms.GetValueOrDefault(msgId) : null,
+            filePreviews.GetValueOrDefault(row.Id)));
     }
 
     public async Task<WhatsAppConversationRow?> FindAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct)
@@ -57,7 +59,8 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         var lastForms = inbox is null || row.LastFormMessageId is null
             ? new Dictionary<Guid, WhatsAppConversationLastFormResponse>()
             : await ResolveLastFormsAsync([row], ct);
-        return Row(row, row.LastFormMessageId is { } msgId ? lastForms.GetValueOrDefault(msgId) : null);
+        var filePreviews = await ListFilePreviewChatsAsync(inbox, [row], ct);
+        return Row(row, row.LastFormMessageId is { } msgId ? lastForms.GetValueOrDefault(msgId) : null, filePreviews.GetValueOrDefault(row.Id));
     }
 
     public Task<int> CountAsync(WhatsAppInbox? inbox, bool untaken, CancellationToken ct)
@@ -79,7 +82,7 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
     {
         var page = (await (inbox is null ? Project(PlatformMessages(chatId)) : Project(OrganizationMessages(chatId))).ToPagedResultAsync(request, ct))
             .Map(Message);
-        return inbox is null ? page : page.WithItems(await AttachMessageFormsAsync(chatId, page.Items, ct));
+        return page.WithItems(await AttachMessageDetailsAsync(inbox, chatId, page.Items, ct));
     }
 
     public async Task<WhatsAppChatMessageResponse?> FindMessageAsync(WhatsAppInbox? inbox, Guid chatId, Guid messageId, CancellationToken ct)
@@ -88,8 +91,7 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
             ? Project(PlatformMessages(chatId).Where(message => message.Id == messageId))
             : Project(OrganizationMessages(chatId).Where(message => message.Id == messageId));
         if (await rows.SingleOrDefaultAsync(ct) is not { } row) return null;
-        var message = Message(row);
-        return inbox is null ? message : (await AttachMessageFormsAsync(chatId, [message], ct))[0];
+        return (await AttachMessageDetailsAsync(inbox, chatId, [Message(row)], ct))[0];
     }
 
     public async Task<IReadOnlyDictionary<Guid, Guid>> ListSessionRecordIdsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct)
@@ -369,9 +371,11 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         ];
     }
 
-    private static WhatsAppConversationRow Row(ConversationProjection row, WhatsAppConversationLastFormResponse? lastForm) =>
+    private static WhatsAppConversationRow Row(ConversationProjection row, WhatsAppConversationLastFormResponse? lastForm,
+        string? filePreview) =>
         new(row.Id, row.Inbox, row.ContactId, row.ContactName,
-            row.Tags is null ? [] : [.. row.Tags], row.MemberUserId, row.WaId, row.LastMessagePreview, row.LastMessageAtUtc, row.AwaitingReply,
+            row.Tags is null ? [] : [.. row.Tags], row.MemberUserId, row.WaId,
+            filePreview ?? row.LastMessagePreview, row.LastMessageAtUtc, row.AwaitingReply,
             row.TeamId, row.TeamName, row.AssigneeUserId, row.AssigneeMemberId, row.LastInboundAtUtc, row.ChannelId, row.ChannelNumber,
             row.ChannelStatus, row.Version, row.Linked, row.ContactConsent, row.ChannelWabaId,
             row.ChannelRestrictedUntilUtc, row.ChannelIsPermanentlyRestricted, lastForm);

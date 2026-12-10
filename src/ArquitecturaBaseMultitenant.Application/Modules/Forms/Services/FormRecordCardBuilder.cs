@@ -69,7 +69,8 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
         foreach (var question in questions)
         {
             var structuredType = MapType(question.Type);
-            if (!valuesByField.TryGetValue(question.FieldId, out var rows) || rows.Count == 0)
+            if (structuredType is StructuredQuestionType.Photo or StructuredQuestionType.Document
+                || !valuesByField.TryGetValue(question.FieldId, out var rows) || rows.Count == 0)
             {
                 cardValues.Add(new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, Value: null));
                 continue;
@@ -84,7 +85,10 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
             snapshot.FormName,
             CanReadValues: true,
             Values: cardValues,
-            VersionNumber: snapshot.VersionNumber);
+            VersionNumber: snapshot.VersionNumber)
+        {
+            DefinitionId = snapshot.DefinitionId,
+        };
     }
 
     private StructuredRecordCardValue FormatQuestionValue(

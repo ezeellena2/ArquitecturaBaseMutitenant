@@ -17,7 +17,7 @@ public static class WhatsAppLinkedFormCard
     public static string Serialize(Guid linkedMessageId, WhatsAppChatMessageFormResponse card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return JsonSerializer.Serialize(new Envelope(linkedMessageId, card), JsonOptions);
+        return JsonSerializer.Serialize(new Envelope(linkedMessageId, card.WithoutFiles()), JsonOptions);
     }
 
     public static WhatsAppChatMessageFormResponse? TryDeserialize(Guid expectedLinkedMessageId, string? json)

@@ -130,7 +130,7 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
                 Ct);
             Assert.Equal(50, untakenPage.TotalCount);
             Assert.Equal(20, untakenPage.Items.Count);
-            untakenListReads = capture.TakeSelects("WhatsAppChats");
+            untakenListReads = TakeListReads(capture);
 
             var minePage = await conversations.ListAsync(
                 WhatsAppInbox.Customers,
@@ -139,7 +139,7 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
                 Ct);
             Assert.Equal(200, minePage.TotalCount);
             Assert.Equal(20, minePage.Items.Count);
-            mineListReads = capture.TakeSelects("WhatsAppChats");
+            mineListReads = TakeListReads(capture);
 
             var takenByOne = await conversations.ListTakenCountsAsync(WhatsAppInbox.Customers, [mineOperatorId], Ct);
             Assert.Equal(200, Assert.Single(takenByOne).Value);
@@ -609,6 +609,14 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
         foreach (var child in children.EnumerateArray())
             foreach (var condition in IndexConditions(child, indexName))
                 yield return condition;
+    }
+
+    private static List<CapturedSql> TakeListReads(SqlCaptureInterceptor capture)
+    {
+        var reads = capture.TakeSelects("WhatsAppChats");
+        var preview = Assert.Single(reads, query => query.Sql.Contains("WhatsAppChatMessages", StringComparison.Ordinal));
+        reads.Remove(preview);
+        return reads;
     }
 
     private async Task AssertPlanUsesIndexAsync(

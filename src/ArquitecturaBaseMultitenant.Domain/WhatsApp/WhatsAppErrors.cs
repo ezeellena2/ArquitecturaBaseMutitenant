@@ -90,6 +90,7 @@ public static class WhatsAppErrors
         "You're already uploading a file. Wait for it to finish.", new Dictionary<string, object?> { ["retryAfter"] = retryAfter });
     public static Error ChatUploadQueueFull(int retryAfter) => Error.TooManyRequests(ChatUploadQueueFullCode,
         "Many files are being uploaded right now. Try again in a moment.", new Dictionary<string, object?> { ["retryAfter"] = retryAfter });
+    public static readonly Error ChatFileNotFound = Error.NotFound(ChatFileNotFoundCode, "The file was not found.");
     public static readonly Error ConversationNotFound = Error.NotFound(ConversationNotFoundCode, "Conversation not found.");
 
     /// <summary>

@@ -16,8 +16,10 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 /// </summary>
 public abstract class OrganizationWhatsAppConversationsControllerBase(
     IWhatsAppConversationService service,
-    IWhatsAppFormSendService formSendService)
-    : WhatsAppConversationsControllerBase(service)
+    IWhatsAppFormSendService formSendService,
+    IWhatsAppChatFileReadService files,
+    IWhatsAppChatUploadService uploads)
+    : WhatsAppConversationsControllerBase(service, files, uploads)
 {
     [HttpGet("conversations/{id:guid}/forms")]
     [ProducesResponseType<WhatsAppSendableFormsResponse>(200)]

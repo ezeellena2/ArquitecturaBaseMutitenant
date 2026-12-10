@@ -242,6 +242,9 @@ public sealed class WhatsAppFormCardsTests
             Assert.Equal("Saved", formCard.GetProperty("state").GetString());
             Assert.Equal("VIS-000001", formCard.GetProperty("displayNumber").GetString());
             Assert.True(formCard.GetProperty("canReadValues").GetBoolean());
+            Assert.Equal(formId, formCard.GetProperty("formId").GetGuid());
+            Assert.NotEqual(Guid.Empty, formCard.GetProperty("recordId").GetGuid());
+            Assert.Empty(formCard.GetProperty("files").EnumerateArray());
             Assert.Equal(JsonValueKind.Null, formCard.GetProperty("errorCode").ValueKind);
 
             var vals = formCard.GetProperty("values").EnumerateArray().ToArray();
@@ -285,7 +288,11 @@ public sealed class WhatsAppFormCardsTests
             Assert.Equal("Saved", inboundMasked.GetProperty("form").GetProperty("state").GetString());
             Assert.Equal("VIS-000001", inboundMasked.GetProperty("form").GetProperty("displayNumber").GetString());
             Assert.False(inboundMasked.GetProperty("form").GetProperty("canReadValues").GetBoolean());
-            Assert.Equal(JsonValueKind.Null, inboundMasked.GetProperty("form").GetProperty("values").ValueKind);
+            var maskedForm = inboundMasked.GetProperty("form");
+            Assert.Equal(JsonValueKind.Null, maskedForm.GetProperty("values").ValueKind);
+            Assert.False(maskedForm.TryGetProperty("formId", out _));
+            Assert.False(maskedForm.TryGetProperty("recordId", out _));
+            Assert.False(maskedForm.TryGetProperty("files", out _));
         }
 
         // «Mensajes» en el perfil personal del cliente vinculado:
@@ -307,7 +314,11 @@ public sealed class WhatsAppFormCardsTests
             var pReply = pMsgs.Single(m => m.GetProperty("kind").GetString() == "Form" && m.GetProperty("direction").GetString() == "Inbound");
             Assert.Equal("Saved", pReply.GetProperty("form").GetProperty("state").GetString());
             Assert.Equal("VIS-000001", pReply.GetProperty("form").GetProperty("displayNumber").GetString());
-            Assert.True(pReply.GetProperty("form").GetProperty("canReadValues").GetBoolean());
+            var personalForm = pReply.GetProperty("form");
+            Assert.True(personalForm.GetProperty("canReadValues").GetBoolean());
+            Assert.False(personalForm.TryGetProperty("formId", out _));
+            Assert.False(personalForm.TryGetProperty("recordId", out _));
+            Assert.False(personalForm.TryGetProperty("files", out _));
             Assert.Equal(secretShortAnswer, pReply.GetProperty("form").GetProperty("values")[0].GetProperty("value").GetString());
 
             var pSent = pMsgs.Single(m => m.GetProperty("kind").GetString() == "Form" && m.GetProperty("direction").GetString() == "Outbound");
@@ -630,10 +641,12 @@ public sealed class WhatsAppFormCardsTests
         var previous = migrations[Array.IndexOf(migrations, current) - 1];
         var migrator = adminDb.GetService<IMigrator>();
 
-        // Los sobres que dejó el host (la entrada de WhatsApp, el formulario) frenarían antes las bajadas de la mensajería.
-        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
-        var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
+        // Probamos la migración histórica por separado del esquema más nuevo que necesita la retención.
+        var down = migrator.GenerateScript(current, previous, MigrationsSqlGenerationOptions.NoTransactions);
+        var up = migrator.GenerateScript(previous, current, MigrationsSqlGenerationOptions.NoTransactions);
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteMigrationScriptAsync(isolated.AdminConnectionString, down));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Contains("WhatsApp form cards or linked form summaries", refused.MessageText, StringComparison.Ordinal);
         Assert.True(await AreRlsForcedAsync(isolated.AdminConnectionString));
 
         // 4) La retención de la organización vacía FormCard y LastFormName; al limpiar también LastFormMessageId en el chat, Down y Up completan limpios.
@@ -651,15 +664,24 @@ public sealed class WhatsAppFormCardsTests
             msg => Assert.Equal(JsonValueKind.Null, msg.GetProperty("form").ValueKind));
 
         await ClearLastFormMessageIdAsync(isolated.AdminConnectionString, tenantA, chatA);
-        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
-
-        await migrator.MigrateAsync(previous, Ct);
+        await ExecuteMigrationScriptAsync(isolated.AdminConnectionString, down);
         Assert.DoesNotContain(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
 
-        await migrator.MigrateAsync(current, Ct);
+        await ExecuteMigrationScriptAsync(isolated.AdminConnectionString, up);
         Assert.Contains(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
         Assert.True(await AreRlsForcedAsync(isolated.AdminConnectionString));
         Assert.False(adminDb.Database.HasPendingModelChanges());
+    }
+
+    private static async Task ExecuteMigrationScriptAsync(string connectionString, string script)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        // El script lo genera EF a partir de la migración compilada.
+        await using var command = new NpgsqlCommand(script, connection, transaction);
+        await command.ExecuteNonQueryAsync(Ct);
+        await transaction.CommitAsync(Ct);
     }
 
     private static WebApplicationFactory<Program> CreateHost(

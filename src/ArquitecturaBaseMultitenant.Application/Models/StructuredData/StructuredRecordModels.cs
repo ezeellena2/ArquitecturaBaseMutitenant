@@ -79,6 +79,9 @@ public sealed record StructuredRecordCard(
     IReadOnlyList<StructuredRecordCardValue>? Values,
     int? VersionNumber = null)
 {
+    public Guid? DefinitionId { get; init; }
+    public IReadOnlyList<StructuredRecordFileResponse>? Files { get; init; }
+
     public override string ToString() => nameof(StructuredRecordCard);
 }
 

@@ -61,6 +61,9 @@ public sealed class FormRecordSourceTests
         Assert.Equal(2, card.VersionNumber);
         Assert.False(card.CanReadValues);
         Assert.Null(card.Values);
+        Assert.Null(card.DefinitionId);
+        Assert.Null(card.Files);
+        Assert.Empty(reader.FileBatchIds);
         Assert.Equal(1, reader.RecordBatchCalls);
         Assert.Equal(0, reader.CatalogNameCalls);
     }
@@ -77,6 +80,9 @@ public sealed class FormRecordSourceTests
                 BuildRichSnapshot(record2, number: 13, catalogId),
             ],
             new Dictionary<Guid, string> { [catalogId] = "Motivos vigentes" });
+        var photo = JsonSerializer.Deserialize<FormDraftQuestion[]>(reader.QuestionsFor(record1), JsonOptions)![7].FieldId;
+        var file = new FormRecordFileRow(record1, photo, 0, Guid.NewGuid(), "evidence.jpg", "image/jpeg", 42, true);
+        reader.Files.Add(file);
         var source = CreateSource(reader, canReadRecords: true);
 
         var spanishCards = await source.ReadAsync([record1, record2], "es-AR", Ct);
@@ -86,9 +92,16 @@ public sealed class FormRecordSourceTests
 
         var firstEs = spanishCards[0];
         Assert.True(firstEs.CanReadValues);
+        Assert.NotNull(firstEs.DefinitionId);
+        Assert.Equal(file.FileId, Assert.Single(firstEs.Files!).Id);
+        Assert.Empty(spanishCards[1].Files!);
+        Assert.Equal(new[] { record1, record2 }, Assert.Single(reader.FileBatchIds));
         Assert.Equal("VIS-000012", firstEs.DisplayNumber);
         Assert.NotNull(firstEs.Values);
-        Assert.Equal(7, firstEs.Values!.Count);
+        Assert.Equal(9, firstEs.Values!.Count);
+        Assert.Equal(StructuredQuestionType.Photo, firstEs.Values[7].Type);
+        Assert.Equal(StructuredQuestionType.Document, firstEs.Values[8].Type);
+        Assert.Null(firstEs.Values[7].Value);
         Assert.Equal("Ferretería Sur", firstEs.Values[0].Value);
         Assert.Null(firstEs.Values[1].Value);
         Assert.Equal("1.250,25", firstEs.Values[2].Value);
@@ -124,7 +137,7 @@ public sealed class FormRecordSourceTests
         var valuesPolicy = new FormCatalogFieldValuePolicy(formatter);
         var cardBuilder = new FormRecordCardBuilder(reader, valuesPolicy);
         var userId = Guid.NewGuid();
-        return new FormRecordSource(reader, cardBuilder, new StubUser(userId), new StubPermissions(userId, canReadRecords));
+        return new FormRecordSource(reader, reader, cardBuilder, new StubUser(userId), new StubPermissions(userId, canReadRecords));
     }
 
     private static FormStoredRecordSnapshotRow BuildRichSnapshot(Guid recordId, int number, Guid catalogId)
@@ -136,6 +149,8 @@ public sealed class FormRecordSourceTests
         var qYesNo = Guid.NewGuid();
         var qChoice = Guid.NewGuid();
         var qMulti = Guid.NewGuid();
+        var qPhoto = Guid.NewGuid();
+        var qDocument = Guid.NewGuid();
         var c1 = Guid.NewGuid();
         var c2 = Guid.NewGuid();
 
@@ -148,6 +163,8 @@ public sealed class FormRecordSourceTests
             new(qYesNo, FormQuestionType.YesNo, "¿Conforme?", Help: null, Required: true, MaxLength: null, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: null, Presentation: null, Options: []),
             new(qChoice, FormQuestionType.Choice, "Motivo", Help: null, Required: true, MaxLength: null, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: catalogId, Presentation: null, Options: []),
             new(qMulti, FormQuestionType.MultiChoice, "Fallas", Help: null, Required: true, MaxLength: null, Decimals: null, MinSelections: 1, MaxSelections: 3, CatalogId: null, Presentation: null, Options: [new(c1, "Frío"), new(c2, "Ruido")]),
+            new(qPhoto, FormQuestionType.Photo, "Foto", Help: null, Required: false, MaxLength: null, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: null, Presentation: null, Options: []),
+            new(qDocument, FormQuestionType.Document, "Documento", Help: null, Required: false, MaxLength: null, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: null, Presentation: null, Options: []),
         ];
 
         FormStoredRecordValueRow[] values =
@@ -200,9 +217,19 @@ public sealed class FormRecordSourceTests
 
     private sealed class CountingFormReader(
         IReadOnlyList<FormStoredRecordSnapshotRow> snapshots,
-        IReadOnlyDictionary<Guid, string>? catalogNames = null) : IFormReader
+        IReadOnlyDictionary<Guid, string>? catalogNames = null) : IFormReader, IFormRecordCardFileReader
     {
         public int RecordBatchCalls { get; private set; }
+        public List<Guid[]> FileBatchIds { get; } = [];
+        public List<FormRecordFileRow> Files { get; } = [];
+
+        public string QuestionsFor(Guid recordId) => snapshots.Single(row => row.RecordId == recordId).QuestionsJson;
+
+        public Task<IReadOnlyList<FormRecordFileRow>> ListCardFilesAsync(Guid[] recordIds, CancellationToken ct)
+        {
+            FileBatchIds.Add(recordIds);
+            return Task.FromResult<IReadOnlyList<FormRecordFileRow>>([.. Files.Where(file => recordIds.Contains(file.RecordId))]);
+        }
         public int CatalogNameCalls { get; private set; }
 
         public Task<IReadOnlyList<FormStoredRecordSnapshotRow>> ListRecordsByIdsAsync(IReadOnlyCollection<Guid> recordIds, CancellationToken ct)

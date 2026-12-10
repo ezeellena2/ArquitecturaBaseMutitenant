@@ -16,7 +16,9 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 [HasPermission(Permissions.WhatsApp.Customers)]
 public sealed class OrganizationWhatsAppCustomerConversationsController(
     IWhatsAppConversationService service,
-    IWhatsAppFormSendService formSendService) : OrganizationWhatsAppConversationsControllerBase(service, formSendService)
+    IWhatsAppFormSendService formSendService,
+    IWhatsAppChatFileReadService files,
+    IWhatsAppChatUploadService uploads) : OrganizationWhatsAppConversationsControllerBase(service, formSendService, files, uploads)
 {
     protected override WhatsAppInbox? Inbox => WhatsAppInbox.Customers;
 }
@@ -28,7 +30,9 @@ public sealed class OrganizationWhatsAppCustomerConversationsController(
 [HasPermission(Permissions.WhatsApp.Internal)]
 public sealed class OrganizationWhatsAppInternalConversationsController(
     IWhatsAppConversationService service,
-    IWhatsAppFormSendService formSendService) : OrganizationWhatsAppConversationsControllerBase(service, formSendService)
+    IWhatsAppFormSendService formSendService,
+    IWhatsAppChatFileReadService files,
+    IWhatsAppChatUploadService uploads) : OrganizationWhatsAppConversationsControllerBase(service, formSendService, files, uploads)
 {
     protected override WhatsAppInbox? Inbox => WhatsAppInbox.Internal;
 }
@@ -38,7 +42,8 @@ public sealed class OrganizationWhatsAppInternalConversationsController(
 [Access(Access.Platform)]
 [ArquitecturaBaseMultitenant.Api.Features.InstalledModuleRoute(WhatsAppApiModule.ManagementRoute, ArquitecturaBaseMultitenant.Api.Features.InstalledModuleRouteCategory.PlatformManagement)]
 [HasPlatformPermission(PlatformPermissions.WhatsApp.Attend)]
-public sealed class PlatformWhatsAppConversationsController(IPlatformWhatsAppConversationService service) : WhatsAppConversationsControllerBase(service)
+public sealed class PlatformWhatsAppConversationsController(IPlatformWhatsAppConversationService service, IWhatsAppChatFileReadService files,
+    IWhatsAppChatUploadService uploads) : WhatsAppConversationsControllerBase(service, files, uploads)
 {
     protected override WhatsAppInbox? Inbox => null;
 }

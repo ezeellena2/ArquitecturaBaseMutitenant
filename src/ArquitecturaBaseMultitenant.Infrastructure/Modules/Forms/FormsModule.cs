@@ -41,7 +41,9 @@ public static class FormsModule
         services.AddScoped<IFormRecordFileRepository, FormRecordFileRepository>();
         services.AddScoped<IFormsAccountDeletionCleanupRepository, FormsAccountDeletionCleanupRepository>();
         services.AddScoped<IFormReader, FormReader>();
-        services.AddScoped<IFormRecordReader, FormRecordReader>();
+        services.AddScoped<FormRecordReader>();
+        services.AddScoped<IFormRecordReader>(provider => provider.GetRequiredService<FormRecordReader>());
+        services.AddScoped<IFormRecordCardFileReader>(provider => provider.GetRequiredService<FormRecordReader>());
         services.AddScoped<IFormDashboardSettingsRepository, FormDashboardSettingsRepository>();
         services.AddQueuedMessageListener(
             PublicationQueue,

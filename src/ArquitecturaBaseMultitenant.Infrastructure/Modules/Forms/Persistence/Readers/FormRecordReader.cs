@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// planilla con <see cref="FormRecordQueryFilters"/>, la función de filtros y orden que comparten las vistas de la etapa. Los conteos
 /// de «Filtros» (B6) están en <c>FormRecordReader.Facets.cs</c>, y el detalle y la navegación (B7), en <c>FormRecordReader.Detail.cs</c>.
 /// </summary>
-internal sealed partial class FormRecordReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormRecordReader
+internal sealed partial class FormRecordReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormRecordReader, IFormRecordCardFileReader
 {
     // La única proyección de una respuesta a su fila de la planilla: la usan la página (en SQL) y el detalle (en memoria).
     private static readonly Expression<Func<FormRecord, FormRecordPageRow>> PageRow = record => new FormRecordPageRow(record.Id,

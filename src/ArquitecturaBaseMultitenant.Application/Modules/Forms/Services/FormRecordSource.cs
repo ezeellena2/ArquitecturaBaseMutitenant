@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
@@ -13,6 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// </summary>
 internal sealed class FormRecordSource(
     IFormReader formReader,
+    IFormRecordCardFileReader fileReader,
     FormRecordCardBuilder cardBuilder,
     ICurrentUser currentUser,
     IPermissionService permissions) : IStructuredRecordSource
@@ -28,7 +30,7 @@ internal sealed class FormRecordSource(
             return [];
         }
 
-        var canReadValues = currentUser.UserId is { } viewerId
+        var canReadValues = currentUser.Access == Access.Business && currentUser.UserId is { } viewerId
             && await permissions.HasPermissionAsync(viewerId, Permissions.Forms.RecordsRead, ct);
         var snapshots = await formReader.ListRecordsByIdsAsync(recordIds, ct);
         if (snapshots.Count == 0)
@@ -36,6 +38,27 @@ internal sealed class FormRecordSource(
             return [];
         }
 
-        return await cardBuilder.BuildCardsAsync(snapshots, canReadValues, culture, ct);
+        var cards = await cardBuilder.BuildCardsAsync(snapshots, canReadValues, culture, ct);
+        if (!canReadValues)
+        {
+            return cards;
+        }
+
+        Guid[] withFileQuestions =
+        [
+            .. cards.Where(card => card.Values!.Any(value => value.Type is StructuredQuestionType.Photo or StructuredQuestionType.Document))
+                .Select(card => card.RecordId),
+        ];
+        var files = await fileReader.ListCardFilesAsync(withFileQuestions, ct);
+        var byQuestion = files.ToLookup(file => (file.RecordId, file.FieldId));
+        return
+        [
+            .. cards.Select(card => card with
+            {
+                Files = [.. card.Values!.Where(value => value.Type is StructuredQuestionType.Photo or StructuredQuestionType.Document)
+                    .SelectMany(value => byQuestion[(card.RecordId, value.FieldId)].OrderBy(file => file.Position))
+                    .Select(file => file.ToResponse())],
+            }),
+        ];
     }
 }

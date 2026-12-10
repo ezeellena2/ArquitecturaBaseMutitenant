@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
@@ -7,11 +8,9 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 namespace ArquitecturaBaseMultitenant.Api.Authorization;
 
 /// <summary>
-/// Responde 404 Tenancy.Company.NotFound cuando la autorización falló porque la empresa de la ruta no es de la
-/// organización activa (E9, CC2): un identificador ajeno no se distingue de uno inventado. El resto sigue con el
-/// resultado del framework.
+/// Devuelve 404 cuando una empresa no pertenece a la organización activa o la ruta oculta un recurso sin permiso.
 /// </summary>
-internal sealed class CompanyNotFoundResultHandler : IAuthorizationMiddlewareResultHandler
+internal sealed class ResourceNotFoundResultHandler : IAuthorizationMiddlewareResultHandler
 {
     private readonly AuthorizationMiddlewareResultHandler _framework = new();
 
@@ -20,13 +19,13 @@ internal sealed class CompanyNotFoundResultHandler : IAuthorizationMiddlewareRes
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(authorizeResult);
-        if (!authorizeResult.Forbidden || authorizeResult.AuthorizationFailure?.FailureReasons.OfType<CompanyNotFoundReason>().Any() != true)
+        if (GetNotFoundError(authorizeResult) is not { } error)
         {
             await _framework.HandleAsync(next, context, policy, authorizeResult);
             return;
         }
 
-        var problem = ProblemDetailsMapper.FromError(CompanyErrors.NotFound,
+        var problem = ProblemDetailsMapper.FromError(error,
             context.RequestServices.GetRequiredService<ProblemDetailsFactory>(), context);
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         await context.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
@@ -34,5 +33,16 @@ internal sealed class CompanyNotFoundResultHandler : IAuthorizationMiddlewareRes
             HttpContext = context,
             ProblemDetails = problem,
         });
+    }
+
+    private static Error? GetNotFoundError(PolicyAuthorizationResult result)
+    {
+        if (!result.Forbidden || result.AuthorizationFailure is not { } failure) return null;
+        return failure.FailureReasons.Select(reason => reason switch
+        {
+            CompanyNotFoundReason => CompanyErrors.NotFound,
+            PermissionResourceNotFoundReason resource => resource.Error,
+            _ => null,
+        }).FirstOrDefault(error => error is not null);
     }
 }

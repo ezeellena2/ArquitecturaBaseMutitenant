@@ -100,7 +100,12 @@ internal sealed class WhatsAppFormCardBuilder(
             Values: card.CanReadValues && card.Values is not null
                 ? [.. card.Values.Select(ToFormValueResponse)]
                 : null,
-            CanReadValues: card.CanReadValues);
+            CanReadValues: card.CanReadValues)
+        {
+            FormId = card.CanReadValues ? card.DefinitionId : null,
+            RecordId = card.CanReadValues ? card.RecordId : null,
+            Files = card.CanReadValues ? card.Files : null,
+        };
 
     internal static WhatsAppFormValueResponse ToFormValueResponse(StructuredRecordCardValue value)
     {
@@ -112,8 +117,15 @@ internal sealed class WhatsAppFormCardBuilder(
             StructuredQuestionType.Date => WhatsAppFormValueType.Date,
             StructuredQuestionType.YesNo => WhatsAppFormValueType.YesNo,
             StructuredQuestionType.Choice => WhatsAppFormValueType.Choice,
+            StructuredQuestionType.Photo => WhatsAppFormValueType.Photo,
+            StructuredQuestionType.Document => WhatsAppFormValueType.Document,
             _ => WhatsAppFormValueType.MultiChoice,
         };
+
+        if (type is WhatsAppFormValueType.Photo or WhatsAppFormValueType.Document)
+        {
+            return new WhatsAppFormValueResponse(value.FieldId, value.Label, type, null, null, null, null);
+        }
 
         JsonElement? jsonValue = value.Type == StructuredQuestionType.MultiChoice
             ? value.Values is { Count: > 0 } list ? JsonSerializer.SerializeToElement(list) : null

@@ -43,12 +43,24 @@ internal sealed class PermissionAuthorizationHandler(ICurrentUser currentUser, I
         };
 
         if (granted) context.Succeed(requirement);
+        else if (DeniesWithinDeclaredAccess(requirement.Kind)
+            && context.Resource is HttpContext resource
+            && resource.GetEndpoint()?.Metadata.GetMetadata<PermissionResourceNotFoundAttribute>() is { } hidden)
+            context.Fail(new PermissionResourceNotFoundReason(this, hidden.Error));
         else if (requirement.Kind == PermissionKind.Company && currentUser.Access == Access.Business
             && tenantContext.TenantKind == TenantKind.Business && tenantContext.TenantId is not null
             && context.Resource is HttpContext request && TryCompanyId(request, out var company)
             && await companies.GetAsync(company, cancellationToken) is { IsFailure: true, Error.Code: CompanyErrors.NotFoundCode })
             context.Fail(new CompanyNotFoundReason(this));
     }
+
+    private bool DeniesWithinDeclaredAccess(PermissionKind kind) => kind switch
+    {
+        PermissionKind.Organization => currentUser.Access == Access.Business
+            && tenantContext.TenantKind == TenantKind.Business && tenantContext.TenantId is not null,
+        PermissionKind.Platform => currentUser.Access == Access.Platform,
+        _ => false,
+    };
 
     private static bool TryCompanyId(HttpContext context, out Guid companyId)
     {

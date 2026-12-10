@@ -1,9 +1,7 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -98,7 +96,7 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
             if (question.Type is FormQuestionType.Photo or FormQuestionType.Document)
             {
                 result[fieldId] = filesByField.Contains(fieldId)
-                    ? new FormRecordFilesValueResponse([.. filesByField[fieldId].OrderBy(file => file.Position).Select(ToFile)])
+                    ? new FormRecordFilesValueResponse([.. filesByField[fieldId].OrderBy(file => file.Position).Select(file => file.ToResponse())])
                     : null;
             }
             else
@@ -109,15 +107,6 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
 
         return result;
     }
-
-    private static StructuredRecordFileResponse ToFile(FormRecordFileRow file) => new(
-        file.FileId,
-        file.FieldId,
-        FileNamePolicy.ForDownload(file.FileName, file.MediaType, file.FileId.ToString("N")),
-        FileMediaTypes.Images.Contains(file.MediaType, StringComparer.Ordinal) ? StructuredRecordFileKind.Image : StructuredRecordFileKind.Document,
-        file.MediaType,
-        file.ByteLength,
-        file.HasThumbnail);
 
     private static FormRecordValueResponse? ToValue(FormRecordSchema schema, FormRecordValueRow[] rows)
     {

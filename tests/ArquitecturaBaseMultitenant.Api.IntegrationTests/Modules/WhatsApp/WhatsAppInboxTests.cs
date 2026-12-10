@@ -32,7 +32,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// bandeja entera (CC15); y sin responder pasada la ventana de 24 h o con el número desconectado (D7).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppInboxTests(ApiFactory factory)
+public sealed partial class WhatsAppInboxTests(ApiFactory factory)
 {
     private const string Customers = "/api/organization/whatsapp/customers";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -29,7 +29,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppInboundMediaWriter>();
         services.AddScoped<WhatsAppChatMediaWriter>();
         services.AddScoped<WhatsAppChatMediaResolver>();
-        services.AddSingleton<IFileUseContributor, WhatsAppChatFileUseContributor>();
+        services.AddScoped<IFileUseContributor, WhatsAppChatFileUseContributor>();
         services.AddScoped<WhatsAppContactRemover>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppBotWriter>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppOrganizationInboundWriter>();
@@ -110,6 +110,7 @@ public static class WhatsAppModule
         services.AddScoped<IPlatformWhatsAppSettingsService, PlatformWhatsAppSettingsService>();
         services.AddScoped<WhatsAppTeamResponseBuilder>();
         services.AddScoped<WhatsAppFormCardBuilder>();
+        services.AddScoped<IWhatsAppChatFileReadService, WhatsAppChatFileReadService>();
         services.AddScoped<WhatsAppConversationResponseBuilder>();
         services.AddScoped<WhatsAppReplyIssuer>();
         services.AddScoped<WhatsAppRecipientCultureResolver>();

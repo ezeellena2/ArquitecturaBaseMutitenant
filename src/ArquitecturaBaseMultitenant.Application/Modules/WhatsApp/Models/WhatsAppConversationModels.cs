@@ -177,7 +177,12 @@ public sealed record WhatsAppChatMessageFormResponse(Guid? SessionId, string? Fo
 
     public WhatsAppChatMessageFormResponse WithoutFiles() => this with
     {
-        FormId = null, RecordId = null, Files = null, FileCount = null, Retrying = null,
+        FormId = null,
+        RecordId = null,
+        Files = null,
+        FileCount = null,
+        Retrying = null,
+        Values = Values is null ? null : [.. Values.Where(value => value.Type is not (WhatsAppFormValueType.Photo or WhatsAppFormValueType.Document))],
     };
 
     public override string ToString() => nameof(WhatsAppChatMessageFormResponse);

@@ -40,6 +40,8 @@ public sealed class WhatsAppChatFileHttpContractTests
         Assert.Equal("binary", thumbnail.GetProperty("responses").GetProperty("200").GetProperty("content")
             .GetProperty("image/jpeg").GetProperty("schema").GetProperty("format").GetString());
         Assert.True(file.GetProperty("responses").TryGetProperty("206", out _));
+        Assert.False(thumbnail.GetProperty("responses").TryGetProperty("501", out _));
+        Assert.False(file.GetProperty("responses").TryGetProperty("501", out _));
         Assert.DoesNotContain(paths.EnumerateObject(), path => path.Name.StartsWith("/api/me/whatsapp/", StringComparison.Ordinal)
             && (path.Name.EndsWith("/attachments", StringComparison.Ordinal) || path.Name.Contains("/files/", StringComparison.Ordinal)));
     }
@@ -51,6 +53,15 @@ public sealed class WhatsAppChatFileHttpContractTests
             null, null, null, null, true)
         {
             FormId = Guid.Empty, RecordId = Guid.Empty, Files = [], FileCount = 1, Retrying = true,
+        };
+        formMessage = formMessage with
+        {
+            Values =
+            [
+                new(Guid.NewGuid(), "Foto privada", WhatsAppFormValueType.Photo, null, null, null, null),
+                new(Guid.NewGuid(), "Documento privado", WhatsAppFormValueType.Document, null, null, null, null),
+                new(Guid.NewGuid(), "Nombre", WhatsAppFormValueType.ShortText, JsonSerializer.SerializeToElement("Ana"), null, null, null),
+            ],
         };
         var messages = new WhatsAppChatMessageResponse(Guid.Empty, WhatsAppChatMessageKind.Media, WhatsAppMessageDirection.Inbound,
             null, null, WhatsAppMediaKind.Image, WhatsAppChatMessageStatus.Received, null, default)
@@ -66,8 +77,17 @@ public sealed class WhatsAppChatFileHttpContractTests
         var personal = JsonSerializer.SerializeToElement(messages.WithoutFiles(), WebJson);
         Assert.False(personal.TryGetProperty("file", out _));
         var form = personal.GetProperty("form");
+        var value = Assert.Single(form.GetProperty("values").EnumerateArray());
+        Assert.Equal("Ana", value.GetProperty("value").GetString());
         foreach (var name in new[] { "formId", "recordId", "files", "fileCount", "retrying" })
             Assert.False(form.TryGetProperty(name, out _));
+
+        var stored = WhatsAppLinkedFormCard.Serialize(Guid.NewGuid(), formMessage);
+        Assert.DoesNotContain("Foto privada", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain("Documento privado", stored, StringComparison.Ordinal);
+        using var storedJson = JsonDocument.Parse(stored);
+        Assert.False(storedJson.RootElement.GetProperty("card").TryGetProperty("formId", out _));
+        Assert.False(storedJson.RootElement.GetProperty("card").TryGetProperty("files", out _));
     }
 
     [Fact]

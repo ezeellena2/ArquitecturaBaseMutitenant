@@ -1,12 +1,13 @@
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Filters;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,7 +15,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 
 /// <summary>Las acciones de una bandeja; cada derivada declara ruta, acceso, permiso y su bandeja.</summary>
 [ApiController]
-public abstract class WhatsAppConversationsControllerBase(IWhatsAppConversationService service) : ControllerBase
+public abstract class WhatsAppConversationsControllerBase(IWhatsAppConversationService service, IWhatsAppChatFileReadService files,
+    IWhatsAppChatUploadService uploads) : ControllerBase
 {
     protected abstract WhatsAppInbox? Inbox { get; }
 
@@ -107,7 +109,7 @@ public abstract class WhatsAppConversationsControllerBase(IWhatsAppConversationS
     [ProducesProblem(429)]
     [ProducesProblem(500)]
     public async Task<IActionResult> SendAttachment([FromRoute] Guid id, [FromForm] SendWhatsAppAttachmentHttpRequest request,
-        [FromServices] IWhatsAppChatUploadService uploads, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         using var content = request.File?.OpenReadStream();
         return (await uploads.SendAsync(Inbox, id,
@@ -116,16 +118,17 @@ public abstract class WhatsAppConversationsControllerBase(IWhatsAppConversationS
     }
 
     [HttpGet("conversations/{id:guid}/files/{fileId:guid}/thumbnail")]
+    [WhatsAppChatFilePermission]
     [ProducesResponseType<byte[]>(200, "image/jpeg")]
     [ProducesProblem(401)]
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetFileThumbnail([FromRoute] Guid id, [FromRoute] Guid fileId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetFileThumbnail([FromRoute] Guid id, [FromRoute] Guid fileId, CancellationToken cancellationToken) =>
+        (await files.OpenAsync(Inbox, id, fileId, StoredFileVariant.Thumbnail, cancellationToken)).ToFileResult(this);
 
     [HttpGet("conversations/{id:guid}/files/{fileId:guid}/content")]
+    [WhatsAppChatFilePermission]
     [ProducesResponseType<byte[]>(200, "application/octet-stream")]
     [ProducesResponseType<byte[]>(206, "application/octet-stream")]
     [ProducesProblem(401)]
@@ -133,9 +136,8 @@ public abstract class WhatsAppConversationsControllerBase(IWhatsAppConversationS
     [ProducesProblem(404)]
     [ProducesProblem(416)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetFileContent([FromRoute] Guid id, [FromRoute] Guid fileId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetFileContent([FromRoute] Guid id, [FromRoute] Guid fileId, CancellationToken cancellationToken) =>
+        (await files.OpenAsync(Inbox, id, fileId, StoredFileVariant.Content, cancellationToken)).ToFileResult(this);
 
     [HttpPost("conversations/{id:guid}/notes")]
     [Idempotent]

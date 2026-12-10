@@ -698,6 +698,14 @@
   <data name="Report.whatsapp_chats@1.Value.inbox.Customers" xml:space="preserve"><value>Customers</value></data>
   <data name="Report.whatsapp_chats@1.Value.inbox.Internal" xml:space="preserve"><value>Internal</value></data>
   <data name="WhatsApp.Flow.TooManyFiles" xml:space="preserve"><value>The response has more than 10 files or more than 100 MiB.</value></data>
+  <data name="Chat.AttachmentPreview.Inbound.Image" xml:space="preserve"><value>Sent a photo</value></data>
+  <data name="Chat.AttachmentPreview.Inbound.Audio" xml:space="preserve"><value>Sent an audio message</value></data>
+  <data name="Chat.AttachmentPreview.Inbound.Video" xml:space="preserve"><value>Sent a video</value></data>
+  <data name="Chat.AttachmentPreview.Inbound.Document" xml:space="preserve"><value>Sent a document</value></data>
+  <data name="Chat.AttachmentPreview.Outbound.Image" xml:space="preserve"><value>You: Photo</value></data>
+  <data name="Chat.AttachmentPreview.Outbound.Audio" xml:space="preserve"><value>You: Audio</value></data>
+  <data name="Chat.AttachmentPreview.Outbound.Video" xml:space="preserve"><value>You: Video</value></data>
+  <data name="Chat.AttachmentPreview.Outbound.Document" xml:space="preserve"><value>You: Document</value></data>
   <data name="WhatsApp.Chat.FileNotFound" xml:space="preserve"><value>We couldn't find the file.</value></data>
   <data name="WhatsApp.Chat.FileTooLarge" xml:space="preserve"><value>The file is over WhatsApp's limit for its type.</value></data>
   <data name="WhatsApp.Chat.FileUnsupported" xml:space="preserve"><value>WhatsApp doesn't accept this file type.</value></data>

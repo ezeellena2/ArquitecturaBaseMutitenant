@@ -32,7 +32,7 @@ public static class DependencyInjection
         services.AddAuthorization();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, CompanyNotFoundResultHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ResourceNotFoundResultHandler>();
         services.AddScoped<IDisabledFeaturesHandler, DisabledFeatureHandler>();
         services.AddAntiforgery(options =>
         {

@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -199,6 +201,15 @@ public sealed record FormRecordValueRow(
 public sealed record FormRecordFileRow(Guid RecordId, Guid FieldId, short Position, Guid FileId, string FileName,
     string MediaType, long ByteLength, bool HasThumbnail)
 {
+    internal StructuredRecordFileResponse ToResponse() => new(
+        FileId,
+        FieldId,
+        FileNamePolicy.ForDownload(FileName, MediaType, FileId.ToString("N")),
+        FileMediaTypes.Images.Contains(MediaType, StringComparer.Ordinal) ? StructuredRecordFileKind.Image : StructuredRecordFileKind.Document,
+        MediaType,
+        ByteLength,
+        HasThumbnail);
+
     public override string ToString() => nameof(FormRecordFileRow);
 }
 

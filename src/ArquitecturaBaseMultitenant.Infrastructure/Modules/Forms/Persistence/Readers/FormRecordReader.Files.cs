@@ -16,6 +16,11 @@ internal sealed partial class FormRecordReader
                 && links.Any(link => link.RecordId == record.Id), ct);
     }
 
+    public Task<IReadOnlyList<FormRecordFileRow>> ListCardFilesAsync(Guid[] recordIds, CancellationToken ct) =>
+        recordIds.Length == 0
+            ? Task.FromResult<IReadOnlyList<FormRecordFileRow>>([])
+            : FilesAsync(tenantContext.RequiredTenantId, recordIds, ct);
+
     // Estos ids ya fueron filtrados por formulario, alcance y versiones. De Storage solo salen metadatos del vínculo.
     private async Task<IReadOnlyList<FormRecordFileRow>> FilesAsync(Guid tenantId, Guid[] recordIds, CancellationToken ct) =>
         await (
