@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -40,8 +41,17 @@ public sealed record StructuredRecordCapture(
     string? Culture = null)
 {
     public IReadOnlyList<StructuredCapturedFile> Files { get; init; } = [];
+    public StructuredCapturedRows? Rows { get; init; }
+    /// <summary>Campos malformados que el guardado rechaza cuando su condición los muestra.</summary>
+    public IReadOnlySet<Guid> InvalidFieldIds { get; init; } = FrozenSet<Guid>.Empty;
 
     public override string ToString() => nameof(StructuredRecordCapture);
+}
+
+/// <summary>Ítems visitados en orden, incluido un arreglo vacío cuando un ítem no tiene valores.</summary>
+public sealed record StructuredCapturedRows(Guid BlockFieldId, IReadOnlyList<IReadOnlyList<StructuredCapturedValue>> Items)
+{
+    public override string ToString() => nameof(StructuredCapturedRows);
 }
 
 /// <summary>Un archivo verificado de la respuesta, en su posición dentro de la pregunta (desde cero).</summary>

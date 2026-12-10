@@ -19,6 +19,8 @@ public sealed record FormStoredRecordValueRow(
     string? ChoiceDetail,
     string? ChoiceValue)
 {
+    public string? Currency { get; init; }
+
     /// <summary>La única proyección de un valor guardado a su fila: la usan la respuesta recién escrita y la que ya estaba.</summary>
     public static FormStoredRecordValueRow From(FormRecordValue value)
     {
@@ -37,10 +39,24 @@ public sealed record FormStoredRecordValueRow(
             value.CatalogId,
             value.ChoiceCode,
             value.ChoiceDetail,
-            value.ChoiceValue);
+            value.ChoiceValue)
+        {
+            Currency = value.Currency,
+        };
     }
 
     public override string ToString() => nameof(FormStoredRecordValueRow);
+}
+
+/// <summary>Un valor de ítem separado del ordinal y la identidad del bloque de la respuesta.</summary>
+public sealed record FormStoredRecordItemValueRow(Guid BlockFieldId, short RowPosition, FormStoredRecordValueRow Value)
+{
+    public static FormStoredRecordItemValueRow From(FormRecordRowValue row) =>
+        new(row.BlockFieldId, row.RowPosition, new FormStoredRecordValueRow(row.RecordId, row.FieldId, 0, row.Type,
+            row.TextValue, row.NumberValue, row.DateValue, row.BoolValue, row.ChoiceId, row.ChoiceLabel, row.CatalogId,
+            row.ChoiceCode, row.ChoiceDetail, row.ChoiceValue) { Currency = row.Currency });
+
+    public override string ToString() => nameof(FormStoredRecordItemValueRow);
 }
 
 /// <summary>Proyección en lote de una respuesta guardada junto con la versión con que se selló y el prefijo del formulario (E14, B9 y B10).</summary>
@@ -59,9 +75,12 @@ public sealed record FormStoredRecordSnapshotRow(
     string QuestionsJson,
     IReadOnlyList<FormStoredRecordValueRow> Values)
 {
+    public Guid[] HiddenFieldIds { get; init; } = [];
+    public IReadOnlyList<FormStoredRecordItemValueRow> ItemValues { get; init; } = [];
+
     /// <summary>Una respuesta escrita con la versión con que se selló y el prefijo de su formulario.</summary>
     public static FormStoredRecordSnapshotRow From(FormRecord record, FormDefinition definition, FormVersion version,
-        IEnumerable<FormRecordValue> values)
+        IEnumerable<FormRecordValue> values, IEnumerable<FormRecordRowValue>? itemValues = null)
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(definition);
@@ -80,7 +99,11 @@ public sealed record FormStoredRecordSnapshotRow(
             record.RespondentUserId,
             record.RespondentContactId,
             version.QuestionsJson,
-            [.. values.Select(FormStoredRecordValueRow.From)]);
+            [.. values.Select(FormStoredRecordValueRow.From)])
+        {
+            HiddenFieldIds = record.HiddenFieldIds,
+            ItemValues = itemValues is null ? [] : [.. itemValues.Select(FormStoredRecordItemValueRow.From)],
+        };
     }
 
     public override string ToString() => nameof(FormStoredRecordSnapshotRow);

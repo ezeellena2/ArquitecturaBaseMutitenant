@@ -70,20 +70,8 @@ internal sealed class FormRecordWriter(
         }
 
         var questions = version.ReadQuestions();
-        var byFieldId = new Dictionary<Guid, StructuredCapturedValue>(capture.Values.Count);
-        foreach (var val in capture.Values)
-        {
-            if (val is null || !byFieldId.TryAdd(val.FieldId, val))
-            {
-                return FormRecordErrors.InvalidResponse;
-            }
-        }
-
-        var questionIds = questions.Select(q => q.FieldId).ToHashSet();
-        if (byFieldId.Keys.Any(id => !questionIds.Contains(id)))
-        {
-            return FormRecordErrors.InvalidResponse;
-        }
+        var plan = FormRecordLogicPolicy.Prepare(questions, capture);
+        if (plan.IsFailure) return plan.Error;
 
         // El estado del formulario antes que los catálogos, en el mismo orden que publicar y guardar el borrador: si no, una
         // respuesta y una publicación nueva que usan el mismo catálogo se traban entre sí.
@@ -98,8 +86,8 @@ internal sealed class FormRecordWriter(
             return FormDefinitionErrors.NotFound;
         }
 
-        var catalogContext = await LockAndLoadCatalogContextAsync(questions, byFieldId, ct);
-        var prepared = FormRecordValuesBuilder.Prepare(questions, byFieldId, catalogContext);
+        var catalogContext = await LockAndLoadCatalogContextAsync(questions, plan.Value.ValuesByField(), ct);
+        var prepared = FormRecordLogicPolicy.Seal(plan.Value, catalogContext);
         if (prepared.IsFailure)
         {
             return prepared.Error;
@@ -135,28 +123,30 @@ internal sealed class FormRecordWriter(
                 submittedAtUtc,
                 nowUtc);
 
-        var entities = prepared.Value.ValueFactories.Select(factory => factory(record.Id)).ToArray();
+        record.SetHiddenFields(plan.Value.HiddenFields);
+        var (entities, items) = FormRecordLogicPolicy.Materialize(record.Id, prepared.Value);
         records.Add(record);
         records.AddValues(entities);
-        if (prepared.Value.SealedCatalogFields.Count > 0)
+        records.AddRowValues(items);
+        var catalogFieldRows = prepared.Value.CatalogFields()
+            .OrderBy(entry => entry.Key.FieldId)
+            .ThenBy(entry => entry.Key.CatalogFieldId)
+            .Select(entry => FormRecordCatalogField.Create(
+                definition.Id,
+                entry.Key.FieldId,
+                entry.Value.Id,
+                entry.Value.Key,
+                entry.Value.Name,
+                entry.Value.Type,
+                entry.Value.Position))
+            .ToArray();
+        if (catalogFieldRows.Length > 0)
         {
-            var catalogFieldRows = prepared.Value.SealedCatalogFields
-                .OrderBy(entry => entry.Key.FieldId)
-                .ThenBy(entry => entry.Key.CatalogFieldId)
-                .Select(entry => FormRecordCatalogField.Create(
-                    definition.Id,
-                    entry.Key.FieldId,
-                    entry.Value.Id,
-                    entry.Value.Key,
-                    entry.Value.Name,
-                    entry.Value.Type,
-                    entry.Value.Position))
-                .ToArray();
             await records.AddCatalogFieldsAsync(catalogFieldRows, ct);
         }
 
-        return new FormRecordWriteOutcome(FormStoredRecordSnapshotRow.From(record, definition, version, entities),
-            questions, version.ReadMaxFileBytes());
+        return new FormRecordWriteOutcome(FormStoredRecordSnapshotRow.From(record, definition, version, entities, items),
+            plan.Value.Questions, version.ReadMaxFileBytes());
     }
 
     internal static bool MatchesExistingSnapshot(FormStoredRecordSnapshotRow snapshot, StructuredRecordCapture capture)
@@ -173,11 +163,39 @@ internal sealed class FormRecordWriter(
         if (expectedKind == FormRespondentKind.Contact && snapshot.RespondentContactId != capture.Respondent.ContactId)
             return false;
 
-        var storedByField = snapshot.Values
+        var hidden = snapshot.HiddenFieldIds.ToHashSet();
+        if (!capture.InvalidFieldIds.IsSubsetOf(hidden) || capture.Values.Any(value => value is null)) return false;
+        return MatchesValues(snapshot.Values, capture.Values.Where(value => !hidden.Contains(value.FieldId))) &&
+            MatchesItems(snapshot, capture.Rows);
+    }
+
+    private static bool MatchesItems(FormStoredRecordSnapshotRow snapshot, StructuredCapturedRows? incoming)
+    {
+        var stored = snapshot.Values.SingleOrDefault(value => value.Type == FormQuestionType.Rows);
+        if (incoming is null) return stored is null;
+        if (incoming.Items is null) return false;
+        if (stored is null)
+            return incoming.Items.Count == 0 && FormDraft.QuestionsFromJson(snapshot.QuestionsJson)
+                .Any(question => question.Type == FormQuestionType.Rows && question.FieldId == incoming.BlockFieldId);
+        if (stored.FieldId != incoming.BlockFieldId || stored.NumberValue != incoming.Items.Count) return false;
+
+        var byPosition = snapshot.ItemValues.ToLookup(row => (int)row.RowPosition, row => row.Value);
+        for (var position = 0; position < incoming.Items.Count; position++)
+        {
+            var item = incoming.Items[position];
+            if (item is null || item.Any(value => value is null) || !MatchesValues(byPosition[position], item)) return false;
+        }
+
+        return true;
+    }
+
+    private static bool MatchesValues(IEnumerable<FormStoredRecordValueRow> stored, IEnumerable<StructuredCapturedValue> captured)
+    {
+        var storedByField = stored.Where(value => value.Type is not (FormQuestionType.Rows or FormQuestionType.Calculation))
             .GroupBy(v => v.FieldId)
             .ToDictionary(g => g.Key, g => g.OrderBy(v => v.Position).ToArray());
 
-        var capturedNonEmpty = capture.Values
+        var capturedNonEmpty = captured
             .Where(v => v.Text is not null || v.Number is not null || v.Date is not null || v.Bool is not null || v.Choices is { Count: > 0 })
             .ToArray();
 
@@ -185,7 +203,7 @@ internal sealed class FormRecordWriter(
 
         foreach (var incoming in capturedNonEmpty)
         {
-            if (!storedByField.TryGetValue(incoming.FieldId, out var storedRows)) return false;
+            if (!storedByField.Remove(incoming.FieldId, out var storedRows)) return false;
             if (!MatchesFieldRows(storedRows, incoming)) return false;
         }
 
@@ -222,7 +240,9 @@ internal sealed class FormRecordWriter(
         if (version is null || definition is null) return FormRecordErrors.InvalidResponse;
 
         var values = await records.ListValuesByRecordIdAsync(existing.Id, ct);
-        var snapshot = FormStoredRecordSnapshotRow.From(existing, definition, version, values);
+        var items = values.Any(value => value.Type == FormQuestionType.Rows)
+            ? await records.ListRowValuesByRecordIdAsync(existing.Id, ct) : [];
+        var snapshot = FormStoredRecordSnapshotRow.From(existing, definition, version, values, items);
 
         return new FormRecordWriteOutcome(snapshot);
     }
@@ -281,11 +301,11 @@ internal sealed class FormRecordWriter(
 
     private async Task<FormRecordCatalogContext> LockAndLoadCatalogContextAsync(
         IReadOnlyList<FormDraftQuestion> questions,
-        Dictionary<Guid, StructuredCapturedValue> byFieldId,
+        ILookup<Guid, StructuredCapturedValue> byFieldId,
         CancellationToken ct)
     {
         var referencedCatalogIds = questions
-            .Where(q => q.CatalogId is not null && byFieldId.TryGetValue(q.FieldId, out var v) && v.Choices is { Count: > 0 })
+            .Where(q => q.CatalogId is not null && byFieldId[q.FieldId].Any(value => value.Choices is { Count: > 0 }))
             .Select(q => q.CatalogId!.Value)
             .Distinct()
             .ToArray();
@@ -311,9 +331,7 @@ internal sealed class FormRecordWriter(
 
         var chosenItemIds = questions
             .Where(q => q.CatalogId is { } cid && loadedCatalogs.TryGetValue(cid, out var cat) && cat.Source == FormCatalogSource.Manual)
-            .SelectMany(q => byFieldId.TryGetValue(q.FieldId, out var val) && val.Choices is { } list
-                ? list.Select(c => c.ChoiceId)
-                : [])
+            .SelectMany(q => byFieldId[q.FieldId].SelectMany(value => value.Choices ?? []).Select(choice => choice.ChoiceId))
             .Distinct()
             .ToArray();
 

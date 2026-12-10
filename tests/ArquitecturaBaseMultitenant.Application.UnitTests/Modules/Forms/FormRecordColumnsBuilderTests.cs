@@ -561,6 +561,9 @@ public sealed class FormRecordColumnsBuilderTests
         public Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<FormRecordValue>>([.. _values.Where(v => v.RecordId == recordId)]);
 
+        public Task<IReadOnlyList<FormRecordRowValue>> ListRowValuesByRecordIdAsync(Guid recordId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FormRecordRowValue>>([]);
+
         public Task<FormVersion?> GetVersionAsync(Guid versionId, CancellationToken ct) =>
             Task.FromResult<FormVersion?>(versionId == version.Id ? version : null);
 
@@ -570,6 +573,8 @@ public sealed class FormRecordColumnsBuilderTests
         public void Add(FormRecord record) => _records.Add(record);
 
         public void AddValues(IReadOnlyCollection<FormRecordValue> values) => _values.AddRange(values);
+
+        public void AddRowValues(IReadOnlyCollection<FormRecordRowValue> values) => Assert.Empty(values);
 
         public Task AddCatalogFieldsAsync(IReadOnlyCollection<FormRecordCatalogField> fields, CancellationToken ct)
         {

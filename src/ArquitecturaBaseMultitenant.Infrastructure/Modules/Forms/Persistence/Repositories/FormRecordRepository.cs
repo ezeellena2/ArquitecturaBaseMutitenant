@@ -45,6 +45,15 @@ internal sealed class FormRecordRepository(ApplicationDbContext context, ITenant
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormRecordRowValue>> ListRowValuesByRecordIdAsync(Guid recordId, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        return await context.Set<FormRecordRowValue>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.RecordId == recordId)
+            .OrderBy(row => row.RowPosition).ThenBy(row => row.FieldId)
+            .ToListAsync(ct);
+    }
+
     public Task<FormVersion?> GetVersionAsync(Guid versionId, CancellationToken ct)
     {
         var tenantId = RequireTenant();
@@ -72,6 +81,13 @@ internal sealed class FormRecordRepository(ApplicationDbContext context, ITenant
         _ = RequireTenant();
         if (values.Count == 0) return;
         context.Set<FormRecordValue>().AddRange(values);
+    }
+
+    public void AddRowValues(IReadOnlyCollection<FormRecordRowValue> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        _ = RequireTenant();
+        if (values.Count > 0) context.Set<FormRecordRowValue>().AddRange(values);
     }
 
     public async Task AddCatalogFieldsAsync(IReadOnlyCollection<FormRecordCatalogField> fields, CancellationToken ct)

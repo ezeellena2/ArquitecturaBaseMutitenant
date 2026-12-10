@@ -10,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <summary>
 /// Participante de baja de cuenta en Formularios (E14, §6.9, B11 y decisión 23): dentro del alcance y la UoW del llamador, limpia
 /// <c>RespondentUserId</c> de las respuestas conservando <c>FormRecords</c> y <c>FormRecordValues</c>, retira barreras vigentes de la cuenta
-/// y borra sus ajustes del tablero (E15, B9).
+/// y borra sus ajustes del tablero (E15, B9). Los ítems conservan la opción sellada de un catálogo de miembros
+/// y limpian la etiqueta del miembro cuya cuenta se da de baja.
 /// </summary>
 internal sealed class FormsAccountDeletionParticipant(
     IFormsAccountDeletionCleanupRepository cleanup,
@@ -41,6 +42,8 @@ internal sealed class FormsAccountDeletionParticipant(
                 {
                     record.ForgetRespondent();
                 }
+
+                await cleanup.ClearRowMemberLabelsAsync(context.UserId, ct);
 
                 var leases = await cleanup.ListWorkLeasesAsync(context.UserId, ct);
                 if (leases.Count > 0)

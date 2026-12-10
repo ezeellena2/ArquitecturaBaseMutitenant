@@ -4,7 +4,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal static partial class WhatsAppFlowBuilder
 {
-    private const int MaxFlowRows = 10;
+    private const int MaxFlowRows = StructuredAnswerRules.MaxItemsPerFlow;
     private const int MaxConditionDepth = 3;
 
     private static bool HasFlowLogic(StructuredFormVersion form) =>

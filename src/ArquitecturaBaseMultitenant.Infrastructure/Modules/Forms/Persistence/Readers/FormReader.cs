@@ -739,6 +739,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 record.RespondentKind,
                 record.RespondentUserId,
                 record.RespondentContactId,
+                record.HiddenFieldIds,
                 version.QuestionsJson,
             }).ToListAsync(ct);
 
@@ -764,8 +765,19 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 val.CatalogId,
                 val.ChoiceCode,
                 val.ChoiceDetail,
-                val.ChoiceValue))
+                val.ChoiceValue) { Currency = val.Currency })
             .ToListAsync(ct);
+
+        Guid[] withRows = [.. values.Where(value => value.Type == FormQuestionType.Rows).Select(value => value.RecordId).Distinct()];
+        IReadOnlyList<FormStoredRecordItemValueRow> items = withRows.Length == 0 ? [] : await context.Set<FormRecordRowValue>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && withRows.Contains(row.RecordId))
+            .OrderBy(row => row.RowPosition).ThenBy(row => row.FieldId)
+            .Select(row => new FormStoredRecordItemValueRow(row.BlockFieldId, row.RowPosition,
+                new FormStoredRecordValueRow(row.RecordId, row.FieldId, 0, row.Type, row.TextValue, row.NumberValue,
+                    row.DateValue, row.BoolValue, row.ChoiceId, row.ChoiceLabel, row.CatalogId, row.ChoiceCode,
+                    row.ChoiceDetail, row.ChoiceValue) { Currency = row.Currency }))
+            .ToListAsync(ct);
+        var itemsByRecord = items.ToLookup(item => item.Value.RecordId);
 
         var valuesByRecord = values.GroupBy(v => v.RecordId).ToDictionary(g => g.Key, g => (IReadOnlyList<FormStoredRecordValueRow>)[.. g]);
         return
@@ -783,7 +795,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 h.RespondentUserId,
                 h.RespondentContactId,
                 h.QuestionsJson,
-                valuesByRecord.GetValueOrDefault(h.Id) ?? [])),
+                valuesByRecord.GetValueOrDefault(h.Id) ?? [])
+            {
+                HiddenFieldIds = h.HiddenFieldIds,
+                ItemValues = [.. itemsByRecord[h.Id]],
+            }),
         ];
     }
 

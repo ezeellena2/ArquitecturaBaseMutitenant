@@ -71,6 +71,13 @@ public sealed record FormRecordConditionInput(Guid? FieldId, string? Operator, I
     public override string ToString() => nameof(FormRecordConditionInput);
 }
 
+/// <summary>Un valor escalar que puede intervenir en una comparación antes de sellar la respuesta.</summary>
+public readonly record struct FormRecordConditionValue(string? TextValue = null, decimal? NumberValue = null,
+    DateOnly? DateValue = null, bool? BoolValue = null, Guid? ChoiceId = null)
+{
+    public override string ToString() => nameof(FormRecordConditionValue);
+}
+
 /// <summary>
 /// Una condición tipada sobre una pregunta para filtrar respuestas (E15, B1), con la gramática de C5 unida con «y».
 /// Valida operadores y valores por <see cref="FormQuestionType"/>, rangos no invertidos y la tabla de verdad de
@@ -239,7 +246,10 @@ public sealed class FormRecordCondition
 
     public override string ToString() => nameof(FormRecordCondition);
 
-    internal bool MatchesRow(FormRecordValue row) => Operator switch
+    internal bool MatchesRow(FormRecordValue row) =>
+        MatchesValue(new FormRecordConditionValue(row.TextValue, row.NumberValue, row.DateValue, row.BoolValue, row.ChoiceId));
+
+    public bool MatchesValue(FormRecordConditionValue row) => Operator switch
     {
         FormRecordConditionOperator.Contains => row.TextValue is not null
             && IdentifierNormalizer.FoldDiacritics(row.TextValue)

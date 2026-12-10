@@ -10,6 +10,7 @@ public interface IFormRecordRepository
     Task<FormRecord?> GetBySourceKeyAsync(string sourceKey, CancellationToken ct);
 
     Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct);
+    Task<IReadOnlyList<FormRecordRowValue>> ListRowValuesByRecordIdAsync(Guid recordId, CancellationToken ct);
 
     Task<FormVersion?> GetVersionAsync(Guid versionId, CancellationToken ct);
 
@@ -18,6 +19,7 @@ public interface IFormRecordRepository
     void Add(FormRecord record);
 
     void AddValues(IReadOnlyCollection<FormRecordValue> values);
+    void AddRowValues(IReadOnlyCollection<FormRecordRowValue> values);
 
     Task AddCatalogFieldsAsync(IReadOnlyCollection<FormRecordCatalogField> fields, CancellationToken ct);
 }

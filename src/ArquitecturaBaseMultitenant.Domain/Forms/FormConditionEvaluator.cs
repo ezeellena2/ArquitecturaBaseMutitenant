@@ -29,6 +29,13 @@ public static class FormConditionEvaluator
         };
     }
 
+    public static bool Matches(FormRecordCondition condition, IReadOnlyList<FormRecordConditionValue> values, bool hasFile)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        return values.Any(condition.MatchesValue)
+            || MatchesPresence(condition.Operator, askedInVersion: true, wasHidden: false, values.Count != 0 || hasFile);
+    }
+
     public static bool Matches(FormRecordCondition condition, bool askedInVersion, bool wasHidden,
         IReadOnlyList<FormRecordValue> values, IReadOnlyList<FormRecordFile>? files = null)
     {

@@ -215,7 +215,11 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             respondent,
             message.OccurredAtUtc,
             verification.Values!,
-            session.Culture);
+            session.Culture)
+        {
+            Rows = verification.Rows,
+            InvalidFieldIds = verification.InvalidFieldIds,
+        };
 
         var pending = new WhatsAppPendingFlowCapture(
             claim,

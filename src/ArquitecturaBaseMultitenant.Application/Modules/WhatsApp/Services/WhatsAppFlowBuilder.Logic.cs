@@ -123,7 +123,7 @@ internal static partial class WhatsAppFlowBuilder
 
     internal static string RowWireKey(string key, int row) => $"{key}_r{VersionWireFormatter.Format(row)}";
 
-    internal static bool TryReadWireFieldKey(string key, out Guid fieldId, out int? row)
+    internal static bool TryReadWireFieldKey(string key, out Guid fieldId, out int? row, int maximumRow = MaxFlowRows)
     {
         const int baseLength = 38;
         fieldId = Guid.Empty;
@@ -136,7 +136,7 @@ internal static partial class WhatsAppFlowBuilder
         if (!suffix.StartsWith("_r", StringComparison.Ordinal)) return false;
         var ordinal = suffix[2..];
         if (ordinal.Length is 0 or > 2 || (ordinal.Length == 2 && ordinal[0] == '0')
-            || !int.TryParse(ordinal, NumberStyles.None, CultureInfo.InvariantCulture, out var value) || value is < 0 or > MaxFlowRows)
+            || !int.TryParse(ordinal, NumberStyles.None, CultureInfo.InvariantCulture, out var value) || value < 0 || value > maximumRow)
             return false;
         row = value;
         return true;
@@ -177,7 +177,10 @@ internal static partial class WhatsAppFlowBuilder
                 var block = form.Questions[plan.BlockIndex];
                 rows = new WhatsAppFlowRowsMap(block.FieldId, block.Rows!.MinRows, Math.Min(block.Rows.MaxRows, MaxFlowRows));
             }
-            var entries = fields.Select(field => BuildFieldEntry(field.Question, field.PayloadKey)).ToArray();
+            var entries = fields.Select(field => BuildFieldEntry(field.Question, field.PayloadKey) with
+            {
+                VisibleIf = field.Question.VisibleIf is { Count: > 0 } conditionsOfQuestion ? conditionsOfQuestion : null,
+            }).ToArray();
             var map = JsonSerializer.Serialize(new WhatsAppFlowFieldMap(WhatsAppFlowLimits.LogicProfile, entries, maxFileBytes, rows, childTargets), CompactJson);
             var flow = new WhatsAppBuiltFlow(WhatsAppFlowLimits.LogicProfile, json, bytes, Convert.ToHexStringLower(SHA256.HashData(bytes)), map, childTargets);
             return new LogicBuild(flow, componentCount);

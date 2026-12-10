@@ -141,15 +141,6 @@ internal sealed class FormPublicationPolicy(
             scope.Warnings.Add(new FormPublicationWarningResponse(rowsWarning.FieldId, FormPublicationWarningCode.RowsOverLimit,
                 rowsWarning.Max, null, rowsWarning.Limit, null, null));
 
-        // B6 levanta esta guarda cuando la captura interpreta la visibilidad, los ítems y los cálculos de la versión sellada.
-        if (failure is null && draft.Questions.FirstOrDefault(RequiresLogicChannel) is { } logicQuestion)
-        {
-            var issue = new FormPublicationIssueResponse(logicQuestion.FieldId, null, null, "channel",
-                FormPublicationErrors.ChannelIssuesCode, null, null);
-            issues.Add(issue);
-            failure = FormPublicationErrors.ChannelIssues(new[] { issue });
-        }
-
         var cappedIssues = issues.Count <= FormLimits.MaxPublicationIssues
             ? issues
             : [.. issues.Take(FormLimits.MaxPublicationIssues)];
@@ -164,9 +155,6 @@ internal sealed class FormPublicationPolicy(
     public Task<bool> CanStillPublishAsync(Guid? actorId, CancellationToken ct) => actorId is { } id
         ? permissions.HasPermissionAsync(id, Permissions.Forms.Publish, ct)
         : Task.FromResult(false);
-
-    private static bool RequiresLogicChannel(FormDraftQuestion question) =>
-        question.Type is FormQuestionType.Calculation or FormQuestionType.Rows || question.VisibleIf is { Count: > 0 };
 
     private static Error? AppendLogicIssues(FormDraft draft, IReadOnlyList<FormDraftLogicIssue> source,
         List<FormPublicationIssueResponse> issues)

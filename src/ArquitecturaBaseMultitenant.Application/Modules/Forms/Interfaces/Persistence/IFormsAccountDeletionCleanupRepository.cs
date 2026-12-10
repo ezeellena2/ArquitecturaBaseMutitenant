@@ -9,6 +9,8 @@ public interface IFormsAccountDeletionCleanupRepository
 
     Task<IReadOnlyList<FormRecord>> ListRespondentRecordsForUpdateAsync(Guid userId, CancellationToken ct);
 
+    Task ClearRowMemberLabelsAsync(Guid userId, CancellationToken ct);
+
     Task<IReadOnlyList<FormWorkLease>> ListWorkLeasesAsync(Guid userId, CancellationToken ct);
 
     void RemoveWorkLeases(IEnumerable<FormWorkLease> leases);

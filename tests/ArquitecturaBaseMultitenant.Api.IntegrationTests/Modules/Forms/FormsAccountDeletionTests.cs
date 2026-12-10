@@ -159,19 +159,33 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
             "Ana Gómez");
 
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var directory = FormCatalog.CreateMembers("Integrantes sellados", null,
+            new FormCatalogFilters(1, [], false, null, null, null));
+        var manual = FormCatalog.CreateManual("Personas externas", null, FormCatalogValueType.Text);
         await using (var leaseScope = host.Services.CreateAsyncScope())
         {
             using var enter = leaseScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
-            await leaseScope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            await leaseScope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
                 var db = leaseScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var member = await db.Set<Member>().SingleAsync(row => row.Id == leavingMemberId, ct);
+                Assert.True(member.Deactivate().IsSuccess);
+                db.AddRange(directory, manual);
+                var blockId = Guid.NewGuid();
+                db.AddRange(
+                    FormRecordRowValue.From(blockId, 0, FormRecordValue.ForChoice(stayingRecordId, choiceFieldId,
+                        FormQuestionType.Choice, 0, leavingMemberId, "Integrante que se dio de baja", directory.Id)),
+                    FormRecordRowValue.From(blockId, 1, FormRecordValue.ForChoice(stayingRecordId, choiceFieldId,
+                        FormQuestionType.Choice, 0, stayingMemberId, "Integrante que sigue", directory.Id)),
+                    FormRecordRowValue.From(blockId, 2, FormRecordValue.ForChoice(stayingRecordId, choiceFieldId,
+                        FormQuestionType.Choice, 0, leavingMemberId, "Opción a mano", manual.Id)));
                 db.AddRange(
                     FormWorkLease.Create(leavingAccount.UserId, FormWorkLeaseKind.Export, nowUtc),
                     FormWorkLease.Create(stayingAccount.UserId, FormWorkLeaseKind.Preview, nowUtc));
                 db.AddRange(
                     FormDashboardSettings.Create(leavingAccount.UserId, formId, ["received"], new Dictionary<string, string>(), nowUtc).Value,
                     FormDashboardSettings.Create(stayingAccount.UserId, formId, ["respondents"], new Dictionary<string, string>(), nowUtc).Value);
-                return Task.FromResult(Result.Success());
+                return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
 
@@ -224,6 +238,10 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
 
         var stayingRecord = await verifyDb.Set<FormRecord>().AsNoTracking().SingleAsync(r => r.Id == stayingRecordId, Ct);
         Assert.Equal(stayingAccount.UserId, stayingRecord.RespondentUserId);
+        var rows = await verifyDb.Set<FormRecordRowValue>().AsNoTracking().Where(row => row.RecordId == stayingRecordId)
+            .OrderBy(row => row.RowPosition).ToArrayAsync(Ct);
+        Assert.Equal(["", "Integrante que sigue", "Opción a mano"], rows.Select(row => row.ChoiceLabel));
+        Assert.Equal(leavingMemberId, rows[0].ChoiceId);
 
         Assert.False(await verifyDb.Set<FormWorkLease>().AnyAsync(l => l.UserId == leavingAccount.UserId, Ct));
         Assert.True(await verifyDb.Set<FormWorkLease>().AnyAsync(l => l.UserId == stayingAccount.UserId, Ct));

@@ -28,7 +28,8 @@ public sealed record WhatsAppFlowFieldEntry(
     bool HasCustomHelp = false,
     string? Label = null,
     int? MinFiles = null,
-    int? MaxFiles = null);
+    int? MaxFiles = null,
+    IReadOnlyList<StructuredFormCondition>? VisibleIf = null);
 
 /// <summary>Mapa sellado completo de un Flow publicado.</summary>
 public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields, int? MaxFileBytes = null,

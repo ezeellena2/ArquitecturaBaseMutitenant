@@ -38,6 +38,8 @@ internal sealed class FormRecordService(
             var retained = new HashSet<string>(StringComparer.Ordinal);
             var mayHaveCommitted = false;
             var confirmed = false;
+            IReadOnlyList<StructuredCapturedFile> linkedFiles = capture.Files;
+            Guid[] hiddenFields = [];
             try
             {
                 if (!await features.IsEnabledAsync(FeatureKey, ct))
@@ -55,9 +57,11 @@ internal sealed class FormRecordService(
                         if (outcome.NewQuestions is not { } questions)
                             return await MatchCaptureAsync(outcome.Snapshot, capture, retained, innerCt);
 
-                        var linked = fileWriter.Add(outcome.Snapshot.RecordId, questions, outcome.MaxFileBytes, capture.Files);
+                        hiddenFields = outcome.Snapshot.HiddenFieldIds;
+                        linkedFiles = VisibleFiles(capture.Files, hiddenFields);
+                        var linked = fileWriter.Add(outcome.Snapshot.RecordId, questions, outcome.MaxFileBytes, linkedFiles);
                         if (linked.IsFailure) return linked.Error;
-                        mayHaveCommitted = capture.Files.Count != 0;
+                        mayHaveCommitted = linkedFiles.Count != 0;
                         return outcome.Snapshot;
                     }, CommitPolicy.OnSuccess, ct);
                     confirmed = written.IsSuccess && mayHaveCommitted;
@@ -75,9 +79,11 @@ internal sealed class FormRecordService(
             }
             finally
             {
-                if (confirmed) await fileWriter.ConfirmAsync(capture.Files);
+                if (confirmed) await fileWriter.ConfirmAsync(linkedFiles);
                 // Si se perdió la confirmación de PostgreSQL, el diario comprueba la propiedad cuando vuelva a conectar.
                 else if (!mayHaveCommitted) await fileWriter.DiscardAsync(capture.Files, retained);
+                if (mayHaveCommitted && hiddenFields.Length != 0)
+                    await fileWriter.DiscardAsync([.. capture.Files.Where(file => hiddenFields.Contains(file.FieldId))], retained);
             }
         });
 
@@ -90,6 +96,8 @@ internal sealed class FormRecordService(
                 return FormRecordErrors.InvalidResponse;
             var snapshot = await formReader.FindRecordBySourceKeyAsync(capture.SourceKey, ct);
             if (snapshot is null) return Result.Success<StructuredRecordReceipt?>(null);
+            if (snapshot.HiddenFieldIds.Length > 0)
+                expectedFiles = [.. expectedFiles.Where(file => !snapshot.HiddenFieldIds.Contains(file.FieldId))];
             if (!FormRecordWriter.MatchesExistingSnapshot(snapshot, capture)
                 || !await fileWriter.MatchesAsync(snapshot.RecordId, expectedFiles, ct))
                 return FormRecordErrors.ReplayConflict;
@@ -101,11 +109,15 @@ internal sealed class FormRecordService(
     private async Task<Result<FormStoredRecordSnapshotRow>> MatchCaptureAsync(FormStoredRecordSnapshotRow snapshot,
         StructuredRecordCapture capture, HashSet<string> retained, CancellationToken ct)
     {
-        var sameFiles = await fileWriter.MatchesCaptureAsync(snapshot.RecordId, capture.Files, retained, ct);
+        var sameFiles = await fileWriter.MatchesCaptureAsync(snapshot.RecordId,
+            VisibleFiles(capture.Files, snapshot.HiddenFieldIds), retained, ct);
         return sameFiles && FormRecordWriter.MatchesExistingSnapshot(snapshot, capture)
             ? snapshot
             : FormRecordErrors.ReplayConflict;
     }
+
+    private static IReadOnlyList<StructuredCapturedFile> VisibleFiles(IReadOnlyList<StructuredCapturedFile> files, Guid[] hiddenFields) =>
+        hiddenFields.Length == 0 ? files : [.. files.Where(file => !hiddenFields.Contains(file.FieldId))];
 
     private async Task<string?> ResolveCultureAsync(StructuredRecordCapture capture, CancellationToken ct) =>
         !string.IsNullOrWhiteSpace(capture.Culture)

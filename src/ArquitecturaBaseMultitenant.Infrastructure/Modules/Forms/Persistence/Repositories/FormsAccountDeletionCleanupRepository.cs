@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +42,25 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
         return await db.Set<FormWorkLease>()
             .Where(lease => lease.TenantId == tenantId && lease.UserId == userId)
             .ToArrayAsync(ct);
+    }
+
+    public async Task ClearRowMemberLabelsAsync(Guid userId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        if (userId == Guid.Empty) return;
+        var tenantId = tenant.RequiredTenantId;
+
+        var catalogIds = db.Set<FormCatalog>()
+            .Where(catalog => catalog.TenantId == tenantId && catalog.Source == FormCatalogSource.Members)
+            .Select(catalog => (Guid?)catalog.Id);
+        var memberIds = db.Set<Member>()
+            .Where(member => member.TenantId == tenantId && member.UserId == userId)
+            .Select(member => (Guid?)member.Id);
+
+        await db.Set<FormRecordRowValue>()
+            .Where(value => value.TenantId == tenantId && value.ChoiceLabel != null && value.ChoiceLabel != ""
+                && catalogIds.Contains(value.CatalogId) && memberIds.Contains(value.ChoiceId))
+            .ExecuteUpdateAsync(updates => updates.SetProperty(value => value.ChoiceLabel, string.Empty), ct);
     }
 
     public void RemoveWorkLeases(IEnumerable<FormWorkLease> leases) => db.RemoveRange(leases);
