@@ -247,6 +247,8 @@ DisplayFormatter recibe cultura y zona explícitas. El [catálogo común de form
 
 Las convenciones de JSON, EF y MVC aplican las [fichas](../rules/README.md). El inventario transversal está en [estándares](estandares.md). Una feature usa sus piezas existentes y copia Roles; no duplica validación, normalización, formatos ni guardado ([duplicacion](../rules/duplicacion.md)).
 
+Los archivos privados de Organización y Plataforma se registran en `StoredFiles` y `PlatformStoredFiles`. El módulo aporta la política de su uso y guarda el vínculo. La [ficha de archivos](../rules/archivos.md) describe la inspección y el guardado fuera de la unidad de trabajo, la apertura con permisos y la limpieza durable.
+
 ## 21. Trabajos de fondo
 
 Lo que dispara un hecho es un mensaje de Wolverine que sale con el commit, y lo que corre por reloj es un trabajo recurrente de Hangfire que corre una vez entre copias ([trabajos-de-fondo](../rules/trabajos-de-fondo.md), [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). Las dos librerías viven solo en Infrastructure y Api; Application ve los puertos de `Interfaces/Integrations/Messaging/`. No nace ningún `PeriodicWorker` nuevo: los 23 de hoy se migran con KAN-398.

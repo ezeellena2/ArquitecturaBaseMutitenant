@@ -24,6 +24,7 @@
 - `Domain/Files/StoredFile.cs` (E18): la entidad y su par de Plataforma.
 - `Infrastructure/Files/FileIntake.cs` (E18): el camino de entrada.
 - `Application/Modules/Forms/Services/FormsFileUseContributor.cs` (E18): un uso declarado, con su tope y quién lo lee.
+- `StoredFileSafetyNetJob.cs` en `Infrastructure/Files/`: respaldo para los archivos liberados y el diario de cargas sin confirmar.
 
 ## Lo verifica
 - `StoredFileArchitectureTests` (E18): ninguna entidad fuera de `Domain/Files/` tiene `StorageKey` ni `ThumbnailKey`, salvo los adjuntos del Asistente (`AssistantAttachmentBase`, `AssistantFileCleanup` y su par de Plataforma), en su lista de excepción hasta que pasen a la pieza.

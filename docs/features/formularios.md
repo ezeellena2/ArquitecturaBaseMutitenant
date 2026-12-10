@@ -76,6 +76,13 @@ En el front, la lista «Formularios» va arriba de «Catálogos» en «Gestión 
 
 En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el ⋮ de cada fila de la lista (`LifecycleDialogs.tsx` y `CopyFormDialog.tsx`). El formulario dado de baja dice «De baja · versión N» en la banda, con su ⓘ (`DeactivationDetailsDialog.tsx`), «Reactivar» en lugar de «Publicar» y Copiar y Borrar en su ⋮.
 
+## Fotos y documentos (E18)
+
+- **Configuración:** `GET` y `PUT /api/organization/forms/settings` usan `forms.read` y `forms.manage`. La configuración de Plataforma, en `/api/platform/forms/settings`, usa `platform.settings.manage` y su guardia de prueba reciente al editar. La versión evita pisar cambios ajenos. El editor explica el tope por archivo vigente y cada versión publicada conserva el suyo.
+- **Captura:** las preguntas de foto y documento usan el perfil `flow-static-7.3-r10`. Se verifican los medios antes de guardar. La respuesta, su número y sus vínculos en `tenant."FormRecordFiles"` entran juntos en la transacción. Un rechazo conserva el número para la próxima respuesta válida. Los binarios y sus miniaturas usan la [pieza común de archivos](../rules/archivos.md).
+- **Lectura:** la planilla y el detalle agrupan los adjuntos por pregunta. La planilla no los filtra ni ordena por ellos. El Excel lleva cantidad y nombres. Las rutas `records/{recordId}/files/{fileId}/content` y `records/{recordId}/files/{fileId}/thumbnail` piden `formrecords.read` y devuelven 404 si falta el vínculo dentro del formulario. El visor muestra nombre, tamaño y fecha de la respuesta.
+- **Asistente y MCP:** `forms.settings.edit@1` abre una propuesta revisable y guarda con versión. Los datos tabulares de IA de las preguntas de archivo llevan cantidad y si se respondieron.
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
