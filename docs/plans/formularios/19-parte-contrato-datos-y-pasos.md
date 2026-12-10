@@ -1,6 +1,6 @@
 # E19 · Condiciones, cálculos y líneas: contrato, datos y pasos (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E19](19-condiciones-calculos-y-lineas.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · código listo el 2026-12-10 · parte de la [spec de la E19](19-condiciones-calculos-y-lineas.md), que dice qué leer y cómo se cierra.
 
 ## Contrato
 

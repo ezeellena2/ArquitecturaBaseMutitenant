@@ -148,5 +148,15 @@
     "id": "estados|back|docs/plans/formularios/18-parte-contrato-datos-y-pasos.md|por-retirar|retiro",
     "motivo": "Parte de la spec cerrada de E18 con las rutas, los datos y la compatibilidad del primer despliegue.",
     "fecha": "2026-12-10"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/19-condiciones-calculos-y-lineas.md|por-retirar|retiro",
+    "motivo": "La spec cerrada conserva las decisiones de E19, sus tableros, la validación K2 y los casos de la I1 de la E10.",
+    "fecha": "2026-12-10"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/19-parte-contrato-datos-y-pasos.md|por-retirar|retiro",
+    "motivo": "Parte de la spec cerrada de E19 con los contratos, datos y compatibilidad de la etapa.",
+    "fecha": "2026-12-10"
   }
 ]

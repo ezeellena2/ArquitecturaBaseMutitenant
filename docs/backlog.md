@@ -455,3 +455,13 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 - **Adjuntos grandes en E10:** medir con Meta el envío de un documento de 100 MB y el efecto sobre códigos de ingreso simultáneos. El plazo actual de entrega de 15 s cubre `/media` y `/messages`. Si hace falta ampliarlo, comprobar juntos el plazo de confirmación, el lease y el apagado del host. Evaluar preparar `/media` fuera del drenaje compartido si el ensayo afecta a los demás avisos.
 - **Avisos `131052` en E10:** guardar un ejemplo firmado de Meta y contrastar `recipient_id` y BSUID con la decisión 300. El consumidor resuelve por número conocido. Verificar también el caso de pérdida en el mismo segundo del envío. Con una marca de tiempo sin fracciones, hoy solo se reenvían sesiones inequívocamente anteriores.
 - **Carga y degradación:** medir el consumidor `131052` con más de 1.000 sesiones abiertas y un envío manual simultáneo. El descubrimiento ya pagina; una transacción sostiene los locks hasta confirmar el reenvío. Probar asimismo dos copias con Redis caído. PostgreSQL evita duplicar el archivo persistido; dos copias pueden repetir la lectura del medio.
+
+## Verificación de la etapa 19-condiciones-calculos-y-lineas
+
+- **E2E real** (`F/scripts/test-e2e-real-condiciones-calculos-lineas.mjs`), con «Pedido de materiales» y el Meta simulado: publicar; capturar con 3 ítems, con uno y «No», con mínimo 0 y «No», con el bloque al final y con «Monto» oculto; verlas en la planilla, el detalle, el Excel con una fila por ítem y el tablero; copiar el formulario.
+- **Recorrido** (`--etapa=19-condiciones-calculos-y-lineas`, a 1440 y 390): `F/scripts/recorrido-usuario-condiciones-calculos-lineas.mjs` (`un-pedido-con-renglones`), registrado en `stageJourneys` de `F/scripts/recorrido-usuario.mjs`.
+- **Galería** (`F/scripts/capturar-etapa.mjs` y `F/scripts/capturas/etapa-19.json`), contra los tableros v189/v192 de la etapa (y verificación en 320 px de la tarjeta de ítems).
+
+## Para después de la etapa 19-condiciones-calculos-y-lineas
+
+- **I1 de la E10 con Meta real.** Usar el número de una organización de prueba. Recorrer las variantes de la spec desde un celular, incluidos el bloque al final, la visibilidad condicional y el salto de una pantalla de archivo. Probar la recepción íntegra de una respuesta de unos 40 KB.

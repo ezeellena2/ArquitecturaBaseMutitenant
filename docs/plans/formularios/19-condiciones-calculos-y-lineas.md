@@ -1,6 +1,6 @@
 # E19 · Condiciones, cálculos y líneas (spec)
 
-**Estado:** pendiente · spec de la etapa 19 del bloque (decisiones 53, 54, 78, 146, 168, 177, 178, 204, 206, 227, 232, 233, 235, 287 y 315), con el [formato](plantilla.md) de las etapas. De ArquitecturaBase se toman el cálculo en el bloque y su redondeo, no sus operaciones fijas (232 y 233). El bloque es lo que allá llaman «Renglones en los formularios». **Antes de B4** se prueba con Meta lo de «Requisitos previos» (K2 del plan).
+**Estado:** cerrado · código listo el 2026-12-10 · spec de la etapa 19 del bloque (decisiones 53, 54, 78, 146, 168, 177, 178, 204, 206, 227, 232, 233, 235, 287 y 315), con el [formato](plantilla.md) de las etapas. De ArquitecturaBase se toman el cálculo en el bloque y su redondeo, no sus operaciones fijas (232 y 233). El bloque es lo que allá llaman «Renglones en los formularios». K2 validó y publicó siete Flows estáticos con la cuenta de prueba de Meta.
 
 **Partes.** Esta spec no entra en un solo archivo, así que sigue en otro, con las mismas secciones. Lo que no está en la tabla está acá.
 
@@ -143,6 +143,16 @@ Redibujados y aprobados en el lienzo v189 (vigente v192, decisión 287), con el 
 - Una lista dependiente dentro del bloque y elegir primero por un campo: quedan para después de la E25 (191).
 
 ## Cómo se cierra
+
+### Código listo el 2026-12-10
+
+| Comprobación | Resultado |
+|---|---|
+| Contrato | El OpenAPI regenerado y el publicado coinciden. El front valida 404 ejemplos. Los siete Flows de K2 se publicaron con la cuenta de prueba de Meta. |
+| Back | Build sin advertencias. Dominio 715/715. Se resolvieron los fallos de Aplicación (1.772/1.774 en la pasada general) y Arquitectura (733/736). Pasaron 28 comprobaciones dirigidas de contrato, errores, moneda, retiro de módulos y transacciones. |
+| Integración | 3.377/3.383 en la pasada general. La repetición aislada pasó los cinco casos de tiempo y señal. Dos pruebas dirigidas de PostgreSQL verifican publicación con fórmulas de catálogo y condiciones sobre opciones. Sigue abierta la [guarda histórica de etiquetas de Wolverine](../../backlog.md#verificación-de-kan-341). |
+| Front | Build, TypeScript y lint aprobados. Pasaron 5.048 de 5.085 en la pasada general. Se repitieron con éxito los 33 casos funcionales y se corrigieron las cuatro guardas restantes con pruebas dirigidas. |
+| Revisión | Incluyó visibilidad, cálculo, edición concurrente, captura, rendimiento, permisos vigentes, reportes, exportación y compatibilidad de despliegue. |
 
 La revisión, con su lista de control; el recorrido, en la prueba integral; y una **prueba real con Meta** con el número de una organización de prueba, abriendo cada variante en un celular:
 1. «Monto» aparece solo si «¿Se concretó la venta?» es Sí; con No, la respuesta llega sin monto.
