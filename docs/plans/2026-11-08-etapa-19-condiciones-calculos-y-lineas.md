@@ -1,12 +1,15 @@
 # E19 · Condiciones, cálculos y líneas · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/19-condiciones-calculos-y-lineas.md` y su parte `19-parte-contrato-datos-y-pasos.md`. Tableros redibujados y aprobados en el lienzo v189 (vigente v192, decisión 287), con el recorrido guiado `un-pedido-con-renglones`.
+**Estado:** en curso · [Spec](formularios/19-condiciones-calculos-y-lineas.md) y [contrato, datos y pasos](formularios/19-parte-contrato-datos-y-pasos.md). Tableros redibujados y aprobados en el lienzo v189 (decisión 287), con el recorrido guiado `un-pedido-con-renglones`.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0–K2 | Pendiente |
+| Contrato | K0 | Hecha |
+| Contrato | K1 | En curso |
+| Contrato | K2 | Pendiente antes de B4 |
 | Back | B1–B10 | Pendiente |
 | Front | F1–F7 | Pendiente |
+| IA y MCP | Lecturas y reportes de Formularios | Pendiente antes del cierre |
 
 ## Forma de trabajo
 
@@ -21,7 +24,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | Fila de la spec | Qué se encontró | Qué cambia |
 | --- | --- | --- |
 | [Meta] Una pantalla por ítem | Probado allá el 6 y el 7/11, con el `routing_model`. **El bloque al final** pasó el 9/11 solo con la pantalla de cierre, y 10 ítems de 600 caracteres con eñes, 34,6 KB, llegaron enteros (traspaso 12, §4). | B4 suma la pantalla de cierre (204). K2 la prueba. La respuesta grande, con número propio, va a la I1 de la E10 (123). |
-| [Meta] `If` y su expresión | Allá (CO1-A, 2026-11-11): una comparación por `If`, sin `&&` ni `\|\|`, y hasta tres anidados. En Flow JSON 7.3 `>`, `>=`, `<` y `<=` comparan solo números, `==` pide el mismo tipo (los números y fechas son texto, y `PhotoPicker`/`DocumentPicker` devuelven un arreglo) y `${screen.<pantalla>.form.<campo>}` existe desde Flow JSON 4.0. | B4 («Cómo se arma el Flow»); lo no soportado —incluido `answered`/`unanswered` sobre Foto o Documento (315)— frena con `ConditionNotSupported`, como dibuja `FRM-Publicar-19`. |
+| [Meta] `If` y su expresión | Allá (CO1-A, 2026-11-11): una comparación por `If`, sin `&&` ni `\|\|`, y hasta tres anidados. En Flow JSON 7.3 `>`, `>=`, `<` y `<=` comparan solo números, `==` pide el mismo tipo (los números y fechas son texto, y `PhotoPicker`/`DocumentPicker` devuelven un arreglo) y `${screen.<pantalla>.form.<campo>}` existe desde Flow JSON 4.0. | B4 frena con `ConditionNotSupported`. F2 y F5 muestran `reason: "file"` (315) en el aviso y la fila de problemas ya dibujados. |
 | [Meta] Archivo con «Mostrar si» | Meta no admite `PhotoPicker` ni `DocumentPicker` dentro de un `If`; allá aceptó saltear la pantalla del archivo desde la anterior con un `If` de un `Footer` por rama. | B4 y K2. |
 | Allá: renglones | Probado de punta a punta con Meta el 9/11. Los ítems van en una columna `Row`; acá, en `FormRecordRowValues`. Sirven 450 campos, cómo empareja «Pasan al bloque», el mismo ítem para varias condiciones, el Excel por ítem (227) y el cálculo del ítem (233). | B3, B4, B7 y B8 los toman. |
 | Datos de referencia | `ICurrencyCatalog.FindAsync` da `MinorUnits` (`int?`); `ValidCurrency()` está en `ValidationRules.cs`; `Money.Round` usa `AwayFromZero`. | B2 (232). |
@@ -32,16 +35,17 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 
 ### K0 · Lo que dejó la etapa anterior
 
-El chat del contrato confirma cada nombre en el código; lo que difiera va a «Cambios al contrato» antes de programar.
+Se confirmaron las piezas en `main` con E18 verificada. Las diferencias para los carriles siguientes están en «Cambios al contrato».
 - **E14:** `FormQuestionType`, `FormDraft` (`titles[]` con `start`), `FormVersion` y `FormRecordValues` (clave `(TenantId, RecordId, FieldId, Position)`, `NumberValue numeric(28,10)`); `FormDraftEditor` (8/8 deps), `FormPublicationPolicy` (8/8 deps), `FormVersionCreator`, `FormPublicationService` (8/8 deps), `FormRecordService.CaptureAsync`, `FormRecordValuesBuilder`, `FormRecordWriter` (8/8 deps), `FormOfferBuilder`, `FormRecordSource` y `FormRecordCardBuilder`; `WhatsAppFlowBuilder`, `WhatsAppFlowReplyVerifier` (16 KiB, 50 campos), `WhatsAppStructuredFormChannel.Check`, `WhatsAppFlowLimits.Profile` en `D/WhatsApp/WhatsAppFlowBinding.cs` y `WhatsAppFormCardBuilder`; `StructuredFormModels.cs` y `StructuredRecordModels.cs`; `issues[]` y `changes[]`; `Forms.Record.InvalidResponse`, `WhatsApp.Flow.TooManyComponents`, `ResponseTooLarge`, `Forms.Catalog.FieldInUse` e `ItemInUse`; `FormsAccountDeletionParticipant` y el Meta simulado (`TestFeatures/WhatsAppBrowser/`); en el front, `QuestionEditor.tsx`, `PublishDialog.tsx`, `FormPreviewPhone.tsx` y `src/modules/whatsapp/chats/components/FormMessageCard.tsx`.
 - **E15:** `FormRecordCondition` y `FormRecordFiltersPolicy`, con la tabla de verdad de `unanswered` y `notAsked`; `FormRecordQueryFilters`, `FormRecordReader{,.Detail,.Dashboard,.Export,.Facets}.cs`, `FormRecordQueryService`, `FormRecordColumnsBuilder`, `FormRecordRowBuilder`, `FormRecordDetailBuilder`, `FormRecordSheetBuilder`, `IFormRecordSpreadsheet`, `FormRecordExportService` y `FormDashboardBuilder`; la hoja «Respuestas»; el índice trigram y `SearchIndexTests`; los valores `{kind}`; en el front, `FormRecordsPage.tsx`, `lib/values.ts`, `lib/recordFilters.ts`, `lib/recordFilterChips.ts`, `RecordFiltersMenu.tsx`, `RecordFacetControl.tsx`, `RecordsFilterBar.tsx`, `QuickView.tsx`, `RecordValues.tsx`, `RecordFullPage.tsx`, `ExportDialog.tsx`, `FormDashboard.tsx`, `lib/recordForm.ts` y `RecordForm.tsx` (266).
 - **E16 y E17:** `FormRecipientFilterPolicy`, `recipientFilters[]` (`fixed`, `recipient`), `warnings[]`, `offerProblems`, `CatalogQuestionFields.tsx` y la zona «Avisos»; `FormDefinitionCopyCreator` y las lecturas que parten de la definición.
 - **E18:** `flow-static-7.3-r10`, donde cada pregunta de archivo abre su pantalla y las siguientes la comparten; 64 KiB con archivos, los tipos `Photo` y `Document` y `StoredFileResults` (`KAN-451`).
-- **E12, E13 y Base 2:** `FormsContractContributor.Forms.cs`, `FormsContractExamplesCoverageTests`, `FormsPersonalDataPurgeTests`, `fields[].id` numérico, `parseDecimalText` en `src/shared/format/parsers.ts`, `numberAmbiguous` (207), `Picker` (262) y el orden por columnas (264).
+- **E12, E13 y Base 2:** `FormsContractContributor.Forms.cs`, `FormsContractExamplesCoverageTests`, `FormsPersonalDataPurgeTests`, `fields[].id` (`Guid`) de los campos numéricos de catálogo, `parseDecimalText` en `src/shared/format/parsers.ts`, `numberAmbiguous` (207), `Picker` (262) y el orden por columnas (264).
+- **Rendimiento (`KAN-473`):** `FormReader` usa las proyecciones `FormCatalogReferences` y `FormCatalogFieldReferences` para los usos de catálogos y campos. `FormRecordExportService` hidrata en lotes de 1.000 y ya aplica una barrera de concurrencia y un presupuesto de tiempo.
 
 ### K1 · Publicar el contrato
 
-El chat del contrato actualiza los contratos HTTP y `FormsContractContributor.Forms.cs`, regenera `docs/contracts/openapi.json` y anota temporalmente en `FormsContractExamplesCoverageTests.NotReachableYet` los códigos nuevos que recién existen con B1–B9 (sin agregar respuestas `501`, prohibidas en rutas existentes por `ClosedStageNo501ContractTests`, [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md) `KAN-459`). El front corre `npm run contracts`.
+El chat del contrato actualiza los contratos HTTP y `FormsContractContributor.Forms.cs`, regenera `docs/contracts/openapi.json` y anota temporalmente en `FormsContractExamplesCoverageTests.NotReachableYet` los códigos HTTP que alcanzará B10. K1 publica el esquema antes de habilitar la funcionalidad. Las rutas existentes conservan su comportamiento, sin guardar un tipo nuevo incompleto ni omitir criterios del pedido para devolver un éxito. `ClosedStageNo501ContractTests` sigue aplicando ([ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md), `KAN-459`). El front corre `npm run contracts` y `npm run contracts:check`.
 
 ### K2 · Lo que falta probar con Meta
 
@@ -71,16 +75,16 @@ Cada tarea toma sus archivos, su molde y sus tests de la tabla de [`19-parte-con
 3. **B3 · Las preguntas en el borrador (R: datos, por los bloqueos).** `FormLogicPolicy.cs` (con `ICurrencyCatalog`), respetando las **8/8 dependencias** de `FormDraftEditor` y `FormPublicationPolicy` (`ServiceDependencyCountTests`):
    - sin cálculo ni pregunta del bloque en «Mostrar si», y sin «Mostrar si» en el bloque ni en sus preguntas; Foto y Documento anteriores admiten `answered` y `unanswered` (315);
    - un cálculo del bloque usa solo su ítem, y uno externo usa el bloque solo en `rowSum` (233), sin mezclar dos monedas; un monto sella `decimals = MinorUnits` (sin `MinorUnits` → `FormulaInvalid`) y cambiar moneda o pasar número ↔ monto cambia identidad (T17);
-   - `ItemInUse` cuenta ítems (129) y condiciones en `uses: forms`, bloqueando definiciones antes de borrar opciones (orden E16); `titles[].start` cuenta el bloque como una sola pregunta y se corre al meter o sacar preguntas.
+   - `ItemInUse` cuenta las opciones selladas en los ítems (129) y las condiciones en `uses: forms`, bloqueando definiciones antes de borrar opciones (orden E16). `titles[].start` cuenta el bloque como una sola pregunta y se corre al meter o sacar preguntas.
 4. **B4 · Publicar y el Flow, con `flow-static-7.3-r11` (R: Meta).** Sin condiciones ni bloque mantiene los bytes de `r10` [E18]; con alguno, `r11`, respetando las **8/8 dependencias** de `FormPublicationService`:
    - una comparación por `If`, sin `&&` ni `||` y hasta tres anidados; lo no soportado —incluida cualquier condición sobre Foto o Documento (`reason: "file"`, 315)— devuelve `ConditionNotSupported`;
    - una pregunta de archivo con «Mostrar si» (sobre una pregunta anterior soportada) se saltea desde la pantalla previa con un `If` de un `Footer` por rama (o frena con `file` si esa previa ya ramifica);
    - una pantalla por ítem hasta 10 o el máximo con el mismo `name`, `routing_model` con las dos ramas, textos en `data` por idioma (T6) y **pantalla de cierre** (204) cuando el bloque o un archivo salteado van al final (ninguna pantalla de ítem manda);
    - topes: 50 componentes por pantalla (contando cada `If`), 64 KiB con bloque (`_r<n>`), 450 campos en `WhatsAppFlowReplyVerifier`, `ValidationUnlocated` con los dos `GET` de Meta y respuestas con ítems/ocultas en el Meta simulado.
-5. **B5 · Tabla, columnas y migración (R: datos, migración y aislamiento).** `FormRecordRowValue`, su configuración, `<fecha>_FormLogic.cs` (`HiddenFieldIds`, `Currency char(3)` con CHECK a `NumberValue`, índices de catálogo y trigram, `Down` que se niega con datos) y `["tenant.FormRecordRowValues"] = Kept(...)` en `FormsPersonalDataPurgeTests.cs` (decisión 23).
+5. **B5 · Tabla, columnas y migración (R: datos, migración y aislamiento).** `FormRecordRowValue`, su configuración, `<fecha>_FormLogic.cs` (`HiddenFieldIds`, `Currency char(3)` con CHECK a `NumberValue`, índices de catálogo y trigram) y `["tenant.FormRecordRowValues"] = Kept(...)` en `FormsPersonalDataPurgeTests.cs` (decisión 23). Extiende las proyecciones de KAN-473 para conservar «Lo usan» y `FieldInUse` sin escanear borradores y versiones en cada lectura. La migración y su control documentan la excepción de la ADR 0060, con el efecto de volver a la imagen anterior. El `Down` se niega si hay datos E19 que perdería o que la imagen anterior no podría leer.
 6. **B6 · La captura (R: datos).** `FormRecordLogicPolicy.cs` y `FormRecordValuesBuilder.cs`, sin pasar de **8/8 dependencias** en `FormRecordWriter`: orden visibilidad → descarte → ítems → sellado → cálculos (primero por ítem, luego externos), más limpieza de `ChoiceLabel` de ítems en `FormsAccountDeletionParticipant`.
 7. **B7 · Lo que se lee.** `FormRecordColumnsBuilder`, `FormRecordRowBuilder`, `FormRecordDetailBuilder`, `FormRecordFiltersPolicy`, `FormRecordQueryFilters`, `FormRecordReader{,.Detail,.Dashboard,.Export,.Facets}.cs` (`ListRowValuesByRecordIdsAsync`, `PersistenceNamingTests`) y `FormRecordQueryService`, leyendo desde la definición [E17] y exponiendo la forma de la versión (266).
-8. **B8 · Excel y tablero (R: archivos).** Una sola hoja (227), `rowsPer` (`item` o `record`), conteo previo con tope de 100.000 filas (`TooManyRows`), montos en el tablero y descarga por `StoredFileResults` [E18, `KAN-451`].
+8. **B8 · Excel y tablero (R: archivos).** Una sola hoja (227), `rowsPer` (`item` o `record`), conteo previo con tope de 100.000 filas (`TooManyRows`), montos en el tablero y descarga por `StoredFileResults` [E18, `KAN-451`]. Conserva el tope de 10.000 respuestas, los lotes de 1.000, la barrera y el presupuesto de KAN-473. Cuenta antes de abrir el escritor e hidrata en bloque solo el lote en curso.
 9. **B9 · La tarjeta y «Mensajes» (R: permisos).** `FormRecordSource`, `FormRecordCardBuilder` y `WhatsAppFormCardBuilder`: un ítem numerado por línea con « · », cálculos y guarda `formrecords.read`.
 10. **B10 · Contratos y ejemplos.** Contratos HTTP, `FormsContractContributor.Forms.cs`, `StructuredFormModels.cs` y `StructuredRecordModels.cs`; graba ejemplos reales en `docs/contracts/examples/forms.json` con `FormsContractExamplesTests` y vacía `NotReachableYet`.
 
@@ -105,14 +109,14 @@ Las pantallas copian los tableros v189 (vigente v192), con i18n en es y en, tipo
 **Texto para el chat del Front**
 
 ```text
-Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-19-condiciones-calculos-y-lineas.md y la spec de la E19 con su parte, con las decisiones 262 a 264, 266, 269, 287 y 315 de la hoja de ruta. Esperá K1 y corré npm run contracts. Hacé F1 a F7 contra los tipos generados, copiando los tableros v189 (vigente v192); no toques el lienzo, las specs, el back ni la tabla de estado del plan. Verificá cada tarea solo con sus tests dirigidos y node scripts/verificar.mjs (tsc -b y lint de lo tocado); npm run build lo corre la revisión del código listo. Reglas: las de «Forma de trabajo» de este plan.
+Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-19-condiciones-calculos-y-lineas.md y la spec de la E19 con su parte, con las decisiones 262 a 264, 266, 269, 287 y 315 de la hoja de ruta. Esperá K1 y corré npm run contracts. Hacé F1 a F7 contra los tipos generados, copiando los tableros aprobados en v189; no toques el lienzo, las specs, el back ni la tabla de estado del plan. Verificá cada tarea solo con sus tests dirigidos y node scripts/verificar.mjs (tsc -b y lint de lo tocado); npm run build lo corre la revisión del código listo. Reglas: las de «Forma de trabajo» de este plan.
 ```
 
 ## IA, reportes y MCP de la etapa
 
 - **Acciones (`IAssistantActionSource`):** ninguna; el diseño y la publicación de formularios siguen bajo [ADR 0057](../decisions/0057-la-ia-propone-y-una-persona-crea.md) y [ADR 0068](../decisions/0068-acciones-del-asistente.md).
-- **Lecturas y reportes (`IReadCapabilitySource` / `IReportDatasetSource`, [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) y `KAN-335`):** sin dataset nuevo. `FormReadSource` (`e14/ia`) expone `Calculation`, `Rows`, `visibleIf`, `calculation` y `rowsOf`; el dataset `form_submissions@1` (`e15/ia`, grano de 1 fila por respuesta) suma los cálculos de nivel respuesta como métricas numéricas o monetarias —exigiendo agrupar o filtrar por `currency` (`Reports.Query.MixedCurrencies`) cuando el cálculo tiene moneda— y la cantidad de ítems del bloque, sin aplanar `FormRecordRowValues` para no multiplicar totales.
-- **MCP (`KAN-341`):** sin rutas nuevas.
+- **Lecturas y reportes (`IReadCapabilitySource` / `IReportDatasetSource`, [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md)):** `FormReadSource` (`e14/ia`), `FormRecordReadSource` y `form_submissions@1` ([E15 B13–B14](../backlog.md#e15--bloque-ia-b13b14-espera-kan-335-y-kan-341)) siguen pendientes. KAN-335 y KAN-341 ya están en `main`, así que este carril puede arrancar y es requisito del cierre de E19. K1 publica el contrato HTTP en paralelo. Las lecturas cubren `Calculation`, `Rows`, `visibleIf`, `calculation` y `rowsOf`. El dataset mantiene una fila por respuesta, agrega los cálculos de nivel respuesta y la cantidad de ítems. Para las métricas con moneda, exige agrupar o filtrar por `currency` (`Reports.Query.MixedCurrencies`).
+- **MCP (`KAN-341`):** publica las lecturas y el reporte por el catálogo existente, con los permisos y el aislamiento de B13–B14.
 
 ## Revisión y cierre
 
@@ -143,6 +147,8 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
+- El alta comparte `FormQuestionHttpInput` con el borrador. Los filtros de respuestas se comparten entre búsquedas, facetas, navegación, Excel y tablero. La tabla de la spec enumera el alcance común, incluido `notShown` como operador de presencia.
+- El Flow `r10` y los formatos existentes siguen legibles. K1 declara las ampliaciones sin habilitar la escritura E19. B3–B10 implementan y exportan ejemplos reales.
 
 ## Para decidir
 

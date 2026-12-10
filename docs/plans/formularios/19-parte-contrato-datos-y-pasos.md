@@ -4,16 +4,17 @@
 
 ## Contrato
 
-**Sin rutas nuevas.** Son las de la E14 y la E15, que suman lo siguiente. Van en `FormsContractContributor.Forms.cs`, con ejemplos exportados de una corrida real en `docs/contracts/examples/forms.json`.
+**Sin rutas nuevas.** Se amplían los contratos existentes en `FormsContractContributor.Forms.cs`, con ejemplos exportados de una corrida real en `docs/contracts/examples/forms.json` al completar B10.
 
 | Ruta | Qué suma |
 | --- | --- |
-| `GET /{id}` y `PUT /{id}/draft` | tipos `Calculation` y `Rows`. `questions[]` suma `visibleIf?[]`, con `{fieldId, operator, values[]}`; `calculation?`, con `{tokens[], currency?, decimals}`, y `rows?`, con `{minRows, maxRows}`; las preguntas del bloque llevan `rowsOf`, el `fieldId` del bloque, y una de catálogo, sus `recipientFilters[]`, como una suelta (168). Los campos nuevos se omiten cuando no aplican, así lo sellado y sus huellas no cambian |
+| `POST /api/organization/forms`, `GET /{id}`, `PUT /{id}/draft` y la respuesta de `POST /{id}/copies` | tipos `Calculation` y `Rows`. `questions[]` suma `visibleIf?[]`, con `{fieldId, operator, values[]}`, `calculation?`, con `{tokens[], currency?, decimals}`, y `rows?`, con `{minRows, maxRows}`. Las preguntas del bloque llevan `rowsOf`, el `fieldId` del bloque, y una de catálogo lleva `recipientFilters[]` (168). Los campos nuevos se omiten cuando no aplican para preservar lo sellado y sus huellas |
 | `POST /{id}/publication-checks` | suma los errores de abajo y `componentCount`; `changes[]` suma `kind` `movedToBlock`, que es «Pasan al bloque»; `warnings[]` suma `RowsOverLimit`, con `limit` y `max`, y los avisos de la E16 en las preguntas de catálogo del bloque |
+| `POST /{id}/publications` y consulta de su resultado | publicar mantiene su validación y el seguimiento de la publicación muestra el rechazo de Meta, también si no se puede ubicar en una pregunta |
 | `GET /{id}/records/columns` | tipos nuevos, y `currency?`. La columna del bloque suma `questions[]`, las columnas de sus preguntas, que no tienen columna propia |
 | `POST …/records/search` y el detalle | los valores de abajo. `sort` admite `field:<id>` de un cálculo, no del bloque ni de sus preguntas (264) |
 | `GET …/records/{recordId}` | la forma de la versión (266): `questions[]` suma los tipos nuevos, `calculation?`, que la (i) del cálculo dice con los nombres de sus datos, y `rowsOf?`; una pregunta oculta llega `{kind: "hidden"}` y no se dibuja |
-| `POST …/records/search` y `facets` | las preguntas del bloque filtran por algún ítem: un `EXISTS` sobre sus valores, sin multiplicar la respuesta. Varias del mismo bloque van en el mismo ítem, también en los conteos; `answered`, `unanswered` y `notAsked` miran la respuesta entera |
+| `POST …/records/search`, `facets`, `facet-options`, `{recordId}/navigation`, `export` y `dashboard` | los filtros compartidos suman `notShown`. Las preguntas del bloque filtran por algún ítem mediante `EXISTS`, manteniendo una fila por respuesta en los listados y conteos. Varias condiciones del mismo bloque se cumplen en el mismo ítem. Los operadores `answered`, `unanswered`, `notAsked` y `notShown` miran la respuesta entera |
 | `POST …/records/export` | `rowsPer`, `item` (por defecto) o `record`: una sola hoja, con una fila por ítem o por respuesta (227); una celda «No se mostró». Las filas se cuentan antes de escribir, y más de 100.000 es `Forms.RecordExport.TooManyRows`: las copias atienden a todas las organizaciones, y allá un millón de filas tardó 84 s y 2,8 GB, y cien mil, 11 s y 0,4 GB |
 | `POST …/records/dashboard` | `numbers[]` suma los cálculos y `currency?` |
 | `GET …/conversations/{id}/forms` | `optionCounts` y `offerProblems` cuentan también las preguntas de catálogo del bloque, con sus filtros por destinatario |
@@ -51,13 +52,13 @@
 | `WhatsApp.Flow.ValidationUnlocated` | Failure (en `channel`, como `ValidationFailed` de la E14) | Meta rechazó el Flow con errores que no caen en ninguna pregunta |
 | `Forms.RecordExport.TooManyRows` | Conflict, como `TooMany` de la E15 | el Excel tendría más de 100.000 filas |
 
-**Una opción que se borra mientras una condición la nombra** (como allá): `Forms.Catalog.ItemInUse` suma a `uses: forms` las condiciones del borrador y de la versión activa, y guardar un catálogo con opciones por borrar toma antes el bloqueo de las definiciones de la organización, en el orden de la E16.
+**Una opción que se borra mientras una condición la nombra** (como allá): `Forms.Catalog.ItemInUse` suma a `uses: forms` las condiciones del borrador y de la versión activa y protege las opciones selladas en los ítems. Guardar un catálogo con opciones por borrar toma antes el bloqueo de las definiciones de la organización, en el orden de la E16. Las referencias de fórmulas y catálogos del bloque se integran a las proyecciones de KAN-473 para conservar los conteos y el detalle de los usos.
 
 **Lo que llega del bloque:** cada pregunta de un ítem llega como `field_<N>_r<n>` y «¿Agregás otro ítem?» como `field_<bloque>_r<n>` (con mínimo 0, `_r0` es «¿Agregás un ítem?»); de lo no visitado no llega clave y lo posterior a un «No» se ignora. `TooManyComponents` y `ResponseTooLarge` cuentan cada pantalla de ítem; un valor en una oculta se descarta al capturar, y un `_r` ilegible es `Forms.Record.InvalidResponse` (sin consumir número).
 
 ## Datos
 
-Una migración aditiva, `<fecha>_FormLogic.cs`, que agrega y escribe en el mismo despliegue (los tipos `Calculation` y `Rows`): es la excepción de la [0060](../../decisions/0060-dos-versiones-conviven.md), anotada en ella, porque todavía no hay despliegue (123). Lo de una pregunta va en el jsonb, sin columnas.
+Una migración aditiva, `<fecha>_FormLogic.cs`, prepara los datos antes del primer despliegue (123). Según la [ADR 0060](../../decisions/0060-dos-versiones-conviven.md), B5 anota en la migración y su control por qué se pueden agregar y escribir `Calculation` y `Rows` en el mismo corte, y qué pasa al volver a la imagen anterior. Esa imagen no puede leer los tipos nuevos una vez escritos. El `Down` rechaza datos E19 en vez de borrarlos. La definición de una pregunta se guarda en el jsonb.
 
 | Tabla | Columna | Tipo | Regla |
 | --- | --- | --- | --- |
