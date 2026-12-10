@@ -51,6 +51,9 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
     /// <summary>El código técnico de la difusión que espera en la cola porque el módulo de su organización está apagado.</summary>
     internal const string ModuleOffCode = "WhatsApp.Broadcast.ModuleOff";
 
+    /// <summary>El adjunto del chat y su epígrafe esperan si se apaga el módulo de su organización.</summary>
+    internal const string ChatModuleOffCode = "WhatsApp.Chat.ModuleOff";
+
     /// <summary>El código técnico de la difusión que espera al próximo segundo UTC por el tope por número.</summary>
     internal const string BroadcastRateLimitCode = "WhatsApp.Broadcast.RateLimited";
 
@@ -101,6 +104,8 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         if (await PaceBroadcastAsync(message, ct) is { } paced) return paced;
         if (message.FileId is not null)
             return await SendFileAsync(message, channel, row, ct);
+        // En los mensajes de texto solo el epígrafe de un audio trae OrganizationId.
+        if (await HoldChatAttachmentAsync(message.OrganizationId, ct) is { } captionHeld) return captionHeld;
         return await SendPayloadAsync(message, channel, BuildPayload(message, options.Value.SendArgentineMobilesWithoutNine), ct);
     }
 
@@ -139,6 +144,7 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
     {
         if (tenants is null || row is null || row.OrganizationId != message.OrganizationId || string.IsNullOrWhiteSpace(channel.Token))
             return Definitive(WhatsAppSendFailures.Rejected, channel.PhoneNumberId);
+        if (await HoldChatAttachmentAsync(message.OrganizationId, ct) is { } uploadHeld) return uploadHeld;
         var accessToken = channel.Token;
 
         (WhatsAppMediaUploadResult? Upload, string? FileName) prepared;
@@ -159,6 +165,7 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
             return Retry(WhatsAppSendFailures.Unavailable, channel.PhoneNumberId);
         if (message.DeliveryExpiresAtUtc <= clock.GetUtcNow().UtcDateTime)
             return Definitive(WhatsAppSendFailures.WindowClosed, channel.PhoneNumberId);
+        if (await HoldChatAttachmentAsync(message.OrganizationId, ct) is { } sendHeld) return sendHeld;
 
         var payload = BuildFilePayload(message, mediaId, prepared.FileName!, options.Value.SendArgentineMobilesWithoutNine);
         return await SendPayloadAsync(message, channel, payload, ct);
@@ -239,6 +246,14 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         return message.BroadcastId is { } broadcastId && tenants is not null
             && await CheckAsync(() => IsStoppedAsync(tenants, organizationId, broadcastId, ct), unknown: true)
             ? OutboxDeliveryReceipt.Deferred(BroadcastStoppedCode)
+            : null;
+    }
+
+    private async Task<OutboxDeliveryReceipt?> HoldChatAttachmentAsync(Guid? organizationId, CancellationToken ct)
+    {
+        if (organizationId is not { } tenantId) return null;
+        return module is null || !await CheckAsync(() => module.IsEnabledAsync(tenantId, ct), unknown: false)
+            ? OutboxDeliveryReceipt.Deferred(ChatModuleOffCode)
             : null;
     }
 

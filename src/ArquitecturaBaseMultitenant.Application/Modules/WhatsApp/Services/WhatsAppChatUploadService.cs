@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
@@ -30,20 +31,28 @@ internal sealed partial class WhatsAppChatUploadService(IFileIntake intake, IWha
                 return FieldErrors.Validation("file", WhatsAppTexts.Get("WhatsApp.Validation.Required"));
             if (request.Text?.Length > WhatsAppTextLimits.ChatFileCaption)
                 return FieldErrors.Validation("text", WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
-            if (WhatsAppChatMediaPolicy.Find(request.MediaType) is not { } policy)
+            var mediaType = WhatsAppChatMediaPolicy.Normalize(request.MediaType);
+            var declaredPolicy = WhatsAppChatMediaPolicy.Find(mediaType);
+            if (declaredPolicy is null && !string.IsNullOrWhiteSpace(request.MediaType)
+                && !string.Equals(mediaType, MediaTypeNames.Application.Octet, StringComparison.OrdinalIgnoreCase))
                 return WhatsAppErrors.ChatFileUnsupported;
-            if (request.ByteLength > policy.Limit) return WhatsAppErrors.ChatFileTooLarge(policy.Limit);
+            var uploadLimit = declaredPolicy?.Limit ?? WhatsAppChatMediaPolicy.MaxBytes;
+            if (request.ByteLength > uploadLimit) return WhatsAppErrors.ChatFileTooLarge(uploadLimit);
             if (!await chats.ExistsAsync(inbox, id, ct)) return WhatsAppErrors.ConversationNotFound;
 
             var received = await intake.IntakeAsync(WhatsAppChatMediaPolicy.Use, request.Content,
-                new DeclaredFile(request.FileName, WhatsAppChatMediaPolicy.Normalize(request.MediaType), request.ByteLength),
-                policy.Limit, ct);
+                new DeclaredFile(request.FileName, mediaType, request.ByteLength), uploadLimit, ct);
             if (received.File is not { } file)
                 return received.Rejection == FileIntakeRejection.TooLarge
-                    ? WhatsAppErrors.ChatFileTooLarge(policy.Limit) : WhatsAppErrors.ChatFileUnsupported;
+                    ? WhatsAppErrors.ChatFileTooLarge(received.Limit ?? uploadLimit) : WhatsAppErrors.ChatFileUnsupported;
+            if (WhatsAppChatMediaPolicy.Find(file.MediaType) is not { } verified)
+            {
+                await FinishIntakeAsync(file, confirmed: false);
+                return WhatsAppErrors.ChatFileUnsupported;
+            }
 
             var caption = string.IsNullOrWhiteSpace(request.Text) ? null : request.Text.Trim();
-            var result = await unitOfWork.ExecuteInTransactionAsync(c => SendVerifiedAsync(inbox, id, file, policy.Kind, caption, c),
+            var result = await unitOfWork.ExecuteInTransactionAsync(c => SendVerifiedAsync(inbox, id, file, verified.Kind, caption, c),
                 CommitPolicy.OnSuccess, ct);
             // Si la UoW arroja, el resultado del commit puede ser incierto. El diario resuelve los bytes que queden.
             await FinishIntakeAsync(file, result.IsSuccess);

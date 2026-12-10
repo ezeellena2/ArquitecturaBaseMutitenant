@@ -18,11 +18,14 @@ public sealed record VerifiedFile(string Use, string StorageKey, string? Thumbna
 /// <summary>Los rechazos esperables no conocen los mensajes ni los errores de un módulo.</summary>
 public sealed record FileIntakeResult
 {
-    private FileIntakeResult(VerifiedFile? file, FileIntakeRejection? rejection) => (File, Rejection) = (file, rejection);
+    private FileIntakeResult(VerifiedFile? file, FileIntakeRejection? rejection, long? limit = null) =>
+        (File, Rejection, Limit) = (file, rejection, limit);
 
     public VerifiedFile? File { get; }
     public FileIntakeRejection? Rejection { get; }
+    public long? Limit { get; }
 
     public static FileIntakeResult Accepted(VerifiedFile file) => new(file, null);
     public static FileIntakeResult Rejected(FileIntakeRejection reason) => new(null, reason);
+    public static FileIntakeResult TooLarge(long limit) => new(null, FileIntakeRejection.TooLarge, limit);
 }

@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -26,7 +27,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppChatUploadTests(ApiFactory factory)
+public sealed class WhatsAppChatUploadTests
 {
     private const string UnreadBodyHeader = "X-Test-Upload-Do-Not-Read";
     private const string Customers = "/api/organization/whatsapp/customers";
@@ -36,6 +37,10 @@ public sealed class WhatsAppChatUploadTests(ApiFactory factory)
     [Fact]
     public async Task A_valid_file_returns_its_pending_message_and_the_key_replays_only_that_message()
     {
+        // PickupCodeReader procesa pendientes de todos los canales al registrar una cuenta.
+        // Cada escenario conserva sus propios mensajes pendientes hasta su despacho manual.
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
         var replies = new MetaReplies();
         await using var fixture = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
         await using var host = WithMeta(fixture, replies);
@@ -137,9 +142,112 @@ public sealed class WhatsAppChatUploadTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_file_without_a_specific_mime_uses_its_verified_type_and_limit()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = NewNumericNumberId();
+        (await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct)).Dispose();
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, customer, "Hola", Ct);
+        var list = await owner.GetFromJsonAsync<JsonElement>($"{Customers}/conversations", Ct);
+        var chat = ChatId(list, customer);
+        var path = $"{Customers}/conversations/{chat}/attachments";
+
+        foreach (var genericMime in new[] { "application/octet-stream", null })
+        {
+            using var accepted = await UploadAsync(owner, path, Guid.NewGuid(), "Una foto", mediaType: genericMime);
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            var messageId = (await accepted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("messageId").GetGuid();
+            var detail = await owner.GetFromJsonAsync<JsonElement>($"{Customers}/conversations/{chat}", Ct);
+            var message = Assert.Single(detail.GetProperty("messages").GetProperty("items").EnumerateArray(),
+                item => item.GetProperty("id").GetGuid() == messageId);
+            Assert.Equal("Image", message.GetProperty("mediaKind").GetString());
+        }
+
+        var largePhoto = new byte[5_000_001];
+        Png.CopyTo(largePhoto, 0);
+        using var tooLarge = await UploadAsync(owner, path, Guid.NewGuid(), "Una foto", largePhoto, mediaType: "application/octet-stream");
+        Assert.Equal(HttpStatusCode.BadRequest, tooLarge.StatusCode);
+        var sizeProblem = await tooLarge.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(WhatsAppErrors.ChatFileTooLargeCode, sizeProblem.GetProperty("code").GetString());
+        Assert.Equal(5_000_000, sizeProblem.GetProperty("limit").GetInt32());
+
+        using var wrongType = await UploadAsync(owner, path, Guid.NewGuid(), "Una foto", mediaType: "application/pdf");
+        Assert.Equal(HttpStatusCode.BadRequest, wrongType.StatusCode);
+        var typeProblem = await wrongType.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(WhatsAppErrors.ChatFileUnsupportedCode, typeProblem.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Pending_files_and_audio_captions_wait_while_their_organization_disables_whatsapp()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var replies = new MetaReplies();
+        await using var fixture = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = WithMeta(fixture, replies);
+        using var platform = WhatsAppAttentionJourney.Client(host);
+        var operatorAccount = await AccountJourney.RegisterAsync(host, platform, Ct);
+        await PlatformOperators.GrantAsync(host.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct, enable: false);
+        var features = $"/api/platform/tenants/{tenant:D}/features/{WhatsAppFeature.Key}";
+        var version = await TurnWhatsAppAsync(platform, features, enabled: true, 0);
+        var number = NewNumericNumberId();
+        (await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct)).Dispose();
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, customer, "Hola", Ct);
+        var list = await owner.GetFromJsonAsync<JsonElement>($"{Customers}/conversations", Ct);
+        using var accepted = await UploadAsync(owner, $"{Customers}/conversations/{ChatId(list, customer)}/attachments", Guid.NewGuid(), "Una foto");
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var messageId = (await accepted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("messageId").GetGuid();
+        var payload = await FindPayloadAsync(host.Services, tenant, messageId);
+
+        version = await TurnWhatsAppAsync(platform, features, enabled: false, version);
+        await using var worker = host.Services.CreateAsyncScope();
+        var sender = worker.ServiceProvider.GetServices<IChannelSender>().OfType<WhatsAppChannelSender>().Single();
+        Assert.Equal(OutboxAttemptOutcome.Deferred, (await sender.SendWithReceiptAsync(payload, Ct)).Outcome);
+        Assert.Empty(replies.Calls);
+
+        var caption = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(payload)! with
+        {
+            FileId = null, FileKind = null, FileCaption = null, Body = "Un epígrafe",
+        };
+        Assert.Equal(OutboxAttemptOutcome.Deferred, (await sender.SendWithReceiptAsync(JsonSerializer.Serialize(caption), Ct)).Outcome);
+        Assert.Empty(replies.Calls);
+
+        version = await TurnWhatsAppAsync(platform, features, enabled: true, version);
+        replies.AfterMedia = async () => { version = await TurnWhatsAppAsync(platform, features, enabled: false, version); };
+        Assert.Equal(OutboxAttemptOutcome.Deferred, (await sender.SendWithReceiptAsync(payload, Ct)).Outcome);
+        Assert.Equal(["media"], replies.Calls);
+
+        await TurnWhatsAppAsync(platform, features, enabled: true, version);
+        replies.AfterMedia = null;
+        replies.Calls.Clear();
+        Assert.Equal(OutboxAttemptOutcome.Accepted, (await sender.SendWithReceiptAsync(payload, Ct)).Outcome);
+        Assert.Equal(["media", "messages"], replies.Calls);
+    }
+
+    private static async Task<uint> TurnWhatsAppAsync(HttpClient platform, string features, bool enabled, uint version)
+    {
+        using var response = await platform.PutAsJsonAsync(features,
+            new { enabled, source = "Manual", version, reason = "Probar despachos pendientes" }, Ct);
+        return await SavedVersion.ReadAsync(response, Ct);
+    }
+
+    [Fact]
     public async Task Platform_uploads_and_replays_in_the_global_scope_and_delivers_from_platform_stored_files()
     {
         const string platformPath = "/api/platform/whatsapp";
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
         await PlatformWhatsAppNumberReset.DisconnectAsync(factory, Ct);
         var numberId = NewNumericNumberId();
         var settings = new Dictionary<string, string>
@@ -245,6 +353,7 @@ public sealed class WhatsAppChatUploadTests(ApiFactory factory)
         public HttpStatusCode MessageStatus { get; set; } = HttpStatusCode.OK;
         public List<string> Calls { get; } = [];
         public string? Caption { get; set; }
+        public Func<Task>? AfterMedia { get; set; }
     }
 
     private sealed class MetaHandler(MetaReplies replies) : HttpMessageHandler
@@ -257,6 +366,7 @@ public sealed class WhatsAppChatUploadTests(ApiFactory factory)
             if (endpoint == "media")
             {
                 Assert.IsType<MultipartFormDataContent>(request.Content);
+                if (replies.AfterMedia is { } afterMedia) await afterMedia();
                 return new HttpResponseMessage(replies.MediaStatus) { Content = new StringContent("{\"id\":\"456789\"}") };
             }
 
@@ -298,12 +408,12 @@ public sealed class WhatsAppChatUploadTests(ApiFactory factory)
     }
 
     private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, string path, Guid key, string text,
-        byte[]? bytes = null, bool mustNotRead = false)
+        byte[]? bytes = null, bool mustNotRead = false, string? mediaType = "image/png")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
         using var multipart = new MultipartFormDataContent();
         using var file = new ByteArrayContent(bytes ?? Png);
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        if (mediaType is not null) file.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
         multipart.Add(file, "file", "foto.png");
         multipart.Add(new StringContent(text), "text");
         request.Content = multipart;

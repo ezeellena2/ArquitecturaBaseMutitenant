@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -26,11 +27,11 @@ internal sealed class FileIntake(
         var organizationId = tenant.TenantId;
         var declaredType = DeclaredMediaType(declared.MediaType);
         var uploadLimit = Math.Min(limit, declaredType is null ? limit : definition.Types.GetValueOrDefault(declaredType) ?? limit);
-        if (declared.ByteLength > uploadLimit) return FileIntakeResult.Rejected(FileIntakeRejection.TooLarge);
+        if (declared.ByteLength > uploadLimit) return FileIntakeResult.TooLarge(uploadLimit);
 
         await using var buffered = CreateBuffer();
         var hash = await BufferAsync(content, buffered, uploadLimit, ct);
-        if (hash is null) return FileIntakeResult.Rejected(FileIntakeRejection.TooLarge);
+        if (hash is null) return FileIntakeResult.TooLarge(uploadLimit);
         if (buffered.Length == 0 || declared.ByteLength is { } length && length != buffered.Length)
             return FileIntakeResult.Rejected(FileIntakeRejection.InvalidLength);
         if (!MatchesHash(declared.Sha256, hash)) return FileIntakeResult.Rejected(FileIntakeRejection.HashMismatch);
@@ -38,7 +39,8 @@ internal sealed class FileIntake(
             return FileIntakeResult.Rejected(FileIntakeRejection.Damaged);
         if (!definition.Types.TryGetValue(inspected.MediaType, out var typeLimit) || declaredType is not null && declaredType != inspected.MediaType)
             return FileIntakeResult.Rejected(FileIntakeRejection.UnsupportedType);
-        if (buffered.Length > (typeLimit ?? limit)) return FileIntakeResult.Rejected(FileIntakeRejection.TooLarge);
+        var inspectedLimit = Math.Min(limit, typeLimit ?? limit);
+        if (buffered.Length > inspectedLimit) return FileIntakeResult.TooLarge(inspectedLimit);
 
         // Punto de inspección de antivirus (ADR 0075). Instalar un proveedor es parte del lanzamiento.
         await using var thumbnail = definition.CreateImageThumbnail && inspected.Width is not null
@@ -123,7 +125,7 @@ internal sealed class FileIntake(
         var type = (separator < 0 ? mediaType : mediaType[..separator]).Trim().ToLowerInvariant();
         return type switch
         {
-            "application/octet-stream" => null,
+            MediaTypeNames.Application.Octet => null,
             "video/3gp" => FileMediaTypes.Video3Gpp,
             "audio/m4a" or "audio/x-m4a" => FileMediaTypes.AudioMp4,
             _ => type,
