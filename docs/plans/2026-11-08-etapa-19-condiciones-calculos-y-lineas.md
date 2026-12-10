@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Contrato | K0 | Hecha |
 | Contrato | K1 | Hecha |
-| Contrato | K2 | Pendiente antes de B4 |
+| Contrato | K2 | Hecha · Meta publicó 7 de 7 con cero errores de Flow JSON en la [cuenta de prueba](https://business.facebook.com/latest/whatsapp_manager/flows?business_id=3463172367157242&asset_id=1658125822339116) |
 | Back | B1–B10 | Pendiente |
 | Front | F1–F7 | Pendiente |
 | IA y MCP | Lecturas y reportes de Formularios | Pendiente antes del cierre |
