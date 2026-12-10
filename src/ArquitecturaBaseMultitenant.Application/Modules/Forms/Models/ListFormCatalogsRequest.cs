@@ -26,7 +26,7 @@ public sealed record ListFormCatalogItemsRequest : PagedRequest
 /// Una lista de las fuentes: roles, empresas, etiquetas y personas o clientes de ejemplo. <see cref="PagedRequest.Search"/> busca
 /// por el nombre, y el orden es siempre por nombre.
 /// </summary>
-public sealed record ListFormCatalogLookupsRequest : PagedRequest
+public sealed record ListFormCatalogLookupsRequest : PagedIdsRequest
 {
     public static readonly IReadOnlyCollection<string> SortableFields = ["name"];
 }

@@ -140,6 +140,11 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
     {
         ArgumentNullException.ThrowIfNull(request);
         var customers = Named().ApplySearch(request.Search, customer => customer.Name);
+        if (request is PagedIdsRequest { Ids: { Count: > 0 } ids })
+        {
+            var wanted = ids.ToArray();
+            customers = customers.Where(customer => wanted.Contains(customer.Id));
+        }
         var page = await (SortDescriptor.Parse(request.Sort)?.Descending == true
                 ? customers.OrderByDescending(customer => customer.Name).ThenByDescending(customer => customer.Id)
                 : customers.OrderBy(customer => customer.Name).ThenBy(customer => customer.Id))

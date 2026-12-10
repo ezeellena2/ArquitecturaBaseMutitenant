@@ -335,7 +335,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         Assert.Equal((customerId, "Cliente VIP", (string?)null), await SampleAsync(withCustomers, vip));
         Assert.Equal((customerId, string.Empty, (string?)null), await SampleAsync(onlyRead, vip));
 
-        using (var restrictedSamples = await onlyRead.GetAsync(FormsTestData.Catalogs + "/sample-contacts", Ct))
+        using (var restrictedSamples = await onlyRead.GetAsync($"{FormsTestData.Catalogs}/sample-contacts?ids={customerId:D}", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, restrictedSamples.StatusCode);
             using var body = JsonDocument.Parse(await restrictedSamples.Content.ReadAsStringAsync(Ct));
@@ -359,6 +359,13 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
             Assert.Equal("Cliente VIP", Assert.Single(body.RootElement.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
             Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("restrictedReason").ValueKind);
         }
+        using (var unrelated = await withCustomers.GetAsync($"{FormsTestData.Catalogs}/sample-contacts?ids={Guid.NewGuid():D}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, unrelated.StatusCode);
+            using var body = JsonDocument.Parse(await unrelated.Content.ReadAsStringAsync(Ct));
+            Assert.Empty(body.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(0, body.RootElement.GetProperty("totalCount").GetInt32());
+        }
         using (var allowedPreview = await withCustomers.PostAsJsonAsync(FormsTestData.Catalogs + "/previews", previewRequest, Ct))
         {
             Assert.Equal(HttpStatusCode.OK, allowedPreview.StatusCode);
@@ -381,6 +388,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         using var owner = client;
         var companyId = await OrganizationJourney.CreateCompanyAsync(owner, "Delta S.A.", Ct);
         var anaId = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana Gómez", Ct);
+        await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Beto", Ct);
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var services = scope.ServiceProvider;
@@ -408,12 +416,12 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         object previewRequest = new { source = "Members", filters = memberFilters };
 
         // Con solo formcatalogs.read: sample-members trae los nombres, pero companies y roles vacíos; previews llega vacío con motivo.
-        using (var stripped = await onlyRead.GetAsync(FormsTestData.Catalogs + "/sample-members?pageSize=100", Ct))
+        using (var stripped = await onlyRead.GetAsync($"{FormsTestData.Catalogs}/sample-members?ids={anaId:D}&ids={Guid.NewGuid():D}", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, stripped.StatusCode);
             using var body = JsonDocument.Parse(await stripped.Content.ReadAsStringAsync(Ct));
-            var ana = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray(),
-                row => row.GetProperty("memberId").GetGuid() == anaId);
+            var ana = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(anaId, ana.GetProperty("memberId").GetGuid());
             Assert.Equal("Ana Gómez", ana.GetProperty("name").GetString());
             Assert.Equal(0, ana.GetProperty("companies").GetArrayLength());
             Assert.Equal(0, ana.GetProperty("roles").GetArrayLength());

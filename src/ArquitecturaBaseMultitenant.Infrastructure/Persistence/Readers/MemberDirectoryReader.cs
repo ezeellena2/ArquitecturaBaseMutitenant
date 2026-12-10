@@ -55,6 +55,11 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
         ArgumentNullException.ThrowIfNull(request);
         var tenantId = tenantContext.RequiredTenantId;
         var members = Named(tenantId, activeOnly: true).ApplySearch(request.Search, member => member.DisplayName);
+        if (request is PagedIdsRequest { Ids: { Count: > 0 } ids })
+        {
+            var wanted = ids.ToArray();
+            members = members.Where(member => wanted.Contains(member.MemberId));
+        }
         var page = await (Descending(request)
                 ? members.OrderByDescending(member => member.DisplayName).ThenByDescending(member => member.MemberId)
                 : members.OrderBy(member => member.DisplayName).ThenBy(member => member.MemberId))

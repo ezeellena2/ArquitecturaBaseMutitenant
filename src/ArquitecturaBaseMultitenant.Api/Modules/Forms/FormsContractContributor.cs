@@ -187,7 +187,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
                 operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray(JsonValue.Create(Permission(path, method))));
                 operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create("feature:forms")!);
                 if (IsIdempotent(path, method)) operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create("BufferedJson")!);
-                // El filtro ids de las opciones (E13): hasta 100, repetido.
+                // El filtro ids de las opciones (E13) y ejemplos (E19): hasta 100, repetido.
                 foreach (var parameter in operation.Parameters ?? [])
                     if (parameter.Name == "Ids" && parameter.Schema is OpenApiSchema ids) ids.MaxItems = FormCatalogLimits.MaxItemIds;
                 foreach (var response in operation.Responses?.Values.AsEnumerable() ?? [])
@@ -323,8 +323,8 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         if (path.EndsWith("/template", StringComparison.Ordinal)) return "XLSX de la plantilla para el valueType pedido, sin barrera (C11); con catalogId, también las columnas de los campos activos de ese catálogo (E13), y uno ajeno o que no existe es 404.";
         if (path.EndsWith("/sources/members", StringComparison.Ordinal)) return "La fuente «Miembros»: su versión y el catálogo cerrado de columnas y operadores (§4).";
         if (path.Contains("/sources/", StringComparison.Ordinal)) return "Lista paginada con search y orden por name, para editar los filtros.";
-        if (path.EndsWith("/sample-members", StringComparison.Ordinal)) return "Personas de ejemplo de la organización, sin correo, con los nombres de sus empresas y sus roles (vacíos sin users.read, KAN-159).";
-        if (path.EndsWith("/sample-contacts", StringComparison.Ordinal)) return "Clientes de ejemplo de Clientes, sin teléfono (C12). Sin whatsapp.customers, devuelve página vacía y restrictedReason en lugar de 403 (KAN-158).";
+        if (path.EndsWith("/sample-members", StringComparison.Ordinal)) return "Personas de ejemplo de la organización, sin correo, con los nombres de sus empresas y sus roles (vacíos sin users.read, KAN-159). Con ids repetido (hasta 100), solo lista esas personas.";
+        if (path.EndsWith("/sample-contacts", StringComparison.Ordinal)) return "Clientes de ejemplo de Clientes, sin teléfono (C12). Con ids repetido (hasta 100), solo lista esos clientes. Sin whatsapp.customers, devuelve página vacía y restrictedReason en lugar de 403 (KAN-158).";
         if (offerPreview) return "«Como si lo recibiera» de una pregunta con filtros por destinatario sin guardar (E16): el estado (Ready, RecipientDataMissing con missingData o FilterUnavailable), el total exacto y hasta 20 opciones con la presentación de la pregunta. No escribe ni toma bloqueos.";
         if (path.EndsWith("/offer-maximums", StringComparison.Ordinal)) return "El máximo por persona con los filtros sin guardar (E16, precisión 7): max, maxLabel (los valores de la combinación más grande, null con solo filtros fijos), limit y peopleWithoutData, cuántas personas activas con formrecords.create no tienen cada dato, sin nombres. No escribe ni toma bloqueos.";
         if (path.EndsWith("/previews", StringComparison.Ordinal)) return "Vista previa de unos filtros sin guardar con la persona o el cliente de ejemplo como destinatario; no escribe. Hasta 200 opciones, total exacto y exceedsLimit; sin permiso sobre la fuente (whatsapp.customers para Contacts; users.read o formcatalogs.manage para Members), devuelve lista vacía y restrictedReason en lugar de 403 (KAN-158, KAN-159).";

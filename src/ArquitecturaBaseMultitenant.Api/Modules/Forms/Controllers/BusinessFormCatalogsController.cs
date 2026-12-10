@@ -283,7 +283,7 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    public async Task<IActionResult> ListSampleMembers([FromQuery] FormCatalogLookupHttpQuery query, CancellationToken cancellationToken) =>
+    public async Task<IActionResult> ListSampleMembers([FromQuery] FormCatalogSampleHttpQuery query, CancellationToken cancellationToken) =>
         (await sources.ListSampleMembersAsync(ToLookups(query), cancellationToken)).ToActionResult(this);
 
     [HttpGet("sample-contacts")]
@@ -294,7 +294,7 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    public async Task<IActionResult> ListSampleContacts([FromQuery] FormCatalogLookupHttpQuery query, CancellationToken cancellationToken) =>
+    public async Task<IActionResult> ListSampleContacts([FromQuery] FormCatalogSampleHttpQuery query, CancellationToken cancellationToken) =>
         (await sources.ListSampleContactsAsync(ToLookups(query), cancellationToken)).ToActionResult(this);
 
     [HttpPost("previews")]
@@ -345,6 +345,7 @@ public sealed class BusinessFormCatalogsController(
         PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
         Search = query.Search,
         Sort = query.Sort,
+        Ids = (query as FormCatalogSampleHttpQuery)?.Ids,
     };
 
     private static FormCatalogItemInput[]? ToItems(IReadOnlyList<FormCatalogItemHttpInput>? items) =>
