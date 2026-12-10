@@ -16,6 +16,7 @@ public enum FormRecordConditionOperator
     Answered,
     Unanswered,
     NotAsked,
+    NotShown,
 }
 
 /// <summary>Gramática común de nombres de operadores y parseo de valores elementales de condiciones (E12 C5 y E15).</summary>
@@ -234,33 +235,11 @@ public sealed class FormRecordCondition
     }
 
     public bool Matches(bool askedInVersion, IReadOnlyList<FormRecordValue> values, IReadOnlyList<FormRecordFile>? files = null)
-    {
-        ArgumentNullException.ThrowIfNull(values);
-        if (!askedInVersion)
-        {
-            return Operator is FormRecordConditionOperator.Unanswered or FormRecordConditionOperator.NotAsked;
-        }
-
-        var hasAnyRow = QuestionType is FormQuestionType.Photo or FormQuestionType.Document
-            && files?.Any(file => file.FieldId == FieldId) == true;
-        foreach (var row in values)
-        {
-            if (row.FieldId != FieldId) continue;
-            hasAnyRow = true;
-            if (MatchesRow(row)) return true;
-        }
-
-        return Operator switch
-        {
-            FormRecordConditionOperator.Answered => hasAnyRow,
-            FormRecordConditionOperator.Unanswered => !hasAnyRow,
-            _ => false,
-        };
-    }
+        => FormConditionEvaluator.Matches(this, askedInVersion, wasHidden: false, values, files);
 
     public override string ToString() => nameof(FormRecordCondition);
 
-    private bool MatchesRow(FormRecordValue row) => Operator switch
+    internal bool MatchesRow(FormRecordValue row) => Operator switch
     {
         FormRecordConditionOperator.Contains => row.TextValue is not null
             && IdentifierNormalizer.FoldDiacritics(row.TextValue)
