@@ -10,4 +10,8 @@ internal sealed class FormRecordSink(IFormRecordService records) : IStructuredRe
 {
     public Task<Result<StructuredRecordReceipt>> CaptureAsync(StructuredRecordCapture capture, CancellationToken ct) =>
         records.CaptureAsync(capture, ct);
+
+    public Task<Result<StructuredRecordReceipt?>> TryReplayAsync(StructuredRecordCapture capture,
+        IReadOnlyList<StructuredRecordFileFingerprint> expectedFiles, CancellationToken ct) =>
+        records.TryReplayAsync(capture, expectedFiles, ct);
 }

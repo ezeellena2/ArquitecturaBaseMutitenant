@@ -61,6 +61,7 @@ internal static class FormRecordValuesBuilder
             FormQuestionType.YesNo => PrepareYesNoValue(question, captured, factories),
             FormQuestionType.Choice or FormQuestionType.MultiChoice =>
                 PrepareChoiceValues(question, captured, catalogContext, factories, sealedCatalogFields),
+            FormQuestionType.Photo or FormQuestionType.Document when captured is null => Result.Success(),
             _ => FormRecordErrors.InvalidResponse,
         };
     }

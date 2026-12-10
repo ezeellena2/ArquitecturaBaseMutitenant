@@ -23,6 +23,7 @@ internal sealed class FormRecordService(
     IFormReader formReader,
     IAccountCultureReader cultures,
     FormRecordWriter writer,
+    FormRecordFileWriter fileWriter,
     FormRecordCardBuilder cardBuilder,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -34,42 +35,89 @@ internal sealed class FormRecordService(
         OperationLog.RunAsync<StructuredRecordReceipt>(logger, clock, "CaptureFormRecord", async () =>
         {
             ArgumentNullException.ThrowIfNull(capture);
-            if (!await features.IsEnabledAsync(FeatureKey, ct))
-            {
-                return FormRecordErrors.NotAllowed;
-            }
-
-            var cultureName = !string.IsNullOrWhiteSpace(capture.Culture)
-                ? capture.Culture
-                : capture.Respondent.UserId is { } userId && userId != Guid.Empty
-                    ? await cultures.FindByUserIdAsync(userId, ct)
-                    : null;
-
-            Result<FormStoredRecordSnapshotRow> written;
+            var retained = new HashSet<string>(StringComparer.Ordinal);
+            var mayHaveCommitted = false;
+            var confirmed = false;
             try
             {
-                var nowUtc = clock.GetUtcNow().UtcDateTime;
-                written = await unitOfWork.ExecuteInTransactionAsync(
-                    innerCt => writer.WriteAsync(capture, nowUtc, innerCt),
-                    CommitPolicy.OnSuccess,
-                    ct);
-            }
-            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == FormsUniqueKeys.FormRecordSourceKey)
-            {
-                var raced = await formReader.FindRecordBySourceKeyAsync(capture.SourceKey, ct);
-                if (raced is null) return FormRecordErrors.ReplayConflict;
-                if (!FormRecordWriter.MatchesExistingSnapshot(raced, capture)) return FormRecordErrors.ReplayConflict;
-                written = raced;
-            }
+                if (!await features.IsEnabledAsync(FeatureKey, ct))
+                    return FormRecordErrors.NotAllowed;
+                var culture = await ResolveCultureAsync(capture, ct);
+                Result<FormStoredRecordSnapshotRow> written;
+                try
+                {
+                    var nowUtc = clock.GetUtcNow().UtcDateTime;
+                    written = await unitOfWork.ExecuteInTransactionAsync<Result<FormStoredRecordSnapshotRow>>(async innerCt =>
+                    {
+                        var result = await writer.WriteAsync(capture, nowUtc, innerCt);
+                        if (result.IsFailure) return result.Error;
+                        var outcome = result.Value;
+                        if (outcome.NewQuestions is not { } questions)
+                            return await MatchCaptureAsync(outcome.Snapshot, capture, retained, innerCt);
 
-            if (written.IsFailure)
-            {
-                return written.Error;
-            }
+                        var linked = fileWriter.Add(outcome.Snapshot.RecordId, questions, outcome.MaxFileBytes, capture.Files);
+                        if (linked.IsFailure) return linked.Error;
+                        mayHaveCommitted = capture.Files.Count != 0;
+                        return outcome.Snapshot;
+                    }, CommitPolicy.OnSuccess, ct);
+                    confirmed = written.IsSuccess && mayHaveCommitted;
+                }
+                catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == FormsUniqueKeys.FormRecordSourceKey)
+                {
+                    var raced = await formReader.FindRecordBySourceKeyAsync(capture.SourceKey, ct);
+                    if (raced is null) return FormRecordErrors.ReplayConflict;
+                    written = await MatchCaptureAsync(raced, capture, retained, ct);
+                    mayHaveCommitted = false;
+                }
 
-            var snapshot = written.Value;
-            var cards = await cardBuilder.BuildCardsAsync([snapshot], canReadValues: true, cultureName, ct);
-            var card = cards[0];
-            return new StructuredRecordReceipt(snapshot.RecordId, snapshot.Number, card.DisplayNumber, card);
+                if (written.IsFailure) return written.Error;
+                return await BuildReceiptAsync(written.Value, culture, ct);
+            }
+            finally
+            {
+                if (confirmed) await fileWriter.ConfirmAsync(capture.Files);
+                // Si se perdió la confirmación de PostgreSQL, el diario comprueba la propiedad cuando vuelva a conectar.
+                else if (!mayHaveCommitted) await fileWriter.DiscardAsync(capture.Files, retained);
+            }
         });
+
+    public Task<Result<StructuredRecordReceipt?>> TryReplayAsync(StructuredRecordCapture capture,
+        IReadOnlyList<StructuredRecordFileFingerprint> expectedFiles, CancellationToken ct) =>
+        OperationLog.RunAsync<StructuredRecordReceipt?>(logger, clock, "ReplayFormRecord", async () =>
+        {
+            ArgumentNullException.ThrowIfNull(capture);
+            if (string.IsNullOrWhiteSpace(capture.SourceKey) || capture.VersionId == Guid.Empty)
+                return FormRecordErrors.InvalidResponse;
+            var snapshot = await formReader.FindRecordBySourceKeyAsync(capture.SourceKey, ct);
+            if (snapshot is null) return Result.Success<StructuredRecordReceipt?>(null);
+            if (!FormRecordWriter.MatchesExistingSnapshot(snapshot, capture)
+                || !await fileWriter.MatchesAsync(snapshot.RecordId, expectedFiles, ct))
+                return FormRecordErrors.ReplayConflict;
+
+            var culture = await ResolveCultureAsync(capture, ct);
+            return await BuildReceiptAsync(snapshot, culture, ct);
+        });
+
+    private async Task<Result<FormStoredRecordSnapshotRow>> MatchCaptureAsync(FormStoredRecordSnapshotRow snapshot,
+        StructuredRecordCapture capture, HashSet<string> retained, CancellationToken ct)
+    {
+        var sameFiles = await fileWriter.MatchesCaptureAsync(snapshot.RecordId, capture.Files, retained, ct);
+        return sameFiles && FormRecordWriter.MatchesExistingSnapshot(snapshot, capture)
+            ? snapshot
+            : FormRecordErrors.ReplayConflict;
+    }
+
+    private async Task<string?> ResolveCultureAsync(StructuredRecordCapture capture, CancellationToken ct) =>
+        !string.IsNullOrWhiteSpace(capture.Culture)
+            ? capture.Culture
+            : capture.Respondent.UserId is { } userId && userId != Guid.Empty
+                ? await cultures.FindByUserIdAsync(userId, ct)
+                : null;
+
+    private async Task<StructuredRecordReceipt> BuildReceiptAsync(FormStoredRecordSnapshotRow snapshot, string? culture, CancellationToken ct)
+    {
+        var cards = await cardBuilder.BuildCardsAsync([snapshot], canReadValues: true, culture, ct);
+        var card = cards[0];
+        return new StructuredRecordReceipt(snapshot.RecordId, snapshot.Number, card.DisplayNumber, card);
+    }
 }

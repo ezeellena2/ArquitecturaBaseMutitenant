@@ -79,6 +79,8 @@ public static class FormsModule
         services.AddScoped<FormRecordNumberIssuer>();
         services.AddScoped<FormRecordCardBuilder>();
         services.AddScoped<FormRecordWriter>();
+        services.AddScoped<FormRecordFileWriter>();
+        services.AddSingleton<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files.IFileUseContributor, FormsFileUseContributor>();
         services.AddScoped<IFormRecordService, FormRecordService>();
         services.AddScoped<IFormRecordQueryService, FormRecordQueryService>();
         services.AddScoped<IFormRecordExportService, FormRecordExportService>();

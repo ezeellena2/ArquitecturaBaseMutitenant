@@ -24,7 +24,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// de campos y del texto de opciones fuente («De un catálogo»).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormRecordIsolationTests(ApiFactory factory)
+public sealed partial class FormRecordIsolationTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -616,9 +616,10 @@ public sealed class FormRecordIsolationTests(ApiFactory factory)
 
     private async Task<Domain.Results.Result<StructuredRecordReceipt>> CaptureInScopeAsync(
         Guid tenantId,
-        StructuredRecordCapture capture)
+        StructuredRecordCapture capture,
+        IServiceProvider? hostServices = null)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = (hostServices ?? factory.Services).CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         return await scope.ServiceProvider.GetRequiredService<IStructuredRecordSink>().CaptureAsync(capture, Ct);
     }
@@ -630,7 +631,8 @@ public sealed class FormRecordIsolationTests(ApiFactory factory)
         string name,
         string prefix,
         FormAudience audience,
-        object[] questions)
+        object[] questions,
+        IServiceProvider? hostServices = null)
     {
         var req = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Forms)
         {
@@ -654,7 +656,7 @@ public sealed class FormRecordIsolationTests(ApiFactory factory)
 
         // Sellamos y activamos la versión 1 en la base de la organización para probar la captura de forma aislada de Meta.
         Guid versionId = Guid.Empty;
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = (hostServices ?? factory.Services).CreateAsyncScope())
         {
             using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
             var uow = scope.ServiceProvider.GetRequiredService<Application.Interfaces.Persistence.IUnitOfWork>();

@@ -12,7 +12,7 @@ public sealed class WhatsAppFlowBuilderTests
     [Theory]
     [InlineData(StructuredQuestionType.Photo)]
     [InlineData(StructuredQuestionType.Document)]
-    public async Task Channel_does_not_publish_ready_pickers_before_file_capture_is_connected(StructuredQuestionType type)
+    public void Channel_accepts_valid_file_pickers(StructuredQuestionType type)
     {
         var field = Guid.CreateVersion7();
         var question = new StructuredFormQuestion(field, type, "Archivo", null, false, null, null, null, null, null, null, [],
@@ -21,14 +21,7 @@ public sealed class WhatsAppFlowBuilderTests
             "Enviar", [question], [], new string('a', 64));
         var channel = new WhatsAppStructuredFormChannel(null!, null!, null!, null!, null!, null!, TimeProvider.System);
 
-        Assert.True(WhatsAppFlowBuilder.Check(version).IsValid);
-        var issue = Assert.Single(channel.Check(version).Issues);
-        Assert.Equal(field, issue.FieldId);
-        Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, issue.Code);
-
-        var publication = await channel.PublishAsync(new StructuredPublicationRequest(Guid.NewGuid(), version), TestContext.Current.CancellationToken);
-        Assert.Equal(StructuredPublicationState.Failed, publication.State);
-        Assert.Equal(issue, Assert.Single(publication.Issues));
+        Assert.True(channel.Check(version).IsValid);
     }
 
     [Fact]

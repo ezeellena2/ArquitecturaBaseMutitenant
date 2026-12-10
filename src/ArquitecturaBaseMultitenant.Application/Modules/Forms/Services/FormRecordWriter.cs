@@ -30,7 +30,7 @@ internal sealed class FormRecordWriter(
 {
     private const string WhatsAppChannel = "whatsapp";
 
-    public async Task<Result<FormStoredRecordSnapshotRow>> WriteAsync(
+    public async Task<Result<FormRecordWriteOutcome>> WriteAsync(
         StructuredRecordCapture capture,
         DateTime nowUtc,
         CancellationToken ct)
@@ -42,7 +42,7 @@ internal sealed class FormRecordWriter(
 
         if (await records.GetBySourceKeyAsync(capture.SourceKey, ct) is { } existing)
         {
-            return await MatchExistingRecordAsync(existing, capture, ct);
+            return await ReadExistingRecordAsync(existing, ct);
         }
 
         var version = await records.GetVersionAsync(capture.VersionId, ct);
@@ -155,7 +155,8 @@ internal sealed class FormRecordWriter(
             await records.AddCatalogFieldsAsync(catalogFieldRows, ct);
         }
 
-        return FormStoredRecordSnapshotRow.From(record, definition, version, entities);
+        return new FormRecordWriteOutcome(FormStoredRecordSnapshotRow.From(record, definition, version, entities),
+            questions, version.ReadMaxFileBytes());
     }
 
     internal static bool MatchesExistingSnapshot(FormStoredRecordSnapshotRow snapshot, StructuredRecordCapture capture)
@@ -212,9 +213,8 @@ internal sealed class FormRecordWriter(
         return false;
     }
 
-    private async Task<Result<FormStoredRecordSnapshotRow>> MatchExistingRecordAsync(
+    private async Task<Result<FormRecordWriteOutcome>> ReadExistingRecordAsync(
         FormRecord existing,
-        StructuredRecordCapture capture,
         CancellationToken ct)
     {
         var version = await records.GetVersionAsync(existing.VersionId, ct);
@@ -224,9 +224,7 @@ internal sealed class FormRecordWriter(
         var values = await records.ListValuesByRecordIdAsync(existing.Id, ct);
         var snapshot = FormStoredRecordSnapshotRow.From(existing, definition, version, values);
 
-        return MatchesExistingSnapshot(snapshot, capture)
-            ? snapshot
-            : FormRecordErrors.ReplayConflict;
+        return new FormRecordWriteOutcome(snapshot);
     }
 
     private async Task<Result<IReadOnlyList<Guid>>> RevalidateRespondentAsync(

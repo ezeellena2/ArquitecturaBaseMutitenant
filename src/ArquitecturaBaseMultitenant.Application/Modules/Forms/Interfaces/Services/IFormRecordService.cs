@@ -7,4 +7,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Servi
 public interface IFormRecordService
 {
     Task<Result<StructuredRecordReceipt>> CaptureAsync(StructuredRecordCapture capture, CancellationToken ct);
+    Task<Result<StructuredRecordReceipt?>> TryReplayAsync(StructuredRecordCapture capture,
+        IReadOnlyList<StructuredRecordFileFingerprint> expectedFiles, CancellationToken ct);
 }

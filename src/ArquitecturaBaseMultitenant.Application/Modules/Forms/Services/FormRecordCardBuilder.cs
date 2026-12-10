@@ -160,6 +160,8 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
         FormQuestionType.Date => StructuredQuestionType.Date,
         FormQuestionType.YesNo => StructuredQuestionType.YesNo,
         FormQuestionType.Choice => StructuredQuestionType.Choice,
+        FormQuestionType.Photo => StructuredQuestionType.Photo,
+        FormQuestionType.Document => StructuredQuestionType.Document,
         _ => StructuredQuestionType.MultiChoice,
     };
 }
