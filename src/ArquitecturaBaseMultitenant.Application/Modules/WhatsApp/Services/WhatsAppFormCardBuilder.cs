@@ -119,6 +119,8 @@ internal sealed class WhatsAppFormCardBuilder(
             StructuredQuestionType.Choice => WhatsAppFormValueType.Choice,
             StructuredQuestionType.Photo => WhatsAppFormValueType.Photo,
             StructuredQuestionType.Document => WhatsAppFormValueType.Document,
+            StructuredQuestionType.Calculation => WhatsAppFormValueType.Calculation,
+            StructuredQuestionType.Rows => WhatsAppFormValueType.Rows,
             _ => WhatsAppFormValueType.MultiChoice,
         };
 
@@ -127,7 +129,7 @@ internal sealed class WhatsAppFormCardBuilder(
             return new WhatsAppFormValueResponse(value.FieldId, value.Label, type, null, null, null, null);
         }
 
-        JsonElement? jsonValue = value.Type == StructuredQuestionType.MultiChoice
+        JsonElement? jsonValue = value.Type is StructuredQuestionType.MultiChoice or StructuredQuestionType.Rows
             ? value.Values is { Count: > 0 } list ? JsonSerializer.SerializeToElement(list) : null
             : value.Value is { } text ? JsonSerializer.SerializeToElement(text) : null;
 

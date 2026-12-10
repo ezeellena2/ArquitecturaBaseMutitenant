@@ -131,6 +131,67 @@ public sealed class FormRecordSourceTests
         Assert.Equal(beforeDisabling, reader.FileBatchIds.Count);
     }
 
+    [Fact]
+    public async Task Rows_preserve_empty_positions_and_order_and_calculations_use_stored_currency()
+    {
+        var record = Guid.CreateVersion7();
+        var catalogId = Guid.CreateVersion7();
+        var block = CardQuestion(FormQuestionType.Rows, "Productos") with { Rows = new(0, 4) };
+        var text = CardQuestion(FormQuestionType.ShortText, "Nombre") with { RowsOf = block.FieldId };
+        var choice = CardQuestion(FormQuestionType.Choice, "Persona") with { RowsOf = block.FieldId, CatalogId = catalogId };
+        var itemCalculation = CardQuestion(FormQuestionType.Calculation, "Importe") with
+        {
+            RowsOf = block.FieldId,
+            Calculation = new([new(FormFormulaTokenKind.Number, Number: 10)], Currency: null, Decimals: 2),
+        };
+        var total = CardQuestion(FormQuestionType.Calculation, "Total") with
+        {
+            Calculation = new([new(FormFormulaTokenKind.Number, Number: 20)], Currency: "USD", Decimals: 2),
+        };
+        var hidden = CardQuestion(FormQuestionType.ShortText, "Oculta");
+        FormDraftQuestion[] questions = [block, text, choice, itemCalculation, total, hidden];
+        var snapshot = BuildRichSnapshot(record, number: 3, catalogId) with
+        {
+            QuestionsJson = JsonSerializer.Serialize(questions, JsonOptions),
+            Values = [Value(block, amount: 3m), Value(total, amount: 1234.50m) with { Currency = "USD" }],
+            HiddenFieldIds = [hidden.FieldId],
+            ItemValues =
+            [
+                new(block.FieldId, 0, Value(itemCalculation, amount: 2.5m)),
+                new(block.FieldId, 0, Value(text, input: "Martillo")),
+                new(block.FieldId, 1, Value(choice) with { ChoiceId = Guid.CreateVersion7(), ChoiceLabel = null, CatalogId = catalogId }),
+                new(block.FieldId, 2, Value(text, input: "Pinza")),
+            ],
+        };
+        var reader = new CountingFormReader([snapshot]);
+        var card = Assert.Single(await CreateSource(reader, canReadRecords: true).ReadAsync([record], "es-AR", Ct));
+        var publicCard = Assert.Single(await CreateSource(reader, canReadRecords: false).ReadAsync([record], "es-AR", Ct));
+
+        Assert.Collection(card.Values!,
+            rows =>
+            {
+                Assert.Equal(StructuredQuestionType.Rows, rows.Type);
+                Assert.Equal(["Martillo · 2,50", "", "Pinza"], rows.Values);
+            },
+            calculation =>
+            {
+                Assert.Equal(StructuredQuestionType.Calculation, calculation.Type);
+                Assert.Contains("1.234,50", calculation.Value, StringComparison.Ordinal);
+                Assert.Contains("US$", calculation.Value, StringComparison.Ordinal);
+            });
+        Assert.Equal("VIS-000003", publicCard.DisplayNumber);
+        Assert.False(publicCard.CanReadValues);
+        Assert.Null(publicCard.Values);
+        Assert.Equal(1, reader.CatalogNameCalls);
+        return;
+
+        FormStoredRecordValueRow Value(FormDraftQuestion question, string? input = null, decimal? amount = null) =>
+            new(record, question.FieldId, 0, question.Type, input, amount, null, null, null, null, null, null, null, null);
+    }
+
+    private static FormDraftQuestion CardQuestion(FormQuestionType type, string label) =>
+        new(Guid.CreateVersion7(), type, label, null, false, null, null, null, null, null, null, []);
+
     private static FormRecordSource CreateSource(CountingFormReader reader, bool canReadRecords, bool formsEnabled = true)
     {
         var catalog = new JsonReferenceDataCatalog();
@@ -145,7 +206,7 @@ public sealed class FormRecordSourceTests
             new TimeZoneService(clock),
             clock);
         var valuesPolicy = new FormCatalogFieldValuePolicy(formatter);
-        var cardBuilder = new FormRecordCardBuilder(reader, valuesPolicy);
+        var cardBuilder = new FormRecordCardBuilder(reader, valuesPolicy, formatter);
         var userId = Guid.NewGuid();
         return new FormRecordSource(reader, reader, cardBuilder, new StubUser(userId), new StubPermissions(userId, canReadRecords),
             new StubFeatures(formsEnabled));

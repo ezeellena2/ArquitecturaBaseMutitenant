@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
@@ -10,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// Arma las tarjetas de respuestas capturadas para el comprobante de «Mensajes» (T16) y para la lectura en lote del chat (§6.8 y B10),
 /// resolviendo los nombres actuales de los catálogos en una sola consulta y formateando números y sí/no en el idioma solicitado.
 /// </summary>
-internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogFieldValuePolicy valuesPolicy)
+internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogFieldValuePolicy valuesPolicy, DisplayFormatter formatter)
 {
     public async Task<IReadOnlyList<StructuredRecordCard>> BuildCardsAsync(
         IReadOnlyList<FormStoredRecordSnapshotRow> snapshots,
@@ -39,35 +40,37 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
         var parsedQuestions = snapshots.ToDictionary(row => row.RecordId, row => FormDraft.QuestionsFromJson(row.QuestionsJson));
 
         var catalogIds = snapshots.SelectMany(row => row.Values.Select(val => val.CatalogId))
+            .Concat(snapshots.SelectMany(row => row.ItemValues.Select(item => item.Value.CatalogId)))
             .Concat(parsedQuestions.Values.SelectMany(questions => questions.Select(q => q.CatalogId)))
             .OfType<Guid>()
             .Distinct()
             .ToArray();
         var catalogNames = await formReader.ListCatalogNamesAsync(catalogIds, ct);
 
-        return
-        [
-            .. snapshots.Select(row => BuildSingleCard(
-                row,
-                parsedQuestions[row.RecordId],
-                catalogNames,
-                culture)),
-        ];
+        var cards = new List<StructuredRecordCard>(snapshots.Count);
+        foreach (var snapshot in snapshots)
+        {
+            cards.Add(await BuildSingleCardAsync(snapshot, parsedQuestions[snapshot.RecordId], catalogNames, culture, ct));
+        }
+        return cards;
     }
 
-    private StructuredRecordCard BuildSingleCard(
+    private async Task<StructuredRecordCard> BuildSingleCardAsync(
         FormStoredRecordSnapshotRow snapshot,
         IReadOnlyList<FormDraftQuestion> questions,
         IReadOnlyDictionary<Guid, string> catalogNames,
-        DisplayFormatContext culture)
+        DisplayFormatContext culture,
+        CancellationToken ct)
     {
         var valuesByField = snapshot.Values
             .GroupBy(val => val.FieldId)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<FormStoredRecordValueRow>)[.. group.OrderBy(v => v.Position)]);
 
+        var hidden = snapshot.HiddenFieldIds.ToHashSet();
         var cardValues = new List<StructuredRecordCardValue>(questions.Count);
         foreach (var question in questions)
         {
+            if (question.RowsOf is not null || hidden.Contains(question.FieldId)) continue;
             var structuredType = MapType(question.Type);
             if (structuredType is StructuredQuestionType.Photo or StructuredQuestionType.Document
                 || !valuesByField.TryGetValue(question.FieldId, out var rows) || rows.Count == 0)
@@ -76,7 +79,15 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
                 continue;
             }
 
-            cardValues.Add(FormatQuestionValue(question, structuredType, rows, catalogNames, culture));
+            var cardValue = question.Type switch
+            {
+                FormQuestionType.Rows => new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, Value: null,
+                    Values: await FormatItemsAsync(question, rows[0].NumberValue, snapshot.ItemValues, questions, catalogNames, culture, ct)),
+                FormQuestionType.Calculation => new StructuredRecordCardValue(question.FieldId, question.Label, structuredType,
+                    await FormatCalculatedAsync(question, rows[0], culture, ct)),
+                _ => FormatQuestionValue(question, structuredType, rows, catalogNames, culture),
+            };
+            cardValues.Add(cardValue);
         }
 
         return new StructuredRecordCard(
@@ -89,6 +100,49 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
         {
             DefinitionId = snapshot.DefinitionId,
         };
+    }
+
+    private async Task<IReadOnlyList<string>> FormatItemsAsync(
+        FormDraftQuestion block,
+        decimal? count,
+        IReadOnlyList<FormStoredRecordItemValueRow> itemValues,
+        IReadOnlyList<FormDraftQuestion> questions,
+        IReadOnlyDictionary<Guid, string> catalogNames,
+        DisplayFormatContext culture,
+        CancellationToken ct)
+    {
+        if (count is not { } quantity || quantity is < 1 or > FormDraftLogic.MaxRows || quantity != decimal.Truncate(quantity)) return [];
+        var members = questions.Where(question => question.RowsOf == block.FieldId).ToArray();
+        var values = itemValues.Where(item => item.BlockFieldId == block.FieldId)
+            .ToDictionary(item => (item.RowPosition, item.Value.FieldId), item => item.Value);
+        var lines = new string[(int)quantity];
+        for (short position = 0; position < lines.Length; position++)
+        {
+            var parts = new List<string>(members.Length);
+            foreach (var question in members)
+            {
+                if (!values.TryGetValue((position, question.FieldId), out var stored)) continue;
+                var text = question.Type switch
+                {
+                    FormQuestionType.Calculation => await FormatCalculatedAsync(question, stored, culture, ct),
+                    FormQuestionType.Date when stored.DateValue is { } date => formatter.FormatDate(date, culture),
+                    _ => FormatQuestionValue(question, MapType(question.Type), [stored], catalogNames, culture).Value,
+                };
+                if (!string.IsNullOrWhiteSpace(text)) parts.Add(text);
+            }
+            // También se conserva el ordinal de un ítem sin valores.
+            lines[position] = string.Join(" · ", parts);
+        }
+        return lines;
+    }
+
+    private async ValueTask<string?> FormatCalculatedAsync(FormDraftQuestion question, FormStoredRecordValueRow stored,
+        DisplayFormatContext culture, CancellationToken ct)
+    {
+        if (stored.NumberValue is not { } number) return null;
+        if (stored.Currency is { } code && CurrencyCode.Create(code) is { IsSuccess: true } currency)
+            return await formatter.FormatMoneyAsync(new Money(number, currency.Value), culture, ct);
+        return formatter.FormatDecimal(number, question.Calculation?.Decimals ?? 0, culture);
     }
 
     private StructuredRecordCardValue FormatQuestionValue(
@@ -166,6 +220,8 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
         FormQuestionType.Choice => StructuredQuestionType.Choice,
         FormQuestionType.Photo => StructuredQuestionType.Photo,
         FormQuestionType.Document => StructuredQuestionType.Document,
+        FormQuestionType.Calculation => StructuredQuestionType.Calculation,
+        FormQuestionType.Rows => StructuredQuestionType.Rows,
         _ => StructuredQuestionType.MultiChoice,
     };
 }

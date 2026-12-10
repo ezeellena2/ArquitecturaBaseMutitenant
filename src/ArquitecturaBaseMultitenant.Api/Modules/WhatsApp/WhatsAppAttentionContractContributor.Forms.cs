@@ -35,8 +35,6 @@ internal sealed partial class WhatsAppAttentionContractContributor
                 new OpenApiSchema { Type = JsonSchemaType.Null },
             ];
         }
-        if (schemas.TryGetValue("WhatsAppFormValueType", out var type) && type is OpenApiSchema formValueType)
-            formValueType.Enum = [.. formValueType.Enum ?? [], JsonValue.Create("Calculation")!, JsonValue.Create("Rows")!];
         if (Property(schemas, "FormPublicationResponse", "errorCode") is { } publicationCode)
             publicationCode.Description += $" {WhatsAppErrors.FlowValidationUnlocatedCode} indica un rechazo de WhatsApp sin una pregunta asociada.";
         if (schemas.TryGetValue("FormPublicationIssueResponse", out var issue) && issue is OpenApiSchema { Properties: { } properties })

@@ -16,7 +16,7 @@ public enum WhatsAppMessageFormState { Waiting, Answered, Unanswered, Saving, Sa
 public enum WhatsAppConversationLastFormState { Sent, SendFailed, Unconfirmed, Saving, Saved, NotSaved, Unrecognized }
 
 /// <summary>El tipo de cada valor de una tarjeta de respuesta en el chat, sin acoplar WhatsApp al módulo de Formularios (E14, §5).</summary>
-public enum WhatsAppFormValueType { ShortText, LongText, Number, Date, YesNo, Choice, MultiChoice, Photo, Document }
+public enum WhatsAppFormValueType { ShortText, LongText, Number, Date, YesNo, Choice, MultiChoice, Photo, Document, Calculation, Rows }
 
 public enum WhatsAppMediaKind { Image, Audio, Video, Document, Sticker, Location, Other }
 

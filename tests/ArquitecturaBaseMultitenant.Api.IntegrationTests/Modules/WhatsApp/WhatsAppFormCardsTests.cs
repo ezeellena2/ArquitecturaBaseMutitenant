@@ -552,6 +552,90 @@ public sealed class WhatsAppFormCardsTests
     }
 
     [Fact]
+    public async Task Logical_form_card_shares_only_the_verified_persons_encrypted_receipt_and_gates_organization_values()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var cloud = new CapturingCloudHandler();
+        await using var host = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), cloud);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await FormsTestData.EnableAsync(factory, tenant);
+        using var otherOperator = await MemberClientAsync(factory, host, tenant, Permissions.WhatsApp.Customers);
+
+        var phoneNumber = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumber, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var channelId = (await WhatsAppAttentionJourney.JsonAsync(connected, Ct)).GetProperty("id").GetGuid();
+        using var bot = await owner.PutAsJsonAsync($"/api/organization/whatsapp/numbers/{channelId}/bot", BotPayload(), Ct);
+        Assert.Equal(HttpStatusCode.OK, bot.StatusCode);
+
+        var blockAlias = Guid.CreateVersion7();
+        object[] questions =
+        [
+            new { type = "Rows", label = "Productos", required = true, clientFieldId = blockAlias, rows = new { minRows = 2, maxRows = 2 } },
+            new { type = "ShortText", label = "Nombre", rowsOf = blockAlias, required = false, maxLength = 80 },
+            new
+            {
+                type = "Calculation", label = "Total", required = false,
+                calculation = new { tokens = new[] { new { kind = "number", value = "12.25" } }, currency = "USD", decimals = 2 },
+            },
+        ];
+        var (formId, versionId, fieldMap) = await CreateAndPublishAsync(owner, host.Services, tenant, "Pedido de prueba", "PED", questions);
+        var firstItem = Assert.Single(fieldMap, field => field.Key.EndsWith("_r1", StringComparison.Ordinal));
+
+        using var person = WhatsAppAttentionJourney.Client(host);
+        var account = await AccountJourney.RegisterAsync(host, person, Ct);
+        var personalTenant = (await person.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("activeTenantId").GetGuid();
+        using var otherPerson = WhatsAppAttentionJourney.Client(host);
+        await AccountJourney.RegisterAsync(host, otherPerson, Ct);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        await VerifyPhoneAsync(factory.Services, account.UserId, phone);
+        await ReceiveTextAndDrainAsync(host, anonymous, phoneNumber, phone, "Quiero vincular");
+        await ClickLinkAccountButtonAsync(host, anonymous, phoneNumber, phone);
+        await ReceiveTextAndDrainAsync(host, anonymous, phoneNumber, phone, "Mensaje común");
+        var chatId = await FindChatIdAsync(owner, CustomersInbox, phone);
+
+        var (_, _, token) = await SendFormAndExtractTokenAsync(owner, host.Services, cloud, CustomersInbox, chatId, formId, versionId);
+        const string privateItem = "Un ítem del pedido E19";
+        var payload = JsonSerializer.Serialize(new Dictionary<string, object?> { ["flow_token"] = token, [firstItem.Key] = privateItem });
+        await SendNfmReplyWebhookAsync(host, anonymous, phoneNumber, phone, "wamid.e19.card." + Guid.NewGuid().ToString("N"), payload);
+
+        var customerList = await person.GetFromJsonAsync<JsonElement>(PersonalListTemplate, Ct);
+        var linkId = Assert.Single(customerList.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
+        var personalUrl = $"/api/me/whatsapp/conversations/{linkId}";
+        var own = SavedCard(await person.GetFromJsonAsync<JsonElement>(personalUrl, Ct));
+        var orgUrl = $"{CustomersInbox}/conversations/{chatId}";
+        var organization = SavedCard(await owner.GetFromJsonAsync<JsonElement>(orgUrl, Ct));
+        var redacted = SavedCard(await otherOperator.GetFromJsonAsync<JsonElement>(orgUrl, Ct));
+        using var otherRead = await otherPerson.GetAsync(personalUrl, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, otherRead.StatusCode);
+
+        foreach (var card in new[] { own, organization })
+        {
+            var values = card.GetProperty("values").EnumerateArray().ToArray();
+            Assert.Equal(2, values.Length);
+            Assert.Equal("Rows", values[0].GetProperty("type").GetString());
+            Assert.Equal([privateItem, ""], values[0].GetProperty("value").EnumerateArray().Select(value => value.GetString()));
+            Assert.Equal("Calculation", values[1].GetProperty("type").GetString());
+            Assert.Contains('$', values[1].GetProperty("value").GetString()!);
+        }
+
+        Assert.Equal("PED-000001", redacted.GetProperty("displayNumber").GetString());
+        Assert.False(redacted.GetProperty("canReadValues").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, redacted.GetProperty("values").ValueKind);
+        var (_, _, cipher) = await ReadLinkedCiphersAsync(factory.AdminConnectionString, personalTenant, linkId);
+        Assert.NotEmpty(cipher);
+        Assert.True(cipher.AsSpan().IndexOf(Encoding.UTF8.GetBytes(privateItem)) < 0);
+    }
+
+    private static JsonElement SavedCard(JsonElement thread) => thread.GetProperty("messages").GetProperty("items").EnumerateArray()
+        .Where(message => message.GetProperty("kind").GetString() == "Form")
+        .Select(message => message.GetProperty("form"))
+        .Single(form => form.GetProperty("state").GetString() == "Saved");
+
+    [Fact]
     public async Task Linked_form_card_encryption_rejects_copied_ciphertext_isolates_parties_clears_on_retention_and_migration_roundtrips()
     {
         await using var isolated = new ApiFactory();
@@ -863,7 +947,7 @@ public sealed class WhatsAppFormCardsTests
         Guid formId;
         using (var created = await client.SendAsync(createReq, Ct))
         {
-            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
             formId = (await WhatsAppAttentionJourney.JsonAsync(created, Ct)).GetProperty("id").GetGuid();
         }
 
