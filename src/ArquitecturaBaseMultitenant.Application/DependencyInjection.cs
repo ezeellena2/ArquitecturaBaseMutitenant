@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Services.Auditing;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Application.Services.Companies;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
+using ArquitecturaBaseMultitenant.Application.Services.Files;
 using ArquitecturaBaseMultitenant.Application.Services.Home;
 using ArquitecturaBaseMultitenant.Application.Services.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
@@ -49,6 +50,7 @@ public static class DependencyInjection
             .AddCompanies()
             .AddAuditing()
             .AddPlatform()
+            .AddStoredFiles()
             .AddMessaging()
             .AddAuth()
             .AddProfile()
@@ -59,7 +61,6 @@ public static class DependencyInjection
         services.AddScoped<DisplayFormatter>();
         // Los topes de los módulos (ADR 0069 §4): cada módulo suma su IModuleLimitContributor en su propio registro.
         services.AddScoped<ModuleLimitResolver>();
-        services.AddScoped<Services.Files.StoredFileWriter>();
         services.AddScoped<Interfaces.Services.IStoredFileService, Services.Files.StoredFileService>();
         // ADR 0074, pilar 2: la consulta de un reporte se valida contra los datasets registrados, igual en todos los canales.
         services.AddScoped<Services.Capabilities.ReportQueryPolicy>();

@@ -70,6 +70,27 @@ public sealed class FileIntakeTests : IDisposable
     }
 
     [Fact]
+    public async Task Leaving_a_full_journal_page_untouched_does_not_hide_the_next_page()
+    {
+        var store = Store();
+        var organization = Guid.CreateVersion7();
+        using var body = new MemoryStream([1]);
+        for (var index = 0; index <= StoredFileCleanupPolicy.BatchSize; index++)
+        {
+            body.Position = 0;
+            await store.PutAsync(new FileObject(Guid.CreateVersion7(), FileMediaTypes.PlainText, body.Length,
+                FileJournal.Category, organization), body, Ct);
+        }
+
+        var pages = new List<IReadOnlyList<UnconfirmedFile>>();
+        await foreach (var page in store.ReadUnconfirmedFilePagesAsync(DateTime.UnixEpoch.AddYears(100), Ct))
+            pages.Add(page);
+
+        Assert.Equal([StoredFileCleanupPolicy.BatchSize, 1], pages.Select(page => page.Count));
+        Assert.Equal(StoredFileCleanupPolicy.BatchSize + 1, pages.SelectMany(page => page).Distinct().Count());
+    }
+
+    [Fact]
     public async Task Provider_mime_length_and_hash_cannot_override_verified_content()
     {
         var intake = Intake(Store(), Guid.CreateVersion7());

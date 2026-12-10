@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScheduledJob<InvitationRetentionJob>();
         services.AddScheduledJob<NotificationReadCleanupJob>();
         services.AddScheduledJob<RateLimitCounterCleanupJob>();
+        services.AddScheduledJob<Files.StoredFileSafetyNetJob>();
         services.AddQueues(configuration, environment);
         services.AddStructuredData();
         // ADR 0074: las lecturas, los reportes y las fuentes de cualquier canal corren en un alcance propio y READ ONLY.

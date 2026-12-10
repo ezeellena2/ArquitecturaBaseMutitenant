@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -32,6 +34,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         new(NotificationReadCleanupJob.Id, NotificationReadCleanupJob.Cron, typeof(NotificationReadCleanupJob)),
         new(OutboxRetentionJob.Id, OutboxRetentionJob.Cron, typeof(OutboxRetentionJob)),
         new(RateLimitCounterCleanupJob.Id, RateLimitCounterCleanupJob.Cron, typeof(RateLimitCounterCleanupJob)),
+        new(StoredFileSafetyNetJob.Id, StoredFileSafetyNetJob.Cron, typeof(StoredFileSafetyNetJob)),
     ];
 
     private static readonly ExpectedQueuedMessage[] CoreQueuedMessages =
@@ -42,6 +45,10 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         ExpectedQueuedMessage.For<DrainOutbox>(
             "messaging.drain-outbox",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)]),
+        ExpectedQueuedMessage.For<DeleteStoredFiles>(
+            "files.delete-stored-files",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)],
+            requiresKeyRing: false, runsAsPlatform: false),
     ];
 
     static partial void ContributeAssistantCatalog(

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using Microsoft.Extensions.Options;
@@ -11,7 +12,6 @@ public sealed class LocalFileStoreOptions
 
 internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : IFileStore, IFileStoreMaintenance
 {
-    private const int JournalPageSize = 100;
     private const string PlatformOwner = "platform";
 
     public async Task<StoredObject> PutAsync(FileObject file, Stream content, CancellationToken cancellationToken)
@@ -81,26 +81,44 @@ internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : 
         ct.ThrowIfCancellationRequested();
         var root = Path.GetDirectoryName(Journal(Guid.Empty.ToString("N"), category))!;
         if (!Directory.Exists(root)) return Task.FromResult<IReadOnlyList<string>>([]);
-        return Task.FromResult<IReadOnlyList<string>>(OldJournalPaths(root, category, cutoffUtc).Order(StringComparer.Ordinal).Take(JournalPageSize)
+        return Task.FromResult<IReadOnlyList<string>>(OldJournalPaths(root, category, cutoffUtc).Order(StringComparer.Ordinal).Take(StoredFileCleanupPolicy.BatchSize)
             .Select(path => Path.GetFileName(path)[..32]).ToArray());
     }
 
     public async Task<IReadOnlyList<UnconfirmedFile>> ListUnconfirmedFilesAsync(DateTime cutoffUtc, CancellationToken ct)
     {
+        await foreach (var page in ReadUnconfirmedFilePagesAsync(cutoffUtc, ct))
+            return page;
+
+        return [];
+    }
+
+    public async IAsyncEnumerable<IReadOnlyList<UnconfirmedFile>> ReadUnconfirmedFilePagesAsync(DateTime cutoffUtc,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
         var root = Path.GetDirectoryName(Journal(Guid.Empty.ToString("N"), FileJournal.Category))!;
-        if (!Directory.Exists(root)) return [];
+        if (!Directory.Exists(root)) yield break;
 
-        var page = new List<UnconfirmedFile>(JournalPageSize);
+        // Conserva el cursor de la enumeración aunque una clave de una página no se haya podido limpiar.
+        var journalSuffix = "." + FileJournal.Category + ".unconfirmed";
+        var page = new List<UnconfirmedFile>(StoredFileCleanupPolicy.BatchSize);
         foreach (var path in OldJournalPaths(root, FileJournal.Category, cutoffUtc))
         {
+            ct.ThrowIfCancellationRequested();
+            var name = Path.GetFileName(path);
+            if (name.Length != 32 + journalSuffix.Length || !Guid.TryParseExact(name.AsSpan(0, 32), "N", out _)) continue;
             var owner = await ReadOwnerAsync(path, ct);
             if (owner is null) continue;
-            page.Add(new UnconfirmedFile(Path.GetFileName(path)[..32],
+            page.Add(new UnconfirmedFile(name[..32],
                 owner == PlatformOwner ? null : Guid.ParseExact(owner, "N")));
-            if (page.Count == JournalPageSize) break;
+            if (page.Count < StoredFileCleanupPolicy.BatchSize) continue;
+
+            yield return page;
+            page = new List<UnconfirmedFile>(StoredFileCleanupPolicy.BatchSize);
         }
-        return page;
+
+        if (page.Count > 0) yield return page;
     }
 
     private static IEnumerable<string> OldJournalPaths(string root, string category, DateTime cutoffUtc) =>

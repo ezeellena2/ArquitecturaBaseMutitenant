@@ -191,6 +191,7 @@ internal static class PersistenceRegistration
         services.AddScoped<IDurableIdempotencyReader, DurableIdempotencyReader>();
         services.AddScoped<IDurableIdempotencyRepository, DurableIdempotencyRepository>();
         services.AddScoped<IStoredFileRepository, StoredFileRepository>();
+        services.AddScoped<IStoredFileCleanupReader, StoredFileCleanupReader>();
         services.AddScoped<IStoredFileReader, StoredFileReader>();
         services.AddSingleton<JsonReferenceDataCatalog>();
         services.AddScoped<ReferenceDataSeeder>();
