@@ -108,6 +108,8 @@ Sin columnas de idempotencia ni de lease/reintentos: el envío durable usa `Dura
 
 ## Pasos
 
+B15 se implementa después de B2 para cubrir enseguida la escritura MCP de Configuración de Formularios y publicar el contrato que usa F7.
+
 Abreviaturas: `D/`, `A/`, `I/` y `P/` son las capas del back; `F/`, el front; `[E14]`, `[E15]` y `[E17]`, piezas que dejaron esas etapas.
 
 **Back:**

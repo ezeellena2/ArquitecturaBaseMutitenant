@@ -154,6 +154,7 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
             AssistantRouteKey.BusinessFormCatalogs => (Access.Business, Permissions.Forms.CatalogsRead),
             AssistantRouteKey.BusinessFormPersonData => (Access.Business, Permissions.Forms.PersonDataManage),
             AssistantRouteKey.BusinessForms => (Access.Business, Permissions.Forms.Read),
+            AssistantRouteKey.BusinessFormSettings => (Access.Business, Permissions.Forms.Read),
             AssistantRouteKey.PlatformOrganizations => (Access.Platform, PlatformPermissions.Tenants.Read),
             AssistantRouteKey.PlatformAccounts => (Access.Platform, PlatformPermissions.Accounts.Read),
             AssistantRouteKey.PlatformRecoveries => (Access.Platform, PlatformPermissions.Recoveries.Manage),
@@ -162,8 +163,9 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
             AssistantRouteKey.PersonalAccount or AssistantRouteKey.PersonalOrganizations => (Access.Consumer, (string?)null),
             _ => ((Access)(-1), (string?)null),
         };
+        var module = link.RouteKey == AssistantRouteKey.BusinessFormSettings ? "forms" : null;
         if (!Enum.IsDefined(rule.Item1) || !await access.CanExecuteAsync(rule.Item1,
-            rule.Item2 is { } permission ? [permission] : [], link.Parameters.CompanyId, ct)) return false;
+            rule.Item2 is { } permission ? [permission] : [], link.Parameters.CompanyId, ct, module)) return false;
         // Only PersonalOrganizations accepts an organization parameter. No link may impose an access context.
         if (link.Parameters.TenantId is not null && link.RouteKey != AssistantRouteKey.PersonalOrganizations) return false;
         if (link.Parameters.CompanyId is not { } companyId) return true;

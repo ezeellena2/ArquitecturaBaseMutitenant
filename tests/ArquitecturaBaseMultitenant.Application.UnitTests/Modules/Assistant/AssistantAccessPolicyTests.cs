@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
@@ -73,7 +74,25 @@ public sealed class AssistantAccessPolicyTests
         Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));
     }
 
-    private static AssistantAccessPolicy Policy(CountingPermissionCache cache)
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task The_forms_settings_link_requires_the_module_and_read_permission(bool formsEnabled, bool canRead, bool available)
+    {
+        string[] permissions = canRead ? [Permissions.Assistant.Use, Permissions.Forms.Read] : [Permissions.Assistant.Use];
+        var cache = new CountingPermissionCache(permissions, new Dictionary<Guid, IReadOnlyList<string>>());
+        var access = Policy(cache, formsEnabled);
+        var policy = new AssistantConversationPolicy(null!, null!, null!, null!, access, null!, null!, null!);
+        var link = new AssistantLinkResponse(AssistantRouteKey.BusinessFormSettings, new(null, null, null, null, null),
+            new(null, null, null, null), "test");
+
+        var result = await policy.AuthorizeLinksAsync([link], Ct);
+
+        Assert.Equal(available, result.IsSuccess);
+    }
+
+    private static AssistantAccessPolicy Policy(CountingPermissionCache cache, bool formsEnabled = true)
     {
         var tenant = new FakeTenantContext { TenantId = TenantId, TenantKind = TenantKind.Business };
         var permissions = new PermissionService(cache, tenant, new CompanyActivityReader(MemberCompany, OtherCompany),
@@ -105,8 +124,12 @@ public sealed class AssistantAccessPolicyTests
             }),
             Stub.Of<IUserStatusReader>(new() { ["GetStatusAsync"] = _ => Task.FromResult<UserStatus?>(UserStatus.Active) }));
         return new AssistantAccessPolicy(user, session,
-            Stub.Of<IFeatureService>(new() { ["IsEnabledAsync"] = _ => Task.FromResult(true) }), permissions,
-            Stub.Of<IPlatformPermissionService>(new()), Stub.Of<IAssistantNoticeReader>(new()));
+            Stub.Of<IFeatureService>(new() { ["IsEnabledAsync"] = arguments => Task.FromResult((string?)arguments[0] != "forms" || formsEnabled) }), permissions,
+            Stub.Of<IPlatformPermissionService>(new()), Stub.Of<IAssistantNoticeReader>(new()
+            {
+                ["get_CurrentVersion"] = _ => "fixture",
+                ["ExistsAsync"] = _ => Task.FromResult(true),
+            }));
     }
 
     /// <summary>Responde solo los miembros dados, por nombre; cualquier otro es una lectura que la prueba no espera.</summary>

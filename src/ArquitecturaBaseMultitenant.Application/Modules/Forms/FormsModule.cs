@@ -46,6 +46,7 @@ public static class FormsModule
         services.AddScoped<IAssistantActionSource, FormCatalogActionSource>();
         services.AddScoped<IAssistantActionSource, FormPersonDataActionSource>();
         services.AddScoped<IAssistantActionSource, FormDefinitionActionSource>();
+        services.AddScoped<IAssistantActionSource, FormSettingsActionSource>();
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();
         services.AddScoped<IFormSettingsService, FormSettingsService>();
         services.AddScoped<FormSettingsResolver>();

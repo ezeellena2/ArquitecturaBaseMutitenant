@@ -14,9 +14,10 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
 
     // Aceptar el primer aviso requiere CanUseAsync. Sólo la vía de datos/ejecución exige consentimiento vigente.
     internal async Task<bool> CanExecuteAsync(Access? access, IReadOnlyList<string> permissions,
-        Guid? companyId, CancellationToken ct)
+        Guid? companyId, CancellationToken ct, string? module = null)
     {
         if (!await CanUseAsync(access, permissions, companyId, ct) || user.UserId is not { } owner) return false;
+        if (module is not null && !await features.IsEnabledAsync(module, ct)) return false;
         var version = notices.CurrentVersion;
         return await notices.ExistsAsync(owner, version, ct)
             && string.Equals(version, notices.CurrentVersion, StringComparison.Ordinal);

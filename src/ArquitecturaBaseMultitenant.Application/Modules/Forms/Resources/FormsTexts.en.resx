@@ -198,4 +198,8 @@
   <data name="Forms.Record.FileDownloadFailed" xml:space="preserve"><value>A file couldn't be downloaded from WhatsApp.</value></data>
   <data name="Forms.Settings.Invalid" xml:space="preserve"><value>Choose a size within the allowed range.</value></data>
   <data name="Forms.Settings.Invalid.Range" xml:space="preserve"><value>Choose a size between 1 and {0} MB.</value></data>
+  <data name="Action.forms.settings.edit@1.Name" xml:space="preserve"><value>Change the maximum file size</value></data>
+  <data name="Action.forms.settings.edit@1.Description" xml:space="preserve"><value>Changes the maximum file size for future form publications. Use “Form settings” as the target. Each published version keeps the maximum that applied when it was published.</value></data>
+  <data name="Action.forms.settings.edit@1.Field.maxFileMiB" xml:space="preserve"><value>Maximum file size (MB)</value></data>
+  <data name="Action.forms.settings.edit@1.Target" xml:space="preserve"><value>Form settings</value></data>
 </root>

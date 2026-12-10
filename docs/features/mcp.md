@@ -148,6 +148,12 @@ Edita opciones de un catálogo con Formularios habilitado y `formcatalogs.manage
 
 Llamada `{"name":"catalogoptions_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"options":[{"op":"remove","key":"AZUL"}]}}`. Respuesta `{"version":8}`.
 
+### `forms_settings_edit_v1`
+
+Cambia el tamaño máximo por archivo de Formularios de la organización de la credencial, con `forms.manage` y el módulo habilitado. Para configurar el cliente, una persona con acceso de Empresa a esa misma organización obtiene el identificador de `activeTenantId` en `GET /api/me`. Ese valor va en `target`. Con `forms.read` puede consultar la versión en `GET /api/organization/forms/settings` (0 antes del primer guardado).
+
+Llamada `{"name":"forms_settings_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"maxFileMiB":12}}`. Respuesta `{"version":1}`.
+
 ### `submit_feedback_v1`
 
 Recibe comentarios sin permiso adicional para una credencial válida. `kind` admite `missing`, `unexpected`, `error`, `unclear` u `other`. `detail` admite entre 1 y 500 caracteres. Si enviás `tool`, tiene que ser una de tus herramientas en vivo. `traceId` es opcional.

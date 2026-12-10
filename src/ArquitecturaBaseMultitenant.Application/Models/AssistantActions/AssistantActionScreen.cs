@@ -22,4 +22,6 @@ public enum AssistantActionScreen
     MemberData,
     /// <summary>Los formularios: la lista y el formulario, con sus diálogos de dar de baja y de borrar (Formularios, E17).</summary>
     Forms,
+    /// <summary>La configuración de Formularios de la organización (E18).</summary>
+    FormSettings,
 }

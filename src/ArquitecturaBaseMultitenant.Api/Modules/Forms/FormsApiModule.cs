@@ -16,6 +16,7 @@ public static class FormsApiModule
     {
         services.AddSingleton<IHttpContractContributor, FormsContractContributor>();
         services.AddScoped<IMcpActionWriter, FormCatalogMcpWriter>();
+        services.AddScoped<IMcpActionWriter, FormSettingsMcpWriter>();
         services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();
         services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<FormsOptions>>((timeouts, forms) =>
             timeouts.AddPolicy(FormCatalogFileSlotAttribute.TimeoutPolicy, new RequestTimeoutPolicy
