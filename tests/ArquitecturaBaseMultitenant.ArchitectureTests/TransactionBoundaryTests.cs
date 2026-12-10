@@ -194,9 +194,13 @@ public sealed partial class TransactionBoundaryTests
         // E3b: LoginMethod es identidad técnica sin auditoría ni soft-delete.
         // Solo esta operación retira el principal antes del índice parcial inmediato;
         // exige la UoW y la prueba real cubre cambio de principal/rollback.
-        var allowed = Assert.Single(calls);
-        Assert.Equal("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.LoginMethodRepository", allowed.Owner);
-        Assert.Equal("ExecuteUpdateAsync", allowed.Method);
+        var allowed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.LoginMethodRepository",
+        };
+        ContributeFormsBulkUpdateOwners(allowed);
+        Assert.Equal(allowed.Order(StringComparer.Ordinal), calls.Select(call => call.Owner).Order(StringComparer.Ordinal));
+        Assert.All(calls, call => Assert.Equal("ExecuteUpdateAsync", call.Method));
         Assert.True(IsEfBulkWrite(new CallSites.Call("Rogue",
             "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions", "ExecuteDeleteAsync", 2)));
     }
@@ -259,6 +263,7 @@ public sealed partial class TransactionBoundaryTests
 
     // Cada módulo quitable aporta los suyos en su propio método parcial: un módulo retirado no deja referencias.
     static partial void ContributeFormsTransactionOwners(HashSet<string> owners);
+    static partial void ContributeFormsBulkUpdateOwners(HashSet<string> owners);
 
     private static bool IsTransactionCall(CallSites.Call call) =>
         call.Method is "BeginTransaction" or "BeginTransactionAsync"

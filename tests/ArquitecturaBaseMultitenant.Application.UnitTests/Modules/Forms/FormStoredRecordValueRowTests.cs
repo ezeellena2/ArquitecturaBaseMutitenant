@@ -1,6 +1,7 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
@@ -19,12 +20,27 @@ public sealed class FormStoredRecordValueRowTests
         var row = FormStoredRecordValueRow.From(value);
 
         PropertyInfo[] rowProperties = [.. typeof(FormStoredRecordValueRow).GetProperties(BindingFlags.Public | BindingFlags.Instance)];
-        Assert.Equal(14, rowProperties.Length);
+        Assert.Equal(15, rowProperties.Length);
         Assert.All(rowProperties, property =>
         {
             var source = typeof(FormRecordValue).GetProperty(property.Name, BindingFlags.Public | BindingFlags.Instance);
             Assert.NotNull(source);
             Assert.Equal(source.GetValue(value), property.GetValue(row));
         });
+    }
+
+    [Fact]
+    public void The_record_and_item_projections_keep_the_calculated_amount_and_its_currency()
+    {
+        var currency = CurrencyCode.Create("KWD").Value;
+        var value = FormRecordValue.ForCalculation(Guid.NewGuid(), Guid.NewGuid(), 1.005m, currency);
+        var item = FormRecordRowValue.From(Guid.NewGuid(), 1, value);
+
+        var recordRow = FormStoredRecordValueRow.From(value);
+        var itemRow = FormStoredRecordItemValueRow.From(item);
+
+        Assert.Equal(1.005m, recordRow.NumberValue);
+        Assert.Equal(currency.Value, recordRow.Currency);
+        Assert.Equal(recordRow, itemRow.Value);
     }
 }

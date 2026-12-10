@@ -21,6 +21,8 @@ Conservá `StoredFiles`, `PlatformStoredFiles` y su limpieza común. En una inst
 
 Revisá que ningún `AGENTS.md` remanente copie de archivos retirados de `Forms`. Ajustá en la copia las referencias documentales a piezas exclusivas de `Forms` que controla `HarnessTests`: en `docs/rules/concurrencia.md` (`FormWorkLeaseStore.cs`, `FormCatalogFileSlotAttribute.cs`, `FormWorkLeaseTests` y `FormCatalogFileSlotTests`), `docs/rules/trabajos-de-fondo.md` (`FormPublicationExecutionTests`), `docs/rules/api-http.md` (`FormsContractExamplesCoverageTests` y `FormsContractExamplesTests`), `docs/rules/datos-personales.md` (`FormsPersonalDataPurgeTests`), `docs/rules/modulos-habilitados.md` (`FormsModuleOffKeepsDataTests`), `docs/rules/textos-libres.md` (`FormCatalogSpreadsheetTests`), `docs/rules/paginado-y-busqueda.md` (`FormRecordsTests`, en su `Lo verifica`), `docs/rules/rendimiento.md` (`QueryIndexPlanTests` y `ConstantQueryCountTests`), `docs/rules/archivos.md` (el contribuidor de usos de Formularios, en su `Copiá de`) y el párrafo de `Forms:CatalogFiles` en `docs/operations/configuracion.md`.
 
+Retirá también de [guardado](../rules/guardado.md) la excepción de `FormsAccountDeletionCleanupRepository.ClearRowMemberLabelsAsync`, que sale con su prueba `FormsAccountDeletionTests` y el parcial del módulo de `TransactionBoundaryTests`.
+
 ## Lo que usa a Formularios desde afuera
 
 Con las carpetas del módulo se van sus namespaces y sus archivos, y del catálogo sale su grupo de permisos (`Permissions.Forms`): lo que queda afuera y los nombra deja de compilar. [`ModuleRemovalGuideTests`](../rules/modulos.md#lo-verifica) exige que esta tabla lo nombre.
