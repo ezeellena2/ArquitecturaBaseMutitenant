@@ -5,7 +5,7 @@
 | Parte | Tareas | Estado |
 | --- | --- | --- |
 | Contrato | K0 | Hecha |
-| Contrato | K1 | En curso |
+| Contrato | K1 | Hecha |
 | Contrato | K2 | Pendiente antes de B4 |
 | Back | B1–B10 | Pendiente |
 | Front | F1–F7 | Pendiente |
