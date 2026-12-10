@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
@@ -33,7 +34,7 @@ public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string
         && (Kind == "orgInbound" ? (Text is null) != (Reply is null) && (Text is null || IsPlainText(Text)) && (Reply is null || Reply.IsValid())
             : Text is null && Reply is null)
         && (Kind == "orgFormReply"
-            ? Answers is { Count: <= WhatsAppFlowLimits.MaxQuestions }
+            ? Answers is { Count: <= WhatsAppFlowLimits.MaxLogicResponseFields }
                 && Answers.All(pair => IsFieldKey(pair.Key) && IsAnswerValue(pair.Value))
                 && FlowIndex is null or >= 0 and <= MaxSimulatedFlowIndex
                 && ValidFiles(Files, Answers)
@@ -47,14 +48,27 @@ public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string
         && files.Values.Sum(items => items.Count) <= StructuredAnswerRules.MaxFilesPerResponse
         && !answers.Keys.Any(key => files.ContainsKey(ReadFieldId(key)));
 
-    internal static Guid ReadFieldId(string key) => Guid.TryParse(key, out var id) ? id : Guid.ParseExact(key.AsSpan(6), "N");
+    internal static string NormalizeAnswerKey(string key)
+    {
+        if (!TryReadAnswerKey(key, out var fieldId, out var row)) throw new ArgumentException("Invalid answer field.", nameof(key));
+        var fieldKey = WhatsAppFlowBuilder.FieldKey(fieldId);
+        return row is int ordinal ? WhatsAppFlowBuilder.RowWireKey(fieldKey, ordinal) : fieldKey;
+    }
+
+    private static Guid ReadFieldId(string key) => TryReadAnswerKey(key, out var id, out _) ? id : Guid.Empty;
 
     // Texto plano de hasta 200 caracteres: sin controles ni saltos, como lo escribe una persona en una línea.
     private static bool IsPlainText(string text) => text.Length is > 0 and <= 200 && !string.IsNullOrWhiteSpace(text) && !text.Any(char.IsControl);
 
-    private static bool IsFieldKey(string key) =>
-        (key.Length == 38 && key.StartsWith("field_", StringComparison.Ordinal) && key.AsSpan(6).ToArray().All(char.IsAsciiHexDigit))
-        || (Guid.TryParse(key, out var fieldId) && fieldId != Guid.Empty);
+    private static bool IsFieldKey(string key) => TryReadAnswerKey(key, out _, out _);
+
+    private static bool TryReadAnswerKey(string key, out Guid fieldId, out int? row)
+    {
+        row = null;
+        return Guid.TryParse(key, out fieldId)
+            ? fieldId != Guid.Empty
+            : WhatsAppFlowBuilder.TryReadWireFieldKey(key, out fieldId, out row);
+    }
 
     private static bool IsAnswerValue(JsonElement value) => value.ValueKind switch
     {

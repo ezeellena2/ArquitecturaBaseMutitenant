@@ -112,7 +112,8 @@ public static class WhatsAppFlowPreviewLinkBuilder
                 items.Add(new WhatsAppFlowRuntimeOption(
                     $"o{VersionWireFormatter.Format(index + 1)}",
                     sample.Text,
-                    string.IsNullOrWhiteSpace(sample.Detail) ? null : sample.Detail));
+                    string.IsNullOrWhiteSpace(sample.Detail) ? null : sample.Detail,
+                    sample.ItemId));
             }
 
             result[question.FieldId] = items;

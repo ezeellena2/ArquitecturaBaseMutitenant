@@ -138,7 +138,7 @@ internal sealed class WhatsAppStructuredFormChannel(
                 continue;
             }
 
-            outcomes.Add(await VerifyBindingAsync(binding, token, childTargets: [], ct));
+            outcomes.Add(await VerifyBindingAsync(binding, token, WhatsAppFlowBuilder.ReadSealedChildTargets(binding), ct));
         }
 
         return AggregateOutcomes(flowName, outcomes);
@@ -356,11 +356,7 @@ internal sealed class WhatsAppStructuredFormChannel(
             var uploadResult = await client.UploadFlowJsonAsync(metaFlowId!, token, built.FlowJsonUtf8, ct);
             if (uploadResult.Outcome == WhatsAppFlowHttpOutcome.ValidationFailed)
             {
-                var issues = WhatsAppFlowBuilder.MapValidationPointers(built.ChildTargets, uploadResult.ValidationPointers);
-                await publicationService.CompleteStepAsync(binding.Id,
-                    new WhatsAppFlowStepCompletion(WhatsAppFlowPublicationStep.Validate, WhatsAppFlowBindingState.Failed,
-                        ErrorCode: WhatsAppErrors.FlowValidationFailedCode), ct);
-                return new BindingExecutionOutcome(WhatsAppFlowBindingState.Failed, false, false, WhatsAppErrors.FlowValidationFailedCode, issues);
+                return await FailValidationAsync(binding, WhatsAppFlowPublicationStep.Validate, built.ChildTargets, uploadResult.ValidationPointers, ct);
             }
 
             if (uploadResult.Outcome == WhatsAppFlowHttpOutcome.DefinitiveFailure)
@@ -393,11 +389,7 @@ internal sealed class WhatsAppStructuredFormChannel(
             var publishResult = await client.PublishAsync(metaFlowId!, token, ct);
             if (publishResult.Outcome == WhatsAppFlowHttpOutcome.ValidationFailed)
             {
-                var issues = WhatsAppFlowBuilder.MapValidationPointers(built.ChildTargets, publishResult.ValidationPointers);
-                await publicationService.CompleteStepAsync(binding.Id,
-                    new WhatsAppFlowStepCompletion(WhatsAppFlowPublicationStep.Publish, WhatsAppFlowBindingState.Failed,
-                        ErrorCode: WhatsAppErrors.FlowValidationFailedCode), ct);
-                return new BindingExecutionOutcome(WhatsAppFlowBindingState.Failed, false, false, WhatsAppErrors.FlowValidationFailedCode, issues);
+                return await FailValidationAsync(binding, WhatsAppFlowPublicationStep.Publish, built.ChildTargets, publishResult.ValidationPointers, ct);
             }
 
             if (publishResult.Outcome == WhatsAppFlowHttpOutcome.DefinitiveFailure)
@@ -423,6 +415,20 @@ internal sealed class WhatsAppStructuredFormChannel(
         return await VerifyBindingAsync(binding with { MetaFlowId = metaFlowId, Step = WhatsAppFlowPublicationStep.Verify }, token, built.ChildTargets, ct);
     }
 
+    private async Task<BindingExecutionOutcome> FailValidationAsync(WhatsAppFlowBindingRow binding, WhatsAppFlowPublicationStep step,
+        IReadOnlyList<WhatsAppFlowChildTarget> childTargets, IReadOnlyList<string> pointers, CancellationToken ct)
+    {
+        var issues = WhatsAppFlowBuilder.MapValidationPointers(childTargets, pointers,
+            reportUnlocated: binding.Profile == WhatsAppFlowLimits.LogicProfile);
+        var code = issues.Any(issue => issue.Code == WhatsAppErrors.FlowValidationFailedCode)
+            || binding.Profile != WhatsAppFlowLimits.LogicProfile
+            ? WhatsAppErrors.FlowValidationFailedCode
+            : WhatsAppErrors.FlowValidationUnlocatedCode;
+        await publicationService.CompleteStepAsync(binding.Id,
+            new WhatsAppFlowStepCompletion(step, WhatsAppFlowBindingState.Failed, ErrorCode: code), ct);
+        return new BindingExecutionOutcome(WhatsAppFlowBindingState.Failed, false, false, code, issues);
+    }
+
     private async Task<BindingExecutionOutcome> VerifyBindingAsync(
         WhatsAppFlowBindingRow binding,
         string token,
@@ -433,11 +439,7 @@ internal sealed class WhatsAppStructuredFormChannel(
 
         if (verified.Outcome == WhatsAppFlowHttpOutcome.ValidationFailed)
         {
-            var issues = WhatsAppFlowBuilder.MapValidationPointers(childTargets, verified.ValidationPointers ?? []);
-            await publicationService.CompleteStepAsync(binding.Id,
-                new WhatsAppFlowStepCompletion(WhatsAppFlowPublicationStep.Verify, WhatsAppFlowBindingState.Failed,
-                    ErrorCode: WhatsAppErrors.FlowValidationFailedCode), ct);
-            return new BindingExecutionOutcome(WhatsAppFlowBindingState.Failed, false, false, WhatsAppErrors.FlowValidationFailedCode, issues);
+            return await FailValidationAsync(binding, WhatsAppFlowPublicationStep.Verify, childTargets, verified.ValidationPointers ?? [], ct);
         }
 
         if (verified.Outcome == WhatsAppFlowHttpOutcome.DefinitiveFailure)

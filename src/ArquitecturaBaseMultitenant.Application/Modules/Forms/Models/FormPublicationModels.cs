@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -14,7 +15,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 public sealed record PublicationCheckResponse(string ContentHash, bool CanPublish, int NextVersionNumber, bool HasConnectedNumber,
     bool HasAccountWithoutFlow, IReadOnlyList<FormPublicationIssueResponse> Issues,
     IReadOnlyList<FormPublicationChangeResponse> Changes, IReadOnlyList<FormPublicationWarningResponse> Warnings,
-    string NextRecordNumber, bool Reactivates)
+    string NextRecordNumber, bool Reactivates,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ComponentCount = null)
 {
     public override string ToString() => nameof(PublicationCheckResponse);
 }
@@ -24,7 +26,9 @@ public sealed record PublicationCheckResponse(string ContentHash, bool CanPublis
 /// (<see cref="ChoiceId"/>), un título de sección (<see cref="TitleId"/>) o al formulario entero.
 /// </summary>
 public sealed record FormPublicationIssueResponse(Guid? FieldId, Guid? TitleId, Guid? ChoiceId, string Path, string Code,
-    int? Limit, int? Length);
+    int? Limit, int? Length,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Minimum = null);
 
 /// <summary>Un cambio del borrador respecto de la versión activa, para «Qué se publica» (E14, §5).</summary>
 public sealed record FormPublicationChangeResponse(FormPublicationChangeKind Kind, Guid FieldId, string Label)

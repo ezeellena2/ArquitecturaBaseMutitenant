@@ -201,6 +201,34 @@ public sealed class WhatsAppBrowserFixtureTests
     }
 
     [Theory]
+    [InlineData("_r0", true)]
+    [InlineData("_r1", true)]
+    [InlineData("_r10", true)]
+    [InlineData("_r01", false)]
+    [InlineData("_r11", false)]
+    [InlineData("_r", false)]
+    public void Flow_reply_accepts_and_preserves_the_position_of_repeated_fields(string suffix, bool valid)
+    {
+        var field = Guid.CreateVersion7();
+        var request = new WhatsAppBrowserRequest("orgFormReply", "e19-rows", "+5491134567862", Answers:
+            new Dictionary<string, JsonElement> { ["field_" + field.ToString("N").ToUpperInvariant() + suffix] = JsonSerializer.SerializeToElement("1") });
+
+        Assert.Equal(valid, request.IsValid());
+        if (valid) Assert.Equal("field_" + field.ToString("N") + suffix, WhatsAppBrowserRequest.NormalizeAnswerKey(Assert.Single(request.Answers!).Key));
+    }
+
+    [Fact]
+    public void Flow_reply_accepts_more_answers_than_a_form_has_questions_and_keeps_omissions()
+    {
+        var rowFields = Enumerable.Range(1, 50).Select(_ => "field_" + Guid.CreateVersion7().ToString("N") + "_r1")
+            .ToDictionary(key => key, _ => JsonSerializer.SerializeToElement("1"));
+        var request = new WhatsAppBrowserRequest("orgFormReply", "e19-rows", "+5491134567862", Answers: rowFields);
+
+        Assert.True(request.IsValid());
+        Assert.Equal(50, request.Answers!.Count);
+    }
+
+    [Theory]
     [InlineData("photo", FileMediaTypes.Png, true)]
     [InlineData("photoAlt", FileMediaTypes.Png, true)]
     [InlineData("document", FileMediaTypes.Pdf, true)]

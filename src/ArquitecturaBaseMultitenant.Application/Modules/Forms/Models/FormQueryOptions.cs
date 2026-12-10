@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 /// <summary>El estado de un formulario en el listado «Formularios» (E14, §5): publicado si tiene una versión activa, borrador si no.</summary>
@@ -34,6 +36,8 @@ public enum FormPublicationChangeKind
     Added,
     Changed,
     Removed,
+    [JsonStringEnumMemberName("movedToBlock")]
+    MovedToBlock,
 }
 
 /// <summary>Lo que decide una persona sobre una publicación en <c>NeedsReview</c> («Salió» o «No salió», E14, decisión 175).</summary>

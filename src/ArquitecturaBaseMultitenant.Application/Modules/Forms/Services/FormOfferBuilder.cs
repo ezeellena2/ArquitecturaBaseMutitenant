@@ -276,8 +276,9 @@ internal sealed class FormOfferBuilder(
         var built = await presentations.BuildAsync(layout, batch, await CultureAsync(scope, ct), ct);
         return
         [
-            .. built.Where(item => item.Issue is null)
-                .Select(shown => new StructuredSampleOption(shown.Title, shown.Description.Length == 0 ? null : shown.Description)),
+            .. batch.Zip(built).Where(pair => pair.Second.Issue is null)
+                .Select(pair => new StructuredSampleOption(pair.Second.Title,
+                    pair.Second.Description.Length == 0 ? null : pair.Second.Description, pair.First.Id)),
         ];
     }
 

@@ -681,6 +681,18 @@
   <data name="Flow.Continue" xml:space="preserve">
     <value>Continue</value>
   </data>
+  <data name="Flow.AddRow" xml:space="preserve">
+    <value>Add an item?</value>
+  </data>
+  <data name="Flow.AddAnotherRow" xml:space="preserve">
+    <value>Add another item?</value>
+  </data>
+  <data name="Flow.RowTitle" xml:space="preserve">
+    <value>{0} · item {1}</value>
+  </data>
+  <data name="Flow.Closing" xml:space="preserve">
+    <value>Tap “{0}” to send the form.</value>
+  </data>
   <data name="Flow.NumberHelp.Whole" xml:space="preserve">
     <value>Whole number, no thousands separator</value>
   </data>

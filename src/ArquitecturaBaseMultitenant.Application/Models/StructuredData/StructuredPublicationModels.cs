@@ -17,15 +17,21 @@ public sealed record StructuredFormIssue(
     string Path,
     string Code,
     int? Limit = null,
-    int? Length = null);
+    int? Length = null,
+    string? Reason = null,
+    int? Minimum = null);
 
 /// <summary>El resultado puro de comprobar una versión estructurada contra los límites del canal.</summary>
-public sealed record StructuredFormCheck(IReadOnlyList<StructuredFormIssue> Issues)
+public sealed record StructuredFormCheck(IReadOnlyList<StructuredFormIssue> Issues, int? ComponentCount = null,
+    StructuredFormRowsWarning? RowsWarning = null)
 {
     public static StructuredFormCheck Valid { get; } = new([]);
 
     public bool IsValid => Issues.Count == 0;
 }
+
+/// <summary>El máximo de un bloque supera la cantidad que puede ofrecer el canal.</summary>
+public sealed record StructuredFormRowsWarning(Guid FieldId, int Limit, int Max);
 
 /// <summary>El pedido al canal para publicar una versión sellada bajo una publicación abierta.</summary>
 public sealed record StructuredPublicationRequest(Guid PublicationId, StructuredFormVersion Version)
@@ -49,7 +55,7 @@ public sealed record StructuredPublicationResult(
 }
 
 /// <summary>Una opción de ejemplo en memoria para abrir la vista previa interactiva del canal.</summary>
-public sealed record StructuredSampleOption(string Text, string? Detail = null)
+public sealed record StructuredSampleOption(string Text, string? Detail = null, Guid? ItemId = null)
 {
     public override string ToString() => nameof(StructuredSampleOption);
 }

@@ -127,6 +127,7 @@ public enum FormPublicationWarningCode
     NoOptionsForRecipients,
     PeopleWithoutData,
     NotForCustomers,
+    RowsOverLimit,
 }
 
 /// <summary>

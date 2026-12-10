@@ -104,6 +104,22 @@ public sealed class WhatsAppFlowClientTests
     }
 
     [Fact]
+    public async Task VerifyAsync_keeps_an_error_when_Meta_omits_the_pointer_path()
+    {
+        var client = CreateClient((request, _) =>
+        {
+            Assert.Contains("validation_errors", request.RequestUri!.Query, StringComparison.Ordinal);
+            return Task.FromResult(JsonResponse(HttpStatusCode.OK,
+                """{"id":"998877","status":"DRAFT","validation_errors":[{"pointers":[{"path":" "}]}]}"""));
+        });
+
+        var result = await client.VerifyAsync("waba-1", "998877", "tok", Ct);
+
+        Assert.Equal(WhatsAppFlowHttpOutcome.ValidationFailed, result.Outcome);
+        Assert.Equal(["screens"], result.ValidationPointers);
+    }
+
+    [Fact]
     public async Task VerifyAsync_checks_waba_owner_health_141006_and_downloads_asset_strictly_from_allowed_cdn_hosts_without_redirects_or_oversize()
     {
         var expectedBytes = """{"version":"7.3","screens":[{"id":"FORM"}]}"""u8.ToArray();

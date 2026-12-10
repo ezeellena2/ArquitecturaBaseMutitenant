@@ -36,25 +36,11 @@ internal static partial class WhatsAppFlowBuilder
     public static StructuredFormCheck Check(StructuredFormVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
+        if (HasFlowLogic(version)) return CheckLogic(version);
+        version = LegacyFlowInputs(version);
         var issues = new List<StructuredFormIssue>();
 
-        if (version.Name.Length > WhatsAppFlowLimits.ScreenTitle)
-        {
-            issues.Add(new StructuredFormIssue(null, null, null, "name", WhatsAppErrors.FlowTextTooLongCode,
-                WhatsAppFlowLimits.ScreenTitle, version.Name.Length));
-        }
-
-        if (version.SubmitLabel.Length > WhatsAppFlowLimits.SubmitButton)
-        {
-            issues.Add(new StructuredFormIssue(null, null, null, "submitLabel", WhatsAppErrors.FlowTextTooLongCode,
-                WhatsAppFlowLimits.SubmitButton, version.SubmitLabel.Length));
-        }
-
-        if (version.Questions.Count > WhatsAppFlowLimits.MaxQuestions)
-        {
-            issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowTooManyComponentsCode,
-                WhatsAppFlowLimits.MaxQuestions, version.Questions.Count));
-        }
+        CheckFormLimits(version, version.Questions.Count, issues);
 
         var screenStarts = PlanScreenStarts(version.Questions);
         var maximumComponents = 0;
@@ -72,31 +58,8 @@ internal static partial class WhatsAppFlowBuilder
                 WhatsAppFlowLimits.MaxScreenComponents, maximumComponents));
         }
 
-        for (var i = 0; i < version.Questions.Count; i++)
-        {
-            CheckQuestion(i, version.Questions[i], issues);
-        }
-
-        for (var i = 0; i < version.Titles.Count; i++)
-        {
-            var title = version.Titles[i];
-            if (title.Text.Length > WhatsAppFlowLimits.SectionTitle)
-            {
-                issues.Add(new StructuredFormIssue(null, title.TitleId, null, $"titles.{i}.text",
-                    WhatsAppErrors.FlowTextTooLongCode, WhatsAppFlowLimits.SectionTitle, title.Text.Length));
-            }
-        }
-
-        var hasFiles = version.Questions.Any(IsFileQuestion);
-        if (hasFiles && !WhatsAppFlowLimits.IsValidPickerFileSize(version.MaxFileBytes ?? WhatsAppFlowLimits.MaxPickerFileBytes))
-        {
-            issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowUnsupportedConfigurationCode));
-        }
-        var estimatedFiles = version.Questions.Where(IsFileQuestion).Sum(question => (long)(question.MaxFiles ?? 0));
-        if (estimatedFiles > StructuredAnswerRules.MaxFilesPerResponse)
-        {
-            issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowTooManyFilesCode));
-        }
+        CheckQuestionsAndTitles(version, issues);
+        var hasFiles = CheckAttachments(version, issues);
         var responseLimit = hasFiles ? WhatsAppFlowLimits.MaxResponseBytesWithFiles : WhatsAppFlowLimits.MaxResponseBytes;
         if (EstimateWorstCaseResponseBytes(version.Questions) > responseLimit)
         {
@@ -122,12 +85,18 @@ internal static partial class WhatsAppFlowBuilder
             }
         }
 
-        return issues.Count == 0 ? StructuredFormCheck.Valid : new StructuredFormCheck(issues);
+        return new StructuredFormCheck(issues, maximumComponents);
     }
 
     public static WhatsAppBuiltFlow Build(StructuredFormVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
+        if (HasFlowLogic(version))
+        {
+            var plan = PlanLogicScreens(version.Questions);
+            return BuildLogic(version, plan, PlanConditions(version, plan)).Flow;
+        }
+        version = LegacyFlowInputs(version);
 
         var screenStarts = PlanScreenStarts(version.Questions);
         var screens = new JsonArray();
@@ -257,9 +226,7 @@ internal static partial class WhatsAppFlowBuilder
                     {
                         if (!data.ContainsKey(YesNoDataKey))
                         {
-                            data[YesNoDataKey] = new JsonArray(
-                                new JsonObject { ["id"] = "true", ["title"] = WhatsAppTexts.Get("Flow.Yes", lang) },
-                                new JsonObject { ["id"] = "false", ["title"] = WhatsAppTexts.Get("Flow.No", lang) });
+                            data[YesNoDataKey] = BuildYesNoOptions(lang);
                         }
                         break;
                     }
@@ -301,16 +268,19 @@ internal static partial class WhatsAppFlowBuilder
         }
 
         // T14: sin datos dinámicos ni de sistema, no se envía objeto data vacío.
-        return data.Count == 0 ? null : data;
+        return HasFlowLogic(version)
+            ? BuildLogicRuntimeData(version, data, lang, catalogOptions)
+            : data.Count == 0 ? null : data;
     }
 
     public static IReadOnlyList<StructuredFormIssue> MapValidationPointers(
         IReadOnlyList<WhatsAppFlowChildTarget> childTargets,
-        IReadOnlyList<string> pointerPaths)
+        IReadOnlyList<string> pointerPaths,
+        bool reportUnlocated = false)
     {
         ArgumentNullException.ThrowIfNull(childTargets);
         ArgumentNullException.ThrowIfNull(pointerPaths);
-        if (pointerPaths.Count == 0) return [];
+        if (pointerPaths.Count == 0) return reportUnlocated ? [UnlocatedIssue()] : [];
 
         var issues = new List<StructuredFormIssue>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -334,20 +304,94 @@ internal static partial class WhatsAppFlowBuilder
                         $"questions.{target.Index}", WhatsAppErrors.FlowValidationFailedCode),
                     WhatsAppFlowChildKind.Title => new StructuredFormIssue(null, target.TitleId, null,
                         $"titles.{target.Index}", WhatsAppErrors.FlowValidationFailedCode),
-                    _ => new StructuredFormIssue(null, null, null, "submitLabel", WhatsAppErrors.FlowValidationFailedCode),
+                    _ => reportUnlocated ? UnlocatedIssue()
+                        : new StructuredFormIssue(null, null, null, "submitLabel", WhatsAppErrors.FlowValidationFailedCode),
                 };
                 if (seen.Add(issue.Path)) issues.Add(issue);
             }
-            else if (seen.Add("questions"))
+            else
             {
-                issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowValidationFailedCode));
+                var issue = reportUnlocated ? UnlocatedIssue()
+                    : new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowValidationFailedCode);
+                if (seen.Add(issue.Path)) issues.Add(issue);
             }
         }
 
-        return issues;
+        return reportUnlocated && issues.Count == 0 ? [UnlocatedIssue()] : issues;
+    }
+
+    private static StructuredFormIssue UnlocatedIssue() => new(null, null, null, "channel", WhatsAppErrors.FlowValidationUnlocatedCode);
+
+    internal static IReadOnlyList<WhatsAppFlowChildTarget> ReadSealedChildTargets(WhatsAppFlowBindingRow binding)
+    {
+        if (binding.Profile != WhatsAppFlowLimits.LogicProfile) return [];
+        try
+        {
+            var map = JsonSerializer.Deserialize<WhatsAppFlowFieldMap>(binding.FieldMap, CompactJson);
+            return map?.ChildTargets ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     public static string FieldKey(Guid fieldId) => $"field_{fieldId:N}";
+
+    private static JsonArray BuildYesNoOptions(string language) => new(
+        new JsonObject { ["id"] = "true", ["title"] = WhatsAppTexts.Get("Flow.Yes", language) },
+        new JsonObject { ["id"] = "false", ["title"] = WhatsAppTexts.Get("Flow.No", language) });
+
+    private static void CheckFormLimits(StructuredFormVersion version, int items, List<StructuredFormIssue> issues)
+    {
+        if (version.Name.Length > WhatsAppFlowLimits.ScreenTitle)
+            issues.Add(new StructuredFormIssue(null, null, null, "name", WhatsAppErrors.FlowTextTooLongCode,
+                WhatsAppFlowLimits.ScreenTitle, version.Name.Length));
+        if (version.SubmitLabel.Length > WhatsAppFlowLimits.SubmitButton)
+            issues.Add(new StructuredFormIssue(null, null, null, "submitLabel", WhatsAppErrors.FlowTextTooLongCode,
+                WhatsAppFlowLimits.SubmitButton, version.SubmitLabel.Length));
+        if (items > WhatsAppFlowLimits.MaxQuestions)
+            issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowTooManyComponentsCode,
+                WhatsAppFlowLimits.MaxQuestions, items));
+    }
+
+    private static void CheckQuestionsAndTitles(StructuredFormVersion version, List<StructuredFormIssue> issues)
+    {
+        for (var index = 0; index < version.Questions.Count; index++)
+            if (IsFlowInput(version.Questions[index])) CheckQuestion(index, version.Questions[index], issues);
+        for (var index = 0; index < version.Titles.Count; index++)
+        {
+            var title = version.Titles[index];
+            if (title.Text.Length > WhatsAppFlowLimits.SectionTitle)
+                issues.Add(new StructuredFormIssue(null, title.TitleId, null, $"titles.{index}.text", WhatsAppErrors.FlowTextTooLongCode,
+                    WhatsAppFlowLimits.SectionTitle, title.Text.Length));
+        }
+    }
+
+    private static bool CheckAttachments(StructuredFormVersion version, List<StructuredFormIssue> issues)
+    {
+        var files = version.Questions.Where(IsFileQuestion).ToArray();
+        if (files.Length == 0) return false;
+        if (!WhatsAppFlowLimits.IsValidPickerFileSize(version.MaxFileBytes ?? WhatsAppFlowLimits.MaxPickerFileBytes))
+            issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowUnsupportedConfigurationCode));
+        if (files.Sum(question => (long)(question.MaxFiles ?? 0)) > StructuredAnswerRules.MaxFilesPerResponse)
+            issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowTooManyFilesCode));
+        return true;
+    }
+
+    private static StructuredFormVersion LegacyFlowInputs(StructuredFormVersion version)
+    {
+        if (!version.Questions.Any(question => question.Type == StructuredQuestionType.Calculation)) return version;
+        var capturedBefore = new int[version.Questions.Count + 1];
+        var questions = new List<StructuredFormQuestion>();
+        for (var index = 0; index < version.Questions.Count; index++)
+        {
+            if (IsFlowInput(version.Questions[index])) questions.Add(version.Questions[index]);
+            capturedBefore[index + 1] = questions.Count;
+        }
+        var titles = version.Titles.Select(title => title with { Start = capturedBefore[Math.Clamp(title.Start, 0, version.Questions.Count)] }).ToArray();
+        return version with { Questions = questions, Titles = titles };
+    }
 
     private static bool TryReadPointerScreen(Match match, out int screenIndex)
     {

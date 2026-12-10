@@ -52,6 +52,7 @@ public static class WhatsAppFlowLimits
 {
     public const string PreviousProfile = "flow-static-7.3-r9";
     public const string Profile = "flow-static-7.3-r10";
+    public const string LogicProfile = "flow-static-7.3-r11";
     public const string FlowJsonVersion = "7.3";
     public const string ScreenId = "FORM";
 
@@ -79,6 +80,7 @@ public static class WhatsAppFlowLimits
     public const int MaxFlowJsonBytes = 1_048_576;
     public const int MaxResponseBytes = 16_384;
     public const int MaxResponseBytesWithFiles = 64 * 1024;
+    public const int MaxLogicResponseFields = 450;
     public const int BytesPerFileReference = 2048;
     public const int BytesPerKiB = 1024;
     public const int MaxPickerFileBytes = 25 * BytesPerKiB * BytesPerKiB;

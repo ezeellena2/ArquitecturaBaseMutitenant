@@ -31,7 +31,11 @@ public sealed record WhatsAppFlowFieldEntry(
     int? MaxFiles = null);
 
 /// <summary>Mapa sellado completo de un Flow publicado.</summary>
-public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields, int? MaxFileBytes = null);
+public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields, int? MaxFileBytes = null,
+    WhatsAppFlowRowsMap? Rows = null, IReadOnlyList<WhatsAppFlowChildTarget>? ChildTargets = null);
+
+/// <summary>El bloque y los límites que quedaron disponibles en el Flow de una versión.</summary>
+public sealed record WhatsAppFlowRowsMap(Guid FieldId, int MinRows, int MaxRows);
 
 /// <summary>Metadatos de un adjunto del Flow, antes de descargarlo y verificar su contenido.</summary>
 public sealed record WhatsAppFlowFileReference(Guid FieldId, string? FieldLabel, int Position, StructuredQuestionType Type,
@@ -53,7 +57,7 @@ public sealed record WhatsAppBuiltFlow(
 }
 
 /// <summary>Opción dinámica en tiempo de envío o vista previa (<c>{id, title, description?}</c>, §6b y §14).</summary>
-public sealed record WhatsAppFlowRuntimeOption(string Id, string Title, string? Description = null)
+public sealed record WhatsAppFlowRuntimeOption(string Id, string Title, string? Description = null, Guid? ItemId = null)
 {
     public override string ToString() => nameof(WhatsAppFlowRuntimeOption);
 }

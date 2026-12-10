@@ -62,7 +62,7 @@ internal sealed class WhatsAppFlowSessionBuilder(
             {
                 var localId = $"o{index + 1}";
                 var item = offered[index];
-                runtimeList.Add(new WhatsAppFlowRuntimeOption(localId, item.Text, item.Detail));
+                runtimeList.Add(new WhatsAppFlowRuntimeOption(localId, item.Text, item.Detail, item.ItemRef.ItemId));
                 storedList.Add(new WhatsAppStoredOfferedOption(
                     localId,
                     item.ItemRef.CatalogId,

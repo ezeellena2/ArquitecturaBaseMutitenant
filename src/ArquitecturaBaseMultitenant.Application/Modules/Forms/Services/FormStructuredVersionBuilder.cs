@@ -48,7 +48,7 @@ internal static class FormStructuredVersionBuilder
     }
 
     public static FormPublicationIssueResponse ToIssueResponse(StructuredFormIssue issue) =>
-        new(issue.FieldId, issue.TitleId, issue.ChoiceId, issue.Path, issue.Code, issue.Limit, issue.Length);
+        new(issue.FieldId, issue.TitleId, issue.ChoiceId, issue.Path, issue.Code, issue.Limit, issue.Length, issue.Reason, issue.Minimum);
 
     private static StructuredFormVersion Build(Guid definitionId, Guid versionId, int number, string prefix,
         string name, FormAudience audience, string submitLabel, IReadOnlyList<FormDraftQuestion> questions,
@@ -84,6 +84,8 @@ internal static class FormStructuredVersionBuilder
         FormQuestionType.MultiChoice => StructuredQuestionType.MultiChoice,
         FormQuestionType.Photo => StructuredQuestionType.Photo,
         FormQuestionType.Document => StructuredQuestionType.Document,
+        FormQuestionType.Calculation => StructuredQuestionType.Calculation,
+        FormQuestionType.Rows => StructuredQuestionType.Rows,
         _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 
@@ -109,7 +111,17 @@ internal static class FormStructuredVersionBuilder
                 _ => null,
             },
             question.MinFiles,
-            question.MaxFiles);
+            question.MaxFiles,
+            question.VisibleIf is null
+                ? null
+                : [.. question.VisibleIf.Select(condition => new StructuredFormCondition(condition.FieldId, condition.Operator, condition.Values))],
+            question.Rows is null ? null : new StructuredFormRowsRange(question.Rows.MinRows, question.Rows.MaxRows),
+            question.RowsOf,
+            MapCalculation(question.Calculation));
+
+    private static StructuredFormCalculation? MapCalculation(FormCalculation? calculation) => calculation is null ? null : new(
+        [.. calculation.Tokens.Select(token => new StructuredFormulaToken(token.Kind.ToString(), token.Number, token.FieldId,
+            token.CatalogFieldId, token.Operator?.ToString()))], calculation.Currency, calculation.Decimals);
 
     /// <summary>Los filtros por destinatario de la pregunta (E16): el fijo con su valor y el según quien lo recibe con su dato.</summary>
     private static IReadOnlyList<StructuredOptionFilter>? MapFilters(IReadOnlyList<FormRecipientFilter>? filters) =>

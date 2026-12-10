@@ -80,7 +80,8 @@ internal sealed partial class FormPublicationService(
                 // La numeración sigue también al reactivar: la próxima respuesta es la siguiente a la última emitida (E17).
                 FormRecord.FormatDisplayNumber(context.Prefix, context.LastRecordNumber + 1),
                 // Publicar uno dado de baja lo reactiva: el diálogo lo dice y lo devuelve en reactivate (revisión de la E17).
-                context.IsDeactivated);
+                context.IsDeactivated,
+                draftCheck.ComponentCount);
         });
 
     public Task<Result<FormPublicationAcceptedResponse>> CreateAsync(CreateFormPublicationRequest request, CancellationToken cancellationToken)

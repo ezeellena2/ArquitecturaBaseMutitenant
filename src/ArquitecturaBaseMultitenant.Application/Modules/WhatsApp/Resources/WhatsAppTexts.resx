@@ -681,6 +681,18 @@
   <data name="Flow.Continue" xml:space="preserve">
     <value>Continuar</value>
   </data>
+  <data name="Flow.AddRow" xml:space="preserve">
+    <value>¿Agregás un ítem?</value>
+  </data>
+  <data name="Flow.AddAnotherRow" xml:space="preserve">
+    <value>¿Agregás otro ítem?</value>
+  </data>
+  <data name="Flow.RowTitle" xml:space="preserve">
+    <value>{0} · ítem {1}</value>
+  </data>
+  <data name="Flow.Closing" xml:space="preserve">
+    <value>Tocá «{0}» para mandar el formulario.</value>
+  </data>
   <data name="Flow.NumberHelp.Whole" xml:space="preserve">
     <value>Número entero, sin puntos de miles</value>
   </data>

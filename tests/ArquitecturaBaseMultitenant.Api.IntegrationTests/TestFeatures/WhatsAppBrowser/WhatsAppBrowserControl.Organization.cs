@@ -206,7 +206,7 @@ public sealed partial class WhatsAppBrowserControl
         };
         foreach (var (rawKey, value) in request.Answers!)
         {
-            var normalizedKey = "field_" + WhatsAppBrowserRequest.ReadFieldId(rawKey).ToString("N");
+            var normalizedKey = WhatsAppBrowserRequest.NormalizeAnswerKey(rawKey);
             responsePayload[normalizedKey] = value;
         }
         if (request.Files is { Count: > 0 } files) AddFixtureFiles(responsePayload, number, files);

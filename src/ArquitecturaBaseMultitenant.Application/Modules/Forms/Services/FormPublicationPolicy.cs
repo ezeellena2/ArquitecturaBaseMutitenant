@@ -20,7 +20,8 @@ internal sealed record FormDraftPublicationCheck(
     IReadOnlyList<FormPublicationIssueResponse> Issues,
     IReadOnlyList<FormPublicationChangeResponse> Changes,
     Error? Failure,
-    IReadOnlyList<FormPublicationWarningResponse> Warnings);
+    IReadOnlyList<FormPublicationWarningResponse> Warnings,
+    int? ComponentCount = null);
 
 /// <summary>
 /// Decide sin escribir si un borrador se puede publicar: arma el <c>ContentHash</c> canónico, lo comprueba contra completitud, catálogos
@@ -53,13 +54,16 @@ internal sealed class FormPublicationPolicy(
 
         var activeById = activeQuestions.ToDictionary(question => question.FieldId);
         var draftIds = draft.Questions.Select(question => question.FieldId).ToHashSet();
+        var moved = FindMovesToRows(draft.Questions, activeQuestions, activeById, draftIds);
+        var replaced = moved.Values.ToHashSet();
         var changes = new List<FormPublicationChangeResponse>();
 
         foreach (var question in draft.Questions)
         {
             if (!activeById.TryGetValue(question.FieldId, out var previous))
             {
-                changes.Add(new FormPublicationChangeResponse(FormPublicationChangeKind.Added, question.FieldId, question.Label));
+                var kind = moved.ContainsKey(question.FieldId) ? FormPublicationChangeKind.MovedToBlock : FormPublicationChangeKind.Added;
+                changes.Add(new FormPublicationChangeResponse(kind, question.FieldId, question.Label));
             }
             else if (!QuestionsEqual(previous, question))
             {
@@ -69,7 +73,7 @@ internal sealed class FormPublicationPolicy(
 
         foreach (var previous in activeQuestions)
         {
-            if (!draftIds.Contains(previous.FieldId))
+            if (!draftIds.Contains(previous.FieldId) && !replaced.Contains(previous.FieldId))
             {
                 changes.Add(new FormPublicationChangeResponse(FormPublicationChangeKind.Removed, previous.FieldId, previous.Label));
             }
@@ -78,6 +82,25 @@ internal sealed class FormPublicationPolicy(
         return changes.Count <= FormLimits.MaxPublicationChanges
             ? changes
             : [.. changes.Take(FormLimits.MaxPublicationChanges)];
+    }
+
+    private static Dictionary<Guid, Guid> FindMovesToRows(IReadOnlyList<FormDraftQuestion> draftQuestions,
+        IReadOnlyList<FormDraftQuestion> activeQuestions, Dictionary<Guid, FormDraftQuestion> activeById, HashSet<Guid> draftIds)
+    {
+        var removed = activeQuestions.Where(question => question.RowsOf is null && question.Type != FormQuestionType.Rows
+            && !draftIds.Contains(question.FieldId)).ToList();
+        var moves = new Dictionary<Guid, Guid>();
+        foreach (var added in draftQuestions.Where(question => question.RowsOf is not null && !activeById.ContainsKey(question.FieldId)))
+        {
+            var previous = removed.FirstOrDefault(question => question.CatalogId == added.CatalogId
+                && (question.Type == added.Type || question.Type == FormQuestionType.MultiChoice && added.Type == FormQuestionType.Choice)
+                && string.Equals(question.Label, added.Label, StringComparison.OrdinalIgnoreCase));
+            if (previous is null) continue;
+            removed.Remove(previous);
+            moves.Add(added.FieldId, previous.FieldId);
+        }
+
+        return moves;
     }
 
     public async Task<FormDraftPublicationCheck> CheckDraftAsync(Guid definitionId, string name, string prefix, FormDraft draft,
@@ -109,23 +132,22 @@ internal sealed class FormPublicationPolicy(
         var catalogError = await CheckCatalogQuestionsAsync(draft, scope, ct);
         failure ??= catalogError;
 
-        // Hasta que el canal pueda compilar y capturar la lógica E19, una versión con lógica nunca sale como r10.
-        if (draft.Questions.FirstOrDefault(RequiresLogicChannel) is { } logicQuestion)
+        var structured = FormStructuredVersionBuilder.ToStructuredVersion(definitionId, Guid.Empty,
+            Math.Max(1, nextVersionNumber), prefix, name, draft, contentHash);
+        var channelCheck = files.CheckChannel(structured);
+        var channelError = AppendChannelIssues(channelCheck, issues);
+        failure ??= channelError;
+        if (channelCheck.RowsWarning is { } rowsWarning)
+            scope.Warnings.Add(new FormPublicationWarningResponse(rowsWarning.FieldId, FormPublicationWarningCode.RowsOverLimit,
+                rowsWarning.Max, null, rowsWarning.Limit, null, null));
+
+        // B6 levanta esta guarda cuando la captura interpreta la visibilidad, los ítems y los cálculos de la versión sellada.
+        if (failure is null && draft.Questions.FirstOrDefault(RequiresLogicChannel) is { } logicQuestion)
         {
-            if (failure is null)
-            {
-                var issue = new FormPublicationIssueResponse(logicQuestion.FieldId, null, null, "channel",
-                    FormPublicationErrors.ChannelIssuesCode, null, null);
-                issues.Add(issue);
-                failure = FormPublicationErrors.ChannelIssues(new[] { issue });
-            }
-        }
-        else
-        {
-            var structured = FormStructuredVersionBuilder.ToStructuredVersion(definitionId, Guid.Empty,
-                Math.Max(1, nextVersionNumber), prefix, name, draft, contentHash);
-            var channelError = AppendChannelIssues(files.CheckChannel(structured), issues);
-            failure ??= channelError;
+            var issue = new FormPublicationIssueResponse(logicQuestion.FieldId, null, null, "channel",
+                FormPublicationErrors.ChannelIssuesCode, null, null);
+            issues.Add(issue);
+            failure = FormPublicationErrors.ChannelIssues(new[] { issue });
         }
 
         var cappedIssues = issues.Count <= FormLimits.MaxPublicationIssues
@@ -135,7 +157,7 @@ internal sealed class FormPublicationPolicy(
         var warnings = scope.Warnings.Count <= FormRecipientFilterLimits.MaxPublicationWarnings
             ? scope.Warnings
             : [.. scope.Warnings.Take(FormRecipientFilterLimits.MaxPublicationWarnings)];
-        return new FormDraftPublicationCheck(contentHash, cappedIssues, changes, failure, warnings);
+        return new FormDraftPublicationCheck(contentHash, cappedIssues, changes, failure, warnings, channelCheck.ComponentCount);
     }
 
     /// <summary>Quien pidió publicar sigue con <c>forms.publish</c>: si lo perdió antes de tocar el canal, la publicación no sale (§6.4).</summary>

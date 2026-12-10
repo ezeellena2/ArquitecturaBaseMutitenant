@@ -20,6 +20,8 @@ public enum StructuredQuestionType
     MultiChoice,
     Photo,
     Document,
+    Calculation,
+    Rows,
 }
 
 /// <summary>Origen permitido para una foto elegida en el canal.</summary>
@@ -55,6 +57,27 @@ public sealed record StructuredOptionFilter(Guid FieldId, Guid? RecipientAttribu
     public override string ToString() => nameof(StructuredOptionFilter);
 }
 
+/// <summary>Una condición sellada que se aplica antes de mostrar una pregunta.</summary>
+public sealed record StructuredFormCondition(Guid FieldId, string Operator, IReadOnlyList<string> Values)
+{
+    public override string ToString() => nameof(StructuredFormCondition);
+}
+
+/// <summary>Los límites de ítems de un bloque en la versión sellada.</summary>
+public sealed record StructuredFormRowsRange(int MinRows, int MaxRows);
+
+/// <summary>Una pieza de la fórmula sellada, sin valores de una respuesta.</summary>
+public sealed record StructuredFormulaToken(string Kind, decimal? Number, Guid? FieldId, Guid? CatalogFieldId, string? Operator)
+{
+    public override string ToString() => nameof(StructuredFormulaToken);
+}
+
+/// <summary>La fórmula de una pregunta calculada, sin datos particulares de quien responde.</summary>
+public sealed record StructuredFormCalculation(IReadOnlyList<StructuredFormulaToken> Tokens, string? Currency, int Decimals)
+{
+    public override string ToString() => nameof(StructuredFormCalculation);
+}
+
 /// <summary>Una pregunta sellada dentro de una versión estructurada; <see cref="Filters"/> filtran sus opciones dinámicas.</summary>
 public sealed record StructuredFormQuestion(
     Guid FieldId,
@@ -72,7 +95,11 @@ public sealed record StructuredFormQuestion(
     IReadOnlyList<StructuredOptionFilter>? Filters = null,
     StructuredPhotoSource? PhotoSource = null,
     int? MinFiles = null,
-    int? MaxFiles = null)
+    int? MaxFiles = null,
+    IReadOnlyList<StructuredFormCondition>? VisibleIf = null,
+    StructuredFormRowsRange? Rows = null,
+    Guid? RowsOf = null,
+    StructuredFormCalculation? Calculation = null)
 {
     public override string ToString() => nameof(StructuredFormQuestion);
 }

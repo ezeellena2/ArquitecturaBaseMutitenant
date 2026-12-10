@@ -520,17 +520,18 @@ internal sealed class WhatsAppFlowClient(
         var pointers = new List<string>();
         foreach (var entry in errors.EnumerateArray())
         {
+            var before = pointers.Count;
             if (WhatsAppMetaJson.TryArray(entry, "pointers", out var pointerList) && pointerList.GetArrayLength() > 0)
             {
                 foreach (var pointer in pointerList.EnumerateArray())
                 {
-                    if (WhatsAppMetaJson.Text(pointer, "path") is { Length: > 0 } path)
+                    if (WhatsAppMetaJson.Text(pointer, "path") is { } path && !string.IsNullOrWhiteSpace(path))
                     {
                         pointers.Add(path);
                     }
                 }
             }
-            else
+            if (pointers.Count == before)
             {
                 // validation_errors sin puntero puntual sigue siendo rechazo de validación del Flow.
                 pointers.Add("screens");
