@@ -103,7 +103,7 @@ internal sealed class WhatsAppFormCardBuilder(
             CanReadValues: card.CanReadValues)
         {
             FormId = card.CanReadValues ? card.DefinitionId : null,
-            RecordId = card.CanReadValues ? card.RecordId : null,
+            RecordId = card.CanReadValues && card.DefinitionId is not null ? card.RecordId : null,
             Files = card.CanReadValues ? card.Files : null,
         };
 

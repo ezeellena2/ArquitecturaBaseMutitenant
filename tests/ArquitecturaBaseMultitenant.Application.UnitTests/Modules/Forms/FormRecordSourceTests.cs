@@ -119,9 +119,19 @@ public sealed class FormRecordSourceTests
         Assert.Equal("1,250.25", firstEn.Values![2].Value);
         Assert.Equal("2026-09-26", firstEn.Values[3].Value);
         Assert.Equal("Yes", firstEn.Values[4].Value);
+
+        var beforeDisabling = reader.FileBatchIds.Count;
+        var withoutForms = CreateSource(reader, canReadRecords: true, formsEnabled: false);
+        var historical = Assert.Single(await withoutForms.ReadAsync([record1], "es-AR", Ct));
+        Assert.True(historical.CanReadValues);
+        Assert.Null(historical.DefinitionId);
+        Assert.Null(historical.Files);
+        Assert.DoesNotContain(historical.Values!, value => StructuredAnswerRules.IsFileType(value.Type));
+        Assert.Equal("Ferretería Sur", historical.Values![0].Value);
+        Assert.Equal(beforeDisabling, reader.FileBatchIds.Count);
     }
 
-    private static FormRecordSource CreateSource(CountingFormReader reader, bool canReadRecords)
+    private static FormRecordSource CreateSource(CountingFormReader reader, bool canReadRecords, bool formsEnabled = true)
     {
         var catalog = new JsonReferenceDataCatalog();
         var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-03T15:00:00Z", CultureInfo.InvariantCulture));
@@ -137,7 +147,15 @@ public sealed class FormRecordSourceTests
         var valuesPolicy = new FormCatalogFieldValuePolicy(formatter);
         var cardBuilder = new FormRecordCardBuilder(reader, valuesPolicy);
         var userId = Guid.NewGuid();
-        return new FormRecordSource(reader, reader, cardBuilder, new StubUser(userId), new StubPermissions(userId, canReadRecords));
+        return new FormRecordSource(reader, reader, cardBuilder, new StubUser(userId), new StubPermissions(userId, canReadRecords),
+            new StubFeatures(formsEnabled));
+    }
+
+    private sealed class StubFeatures(bool formsEnabled) : IFeatureService
+    {
+        public Task<bool> IsEnabledAsync(string key, CancellationToken cancellationToken) => Task.FromResult(formsEnabled && key == "forms");
+        public Task<IReadOnlyList<string>> ListEnabledAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>(formsEnabled ? ["forms"] : []);
     }
 
     private static FormStoredRecordSnapshotRow BuildRichSnapshot(Guid recordId, int number, Guid catalogId)

@@ -17,7 +17,8 @@ internal sealed class FormRecordSource(
     IFormRecordCardFileReader fileReader,
     FormRecordCardBuilder cardBuilder,
     ICurrentUser currentUser,
-    IPermissionService permissions) : IStructuredRecordSource
+    IPermissionService permissions,
+    IFeatureService features) : IStructuredRecordSource
 {
     public async Task<IReadOnlyList<StructuredRecordCard>> ReadAsync(
         IReadOnlyCollection<Guid> recordIds,
@@ -44,9 +45,18 @@ internal sealed class FormRecordSource(
             return cards;
         }
 
+        if (!await features.IsEnabledAsync("forms", ct))
+        {
+            return [.. cards.Select(card => card with
+            {
+                DefinitionId = null,
+                Values = [.. card.Values!.Where(value => !StructuredAnswerRules.IsFileType(value.Type))],
+            })];
+        }
+
         Guid[] withFileQuestions =
         [
-            .. cards.Where(card => card.Values!.Any(value => value.Type is StructuredQuestionType.Photo or StructuredQuestionType.Document))
+            .. cards.Where(card => card.Values!.Any(value => StructuredAnswerRules.IsFileType(value.Type)))
                 .Select(card => card.RecordId),
         ];
         var files = await fileReader.ListCardFilesAsync(withFileQuestions, ct);
@@ -55,7 +65,7 @@ internal sealed class FormRecordSource(
         [
             .. cards.Select(card => card with
             {
-                Files = [.. card.Values!.Where(value => value.Type is StructuredQuestionType.Photo or StructuredQuestionType.Document)
+                Files = [.. card.Values!.Where(value => StructuredAnswerRules.IsFileType(value.Type))
                     .SelectMany(value => byQuestion[(card.RecordId, value.FieldId)].OrderBy(file => file.Position))
                     .Select(file => file.ToResponse())],
             }),

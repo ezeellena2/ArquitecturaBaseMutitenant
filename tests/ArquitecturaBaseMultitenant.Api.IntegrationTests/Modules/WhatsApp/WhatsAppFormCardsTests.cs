@@ -295,6 +295,30 @@ public sealed class WhatsAppFormCardsTests
             Assert.False(maskedForm.TryGetProperty("files", out _));
         }
 
+        // Deshabilitar Formularios no deshabilita WhatsApp ni elimina el historial anterior del chat.
+        using (var platform = WhatsAppAttentionJourney.Client(host))
+        {
+            var account = await AccountJourney.RegisterAsync(host, platform, Ct);
+            await PlatformOperators.GrantAsync(host.Services, account.UserId, PlatformOperators.All, Ct);
+            await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
+            var featuresPath = $"/api/platform/tenants/{tenantId:D}/features";
+            var features = await platform.GetFromJsonAsync<JsonElement>(featuresPath, Ct);
+            var forms = Assert.Single(features.EnumerateArray(), feature => feature.GetProperty("key").GetString() == "forms");
+            var version = await SetFormsFeatureAsync(platform, featuresPath, false, forms.GetProperty("version").GetUInt32());
+
+            var historical = await ownerClient.GetFromJsonAsync<JsonElement>($"{CustomersInbox}/conversations/{mainChatId}", Ct);
+            var inbound = Assert.Single(historical.GetProperty("messages").GetProperty("items").EnumerateArray(),
+                message => message.GetProperty("kind").GetString() == "Form" && message.GetProperty("direction").GetString() == "Inbound");
+            var card = inbound.GetProperty("form");
+            Assert.Equal("VIS-000001", card.GetProperty("displayNumber").GetString());
+            Assert.Equal(secretShortAnswer, card.GetProperty("values")[0].GetProperty("value").GetString());
+            Assert.False(card.TryGetProperty("formId", out _));
+            Assert.False(card.TryGetProperty("recordId", out _));
+            Assert.False(card.TryGetProperty("files", out _));
+
+            await SetFormsFeatureAsync(platform, featuresPath, true, version);
+        }
+
         // «Mensajes» en el perfil personal del cliente vinculado:
         Guid linkId;
         using (var personalListRes = await linkedPersonClient.GetAsync(PersonalListTemplate, Ct))
@@ -770,6 +794,13 @@ public sealed class WhatsAppFormCardsTests
             item.Deactivate();
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    private static async Task<uint> SetFormsFeatureAsync(HttpClient platform, string featuresPath, bool enabled, uint version)
+    {
+        using var response = await platform.PutAsJsonAsync(featuresPath + "/forms",
+            new { enabled, source = "Manual", version, reason = "Probar el historial en WhatsApp" }, Ct);
+        return await SavedVersion.ReadAsync(response, Ct);
     }
 
     private static async Task<(Guid FormId, Guid VersionId, IReadOnlyList<WhatsAppFlowFieldEntry> FieldMap)> CreateAndPublishAllTypesFormAsync(
