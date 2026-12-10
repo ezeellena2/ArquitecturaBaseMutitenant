@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
@@ -37,6 +38,16 @@ internal static class WhatsAppMetaJson
     public static int? Int32(JsonElement element, string name) =>
         TryProperty(element, name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var parsed)
             ? parsed : null;
+
+    public static bool IsNumericIdentifier(string? value) =>
+        value is { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier } && value.All(char.IsAsciiDigit);
+
+    public static string? NumericIdentifier(JsonElement element)
+    {
+        if (!TryProperty(element, "id", out var value)) return null;
+        var id = value.ValueKind == JsonValueKind.Number ? value.GetRawText() : Text(element, "id");
+        return IsNumericIdentifier(id) ? id : null;
+    }
 
     /// <summary>
     /// Extrae solo <c>error.code</c> y <c>error.error_subcode</c> de una respuesta de error de Meta, conservando el texto crudo

@@ -138,6 +138,14 @@ public static class WhatsAppInfrastructureModule
             WhatsAppFlowClient.AssetClientName,
             ExternalHttpProfile.ExternalMediaNoRedirect,
             client => client.Timeout = templateTimeout);
+        services.AddExternalHttpClient<IWhatsAppMediaClient, WhatsAppMediaClient>(
+            ExternalHttpProfile.ExternalMediaNoRedirect,
+            client => client.BaseAddress = metaGraphBaseUri)
+            .ConfigurePrimaryHttpMessageHandler(static (handler, _) =>
+            {
+                // Cada pedido lleva la credencial de su propia WABA. El CDN no comparte cookies entre organizaciones.
+                if (handler is SocketsHttpHandler sockets) sockets.UseCookies = false;
+            });
         services.AddScoped<IChannelSender, WhatsAppChannelSender>();
         var section = configuration.GetSection(WhatsAppOptions.SectionName);
         var configured = !string.IsNullOrWhiteSpace(section[nameof(WhatsAppOptions.PhoneNumberId)]);
@@ -149,6 +157,8 @@ public static class WhatsAppInfrastructureModule
             var countries = section.GetSection(nameof(WhatsAppOptions.AllowedCountries));
             // Bind appends to initialized arrays; configured countries replace the default.
             if (countries.Exists()) options.AllowedCountries = countries.Get<string[]>() ?? [];
+            var mediaHosts = section.GetSection(nameof(WhatsAppOptions.MediaHosts));
+            if (mediaHosts.Exists()) options.MediaHosts = mediaHosts.Get<string[]>() ?? [];
         }).ValidateDataAnnotations();
         if (!exporter)
             services.AddOptions<WhatsAppOptions>().ValidateOnStart();

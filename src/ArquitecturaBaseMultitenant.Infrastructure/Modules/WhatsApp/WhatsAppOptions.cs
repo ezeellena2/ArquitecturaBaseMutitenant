@@ -15,6 +15,8 @@ internal sealed class WhatsAppOptions
     public string? EmbeddedSignupConfigId { get; init; }
     public bool HasWebhookSecrets => !string.IsNullOrWhiteSpace(AppSecret) && !string.IsNullOrWhiteSpace(VerifyToken);
     public string GraphApiVersion { get; init; } = "v26.0";
+    /// <summary>Destinos HTTPS exactos o por subdominio a los que se permite enviar el token en la descarga de medios.</summary>
+    public string[] MediaHosts { get; set; } = ["lookaside.fbsbx.com", "*.fbcdn.net", "mmg.whatsapp.net"];
     /// <summary>
     /// Respaldo de los países que reciben códigos mientras Plataforma no guarda los suyos en la configuración de WhatsApp (270);
     /// se borra en el despliegue siguiente (0060).

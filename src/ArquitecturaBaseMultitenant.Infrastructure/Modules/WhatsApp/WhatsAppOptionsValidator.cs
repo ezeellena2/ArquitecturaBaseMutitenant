@@ -32,6 +32,8 @@ internal sealed partial class WhatsAppOptionsValidator(IOptions<LoginCodeOptions
             && options.VerifyToken!.Trim().Length < MinVerifyTokenLength)
             failures.Add($"WhatsApp:VerifyToken must be at least {MinVerifyTokenLength} characters outside Development and Testing.");
         if (options.GraphApiVersion is null || !GraphVersion().IsMatch(options.GraphApiVersion)) failures.Add("WhatsApp:GraphApiVersion must look like v25.0.");
+        if (options.MediaHosts is not { Length: > 0 } || options.MediaHosts.Any(host => !WhatsAppMediaHostPolicy.IsValidPattern(host)))
+            failures.Add("WhatsApp:MediaHosts requires DNS names or subdomain patterns like *.example.com.");
         if (options.AllowedCountries is null || options.AllowedCountries.Length == 0
             || options.AllowedCountries.Any(value => value is null || value.Length != 2 || value.Any(c => c is < 'A' or > 'Z')))
             failures.Add("WhatsApp:AllowedCountries requires ISO alpha-2 country codes.");
