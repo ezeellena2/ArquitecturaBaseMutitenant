@@ -366,6 +366,12 @@ internal static partial class WhatsAppFlowBuilder
 
     private static void CheckQuestion(int index, StructuredFormQuestion question, List<StructuredFormIssue> issues)
     {
+        // Quitar en E18 B3, cuando este perfil construya PhotoPicker y DocumentPicker.
+        if (question.Type is StructuredQuestionType.Photo or StructuredQuestionType.Document)
+        {
+            issues.Add(new StructuredFormIssue(question.FieldId, null, null, $"questions.{index}", WhatsAppErrors.FlowAccountUnavailableCode));
+            return;
+        }
         var labelLimit = question.Type switch
         {
             StructuredQuestionType.YesNo or StructuredQuestionType.MultiChoice => WhatsAppFlowLimits.LabelExtended,

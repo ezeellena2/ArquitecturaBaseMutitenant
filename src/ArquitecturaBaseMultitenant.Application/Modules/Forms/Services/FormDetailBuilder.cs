@@ -18,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// de vida (E17, B12): el retiro de WhatsApp de uno dado de baja y lo que muestran los diálogos de dar de baja y de borrar.
 /// </summary>
 internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDisplayNameReader names,
-    IPermissionService permissions, ICurrentUser user, FormRecipientFilterPolicy recipientFilters, FormRetirementBuilder retirement)
+    IPermissionService permissions, ICurrentUser user, FormRecipientFilterPolicy recipientFilters, FormRetirementBuilder retirement,
+    FormSettingsResolver fileSettings)
 {
     public async Task<FormDetailResponse> BuildAsync(FormStoredDetailRow row, CancellationToken ct)
     {
@@ -69,7 +70,10 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             // El ciclo de vida (E17): la baja y si tiene respuestas salen de la fila de estado, y el retiro, del canal.
             DeactivatedOf(row, resolvedNames),
             row.HasRecords,
-            row.DeactivatedAtUtc is null ? null : (await retirement.DescribeAsync([row.Id], ct)).GetValueOrDefault(row.Id)?.Retirement);
+            row.DeactivatedAtUtc is null ? null : (await retirement.DescribeAsync([row.Id], ct)).GetValueOrDefault(row.Id)?.Retirement)
+        {
+            MaxFileMiB = await fileSettings.EffectiveMaxFileMiBAsync(ct),
+        };
     }
 
     /// <summary>
@@ -99,7 +103,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
                 atUtc);
 
     internal sealed record CreatedDetailContext(bool CanManage, bool CanPublish, bool HasConnectedNumber, string? CreatorDisplayName,
-        IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> RecipientFilters);
+        IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> RecipientFilters, int MaxFileMiB);
 
     /// <summary>Los filtros por destinatario de las preguntas guardadas, con sus nombres, leídos dentro de la transacción (E16).</summary>
     internal Task<IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>>> DescribeRecipientFiltersAsync(
@@ -120,7 +124,8 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         }
 
         var filters = await recipientFilters.DescribeAsync(definition.ReadDraft().Questions, ct);
-        return new CreatedDetailContext(canManage, canPublish, hasConnectedNumber, creatorName, filters);
+        return new CreatedDetailContext(canManage, canPublish, hasConnectedNumber, creatorName, filters,
+            await fileSettings.EffectiveMaxFileMiBAsync(ct));
     }
 
     internal static FormDetailResponse BuildCreated(FormDefinition definition, CreatedDetailContext context, DateTime fallbackUtc)
@@ -150,7 +155,10 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             definition.Version,
             Deactivated: null,
             HasRecords: false,
-            Retirement: null);
+            Retirement: null)
+        {
+            MaxFileMiB = context.MaxFileMiB,
+        };
     }
 
     public async Task<FormPublicationResponse> BuildPublicationAsync(FormStoredPublicationRow row, CancellationToken ct)

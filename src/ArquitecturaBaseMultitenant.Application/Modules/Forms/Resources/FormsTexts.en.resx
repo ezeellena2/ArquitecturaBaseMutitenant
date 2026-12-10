@@ -196,5 +196,6 @@
   <data name="Forms.Publication.FilesUnavailable" xml:space="preserve"><value>File storage isn't set up yet.</value></data>
   <data name="Forms.Record.FileRejected" xml:space="preserve"><value>A file isn't what it claims to be.</value></data>
   <data name="Forms.Record.FileDownloadFailed" xml:space="preserve"><value>A file couldn't be downloaded from WhatsApp.</value></data>
-  <data name="Forms.Settings.Invalid" xml:space="preserve"><value>Choose a size between 1 and {0} MB.</value></data>
+  <data name="Forms.Settings.Invalid" xml:space="preserve"><value>Choose a size within the allowed range.</value></data>
+  <data name="Forms.Settings.Invalid.Range" xml:space="preserve"><value>Choose a size between 1 and {0} MB.</value></data>
 </root>

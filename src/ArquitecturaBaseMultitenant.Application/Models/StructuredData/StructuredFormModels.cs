@@ -18,6 +18,15 @@ public enum StructuredQuestionType
     YesNo,
     Choice,
     MultiChoice,
+    Photo,
+    Document,
+}
+
+/// <summary>Origen permitido para una foto elegida en el canal.</summary>
+public enum StructuredPhotoSource
+{
+    CameraOrGallery,
+    CameraOnly,
 }
 
 /// <summary>Qué clase de interlocutor recibe o contesta el formulario en el canal.</summary>
@@ -60,7 +69,10 @@ public sealed record StructuredFormQuestion(
     Guid? CatalogId,
     StructuredOptionPresentation? Presentation,
     IReadOnlyList<StructuredQuestionChoice> Options,
-    IReadOnlyList<StructuredOptionFilter>? Filters = null)
+    IReadOnlyList<StructuredOptionFilter>? Filters = null,
+    StructuredPhotoSource? PhotoSource = null,
+    int? MinFiles = null,
+    int? MaxFiles = null)
 {
     public override string ToString() => nameof(StructuredFormQuestion);
 }
@@ -82,7 +94,8 @@ public sealed record StructuredFormVersion(
     string SubmitLabel,
     IReadOnlyList<StructuredFormQuestion> Questions,
     IReadOnlyList<StructuredSectionTitle> Titles,
-    string ContentHash)
+    string ContentHash,
+    int? MaxFileBytes = null)
 {
     public override string ToString() => nameof(StructuredFormVersion);
 }

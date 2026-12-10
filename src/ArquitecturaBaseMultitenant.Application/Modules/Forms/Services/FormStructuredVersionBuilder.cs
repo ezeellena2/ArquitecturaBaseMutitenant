@@ -27,7 +27,7 @@ internal static class FormStructuredVersionBuilder
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(prefix);
         return Build(version.DefinitionId, version.Id, version.Number, prefix, version.Name, version.Audience,
-            version.SubmitLabel, version.ReadQuestions(), version.ReadTitles(), version.ContentHash);
+            version.SubmitLabel, version.ReadQuestions(), version.ReadTitles(), version.ContentHash, version.ReadMaxFileBytes());
     }
 
     public static StructuredFormVersion ToStructuredVersion(FormStoredPublishedVersionRow row)
@@ -43,7 +43,8 @@ internal static class FormStructuredVersionBuilder
             row.SubmitLabel,
             FormDraft.QuestionsFromJson(row.QuestionsJson),
             FormDraft.TitlesFromJson(row.TitlesJson),
-            row.ContentHash);
+            row.ContentHash,
+            row.MaxFileBytes ?? FormFileLimits.DefaultFileMiB * FormFileLimits.BytesPerMiB);
     }
 
     public static FormPublicationIssueResponse ToIssueResponse(StructuredFormIssue issue) =>
@@ -51,7 +52,7 @@ internal static class FormStructuredVersionBuilder
 
     private static StructuredFormVersion Build(Guid definitionId, Guid versionId, int number, string prefix,
         string name, FormAudience audience, string submitLabel, IReadOnlyList<FormDraftQuestion> questions,
-        IReadOnlyList<FormDraftTitle> titles, string contentHash) =>
+        IReadOnlyList<FormDraftTitle> titles, string contentHash, int? maxFileBytes = null) =>
         new(
             definitionId,
             versionId,
@@ -62,7 +63,8 @@ internal static class FormStructuredVersionBuilder
             submitLabel,
             [.. questions.Select(MapQuestion)],
             [.. titles.Select(title => new StructuredSectionTitle(title.TitleId, title.Text, title.Start))],
-            contentHash);
+            contentHash,
+            maxFileBytes);
 
     private static StructuredFormAudience MapAudience(FormAudience audience) => audience switch
     {
@@ -79,7 +81,10 @@ internal static class FormStructuredVersionBuilder
         FormQuestionType.Date => StructuredQuestionType.Date,
         FormQuestionType.YesNo => StructuredQuestionType.YesNo,
         FormQuestionType.Choice => StructuredQuestionType.Choice,
-        _ => StructuredQuestionType.MultiChoice,
+        FormQuestionType.MultiChoice => StructuredQuestionType.MultiChoice,
+        FormQuestionType.Photo => StructuredQuestionType.Photo,
+        FormQuestionType.Document => StructuredQuestionType.Document,
+        _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 
     private static StructuredFormQuestion MapQuestion(FormDraftQuestion question) =>
@@ -96,7 +101,15 @@ internal static class FormStructuredVersionBuilder
             question.CatalogId,
             question.Presentation is null ? null : new StructuredOptionPresentation(question.Presentation.Title, question.Presentation.Description),
             [.. question.Options.Select(option => new StructuredQuestionChoice(option.ChoiceId, option.Label))],
-            MapFilters(question.RecipientFilters));
+            MapFilters(question.RecipientFilters),
+            question.PhotoSource switch
+            {
+                FormPhotoSource.CameraOrGallery => StructuredPhotoSource.CameraOrGallery,
+                FormPhotoSource.CameraOnly => StructuredPhotoSource.CameraOnly,
+                _ => null,
+            },
+            question.MinFiles,
+            question.MaxFiles);
 
     /// <summary>Los filtros por destinatario de la pregunta (E16): el fijo con su valor y el según quien lo recibe con su dato.</summary>
     private static IReadOnlyList<StructuredOptionFilter>? MapFilters(IReadOnlyList<FormRecipientFilter>? filters) =>

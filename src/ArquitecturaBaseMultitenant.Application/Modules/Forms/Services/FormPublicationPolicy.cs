@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -36,7 +35,7 @@ internal sealed class FormPublicationPolicy(
     FormCatalogPresentationBuilder presentations,
     FormCatalogFieldValuePolicy values,
     FormPublicationFiltersPolicy recipientFilters,
-    IStructuredFormChannel channel,
+    FormFilePublicationPolicy files,
     IPermissionService permissions,
     ICurrentUser currentUser)
 {
@@ -90,6 +89,8 @@ internal sealed class FormPublicationPolicy(
         ArgumentNullException.ThrowIfNull(draft);
 
         var contentHash = ComputeContentHash(name, draft);
+        if (files.CheckAttachments(draft) is { } fileError)
+            return new FormDraftPublicationCheck(contentHash, [], [], fileError, []);
         var scope = new DraftCheckScope(draft.Audience);
         var issues = scope.Issues;
         Error? failure = null;
@@ -105,7 +106,7 @@ internal sealed class FormPublicationPolicy(
         failure ??= catalogError;
 
         var structured = FormStructuredVersionBuilder.ToStructuredVersion(definitionId, Guid.Empty, Math.Max(1, nextVersionNumber), prefix, name, draft, contentHash);
-        var channelCheck = channel.Check(structured);
+        var channelCheck = files.CheckChannel(structured);
         if (!channelCheck.IsValid)
         {
             var mappedChannelIssues = channelCheck.Issues

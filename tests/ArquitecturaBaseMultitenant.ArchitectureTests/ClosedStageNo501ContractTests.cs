@@ -25,10 +25,6 @@ public sealed class ClosedStageNo501ContractTests
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
     {
-        ["GET /api/organization/forms/settings"] = 18,
-        ["PUT /api/organization/forms/settings"] = 18,
-        ["GET /api/platform/forms/settings"] = 18,
-        ["PUT /api/platform/forms/settings"] = 18,
         ["GET /api/organization/forms/{id}/records/{recordId}/files/{fileId}/thumbnail"] = 18,
         ["GET /api/organization/forms/{id}/records/{recordId}/files/{fileId}/content"] = 18,
         ["POST /api/organization/whatsapp/customers/conversations/{id}/attachments"] = 18,

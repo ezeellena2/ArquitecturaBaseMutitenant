@@ -9,6 +9,20 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
 
 public sealed class WhatsAppFlowBuilderTests
 {
+    [Theory]
+    [InlineData(StructuredQuestionType.Photo)]
+    [InlineData(StructuredQuestionType.Document)]
+    public void B2_refuses_to_build_attachment_questions_before_the_profile_supports_them(StructuredQuestionType type)
+    {
+        var field = Guid.CreateVersion7();
+        var version = new StructuredFormVersion(Guid.NewGuid(), Guid.NewGuid(), 1, "VIS", "Visita", StructuredFormAudience.Both,
+            "Enviar", [new StructuredFormQuestion(field, type, "Archivo", null, false, null, null, null, null, null, null, [])], [], new string('a', 64));
+
+        var issue = Assert.Single(WhatsAppFlowBuilder.Check(version).Issues);
+        Assert.Equal(field, issue.FieldId);
+        Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, issue.Code);
+    }
+
     [Fact]
     public void Build_emits_profile_7_3_r9_all_components_numeric_limits_comma_first_regex_and_zero_comma_bracket_sequences()
     {

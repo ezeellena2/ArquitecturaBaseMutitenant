@@ -33,6 +33,8 @@ public static class FormsModule
         services.AddScoped<IFormPersonDataRepository, FormPersonDataRepository>();
         services.AddScoped<IFormPersonDataReader, FormPersonDataReader>();
         services.AddScoped<IFormDefinitionRepository, FormDefinitionRepository>();
+        services.AddScoped<IFormSettingsReader, FormSettingsReader>();
+        services.AddScoped<IFormSettingsRepository, FormSettingsRepository>();
         services.AddScoped<IFormPublicationRepository, FormPublicationRepository>();
         services.AddScoped<IFormRecordRepository, FormRecordRepository>();
         services.AddScoped<IFormsAccountDeletionCleanupRepository, FormsAccountDeletionCleanupRepository>();

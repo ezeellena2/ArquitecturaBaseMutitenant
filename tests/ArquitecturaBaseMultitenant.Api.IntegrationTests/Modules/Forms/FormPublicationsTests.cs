@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
@@ -38,6 +39,60 @@ public sealed class FormPublicationsTests(ApiFactory factory)
 {
     private const string Root = FormsTestData.Forms;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task File_drafts_work_without_storage_but_publication_requires_it_and_seals_the_size_at_acceptance()
+    {
+        var clock = await StartClockAsync(2);
+        var storage = new SwitchingFileStorage();
+        using var host = CreateHost(new FakeFormChannel { ConnectedNumber = true }, clock, fileStorage: storage);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Publicación con foto");
+        using var http = client;
+        using var request = new HttpRequestMessage(HttpMethod.Post, Root)
+        {
+            Content = JsonContent.Create(new
+            {
+                name = "Visita", audience = "Both", submitLabel = "Enviar",
+                questions = new[] { new { type = "Photo", label = "Foto", required = false, minFiles = 1, maxFiles = 2, photoSource = "CameraOnly" } },
+            }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var created = await http.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = await ReadJsonAsync(created);
+        var formId = draft.GetProperty("id").GetGuid();
+        var question = Assert.Single(draft.GetProperty("questions").EnumerateArray());
+        Assert.True(question.GetProperty("required").GetBoolean());
+        Assert.Equal("CameraOnly", question.GetProperty("photoSource").GetString());
+
+        storage.IsConfigured = true;
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        storage.IsConfigured = false;
+        using var check = await http.PostAsync($"{Root}/{formId}/publication-checks", content: null, Ct);
+        using var publication = await PostPublicationAsync(http, formId, hash);
+        foreach (var response in new[] { check, publication })
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal(FormPublicationErrors.FilesUnavailableCode, (await ReadJsonAsync(response)).GetProperty("code").GetString());
+        }
+
+        using var set = await http.PutAsJsonAsync(Root + "/settings", new { maxFileMiB = 14, version = 0u }, Ct);
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        var version = (await ReadJsonAsync(set)).GetProperty("version").GetUInt32();
+        var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(14, detail.GetProperty("maxFileMiB").GetInt32());
+        storage.IsConfigured = true;
+        using var accepted = await PostPublicationAsync(http, formId, hash);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        using var lower = await http.PutAsJsonAsync(Root + "/settings", new { maxFileMiB = 6, version }, Ct);
+        Assert.Equal(HttpStatusCode.OK, lower.StatusCode);
+
+        using var scope = host.Services.CreateScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var snapshot = await db.Set<FormVersion>().AsNoTracking().SingleAsync(row => row.DefinitionId == formId, Ct);
+        Assert.Equal(14 * FormFileLimits.BytesPerMiB, snapshot.MaxFileBytes);
+    }
 
     private async Task<FakeTimeProvider> StartClockAsync(int plusMinutes)
     {
@@ -1243,7 +1298,8 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         FakeFormChannel channel,
         TimeProvider clock,
         bool keyRingReady = true,
-        int metaLimitPerMinute = 20) =>
+        int metaLimitPerMinute = 20,
+        IFileStorageStatus? fileStorage = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Forms:MetaCalls:PerOrganizationPerMinute",
@@ -1254,12 +1310,18 @@ public sealed class FormPublicationsTests(ApiFactory factory)
                 services.AddScoped<IStructuredFormChannel>(_ => channel);
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(clock);
+                if (fileStorage is not null) services.AddSingleton(fileStorage);
                 if (!keyRingReady)
                 {
                     services.AddSingleton<IKeyRingReadiness>(new FixedKeyRingReadiness(false));
                 }
             });
         });
+
+    private sealed class SwitchingFileStorage : IFileStorageStatus
+    {
+        public bool IsConfigured { get; set; }
+    }
 
     internal static async Task RunWorkerIterationAsync(IServiceProvider services)
     {

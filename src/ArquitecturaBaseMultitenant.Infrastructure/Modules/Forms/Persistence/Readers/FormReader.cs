@@ -53,7 +53,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             row.Version.SubmitLabel,
             row.Version.QuestionsJson,
             row.Version.TitlesJson,
-            row.Version.ContentHash);
+            row.Version.ContentHash,
+            row.Version.MaxFileBytes);
 
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
 
@@ -465,7 +466,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     version.SubmitLabel,
                     version.QuestionsJson,
                     version.TitlesJson,
-                    version.ContentHash)).SingleOrDefaultAsync(ct);
+                    version.ContentHash,
+                    version.MaxFileBytes)).SingleOrDefaultAsync(ct);
     }
 
     public async Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(

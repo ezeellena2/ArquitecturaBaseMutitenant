@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -28,6 +29,26 @@ public sealed class FormPublicationChecksAndValidationTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateTime NowUtc = new(2026, 12, 3, 16, 0, 0, DateTimeKind.Utc);
+
+    [Theory]
+    [InlineData(6, false, FormDraftErrors.TooManyFilesCode)]
+    [InlineData(5, false, FormPublicationErrors.FilesUnavailableCode)]
+    [InlineData(5, true, null)]
+    public async Task Attachment_checks_validate_the_total_first_and_only_then_need_storage(int maximum, bool configured, string? error)
+    {
+        var input = new FormDraftQuestionInput(null, FormQuestionType.Photo, "Foto", null, false,
+            null, null, null, null, null, null, null, PhotoSource: FormPhotoSource.CameraOnly, MinFiles: 0, MaxFiles: maximum);
+        var definition = FormDefinition.Create("Visita", "VIS", FormAudience.Both, "Enviar", [input, input], []).Value;
+        var result = await new CreatorHarness { FileStorageConfigured = configured }.Policy.CheckDraftAsync(
+            definition.Id, definition.Name, definition.Prefix, definition.ReadDraft(), 1, null, Ct);
+
+        Assert.Equal(error, result.Failure?.Code);
+        if (result.Failure?.Code == FormDraftErrors.TooManyFilesCode)
+        {
+            Assert.Equal(10, result.Failure.Metadata!["limit"]);
+            Assert.Equal(12, result.Failure.Metadata["length"]);
+        }
+    }
 
     [Fact]
     public void Canonical_content_hash_is_deterministic_ignores_prefix_and_omits_empty_titles()
@@ -455,6 +476,7 @@ public sealed class FormPublicationChecksAndValidationTests
     {
         public FormOfferBuilderTests.FakeCatalogReader CatalogReader { get; } = new();
         public List<StructuredFormIssue> ChannelIssues { get; } = [];
+        public bool FileStorageConfigured { get; init; } = true;
 
         /// <summary>Los datos activos de las personas (E16).</summary>
         public List<FormPersonDataActiveRow> PersonData { get; } = [];
@@ -485,7 +507,8 @@ public sealed class FormPublicationChecksAndValidationTests
                 });
                 var recipientFilters = new FormPublicationFiltersPolicy(new FormOfferFilterResolver(CatalogReader, personData), personData);
                 return new FormPublicationPolicy(CatalogReader, filtersPolicy, presentations, values, recipientFilters,
-                    new StubChannel(ChannelIssues), new NoPermissions(), new NoCurrentUser());
+                    new FormFilePublicationPolicy(new FileStorage(FileStorageConfigured), new StubChannel(ChannelIssues)),
+                    new NoPermissions(), new NoCurrentUser());
             }
         }
 
@@ -518,6 +541,8 @@ public sealed class FormPublicationChecksAndValidationTests
                 (presentation ?? FormCatalogPresentation.Default).ToJson());
         }
     }
+
+    private sealed record FileStorage(bool IsConfigured) : IFileStorageStatus;
 
     private sealed class StubChannel(IReadOnlyList<StructuredFormIssue> issues) : IStructuredFormChannel
     {

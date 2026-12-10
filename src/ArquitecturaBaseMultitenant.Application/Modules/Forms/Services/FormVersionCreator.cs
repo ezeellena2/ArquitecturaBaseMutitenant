@@ -26,7 +26,8 @@ internal sealed class FormVersionCreator(
     IAuditLog auditLog,
     IMessageQueue messageQueue,
     ITenantContext tenant,
-    ILiveNoticeOutbox liveNotices)
+    ILiveNoticeOutbox liveNotices,
+    FormSettingsResolver fileSettings)
 {
     public Task LockDraftCatalogsAsync(FormDraft draft, CancellationToken ct)
     {
@@ -45,7 +46,9 @@ internal sealed class FormVersionCreator(
         if (actor.IsFailure) return actor.Error;
         if (actor.Value.TenantId is not { } tenantId || tenantId == Guid.Empty) return AccessErrors.Wrong;
 
-        var sealedVersion = FormVersion.Seal(definition, nextVersionNumber, actor.Value.OwnerUserId, nowUtc);
+        var maxFileMiB = await fileSettings.EffectiveMaxFileMiBAsync(ct);
+        var sealedVersion = FormVersion.Seal(definition, nextVersionNumber, actor.Value.OwnerUserId, nowUtc,
+            maxFileMiB * FormFileLimits.BytesPerMiB);
         if (sealedVersion.IsFailure) return sealedVersion.Error;
 
         var publication = FormPublication.Create(definition.Id, sealedVersion.Value.Id, actor.Value.OwnerUserId, nowUtc);

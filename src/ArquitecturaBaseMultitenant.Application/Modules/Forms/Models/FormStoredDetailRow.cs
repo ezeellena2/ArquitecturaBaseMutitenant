@@ -73,7 +73,8 @@ public sealed record FormStoredPublishedVersionRow(
     string SubmitLabel,
     string QuestionsJson,
     string? TitlesJson,
-    string ContentHash)
+    string ContentHash,
+    int? MaxFileBytes = null)
 {
     public override string ToString() => nameof(FormStoredPublishedVersionRow);
 }

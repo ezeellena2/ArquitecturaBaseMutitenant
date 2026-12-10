@@ -59022,38 +59022,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -59139,13 +59107,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 429,
             "code": "Security.RateLimit.Exceeded",
             "field": null,
@@ -59228,12 +59189,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Elegí un tamaño entre 1 y {0} MB.",
+                      "detail": "Elegí un tamaño dentro del rango permitido.",
                       "code": "Forms.Settings.Invalid",
                       "traceId": "example-trace-id",
                       "errors": {
                         "maxFileMiB": [
-                          "Elegí un tamaño entre 1 y {0} MB."
+                          "Elegí un tamaño dentro del rango permitido."
                         ]
                       }
                     }
@@ -59243,12 +59204,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Choose a size between 1 and {0} MB.",
+                      "detail": "Choose a size within the allowed range.",
                       "code": "Forms.Settings.Invalid",
                       "traceId": "example-trace-id",
                       "errors": {
                         "maxFileMiB": [
-                          "Choose a size between 1 and {0} MB."
+                          "Choose a size within the allowed range."
                         ]
                       }
                     }
@@ -59447,38 +59408,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -59581,15 +59510,8 @@
             "status": 400,
             "code": "Forms.Settings.Invalid",
             "field": "maxFileMiB",
-            "es": "Elegí un tamaño entre 1 y {0} MB.",
-            "en": "Choose a size between 1 and {0} MB."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Elegí un tamaño dentro del rango permitido.",
+            "en": "Choose a size within the allowed range."
           },
           {
             "status": 429,
@@ -59771,38 +59693,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -59888,13 +59778,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 429,
             "code": "Security.RateLimit.Exceeded",
             "field": null,
@@ -59977,12 +59860,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Elegí un tamaño entre 1 y {0} MB.",
+                      "detail": "Elegí un tamaño dentro del rango permitido.",
                       "code": "Forms.Settings.Invalid",
                       "traceId": "example-trace-id",
                       "errors": {
                         "maxFileMiB": [
-                          "Elegí un tamaño entre 1 y {0} MB."
+                          "Elegí un tamaño dentro del rango permitido."
                         ]
                       }
                     }
@@ -59992,12 +59875,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Choose a size between 1 and {0} MB.",
+                      "detail": "Choose a size within the allowed range.",
                       "code": "Forms.Settings.Invalid",
                       "traceId": "example-trace-id",
                       "errors": {
                         "maxFileMiB": [
-                          "Choose a size between 1 and {0} MB."
+                          "Choose a size within the allowed range."
                         ]
                       }
                     }
@@ -60216,38 +60099,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -60350,15 +60201,8 @@
             "status": 400,
             "code": "Forms.Settings.Invalid",
             "field": "maxFileMiB",
-            "es": "Elegí un tamaño entre 1 y {0} MB.",
-            "en": "Choose a size between 1 and {0} MB."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Elegí un tamaño dentro del rango permitido.",
+            "en": "Choose a size within the allowed range."
           },
           {
             "status": 429,

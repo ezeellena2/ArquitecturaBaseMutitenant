@@ -49,6 +49,8 @@ internal sealed partial class FormPublicationService(
 
             var draftCheck = await publicationPolicy.CheckDraftAsync(context.Id, context.Name, context.Prefix, draft,
                 nextVersionNumber, activeQuestions, cancellationToken);
+            if (draftCheck.Failure is { Code: FormDraftErrors.TooManyFilesCode or FormPublicationErrors.FilesUnavailableCode } filesError)
+                return filesError;
 
             var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(cancellationToken);
             var hasAccountWithoutFlow = context.ActiveVersion is not null

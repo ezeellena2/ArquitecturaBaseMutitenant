@@ -205,7 +205,12 @@ internal sealed class FormDraftEditor(
             question.CatalogId,
             question.Presentation is null ? null : new FormCatalogPresentationDetail(question.Presentation.Title, question.Presentation.Description),
             [.. question.Options.Select(option => new FormChoiceResponse(option.ChoiceId, option.Label))],
-            recipientFilters.GetValueOrDefault(question.FieldId)))];
+            recipientFilters.GetValueOrDefault(question.FieldId))
+        {
+            PhotoSource = question.PhotoSource,
+            MinFiles = question.MinFiles,
+            MaxFiles = question.MaxFiles,
+        })];
 
     public static IReadOnlyList<FormSectionTitleResponse> ToTitleResponses(IReadOnlyList<FormDraftTitle> titles) =>
         [.. titles.Select(title => new FormSectionTitleResponse(title.TitleId, title.Text, title.Start))];
@@ -225,7 +230,8 @@ internal sealed class FormDraftEditor(
             question.CatalogId,
             question.Presentation is null ? null : new FormCatalogPresentation(question.Presentation.Title, question.Presentation.Description),
             question.Options is null ? [] : [.. question.Options.Select(option => new FormDraftChoiceInput(option.ChoiceId, option.Label))],
-            recipientFilters is not null && index < recipientFilters.Count ? recipientFilters[index] : null))];
+            recipientFilters is not null && index < recipientFilters.Count ? recipientFilters[index] : null,
+            question.PhotoSource, question.MinFiles, question.MaxFiles))];
 
     private static IReadOnlyList<FormDraftTitleInput> ToDraftTitles(IReadOnlyList<FormSectionTitleInput>? titles) =>
         titles is null ? [] : [.. titles.Select(title => new FormDraftTitleInput(title.TitleId, title.Text, title.Start!.Value))];

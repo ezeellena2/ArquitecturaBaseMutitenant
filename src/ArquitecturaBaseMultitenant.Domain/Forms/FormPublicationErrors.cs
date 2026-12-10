@@ -6,6 +6,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 public static class FormPublicationErrors
 {
     public const string FilesUnavailableCode = "Forms.Publication.FilesUnavailable";
+    public static readonly Error FilesUnavailable = Error.ServiceUnavailable(FilesUnavailableCode, "File storage isn't set up yet.");
 
     public const string IncompleteCode = "Forms.Publication.Incomplete";
     public static Error Incomplete(IReadOnlyDictionary<string, string[]> errors) =>

@@ -23,8 +23,10 @@ public sealed class FormVersion : Entity, ITenantOwned
     public string ContentHash { get; private set; } = string.Empty;
     public DateTime CreatedAtUtc { get; private set; }
     public Guid CreatedByUserId { get; private set; }
+    public int? MaxFileBytes { get; private set; }
 
-    public static Result<FormVersion> Seal(FormDefinition definition, int number, Guid createdByUserId, DateTime createdAtUtc)
+    public static Result<FormVersion> Seal(FormDefinition definition, int number, Guid createdByUserId, DateTime createdAtUtc,
+        int? maxFileBytes = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
@@ -50,6 +52,7 @@ public sealed class FormVersion : Entity, ITenantOwned
             ContentHash = draft.ComputeContentHash(definition.Name),
             CreatedAtUtc = createdAtUtc,
             CreatedByUserId = createdByUserId,
+            MaxFileBytes = maxFileBytes,
         };
     }
 
@@ -99,4 +102,6 @@ public sealed class FormVersion : Entity, ITenantOwned
     public IReadOnlyList<FormDraftQuestion> ReadQuestions() => FormDraft.QuestionsFromJson(QuestionsJson);
 
     public IReadOnlyList<FormDraftTitle> ReadTitles() => FormDraft.TitlesFromJson(TitlesJson);
+
+    public int ReadMaxFileBytes() => MaxFileBytes ?? FormFileLimits.DefaultFileMiB * FormFileLimits.BytesPerMiB;
 }

@@ -6,6 +6,11 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 public static class FormDraftErrors
 {
     public const string TooManyFilesCode = "Forms.Draft.TooManyFiles";
+    public static Error TooManyFiles(int count) => Field(TooManyFilesCode,
+        "WhatsApp accepts 10 files per response.", "questions", ErrorType.Validation) with
+        {
+            Metadata = new Dictionary<string, object?> { ["limit"] = FormFileLimits.MaxFilesPerResponse, ["length"] = count },
+        };
 
     public const string QuestionInvalidCode = "Forms.Draft.QuestionInvalid";
     public static Error QuestionInvalid(int index) =>

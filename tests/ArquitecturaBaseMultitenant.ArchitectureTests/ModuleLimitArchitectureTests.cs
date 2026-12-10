@@ -17,6 +17,7 @@ public sealed class ModuleLimitArchitectureTests
 {
     private const string Assistant = "ArquitecturaBaseMultitenant.Application.Modules.Assistant";
     private const string WhatsApp = "ArquitecturaBaseMultitenant.Application.Modules.WhatsApp";
+    private const string Forms = "ArquitecturaBaseMultitenant.Application.Modules.Forms";
     private const string AssistantPlatformSettings = Assistant + ".Models.PlatformAssistantSettingsResponse";
     private const string WhatsAppPlatformSettings = WhatsApp + ".Interfaces.Persistence.WhatsAppPlatformSettingsRow";
 
@@ -48,6 +49,11 @@ public sealed class ModuleLimitArchitectureTests
             {
                 [WhatsApp + ".Services.PlatformWhatsAppSettingsService"] =
                     "su GET devuelve el máximo guardado para que Plataforma lo vea y lo edite; no lo usa como tope",
+            }),
+        new("forms.maxFileMiB", Forms + ".Interfaces.Persistence.FormPlatformSettingsRow", "get_MaxFileMiB",
+            Forms + ".Services.FormsModuleLimitContributor", new Dictionary<string, string>
+            {
+                [Forms + ".Services.FormSettingsService"] = "su GET de Plataforma muestra el máximo que se edita; no lo aplica como tope",
             }),
     ];
 

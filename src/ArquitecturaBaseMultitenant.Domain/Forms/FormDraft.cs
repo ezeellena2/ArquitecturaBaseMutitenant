@@ -132,8 +132,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
     private static Result<FormDraftQuestion> BuildQuestion(int index, FormDraftQuestionInput input,
         FormDraftQuestion? previous, IReadOnlySet<Guid>? publishedFieldIds)
     {
-        // K1 solo publica los tipos de archivo. B2 valida sus opciones antes de permitir guardar un borrador con ellos.
-        if (input.Type is FormQuestionType.Photo or FormQuestionType.Document || !Enum.IsDefined(input.Type))
+        if (!Enum.IsDefined(input.Type) || !ValidateFileBounds(input))
             return FormDraftErrors.QuestionInvalid(index);
 
         var label = (input.Label ?? string.Empty).Trim();
@@ -154,8 +153,21 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         if (CheckRecipientFilters(index, input) is { } invalidFilter) return invalidFilter;
         IReadOnlyList<FormRecipientFilter>? recipientFilters = input.RecipientFilters is { Count: > 0 } filters ? [.. filters] : null;
 
-        return new FormDraftQuestion(fieldId, input.Type, label, help, input.Required, input.MaxLength, decimals,
-            minSelections, maxSelections, input.CatalogId, presentation, builtOptions.Value, recipientFilters);
+        return new FormDraftQuestion(fieldId, input.Type, label, help, input.MinFiles is { } min ? min > 0 : input.Required,
+            input.MaxLength, decimals, minSelections, maxSelections, input.CatalogId, presentation, builtOptions.Value,
+            recipientFilters, input.PhotoSource, input.MinFiles, input.MaxFiles);
+    }
+
+    private static bool ValidateFileBounds(FormDraftQuestionInput input)
+    {
+        if (input.Type is not (FormQuestionType.Photo or FormQuestionType.Document))
+            return input.PhotoSource is null && input.MinFiles is null && input.MaxFiles is null;
+        if (input.MinFiles is not { } min || input.MaxFiles is not { } max || min < 0 || min > max
+            || max is < 1 or > FormFileLimits.MaxFilesPerResponse)
+            return false;
+        return input.Type == FormQuestionType.Photo
+            ? input.PhotoSource is { } source && Enum.IsDefined(source)
+            : input.PhotoSource is null;
     }
 
     /// <summary>
@@ -325,7 +337,8 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
 public sealed record FormDraftQuestion(Guid FieldId, FormQuestionType Type, string Label, string? Help, bool Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoice> Options,
-    IReadOnlyList<FormRecipientFilter>? RecipientFilters = null);
+    IReadOnlyList<FormRecipientFilter>? RecipientFilters = null, FormPhotoSource? PhotoSource = null,
+    int? MinFiles = null, int? MaxFiles = null);
 
 /// <summary>Una opción propia de una pregunta de selección (E14, §3).</summary>
 public sealed record FormDraftChoice(Guid ChoiceId, string Label);
@@ -340,7 +353,8 @@ public sealed record FormDraftTitle(Guid TitleId, string Text, int Start);
 public sealed record FormDraftQuestionInput(Guid? FieldId, FormQuestionType Type, string? Label, string? Help, bool Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoiceInput>? Options,
-    IReadOnlyList<FormRecipientFilter>? RecipientFilters = null);
+    IReadOnlyList<FormRecipientFilter>? RecipientFilters = null, FormPhotoSource? PhotoSource = null,
+    int? MinFiles = null, int? MaxFiles = null);
 
 /// <summary>Entrada al dominio para una opción propia; una nueva llega con <see cref="ChoiceId"/> en <c>null</c>.</summary>
 public sealed record FormDraftChoiceInput(Guid? ChoiceId, string? Label);

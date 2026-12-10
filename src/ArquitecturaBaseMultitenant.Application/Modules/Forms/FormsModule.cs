@@ -22,6 +22,7 @@ public static class FormsModule
             .ValidateOnStart();
         services.AddSingleton<IFeatureDefinitionContributor, FormsFeatureDefinitionContributor>();
         services.AddScoped<IModuleCapabilityContributor, FormsCapabilityContributor>();
+        services.AddScoped<IModuleLimitContributor, FormsModuleLimitContributor>();
         services.AddScoped<IModuleActivationObserver, FormsModuleActivationObserver>();
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
         services.AddScoped<IFormCatalogService, FormCatalogService>();
@@ -46,6 +47,8 @@ public static class FormsModule
         services.AddScoped<IAssistantActionSource, FormPersonDataActionSource>();
         services.AddScoped<IAssistantActionSource, FormDefinitionActionSource>();
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();
+        services.AddScoped<IFormSettingsService, FormSettingsService>();
+        services.AddScoped<FormSettingsResolver>();
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();
         services.AddScoped<FormRecipientFilterPolicy>();
@@ -59,6 +62,7 @@ public static class FormsModule
         services.AddScoped<FormPreviewBuilder>();
         services.AddScoped<FormPublicationFiltersPolicy>();
         services.AddScoped<FormPublicationPolicy>();
+        services.AddScoped<FormFilePublicationPolicy>();
         services.AddScoped<FormPublicationChannelGuard>();
         services.AddScoped<FormVersionCreator>();
         services.AddSingleton<IQueuedMessageContributor, FormsQueuedMessageContributor>();

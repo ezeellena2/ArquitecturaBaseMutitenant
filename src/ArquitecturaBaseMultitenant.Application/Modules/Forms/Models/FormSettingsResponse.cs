@@ -5,3 +5,5 @@ public sealed record FormOrganizationSettingsResponse(int MaxFileMiB, int Platfo
 
 /// <summary>El tope de archivo guardado en Plataforma.</summary>
 public sealed record FormPlatformSettingsResponse(int MaxFileMiB, uint Version);
+
+public sealed record UpdateFormSettingsRequest(int? MaxFileMiB, uint? Version);
