@@ -22,7 +22,8 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             "whatsapp.drain-inbound",
             DefaultRetries,
             requiresKeyRing: true,
-            runsAsPlatform: true),
+            runsAsPlatform: true,
+            executionTimeout: TimeSpan.FromMinutes(3)),
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             DefaultRetries,

@@ -1362,13 +1362,14 @@ public sealed partial class MigrationSqlTests
 
     private static void CheckDropIndexCall(MethodScan scan, InvocationExpressionSyntax invocation)
     {
+        var indexName = TryReadStringArg(invocation, scan.Constants, 0, "name") ?? "<sin nombre>";
         if (TryReadTable(scan, invocation, 1, "table", 2, out var table)
-            && (scan.CreatedTables.Contains(table) || scan.DroppedTables.Contains(table)))
+            && (scan.CreatedTables.Contains(table) || scan.DroppedTables.Contains(table)
+                || scan.IsFlowSessionIndexRollback(table, indexName)))
         {
             return;
         }
 
-        var indexName = TryReadStringArg(invocation, scan.Constants, 0, "name") ?? "<sin nombre>";
         scan.Violation($"DropIndex '{indexName}' sobre tabla existente debe usar Sql(\"DROP INDEX CONCURRENTLY IF EXISTS ...\", suppressTransaction: true).");
     }
 
@@ -1957,6 +1958,11 @@ public sealed partial class MigrationSqlTests
         public HashSet<ConstraintKey> AddedNotValid { get; } = [];
 
         public HashSet<ConstraintKey> Validated { get; } = [];
+
+        // Se conserva el índice si el Down se niega con una recepción activa. La tabla ya está bloqueada.
+        public bool IsFlowSessionIndexRollback(TableRef table, string indexName) =>
+            fileName == "20261210004250_WhatsAppFlowSessionFiles.cs" && methodName == "Down"
+            && table == new TableRef("tenant", "WhatsAppFlowSessions") && indexName == "IX_WhatsAppFlowSessions_OpenBinding";
 
         public void Violation(string message) => violations.Add($"{fileName} ({methodName}): {message}");
 

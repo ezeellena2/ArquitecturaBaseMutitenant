@@ -36,13 +36,13 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
 /// E14 (B9, §3, §6.7, §14, §16, decisión 207 y ADR 0060): recepción por webhook de <c>interactive.nfm_reply</c> (<c>ProtectedFlowResponse</c>
-/// hasta 24 KiB, rechazada y visible si supera 16 KiB), captura para clientes sin cuenta y sin <c>ExecutionActor</c> fuera de la UoW del
+/// hasta 96 KiB, con presupuestos de respuesta de 16 KiB sin archivos y 64 KiB con archivos), captura para clientes sin cuenta y sin <c>ExecutionActor</c> fuera de la UoW del
 /// procesador y sin pasar por el bot, lectura regional de números, vencimiento por la hora firmada de Meta, revocación de permisos/módulo,
 /// mensaje trabado sin frenar a los demás, reintentos 30/90/210/450/930 s hasta 15 min, perfil desconocido conservado 24 h para otra copia
 /// y migración <c>WhatsAppFlowReplies</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
+public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
 {
     private const string FormsRoot = FormsTestData.Forms;
     private const string CustomersInbox = "/api/organization/whatsapp/customers";
@@ -183,20 +183,20 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         Assert.Equal(WhatsAppErrors.FlowResponseTooLargeCode, over16Session.ErrorCode);
         Assert.NotNull(over16Session.ResponseMessageId);
 
-        var (over24SessionId, over24Token) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, englishChatId, formId, versionId);
-        var over24Wamid = "wamid.nfm." + Guid.NewGuid().ToString("N");
-        var over24Json = JsonSerializer.Serialize(new Dictionary<string, object?>
+        var (over64SessionId, over64Token) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, englishChatId, formId, versionId);
+        var over64Wamid = "wamid.nfm." + Guid.NewGuid().ToString("N");
+        var over64Json = JsonSerializer.Serialize(new Dictionary<string, object?>
         {
-            ["flow_token"] = over24Token,
-            [textFieldKey] = new string('y', 28_000),
+            ["flow_token"] = over64Token,
+            [textFieldKey] = new string('y', 68_000),
             [numberFieldKey] = "10",
             [choiceFieldKey] = "o1",
         });
-        await SendNfmReplyWebhookAsync(host, anonymous, phoneId, englishPhone, over24Wamid, over24Json);
-        var over24Session = await ReadSessionAsync(host.Services, tenantId, over24SessionId);
-        Assert.Equal(WhatsAppFlowSessionState.Rejected, over24Session.State);
-        Assert.Equal(WhatsAppErrors.FlowResponseTooLargeCode, over24Session.ErrorCode);
-        Assert.NotNull(over24Session.ResponseMessageId);
+        await SendNfmReplyWebhookAsync(host, anonymous, phoneId, englishPhone, over64Wamid, over64Json);
+        var over64Session = await ReadSessionAsync(host.Services, tenantId, over64SessionId);
+        Assert.Equal(WhatsAppFlowSessionState.Rejected, over64Session.State);
+        Assert.Equal(WhatsAppErrors.FlowResponseTooLargeCode, over64Session.ErrorCode);
+        Assert.NotNull(over64Session.ResponseMessageId);
 
         // 5) Sesión vencida según la hora firmada por Meta (OccurredAtUtc > ExpiresAtUtc) -> Expired con WhatsApp.Flow.SessionExpired.
         var (expiredSessionId, expiredToken) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, englishChatId, formId, versionId);

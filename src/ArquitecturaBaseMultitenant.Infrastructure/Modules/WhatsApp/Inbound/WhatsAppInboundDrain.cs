@@ -115,7 +115,7 @@ internal sealed class WhatsAppInboundDrain(
                     ? await ProcessFlowReplyAsync(claim, ct)
                     : await ProcessAsync(claim, ct);
                 if (result.IsSuccess) processed++;
-                else await FailClaimAsync(claim, ct);
+                else await FailClaimAsync(claim, ct, result.Error);
             }
             catch (Exception exception) when (!ct.IsCancellationRequested)
             {
@@ -163,7 +163,9 @@ internal sealed class WhatsAppInboundDrain(
         await using (var captureScope = scopes.CreateAsyncScope())
         {
             captureScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(pending.OrganizationId, TenantKind.Business);
-            captured = await captureScope.ServiceProvider.GetRequiredService<IStructuredRecordSink>().CaptureAsync(pending.Capture, ct);
+            captured = pending.Files is { } files
+                ? await captureScope.ServiceProvider.GetRequiredService<WhatsAppFlowFileCapture>().CaptureAsync(pending, files, ct)
+                : await captureScope.ServiceProvider.GetRequiredService<IStructuredRecordSink>().CaptureAsync(pending.Capture, ct);
         }
 
         if (captured.IsFailure && captured.Error.Type is ErrorType.Failure or ErrorType.ServiceUnavailable)
@@ -176,7 +178,7 @@ internal sealed class WhatsAppInboundDrain(
         return await completeScope.ServiceProvider.GetRequiredService<IWhatsAppFlowReplyService>().CompleteAsync(pending, captured, ct);
     }
 
-    private async Task FailClaimAsync(WhatsAppInboundClaim claim, CancellationToken ct)
+    private async Task FailClaimAsync(WhatsAppInboundClaim claim, CancellationToken ct, Error? error = null)
     {
         await using var failed = scopes.CreateAsyncScope();
         if (claim.IsFlowReply)
@@ -186,7 +188,7 @@ internal sealed class WhatsAppInboundDrain(
                 failed.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(orgId, TenantKind.Business);
             }
 
-            await failed.ServiceProvider.GetRequiredService<IWhatsAppFlowReplyService>().FailAsync(claim, ct);
+            await failed.ServiceProvider.GetRequiredService<IWhatsAppFlowReplyService>().FailAsync(claim, ct, error);
             return;
         }
 

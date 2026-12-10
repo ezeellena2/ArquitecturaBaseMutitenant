@@ -15,7 +15,16 @@ public sealed record WhatsAppPendingFlowCapture(
     Guid? OriginalUserId,
     StructuredRecordCapture Capture)
 {
+    public WhatsAppPendingFlowFiles? Files { get; init; }
+
     public override string ToString() => nameof(WhatsAppPendingFlowCapture);
+}
+
+/// <summary>El trabajo de archivos sale del reclamo con su lease vigente y sin transportar el token de Meta.</summary>
+public sealed record WhatsAppPendingFlowFiles(Guid ChannelId, string PhoneNumberId, DateTime LeaseUntilUtc, int MaxFileBytes,
+    IReadOnlyList<WhatsAppFlowFileReference> Items, bool IsResume)
+{
+    public override string ToString() => nameof(WhatsAppPendingFlowFiles);
 }
 
 /// <summary>Salida de reclamar y validar una respuesta <c>interactive.nfm_reply</c> en WhatsApp (E14, §6.7).</summary>
@@ -42,7 +51,7 @@ public interface IWhatsAppFlowReplyService
 
     Task<Result> CompleteAsync(WhatsAppPendingFlowCapture pending, Result<StructuredRecordReceipt> captureResult, CancellationToken ct);
 
-    Task<Result> FailAsync(WhatsAppInboundClaim claim, CancellationToken ct);
+    Task<Result> FailAsync(WhatsAppInboundClaim claim, CancellationToken ct, Error? error = null);
 
     Task<Result<IReadOnlyList<Guid>>> ListOrganizationsWithExpiredOffersAsync(CancellationToken ct);
 

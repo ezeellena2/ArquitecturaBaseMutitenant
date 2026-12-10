@@ -18,7 +18,9 @@ public sealed record WhatsAppFormMessageRow(
     string? SessionErrorCode,
     string? SessionErrorFieldLabel,
     Guid? SessionResponseMessageId,
-    bool OutboundFormTextCleared)
+    bool OutboundFormTextCleared,
+    int? ExpectedFileCount = null,
+    bool RetryingFiles = false)
 {
     public override string ToString() => nameof(WhatsAppFormMessageRow);
 }

@@ -13,7 +13,9 @@ public static class StructuredAnswerRules
     public const int DefaultShortTextChars = 80;
     public const int DefaultLongTextChars = 600;
     public const int MaxNumberIntegerDigits = 15;
-    public const int MaxFilesPerResponse = 10;
+    public const int MaxFilesPerResponse = StructuredRecordFileLimits.Count;
+    public const long MaxFileBytesPerResponse = StructuredRecordFileLimits.ByteLength;
+    public const string RecordFileUse = "forms:record";
 
     public static IReadOnlyList<string> PhotoMediaTypes => FileMediaTypes.Images;
 
@@ -31,4 +33,5 @@ public static class StructuredAnswerRules
     /// <summary>El código que devuelve el guardado cuando la respuesta no coincide; el canal rechaza antes con el mismo.</summary>
     public const string InvalidResponseCode = "Forms.Record.InvalidResponse";
     public const string FileRejectedCode = "Forms.Record.FileRejected";
+    public const string FileDownloadFailedCode = "Forms.Record.FileDownloadFailed";
 }

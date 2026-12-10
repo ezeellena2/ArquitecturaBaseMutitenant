@@ -53,16 +53,20 @@ public static class WhatsAppFormMessageStateBuilder
 
         return row.SessionState.Value switch
         {
-            WhatsAppFlowSessionState.Pending => new WhatsAppChatMessageFormResponse(
+            WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving => new WhatsAppChatMessageFormResponse(
                 row.FlowSessionId,
                 row.SessionFormName,
                 row.SessionVersionNumber,
-                WhatsAppMessageFormState.Saving,
+                row.SessionState == WhatsAppFlowSessionState.Receiving ? WhatsAppMessageFormState.Receiving : WhatsAppMessageFormState.Saving,
                 ErrorCode: null,
                 ErrorFieldLabel: null,
                 DisplayNumber: null,
                 Values: null,
-                CanReadValues: false),
+                CanReadValues: false)
+            {
+                FileCount = row.SessionState == WhatsAppFlowSessionState.Receiving ? row.ExpectedFileCount : null,
+                Retrying = row.SessionState == WhatsAppFlowSessionState.Receiving && row.RetryingFiles ? true : null,
+            },
             WhatsAppFlowSessionState.Expired => new WhatsAppChatMessageFormResponse(
                 row.FlowSessionId,
                 row.SessionFormName,

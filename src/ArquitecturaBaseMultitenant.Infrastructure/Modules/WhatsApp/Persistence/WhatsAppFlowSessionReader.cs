@@ -41,13 +41,13 @@ internal sealed class WhatsAppFlowSessionReader(ApplicationDbContext context, IT
         return await context.Set<WhatsAppFlowSession>().AsNoTracking()
             .Where(session => session.TenantId == tenantId
                 && ids.Contains(session.BindingId)
-                && session.State == WhatsAppFlowSessionState.Pending
-                && (session.ExpiresAtUtc > nowUtc
+                && (session.State == WhatsAppFlowSessionState.Receiving
+                    || session.State == WhatsAppFlowSessionState.Pending && (session.ExpiresAtUtc > nowUtc
                     || session.ResponseMessageId != null
                     || chats.Any(chat => chat.Id == session.ConversationId
                         && queuedReplies.Any(message => message.ChannelId == chat.ChannelId
                             && message.OccurredAtUtc <= session.ExpiresAtUtc
-                            && contacts.Any(contact => contact.Id == message.ContactId && contact.WaId == chat.WaId)))))
+                            && contacts.Any(contact => contact.Id == message.ContactId && contact.WaId == chat.WaId))))))
             .GroupBy(session => session.BindingId)
             .Select(group => new WhatsAppFlowOpenSessionsRow(group.Key, group.Max(session => session.ExpiresAtUtc), group.Count()))
             .ToListAsync(ct);

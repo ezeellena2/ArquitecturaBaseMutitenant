@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -14,6 +15,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal static class WhatsAppFlowReplySchedule
 {
     private static readonly int[] RetrySeconds = [30, 90, 210, 450, 930];
+    private static readonly TimeSpan FileRetryWindow = TimeSpan.FromDays(1);
+    private static readonly IReadOnlyList<TimeSpan> FileDelays = QueuedMessageDefinition.DoublingDelays(
+        TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), FileRetryWindow);
 
     public const int MinRetriesBeforeReject = 5;
 
@@ -25,6 +29,14 @@ internal static class WhatsAppFlowReplySchedule
     {
         var index = Math.Clamp(attempts - 1, 0, RetrySeconds.Length - 1);
         return TimeSpan.FromSeconds(RetrySeconds[index]);
+    }
+
+    public static TimeSpan? NextFileDelay(int attempts, TimeSpan age)
+    {
+        if (attempts >= MinRetriesBeforeReject && age >= FileRetryWindow) return null;
+        var delay = FileDelays[Math.Clamp(attempts - 1, 0, FileDelays.Count - 1)];
+        var remaining = FileRetryWindow - age;
+        return attempts >= MinRetriesBeforeReject && remaining < delay ? remaining : delay;
     }
 }
 
@@ -63,6 +75,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             || context.Contact is not { } contact
             || message.ProtectedFlowResponse is null)
         {
+            if (await FindReceivingSessionAsync(message, ct) is not null) return ReplyUnavailable;
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
@@ -81,7 +94,8 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         if (session is not null)
         {
             sessionChat = await chats.GetByIdForUpdateAsync(session.ConversationId, ct);
-            if (sessionChat is null || !string.Equals(sessionChat.WaId, waId.Value, StringComparison.Ordinal))
+            if (sessionChat is null || sessionChat.ChannelId != channel.Id
+                || !string.Equals(sessionChat.WaId, waId.Value, StringComparison.Ordinal))
             {
                 session = null;
                 sessionChat = null;
@@ -90,11 +104,13 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
 
         var clampedOccurredAtUtc = message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc;
         var existingChatMessage = await chats.GetByWamidAsync(message.Wamid, ct);
+        if (session is null && await FindReceivingSessionAsync(existingChatMessage, ct) is not null)
+            return ReplyUnavailable;
 
         if (session is not null
             && existingChatMessage is not null
             && session.ResponseMessageId == existingChatMessage.Id
-            && session.State != WhatsAppFlowSessionState.Pending)
+            && session.State is not (WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving))
         {
             message.ClearProfileName();
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
@@ -102,7 +118,9 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
 
         // Sin sesión vigente o cuando llega un segundo nfm_reply con otro wamid sobre una sesión ya consumida: entra como no reconocido.
         if (session is null
-            || session.State != WhatsAppFlowSessionState.Pending
+            || session.State is not (WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving)
+            || (existingChatMessage is not null && existingChatMessage.ChatId != session.ConversationId)
+            || (session.State == WhatsAppFlowSessionState.Receiving && session.ResponseMessageId != existingChatMessage?.Id)
             || (session.ResponseMessageId is { } boundMsgId && boundMsgId != existingChatMessage?.Id))
         {
             await WriteUnrecognizedReplyAsync(channel, waId, message, existingChatMessage, clampedOccurredAtUtc, nowUtc, liveNotices, ct);
@@ -199,7 +217,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             verification.Values!,
             session.Culture);
 
-        return WhatsAppFlowReplyClaimResult.ReadyToCapture(new WhatsAppPendingFlowCapture(
+        var pending = new WhatsAppPendingFlowCapture(
             claim,
             organizationId,
             session.Id,
@@ -207,8 +225,35 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             chatMessage.Id,
             effectiveOccurredAtUtc,
             message.OriginalUserId,
-            capture));
+            capture);
+
+        if (verification.Files is { Count: > 0 } files)
+        {
+            var isResume = session.State == WhatsAppFlowSessionState.Receiving;
+            session.BeginReceiving(chatMessage.Id, files.Count);
+            pending = pending with
+            {
+                Files = new WhatsAppPendingFlowFiles(channel.Id, channel.PhoneNumberId, message.LeaseUntilUtc!.Value,
+                    verification.MaxFileBytes!.Value, files, isResume),
+            };
+        }
+
+        return WhatsAppFlowReplyClaimResult.ReadyToCapture(pending);
     }
+
+    public async Task<WhatsAppFlowSession?> FindReceivingSessionAsync(WhatsAppMessage message, CancellationToken ct) =>
+        await FindReceivingSessionAsync(await chats.GetByWamidAsync(message.Wamid, ct), ct);
+
+    private async Task<WhatsAppFlowSession?> FindReceivingSessionAsync(WhatsAppChatMessage? chatMessage, CancellationToken ct)
+    {
+        if (chatMessage?.FlowSessionId is not { } sessionId) return null;
+        var session = await sessions.GetForUpdateAsync(sessionId, ct);
+        return session is { State: WhatsAppFlowSessionState.Receiving } && session.ResponseMessageId == chatMessage.Id
+            && session.ConversationId == chatMessage.ChatId ? session : null;
+    }
+
+    private static readonly Error ReplyUnavailable = Error.ServiceUnavailable(
+        StructuredAnswerRules.FileDownloadFailedCode, "The file response could not be read.");
 
     public async Task<Guid?> RejectExhaustedSessionAsync(
         WhatsAppMessage message,

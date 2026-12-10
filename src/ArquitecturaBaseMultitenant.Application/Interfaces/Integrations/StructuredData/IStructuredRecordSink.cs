@@ -9,5 +9,12 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Struct
 /// </summary>
 public interface IStructuredRecordSink
 {
+    /// <summary>Desde esta llamada el receptor se encarga de confirmar o descartar todos los archivos entregados.</summary>
     Task<Result<StructuredRecordReceipt>> CaptureAsync(StructuredRecordCapture capture, CancellationToken ct);
+
+    /// <summary>Recupera una captura anterior del mismo recibo. Si todavía no se guardó, devuelve éxito con null.</summary>
+    Task<Result<StructuredRecordReceipt?>> TryReplayAsync(
+        StructuredRecordCapture capture,
+        IReadOnlyList<StructuredRecordFileFingerprint> expectedFiles,
+        CancellationToken ct) => Task.FromResult(Result.Success<StructuredRecordReceipt?>(null));
 }

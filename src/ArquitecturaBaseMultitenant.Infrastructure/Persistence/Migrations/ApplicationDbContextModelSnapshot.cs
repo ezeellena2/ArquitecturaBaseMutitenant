@@ -6469,6 +6469,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int?>("ExpectedFileCount")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -6547,6 +6550,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ExpiresAtUtc", "Id")
                         .HasDatabaseName("IX_WhatsAppFlowSessions_ActiveOffer")
                         .HasFilter("\"ProtectedOffer\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "TenantId", "BindingId" }, "IX_WhatsAppFlowSessions_OpenBinding")
+                        .HasFilter("\"State\" IN ('Pending', 'Receiving')");
 
                     b.ToTable("WhatsAppFlowSessions", "tenant", t =>
                         {

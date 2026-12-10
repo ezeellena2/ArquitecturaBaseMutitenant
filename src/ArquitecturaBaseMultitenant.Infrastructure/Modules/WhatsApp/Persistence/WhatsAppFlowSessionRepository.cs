@@ -77,6 +77,7 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
             SELECT * FROM tenant."WhatsAppFlowSessions"
             WHERE "TenantId" = {tenantId}
               AND "ProtectedOffer" IS NOT NULL
+              AND "State" <> 'Receiving'
               AND ("State" <> 'Pending'
                 OR ("ExpiresAtUtc" <= {nowUtc} AND ("ResponseMessageId" IS NULL OR "ExpiresAtUtc" <= {abandonedBeforeUtc})))
             ORDER BY "ExpiresAtUtc", "Id"

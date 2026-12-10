@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Models.Files;
+
 namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 
 /// <summary>
@@ -37,7 +39,21 @@ public sealed record StructuredRecordCapture(
     IReadOnlyList<StructuredCapturedValue> Values,
     string? Culture = null)
 {
+    public IReadOnlyList<StructuredCapturedFile> Files { get; init; } = [];
+
     public override string ToString() => nameof(StructuredRecordCapture);
+}
+
+/// <summary>Un archivo verificado de la respuesta, en su posición dentro de la pregunta (desde cero).</summary>
+public sealed record StructuredCapturedFile(Guid FieldId, int Position, VerifiedFile File)
+{
+    public override string ToString() => nameof(StructuredCapturedFile);
+}
+
+/// <summary>Identidad del archivo anunciado por el canal para recuperar una respuesta ya guardada, sin volver a bajarlo.</summary>
+public sealed record StructuredRecordFileFingerprint(Guid FieldId, int Position, string Sha256, string FileName, long? ByteLength = null)
+{
+    public override string ToString() => nameof(StructuredRecordFileFingerprint);
 }
 
 /// <summary>Un valor formateado para mostrar en la tarjeta de una respuesta capturada.</summary>

@@ -332,13 +332,13 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
         WhatsAppMetaJson.TryProperty(element, name, out value);
 
     /// <summary>
-    /// Acota el <c>response_json</c> de un Flow a 24 KiB antes de cifrarlo (E14, §3 y B9). Si supera 24 KiB, conserva solo el
+    /// Acota el <c>response_json</c> al mayor presupuesto del verificador antes de cifrarlo. Si lo supera, conserva solo el
     /// <c>flow_token</c> con una marca de exceso para que el procesador rechace la sesión de forma visible con <c>ResponseTooLarge</c>.
     /// </summary>
     private static string NormalizeFlowResponse(string? rawResponse)
     {
         var raw = string.IsNullOrEmpty(rawResponse) ? "{}" : rawResponse;
-        if (Encoding.UTF8.GetByteCount(raw) <= WhatsAppMessage.MaxProtectedFlowResponseBytes)
+        if (Encoding.UTF8.GetByteCount(raw) <= WhatsAppFlowLimits.MaxResponseBytesWithFiles)
         {
             return raw;
         }

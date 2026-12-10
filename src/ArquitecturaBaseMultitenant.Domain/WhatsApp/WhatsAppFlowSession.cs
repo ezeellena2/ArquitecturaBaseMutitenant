@@ -9,6 +9,7 @@ public enum WhatsAppFlowSessionState
     Completed,
     Rejected,
     Expired,
+    Receiving,
 }
 
 /// <summary>
@@ -41,6 +42,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public string? ErrorCode { get; private set; }
     public string? ErrorFieldLabel { get; private set; }
     public Guid? ResponseMessageId { get; private set; }
+    public int? ExpectedFileCount { get; private set; }
     public string? ProtectedOffer { get; private set; }
     public string? OfferHash { get; private set; }
 
@@ -103,6 +105,20 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         ResponseMessageId = responseMessageId;
     }
 
+    /// <summary>Conserva la oferta hasta que termine la captura y anuncia cuántos archivos se están bajando.</summary>
+    public void BeginReceiving(Guid responseMessageId, int expectedFileCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(expectedFileCount, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(expectedFileCount, StructuredRecordFileLimits.Count);
+        if (State is not (WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving)
+            || ExpectedFileCount is { } existing && existing != expectedFileCount)
+            throw new InvalidOperationException("The session cannot receive these files.");
+
+        AttachResponse(responseMessageId);
+        State = WhatsAppFlowSessionState.Receiving;
+        ExpectedFileCount = expectedFileCount;
+    }
+
     /// <summary>Marca la sesión como completada con el comprobante emitido por Forms y purga la oferta (E14, §6.7 y T19).</summary>
     public void Complete(Guid responseMessageId, Guid recordId, string recordNumber)
     {
@@ -114,6 +130,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
             throw new ArgumentException("RecordNumber exceeds maximum length.", nameof(recordNumber));
 
         State = WhatsAppFlowSessionState.Completed;
+        ExpectedFileCount = null;
         RecordId = recordId;
         RecordNumber = trimmed;
         ErrorCode = null;
@@ -127,6 +144,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         AttachResponse(responseMessageId);
         ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
         State = WhatsAppFlowSessionState.Rejected;
+        ExpectedFileCount = null;
         RecordId = null;
         RecordNumber = null;
         ErrorCode = NormalizeErrorCode(errorCode);
@@ -140,6 +158,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         AttachResponse(responseMessageId);
         ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
         State = WhatsAppFlowSessionState.Expired;
+        ExpectedFileCount = null;
         RecordId = null;
         RecordNumber = null;
         ErrorCode = NormalizeErrorCode(errorCode);

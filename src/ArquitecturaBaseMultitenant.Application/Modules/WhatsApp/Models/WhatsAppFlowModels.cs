@@ -34,7 +34,7 @@ public sealed record WhatsAppFlowFieldEntry(
 public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields, int? MaxFileBytes = null);
 
 /// <summary>Metadatos de un adjunto del Flow, antes de descargarlo y verificar su contenido.</summary>
-internal sealed record WhatsAppFlowFileReference(Guid FieldId, string? FieldLabel, int Position, StructuredQuestionType Type,
+public sealed record WhatsAppFlowFileReference(Guid FieldId, string? FieldLabel, int Position, StructuredQuestionType Type,
     string MediaId, string FileName, string MediaType, string Sha256)
 {
     public override string ToString() => nameof(WhatsAppFlowFileReference);

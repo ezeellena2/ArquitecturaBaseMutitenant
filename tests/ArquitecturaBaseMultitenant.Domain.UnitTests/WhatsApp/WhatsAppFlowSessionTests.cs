@@ -7,6 +7,38 @@ public sealed class WhatsAppFlowSessionTests
     private static readonly DateTime NowUtc = new(2026, 12, 3, 21, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public void Protected_reply_budget_covers_the_file_envelope_and_its_encoding()
+    {
+        Assert.Equal(96 * 1024, WhatsAppMessage.MaxProtectedFlowResponseBytes);
+        Assert.True(WhatsAppFlowLimits.MaxResponseBytesWithFiles * 4 / 3 < WhatsAppMessage.MaxProtectedFlowResponseBytes);
+    }
+
+    [Fact]
+    public void Receiving_keeps_the_bound_reply_count_and_offer_until_the_same_reply_is_settled()
+    {
+        var session = WhatsAppFlowSession.CreateForCustomer(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), 1, Guid.NewGuid(), "Relevamiento", "es-AR", new string('a', 64),
+            NowUtc, NowUtc.AddHours(1), "sealed", new string('b', 64));
+        var responseId = Guid.NewGuid();
+
+        session.BeginReceiving(responseId, 2);
+        session.BeginReceiving(responseId, 2);
+
+        Assert.Equal(WhatsAppFlowSessionState.Receiving, session.State);
+        Assert.Equal(responseId, session.ResponseMessageId);
+        Assert.Equal(2, session.ExpectedFileCount);
+        Assert.Equal("sealed", session.ProtectedOffer);
+        Assert.Throws<InvalidOperationException>(() => session.BeginReceiving(Guid.NewGuid(), 2));
+        Assert.Throws<InvalidOperationException>(() => session.BeginReceiving(responseId, 1));
+
+        session.Reject(responseId, "Forms.Record.FileRejected", "Foto");
+        Assert.Null(session.ExpectedFileCount);
+        Assert.Null(session.ProtectedOffer);
+        Assert.Null(session.RecordNumber);
+        Assert.Throws<InvalidOperationException>(() => session.BeginReceiving(responseId, 2));
+    }
+
+    [Fact]
     public void Create_for_member_and_customer_sets_expiry_redacts_to_string_and_forgets_deleted_account()
     {
         var conversationId = Guid.NewGuid();

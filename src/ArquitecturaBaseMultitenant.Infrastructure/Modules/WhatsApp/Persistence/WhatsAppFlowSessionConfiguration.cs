@@ -61,6 +61,11 @@ internal sealed class WhatsAppFlowSessionConfiguration : IEntityTypeConfiguratio
 
         builder.HasIndex(row => new { row.TenantId, row.ConversationId });
 
+        builder.HasIndex(row => new { row.TenantId, row.BindingId });
+
+        builder.HasIndex(row => new { row.TenantId, row.BindingId }, "IX_WhatsAppFlowSessions_OpenBinding")
+            .HasFilter("\"State\" IN ('Pending', 'Receiving')");
+
         // KAN-456: sesiones con oferta cifrada pendiente de limpiar por vencimiento o cierre; CONCURRENTLY en migración.
         builder.HasIndex(row => new { row.TenantId, row.ExpiresAtUtc, row.Id })
             .HasDatabaseName("IX_WhatsAppFlowSessions_ActiveOffer")

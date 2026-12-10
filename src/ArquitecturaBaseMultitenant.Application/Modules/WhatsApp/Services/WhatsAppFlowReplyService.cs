@@ -23,6 +23,7 @@ internal sealed partial class WhatsAppFlowReplyService(
     WhatsAppModulePolicy module,
     IWhatsAppInboundSettings settings,
     WhatsAppLiveNoticeIssuer liveNotices,
+    WhatsAppFlowReplyRetryWriter retries,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<WhatsAppFlowReplyService> logger) : IWhatsAppFlowReplyService
@@ -78,25 +79,23 @@ internal sealed partial class WhatsAppFlowReplyService(
                 }
 
                 var session = await sessions.GetForUpdateAsync(pending.SessionId, c);
-                if (session is not null)
+                if (session is not null && session.ResponseMessageId == pending.ChatMessageId
+                    && session.State is WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving)
                 {
                     if (captureResult.IsSuccess)
                     {
                         var receipt = captureResult.Value;
-                        if (session.State == WhatsAppFlowSessionState.Pending)
-                        {
-                            await links.CopyFormReplyAsync(
-                                pending.ConversationId,
-                                session.Id,
-                                receipt.Card,
-                                pending.OccurredAtUtc,
-                                pending.OriginalUserId,
-                                c);
-                        }
+                        await links.CopyFormReplyAsync(
+                            pending.ConversationId,
+                            session.Id,
+                            receipt.Card,
+                            pending.OccurredAtUtc,
+                            pending.OriginalUserId,
+                            c);
 
                         session.Complete(pending.ChatMessageId, receipt.RecordId, receipt.DisplayNumber);
                     }
-                    else if (session.State == WhatsAppFlowSessionState.Pending)
+                    else
                     {
                         var fieldLabel = captureResult.Error.Metadata?.GetValueOrDefault(FieldLabelMetadataKey) as string;
                         session.Reject(pending.ChatMessageId, captureResult.Error.Code, fieldLabel);
@@ -129,46 +128,19 @@ internal sealed partial class WhatsAppFlowReplyService(
             return outcome;
         });
 
-    public Task<Result> FailAsync(WhatsAppInboundClaim claim, CancellationToken ct) =>
+    public Task<Result> FailAsync(WhatsAppInboundClaim claim, CancellationToken ct, Error? error = null) =>
         OperationLog.RunAsync(logger, clock, "FailWhatsAppFlowReply", async () =>
         {
             ArgumentNullException.ThrowIfNull(claim);
-            var exhausted = false;
-            var result = await unitOfWork.ExecuteInTransactionAsync(async c =>
-            {
-                var message = await messages.GetForUpdateAsync(claim.MessageId, c);
-                if (message is null || message.ProcessedAtUtc is not null)
-                {
-                    return Result.Success();
-                }
+            var result = await unitOfWork.ExecuteInTransactionAsync(
+                c => retries.WriteAsync(claim, error, c), CommitPolicy.OnSuccess, ct);
 
-                var nowUtc = clock.GetUtcNow().UtcDateTime;
-                exhausted = message.Attempts > WhatsAppFlowReplySchedule.MinRetriesBeforeReject
-                    && (nowUtc - message.ReceivedAtUtc) >= WhatsAppFlowReplySchedule.MinTechnicalWindow;
-
-                if (!exhausted)
-                {
-                    var delay = WhatsAppFlowReplySchedule.NextDelay(message.Attempts);
-                    message.RescheduleFlowReply(claim.LeaseId, nowUtc, delay, WhatsAppMessageStatus.Failed);
-                    return Result.Success();
-                }
-
-                message.RescheduleFlowReply(claim.LeaseId, nowUtc, nextDelay: null, WhatsAppMessageStatus.Failed);
-                if (claim.OrganizationId is { } organizationId)
-                {
-                    var chatId = await claimWriter.RejectExhaustedSessionAsync(message, organizationId, nowUtc, c);
-                    if (chatId is { } id) await liveNotices.OrganizationAsync([id], c);
-                }
-
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, ct);
-
-            if (result.IsSuccess && exhausted)
+            if (result.IsSuccess && result.Value)
             {
                 LogReplyExhausted(logger, claim.MessageId);
             }
 
-            return result;
+            return result.IsSuccess ? Result.Success() : result.Error;
         });
 
     public Task<Result<IReadOnlyList<Guid>>> ListOrganizationsWithExpiredOffersAsync(CancellationToken ct) =>

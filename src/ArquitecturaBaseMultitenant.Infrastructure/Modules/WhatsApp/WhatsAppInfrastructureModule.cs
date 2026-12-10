@@ -29,6 +29,7 @@ public static class WhatsAppInfrastructureModule
         services.AddSingleton<IWhatsAppWebhookReplay, Webhook.WhatsAppWebhookReplay>();
         services.AddSingleton<IWhatsAppInboundSettings, Inbound.WhatsAppInboundSettings>();
         services.AddSingleton<Inbound.WhatsAppInboundDrain>();
+        services.AddScoped<Inbound.WhatsAppFlowFileCapture>();
         services.AddSingleton<IWhatsAppInboundDrain>(provider => provider.GetRequiredService<Inbound.WhatsAppInboundDrain>());
         // Una copia con la entrada apagada devuelve la señal a la cola para las que la procesan, en vez de confirmarla sin drenar.
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.DrainWhatsAppInbound>(

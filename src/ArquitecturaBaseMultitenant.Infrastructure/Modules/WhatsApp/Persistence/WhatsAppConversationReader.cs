@@ -292,7 +292,7 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
 
         var inboundState = entry.SessionState.Value switch
         {
-            WhatsAppFlowSessionState.Pending => WhatsAppConversationLastFormState.Saving,
+            WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving => WhatsAppConversationLastFormState.Saving,
             WhatsAppFlowSessionState.Completed => WhatsAppConversationLastFormState.Saved,
             _ => WhatsAppConversationLastFormState.NotSaved,
         };
@@ -343,7 +343,22 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
                         && sent.ChatId == chatId
                         && sent.FlowSessionId == message.FlowSessionId
                         && sent.Direction == WhatsAppMessageDirection.Outbound
-                        && sent.Text != null)))
+                        && sent.Text != null),
+                session == null ? null : session.ExpectedFileCount,
+                session != null && session.State == WhatsAppFlowSessionState.Receiving
+                    && message.Direction == WhatsAppMessageDirection.Inbound
+                    && message.Id == session.ResponseMessageId
+                    && (from chat in context.Set<WhatsAppChat>()
+                        join channel in context.Set<WhatsAppChannel>() on chat.ChannelId equals channel.Id
+                        join inbound in context.Set<WhatsAppMessage>()
+                            on new { channel.PhoneNumberId, Wamid = message.Wamid! }
+                            equals new { inbound.PhoneNumberId, inbound.Wamid }
+                        where chat.Id == chatId && chat.TenantId == tenantId
+                            && inbound.ChannelId == chat.ChannelId
+                            && inbound.EventType == WhatsAppMessage.InboundEventType
+                            && inbound.Status == WhatsAppMessageStatus.Failed
+                            && inbound.NextAttemptAtUtc != null
+                        select inbound.Id).Any()))
             .ToDictionaryAsync(detail => detail.MessageId, ct);
 
         return
