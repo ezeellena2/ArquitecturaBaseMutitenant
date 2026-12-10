@@ -45,4 +45,11 @@
   <data name="Tool.read_action" xml:space="preserve"><value>Read an action</value></data>
   <data name="Tool.propose_action" xml:space="preserve"><value>Prepare an action</value></data>
   <data name="Tool.report" xml:space="preserve"><value>Build a report</value></data>
+  <data name="Tool.org_forms" xml:space="preserve"><value>List forms</value></data>
+  <data name="Tool.org_form" xml:space="preserve"><value>Read a form definition and its rules</value></data>
+  <data name="Tool.org_form_lifecycle" xml:space="preserve"><value>Read the lifecycle of a form</value></data>
+  <data name="Tool.org_form_records_overview" xml:space="preserve"><value>List published forms with responses</value></data>
+  <data name="Tool.org_form_record_columns" xml:space="preserve"><value>Read response questions and columns</value></data>
+  <data name="Tool.org_form_record_search" xml:space="preserve"><value>Search responses to a form</value></data>
+  <data name="Tool.org_form_record" xml:space="preserve"><value>Read a sealed form response</value></data>
 </root>

@@ -9,5 +9,6 @@ public sealed record CapabilityValue<T>(T Value) : CapabilityData;
 /// <summary>Arma un <see cref="CapabilityValue{T}"/> sin repetir el tipo.</summary>
 public static class CapabilityValue
 {
-    public static CapabilityValue<T> Of<T>(T value) => new(value);
+    public static CapabilityValue<T> Of<T>(T value, CapabilityAssistantProjection? assistantProjection = null) =>
+        new(value) { AssistantProjection = assistantProjection };
 }

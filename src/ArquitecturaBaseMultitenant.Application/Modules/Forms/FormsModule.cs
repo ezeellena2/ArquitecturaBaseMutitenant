@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -48,6 +49,8 @@ public static class FormsModule
         services.AddScoped<IAssistantActionSource, FormDefinitionActionSource>();
         services.AddScoped<IAssistantActionSource, FormSettingsActionSource>();
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();
+        services.AddScoped<IReadCapabilitySource, FormReadSource>();
+        services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();
         services.AddScoped<IFormSettingsService, FormSettingsService>();
         services.AddScoped<FormSettingsResolver>();
         services.AddScoped<FormPrefixResolver>();

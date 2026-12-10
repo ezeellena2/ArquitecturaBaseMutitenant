@@ -15,4 +15,11 @@
   <data name="Read.org_audit" xml:space="preserve"><value>Lee las entradas de auditoría de la organización.</value></data>
   <data name="ToolNotFound" xml:space="preserve"><value>La herramienta no está disponible.</value></data>
   <data name="Feedback" xml:space="preserve"><value>Usá esta herramienta si te faltó una capacidad, recibiste un resultado que no esperabas o una descripción quedó poco clara. Evitá copiar datos de personas y enviá el comentario solo si te impidió completar la tarea.</value></data>
+  <data name="Read.org_forms" xml:space="preserve"><value>Listar formularios</value></data>
+  <data name="Read.org_form" xml:space="preserve"><value>Consultar la definición de un formulario y sus reglas</value></data>
+  <data name="Read.org_form_lifecycle" xml:space="preserve"><value>Consultar el ciclo de vida de un formulario</value></data>
+  <data name="Read.org_form_records_overview" xml:space="preserve"><value>Listar formularios publicados con respuestas</value></data>
+  <data name="Read.org_form_record_columns" xml:space="preserve"><value>Consultar preguntas y columnas de respuestas</value></data>
+  <data name="Read.org_form_record_search" xml:space="preserve"><value>Buscar respuestas de un formulario</value></data>
+  <data name="Read.org_form_record" xml:space="preserve"><value>Consultar una respuesta sellada</value></data>
 </root>

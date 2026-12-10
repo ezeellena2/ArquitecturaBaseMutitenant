@@ -100,6 +100,48 @@ Ejecuta `whatsapp_chats@1` si WhatsApp está habilitado y la credencial tiene `w
 
 Llamada `{"name":"whatsapp_chats_v1","arguments":{"metrics":[{"key":"count"}]}}`. Respuesta `{"columns":[{"key":"count"}],"rows":[[2]],"totalRows":1,"truncated":false}`.
 
+### `org_forms_v1`
+
+Lista las definiciones de la organización con `forms.read` y Formularios habilitado. Admite texto de búsqueda y estado.
+
+Llamada `{"name":"org_forms_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_form_v1`
+
+Consulta una definición con `forms.read`, incluidas las condiciones, fórmulas y pertenencia a un bloque de ítems.
+
+Llamada `{"name":"org_form_v1","arguments":{"formId":"00000000-0000-0000-0000-000000000001"}}`. Respuesta `{"value":{"name":"Pedido","questions":[]}}`.
+
+### `org_form_lifecycle_v1`
+
+Consulta el estado de los envíos y el retiro con `forms.read`. El resumen de ciclo de vida omite la cantidad de respuestas para credenciales. La planilla se consulta con `formrecords.read`.
+
+Llamada `{"name":"org_form_lifecycle_v1","arguments":{"formId":"00000000-0000-0000-0000-000000000001"}}`. Respuesta `{"value":{"openSends":0,"recordCount":null}}`.
+
+### `org_form_records_overview_v1`
+
+Lista los formularios publicados para quien tiene `formrecords.read`. Admite búsqueda y estado.
+
+Llamada `{"name":"org_form_records_overview_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_form_record_columns_v1`
+
+Consulta las columnas y sus tipos con `formrecords.read`, incluidos los bloques y sus preguntas.
+
+Llamada `{"name":"org_form_record_columns_v1","arguments":{"formId":"00000000-0000-0000-0000-000000000001"}}`. Respuesta `{"value":{"formName":"Pedido","columns":[]}}`.
+
+### `org_form_record_search_v1`
+
+Busca en la planilla de respuestas con `formrecords.read`. Admite texto y rango de recepción UTC con fin exclusivo. Los adjuntos devuelven cantidad y si se respondieron.
+
+Llamada `{"name":"org_form_record_search_v1","arguments":{"formId":"00000000-0000-0000-0000-000000000001","page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_form_record_v1`
+
+Consulta la respuesta sellada con `formrecords.read`. Las credenciales MCP reciben el detalle sin enlace a la conversación. Los adjuntos solo devuelven cantidad y si se respondieron.
+
+Llamada `{"name":"org_form_record_v1","arguments":{"formId":"00000000-0000-0000-0000-000000000001","recordId":"00000000-0000-0000-0000-000000000002"}}`. Respuesta `{"value":{"displayNumber":"PED-000001","questions":[],"values":{}}}`.
+
 ### `form_catalogs_v1`
 
 Ejecuta `form_catalogs@1` con Formularios habilitado y `formcatalogs.read`. Las métricas `count` y `options` cuentan catálogos y opciones.

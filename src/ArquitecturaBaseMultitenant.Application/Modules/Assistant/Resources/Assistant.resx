@@ -45,4 +45,11 @@
   <data name="Tool.read_action" xml:space="preserve"><value>Leer una acción</value></data>
   <data name="Tool.propose_action" xml:space="preserve"><value>Preparar una acción</value></data>
   <data name="Tool.report" xml:space="preserve"><value>Armar un reporte</value></data>
+  <data name="Tool.org_forms" xml:space="preserve"><value>Listar formularios</value></data>
+  <data name="Tool.org_form" xml:space="preserve"><value>Consultar la definición de un formulario y sus reglas</value></data>
+  <data name="Tool.org_form_lifecycle" xml:space="preserve"><value>Consultar el ciclo de vida de un formulario</value></data>
+  <data name="Tool.org_form_records_overview" xml:space="preserve"><value>Listar formularios publicados con respuestas</value></data>
+  <data name="Tool.org_form_record_columns" xml:space="preserve"><value>Consultar preguntas y columnas de respuestas</value></data>
+  <data name="Tool.org_form_record_search" xml:space="preserve"><value>Buscar respuestas de un formulario</value></data>
+  <data name="Tool.org_form_record" xml:space="preserve"><value>Consultar una respuesta sellada</value></data>
 </root>

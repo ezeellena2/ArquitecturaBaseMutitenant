@@ -1,0 +1,120 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+/// <summary>Lecturas de las respuestas y su versión sellada, por el mismo servicio de la planilla.</summary>
+internal sealed class FormRecordReadSource(IFormDefinitionService definitions, IFormRecordQueryService records) : IReadCapabilitySource
+{
+    internal const string Overview = "org_form_records_overview";
+    internal const string Columns = "org_form_record_columns";
+    internal const string Search = "org_form_record_search";
+    internal const string Get = "org_form_record";
+
+    private static readonly CapabilityParameter FormId = new("formId", "uuid", true);
+
+    public IReadOnlyList<ReadCapability> Capabilities { get; } =
+    [
+        Define(Overview, [CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
+            new("status", "string", Values: Enum.GetNames<FormOverviewStatusFilter>())]),
+        Define(Columns, [FormId]),
+        Define(Search, [FormId, CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
+            new("submittedFromUtc", "utc"), new("submittedToUtc", "utc")]),
+        Define(Get, [FormId, new("recordId", "uuid", true)]),
+    ];
+
+    public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(capability);
+        ArgumentNullException.ThrowIfNull(arguments);
+        switch (capability.Key)
+        {
+            case Overview:
+                var forms = await definitions.ListOverviewAsync(new ListFormOverviewRequest
+                {
+                    Page = arguments.Page,
+                    PageSize = arguments.PageSize,
+                    Search = arguments.Text("search"),
+                    Status = arguments.EnumValue<FormOverviewStatusFilter>("status"),
+                }, ct);
+                return forms.IsFailure ? forms.Error : CapabilityValue.Of(forms.Value, new(forms.Value, []));
+            case Columns:
+                var columns = await records.GetColumnsAsync(arguments.Id(FormId.Name)!.Value, ct);
+                return columns.IsFailure ? columns.Error : CapabilityValue.Of(columns.Value, new(columns.Value, []));
+            case Search:
+                var page = await records.SearchAsync(arguments.Id(FormId.Name)!.Value, SearchOf(arguments), ct);
+                return page.IsFailure ? page.Error : CapabilityValue.Of(page.Value.Map(row => new
+                {
+                    row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.Respondent, row.Companies,
+                    Values = Values(row.Values),
+                }), new(page.Value.Map(row => new
+                {
+                    row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel,
+                    Values = AssistantValues(row.Values),
+                }), Subjects(page.Value.Items.Select(row => row.Respondent))));
+            case Get:
+                var record = await records.GetRecordAsync(arguments.Id(FormId.Name)!.Value, arguments.Id("recordId")!.Value, ct);
+                return record.IsFailure ? record.Error : Project(record.Value);
+            default:
+                throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a form record capability.");
+        }
+    }
+
+    private static Result<CapabilityData> Project(FormRecordDetailResponse row) => CapabilityValue.Of(new
+    {
+        row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.Respondent, row.Companies,
+        row.FormName, row.Questions, row.Titles, Values = Values(row.Values), row.SentBy, row.ConversationId, row.ConversationInbox,
+    }, new(new
+    {
+        row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.FormName, row.Questions,
+        Values = AssistantValues(row.Values),
+    }, Subjects([row.Respondent])));
+
+    private static Guid[] Subjects(IEnumerable<FormRecordRespondentResponse> respondents) =>
+        [.. respondents.Where(row => row.Kind == FormRespondentKind.Member).Select(row => row.Id).OfType<Guid>().Distinct()];
+
+    // Los valores abiertos pueden copiar nombres de otras cuentas. El turno recibe escalares y cantidades sin esas copias.
+    private static Dictionary<Guid, JsonElement?> AssistantValues(IReadOnlyDictionary<Guid, FormRecordValueResponse?> values) =>
+        values.Where(pair => pair.Value is not (FormRecordTextValueResponse or FormRecordChoicesValueResponse))
+            .ToDictionary(pair => pair.Key, pair => SerializeValue(pair.Value is FormRecordRowsValueResponse rows ? rows with { Rows = null } : pair.Value));
+
+    private static Dictionary<Guid, JsonElement?> Values(IReadOnlyDictionary<Guid, FormRecordValueResponse?> values) =>
+        values.ToDictionary(pair => pair.Key, pair => SerializeValue(pair.Value));
+
+    private static JsonElement? SerializeValue(FormRecordValueResponse? value) => value switch
+    {
+        null => null,
+        FormRecordFilesValueResponse files => JsonSerializer.SerializeToElement(new { kind = "files", count = files.Files.Count,
+            answered = files.Files.Count > 0 }, JsonSerializerOptions.Web),
+        FormRecordRowsValueResponse { Rows: { } items } rows => JsonSerializer.SerializeToElement(new
+        {
+            kind = "rows",
+            rows.Count,
+            Rows = items.Select(item => new { item.Position, Values = Values(item.Values) }).ToArray(),
+        }, JsonSerializerOptions.Web),
+        _ => JsonSerializer.SerializeToElement(value, JsonSerializerOptions.Web),
+    };
+
+    private static SearchFormRecordsRequest SearchOf(CapabilityArguments arguments)
+    {
+        var from = arguments.Instant("submittedFromUtc");
+        var to = arguments.Instant("submittedToUtc");
+        var received = from is not null || to is not null ? new FormRecordReceivedInput(null, from, to) : null;
+        return new SearchFormRecordsRequest
+        {
+            Page = arguments.Page,
+            PageSize = arguments.PageSize,
+            Filters = new FormRecordFiltersInput(arguments.Text("search"), null, null, null, received, null),
+        };
+    }
+
+    private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters) =>
+        new(key, 1, Access.Business, [Permissions.Forms.RecordsRead], "forms", parameters);
+}

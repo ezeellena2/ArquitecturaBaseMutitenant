@@ -98,6 +98,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         // Quick's typed projection protocol carries account copies explicitly, including a proven empty set.
         AssistantQuickToolData quick => quick.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray(),
         AssistantPendingToolData { PrivacySubjectsKnown: true } pending => pending.SubjectUserIds.Distinct().ToArray(),
+        AssistantCapabilityProjectionToolData projection => projection.SubjectUserIds.Distinct().ToArray(),
         // Closed projections of organization/role names and authored help; no account-name copies.
         AssistantRolesToolData or AssistantCompaniesToolData or AssistantHelpToolData or AssistantToolRejectionData => [],
         // 0068 §7 y §8: al proveedor van tipos de acción, campos y nombres de definiciones, nunca registros ni personas. Las
