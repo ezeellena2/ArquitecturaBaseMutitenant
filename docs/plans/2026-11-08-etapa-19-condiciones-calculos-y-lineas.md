@@ -10,7 +10,7 @@
 | Back | B1–B10 | Hechas |
 | Front | F1–F7 | Hechas |
 | IA y MCP | Lecturas de Formularios | Hechas |
-| Reportes | `form_submissions@1` | Pendiente de soporte del motor antes del cierre |
+| Reportes | `form_submissions@1` | Hecha |
 
 ## Forma de trabajo
 
@@ -117,9 +117,9 @@ Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-et
 ## IA, reportes y MCP de la etapa
 
 - **Acciones (`IAssistantActionSource`):** ninguna; el diseño y la publicación de formularios siguen bajo [ADR 0057](../decisions/0057-la-ia-propone-y-una-persona-crea.md) y [ADR 0068](../decisions/0068-acciones-del-asistente.md).
-- **Lecturas (`IReadCapabilitySource`, [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md)):** `FormReadSource` y `FormRecordReadSource` exponen definiciones y respuestas por el catálogo existente. En MCP, una credencial recibe detalle y cantidades de adjuntos según su permiso de Formularios. El enlace a la conversación requiere el permiso de la bandeja medido para una cuenta.
+- **Lecturas (`IReadCapabilitySource`, [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md)):** `FormReadSource` y `FormRecordReadSource` exponen definiciones y respuestas por el catálogo existente. En MCP, una credencial recibe detalle y cantidades de adjuntos según su permiso de Formularios. El enlace a la conversación requiere el permiso vigente de su bandeja.
 - **Reporte (`IReportDatasetSource`):** `form_submissions@1` ([E15 B13–B14](../backlog.md#e15--bloque-ia-b13b14-espera-kan-335-y-kan-341)) mantiene una fila base por respuesta, agrega los cálculos de nivel respuesta y la cantidad de ítems. Las métricas con moneda exigen agrupar o filtrar por `currency` (`Reports.Query.MixedCurrencies`). Es requisito del cierre y se expondrá por el catálogo MCP con los permisos y el aislamiento de B13–B14.
-- **Dependencia del reporte:** el motor declara campos estáticos y dimensiones escalares. Antes de registrar el dataset, tiene que resolver los campos tipados del formulario autorizado y admitir dimensiones multivaluadas al agrupar. Según B13 de la [guía de E15](formularios/15-parte-guia-por-tarea.md#b13--el-dataset-form_submissions1), una respuesta cuenta en cada empresa al agrupar y sigue siendo una fila en la consulta base.
+- **Motor del reporte:** el catálogo mantiene fija su definición. El servidor resuelve los campos tipados del formulario autorizado al ejecutar la consulta. Una respuesta cuenta en cada empresa al agrupar y sigue siendo una fila en la consulta base, según B13 de la [guía de E15](formularios/15-parte-guia-por-tarea.md#b13--el-dataset-form_submissions1).
 
 ## Revisión y cierre
 

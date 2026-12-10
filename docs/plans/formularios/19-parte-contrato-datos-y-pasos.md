@@ -67,6 +67,7 @@ Una migración aditiva, `<fecha>_FormLogic.cs`, prepara los datos antes del prim
 | `FormRecords` | `HiddenFieldIds` | uuid[], vacío por defecto | las preguntas que no se mostraron |
 | `FormRecordValues` | `Currency` | texto 3? | en un cálculo con moneda; CHECK que lo ata a `NumberValue`. Se valida con `ValidCurrency()`, sin FK |
 | `FormRecordValues` | `NumberValue`, en la fila del bloque | — | la cantidad de ítems, de 1 a 100, con `Type` `Rows`; sin ítems no hay fila, y es «Sin respuesta», como una opcional |
+| `FormCatalogFieldReferences` | `ByCalculation` | booleano, falso por defecto | marca un campo usado por una fórmula del borrador o de la versión sellada para computar «Lo usan» y protegerlo sin escanear definiciones |
 
 **FormRecordRowValues** (`ITenantOwned`, esquema `tenant`, con RLS, sin auditoría: es parte de la respuesta)
 
