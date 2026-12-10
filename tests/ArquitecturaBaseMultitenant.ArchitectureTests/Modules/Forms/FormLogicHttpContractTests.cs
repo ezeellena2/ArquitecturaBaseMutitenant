@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
@@ -41,6 +42,8 @@ public sealed class FormLogicHttpContractTests
             Assert.Equal(41, Properties(schemas, name).GetProperty("questions").GetProperty("maxItems").GetInt32());
         Assert.Equal(7, schemas.GetProperty("FormFormulaToken").GetProperty("oneOf").GetArrayLength());
         Assert.Equal("string", Properties(schemas, "FormFormulaNumberToken").GetProperty("value").GetProperty("type").GetString());
+        Assert.Equal(16_384, Properties(schemas, "FormCalculation").GetProperty("tokens").GetProperty("maxItems").GetInt32());
+        Assert.Equal(FormRecordCondition.MaxValues, Properties(schemas, "FormLogicCondition").GetProperty("values").GetProperty("maxItems").GetInt32());
         Assert.Contains("movedToBlock", EnumValues(schemas.GetProperty("FormPublicationChangeKind")));
         Assert.Contains("RowsOverLimit", EnumValues(schemas.GetProperty("FormPublicationWarningCode")));
         Assert.True(Properties(schemas, "PublicationCheckResponse").TryGetProperty("componentCount", out _));
@@ -71,7 +74,8 @@ public sealed class FormLogicHttpContractTests
         Assert.True(rows.TryGetProperty("count", out _));
         Assert.True(rows.TryGetProperty("rows", out _));
         Assert.Contains("notShown", EnumValues(Properties(schemas, "FormRecordConditionHttpInput").GetProperty("operator")));
-        Assert.True(Properties(schemas, "FormRecordColumnResponse").TryGetProperty("questions", out _));
+        var blockQuestions = Properties(schemas, "FormRecordColumnResponse").GetProperty("questions");
+        Assert.Contains("activas, retiradas y sus subcolumnas", blockQuestions.GetProperty("description").GetString()!, StringComparison.Ordinal);
         Assert.True(Properties(schemas, "FormRecordVersionQuestionResponse").TryGetProperty("calculation", out _));
         Assert.True(Properties(schemas, "FormDashboardNumberCardResponse").TryGetProperty("currency", out _));
         var export = schemas.GetProperty("ExportFormRecordsHttpRequest");

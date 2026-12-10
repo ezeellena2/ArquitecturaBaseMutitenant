@@ -132291,10 +132291,12 @@
         "type": "object",
         "properties": {
           "tokens": {
+            "maxItems": 16384,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormFormulaToken"
-            }
+            },
+            "description": "Piezas de la fórmula. El máximo se deriva del tamaño permitido al guardar el borrador."
           },
           "currency": {
             "maxLength": 3,
@@ -134873,6 +134875,7 @@
             "type": "string"
           },
           "values": {
+            "maxItems": 100,
             "type": "array",
             "items": {
               "type": "string"
@@ -136113,7 +136116,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormRecordColumnResponse"
-            }
+            },
+            "description": "Columnas del bloque de ítems de este formulario. Incluye preguntas activas, retiradas y sus subcolumnas selladas hasta la versión activa."
           }
         },
         "description": "Una columna dinámica de pregunta o de campo sellado de catálogo en la planilla de respuestas (E15, precisión 1)."

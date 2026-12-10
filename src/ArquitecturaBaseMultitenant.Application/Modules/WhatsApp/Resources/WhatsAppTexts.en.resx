@@ -598,7 +598,7 @@
     <value>WhatsApp can&#x27;t show this condition.</value>
   </data>
   <data name="WhatsApp.Flow.RowsMinimumOverLimit" xml:space="preserve">
-    <value>WhatsApp loads up to {0} items; the minimum is {1}.</value>
+    <value>The block requires more items than WhatsApp allows.</value>
   </data>
   <data name="WhatsApp.Flow.ValidationUnlocated" xml:space="preserve">
     <value>WhatsApp didn&#x27;t accept how the app built the form. It isn&#x27;t a problem with your questions: if it happens again, contact support.</value>

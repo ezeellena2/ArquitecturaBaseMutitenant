@@ -40,6 +40,8 @@ public sealed class GrowingCollectionContractTests
         "ReferenceDataHttpResponse.cultures", "ReferenceDataHttpResponse.taxIdTypes",
         // Columnas, versiones y etiquetas de búsqueda de un formulario y empresas selladas de quien respondió (E15).
         "FormRecordColumnsResponse.columns", "FormRecordColumnsResponse.versions", "FormRecordColumnsResponse.searchLabels",
+        // El bloque de ítems conserva las columnas de este formulario, incluso las retiradas de versiones anteriores (E19).
+        "FormRecordColumnResponse.questions",
         "FormRecordDetailResponse.companies", "FormRecordRowResponse.companies",
         // Los roles de una persona en la tabla de los datos de las personas (E16), como en Usuarios.
         "FormPersonDataValuesRow.roles",

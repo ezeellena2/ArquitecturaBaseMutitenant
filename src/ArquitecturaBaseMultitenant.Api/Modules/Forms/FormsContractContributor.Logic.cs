@@ -13,6 +13,8 @@ internal sealed partial class FormsContractContributor
     private const string RowsRangeName = "FormRowsRange";
     private const string RecordValueName = "FormRecordValueResponse";
     private const string RowItemName = "FormRecordRowItem";
+    // La pieza JSON más corta es {"kind":"open"}. Con su separador ocupa 16 bytes en UTF-8.
+    private const int MinimumFormulaTokenBytes = 16;
 
     // El wire reutiliza los nombres y formas del contrato publicado, incluidas las variantes estrictas de fórmula.
     private static void DescribeLogicSchemas(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
@@ -39,7 +41,7 @@ internal sealed partial class FormsContractContributor
             ["operator"] = LogicEnum(FormConditionOperators.In, FormConditionOperators.AnyOf, FormConditionOperators.EqualTo,
                 FormConditionOperators.GreaterOrEqual, FormConditionOperators.LessOrEqual,
                 FormConditionOperators.Answered, FormConditionOperators.Unanswered),
-            ["values"] = LogicArray(new OpenApiSchema { Type = JsonSchemaType.String }),
+            ["values"] = LogicArray(new OpenApiSchema { Type = JsonSchemaType.String }, FormRecordCondition.MaxValues),
         }, "fieldId", "operator", "values");
         schemas[RowsRangeName] = LogicObject(new Dictionary<string, IOpenApiSchema>
         {
@@ -47,9 +49,12 @@ internal sealed partial class FormsContractContributor
             ["maxRows"] = LogicInteger("1", "100"),
         }, "minRows", "maxRows");
         DescribeFormulaTokens(document, schemas);
+        var tokens = LogicArray(new OpenApiSchemaReference(FormulaTokenName, document),
+            (int)(FormLimits.MaxSaveRequestBytes / MinimumFormulaTokenBytes));
+        tokens.Description = "Piezas de la fórmula. El máximo se deriva del tamaño permitido al guardar el borrador.";
         schemas[CalculationName] = LogicObject(new Dictionary<string, IOpenApiSchema>
         {
-            ["tokens"] = LogicArray(new OpenApiSchemaReference(FormulaTokenName, document)),
+            ["tokens"] = tokens,
             ["currency"] = LogicCurrency(schemas),
             ["decimals"] = LogicInteger("0"),
         }, "tokens", "decimals");
@@ -57,7 +62,7 @@ internal sealed partial class FormsContractContributor
         foreach (var name in new[] { "FormQuestionHttpInput", "FormQuestionResponse" })
         {
             if (LogicSchema(schemas, name) is not { Properties: { } properties }) continue;
-            properties["visibleIf"] = LogicArray(new OpenApiSchemaReference(LogicConditionName, document), 10);
+            properties["visibleIf"] = LogicArray(new OpenApiSchemaReference(LogicConditionName, document), FormDraftLogic.MaxConditions);
             properties["calculation"] = new OpenApiSchemaReference(CalculationName, document);
             properties["rows"] = new OpenApiSchemaReference(RowsRangeName, document);
             properties["rowsOf"] = LogicFieldId("Identificador del bloque al que pertenece la pregunta.");
@@ -120,7 +125,9 @@ internal sealed partial class FormsContractContributor
         if (LogicSchema(schemas, "FormRecordColumnResponse") is { Properties: { } column })
         {
             column["currency"] = LogicCurrency(schemas);
-            column["questions"] = LogicArray(new OpenApiSchemaReference("FormRecordColumnResponse", document));
+            var questions = LogicArray(new OpenApiSchemaReference("FormRecordColumnResponse", document));
+            questions.Description = "Columnas del bloque de ítems de este formulario. Incluye preguntas activas, retiradas y sus subcolumnas selladas hasta la versión activa.";
+            column["questions"] = questions;
         }
         if (LogicSchema(schemas, "FormRecordVersionQuestionResponse") is { Properties: { } question })
         {

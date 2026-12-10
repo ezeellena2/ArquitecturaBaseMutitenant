@@ -598,7 +598,7 @@
     <value>WhatsApp no puede mostrar esta condición.</value>
   </data>
   <data name="WhatsApp.Flow.RowsMinimumOverLimit" xml:space="preserve">
-    <value>En WhatsApp se cargan hasta {0} ítems; el mínimo es {1}.</value>
+    <value>El mínimo de ítems del bloque supera el límite de WhatsApp.</value>
   </data>
   <data name="WhatsApp.Flow.ValidationUnlocated" xml:space="preserve">
     <value>WhatsApp no aceptó cómo la app armó el formulario. No es un problema de tus preguntas: si vuelve a pasar, avisá a soporte.</value>
