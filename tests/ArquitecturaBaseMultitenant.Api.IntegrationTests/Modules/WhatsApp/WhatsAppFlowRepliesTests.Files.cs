@@ -154,9 +154,13 @@ public sealed partial class WhatsAppFlowRepliesTests
     {
         await using var db = OpenMigrationContext(isolated);
         var (migration, previous) = FlowFilesMigration(db);
-        var blocked = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(previous, Ct));
+        // La guarda pertenece a esta migración. El host conserva las columnas de las migraciones posteriores.
+        var applied = (await db.Database.GetAppliedMigrationsAsync(Ct)).ToArray();
+        var blocked = await Assert.ThrowsAsync<PostgresException>(() => TransactionalMigrationScripts.ApplyAsync(
+            db.GetService<IMigrator>(), isolated.AdminConnectionString, migration, previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, blocked.SqlState);
-        Assert.Contains(migration, await db.Database.GetAppliedMigrationsAsync(Ct));
+        Assert.Contains("WhatsAppFlowSessionFiles cannot be reverted with an active file receipt", blocked.MessageText, StringComparison.Ordinal);
+        Assert.Equal(applied, await db.Database.GetAppliedMigrationsAsync(Ct));
         await using var connection = new NpgsqlConnection(isolated.AdminConnectionString);
         await connection.OpenAsync(Ct);
         await using var scope = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, false)", connection);
@@ -178,10 +182,12 @@ public sealed partial class WhatsAppFlowRepliesTests
         await using var db = OpenMigrationContext(isolated);
         var (migration, previous) = FlowFilesMigration(db);
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync(previous, Ct);
-        Assert.DoesNotContain(migration, await db.Database.GetAppliedMigrationsAsync(Ct));
+        var applied = (await db.Database.GetAppliedMigrationsAsync(Ct)).ToArray();
+        await TransactionalMigrationScripts.ApplyAsync(migrator, isolated.AdminConnectionString, migration, previous, Ct);
+        Assert.Equal(applied.Where(value => value != migration), await db.Database.GetAppliedMigrationsAsync(Ct));
+        // EF ejecuta el Up pendiente respetando su prefijo concurrente fuera de la transacción.
         await migrator.MigrateAsync(cancellationToken: Ct);
-        Assert.Contains(migration, await db.Database.GetAppliedMigrationsAsync(Ct));
+        Assert.Equal(applied, await db.Database.GetAppliedMigrationsAsync(Ct));
         Assert.False(db.Database.HasPendingModelChanges());
     }
 

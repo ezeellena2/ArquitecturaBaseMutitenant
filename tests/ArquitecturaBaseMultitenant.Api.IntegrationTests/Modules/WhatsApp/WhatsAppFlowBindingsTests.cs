@@ -113,7 +113,7 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
         var bindingV1 = await ReadCommittedBindingAsync(host.Services, tenantId, "waba-" + phone1);
         Assert.Equal(WhatsAppFlowBindingState.Published, bindingV1.State);
         Assert.Equal("770011", bindingV1.MetaFlowId);
-        Assert.Equal("flow-static-7.3-r9", bindingV1.Profile);
+        Assert.Equal(WhatsAppFlowLimits.Profile, bindingV1.Profile);
         Assert.NotNull(bindingV1.PublishedAtUtc);
 
         // Con la única cuenta publicada, sin editar el borrador no hay nada para publicar.

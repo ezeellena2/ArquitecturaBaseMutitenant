@@ -663,10 +663,13 @@ public sealed class WhatsAppFormSendTests(ApiFactory factory)
         var current = migrations[index];
         var migrator = adminDb.GetService<IMigrator>();
 
-        // Los sobres que dejó el host (la entrada de WhatsApp, el formulario) frenarían antes las bajadas de la mensajería.
-        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
-        var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
+        // El Down histórico se prueba en su propio tramo, con la base aislada, sin bajar las migraciones posteriores.
+        var applied = (await adminDb.Database.GetAppliedMigrationsAsync(Ct)).ToArray();
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => TransactionalMigrationScripts.ApplyAsync(
+            migrator, isolated.AdminConnectionString, current, previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Contains("WhatsApp Flow session data or custom session hours", refused.MessageText, StringComparison.Ordinal);
+        Assert.Equal(applied, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
         Assert.True(await IsRlsForcedAsync(isolated.AdminConnectionString));
 
         // Limpiamos el mensaje y la sesión: Down baja limpio y Up restaura tabla, columnas, RLS y permisos sin cambios pendientes.
@@ -686,12 +689,11 @@ public sealed class WhatsAppFormSendTests(ApiFactory factory)
             Assert.Equal(1, await delSession.ExecuteNonQueryAsync(Ct));
         }
 
-        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
-        await migrator.MigrateAsync(previous, Ct);
-        Assert.DoesNotContain(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
+        await TransactionalMigrationScripts.ApplyAsync(migrator, isolated.AdminConnectionString, current, previous, Ct);
+        Assert.Equal(applied.Where(value => value != current), await adminDb.Database.GetAppliedMigrationsAsync(Ct));
 
-        await migrator.MigrateAsync(current, Ct);
-        Assert.Contains(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
+        await TransactionalMigrationScripts.ApplyAsync(migrator, isolated.AdminConnectionString, previous, current, Ct);
+        Assert.Equal(applied, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
         Assert.True(await IsRlsForcedAsync(isolated.AdminConnectionString));
         Assert.False(adminDb.Database.HasPendingModelChanges());
     }
