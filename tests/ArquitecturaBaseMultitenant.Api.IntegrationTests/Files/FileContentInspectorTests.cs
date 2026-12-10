@@ -21,8 +21,12 @@ public sealed class FileContentInspectorTests
     {
         using var valid = OfficeArchive(part, contentType);
         using var noPart = OfficeArchive(part, contentType, addPart: false);
+        using var malformed = OfficeArchive(part, contentType, mainXml: ValidOfficeRoot(part) + "<unfinished");
+        using var wrongType = OfficeArchive(part, contentType, mainXml: "<document />");
         Assert.Equal(mediaType, inspector.Inspect(valid)?.MediaType);
         Assert.Null(inspector.Inspect(noPart));
+        Assert.Null(inspector.Inspect(malformed));
+        Assert.Null(inspector.Inspect(wrongType));
     }
 
     [Fact]
@@ -164,7 +168,8 @@ public sealed class FileContentInspectorTests
         return box;
     }
 
-    private static MemoryStream OfficeArchive(string part, string contentType, bool addPart = true, int padding = 0)
+    private static MemoryStream OfficeArchive(string part, string contentType, bool addPart = true, int padding = 0,
+        string? mainXml = null)
     {
         var output = new MemoryStream();
         using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
@@ -173,10 +178,18 @@ public sealed class FileContentInspectorTests
         if (addPart)
         {
             using var main = new StreamWriter(archive.CreateEntry(part).Open());
-            main.Write("<document/>");
+            main.Write(mainXml ?? ValidOfficeRoot(part));
         }
         return output;
     }
+
+    private static string ValidOfficeRoot(string part) => part switch
+    {
+        "word/document.xml" => """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body /></w:document>""",
+        "xl/workbook.xml" => """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets /></workbook>""",
+        "ppt/presentation.xml" => """<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldIdLst /></p:presentation>""",
+        _ => throw new ArgumentOutOfRangeException(nameof(part)),
+    };
 
     private static MemoryStream CompoundArchive(params string[] parts) => CompoundArchive(false, parts);
 

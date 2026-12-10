@@ -11,6 +11,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 internal static class FileDocumentInspection
 {
     private const int MaximumManifestBytes = 64 * 1024;
+    private const int MaximumMainXmlBytes = 100 * 1024 * 1024;
+    private const int MaximumXmlDepth = 256;
     private const int MaximumArchiveEntries = 16_384;
     private const int MaximumDirectoryBytes = MaximumArchiveEntries * 64;
     private const int ZipEndRecordSize = 22;
@@ -117,22 +119,40 @@ internal static class FileDocumentInspection
         if (manifest is null || manifest.Length is <= 0 or > MaximumManifestBytes) return null;
 
         using var data = manifest.Open();
-        using var xml = XmlReader.Create(data, new XmlReaderSettings
-        {
-            DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = MaximumManifestBytes,
-        });
+        using var xml = OpenSafeXml(data, MaximumManifestBytes);
         string? found = null;
         while (xml.Read())
         {
             if (xml.NodeType != XmlNodeType.Element || xml.Name != "Override") continue;
             var part = xml.GetAttribute("PartName");
             var type = xml.GetAttribute("ContentType");
-            var mediaType = MainPartType(part, type);
-            if (mediaType is not null && archive.GetEntry(part![1..]) is { Length: > 0 })
-                found = found is null || found == mediaType ? mediaType : throw new InvalidDataException("Ambiguous document type.");
+            if (MainPartType(part, type) is not { } main || archive.GetEntry(part![1..]) is not { Length: > 0 } entry) continue;
+            if (found == main.MediaType) continue;
+            if (found is not null || !IsReadableMainPart(entry, main.Root, main.NamespaceFamily)) return null;
+            found = main.MediaType;
         }
         return found is null ? null : new FileContentInspection(found);
     }
+
+    private static bool IsReadableMainPart(ZipArchiveEntry part, string root, string namespaceFamily)
+    {
+        if (part.Length > MaximumMainXmlBytes) return false;
+        using var data = part.Open();
+        using var xml = OpenSafeXml(data, MaximumMainXmlBytes);
+        if (xml.MoveToContent() != XmlNodeType.Element || xml.LocalName != root
+            || (xml.NamespaceURI != $"http://schemas.openxmlformats.org/{namespaceFamily}/2006/main"
+                && xml.NamespaceURI != $"http://purl.oclc.org/ooxml/{namespaceFamily}/main")) return false;
+
+        // Consumimos todo el XML para rechazar una parte truncada incluso si su raíz es válida.
+        while (xml.Read())
+            if (xml.Depth > MaximumXmlDepth) return false;
+        return true;
+    }
+
+    private static XmlReader OpenSafeXml(Stream data, int maximumCharacters) => XmlReader.Create(data, new XmlReaderSettings
+    {
+        DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = maximumCharacters,
+    });
 
     // Antes de que ZipArchive materialice las entradas: solo se lee el registro final y su comentario acotado.
     private static bool HasBoundedCentralDirectory(Stream input)
@@ -155,11 +175,14 @@ internal static class FileDocumentInspection
         return false;
     }
 
-    private static string? MainPartType(string? part, string? type) => (part, type) switch
+    private static (string MediaType, string Root, string NamespaceFamily)? MainPartType(string? part, string? type) => (part, type) switch
     {
-        ("/word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml") => FileMediaTypes.WordOpenXml,
-        ("/xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml") => FileMediaTypes.ExcelOpenXml,
-        ("/ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml") => FileMediaTypes.PowerPointOpenXml,
+        ("/word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml") =>
+            (FileMediaTypes.WordOpenXml, "document", "wordprocessingml"),
+        ("/xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml") =>
+            (FileMediaTypes.ExcelOpenXml, "workbook", "spreadsheetml"),
+        ("/ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml") =>
+            (FileMediaTypes.PowerPointOpenXml, "presentation", "presentationml"),
         _ => null,
     };
 }
