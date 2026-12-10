@@ -36,8 +36,12 @@ internal sealed partial class FormRecordReader
             .Where(record => ids.Contains(record.Id))
             .Select(PageRow)
             .ToListAsync(ct);
-        return rows.Count == 0
-            ? new FormRecordExportBatchResponse([], [])
-            : new FormRecordExportBatchResponse(rows, await ValuesAsync(tenantId, [.. rows.Select(row => row.Id)], ct));
+        if (rows.Count == 0) return new FormRecordExportBatchResponse([], []);
+
+        Guid[] matchedIds = [.. rows.Select(row => row.Id)];
+        return new FormRecordExportBatchResponse(rows, await ValuesAsync(tenantId, matchedIds, ct))
+        {
+            Files = await FilesAsync(tenantId, matchedIds, ct),
+        };
     }
 }

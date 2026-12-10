@@ -71,7 +71,11 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
             .ToPagedResultAsync(page, ct);
         if (rows.Items.Count == 0) return new FormRecordPageResponse(rows, []);
 
-        return new FormRecordPageResponse(rows, await ValuesAsync(tenantId, [.. rows.Items.Select(row => row.Id)], ct));
+        Guid[] ids = [.. rows.Items.Select(row => row.Id)];
+        return new FormRecordPageResponse(rows, await ValuesAsync(tenantId, ids, ct))
+        {
+            Files = await FilesAsync(tenantId, ids, ct),
+        };
     }
 
     // Los valores de esas respuestas, en el orden en que se muestran: por respuesta, pregunta y posición.

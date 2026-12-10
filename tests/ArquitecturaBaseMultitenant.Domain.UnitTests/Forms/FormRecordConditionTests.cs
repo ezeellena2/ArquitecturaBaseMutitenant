@@ -29,7 +29,31 @@ public sealed class FormRecordConditionTests
             FormRecordCondition.OperatorsOf(FormQuestionType.Choice));
         Assert.Equal(["anyOf", "answered", "unanswered", "notAsked"],
             FormRecordCondition.OperatorsOf(FormQuestionType.MultiChoice));
+        Assert.Equal(["answered", "unanswered", "notAsked"], FormRecordCondition.OperatorsOf(FormQuestionType.Photo));
+        Assert.Equal(["answered", "unanswered", "notAsked"], FormRecordCondition.OperatorsOf(FormQuestionType.Document));
         Assert.Empty(FormRecordCondition.OperatorsOf((FormQuestionType)999));
+    }
+
+    [Theory]
+    [InlineData(FormQuestionType.Photo)]
+    [InlineData(FormQuestionType.Document)]
+    public void File_presence_requires_an_attachment_for_the_question_in_its_version(FormQuestionType type)
+    {
+        var answered = FormRecordCondition.Create(0, FieldA, type, "answered", null).Value;
+        var unanswered = FormRecordCondition.Create(0, FieldA, type, "unanswered", null).Value;
+        var notAsked = FormRecordCondition.Create(0, FieldA, type, "notAsked", null).Value;
+        var attachment = FormRecordFile.Create(RecordId, FieldA, 0, OptionOne);
+        var other = FormRecordFile.Create(RecordId, FieldB, 0, OptionTwo);
+
+        Assert.True(answered.Matches(askedInVersion: true, [], [attachment, other]));
+        Assert.False(answered.Matches(askedInVersion: true, [], [other]));
+        Assert.False(answered.Matches(askedInVersion: false, [], [attachment]));
+        Assert.True(unanswered.Matches(askedInVersion: true, [], [other]));
+        Assert.True(unanswered.Matches(askedInVersion: false, [], [attachment]));
+        Assert.False(unanswered.Matches(askedInVersion: true, [], [attachment]));
+        Assert.True(notAsked.Matches(askedInVersion: false, [], []));
+        Assert.False(notAsked.Matches(askedInVersion: true, [], []));
+        AssertInvalidAt(FormRecordCondition.Create(0, FieldA, type, "contains", ["archivo"]), "conditions.0");
     }
 
     [Theory]

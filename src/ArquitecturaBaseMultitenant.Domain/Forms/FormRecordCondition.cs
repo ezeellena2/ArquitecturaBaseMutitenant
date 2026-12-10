@@ -115,6 +115,13 @@ public sealed class FormRecordCondition
         FormConditionOperators.NotAsked,
     ];
 
+    private static readonly IReadOnlyList<string> PresenceOperators =
+    [
+        FormConditionOperators.Answered,
+        FormConditionOperators.Unanswered,
+        FormConditionOperators.NotAsked,
+    ];
+
     private FormRecordCondition() { }
 
     public Guid FieldId { get; private init; }
@@ -133,6 +140,7 @@ public sealed class FormRecordCondition
         FormQuestionType.Number or FormQuestionType.Date => RangeOperators,
         FormQuestionType.YesNo or FormQuestionType.Choice => InOperators,
         FormQuestionType.MultiChoice => AnyOfOperators,
+        FormQuestionType.Photo or FormQuestionType.Document => PresenceOperators,
         _ => [],
     };
 
@@ -225,7 +233,7 @@ public sealed class FormRecordCondition
         return built;
     }
 
-    public bool Matches(bool askedInVersion, IReadOnlyList<FormRecordValue> values)
+    public bool Matches(bool askedInVersion, IReadOnlyList<FormRecordValue> values, IReadOnlyList<FormRecordFile>? files = null)
     {
         ArgumentNullException.ThrowIfNull(values);
         if (!askedInVersion)
@@ -233,7 +241,8 @@ public sealed class FormRecordCondition
             return Operator is FormRecordConditionOperator.Unanswered or FormRecordConditionOperator.NotAsked;
         }
 
-        var hasAnyRow = false;
+        var hasAnyRow = QuestionType is FormQuestionType.Photo or FormQuestionType.Document
+            && files?.Any(file => file.FieldId == FieldId) == true;
         foreach (var row in values)
         {
             if (row.FieldId != FieldId) continue;

@@ -144,6 +144,9 @@ internal static class FormRecordQueryFilters
     internal static IQueryable<FormRecordValue> Values(ApplicationDbContext context, Guid tenantId) =>
         context.Set<FormRecordValue>().AsNoTracking().Where(value => value.TenantId == tenantId);
 
+    internal static IQueryable<FormRecordFile> Files(ApplicationDbContext context, Guid tenantId) =>
+        context.Set<FormRecordFile>().AsNoTracking().Where(file => file.TenantId == tenantId);
+
     // Una empresa elegida o «Sin empresa» (sin ninguna): el solapamiento de arreglos usa el GIN de RespondentCompanyIds.
     private static IQueryable<FormRecord> ByCompanies(IQueryable<FormRecord> records, FormRecordQuery query)
     {
@@ -169,21 +172,29 @@ internal static class FormRecordQueryFilters
         var condition = filter.Condition;
         var fieldId = condition.FieldId;
         Guid[] askedIn = [.. filter.AskedInVersionIds];
-        var answers = Values(context, tenantId).Where(value => value.FieldId == fieldId);
 
-        // Una pregunta que la versión no tenía nunca se respondió: cuenta en notAsked y en unanswered, y en ningún otro operador.
-        switch (condition.Operator)
+        // Una pregunta que la versión no tenía nunca se respondió.
+        if (condition.Operator == FormRecordConditionOperator.NotAsked)
         {
-            case FormRecordConditionOperator.NotAsked:
-                return record => !askedIn.Contains(record.VersionId);
-            case FormRecordConditionOperator.Unanswered:
-                return record => !askedIn.Contains(record.VersionId) || !answers.Any(value => value.RecordId == record.Id);
-            case FormRecordConditionOperator.Answered:
-                return record => askedIn.Contains(record.VersionId) && answers.Any(value => value.RecordId == record.Id);
-            default:
-                var matching = Matching(answers, condition);
-                return record => askedIn.Contains(record.VersionId) && matching.Any(value => value.RecordId == record.Id);
+            return record => !askedIn.Contains(record.VersionId);
         }
+
+        IQueryable<Guid> matching;
+        if (condition.QuestionType is FormQuestionType.Photo or FormQuestionType.Document)
+        {
+            matching = Files(context, tenantId).Where(file => file.FieldId == fieldId).Select(file => file.RecordId);
+        }
+        else
+        {
+            var answers = Values(context, tenantId).Where(value => value.FieldId == fieldId);
+            if (condition.Operator is not (FormRecordConditionOperator.Answered or FormRecordConditionOperator.Unanswered))
+                answers = Matching(answers, condition);
+            matching = answers.Select(value => value.RecordId);
+        }
+
+        return condition.Operator == FormRecordConditionOperator.Unanswered
+            ? record => !askedIn.Contains(record.VersionId) || !matching.Any(id => id == record.Id)
+            : record => askedIn.Contains(record.VersionId) && matching.Any(id => id == record.Id);
     }
 
     // Las filas de la pregunta que cumplen el operador; en «elegir varias», alcanza con una de las opciones elegidas.

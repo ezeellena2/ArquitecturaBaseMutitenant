@@ -89,7 +89,7 @@ internal sealed class FormRecordExportService(
         }
     }
 
-    // Los lotes de 100 en el orden de los ids, con una lectura de respuestas y valores y un pedido de nombres por lote.
+    // Los lotes de 1.000 en el orden de los ids, con lecturas en bloque de respuestas, valores, archivos y nombres.
     private async IAsyncEnumerable<IReadOnlyList<FormRecordCell>> RowsAsync(FormRecordSchema schema, FormRecordQuery query,
         IReadOnlyList<FormRecordExportIdRow> ids, FormRecordSheet sheet, Func<bool> budgetLeft, CancellationTokenSource budget,
         [EnumeratorCancellation] CancellationToken ct)
@@ -102,7 +102,7 @@ internal sealed class FormRecordExportService(
             var batch = await reader.ListExportBatchAsync(query, recordIds, ct);
             var byId = batch.Rows.ToDictionary(row => row.Id);
             FormRecordPageRow[] rows = [.. recordIds.Where(byId.ContainsKey).Select(id => byId[id])];
-            foreach (var row in await rowBuilder.BuildManyAsync(schema, rows, batch.Values, ct)) yield return sheet.Row(row);
+            foreach (var row in await rowBuilder.BuildManyAsync(schema, rows, batch.Values, batch.Files, ct)) yield return sheet.Row(row);
         }
     }
 }

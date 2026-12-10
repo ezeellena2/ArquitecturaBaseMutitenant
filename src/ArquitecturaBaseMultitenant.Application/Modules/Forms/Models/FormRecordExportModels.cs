@@ -41,8 +41,10 @@ public sealed record FormRecordExportIdRow(Guid Id, FormRespondentKind Responden
     public override string ToString() => nameof(FormRecordExportIdRow);
 }
 
-/// <summary>Un lote de respuestas de la exportación, con sus valores, leídos de una vez (hasta 100).</summary>
+/// <summary>Un lote de hasta 1.000 respuestas de la exportación, con sus valores y metadatos de archivos.</summary>
 public sealed record FormRecordExportBatchResponse(IReadOnlyList<FormRecordPageRow> Rows, IReadOnlyList<FormRecordValueRow> Values)
 {
+    public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
+
     public override string ToString() => nameof(FormRecordExportBatchResponse);
 }

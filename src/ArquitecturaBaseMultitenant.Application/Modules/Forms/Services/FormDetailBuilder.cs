@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -19,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// </summary>
 internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDisplayNameReader names,
     IPermissionService permissions, ICurrentUser user, FormRecipientFilterPolicy recipientFilters, FormRetirementBuilder retirement,
-    FormSettingsResolver fileSettings)
+    FormSettingsResolver fileSettings, IFormRecordReader records)
 {
     public async Task<FormDetailResponse> BuildAsync(FormStoredDetailRow row, CancellationToken ct)
     {
@@ -89,7 +90,10 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             state?.OpenSends ?? 0,
             state?.LastExpiresAtUtc,
             canReadRecords ? row.LastRecordNumber : null,
-            row.DeactivatedAtUtc is null ? null : state?.Retirement);
+            row.DeactivatedAtUtc is null ? null : state?.Retirement)
+        {
+            HasFiles = canReadRecords ? await records.HasFilesAsync(row.Id, ct) : null,
+        };
     }
 
     // Quién lo dio de baja va en una frase (175): sin el nombre de la persona, «Persona sin información», como la planilla.

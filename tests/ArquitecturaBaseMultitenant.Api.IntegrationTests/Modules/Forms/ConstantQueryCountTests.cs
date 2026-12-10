@@ -19,11 +19,25 @@ public sealed class ConstantQueryCountTests(ApiFactory factory)
             fixture.TakeReads();
 
             await fixture.AssertPageAsync(list, 10, ct);
-            var small = fixture.TakeReads().Length;
+            var small = fixture.TakeReads();
             await fixture.AssertPageAsync(list, 100, ct);
-            var large = fixture.TakeReads().Length;
+            var large = fixture.TakeReads();
 
-            Assert.True(small > 0 && small == large, $"{list.Path}: 10 filas hicieron {small} lecturas y 100 hicieron {large}.");
+            Assert.True(small.Length > 0 && small.Length == large.Length,
+                $"{list.Path}: 10 filas hicieron {small.Length} lecturas y 100 hicieron {large.Length}.");
+            if (list.Table == "FormRecords")
+            {
+                AssertOneFileRead(small, 10);
+                AssertOneFileRead(large, 100);
+            }
         }
+    }
+
+    private static void AssertOneFileRead(FormListQueryFixture.Read[] reads, int pageSize)
+    {
+        var files = Assert.Single(reads, read => read.Sql.Contains("\"FormRecordFiles\"", StringComparison.Ordinal));
+        var ids = Assert.Single(files.Parameters.Select(parameter => parameter.Value).OfType<Guid[]>());
+        Assert.Equal(pageSize, ids.Length);
+        Assert.DoesNotContain(@"""StorageKey""", files.Sql, StringComparison.Ordinal);
     }
 }

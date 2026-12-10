@@ -195,9 +195,18 @@ public sealed record FormRecordValueRow(
     public override string ToString() => nameof(FormRecordValueRow);
 }
 
-/// <summary>Una página de respuestas con los valores de sus filas, leídos en un solo pedido (E15, B4).</summary>
+/// <summary>Los metadatos de un archivo vinculado a una pregunta de una respuesta (E18, B8).</summary>
+public sealed record FormRecordFileRow(Guid RecordId, Guid FieldId, short Position, Guid FileId, string FileName,
+    string MediaType, long ByteLength, bool HasThumbnail)
+{
+    public override string ToString() => nameof(FormRecordFileRow);
+}
+
+/// <summary>Una página de respuestas con los valores y archivos de sus filas, en una consulta por tipo de dato.</summary>
 public sealed record FormRecordPageResponse(PagedResult<FormRecordPageRow> Page, IReadOnlyList<FormRecordValueRow> Values)
 {
+    public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
+
     public override string ToString() => nameof(FormRecordPageResponse);
 }
 
@@ -211,5 +220,7 @@ public sealed record FormRecordDetailRow(
     string? TitlesJson,
     IReadOnlyList<FormRecordValueRow> Values)
 {
+    public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
+
     public override string ToString() => nameof(FormRecordDetailRow);
 }

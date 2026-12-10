@@ -17,7 +17,8 @@ internal static class FormRecordColumnsBuilder
 
     public static string SubcolumnLabel(string questionLabel, string catalogFieldName) => $"{questionLabel} · {catalogFieldName}";
 
-    public static bool IsSortableQuestion(FormQuestionType type) => type != FormQuestionType.MultiChoice;
+    public static bool IsSortableQuestion(FormQuestionType type) => type is not
+        (FormQuestionType.MultiChoice or FormQuestionType.Photo or FormQuestionType.Document);
 
     /// <summary>Los decimales con que se muestra una pregunta de número (cero si no los dice); <c>null</c> en las demás.</summary>
     public static int? DecimalsOf(FormDraftQuestion question)

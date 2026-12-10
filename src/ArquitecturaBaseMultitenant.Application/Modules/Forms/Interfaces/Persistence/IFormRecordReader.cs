@@ -31,6 +31,9 @@ public interface IFormRecordReader
     /// </summary>
     Task<FormRecordNavigationResponse?> FindNavigationAsync(FormRecordQuery query, Guid recordId, CancellationToken ct);
 
+    /// <summary>Si las respuestas de un formulario de la organización activa tienen archivos.</summary>
+    Task<bool> HasFilesAsync(Guid formId, CancellationToken ct);
+
     /// <summary>Cuántas respuestas cumplen todos los filtros de <paramref name="query"/>.</summary>
     Task<int> CountAsync(FormRecordQuery query, CancellationToken ct);
 

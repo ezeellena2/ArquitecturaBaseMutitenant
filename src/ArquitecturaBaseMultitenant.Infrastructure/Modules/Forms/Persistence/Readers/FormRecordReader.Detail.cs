@@ -23,7 +23,10 @@ internal sealed partial class FormRecordReader
         if (found is null) return null;
 
         return new FormRecordDetailRow(ToPageRow(found.Record), found.Record.SourceKey, found.TitlesJson,
-            await ValuesAsync(tenantId, [recordId], ct));
+            await ValuesAsync(tenantId, [recordId], ct))
+        {
+            Files = await FilesAsync(tenantId, [recordId], ct),
+        };
     }
 
     public Task<FormRecordNavigationResponse?> FindNavigationAsync(FormRecordQuery query, Guid recordId, CancellationToken ct)

@@ -23,7 +23,7 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(detail);
         var origin = await origins.FindAsync(detail.SourceKey, ct);
-        var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, origin?.SentByUserId, ct);
+        var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, detail.Files, origin?.SentByUserId, ct);
         var version = schema.VersionsById[detail.Record.VersionId];
         return new FormRecordDetailResponse(
             row.Id,

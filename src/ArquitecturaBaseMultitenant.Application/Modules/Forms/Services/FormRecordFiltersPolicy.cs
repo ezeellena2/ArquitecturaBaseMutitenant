@@ -95,7 +95,8 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
             return new FormRecordFacetDimension(FormRecordFacetKeys.Received, FormRecordFacetKind.Received);
         if (name is null || !name.StartsWith(FormRecordFacetKeys.FieldPrefix, StringComparison.OrdinalIgnoreCase)
             || !FormConditionOperators.TryParseId(name[FormRecordFacetKeys.FieldPrefix.Length..], out var fieldId)
-            || !schema.QuestionsById.TryGetValue(fieldId, out var question))
+            || !schema.QuestionsById.TryGetValue(fieldId, out var question)
+            || question.Type is FormQuestionType.Photo or FormQuestionType.Document)
         {
             return null;
         }

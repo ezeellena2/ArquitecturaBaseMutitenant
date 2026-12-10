@@ -1,7 +1,9 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -19,21 +21,23 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(page);
-        return page.Page.WithItems(await BuildManyAsync(schema, page.Page.Items, page.Values, ct));
+        return page.Page.WithItems(await BuildManyAsync(schema, page.Page.Items, page.Values, page.Files, ct));
     }
 
     /// <summary>Las filas de esas respuestas, en su orden, con un pedido de nombres y uno de empresas para todas.</summary>
     public async Task<IReadOnlyList<FormRecordRowResponse>> BuildManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
-        IEnumerable<FormRecordValueRow> values, CancellationToken ct)
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(files);
         if (rows.Count == 0) return [];
 
         var people = await PeopleAsync(rows, null, ct);
         var valuesByRecord = values.ToLookup(value => value.RecordId);
-        return [.. rows.Select(row => Row(schema, row, people, valuesByRecord[row.Id]))];
+        var filesByRecord = files.ToLookup(file => file.RecordId);
+        return [.. rows.Select(row => Row(schema, row, people, valuesByRecord[row.Id], filesByRecord[row.Id]))];
     }
 
     /// <summary>
@@ -41,13 +45,15 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     /// cuenta también (quien la mandó por WhatsApp), en el mismo pedido que el de quien cargó.
     /// </summary>
     public async Task<(FormRecordRowResponse Row, FormRecordRespondentNames Names)> BuildOneAsync(FormRecordSchema schema,
-        FormRecordPageRow row, IEnumerable<FormRecordValueRow> values, Guid? account, CancellationToken ct)
+        FormRecordPageRow row, IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, Guid? account,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(files);
         var people = await PeopleAsync([row], account, ct);
-        return (Row(schema, row, people, values), people.Names);
+        return (Row(schema, row, people, values, files), people.Names);
     }
 
     // Los nombres de quienes cargaron (y de una cuenta más) y los de sus empresas: un pedido de cada uno, y ninguno sin ids.
@@ -63,7 +69,7 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     }
 
     private static FormRecordRowResponse Row(FormRecordSchema schema, FormRecordPageRow row, FormRecordPeople people,
-        IEnumerable<FormRecordValueRow> values) => new(
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files) => new(
         row.Id,
         FormRecord.FormatDisplayNumber(schema.Response.Prefix, row.Number),
         schema.VersionsById[row.VersionId].Number,
@@ -71,27 +77,47 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         row.Channel,
         people.Names.Respondent(row.RespondentKind, row.RespondentId),
         [.. row.CompanyIds.Where(people.Companies.ContainsKey).Select(id => new FormRecordCompanyResponse(id, people.Companies[id]))],
-        BuildValues(schema, row.VersionId, values));
+        BuildValues(schema, row.VersionId, values, files));
 
     /// <summary>
     /// Los valores de una respuesta en la forma de su versión: cada pregunta de esa versión con su valor, o <c>null</c> si quedó sin
     /// responder; «elegir varias» en el orden elegido, con los datos sellados de cada opción.
     /// </summary>
     public static IReadOnlyDictionary<Guid, FormRecordValueResponse?> BuildValues(FormRecordSchema schema, Guid versionId,
-        IEnumerable<FormRecordValueRow> values)
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow>? files = null)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(values);
         var byField = values.GroupBy(value => value.FieldId)
             .ToDictionary(group => group.Key, group => group.OrderBy(value => value.Position).ToArray());
+        var filesByField = (files ?? []).ToLookup(file => file.FieldId);
         var result = new Dictionary<Guid, FormRecordValueResponse?>();
-        foreach (var fieldId in schema.VersionsById[versionId].Questions.Select(question => question.FieldId))
+        foreach (var question in schema.VersionsById[versionId].Questions)
         {
-            result[fieldId] = byField.TryGetValue(fieldId, out var rows) ? ToValue(schema, rows) : null;
+            var fieldId = question.FieldId;
+            if (question.Type is FormQuestionType.Photo or FormQuestionType.Document)
+            {
+                result[fieldId] = filesByField.Contains(fieldId)
+                    ? new FormRecordFilesValueResponse([.. filesByField[fieldId].OrderBy(file => file.Position).Select(ToFile)])
+                    : null;
+            }
+            else
+            {
+                result[fieldId] = byField.TryGetValue(fieldId, out var rows) ? ToValue(schema, rows) : null;
+            }
         }
 
         return result;
     }
+
+    private static StructuredRecordFileResponse ToFile(FormRecordFileRow file) => new(
+        file.FileId,
+        file.FieldId,
+        FileNamePolicy.ForDownload(file.FileName, file.MediaType, file.FileId.ToString("N")),
+        FileMediaTypes.Images.Contains(file.MediaType, StringComparer.Ordinal) ? StructuredRecordFileKind.Image : StructuredRecordFileKind.Document,
+        file.MediaType,
+        file.ByteLength,
+        file.HasThumbnail);
 
     private static FormRecordValueResponse? ToValue(FormRecordSchema schema, FormRecordValueRow[] rows)
     {

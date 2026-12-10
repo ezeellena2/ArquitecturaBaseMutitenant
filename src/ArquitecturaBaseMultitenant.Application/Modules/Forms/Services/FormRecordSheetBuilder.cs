@@ -107,6 +107,8 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
         FormRecordDateValueResponse date => Typed(FormCatalogValueText.Date(date.Date), FormCatalogValueType.Date, texts),
         FormRecordBoolValueResponse boolean => new FormRecordCell(null, Boolean: boolean.Bool),
         FormRecordChoicesValueResponse choices => Joined(choices.Choices.Select(choice => choice.Label)),
+        FormRecordFilesValueResponse files => new FormRecordCell(
+            $"{files.Files.Count.ToString(texts.Profile.Culture)}: {string.Join(Separator, files.Files.Select(file => file.Name))}"),
         _ => FormRecordCell.Blank,
     };
 
