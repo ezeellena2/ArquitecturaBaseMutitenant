@@ -140,6 +140,8 @@
   <data name="RecordExport.Header.Customer" xml:space="preserve"><value>Customer</value></data>
   <data name="RecordExport.Header.Channel" xml:space="preserve"><value>Channel</value></data>
   <data name="RecordExport.Header.Companies" xml:space="preserve"><value>Companies</value></data>
+  <data name="RecordExport.Header.Item" xml:space="preserve"><value>Item</value></data>
+  <data name="RecordExport.NotShown" xml:space="preserve"><value>Not shown</value></data>
   <data name="RecordExport.Respondent.Unknown" xml:space="preserve"><value>Person without information</value></data>
   <data name="RecordExport.Respondent.Customer" xml:space="preserve"><value>Customer</value></data>
   <data name="RecordExport.Channel.whatsapp" xml:space="preserve"><value>WhatsApp</value></data>

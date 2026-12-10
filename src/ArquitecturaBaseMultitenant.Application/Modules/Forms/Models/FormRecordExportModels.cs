@@ -15,8 +15,12 @@ public sealed record ExportFormRecordsRequest(
     Guid? SortFieldId,
     Guid? SortCatalogFieldId,
     FormRecordExportColumns? Columns,
-    IReadOnlyList<string>? VisibleKeys)
+    IReadOnlyList<string>? VisibleKeys,
+    string? RowsPer = null)
 {
+    public const string ItemRows = "item";
+    public const string RecordRows = "record";
+
     /// <summary>La planilla que se exporta: sus filtros y su orden se validan y se deciden como los de la planilla.</summary>
     public SearchFormRecordsRequest Sheet => new()
     {
@@ -36,7 +40,7 @@ public sealed record FormRecordFileResponse(Stream Content, string MediaType, st
 }
 
 /// <summary>Una respuesta de la exportación, en el orden de la planilla, con quién la cargó: así se sabe antes si va «Es cliente».</summary>
-public sealed record FormRecordExportIdRow(Guid Id, FormRespondentKind RespondentKind)
+public sealed record FormRecordExportIdRow(Guid Id, FormRespondentKind RespondentKind, int ItemCount = 0)
 {
     public override string ToString() => nameof(FormRecordExportIdRow);
 }
@@ -45,6 +49,7 @@ public sealed record FormRecordExportIdRow(Guid Id, FormRespondentKind Responden
 public sealed record FormRecordExportBatchResponse(IReadOnlyList<FormRecordPageRow> Rows, IReadOnlyList<FormRecordValueRow> Values)
 {
     public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
+    public IReadOnlyList<FormRecordRowValueRow> ItemValues { get; init; } = [];
 
     public override string ToString() => nameof(FormRecordExportBatchResponse);
 }

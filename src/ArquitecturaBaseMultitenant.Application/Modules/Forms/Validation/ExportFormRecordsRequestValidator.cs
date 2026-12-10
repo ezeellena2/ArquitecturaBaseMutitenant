@@ -18,6 +18,9 @@ internal sealed class ExportFormRecordsRequestValidator : AbstractValidator<Expo
     {
         RuleFor(request => request.Columns)
             .IsInEnum().WithMessage(_ => ValidationTexts.FilterInvalid);
+        RuleFor(request => request.RowsPer)
+            .Must(value => value is null or ExportFormRecordsRequest.ItemRows or ExportFormRecordsRequest.RecordRows)
+            .WithMessage(_ => ValidationTexts.FilterInvalid);
         RuleFor(request => request.VisibleKeys)
             .NotNull().WithMessage(_ => ValidationTexts.Required)
             .When(request => request.Columns == FormRecordExportColumns.Visible);

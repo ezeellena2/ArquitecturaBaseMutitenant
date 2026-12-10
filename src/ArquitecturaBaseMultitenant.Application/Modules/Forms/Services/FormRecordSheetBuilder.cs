@@ -31,79 +31,143 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
     /// <paramref name="withCustomer"/>, la columna «Es cliente».
     /// </summary>
     public async Task<FormRecordSheet> CreateAsync(FormRecordSchema schema, FormRecordExportColumns columns,
-        IReadOnlyCollection<string>? visibleKeys, bool withCustomer, string timeZoneId, CancellationToken ct)
+        IReadOnlyCollection<string>? visibleKeys, bool withCustomer, string timeZoneId, IReadOnlyCollection<Guid> itemBlocks,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
         var culture = await formatter.CreateForCurrentCultureAsync(timeZoneId, ct);
         var visible = columns == FormRecordExportColumns.Visible ? new HashSet<string>(visibleKeys ?? [], StringComparer.Ordinal) : null;
         var texts = new SheetTexts(culture.Profile, formatter.FormatBoolean(true, culture), formatter.FormatBoolean(false, culture),
-            new FormRecordCell(FormsTexts.Get("RecordExport.NotAsked", culture.Profile)));
+            new FormRecordCell(FormsTexts.Get("RecordExport.NotAsked", culture.Profile)),
+            new FormRecordCell(FormsTexts.Get("RecordExport.NotShown", culture.Profile)));
         bool Shows(string key) => visible is null || visible.Contains(key);
+        var blocks = itemBlocks.ToHashSet();
+        var blockByVersion = schema.Versions.SelectMany(version => version.Questions.Where(question => blocks.Contains(question.FieldId))
+            .Select(question => (version.Number, question.FieldId))).ToDictionary(block => block.Number, block => block.FieldId);
 
         FormRecordSheetColumn[] sheetColumns =
         [
             .. FixedColumns(Shows, withCustomer, texts, timeZoneId),
-            .. schema.Questions.SelectMany(question => QuestionColumns(schema, question, Shows, texts)),
+            .. FormColumns(schema, Shows, texts, blocks),
         ];
         var today = DateOnly.FromDateTime(zones.ConvertToLocal(clock.GetUtcNow().UtcDateTime, timeZoneId));
         return new FormRecordSheet(
             new FormRecordSheetLayout(texts.Get("RecordExport.SheetName"), [.. sheetColumns.Select(column => column.Header)]),
             FormCatalogExportBuilder.FileName(schema.Response.FormName + "-" + FormCatalogValueText.Date(today)),
-            [.. sheetColumns.Select(column => column.Cell)]);
+            [.. sheetColumns.Select(column => column.Cell)],
+            blockByVersion);
     }
+
+    // Al quitar el bloque de las columnas visibles, tampoco se multiplican las filas por sus ítems (227).
+    internal static Guid[] ItemBlocks(FormRecordSchema schema, ExportFormRecordsRequest request) =>
+        request.RowsPer == ExportFormRecordsRequest.RecordRows ? [] :
+        [.. schema.Questions.Where(question => question.Type == FormQuestionType.Rows
+            && (request.Columns != FormRecordExportColumns.Visible || request.VisibleKeys?.Contains(question.ColumnKey) == true))
+            .Select(question => question.FieldId)];
+
+    private static IEnumerable<FormRecordSheetColumn> FormColumns(FormRecordSchema schema, Func<string, bool> shows,
+        SheetTexts texts, HashSet<Guid> itemBlocks)
+    {
+        var children = schema.Questions.Where(question => question.RowsOf is not null).ToLookup(question => question.RowsOf);
+        var withItemColumn = false;
+        foreach (var question in schema.Questions.Where(question => question.RowsOf is null))
+        {
+            if (question.Type != FormQuestionType.Rows)
+            {
+                foreach (var column in QuestionColumns(schema, question, shows, texts)) yield return column;
+                continue;
+            }
+
+            if (!itemBlocks.Contains(question.FieldId)) continue;
+            if (!withItemColumn)
+            {
+                withItemColumn = true;
+                yield return new(texts.Get("RecordExport.Header.Item"), row => ItemCell(row, texts));
+            }
+
+            // «Columnas» muestra el bloque como una unidad. Incluirlo trae las preguntas del ítem.
+            foreach (var child in children[question.FieldId])
+            {
+                foreach (var column in QuestionColumns(schema, child, shows, texts, showQuestion: true)) yield return column;
+            }
+        }
+    }
+
+    private static FormRecordCell ItemCell(FormRecordSheetRow row, SheetTexts texts) =>
+        row.Item is { } item ? new FormRecordCell(null, Number: item.Position + 1) :
+        row.BlockId is null ? texts.NotAsked : FormRecordCell.Blank;
 
     private IEnumerable<FormRecordSheetColumn> FixedColumns(Func<string, bool> shows, bool withCustomer, SheetTexts texts,
         string timeZoneId)
     {
-        yield return new(texts.Get("RecordExport.Header.Number"), row => new FormRecordCell(row.DisplayNumber));
+        yield return new(texts.Get("RecordExport.Header.Number"), row => new FormRecordCell(row.Response.DisplayNumber));
         if (shows(SubmittedAtKey))
         {
             var format = ExcelDateTimeFormat(texts.Profile.Entry.DateTimePattern);
             yield return new(texts.Get("RecordExport.Header.Received"),
-                row => new FormRecordCell(null, Timestamp: zones.ConvertToLocal(row.SubmittedAtUtc, timeZoneId), Format: format));
+                row => new FormRecordCell(null, Timestamp: zones.ConvertToLocal(row.Response.SubmittedAtUtc, timeZoneId), Format: format));
         }
 
         if (shows(RespondentKey))
-            yield return new(texts.Get("RecordExport.Header.Respondent"), row => new FormRecordCell(RespondentName(row.Respondent, texts)));
+            yield return new(texts.Get("RecordExport.Header.Respondent"), row => new FormRecordCell(RespondentName(row.Response.Respondent, texts)));
         if (withCustomer)
             yield return new(texts.Get("RecordExport.Header.Customer"),
-                row => row.Respondent.Kind == FormRespondentKind.Contact ? new FormRecordCell(texts.Yes) : texts.NotAsked);
+                row => row.Response.Respondent.Kind == FormRespondentKind.Contact ? new FormRecordCell(texts.Yes) : texts.NotAsked);
         if (shows(ChannelKey))
             yield return new(texts.Get("RecordExport.Header.Channel"),
-                row => new FormRecordCell(FormsTexts.Find("RecordExport.Channel." + row.Channel, texts.Profile) ?? row.Channel));
+                row => new FormRecordCell(FormsTexts.Find("RecordExport.Channel." + row.Response.Channel, texts.Profile)
+                    ?? row.Response.Channel));
         if (shows(CompaniesKey))
             yield return new(texts.Get("RecordExport.Header.Companies"),
-                row => Joined(row.Companies.Select(company => company.Name)));
+                row => Joined(row.Response.Companies.Select(company => company.Name)));
     }
 
     // La pregunta, su valor canónico si es de un catálogo tipado y sus campos sellados; cada uno, si va.
     private static IEnumerable<FormRecordSheetColumn> QuestionColumns(FormRecordSchema schema, FormRecordSchemaQuestion question,
-        Func<string, bool> shows, SheetTexts texts)
+        Func<string, bool> shows, SheetTexts texts, bool showQuestion = false)
     {
         var multiple = question.Type == FormQuestionType.MultiChoice;
-        if (shows(question.ColumnKey))
+        if (showQuestion || shows(question.ColumnKey))
         {
-            yield return new(question.Label, row => Answer(row, question, texts, value => ValueCell(value, texts)));
+            var header = question.Currency is { } currency ? $"{question.Label} ({currency})" : question.Label;
+            yield return new(header, row => Answer(row, question, texts, value => ValueCell(value, question, texts)));
             if (question.CatalogId is { } catalogId && schema.CatalogsById.TryGetValue(catalogId, out var catalog)
                 && catalog.ValueType != FormCatalogValueType.Text)
                 yield return new(FormRecordColumnsBuilder.SubcolumnLabel(question.Label, texts.Get("CatalogImport.Header.Value")),
                     row => Answer(row, question, texts, value => CatalogValueCell(value, catalog.ValueType, multiple, texts)));
         }
 
-        foreach (var subcolumn in question.Subcolumns.Where(subcolumn => shows(subcolumn.ColumnKey)))
+        foreach (var subcolumn in question.Subcolumns.Where(subcolumn => shows(subcolumn.ColumnKey)
+            || (showQuestion && subcolumn.Role != FormCatalogFieldRole.Filter)))
             yield return new(subcolumn.Label, row => Answer(row, question, texts, value => SealedFieldCell(value, subcolumn, multiple, texts)));
     }
 
     // «—» si la pregunta no existía en la versión de la respuesta; vacía si quedó sin responder.
-    private static FormRecordCell Answer(FormRecordRowResponse row, FormRecordSchemaQuestion question, SheetTexts texts,
-        Func<FormRecordValueResponse, FormRecordCell> cell) =>
-        !row.Values.TryGetValue(question.FieldId, out var value) ? texts.NotAsked : value is null ? FormRecordCell.Blank : cell(value);
+    private static FormRecordCell Answer(FormRecordSheetRow row, FormRecordSchemaQuestion question, SheetTexts texts,
+        Func<FormRecordValueResponse, FormRecordCell> cell)
+    {
+        var values = row.Response.Values;
+        if (question.RowsOf is { } blockId)
+        {
+            if (row.BlockId != blockId) return texts.NotAsked;
+            if (row.Item is null) return FormRecordCell.Blank;
+            values = row.Item.Values;
+        }
 
-    private static FormRecordCell ValueCell(FormRecordValueResponse value, SheetTexts texts) => value switch
+        return values.TryGetValue(question.FieldId, out var value) ? value switch
+        {
+            null => FormRecordCell.Blank,
+            FormRecordHiddenValueResponse => texts.NotShown,
+            _ => cell(value),
+        } : texts.NotAsked;
+    }
+
+    private static FormRecordCell ValueCell(FormRecordValueResponse value, FormRecordSchemaQuestion question, SheetTexts texts) => value switch
     {
         FormRecordTextValueResponse text => new FormRecordCell(text.Text),
         FormRecordNumberValueResponse number => Typed(number.Number, FormCatalogValueType.DecimalNumber, texts),
+        FormRecordMoneyValueResponse money => MoneyCell(money, question.Decimals ?? 0, texts),
         FormRecordDateValueResponse date => Typed(FormCatalogValueText.Date(date.Date), FormCatalogValueType.Date, texts),
         FormRecordBoolValueResponse boolean => new FormRecordCell(null, Boolean: boolean.Bool),
         FormRecordChoicesValueResponse choices => Joined(choices.Choices.Select(choice => choice.Label)),
@@ -112,6 +176,12 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
                 string.Join(Separator, files.Files.Select(file => file.Name)))),
         _ => FormRecordCell.Blank,
     };
+
+    private static FormRecordCell MoneyCell(FormRecordMoneyValueResponse money, int decimals, SheetTexts texts)
+    {
+        var cell = Typed(FormCatalogValueText.Number(money.Amount), FormCatalogValueType.DecimalNumber, texts);
+        return cell.Number is null ? cell : cell with { Format = FormCatalogExportBuilder.ExcelNumberFormat(decimals) };
+    }
 
     // El valor canónico de la opción de un catálogo tipado: con su tipo si se eligió una; unidos con «; » en «elegir varias».
     private static FormRecordCell CatalogValueCell(FormRecordValueResponse value, FormCatalogValueType valueType, bool multiple,
@@ -187,7 +257,7 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
     internal static string ExcelDateTimeFormat(string pattern) =>
         pattern.ToLowerInvariant().Replace("tt", "AM/PM", StringComparison.Ordinal).Replace(",", "\\,", StringComparison.Ordinal);
 
-    private sealed record SheetTexts(CultureProfile Profile, string Yes, string No, FormRecordCell NotAsked)
+    private sealed record SheetTexts(CultureProfile Profile, string Yes, string No, FormRecordCell NotAsked, FormRecordCell NotShown)
     {
         public string Get(string key) => FormsTexts.Get(key, Profile);
 
@@ -196,20 +266,42 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
 }
 
 /// <summary>Una columna de la hoja: su encabezado y cómo se arma su celda en cada fila.</summary>
-internal sealed record FormRecordSheetColumn(string Header, Func<FormRecordRowResponse, FormRecordCell> Cell)
+internal sealed record FormRecordSheetColumn(string Header, Func<FormRecordSheetRow, FormRecordCell> Cell)
 {
     public override string ToString() => nameof(FormRecordSheetColumn);
 }
 
+internal sealed record FormRecordSheetRow(FormRecordRowResponse Response, Guid? BlockId = null, FormRecordItemResponse? Item = null)
+{
+    public override string ToString() => nameof(FormRecordSheetRow);
+}
+
 /// <summary>La hoja ya decidida: el nombre y los encabezados, el nombre del archivo y las celdas de cada fila, en orden.</summary>
 internal sealed class FormRecordSheet(FormRecordSheetLayout layout, string fileName,
-    IReadOnlyList<Func<FormRecordRowResponse, FormRecordCell>> cells)
+    IReadOnlyList<Func<FormRecordSheetRow, FormRecordCell>> cells, IReadOnlyDictionary<int, Guid> blockByVersion)
 {
     public FormRecordSheetLayout Layout { get; } = layout;
 
     public string FileName { get; } = fileName;
 
-    public IReadOnlyList<FormRecordCell> Row(FormRecordRowResponse row) => [.. cells.Select(cell => cell(row))];
+    public IReadOnlyList<FormRecordCell> Row(FormRecordRowResponse row) => Cells(new(row));
+
+    public IEnumerable<IReadOnlyList<FormRecordCell>> Rows(FormRecordRowResponse row)
+    {
+        if (!blockByVersion.TryGetValue(row.VersionNumber, out var blockId))
+        {
+            yield return Row(row);
+            yield break;
+        }
+
+        if (row.Values.GetValueOrDefault(blockId) is FormRecordRowsValueResponse { Rows.Count: > 0 } answered)
+        {
+            foreach (var item in answered.Rows) yield return Cells(new(row, blockId, item));
+        }
+        else yield return Cells(new(row, blockId));
+    }
+
+    private IReadOnlyList<FormRecordCell> Cells(FormRecordSheetRow row) => [.. cells.Select(cell => cell(row))];
 
     public override string ToString() => nameof(FormRecordSheet);
 }

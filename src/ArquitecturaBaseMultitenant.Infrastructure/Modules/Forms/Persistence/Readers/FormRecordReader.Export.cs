@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
@@ -9,22 +10,31 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// </summary>
 internal sealed partial class FormRecordReader
 {
-    public async Task<IReadOnlyList<FormRecordExportIdRow>> ListExportIdsAsync(FormRecordQuery query, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<FormRecordExportIdRow>> ListExportIdsAsync(FormRecordQuery query, int limit,
+        IReadOnlyList<Guid> blockIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(blockIds);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         if (query.VersionIds.Count == 0) return [];
 
         var tenantId = tenantContext.RequiredTenantId;
-        return await FormRecordQueryFilters.Filter(context, tenantId, query)
+        var records = FormRecordQueryFilters.Filter(context, tenantId, query)
             .Order(context, tenantId, query.Sort)
-            .Select(record => new FormRecordExportIdRow(record.Id, record.RespondentKind))
-            .Take(limit)
+            .Take(limit);
+        if (blockIds.Count == 0)
+            return await records.Select(record => new FormRecordExportIdRow(record.Id, record.RespondentKind, 0)).ToListAsync(ct);
+
+        Guid[] blocks = [.. blockIds];
+        var counts = FormRecordQueryFilters.Values(context, tenantId)
+            .Where(value => value.Type == FormQuestionType.Rows && blocks.Contains(value.FieldId));
+        return await records.Select(record => new FormRecordExportIdRow(record.Id, record.RespondentKind,
+            counts.Where(value => value.RecordId == record.Id).Max(value => (int?)value.NumberValue) ?? 0))
             .ToListAsync(ct);
     }
 
     public async Task<FormRecordExportBatchResponse> ListExportBatchAsync(FormRecordQuery query, IReadOnlyList<Guid> recordIds,
-        CancellationToken ct)
+        bool withItems, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(recordIds);
@@ -42,6 +52,7 @@ internal sealed partial class FormRecordReader
         return new FormRecordExportBatchResponse(rows, await ValuesAsync(tenantId, matchedIds, ct))
         {
             Files = await FilesAsync(tenantId, matchedIds, ct),
+            ItemValues = withItems ? await ListRowValuesByRecordIdsAsync(tenantId, matchedIds, ct) : [],
         };
     }
 }

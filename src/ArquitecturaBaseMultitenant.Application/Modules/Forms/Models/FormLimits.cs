@@ -40,6 +40,8 @@ public static class FormLimits
     public const int MaxVisibleColumnKeys = 16_384;
     /// <summary>Respuestas máximas que se pueden exportar en un archivo Excel (E15).</summary>
     public const int MaxExportRecords = 10_000;
+    /// <summary>Filas de datos máximas que se pueden exportar en un archivo Excel, tras expandir los ítems (E19).</summary>
+    public const int MaxExportRows = 100_000;
     /// <summary>Períodos máximos del eje temporal del tablero de respuestas (E15).</summary>
     public const int MaxDashboardBuckets = 366;
     /// <summary>Filas máximas por tarjeta de opciones o personas en el tablero de respuestas (E15).</summary>

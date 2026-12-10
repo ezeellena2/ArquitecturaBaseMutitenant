@@ -95,8 +95,11 @@ internal static class FormCatalogExportBuilder
         var point = canonical.IndexOf('.', StringComparison.Ordinal);
         var decimals = point < 0 ? 0 : canonical.Length - point - 1;
         var number = decimal.Parse(canonical, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
-        return new FormCatalogCell(null, Number: number, Format: decimals == 0 ? "#,##0" : "#,##0." + new string('0', decimals));
+        return new FormCatalogCell(null, Number: number, Format: ExcelNumberFormat(decimals));
     }
+
+    internal static string ExcelNumberFormat(int decimals) =>
+        decimals == 0 ? "#,##0" : "#,##0." + new string('0', decimals);
 
     /// <summary>
     /// La celda de un campo: el número y la fecha como el valor de la E12, sí/no con su palabra, una opción con lo que dice

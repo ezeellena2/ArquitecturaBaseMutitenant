@@ -163,7 +163,7 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     public async Task<IActionResult> Export([FromRoute] Guid id, [FromBody] ExportFormRecordsHttpRequest request,
         CancellationToken cancellationToken) =>
         (await exports.ExportAsync(id, new ExportFormRecordsRequest(ToFilters(request.Filters), request.Sort, request.SortFieldId,
-            request.SortCatalogFieldId, request.Columns, request.VisibleKeys), cancellationToken)).ToFileResult(this);
+            request.SortCatalogFieldId, request.Columns, request.VisibleKeys, request.RowsPer), cancellationToken)).ToFileResult(this);
 
     [HttpPost("{id:guid}/records/dashboard")]
     [HasPermission(Permissions.Forms.RecordsRead)]

@@ -179,7 +179,7 @@ public sealed class FormRecordSheetBuilderTests
             var zones = new TimeZoneService(clock);
             var formatter = new DisplayFormatter(catalog, catalog, catalog, catalog, catalog, new LibPhoneNumberDisplayFormatter(), zones, clock);
             return await new FormRecordSheetBuilder(formatter, zones, clock)
-                .CreateAsync(schema ?? Schema(), columns, visibleKeys, withCustomer, zone, Ct);
+                .CreateAsync(schema ?? Schema(), columns, visibleKeys, withCustomer, zone, [], Ct);
         }
         finally
         {

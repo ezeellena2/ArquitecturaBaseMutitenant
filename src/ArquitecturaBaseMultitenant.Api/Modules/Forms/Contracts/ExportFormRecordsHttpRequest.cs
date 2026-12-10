@@ -9,7 +9,8 @@ public sealed record ExportFormRecordsHttpRequest(
     Guid? SortFieldId,
     Guid? SortCatalogFieldId,
     FormRecordExportColumns? Columns,
-    IReadOnlyList<string>? VisibleKeys)
+    IReadOnlyList<string>? VisibleKeys,
+    string? RowsPer = null)
 {
     public override string ToString() => nameof(ExportFormRecordsHttpRequest);
 }

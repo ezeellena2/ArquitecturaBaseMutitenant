@@ -298,6 +298,9 @@ public sealed record FormDashboardNumberCardResponse(
     string? Max,
     IReadOnlyList<FormDashboardTotalBucketResponse> Buckets)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Currency { get; init; }
+
     public override string ToString() => nameof(FormDashboardNumberCardResponse);
 }
 

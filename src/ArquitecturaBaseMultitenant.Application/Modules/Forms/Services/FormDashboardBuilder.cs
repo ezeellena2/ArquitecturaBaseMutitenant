@@ -166,15 +166,19 @@ internal sealed class FormDashboardBuilder(IFormRecordReader reader, FormRecordR
                 : null,
             stats is null ? null : FormCatalogValueText.Number(stats.Min),
             stats is null ? null : FormCatalogValueText.Number(stats.Max),
-            [.. buckets.Select(bucket => new FormDashboardTotalBucketResponse(bucket.Start, FormCatalogValueText.Number(bucket.Total)))]);
+            [.. buckets.Select(bucket => new FormDashboardTotalBucketResponse(bucket.Start, FormCatalogValueText.Number(bucket.Total)))])
+        {
+            Currency = question.Currency,
+        };
     }
 
-    // Las tarjetas de la versión activa: las preguntas de número y las de elegir (o sí o no).
+    // Las tarjetas de la versión activa: números, cálculos de nivel respuesta y preguntas de elegir (o sí o no).
     private static FormRecordSchemaQuestion[] NumberQuestions(FormRecordSchema schema) =>
-        [.. schema.Questions.Where(question => !question.Retired && question.Type == FormQuestionType.Number)];
+        [.. schema.Questions.Where(question => !question.Retired && question.RowsOf is null
+            && question.Type is FormQuestionType.Number or FormQuestionType.Calculation)];
 
     private static FormRecordSchemaQuestion[] ChoiceQuestions(FormRecordSchema schema) =>
-        [.. schema.Questions.Where(question => !question.Retired
+        [.. schema.Questions.Where(question => !question.Retired && question.RowsOf is null
             && question.Type is FormQuestionType.Choice or FormQuestionType.MultiChoice or FormQuestionType.YesNo)];
 
     private static Dictionary<FormDashboardRowKey, IReadOnlyDictionary<Guid, decimal>> SumsByKey(IEnumerable<FormDashboardSumRow> rows) =>

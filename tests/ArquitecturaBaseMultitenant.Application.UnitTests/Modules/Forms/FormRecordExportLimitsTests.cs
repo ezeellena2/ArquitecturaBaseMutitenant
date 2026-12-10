@@ -1,6 +1,7 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Validation;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -40,6 +41,31 @@ public sealed class FormRecordExportLimitsTests
         Assert.Contains($" {spanish} ", Text(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.Contains($" {english} ", Text(CultureInfo.GetCultureInfo("en")), StringComparison.Ordinal);
         Assert.Contains($" {english} ", FormRecordExportErrors.TooMany.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Flattening_counts_empty_responses_once_and_rejects_the_first_row_over_the_limit()
+    {
+        var full = Enumerable.Range(0, 999).Select(_ => new FormRecordExportIdRow(Guid.NewGuid(), FormRespondentKind.Member, 100));
+        FormRecordExportIdRow[] rows =
+        [
+            .. full,
+            new(Guid.NewGuid(), FormRespondentKind.Member, 99),
+            new(Guid.NewGuid(), FormRespondentKind.Contact),
+        ];
+        Assert.True(FormRecordExportService.FitsRowLimit(rows));
+        Assert.False(FormRecordExportService.FitsRowLimit([.. rows, new(Guid.NewGuid(), FormRespondentKind.Member)]));
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("item", true)]
+    [InlineData("record", true)]
+    [InlineData("other", false)]
+    public void Rows_per_accepts_only_the_public_values(string? rowsPer, bool valid)
+    {
+        var validator = new ExportFormRecordsRequestValidator();
+        Assert.Equal(valid, validator.Validate(Request([]) with { RowsPer = rowsPer }).IsValid);
     }
 
     private static string Text(CultureInfo culture) =>

@@ -67,15 +67,17 @@ public interface IFormRecordReader
 
     /// <summary>
     /// Las respuestas que exporta el Excel, con los filtros y el orden de <paramref name="query"/>, hasta <paramref name="limit"/>, en
-    /// una consulta: solo el id y quién la cargó, sin valores.
+    /// una consulta: el id, quién la cargó y cuántos ítems tiene el bloque exportado, sin hidratar valores.
     /// </summary>
-    Task<IReadOnlyList<FormRecordExportIdRow>> ListExportIdsAsync(FormRecordQuery query, int limit, CancellationToken ct);
+    Task<IReadOnlyList<FormRecordExportIdRow>> ListExportIdsAsync(FormRecordQuery query, int limit, IReadOnlyList<Guid> blockIds,
+        CancellationToken ct);
 
     /// <summary>
     /// Esas respuestas, dentro de las versiones fijas de <paramref name="query"/>, con sus valores: un lote del Excel, sin volver a
     /// filtrar ni ordenar. Una que ya no está no viene.
     /// </summary>
-    Task<FormRecordExportBatchResponse> ListExportBatchAsync(FormRecordQuery query, IReadOnlyList<Guid> recordIds, CancellationToken ct);
+    Task<FormRecordExportBatchResponse> ListExportBatchAsync(FormRecordQuery query, IReadOnlyList<Guid> recordIds, bool withItems,
+        CancellationToken ct);
 
     /// <summary>
     /// Lo que el tablero lee con los filtros de <paramref name="query"/>, agrupado en SQL: el total con la primera y la última
