@@ -69,8 +69,17 @@ public sealed class FormRecordLogicPolicyTests
         Assert.Equal(FormRecordErrors.RowsInvalidCode, FormRecordLogicPolicy.Seal(required, FormRecordCatalogContext.Empty).Error.Code);
     }
 
-    [Fact]
-    public void A_catalog_formula_in_an_item_uses_the_numeric_field_in_the_sealed_option()
+    [Theory]
+    [InlineData(FormCatalogFieldType.DecimalNumber, "2.205", 220)]
+    [InlineData(FormCatalogFieldType.DecimalNumber, "\"2.205\"", 220)]
+    [InlineData(FormCatalogFieldType.WholeNumber, "3", 300)]
+    [InlineData(FormCatalogFieldType.WholeNumber, "\"3\"", 300)]
+    [InlineData(FormCatalogFieldType.WholeNumber, "\"3.5\"", null)]
+    [InlineData(FormCatalogFieldType.DecimalNumber, "\"2,205\"", null)]
+    [InlineData(FormCatalogFieldType.DecimalNumber, "true", null)]
+    [InlineData(FormCatalogFieldType.Text, "\"3\"", null)]
+    public void A_catalog_formula_uses_the_sealed_numeric_field_and_totals_the_rounded_items(
+        FormCatalogFieldType fieldType, string sealedJson, int? expectedCents)
     {
         var block = Question(FormQuestionType.Rows) with { Rows = new FormRowsRange(1, 2) };
         var catalogFieldId = Guid.NewGuid();
@@ -80,17 +89,35 @@ public sealed class FormRecordLogicPolicyTests
             RowsOf = block.FieldId,
             Calculation = new([new(FormFormulaTokenKind.CatalogField, FieldId: product.FieldId, CatalogFieldId: catalogFieldId)], "USD", 2),
         };
-        var chosen = FormSealedChoiceField.ToJson([new(catalogFieldId, "precio", "Precio", FormCatalogFieldType.DecimalNumber,
-            JsonSerializer.SerializeToElement(2.205m))]);
+        var total = Question(FormQuestionType.Calculation) with
+        {
+            Calculation = new([new(FormFormulaTokenKind.RowSum, FieldId: subtotal.FieldId)], "USD", 2),
+        };
+        using var sealedValue = JsonDocument.Parse(sealedJson);
+        var chosen = FormSealedChoiceField.ToJson([new(catalogFieldId, "precio", "Precio", fieldType, sealedValue.RootElement)]);
         var item = new FormRecordPreparedValues([recordId => FormRecordValue.ForChoice(recordId, product.FieldId, FormQuestionType.Choice,
             0, Guid.NewGuid(), "Caño", product.CatalogId, choiceFieldsJson: chosen)], []);
-        var plan = new FormRecordCapturePlan([block], [], [], block, [product, subtotal], [[]]);
-        var sealedCapture = new FormRecordSealedCapture(plan, new FormRecordPreparedValues([], []), [item]);
+        var plan = new FormRecordCapturePlan([block, total], [], [], block, [product, subtotal], [[], []]);
+        var sealedCapture = new FormRecordSealedCapture(plan, new FormRecordPreparedValues([], []), [item, item]);
 
         var materialized = FormRecordLogicPolicy.Materialize(Guid.NewGuid(), sealedCapture);
-        var result = Assert.Single(materialized.Rows, row => row.Type == FormQuestionType.Calculation);
-        Assert.Equal((2.20m, "USD"), (result.NumberValue!.Value, result.Currency));
-        Assert.Equal(product.CatalogId, Assert.Single(materialized.Rows, row => row.Type == FormQuestionType.Choice).CatalogId);
+        var subtotals = materialized.Rows.Where(row => row.FieldId == subtotal.FieldId).ToArray();
+        var choices = materialized.Rows.Where(row => row.FieldId == product.FieldId).ToArray();
+        Assert.Equal(2, choices.Length);
+        Assert.All(choices, row => Assert.Equal(product.CatalogId, row.CatalogId));
+        if (expectedCents is { } cents)
+        {
+            var amount = cents / 100m;
+            Assert.Equal(2, subtotals.Length);
+            Assert.All(subtotals, row => Assert.Equal((amount, "USD"), (row.NumberValue!.Value, row.Currency)));
+            var sum = Assert.Single(materialized.Values, row => row.FieldId == total.FieldId);
+            Assert.Equal((amount * 2, "USD"), (sum.NumberValue!.Value, sum.Currency));
+        }
+        else
+        {
+            Assert.Empty(subtotals);
+            Assert.DoesNotContain(materialized.Values, row => row.FieldId == total.FieldId);
+        }
     }
 
     private static FormDraftQuestion Question(FormQuestionType type) =>

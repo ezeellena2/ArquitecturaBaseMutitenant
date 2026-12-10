@@ -202,7 +202,14 @@ internal static class FormRecordLogicPolicy
     {
         var field = fields?.FirstOrDefault(value => value.Id == id
             && value.Type is FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber);
-        return field is { Value.ValueKind: JsonValueKind.Number } && field.Value.TryGetDecimal(out var number) ? number : null;
+        if (field is null) return null;
+        return field.Value.ValueKind switch
+        {
+            JsonValueKind.Number when field.Value.TryGetDecimal(out var number) => number,
+            JsonValueKind.String when FormCatalogValueText.TryParseNumber(field.Value.GetString()!,
+                field.Type == FormCatalogFieldType.WholeNumber, out var number) => number,
+            _ => null,
+        };
     }
 
     private static bool IsInput(FormDraftQuestion question) =>
