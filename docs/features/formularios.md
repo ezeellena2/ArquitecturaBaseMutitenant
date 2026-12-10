@@ -83,6 +83,13 @@ En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el �
 - **Lectura:** la planilla y el detalle agrupan los adjuntos por pregunta. La planilla no los filtra ni ordena por ellos. El Excel lleva cantidad y nombres. Las rutas `records/{recordId}/files/{fileId}/content` y `records/{recordId}/files/{fileId}/thumbnail` piden `formrecords.read` y devuelven 404 si falta el vínculo dentro del formulario. El visor muestra nombre, tamaño y fecha de la respuesta.
 - **Asistente y MCP:** `forms.settings.edit@1` abre una propuesta revisable y guarda con versión. Los datos tabulares de IA de las preguntas de archivo llevan cantidad y si se respondieron.
 
+## Condiciones, cálculos y bloques (E19)
+
+- **Editor:** «Mostrar si» usa hasta diez condiciones sobre preguntas anteriores. El borrador conserva las referencias incompletas y la publicación indica dónde corregirlas. Se puede guardar un bloque, sus preguntas y las fórmulas que las usan en el mismo pedido. El servidor resuelve las referencias de ese pedido y guarda las identidades definitivas.
+- **Captura:** el servidor evalúa la visibilidad y descarta valores de preguntas ocultas antes de validarlos. Conserva el orden de los ítems, incluidos los vacíos. Calcula en decimal, redondea al par cada importe y suma los importes ya redondeados. Un rechazo conserva el número para la próxima respuesta válida.
+- **Lecturas:** la planilla muestra la cantidad de ítems y distingue lo que quedó oculto, lo que quedó sin respuesta y lo que no pertenecía a esa versión. Las condiciones de un mismo bloque se cumplen en un mismo ítem. El detalle conserva la definición de la versión y el Excel admite una fila por ítem o por respuesta. El tablero conserva la moneda del cálculo.
+- **Almacenamiento:** la respuesta conserva los identificadores de preguntas ocultas y la cantidad de ítems. `tenant."FormRecordRowValues"` guarda los valores por posición bajo `FORCE RLS`. La migración rechaza una reversión que dejaría definiciones o respuestas ilegibles para E18.
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
