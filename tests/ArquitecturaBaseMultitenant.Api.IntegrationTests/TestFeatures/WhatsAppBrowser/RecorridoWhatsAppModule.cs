@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -61,6 +62,12 @@ public static class RecorridoWhatsAppModule
             services.RemoveAll<IWhatsAppMediaClient>();
             services.AddSingleton<RecorridoWhatsAppMediaClient>();
             services.AddSingleton<IWhatsAppMediaClient>(provider => provider.GetRequiredService<RecorridoWhatsAppMediaClient>());
+
+            // orgProcess conserva el control del webhook. La descarga de sus adjuntos la ejecuta Wolverine.
+            var listenerDescriptor = services.Single(service =>
+                service.ImplementationInstance is QueuedMessageListenerRegistration { QueueName: "whatsapp" });
+            var listener = (QueuedMessageListenerRegistration)listenerDescriptor.ImplementationInstance!;
+            services[services.IndexOf(listenerDescriptor)] = ServiceDescriptor.Singleton(listener with { IsEnabled = null });
         });
 }
 

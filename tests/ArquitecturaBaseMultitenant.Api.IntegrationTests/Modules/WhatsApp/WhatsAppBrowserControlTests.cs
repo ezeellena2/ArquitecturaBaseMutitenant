@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
@@ -147,6 +148,52 @@ public sealed class WhatsAppBrowserControlTests(ApiFactory factory) : IAsyncLife
         Assert.False((request with { Kind = "orgInbound", Reply = new WhatsAppBrowserReply("list", BotButtons.LinkAccount) }).IsValid());
         Assert.False((request with { Kind = "orgNumber", Scenario = new string('s', 41), TenantId = tenantId }).IsValid());
         Assert.False((request with { Kind = "orgProcess", Text = "Hola" }).IsValid());
+    }
+
+    [Fact]
+    public async Task Walkthrough_stores_the_photo_through_the_dedicated_listener_after_draining_the_webhook()
+    {
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            RecorridoWhatsAppModule.Configure(builder);
+            builder.UseSetting("Queues:FallbackPollSeconds", "1");
+            builder.ConfigureLogging(logging => logging.ClearProviders());
+        });
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var webhook = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var control = new WhatsAppBrowserControl(host.Services);
+        var request = new WhatsAppBrowserRequest("begin", "e18-chat-image", "+5491134567872");
+        await control.ExecuteAsync(request, webhook, Ct);
+        await control.ExecuteAsync(request with { Kind = "orgNumber", TenantId = tenantId }, webhook, Ct);
+        var accepted = Json(await control.ExecuteAsync(request with { Kind = "orgInboundPhoto" }, webhook, Ct));
+        Assert.Equal(200, accepted.GetProperty("status").GetInt32());
+        await control.ExecuteAsync(request with { Kind = "orgProcess" }, webhook, Ct);
+
+        const string conversations = "/api/organization/whatsapp/customers/conversations";
+        var rows = await owner.GetFromJsonAsync<JsonElement>(conversations, Ct);
+        var chatId = Assert.Single(rows.GetProperty("conversations").GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
+        var path = $"{conversations}/{chatId:D}";
+        JsonElement attachment = default;
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            var detail = await owner.GetFromJsonAsync<JsonElement>(path, Ct);
+            var image = Assert.Single(detail.GetProperty("messages").GetProperty("items").EnumerateArray(),
+                message => message.TryGetProperty("file", out var file) && file.ValueKind == JsonValueKind.Object
+                    && file.GetProperty("kind").GetString() == "Image");
+            attachment = image.GetProperty("file");
+            if (attachment.GetProperty("state").GetString() != "Pending") break;
+            await Task.Delay(200, Ct);
+        }
+
+        Assert.Equal("Stored", attachment.GetProperty("state").GetString());
+        Assert.EndsWith(".png", attachment.GetProperty("name").GetString(), StringComparison.Ordinal);
+        var fileId = attachment.GetProperty("id").GetGuid();
+        using var original = await owner.GetAsync($"{path}/files/{fileId:D}/content", Ct);
+        Assert.Equal(HttpStatusCode.OK, original.StatusCode);
+        Assert.Equal("image/png", original.Content.Headers.ContentType?.MediaType);
+        var bytes = await original.Content.ReadAsByteArrayAsync(Ct);
+        Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, bytes[..8]);
     }
 
     private const string Turn = "\n\n";
