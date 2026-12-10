@@ -174,11 +174,12 @@ internal static class FormRecordQueryFilters
     private static IQueryable<FormRecord> ByCompanies(IQueryable<FormRecord> records, FormRecordQuery query)
     {
         if (!query.FiltersCompanies) return records;
-        Guid[] companyIds = [.. query.CompanyIds];
-        var withoutCompany = query.WithoutCompany;
-        return records.Where(record => record.RespondentCompanyIds.Any(id => companyIds.Contains(id))
-            || (withoutCompany && record.RespondentCompanyIds.Length == 0));
+        return ByCompanyIds(records, [.. query.CompanyIds], query.WithoutCompany);
     }
+
+    internal static IQueryable<FormRecord> ByCompanyIds(IQueryable<FormRecord> records, Guid[] companyIds, bool withoutCompany = false) =>
+        records.Where(record => record.RespondentCompanyIds.Any(id => companyIds.Contains(id))
+            || (withoutCompany && record.RespondentCompanyIds.Length == 0));
 
     private static IQueryable<FormRecord> ByRespondents(IQueryable<FormRecord> records, FormRecordQuery query)
     {
@@ -329,18 +330,26 @@ internal static class FormRecordQueryFilters
     private static IQueryable<FormRecordSortRow> BySealedField(IQueryable<FormRecord> records, ApplicationDbContext context,
         Guid tenantId, Guid fieldId, Guid catalogFieldId)
     {
-        var catalogField = catalogFieldId.ToString("D");
-        var keys = context.Database.SqlQuery<FormRecordSealedKeyRow>($"""
-            SELECT v."RecordId" AS "RecordId", f ->> 'value' AS "Text", CASE WHEN f ->> 'type' IN ('WholeNumber', 'DecimalNumber') AND f ->> 'value' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (f ->> 'value')::numeric END AS "Number"
-            FROM tenant."FormRecordValues" AS v
-            CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(v."ChoiceFields") = 'array' THEN v."ChoiceFields" ELSE '[]'::jsonb END) AS f
-            WHERE v."TenantId" = {tenantId} AND v."FieldId" = {fieldId} AND v."Position" = 0 AND f ->> 'id' = {catalogField}
-            """);
-
+        var keys = SealedKeys(context, tenantId, fieldId, catalogFieldId).Where(key => key.Position == 0);
         return from record in records
                join key in keys on record.Id equals key.RecordId into found
                from key in found.DefaultIfEmpty()
                select new FormRecordSortRow { Record = record, Text = key.Text, Number = key.Number };
+    }
+
+    internal static IQueryable<FormRecordSealedKeyRow> SealedKeys(ApplicationDbContext context, Guid tenantId,
+        Guid fieldId, Guid catalogFieldId)
+    {
+        var catalogField = catalogFieldId.ToString("D");
+        return context.Database.SqlQuery<FormRecordSealedKeyRow>($"""
+            SELECT v."RecordId" AS "RecordId", v."Position" AS "Position", f ->> 'value' AS "Text",
+                   CASE WHEN f ->> 'type' IN ('WholeNumber', 'DecimalNumber') AND f ->> 'value' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (f ->> 'value')::numeric END AS "Number",
+                   CASE WHEN f ->> 'type' = 'Date' THEN NULLIF(f ->> 'value', '')::date END AS "Date",
+                   CASE WHEN f ->> 'type' = 'YesNo' AND f ->> 'value' IN ('true', 'false') THEN (f ->> 'value')::boolean END AS "Bool"
+            FROM tenant."FormRecordValues" AS v
+            CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(v."ChoiceFields") = 'array' THEN v."ChoiceFields" ELSE '[]'::jsonb END) AS f
+            WHERE v."TenantId" = {tenantId} AND v."FieldId" = {fieldId} AND f ->> 'id' = {catalogField}
+            """);
     }
 
     // Cada respuesta con el valor por el que se ordena: el de su pregunta, su dato sellado o ninguno.
@@ -401,7 +410,10 @@ internal static class FormRecordQueryFilters
     internal sealed class FormRecordSealedKeyRow
     {
         public Guid RecordId { get; init; }
+        public short Position { get; init; }
         public string? Text { get; init; }
         public decimal? Number { get; init; }
+        public DateOnly? Date { get; init; }
+        public bool? Bool { get; init; }
     }
 }

@@ -82,13 +82,26 @@ public sealed partial class FormRecordsTests
     private static async Task<JsonElement> ReadRecordByMcpAsync(HttpClient client, string secret, Guid formId, Guid recordId,
         string? expectedError = null)
     {
+        var reply = await CallFormMcpAsync(client, secret, "tools/call",
+            new { name = "org_form_record_v1", arguments = new { formId, recordId } });
+        var result = reply.GetProperty("result");
+        var failed = result.TryGetProperty("isError", out var error) && error.GetBoolean();
+        var payload = result.GetProperty("structuredContent");
+        if (expectedError is null)
+        {
+            Assert.False(failed, payload.GetRawText());
+            return payload.GetProperty("value");
+        }
+        Assert.True(failed);
+        Assert.Equal(expectedError, payload.GetProperty("code").GetString());
+        return default;
+    }
+
+    private static async Task<JsonElement> CallFormMcpAsync(HttpClient client, string secret, string method, object? arguments = null)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
         {
-            Content = JsonContent.Create(new
-            {
-                jsonrpc = "2.0", id = 1, method = "tools/call",
-                @params = new { name = "org_form_record_v1", arguments = new { formId, recordId } },
-            }),
+            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method, @params = arguments }),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -101,16 +114,6 @@ public sealed partial class FormRecordsTests
                 .Single(line => line.StartsWith("data:", StringComparison.Ordinal))[5..];
 
         using var reply = JsonDocument.Parse(message);
-        var result = reply.RootElement.GetProperty("result");
-        var failed = result.TryGetProperty("isError", out var error) && error.GetBoolean();
-        var payload = result.GetProperty("structuredContent");
-        if (expectedError is null)
-        {
-            Assert.False(failed, payload.GetRawText());
-            return payload.GetProperty("value").Clone();
-        }
-        Assert.True(failed);
-        Assert.Equal(expectedError, payload.GetProperty("code").GetString());
-        return default;
+        return reply.RootElement.Clone();
     }
 }

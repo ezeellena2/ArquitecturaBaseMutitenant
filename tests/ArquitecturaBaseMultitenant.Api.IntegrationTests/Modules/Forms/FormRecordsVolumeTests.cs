@@ -5,10 +5,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
@@ -144,6 +148,18 @@ public sealed class FormRecordsVolumeTests(ApiFactory factory)
             };
             Assert.InRange((await PostAsync(client, $"{records}/search", new { filters })).GetProperty("totalCount").GetInt32(), 1, Records - 1);
         });
+
+        await MeasureAsync("el reporte por opción y semana", () => capture.RunDirectAsync(async () =>
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+            var report = await services.GetRequiredService<IReportExecutor>().RunAsync(new ReportQuery("form_submissions", 1,
+                [new("form", ReportFilterOperator.Eq, Value: $"{world.FormId:D}")],
+                [new(Field(world.Faults)), new("received", ReportDateBucket.Week)], [new("count")], []), new ReportRun(50), Ct);
+            Assert.True(report.IsSuccess, report.IsFailure ? report.Error.Code : null);
+            Assert.NotEmpty(report.Value.Rows);
+        }));
 
         await MeasureAsync("los conteos", async () =>
         {
@@ -513,6 +529,14 @@ public sealed class FormRecordsVolumeTests(ApiFactory factory)
     {
         private static readonly HttpContextAccessor Http = new();
         private readonly List<CapturedCommand> _commands = [];
+        private readonly AsyncLocal<bool> _direct = new();
+
+        internal async Task RunDirectAsync(Func<Task> work)
+        {
+            _direct.Value = true;
+            try { await work(); }
+            finally { _direct.Value = false; }
+        }
 
         internal int Count
         {
@@ -552,7 +576,7 @@ public sealed class FormRecordsVolumeTests(ApiFactory factory)
 
         private void Capture(DbCommand command)
         {
-            if (Http.HttpContext is null) return;
+            if (Http.HttpContext is null && !_direct.Value) return;
             lock (_commands)
                 _commands.Add(new(command.CommandText, [.. command.Parameters.Cast<NpgsqlParameter>().Select(parameter => parameter.Clone())]));
         }

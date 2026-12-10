@@ -148,6 +148,14 @@ Ejecuta `form_catalogs@1` con Formularios habilitado y `formcatalogs.read`. Las 
 
 Llamada `{"name":"form_catalogs_v1","arguments":{"metrics":[{"key":"count"},{"key":"options"}]}}`. Respuesta `{"columns":[{"key":"count"},{"key":"options"}],"rows":[[1,2]],"totalRows":1,"truncated":false}`.
 
+### `form_submissions_v1`
+
+Ejecuta `form_submissions@1` con Formularios habilitado y `formrecords.read`. `count` cuenta respuestas, `respondents` cuenta identidades distintas e `items` suma la cantidad de ítems guardados, incluidos los vacíos. Las dimensiones base son `form`, `received`, `company`, `respondent` e `isCustomer`. Una respuesta con varias empresas cuenta en cada grupo de empresa y una sola vez en el total sin agrupar.
+
+Fijá un formulario con `form eq` para usar las claves de `org_form_record_columns_v1`. Los números de nivel respuesta admiten métricas como `sum:field:<id>`. Para un cálculo con monto, agrupá o filtrá por `currency:field:<id>`. Las opciones múltiples aportan una pertenencia por respuesta y valor agrupado. Una subcolumna con varias opciones sirve como dimensión. Las referencias de una subcolumna «De un catálogo» se agrupan por etiqueta sellada. El resultado estructurado identifica esos grupos con claves válidas solamente en ese resultado. Los adjuntos solo aportan presencia y cantidad. Las métricas viajan como texto decimal exacto.
+
+Llamada `{"name":"form_submissions_v1","arguments":{"metrics":[{"key":"count"},{"key":"items"}]}}`. Respuesta `{"columns":[{"key":"count"},{"key":"items"}],"rows":[["2","5"]],"totalRows":1,"truncated":false}`.
+
 ### `roles_create_v1`
 
 Crea un rol con `roles.manage`. Pide `name`, `scope`, `permissions` e `idempotencyKey`. Admite `description` y `companyId` según el alcance.

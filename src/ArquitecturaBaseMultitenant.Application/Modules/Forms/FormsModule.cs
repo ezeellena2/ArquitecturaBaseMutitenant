@@ -90,6 +90,7 @@ public static class FormsModule
         services.AddScoped<IFormRecordQueryService, FormRecordQueryService>();
         services.AddScoped<IFormRecordExportService, FormRecordExportService>();
         services.AddScoped<FormRecordQueryResolver>();
+        services.AddScoped<IFormSubmissionReportPolicy, FormSubmissionReportPolicy>();
         services.AddScoped<FormRecordSheetBuilder>();
         services.AddScoped<FormRecordFiltersPolicy>();
         services.AddScoped<FormRecordRespondentResolver>();

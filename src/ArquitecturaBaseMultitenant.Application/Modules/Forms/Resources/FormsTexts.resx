@@ -178,6 +178,21 @@
   <data name="Action.forms.remove@1.Name" xml:space="preserve"><value>Borrar un formulario</value></data>
   <data name="Action.forms.remove@1.Description" xml:space="preserve"><value>Borra un formulario sin respuestas, en borrador, publicado o dado de baja: deja de aparecer en la lista, no se puede volver a usar y su prefijo queda reservado. Uno con respuestas o con envíos abiertos no se borra. Si llegó a publicarse, sus Flows se deprecan en WhatsApp.</value></data>
   <data name="Report.form_catalogs@1.Name" xml:space="preserve"><value>Catálogos</value></data>
+  <data name="Report.form_submissions@1.Name" xml:space="preserve"><value>Respuestas de formularios</value></data>
+  <data name="Report.form_submissions@1.Column.form" xml:space="preserve"><value>Formulario</value></data>
+  <data name="Report.form_submissions@1.Column.received" xml:space="preserve"><value>Recepción</value></data>
+  <data name="Report.form_submissions@1.Column.company" xml:space="preserve"><value>Empresa</value></data>
+  <data name="Report.form_submissions@1.Column.respondent" xml:space="preserve"><value>Respondió</value></data>
+  <data name="Report.form_submissions@1.Column.isCustomer" xml:space="preserve"><value>Es cliente</value></data>
+  <data name="Report.form_submissions@1.Column.count" xml:space="preserve"><value>Respuestas</value></data>
+  <data name="Report.form_submissions@1.Column.respondents" xml:space="preserve"><value>Personas distintas</value></data>
+  <data name="Report.form_submissions@1.Column.items" xml:space="preserve"><value>Ítems</value></data>
+  <data name="Report.form_submissions@1.Currency" xml:space="preserve"><value>Moneda</value></data>
+  <data name="Report.form_submissions@1.Metric.Sum" xml:space="preserve"><value>Total</value></data>
+  <data name="Report.form_submissions@1.Metric.Avg" xml:space="preserve"><value>Promedio</value></data>
+  <data name="Report.form_submissions@1.Metric.Min" xml:space="preserve"><value>Mínimo</value></data>
+  <data name="Report.form_submissions@1.Metric.Max" xml:space="preserve"><value>Máximo</value></data>
+  <data name="Report.form_submissions@1.DynamicFields" xml:space="preserve"><value>Filtrá por un formulario con form eq y consultá org_form_record_columns para usar sus claves de campo. Las opciones se filtran con in, los textos con contains y los números o fechas con rangos. Usá sum, avg, min o max antes de la clave de un número, por ejemplo sum:field:ID. Para montos, agrupá o filtrá por currency:field:ID. Las subcolumnas con varias opciones se usan como dimensiones.</value></data>
   <data name="Report.form_catalogs@1.Column.status" xml:space="preserve"><value>Estado</value></data>
   <data name="Report.form_catalogs@1.Column.source" xml:space="preserve"><value>Origen</value></data>
   <data name="Report.form_catalogs@1.Column.created_at" xml:space="preserve"><value>Creado</value></data>
