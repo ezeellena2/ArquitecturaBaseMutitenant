@@ -80,11 +80,13 @@ public sealed class FormLogicPolicyTests
             [nameof(IStructuredContactSource.IsRestrictedForCurrentUserAsync)] = _ => Task.FromResult(true),
         });
         var catalog = FormCatalog.CreateContacts("Clientes", null, new FormCatalogFilters(1, [], false, null, null, null));
-        var catalogs = InterfaceStub.Of<IFormCatalogRepository>(new()
+        var catalogReader = InterfaceStub.Of<IFormCatalogReader>(new()
         {
-            [nameof(IFormCatalogRepository.ListByIdsAsync)] = _ => Task.FromResult<IReadOnlyList<FormCatalog>>([catalog]),
+            [nameof(IFormCatalogReader.ListLogicReferencesAsync)] = _ => Task.FromResult<IReadOnlyList<FormCatalogLogicRow>>(
+                [new(catalog.Id, catalog.Source, [], new Dictionary<Guid, bool>())]),
         });
-        var policy = new FormLogicPolicy(new Currencies(2), catalogs, InterfaceStub.Of<IMemberDirectoryReader>([]), contacts);
+        var policy = new FormLogicPolicy(new Currencies(2), InterfaceStub.Of<IFormCatalogRepository>([]), catalogReader,
+            InterfaceStub.Of<IMemberDirectoryReader>([]), contacts);
         var option = Guid.NewGuid().ToString("D");
         var source = new FormDraftQuestion(Guid.NewGuid(), FormQuestionType.Choice, "Cliente", null, true,
             null, null, null, null, catalog.Id, null, []);
@@ -98,7 +100,7 @@ public sealed class FormLogicPolicyTests
     }
 
     private static FormLogicPolicy Policy(ICurrencyCatalog currencies) => new(currencies,
-        InterfaceStub.Of<IFormCatalogRepository>([]), InterfaceStub.Of<IMemberDirectoryReader>([]),
+        InterfaceStub.Of<IFormCatalogRepository>([]), InterfaceStub.Of<IFormCatalogReader>([]), InterfaceStub.Of<IMemberDirectoryReader>([]),
         InterfaceStub.Of<IStructuredContactSource>([]));
 
     private sealed record Currencies(int? MinorUnits, bool Enabled = true) : ICurrencyCatalog

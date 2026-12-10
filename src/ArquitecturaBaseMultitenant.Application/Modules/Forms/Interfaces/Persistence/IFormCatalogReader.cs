@@ -34,6 +34,10 @@ public interface IFormCatalogReader
     /// <summary>Los catálogos de la organización con esos ids, con su nombre, su origen y su estado: las fuentes de los campos (111).</summary>
     Task<IReadOnlyList<FormCatalogFieldSourceRow>> ListFieldSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
 
+    /// <summary>Campos y estado de las opciones referenciadas por condiciones y fórmulas, en lote y dentro de la organización.</summary>
+    Task<IReadOnlyList<FormCatalogLogicRow>> ListLogicReferencesAsync(IReadOnlyCollection<Guid> catalogIds,
+        IReadOnlyCollection<Guid> optionIds, CancellationToken ct);
+
     /// <summary>Las opciones de un catálogo a mano, por posición, con el aviso del texto repetido.</summary>
     Task<PagedResult<FormCatalogItemRow>> ListItemsAsync(Guid catalogId, ListFormCatalogItemsRequest request, CancellationToken ct);
 

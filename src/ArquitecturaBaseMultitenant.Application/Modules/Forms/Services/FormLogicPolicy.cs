@@ -11,7 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Lee la forma HTTP del borrador y comprueba sus referencias que necesitan datos de la organización.</summary>
-internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogRepository catalogs,
+internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogRepository catalogs, IFormCatalogReader catalogReader,
     IMemberDirectoryReader members, IStructuredContactSource contacts)
 {
     public Task LockCatalogsAsync(IReadOnlyList<Guid> ids, bool withSources, CancellationToken ct) => withSources
@@ -120,19 +120,20 @@ internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogR
         if (canReadCatalogs is not null && (changedConditions.Length > 0 || changedFields.Length > 0) && !await canReadCatalogs(ct))
             return [.. changedConditions.Select(InvalidOption), .. changedFields.Select(InvalidField)];
 
-        var byCatalog = (await catalogs.ListByIdsAsync(catalogIds, ct)).ToDictionary(catalog => catalog.Id);
+        var optionIds = conditions.SelectMany(condition => condition.Options).Distinct().ToArray();
+        var byCatalog = (await catalogReader.ListLogicReferencesAsync(catalogIds, optionIds, ct)).ToDictionary(catalog => catalog.Id);
         var optionIssues = await FindCatalogOptionIssuesAsync(conditions, changedConditions, byCatalog,
             previousByQuestion, publishing: canReadCatalogs is null, ct);
         return [.. optionIssues, .. FindCatalogFieldIssues(fields, byCatalog, previousByQuestion).DistinctBy(issue => issue.QuestionIndex)];
     }
 
     private static IEnumerable<FormDraftLogicIssue> FindCatalogFieldIssues(IReadOnlyList<CatalogFieldReference> fields,
-        IReadOnlyDictionary<Guid, FormCatalog> byCatalog, IReadOnlyDictionary<Guid, FormDraftQuestion> previousByQuestion)
+        IReadOnlyDictionary<Guid, FormCatalogLogicRow> byCatalog, IReadOnlyDictionary<Guid, FormDraftQuestion> previousByQuestion)
     {
         foreach (var field in fields)
         {
             var catalog = byCatalog.GetValueOrDefault(field.CatalogId);
-            if (catalog?.ReadFields().Any(candidate => candidate.Id == field.CatalogFieldId && candidate.IsActive
+            if (catalog?.Fields.Any(candidate => candidate.Id == field.CatalogFieldId && candidate.IsActive
                 && candidate.Type is FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber) == true)
                 continue;
             if (!FieldUsedByPrevious(field, previousByQuestion)) yield return InvalidField(field);
@@ -140,19 +141,15 @@ internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogR
     }
 
     private async Task<IReadOnlyList<FormDraftLogicIssue>> FindCatalogOptionIssuesAsync(IReadOnlyList<CatalogCondition> conditions,
-        IReadOnlyList<CatalogCondition> changed, IReadOnlyDictionary<Guid, FormCatalog> byCatalog,
+        IReadOnlyList<CatalogCondition> changed, Dictionary<Guid, FormCatalogLogicRow> byCatalog,
         IReadOnlyDictionary<Guid, FormDraftQuestion> previous, bool publishing, CancellationToken ct)
     {
         // Las opciones dinámicas se seleccionan para cada destinatario. Al publicar se valida la oferta del canal, no el
         // acceso del editor a cada persona. Al guardar solo se comprueban las referencias dinámicas nuevas o cambiadas.
         Guid[] OfSource(FormCatalogSource source) =>
-            [.. (source == FormCatalogSource.Manual ? conditions : changed)
+            [.. changed
                 .Where(condition => byCatalog.GetValueOrDefault(condition.CatalogId)?.Source == source)
                 .SelectMany(condition => condition.Options).Distinct()];
-        var manual = OfSource(FormCatalogSource.Manual);
-        var manualCatalogIds = byCatalog.Values.Where(catalog => catalog.Source == FormCatalogSource.Manual).Select(catalog => catalog.Id).ToArray();
-        var manualOptions = manual.Length == 0 ? [] : (await catalogs.ListItemsAcrossCatalogsAsync(manualCatalogIds, manual, ct))
-            .ToDictionary(item => (item.CatalogId, item.Id));
         var contactIds = publishing ? [] : OfSource(FormCatalogSource.Contacts);
         var contactOptions = contactIds.Length == 0 || await contacts.IsRestrictedForCurrentUserAsync(ct)
             ? null : await contacts.ListNamesByIdAsync(contactIds, ct);
@@ -174,8 +171,8 @@ internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogR
                     !UsedByPrevious(condition, id, previous) && contactOptions?.ContainsKey(id) != true),
                 FormCatalogSource.Members => !publishing && condition.Options.Any(id =>
                     !UsedByPrevious(condition, id, previous) && memberOptions?.Contains(id) != true),
-                _ => condition.Options.Any(id => !manualOptions.TryGetValue((catalog.Id, id), out var option)
-                    || !option.IsActive && !UsedByPrevious(condition, id, previous)),
+                _ => condition.Options.Any(id => !catalog.OptionStates.TryGetValue(id, out var active)
+                    || !active && !UsedByPrevious(condition, id, previous)),
             };
             if (invalid) issues.Add(InvalidOption(condition));
         }

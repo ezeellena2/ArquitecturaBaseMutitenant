@@ -116,6 +116,25 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormCatalogLogicRow>> ListLogicReferencesAsync(IReadOnlyCollection<Guid> catalogIds,
+        IReadOnlyCollection<Guid> optionIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(catalogIds);
+        ArgumentNullException.ThrowIfNull(optionIds);
+        if (catalogIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        var catalogs = await context.Set<FormCatalog>().AsNoTracking()
+            .Where(catalog => catalog.TenantId == tenantId && catalogIds.Contains(catalog.Id))
+            .Select(catalog => new { catalog.Id, catalog.Source, catalog.FieldsJson }).ToListAsync(ct);
+        var manualIds = catalogs.Where(catalog => catalog.Source == FormCatalogSource.Manual).Select(catalog => catalog.Id).ToArray();
+        var options = optionIds.Count == 0 || manualIds.Length == 0 ? [] : await context.Set<FormCatalogItem>().AsNoTracking()
+            .Where(option => option.TenantId == tenantId && manualIds.Contains(option.CatalogId) && optionIds.Contains(option.Id))
+            .Select(option => new { option.CatalogId, option.Id, option.IsActive }).ToListAsync(ct);
+        var byCatalog = options.ToLookup(option => option.CatalogId);
+        return [.. catalogs.Select(catalog => new FormCatalogLogicRow(catalog.Id, catalog.Source,
+            FormCatalogField.ListFromJson(catalog.FieldsJson), byCatalog[catalog.Id].ToDictionary(option => option.Id, option => option.IsActive)))];
+    }
+
     public async Task<PagedResult<FormCatalogItemRow>> ListItemsAsync(Guid catalogId, ListFormCatalogItemsRequest request,
         CancellationToken ct)
     {

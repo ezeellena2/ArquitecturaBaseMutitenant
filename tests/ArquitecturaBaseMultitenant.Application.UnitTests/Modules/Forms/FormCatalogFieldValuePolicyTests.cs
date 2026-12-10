@@ -235,6 +235,8 @@ public sealed class FormCatalogFieldValuePolicyTests
             IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyList<FormCatalogLogicRow>> ListLogicReferencesAsync(IReadOnlyCollection<Guid> catalogIds,
+            IReadOnlyCollection<Guid> optionIds, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<FormCatalogFieldSourceRow>> ListFieldSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
             throw new NotSupportedException();
 

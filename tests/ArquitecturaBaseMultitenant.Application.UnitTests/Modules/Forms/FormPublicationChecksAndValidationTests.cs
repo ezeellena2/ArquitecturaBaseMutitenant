@@ -508,7 +508,7 @@ public sealed class FormPublicationChecksAndValidationTests
                 var recipientFilters = new FormPublicationFiltersPolicy(new FormOfferFilterResolver(CatalogReader, personData), personData);
                 return new FormPublicationPolicy(CatalogReader, filtersPolicy, presentations, values, recipientFilters,
                     new FormFilePublicationPolicy(new FileStorage(FileStorageConfigured), new StubChannel(ChannelIssues)),
-                    new NoPermissions(), new FormLogicPolicy(referenceCatalog, InterfaceStub.Of<IFormCatalogRepository>([]),
+                    new NoPermissions(), new FormLogicPolicy(referenceCatalog, InterfaceStub.Of<IFormCatalogRepository>([]), CatalogReader,
                         new EmptyMembers(), new EmptyContacts()));
             }
         }

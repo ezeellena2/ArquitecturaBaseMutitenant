@@ -40,6 +40,49 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     private const string Root = FormsTestData.Forms;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Publication_check_reads_catalog_formula_fields_and_manual_condition_options(bool calculation)
+    {
+        var clock = await StartClockAsync(2);
+        using var host = CreateHost(new FakeFormChannel(), clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Referencias de publicación");
+        using var owner = client;
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Productos", [
+            new(null, "price", "price", "Precio", FormCatalogFieldType.DecimalNumber, null, false, false, null, null, null),
+        ], [("P1", "Caño")]);
+        var items = await owner.GetFromJsonAsync<JsonElement>($"{FormsTestData.Catalogs}/{catalog.Id:D}/items", Ct);
+        var optionId = Assert.Single(items.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
+        var source = Guid.NewGuid();
+        object dependent = calculation
+            ? new { type = "Calculation", label = "Importe", required = false,
+                calculation = new { tokens = new[] { new { kind = "catalogField", fieldId = source, catalogFieldId = Assert.Single(catalog.Fields).Id } }, decimals = 2 } }
+            : new { type = "ShortText", label = "Nota", required = false,
+                visibleIf = new[] { new { fieldId = source, @operator = "in", values = new[] { optionId.ToString("D") } } } };
+        using var create = new HttpRequestMessage(HttpMethod.Post, Root)
+        {
+            Content = JsonContent.Create(new { name = "Pedido", audience = "Employees", submitLabel = "Enviar", questions = new object[]
+            {
+                new { type = "Choice", label = "Producto", required = true, catalogId = catalog.Id, clientFieldId = source },
+                dependent,
+            } }),
+        };
+        create.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var created = await owner.SendAsync(create, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var formId = (await ReadJsonAsync(created)).GetProperty("id").GetGuid();
+
+        var check = await CheckAsync(owner, formId);
+        Assert.True(check.GetProperty("canPublish").GetBoolean());
+        Assert.Empty(check.GetProperty("issues").EnumerateArray());
+        using var accepted = await PostPublicationAsync(owner, formId, check.GetProperty("contentHash").GetString()!);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        await RunWorkerIterationAsync(host.Services);
+        var detail = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId:D}", Ct);
+        Assert.Equal(1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+    }
+
     [Fact]
     public async Task File_drafts_work_without_storage_but_publication_requires_it_and_seals_the_size_at_acceptance()
     {

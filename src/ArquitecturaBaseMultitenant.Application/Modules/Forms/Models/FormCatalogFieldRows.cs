@@ -15,6 +15,10 @@ public sealed record FormCatalogPresentationRow(string FieldsJson, string Presen
 public sealed record FormCatalogFieldSourceRow(Guid Id, string Name, FormCatalogSource Source, bool IsActive,
     FormCatalogValueType ValueType = FormCatalogValueType.Text);
 
+/// <summary>Las referencias que valida la lógica del formulario. Las opciones ausentes y las dadas de baja se distinguen.</summary>
+public sealed record FormCatalogLogicRow(Guid Id, FormCatalogSource Source, IReadOnlyList<FormCatalogField> Fields,
+    IReadOnlyDictionary<Guid, bool> OptionStates);
+
 /// <summary>
 /// Uso de un campo de opciones de un catálogo en la presentación propia de una pregunta de formulario (E14, §5 y T22) o, con
 /// <see cref="ByFilter"/>, en uno de sus filtros por destinatario (E16).
