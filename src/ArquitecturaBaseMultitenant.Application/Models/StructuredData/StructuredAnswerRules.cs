@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
 namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 
 /// <summary>
@@ -11,7 +13,22 @@ public static class StructuredAnswerRules
     public const int DefaultShortTextChars = 80;
     public const int DefaultLongTextChars = 600;
     public const int MaxNumberIntegerDigits = 15;
+    public const int MaxFilesPerResponse = 10;
+
+    public static IReadOnlyList<string> PhotoMediaTypes => FileMediaTypes.Images;
+
+    public static IReadOnlyList<string> DocumentMediaTypes { get; } = Array.AsReadOnly(new[]
+    {
+        FileMediaTypes.Pdf, FileMediaTypes.Word, FileMediaTypes.WordOpenXml, FileMediaTypes.Excel,
+        FileMediaTypes.ExcelOpenXml, FileMediaTypes.Jpeg, FileMediaTypes.Png,
+    });
+
+    public static bool IsFileType(StructuredQuestionType type) => type is StructuredQuestionType.Photo or StructuredQuestionType.Document;
+
+    public static bool AreValidFileCounts(int? min, int? max, bool required) =>
+        min is >= 0 && max is >= 1 and <= MaxFilesPerResponse && min <= max && required == (min > 0);
 
     /// <summary>El código que devuelve el guardado cuando la respuesta no coincide; el canal rechaza antes con el mismo.</summary>
     public const string InvalidResponseCode = "Forms.Record.InvalidResponse";
+    public const string FileRejectedCode = "Forms.Record.FileRejected";
 }

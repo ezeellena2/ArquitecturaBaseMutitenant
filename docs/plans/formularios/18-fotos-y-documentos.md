@@ -47,6 +47,7 @@ Antes de empezar, en este orden:
 **El Flow:** `PhotoPicker` y `DocumentPicker`, una pregunta de archivo por pantalla, con el perfil `flow-static-7.3-r10`. Etiqueta hasta 80 caracteres y ayuda hasta 300; IDs de pantalla de solo letras y guiones bajos. Cada selector lleva `max-file-size-kb` del tope sellado en la versión (270). Las opciones de catálogo que viajan en `data` llegan a la pantalla que las usa aunque el Flow tenga varias **[Meta]**.
 
 **El tope de la respuesta** sube de 16 a 64 KiB cuando el formulario tiene una pregunta de archivo: al publicar, cada una suma 2 bytes más 2.048 por archivo de su máximo; al recibir, una respuesta con archivos se acepta hasta 64 KiB y `WhatsAppMessages.ProtectedFlowResponse` guarda cifrado hasta 96 KiB. Sin archivos sigue como en la E14.
+El mapa sellado del Flow con archivos conserva el mismo `MaxFileBytes` de la versión para verificar la captura cuando llega. Las sesiones r9 siguen leyendo su mapa sin esa propiedad y aceptan respuestas de hasta 16 KiB.
 
 **Responder con archivos:**
 - WhatsApp baja cada archivo de la API de medios con el token de la WABA de la organización, solo por HTTPS, desde hosts de Meta y sin redirecciones (`ExternalHttpClientExtensions`, `KAN-458`).

@@ -11,7 +11,7 @@ public enum WhatsAppFlowChildKind
     Footer,
 }
 
-public sealed record WhatsAppFlowChildTarget(WhatsAppFlowChildKind Kind, int Index, Guid? FieldId, Guid? TitleId);
+public sealed record WhatsAppFlowChildTarget(WhatsAppFlowChildKind Kind, int Index, Guid? FieldId, Guid? TitleId, int ScreenIndex = 0);
 
 /// <summary>Mapa sellado por pregunta en <c>WhatsAppFlowBindings.FieldMap</c> para decodificar respuestas en E14 B9 (§3 y §14).</summary>
 public sealed record WhatsAppFlowFieldEntry(
@@ -26,10 +26,19 @@ public sealed record WhatsAppFlowFieldEntry(
     Guid? CatalogId,
     IReadOnlyDictionary<string, string>? Options,
     bool HasCustomHelp = false,
-    string? Label = null);
+    string? Label = null,
+    int? MinFiles = null,
+    int? MaxFiles = null);
 
 /// <summary>Mapa sellado completo de un Flow publicado.</summary>
-public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields);
+public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields, int? MaxFileBytes = null);
+
+/// <summary>Metadatos de un adjunto del Flow, antes de descargarlo y verificar su contenido.</summary>
+internal sealed record WhatsAppFlowFileReference(Guid FieldId, string? FieldLabel, int Position, StructuredQuestionType Type,
+    string MediaId, string FileName, string MediaType, string Sha256)
+{
+    public override string ToString() => nameof(WhatsAppFlowFileReference);
+}
 
 /// <summary>Flow JSON estático armado para una versión sellada junto con su hash SHA-256, su mapa de campos y sus punteros (§14).</summary>
 public sealed record WhatsAppBuiltFlow(

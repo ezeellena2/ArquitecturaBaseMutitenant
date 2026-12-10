@@ -133,13 +133,6 @@ internal sealed class FileIntake(
     private static bool MatchesHash(string? declared, ReadOnlySpan<byte> verified)
     {
         if (declared is null) return true;
-        if (declared.Length is not (44 or 64)) return false;
-        try
-        {
-            var expected = declared.Length == SHA256.HashSizeInBytes * 2
-                ? Convert.FromHexString(declared) : Convert.FromBase64String(declared);
-            return CryptographicOperations.FixedTimeEquals(expected, verified);
-        }
-        catch (FormatException) { return false; }
+        return FileSha256.Decode(declared) is { } expected && CryptographicOperations.FixedTimeEquals(expected, verified);
     }
 }

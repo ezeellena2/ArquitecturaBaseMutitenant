@@ -669,6 +669,9 @@
   <data name="Flow.ChooseUpTo" xml:space="preserve">
     <value>Choose up to {0}</value>
   </data>
+  <data name="Flow.Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
   <data name="Flow.NumberHelp.Whole" xml:space="preserve">
     <value>Whole number, no thousands separator</value>
   </data>

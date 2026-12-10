@@ -15,7 +15,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Arma el perfil <c>flow-static-7.3-r9</c>, comprueba límites en UTF-16 y presupuesto de respuesta de 16 KiB, normaliza el nombre único
+/// Arma el perfil <c>flow-static-7.3-r10</c>, comprueba límites en UTF-16 y el presupuesto de respuesta, normaliza el nombre único
 /// del Flow en NFC (165), construye el <c>data</c> dinámico en el idioma del destinatario sin mapa vacío (T6 y T14) y mapea punteros de
 /// error de Meta a preguntas sin exponer texto crudo de Meta (E14, §14 y B6).
 /// </summary>
@@ -23,6 +23,7 @@ internal static partial class WhatsAppFlowBuilder
 {
     public const string NumberPattern = "^-?(0|[1-9][0-9]*)([,.][0-9]+)?$";
     private const string YesNoDataKey = "sys_yes_no";
+    private const string ContinueDataKey = "sys_continue";
     private const string AllowedNamePunctuation = "·.,;:-_()[]/+'\"&!?#%*=@«»…";
 
     private static readonly JsonSerializerOptions CompactJson = new()
@@ -55,11 +56,20 @@ internal static partial class WhatsAppFlowBuilder
                 WhatsAppFlowLimits.MaxQuestions, version.Questions.Count));
         }
 
-        var componentCount = 1 + version.Questions.Count + version.Titles.Count;
-        if (componentCount > WhatsAppFlowLimits.MaxScreenComponents)
+        var screenStarts = PlanScreenStarts(version.Questions);
+        var maximumComponents = 0;
+        for (var i = 0; i < screenStarts.Count; i++)
+        {
+            var first = screenStarts[i];
+            var isLast = i == screenStarts.Count - 1;
+            var end = isLast ? version.Questions.Count : screenStarts[i + 1];
+            var titleCount = version.Titles.Count(title => title.Start >= first && (isLast || title.Start < end));
+            maximumComponents = Math.Max(maximumComponents, 1 + end - first + titleCount);
+        }
+        if (maximumComponents > WhatsAppFlowLimits.MaxScreenComponents)
         {
             issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowTooManyComponentsCode,
-                WhatsAppFlowLimits.MaxScreenComponents, componentCount));
+                WhatsAppFlowLimits.MaxScreenComponents, maximumComponents));
         }
 
         for (var i = 0; i < version.Questions.Count; i++)
@@ -77,7 +87,18 @@ internal static partial class WhatsAppFlowBuilder
             }
         }
 
-        if (EstimateWorstCaseResponseBytes(version.Questions) > WhatsAppFlowLimits.MaxResponseBytes)
+        var hasFiles = version.Questions.Any(IsFileQuestion);
+        if (hasFiles && !WhatsAppFlowLimits.IsValidPickerFileSize(version.MaxFileBytes ?? WhatsAppFlowLimits.MaxPickerFileBytes))
+        {
+            issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowUnsupportedConfigurationCode));
+        }
+        var estimatedFiles = version.Questions.Where(IsFileQuestion).Sum(question => (long)(question.MaxFiles ?? 0));
+        if (estimatedFiles > StructuredAnswerRules.MaxFilesPerResponse)
+        {
+            issues.Add(new StructuredFormIssue(null, null, null, "questions", WhatsAppErrors.FlowTooManyFilesCode));
+        }
+        var responseLimit = hasFiles ? WhatsAppFlowLimits.MaxResponseBytesWithFiles : WhatsAppFlowLimits.MaxResponseBytes;
+        if (EstimateWorstCaseResponseBytes(version.Questions) > responseLimit)
         {
             var firstTextIndex = FindFirstTextQuestionIndex(version.Questions);
             if (firstTextIndex >= 0)
@@ -108,116 +129,74 @@ internal static partial class WhatsAppFlowBuilder
     {
         ArgumentNullException.ThrowIfNull(version);
 
+        var screenStarts = PlanScreenStarts(version.Questions);
+        var screens = new JsonArray();
         var dataSchema = new JsonObject();
-        var formChildren = new JsonArray();
         var footerPayload = new JsonObject();
-        var childTargets = new List<WhatsAppFlowChildTarget>(version.Questions.Count + version.Titles.Count + 1);
+        var childTargets = new List<WhatsAppFlowChildTarget>(version.Questions.Count + version.Titles.Count + screenStarts.Count);
         var fieldEntries = new List<WhatsAppFlowFieldEntry>(version.Questions.Count);
+        var maxFileBytes = version.Questions.Any(IsFileQuestion)
+            ? version.MaxFileBytes ?? WhatsAppFlowLimits.MaxPickerFileBytes
+            : (int?)null;
+        var maxFileKiB = maxFileBytes.GetValueOrDefault() / WhatsAppFlowLimits.BytesPerKiB;
 
         var titlesByStart = version.Titles
             .Select((title, index) => (Title: title, Index: index))
             .GroupBy(entry => entry.Title.Start)
             .ToDictionary(group => group.Key, group => group.ToArray());
 
-        for (var qIndex = 0; qIndex < version.Questions.Count; qIndex++)
+        for (var screenIndex = 0; screenIndex < screenStarts.Count; screenIndex++)
         {
-            if (titlesByStart.TryGetValue(qIndex, out var precedingTitles))
+            var id = ScreenId(screenIndex);
+            var formChildren = new JsonArray();
+            var isLast = screenIndex == screenStarts.Count - 1;
+            var end = isLast ? version.Questions.Count : screenStarts[screenIndex + 1];
+            var dataPrefix = screenIndex == 0 ? "data." : $"screen.{WhatsAppFlowLimits.ScreenId}.data.";
+            for (var qIndex = screenStarts[screenIndex]; qIndex < end; qIndex++)
             {
-                foreach (var (title, tIndex) in precedingTitles)
+                if (titlesByStart.TryGetValue(qIndex, out var precedingTitles))
                 {
-                    formChildren.Add(new JsonObject
-                    {
-                        ["type"] = "TextSubheading",
-                        ["text"] = title.Text,
-                    });
-                    childTargets.Add(new WhatsAppFlowChildTarget(WhatsAppFlowChildKind.Title, tIndex, null, title.TitleId));
+                    AddScreenTitles(formChildren, childTargets, precedingTitles, screenIndex);
                 }
+
+                var question = version.Questions[qIndex];
+                var key = FieldKey(question.FieldId);
+                formChildren.Add(BuildQuestionControl(question, key, dataSchema, dataPrefix, maxFileKiB));
+                childTargets.Add(new WhatsAppFlowChildTarget(WhatsAppFlowChildKind.Question, qIndex, question.FieldId, null, screenIndex));
+                footerPayload[key] = isLast ? $"${{form.{key}}}" : $"${{screen.{id}.form.{key}}}";
+                fieldEntries.Add(BuildFieldEntry(question, key));
             }
 
-            var question = version.Questions[qIndex];
-            var key = FieldKey(question.FieldId);
-            formChildren.Add(BuildQuestionControl(question, key, dataSchema));
-            childTargets.Add(new WhatsAppFlowChildTarget(WhatsAppFlowChildKind.Question, qIndex, question.FieldId, null));
-            footerPayload[key] = $"${{form.{key}}}";
-
-            var staticOptions = question.CatalogId is null && question.Options.Count > 0
-                ? question.Options.ToDictionary(opt => opt.ChoiceId.ToString("D"), opt => opt.Label, StringComparer.Ordinal)
-                : null;
-            fieldEntries.Add(new WhatsAppFlowFieldEntry(
-                key,
-                question.FieldId,
-                question.Type,
-                question.Required,
-                question.MaxLength,
-                question.Decimals,
-                question.MinSelections,
-                question.MaxSelections,
-                question.CatalogId,
-                staticOptions,
-                HasCustomHelp: !string.IsNullOrWhiteSpace(question.Help),
-                Label: question.Label));
-        }
-
-        // Títulos ubicados al final (si llegara una versión tolerante).
-        foreach (var (start, trailingTitles) in titlesByStart.Where(pair => pair.Key >= version.Questions.Count).OrderBy(pair => pair.Key))
-        {
-            _ = start;
-            foreach (var (title, tIndex) in trailingTitles)
+            if (isLast)
             {
-                formChildren.Add(new JsonObject
-                {
-                    ["type"] = "TextSubheading",
-                    ["text"] = title.Text,
-                });
-                childTargets.Add(new WhatsAppFlowChildTarget(WhatsAppFlowChildKind.Title, tIndex, null, title.TitleId));
+                // Cuando una versión tolerante trae títulos al final, permanecen en la última pantalla.
+                foreach (var trailing in titlesByStart.Where(pair => pair.Key >= end).OrderBy(pair => pair.Key))
+                    AddScreenTitles(formChildren, childTargets, trailing.Value, screenIndex);
             }
+
+            formChildren.Add(BuildFooter(version.SubmitLabel, footerPayload, dataPrefix, isLast ? null : ScreenId(screenIndex + 1)));
+            childTargets.Add(new WhatsAppFlowChildTarget(WhatsAppFlowChildKind.Footer, 0, null, null, screenIndex));
+            screens.Add(BuildScreen(id, version.Name, formChildren, isLast));
         }
 
-        formChildren.Add(new JsonObject
-        {
-            ["type"] = "Footer",
-            ["label"] = version.SubmitLabel,
-            ["on-click-action"] = new JsonObject
-            {
-                ["name"] = "complete",
-                ["payload"] = footerPayload,
-            },
-        });
-        childTargets.Add(new WhatsAppFlowChildTarget(WhatsAppFlowChildKind.Footer, 0, null, null));
-
-        var screen = new JsonObject
-        {
-            ["id"] = WhatsAppFlowLimits.ScreenId,
-            ["title"] = version.Name,
-            ["terminal"] = true,
-        };
-        // T14: un Flow o mensaje sin datos no lleva propiedad data vacía.
+        if (screens.Count > 1) EnsureStringDataSchema(dataSchema, ContinueDataKey, WhatsAppTexts.Get("Flow.Continue", "es"));
+        // T14: no se declara data vacía. Los catálogos y textos dinámicos viven en la primera pantalla.
         if (dataSchema.Count > 0)
         {
-            screen["data"] = dataSchema;
+            var firstScreen = screens[0]!.AsObject();
+            firstScreen.Insert(firstScreen.Count - 1, "data", dataSchema);
         }
-
-        screen["layout"] = new JsonObject
-        {
-            ["type"] = "SingleColumnLayout",
-            ["children"] = new JsonArray(new JsonObject
-            {
-                ["type"] = "Form",
-                ["name"] = "form",
-                ["children"] = formChildren,
-            }),
-        };
 
         var root = new JsonObject
         {
             ["version"] = WhatsAppFlowLimits.FlowJsonVersion,
-            ["screens"] = new JsonArray(screen),
+            ["screens"] = screens,
         };
 
         var flowJson = root.ToJsonString(CompactJson);
         var flowJsonUtf8 = Encoding.UTF8.GetBytes(flowJson);
         var flowJsonHash = Convert.ToHexStringLower(SHA256.HashData(flowJsonUtf8));
-        var fieldMapJson = JsonSerializer.Serialize(new WhatsAppFlowFieldMap(WhatsAppFlowLimits.Profile, fieldEntries), CompactJson);
+        var fieldMapJson = JsonSerializer.Serialize(new WhatsAppFlowFieldMap(WhatsAppFlowLimits.Profile, fieldEntries, maxFileBytes), CompactJson);
 
         return new WhatsAppBuiltFlow(WhatsAppFlowLimits.Profile, flowJson, flowJsonUtf8, flowJsonHash, fieldMapJson, childTargets);
     }
@@ -255,6 +234,9 @@ internal static partial class WhatsAppFlowBuilder
         ArgumentNullException.ThrowIfNull(version);
         var lang = string.IsNullOrWhiteSpace(culture) ? "es" : culture;
         var data = new JsonObject();
+
+        if (version.Questions.Skip(1).Any(IsFileQuestion))
+            data[ContinueDataKey] = WhatsAppTexts.Get("Flow.Continue", lang);
 
         foreach (var question in version.Questions)
         {
@@ -332,17 +314,20 @@ internal static partial class WhatsAppFlowBuilder
 
         var issues = new List<StructuredFormIssue>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var targetsByScreen = childTargets.GroupBy(target => target.ScreenIndex)
+            .ToDictionary(screen => screen.Key, screen => screen.ToArray());
 
         foreach (var pointer in pointerPaths)
         {
             if (string.IsNullOrWhiteSpace(pointer)) continue;
             var match = FormChildPointerRegex().Match(pointer);
             if (match.Success
+                && TryReadPointerScreen(match, out var screenIndex)
+                && targetsByScreen.TryGetValue(screenIndex, out var targets)
                 && int.TryParse(match.Groups["idx"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var childIdx)
-                && childIdx >= 0
-                && childIdx < childTargets.Count)
+                && childIdx >= 0 && childIdx < targets.Length)
             {
-                var target = childTargets[childIdx];
+                var target = targets[childIdx];
                 var issue = target.Kind switch
                 {
                     WhatsAppFlowChildKind.Question => new StructuredFormIssue(target.FieldId, null, null,
@@ -364,18 +349,20 @@ internal static partial class WhatsAppFlowBuilder
 
     public static string FieldKey(Guid fieldId) => $"field_{fieldId:N}";
 
+    private static bool TryReadPointerScreen(Match match, out int screenIndex)
+    {
+        var screen = match.Groups["screen"];
+        screenIndex = 0;
+        return !screen.Success || int.TryParse(screen.Value, NumberStyles.None, CultureInfo.InvariantCulture, out screenIndex);
+    }
+
     private static void CheckQuestion(int index, StructuredFormQuestion question, List<StructuredFormIssue> issues)
     {
-        // Quitar en E18 B3, cuando este perfil construya PhotoPicker y DocumentPicker.
-        if (question.Type is StructuredQuestionType.Photo or StructuredQuestionType.Document)
-        {
-            issues.Add(new StructuredFormIssue(question.FieldId, null, null, $"questions.{index}", WhatsAppErrors.FlowAccountUnavailableCode));
-            return;
-        }
         var labelLimit = question.Type switch
         {
             StructuredQuestionType.YesNo or StructuredQuestionType.MultiChoice => WhatsAppFlowLimits.LabelExtended,
             StructuredQuestionType.Date => WhatsAppFlowLimits.LabelDate,
+            StructuredQuestionType.Photo or StructuredQuestionType.Document => WhatsAppFlowLimits.LabelFile,
             _ => WhatsAppFlowLimits.LabelDefault,
         };
         if (question.Label.Length > labelLimit)
@@ -394,7 +381,7 @@ internal static partial class WhatsAppFlowBuilder
         }
         else if (question.Help is { Length: > 0 } help)
         {
-            var helpLimit = question.Type is StructuredQuestionType.YesNo or StructuredQuestionType.MultiChoice
+            var helpLimit = question.Type is StructuredQuestionType.YesNo or StructuredQuestionType.MultiChoice || IsFileQuestion(question)
                 ? WhatsAppFlowLimits.HelpExtended
                 : WhatsAppFlowLimits.HelpDefault;
             if (help.Length > helpLimit)
@@ -402,6 +389,14 @@ internal static partial class WhatsAppFlowBuilder
                 issues.Add(new StructuredFormIssue(question.FieldId, null, null, $"questions.{index}.help",
                     WhatsAppErrors.FlowTextTooLongCode, helpLimit, help.Length));
             }
+        }
+
+        if (IsFileQuestion(question) && (!StructuredAnswerRules.AreValidFileCounts(question.MinFiles, question.MaxFiles, question.Required)
+            || (question.Type == StructuredQuestionType.Photo
+                ? question.PhotoSource is not (StructuredPhotoSource.CameraOrGallery or StructuredPhotoSource.CameraOnly)
+                : question.PhotoSource is not null)))
+        {
+            issues.Add(new StructuredFormIssue(question.FieldId, null, null, $"questions.{index}", WhatsAppErrors.FlowUnsupportedConfigurationCode));
         }
 
         if (question.CatalogId is not null || question.Type is not (StructuredQuestionType.Choice or StructuredQuestionType.MultiChoice))
@@ -428,12 +423,15 @@ internal static partial class WhatsAppFlowBuilder
         }
     }
 
-    private static JsonObject BuildQuestionControl(StructuredFormQuestion question, string key, JsonObject dataSchema)
+    private static JsonObject BuildQuestionControl(StructuredFormQuestion question, string key, JsonObject dataSchema, string dataPrefix, int maxFileKiB)
     {
         var help = string.IsNullOrWhiteSpace(question.Help) ? null : question.Help;
 
         switch (question.Type)
         {
+            case StructuredQuestionType.Photo or StructuredQuestionType.Document:
+                return BuildPicker(question, key, help, maxFileKiB);
+
             case StructuredQuestionType.ShortText:
                 {
                     var node = new JsonObject
@@ -475,7 +473,7 @@ internal static partial class WhatsAppFlowBuilder
                     {
                         var dataKey = NumberHelpDataKey(decimals);
                         EnsureStringDataSchema(dataSchema, dataKey, FormatNumberHelp(decimals, "es"));
-                        helperText = $"${{data.{dataKey}}}";
+                        helperText = $"${{{dataPrefix}{dataKey}}}";
                     }
 
                     return new JsonObject
@@ -518,7 +516,7 @@ internal static partial class WhatsAppFlowBuilder
                         ["name"] = key,
                         ["label"] = question.Label,
                         ["required"] = question.Required,
-                        ["data-source"] = $"${{data.{YesNoDataKey}}}",
+                        ["data-source"] = $"${{{dataPrefix}{YesNoDataKey}}}",
                     };
                     if (help is not null) node["description"] = help;
                     return node;
@@ -532,7 +530,7 @@ internal static partial class WhatsAppFlowBuilder
                         ["name"] = key,
                         ["label"] = question.Label,
                         ["required"] = question.Required,
-                        ["data-source"] = BuildOptionsDataSource(question, key, dataSchema),
+                        ["data-source"] = BuildOptionsDataSource(question, key, dataSchema, dataPrefix),
                     };
                 }
 
@@ -549,7 +547,7 @@ internal static partial class WhatsAppFlowBuilder
                     {
                         var multiKey = MultiChoiceHelpDataKey(max);
                         EnsureStringDataSchema(dataSchema, multiKey, FormatChooseUpTo(max, "es"));
-                        description = $"${{data.{multiKey}}}";
+                        description = $"${{{dataPrefix}{multiKey}}}";
                     }
 
                     var node = new JsonObject
@@ -561,20 +559,20 @@ internal static partial class WhatsAppFlowBuilder
                         ["required"] = min > 0,
                         ["min-selected-items"] = min,
                         ["max-selected-items"] = max,
-                        ["data-source"] = BuildOptionsDataSource(question, key, dataSchema),
+                        ["data-source"] = BuildOptionsDataSource(question, key, dataSchema, dataPrefix),
                     };
                     return node;
                 }
         }
     }
 
-    private static JsonNode BuildOptionsDataSource(StructuredFormQuestion question, string key, JsonObject dataSchema)
+    private static JsonNode BuildOptionsDataSource(StructuredFormQuestion question, string key, JsonObject dataSchema, string dataPrefix)
     {
         if (question.CatalogId is not null)
         {
             EnsureOptionArrayDataSchema(dataSchema, key, includeDescription: true,
                 new JsonArray(new JsonObject { ["id"] = "o1", ["title"] = "Ejemplo" }));
-            return $"${{data.{key}}}";
+            return $"${{{dataPrefix}{key}}}";
         }
 
         var items = new JsonArray();
@@ -650,9 +648,9 @@ internal static partial class WhatsAppFlowBuilder
         return Math.Clamp(question.MaxSelections ?? count, 1, count);
     }
 
-    private static int EstimateWorstCaseResponseBytes(IReadOnlyList<StructuredFormQuestion> questions)
+    private static long EstimateWorstCaseResponseBytes(IReadOnlyList<StructuredFormQuestion> questions)
     {
-        var total = 785;
+        var total = 785L;
         foreach (var question in questions)
         {
             var valueBytes = question.Type switch
@@ -663,6 +661,7 @@ internal static partial class WhatsAppFlowBuilder
                 StructuredQuestionType.Date => 12,
                 StructuredQuestionType.YesNo => 7,
                 StructuredQuestionType.Choice => 38,
+                StructuredQuestionType.Photo or StructuredQuestionType.Document => 2L + WhatsAppFlowLimits.BytesPerFileReference * (long)(question.MaxFiles ?? 0),
                 _ => 38 * ResolveMaxSelections(question),
             };
             total += 42 + valueBytes;
@@ -711,6 +710,6 @@ internal static partial class WhatsAppFlowBuilder
         return builder.ToString().Trim();
     }
 
-    [GeneratedRegex(@"layout(?:\.|/)children(?:\[0\]|\.0|/0)(?:\.|/)children(?:\[(?<idx>\d+)\]|\.(?<idx>\d+)|/(?<idx>\d+))", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:screens(?:\[(?<screen>[^\]]+)\]|[./](?<screen>[^./]+))[./])?layout(?:\.|/)children(?:\[0\]|\.0|/0)(?:\.|/)children(?:\[(?<idx>\d+)\]|\.(?<idx>\d+)|/(?<idx>\d+))", RegexOptions.CultureInvariant)]
     private static partial Regex FormChildPointerRegex();
 }

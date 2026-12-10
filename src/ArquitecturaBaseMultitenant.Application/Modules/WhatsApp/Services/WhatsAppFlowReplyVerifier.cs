@@ -24,10 +24,13 @@ internal sealed record WhatsAppFlowReplyVerification(
     IReadOnlyList<StructuredCapturedValue>? Values = null,
     string? ErrorCode = null,
     Guid? ErrorFieldId = null,
-    string? ErrorFieldLabel = null)
+    string? ErrorFieldLabel = null,
+    IReadOnlyList<WhatsAppFlowFileReference>? Files = null,
+    int? MaxFileBytes = null)
 {
-    public static WhatsAppFlowReplyVerification Verified(IReadOnlyList<StructuredCapturedValue> values) =>
-        new(WhatsAppFlowReplyVerifyOutcome.Verified, Values: values);
+    public static WhatsAppFlowReplyVerification Verified(IReadOnlyList<StructuredCapturedValue> values,
+        IReadOnlyList<WhatsAppFlowFileReference>? files, int? maxFileBytes) =>
+        new(WhatsAppFlowReplyVerifyOutcome.Verified, Values: values, Files: files, MaxFileBytes: maxFileBytes);
 
     public static WhatsAppFlowReplyVerification Rejected(string errorCode, Guid? fieldId = null, string? fieldLabel = null) =>
         new(WhatsAppFlowReplyVerifyOutcome.Rejected, ErrorCode: errorCode, ErrorFieldId: fieldId, ErrorFieldLabel: fieldLabel);
@@ -109,12 +112,12 @@ internal static partial class WhatsAppFlowReplyVerifier
         string culture,
         string? offerJson)
     {
-        if (!string.Equals(bindingProfile, WhatsAppFlowLimits.Profile, StringComparison.Ordinal))
+        if (bindingProfile is not (WhatsAppFlowLimits.PreviousProfile or WhatsAppFlowLimits.Profile))
         {
             return WhatsAppFlowReplyVerification.Unknown();
         }
 
-        if (!TryReadFieldMap(fieldMapJson, out var fieldMap))
+        if (!TryReadFieldMap(fieldMapJson, bindingProfile, out var fieldMap))
         {
             return WhatsAppFlowReplyVerification.Unknown();
         }
@@ -124,7 +127,8 @@ internal static partial class WhatsAppFlowReplyVerifier
             return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
         }
 
-        if (Encoding.UTF8.GetByteCount(rawJson) > WhatsAppFlowLimits.MaxResponseBytes)
+        var budget = fieldMap.MaxFileBytes is not null ? WhatsAppFlowLimits.MaxResponseBytesWithFiles : WhatsAppFlowLimits.MaxResponseBytes;
+        if (Encoding.UTF8.GetByteCount(rawJson) > budget)
         {
             return WhatsAppFlowReplyVerification.Rejected(WhatsAppErrors.FlowResponseTooLargeCode);
         }
@@ -173,17 +177,20 @@ internal static partial class WhatsAppFlowReplyVerifier
             }
 
             var captured = new List<StructuredCapturedValue>(fieldMap.Fields.Count);
+            var files = fieldMap.MaxFileBytes is not null ? new List<WhatsAppFlowFileReference>() : null;
             foreach (var entry in fieldMap.Fields)
             {
                 var hasProperty = root.TryGetProperty(entry.Key, out var rawValue);
-                var fieldError = VerifyField(entry, hasProperty ? rawValue : null, culture, offerMap, captured);
+                var fieldError = StructuredAnswerRules.IsFileType(entry.Type)
+                    ? VerifyFileField(entry, hasProperty ? rawValue : null, files!)
+                    : VerifyField(entry, hasProperty ? rawValue : null, culture, offerMap, captured);
                 if (fieldError is not null)
                 {
                     return fieldError;
                 }
             }
 
-            return WhatsAppFlowReplyVerification.Verified(captured);
+            return WhatsAppFlowReplyVerification.Verified(captured, files, fieldMap.MaxFileBytes);
         }
     }
 
@@ -528,7 +535,7 @@ internal static partial class WhatsAppFlowReplyVerifier
         return (',', '.');
     }
 
-    private static bool TryReadFieldMap(string fieldMapJson, out WhatsAppFlowFieldMap fieldMap)
+    private static bool TryReadFieldMap(string fieldMapJson, string bindingProfile, out WhatsAppFlowFieldMap fieldMap)
     {
         fieldMap = null!;
         if (string.IsNullOrWhiteSpace(fieldMapJson)) return false;
@@ -537,12 +544,13 @@ internal static partial class WhatsAppFlowReplyVerifier
         {
             var parsed = JsonSerializer.Deserialize<WhatsAppFlowFieldMap>(fieldMapJson, FieldMapJsonOptions);
             if (parsed is null
-                || !string.Equals(parsed.Profile, WhatsAppFlowLimits.Profile, StringComparison.Ordinal)
+                || !string.Equals(parsed.Profile, bindingProfile, StringComparison.Ordinal)
                 || parsed.Fields is null)
             {
                 return false;
             }
 
+            var totalFiles = 0L;
             foreach (var field in parsed.Fields)
             {
                 if (field is null
@@ -552,6 +560,20 @@ internal static partial class WhatsAppFlowReplyVerifier
                 {
                     return false;
                 }
+
+                if (!StructuredAnswerRules.IsFileType(field.Type)) continue;
+                if (!StructuredAnswerRules.AreValidFileCounts(field.MinFiles, field.MaxFiles, field.Required)) return false;
+                totalFiles += field.MaxFiles!.Value;
+            }
+
+            if (totalFiles > 0)
+            {
+                if (bindingProfile != WhatsAppFlowLimits.Profile || totalFiles > StructuredAnswerRules.MaxFilesPerResponse
+                    || parsed.MaxFileBytes is not int bytes || !WhatsAppFlowLimits.IsValidPickerFileSize(bytes)) return false;
+            }
+            else if (parsed.MaxFileBytes is not null)
+            {
+                return false;
             }
 
             fieldMap = parsed;

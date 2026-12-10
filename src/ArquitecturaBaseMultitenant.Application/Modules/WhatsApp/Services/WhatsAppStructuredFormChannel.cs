@@ -32,6 +32,19 @@ internal sealed class WhatsAppStructuredFormChannel(
 
     public bool IsAvailable => true;
 
+    // Quitar al conectar la captura y su guardado en E18 B5/B6. Un picker válido todavía no tiene receptor de archivos.
+    private static StructuredFormIssue? FileCaptureNotReady(StructuredFormVersion version)
+    {
+        for (var i = 0; i < version.Questions.Count; i++)
+        {
+            var question = version.Questions[i];
+            if (StructuredAnswerRules.IsFileType(question.Type))
+                return new StructuredFormIssue(question.FieldId, null, null, $"questions.{i}", WhatsAppErrors.FlowAccountUnavailableCode);
+        }
+
+        return null;
+    }
+
     public async Task<bool> HasConnectedNumberAsync(CancellationToken ct)
     {
         var accounts = await channels.ListTemplateAccountsAsync(platform: false, ct);
@@ -47,12 +60,18 @@ internal sealed class WhatsAppStructuredFormChannel(
         return accounts.Any(account => !publishedWabas.Contains(account.WabaId));
     }
 
-    public StructuredFormCheck Check(StructuredFormVersion version) =>
-        WhatsAppFlowBuilder.Check(version);
+    public StructuredFormCheck Check(StructuredFormVersion version)
+    {
+        var check = WhatsAppFlowBuilder.Check(version);
+        if (!check.IsValid) return check;
+        return FileCaptureNotReady(version) is { } issue ? new StructuredFormCheck([issue]) : check;
+    }
 
     public async Task<StructuredPublicationResult> PublishAsync(StructuredPublicationRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (FileCaptureNotReady(request.Version) is { } issue)
+            return new StructuredPublicationResult(StructuredPublicationState.Failed, false, null, issue.Code, [issue]);
 
         var accounts = await channels.ListTemplateAccountsAsync(platform: false, ct);
         if (accounts.Count == 0)

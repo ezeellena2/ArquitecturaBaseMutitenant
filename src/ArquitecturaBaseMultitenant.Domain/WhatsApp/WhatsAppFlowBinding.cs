@@ -50,7 +50,8 @@ public enum WhatsAppFlowDeprecationOutcome
 /// <summary>Límites publicados por Meta para el perfil estático con datos iniciales de WhatsApp Flows (E14, §14).</summary>
 public static class WhatsAppFlowLimits
 {
-    public const string Profile = "flow-static-7.3-r9";
+    public const string PreviousProfile = "flow-static-7.3-r9";
+    public const string Profile = "flow-static-7.3-r10";
     public const string FlowJsonVersion = "7.3";
     public const string ScreenId = "FORM";
 
@@ -62,6 +63,7 @@ public static class WhatsAppFlowLimits
     public const int LabelDefault = 20;
     public const int LabelExtended = 30;
     public const int LabelDate = 40;
+    public const int LabelFile = 80;
 
     public const int HelpDefault = 80;
     public const int HelpExtended = 300;
@@ -76,10 +78,17 @@ public static class WhatsAppFlowLimits
     public const int MaxScreenComponents = 50;
     public const int MaxFlowJsonBytes = 1_048_576;
     public const int MaxResponseBytes = 16_384;
+    public const int MaxResponseBytesWithFiles = 64 * 1024;
+    public const int BytesPerFileReference = 2048;
+    public const int BytesPerKiB = 1024;
+    public const int MaxPickerFileBytes = 25 * BytesPerKiB * BytesPerKiB;
     public const int ContentHashLength = 64;
     public const int ErrorCode = 120;
     public const int FlowTokenMaxLength = 128;
     public const int FlowCtaMaxLength = 20;
+
+    public static bool IsValidPickerFileSize(int bytes) =>
+        bytes is >= BytesPerKiB and <= MaxPickerFileBytes && bytes % BytesPerKiB == 0;
 }
 
 /// <summary>

@@ -12,19 +12,27 @@ public sealed class WhatsAppFlowBuilderTests
     [Theory]
     [InlineData(StructuredQuestionType.Photo)]
     [InlineData(StructuredQuestionType.Document)]
-    public void B2_refuses_to_build_attachment_questions_before_the_profile_supports_them(StructuredQuestionType type)
+    public async Task Channel_does_not_publish_ready_pickers_before_file_capture_is_connected(StructuredQuestionType type)
     {
         var field = Guid.CreateVersion7();
+        var question = new StructuredFormQuestion(field, type, "Archivo", null, false, null, null, null, null, null, null, [],
+            PhotoSource: type == StructuredQuestionType.Photo ? StructuredPhotoSource.CameraOrGallery : null, MinFiles: 0, MaxFiles: 1);
         var version = new StructuredFormVersion(Guid.NewGuid(), Guid.NewGuid(), 1, "VIS", "Visita", StructuredFormAudience.Both,
-            "Enviar", [new StructuredFormQuestion(field, type, "Archivo", null, false, null, null, null, null, null, null, [])], [], new string('a', 64));
+            "Enviar", [question], [], new string('a', 64));
+        var channel = new WhatsAppStructuredFormChannel(null!, null!, null!, null!, null!, null!, TimeProvider.System);
 
-        var issue = Assert.Single(WhatsAppFlowBuilder.Check(version).Issues);
+        Assert.True(WhatsAppFlowBuilder.Check(version).IsValid);
+        var issue = Assert.Single(channel.Check(version).Issues);
         Assert.Equal(field, issue.FieldId);
         Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, issue.Code);
+
+        var publication = await channel.PublishAsync(new StructuredPublicationRequest(Guid.NewGuid(), version), TestContext.Current.CancellationToken);
+        Assert.Equal(StructuredPublicationState.Failed, publication.State);
+        Assert.Equal(issue, Assert.Single(publication.Issues));
     }
 
     [Fact]
-    public void Build_emits_profile_7_3_r9_all_components_numeric_limits_comma_first_regex_and_zero_comma_bracket_sequences()
+    public void Build_emits_profile_7_3_r10_preserving_non_file_components_numeric_limits_and_wire_shape()
     {
         var qShort = Guid.Parse("11111111-1111-4111-8111-111111111111");
         var qLong = Guid.Parse("22222222-2222-4222-8222-222222222222");
