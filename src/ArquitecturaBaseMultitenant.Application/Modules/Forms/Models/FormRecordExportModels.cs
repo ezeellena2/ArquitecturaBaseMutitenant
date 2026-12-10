@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -29,7 +30,7 @@ public sealed record ExportFormRecordsRequest(
 }
 
 /// <summary>El Excel para descargar, con su nombre: <c>&lt;formulario&gt;-&lt;aaaa-mm-dd&gt;.xlsx</c> en la zona de quien exporta.</summary>
-public sealed record FormRecordFileResponse(Stream Content, string MediaType, string FileName)
+public sealed record FormRecordFileResponse(Stream Content, string MediaType, string FileName) : IGeneratedFileResponse
 {
     public override string ToString() => nameof(FormRecordFileResponse);
 }

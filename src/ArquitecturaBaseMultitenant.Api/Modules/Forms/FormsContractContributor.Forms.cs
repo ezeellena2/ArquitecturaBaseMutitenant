@@ -161,7 +161,7 @@ internal sealed partial class FormsContractContributor
     }
 
     /// <summary>
-    /// El archivo de las respuestas (E15, B8 y B11), como lo sirve <c>FormFileResults</c>: adjunto, con su nombre en UTF-8, sin
+    /// El archivo de las respuestas (E15, B8 y B11), como lo sirve <c>StoredFileResults</c>: adjunto, con su nombre en UTF-8, sin
     /// guardarse en el navegador ni adivinar su tipo.
     /// </summary>
     private static void DescribeFileHeaders(OpenApiResponse response)

@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -187,7 +188,7 @@ public sealed record PersonalWhatsAppConversationListRequest : PagedRequest;
 public sealed record PersonalWhatsAppConversationDetailResponse(PersonalWhatsAppConversationResponse Conversation,
     PagedResult<WhatsAppChatMessageResponse> Messages);
 
-public sealed record WhatsAppFileResponse(Stream Content, string MediaType, string FileName)
+public sealed record WhatsAppFileResponse(Stream Content, string MediaType, string FileName) : IGeneratedFileResponse
 {
     public override string ToString() => "WhatsAppFileResponse { [REDACTED] }";
 }

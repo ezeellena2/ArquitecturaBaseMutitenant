@@ -5,4 +5,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 public interface IFormRecordFileReader
 {
     Task<IReadOnlyList<FormRecordFileFingerprintRow>> ListFingerprintsAsync(Guid recordId, CancellationToken ct);
+
+    Task<bool> ExistsAsync(Guid definitionId, Guid recordId, Guid fileId, CancellationToken ct);
 }

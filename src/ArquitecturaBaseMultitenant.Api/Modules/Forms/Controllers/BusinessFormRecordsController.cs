@@ -1,14 +1,17 @@
 using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -28,7 +31,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 public sealed class BusinessFormRecordsController(IFormRecordQueryService records, IFormRecordExportService exports,
-    IFormDashboardService dashboards) : ControllerBase
+    IFormDashboardService dashboards, IStoredFileService files) : ControllerBase
 {
     private const string Spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -111,9 +114,10 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetFileThumbnail([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetFileThumbnail([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId,
+        CancellationToken cancellationToken) =>
+        (await files.OpenAsync(StructuredAnswerRules.RecordFileUse, new(fileId, recordId, id), StoredFileVariant.Thumbnail,
+            cancellationToken)).ToFileResult(this);
 
     [HttpGet("{id:guid}/records/{recordId:guid}/files/{fileId:guid}/content")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -122,9 +126,10 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetFileContent([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetFileContent([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId,
+        CancellationToken cancellationToken) =>
+        (await files.OpenAsync(StructuredAnswerRules.RecordFileUse, new(fileId, recordId, id), StoredFileVariant.Content,
+            cancellationToken)).ToFileResult(this);
 
     [HttpPost("{id:guid}/records/{recordId:guid}/navigation")]
     [HasPermission(Permissions.Forms.RecordsRead)]

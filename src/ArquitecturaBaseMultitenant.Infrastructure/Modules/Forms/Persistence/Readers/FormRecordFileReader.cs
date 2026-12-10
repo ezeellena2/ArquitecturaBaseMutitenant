@@ -10,6 +10,20 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 
 internal sealed class FormRecordFileReader(ApplicationDbContext context, ITenantContext tenant) : IFormRecordFileReader
 {
+    public Task<bool> ExistsAsync(Guid definitionId, Guid recordId, Guid fileId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return (
+            from link in context.Set<FormRecordFile>()
+            where link.TenantId == tenantId && link.RecordId == recordId && link.FileId == fileId
+            join record in context.Set<FormRecord>()
+                on new { link.TenantId, Id = link.RecordId } equals new { record.TenantId, record.Id }
+            join definition in context.Set<FormDefinition>()
+                on new { record.TenantId, Id = record.DefinitionId } equals new { definition.TenantId, definition.Id }
+            where definition.Id == definitionId
+            select link.FileId).AnyAsync(ct);
+    }
+
     public async Task<IReadOnlyList<FormRecordFileFingerprintRow>> ListFingerprintsAsync(Guid recordId, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;

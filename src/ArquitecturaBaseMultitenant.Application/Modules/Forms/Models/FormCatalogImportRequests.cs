@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -35,7 +36,7 @@ public sealed record ApplyFormCatalogImportRequest(Guid CatalogId, string? FileN
 public sealed record FormCatalogTemplateRequest(FormCatalogValueType? ValueType, Guid? CatalogId = null);
 
 /// <summary>Una planilla para descargar: la exportación o la plantilla.</summary>
-public sealed record FormCatalogFileResponse(Stream Content, string MediaType, string FileName)
+public sealed record FormCatalogFileResponse(Stream Content, string MediaType, string FileName) : IGeneratedFileResponse
 {
     public override string ToString() => nameof(FormCatalogFileResponse);
 }

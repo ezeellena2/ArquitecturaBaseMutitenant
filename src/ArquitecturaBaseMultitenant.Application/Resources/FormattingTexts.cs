@@ -14,6 +14,9 @@ public static class FormattingTexts
     public static string DeletedAccount => ResourceManager.GetString("DeletedAccount", CultureInfo.CurrentUICulture)
         ?? throw new InvalidOperationException("Formatting resource DeletedAccount is missing.");
 
+    public static string DownloadFileName => ResourceManager.GetString("DownloadFileName", CultureInfo.CurrentUICulture)
+        ?? throw new InvalidOperationException("Formatting resource DownloadFileName is missing.");
+
     public static string Get(string key, CultureProfile profile)
     {
         foreach (var language in profile.ResourceLanguages)

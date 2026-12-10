@@ -6,6 +6,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 public static class FormRecordErrors
 {
     public const string FileNotFoundCode = "Forms.Record.FileNotFound";
+    public static readonly Error FileNotFound = Error.NotFound(FileNotFoundCode, "We couldn't find the file.");
     public const string FileRejectedCode = "Forms.Record.FileRejected";
     public const string FileDownloadFailedCode = "Forms.Record.FileDownloadFailed";
 
