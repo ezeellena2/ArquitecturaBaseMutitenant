@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -18,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Reports;
 /// lectura de quien lo llama, con su <c>statement_timeout</c>.
 /// </summary>
 internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, IEnumerable<IReportDatasetQuery> queries,
-    ApplicationDbContext context, ITenantSettingsReader settings, ITimeZoneService zones) : IReportExecutor
+    ApplicationDbContext context, ITenantSettingsReader settings, ITimeZoneService zones, ICurrencyCatalog currencies) : IReportExecutor
 {
     public async Task<Result<ReportResult>> RunAsync(ReportQuery query, ReportRun run, CancellationToken cancellationToken)
     {
@@ -36,11 +37,17 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
         if (!await CompaniesAreOwnAsync(definition, query, cancellationToken)) return CompanyErrors.NotFound;
 
         var timeZoneId = (await settings.FindCurrentAsync(cancellationToken))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
+        var hasMoney = checkedQuery.Value.Metrics.Any(metric => metric.Money is not null
+            && query.Metrics.Any(selection => selection.Key == metric.Key));
+        var minorUnits = hasMoney
+            ? (await currencies.ListAsync(cancellationToken)).Where(entry => entry.MinorUnits.HasValue)
+                .ToDictionary(entry => entry.Code, entry => entry.MinorUnits!.Value, StringComparer.Ordinal)
+            : null;
         return await source.RunAsync(new ReportPlan(checkedQuery.Value, query, timeZoneId, run.MaxRows, day =>
         {
             var range = zones.GetDayRangeUtc(day, timeZoneId);
             return (range.StartUtc, range.EndUtc);
-        }, run.WholeOnly, run.Named), cancellationToken);
+        }, run.WholeOnly, run.Named, minorUnits), cancellationToken);
     }
 
     // La empresa que nombra un filtro (igual o en la lista) tiene que ser de la organización: una ajena es NotFound, no cero filas.

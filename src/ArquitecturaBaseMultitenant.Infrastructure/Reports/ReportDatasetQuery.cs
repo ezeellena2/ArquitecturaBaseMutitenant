@@ -114,4 +114,5 @@ internal sealed record ReportQuerySource<TRow>(IQueryable<TRow> Rows, IReadOnlyD
 /// pasar el tope no trae ninguna fila, y con <paramref name="Named"/> cada uuid agrupado vuelve con su nombre (<see cref="ReportRun"/>).
 /// </summary>
 internal sealed record ReportPlan(ReportDatasetDefinition Dataset, ReportQuery Query, string TimeZoneId, int MaxRows,
-    Func<DateOnly, (DateTime StartUtc, DateTime EndUtc)> DayRangeUtc, bool WholeOnly = false, bool Named = false);
+    Func<DateOnly, (DateTime StartUtc, DateTime EndUtc)> DayRangeUtc, bool WholeOnly = false, bool Named = false,
+    IReadOnlyDictionary<string, int>? CurrencyMinorUnits = null);

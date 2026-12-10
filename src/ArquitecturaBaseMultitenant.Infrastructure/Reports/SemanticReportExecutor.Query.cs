@@ -3,6 +3,7 @@ using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,9 +57,10 @@ internal sealed partial class SemanticReportExecutor
             (rows, total) = await GroupAsync(expanded, fields, plan, ct);
         }
 
-        var averages = plan.Query.GroupBy.Select(_ => false)
-            .Concat(plan.Query.Metrics.Select(selection => Metric(plan, selection.Key).Kind == ReportMetricKind.Avg)).ToArray();
-        var shown = rows.Select(row => (IReadOnlyList<object?>)[.. row.Select((value, index) => Shown(value, averages[index]))]).ToArray();
+        var presentation = plan.Query.GroupBy.Select(_ => default(MetricPresentation))
+            .Concat(plan.Query.Metrics.Select(selection => PresentMetric(plan, Metric(plan, selection.Key)))).ToArray();
+        var shown = rows.Select(row => (IReadOnlyList<object?>)[.. row.Select((value, index) =>
+            Shown(row, value, presentation[index], plan.CurrencyMinorUnits))]).ToArray();
         return new ReportResult(columns, shown, total, total > shown.Length, Subjects(plan, shown));
     }
 
@@ -78,7 +80,7 @@ internal sealed partial class SemanticReportExecutor
         .. plan.Query.GroupBy.Select(group => new ReportColumn(group.Dimension,
             ColumnType(Dimension(plan, group.Dimension).Type), Label(plan, group.Dimension), labels?.GetValueOrDefault(group.Dimension))),
         .. plan.Query.Metrics.Select(metric => new ReportColumn(metric.Key, ReportColumnType.Number, Label(plan, metric.Key),
-            labels?.GetValueOrDefault(metric.Key))),
+            labels?.GetValueOrDefault(metric.Key)) { IsMonetary = Metric(plan, metric.Key).Money is not null }),
     ];
 
     private static ReportColumnType ColumnType(ReportDimensionType type) => type switch
@@ -89,13 +91,33 @@ internal sealed partial class SemanticReportExecutor
 
     private static string Label(ReportPlan plan, string key) => $"Report.{plan.Dataset.Id}.Column.{key}";
 
-    // Lo que sale del motor: un enum por su nombre; un promedio, con dos decimales redondeados como el resto del back.
-    private static object? Shown(object? value, bool average) => value switch
+    // El validador exige una moneda por fila. Sale de la clave de agrupación o de un filtro de valor único.
+    private static MetricPresentation PresentMetric(ReportPlan plan, ReportMetric metric)
     {
-        Enum item => item.ToString(),
-        decimal number when average => decimal.Round(number, 2, MidpointRounding.AwayFromZero),
-        _ => value,
-    };
+        if (metric.Money is not { } currency) return new MetricPresentation(metric.Kind == ReportMetricKind.Avg ? 2 : null);
+        for (var index = 0; index < plan.Query.GroupBy.Count; index++)
+        {
+            if (plan.Query.GroupBy[index].Dimension == currency) return new MetricPresentation(CurrencyIndex: index);
+        }
+
+        var filter = plan.Query.Filters.FirstOrDefault(filter => filter.Dimension == currency
+            && (filter.Op == ReportFilterOperator.Eq || filter is { Op: ReportFilterOperator.In, Values.Count: 1 }));
+        return new MetricPresentation(Currency: filter?.Op == ReportFilterOperator.In ? filter.Values![0] : filter?.Value);
+    }
+
+    private static object? Shown(object?[] row, object? value, MetricPresentation presentation,
+        IReadOnlyDictionary<string, int>? currencyMinorUnits)
+    {
+        if (value is Enum item) return item.ToString();
+        if (value is not decimal number) return value;
+
+        var currency = presentation.CurrencyIndex is { } index ? row[index] as string : presentation.Currency;
+        if (currency is not null && currencyMinorUnits?.TryGetValue(currency, out var scale) == true)
+            return new Money(number, CurrencyCode.Create(currency).Value).Round(scale).Amount;
+        return presentation.Digits is { } precision ? decimal.Round(number, precision, MidpointRounding.AwayFromZero) : number;
+    }
+
+    private readonly record struct MetricPresentation(int? Digits = null, int? CurrencyIndex = null, string? Currency = null);
 
     private static Guid[] Subjects(ReportPlan plan, IReadOnlyList<IReadOnlyList<object?>> rows)
     {

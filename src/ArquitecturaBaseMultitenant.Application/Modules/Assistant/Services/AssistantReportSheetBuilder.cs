@@ -37,7 +37,8 @@ internal sealed class AssistantReportSheetBuilder(IAssistantReportSpreadsheet sh
         if (format == AssistantReportExportFormat.Csv)
         {
             var culture = await formatter.CreateForCurrentCultureAsync(timeZoneId, ct);
-            var text = rows.Select(row => (IReadOnlyList<string>)[.. row.Select(value => Text(value, culture))]).ToArray();
+            var text = rows.Select(row => (IReadOnlyList<string>)[.. row.Select((value, index) =>
+                Text(value, culture, report.Columns[index].IsMonetary))]).ToArray();
             return new AssistantFileResponse(new MemoryStream(sheets.WriteCsv(headers, text)), CsvMediaType, name + ".csv");
         }
         var cells = rows.Select(row => (IReadOnlyList<AssistantReportCell>)[.. row.Select(value => Cell(value, timeZoneId))]).ToArray();
@@ -56,14 +57,14 @@ internal sealed class AssistantReportSheetBuilder(IAssistantReportSpreadsheet sh
         _ => new AssistantReportCell(Convert.ToString(value, CultureInfo.InvariantCulture)),
     };
 
-    private string Text(object? value, DisplayFormatContext culture) => value switch
+    private string Text(object? value, DisplayFormatContext culture, bool isMonetary) => value switch
     {
         null => string.Empty,
         DateOnly day => formatter.FormatDate(day, culture),
         DateTime instant => formatter.FormatInstant(instant, culture),
         bool flag => formatter.FormatBoolean(flag, culture),
         string text => text,
-        _ when Number(value) is { } number => formatter.FormatDecimal(number, number.Scale == 0 ? 0 : 2, culture),
+        _ when Number(value) is { } number => formatter.FormatDecimal(number, isMonetary || number.Scale == 0 ? number.Scale : 2, culture),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty,
     };
 

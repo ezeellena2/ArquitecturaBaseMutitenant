@@ -27,7 +27,12 @@ public sealed record ReportResult(IReadOnlyList<ReportColumn> Columns, IReadOnly
 
 /// <summary>Una columna: una dimensión agrupada o una métrica, con la clave de su texto (<c>Report.&lt;dataset&gt;@&lt;v&gt;.Column.&lt;key&gt;</c>).</summary>
 public sealed record ReportColumn(string Key, ReportColumnType Type, string LabelKey,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label = null)
+{
+    /// <summary>La planilla conserva la precisión del monto sin alterar el valor numérico del contrato.</summary>
+    [JsonIgnore]
+    public bool IsMonetary { get; init; }
+}
 
 /// <summary>El tipo de una columna: el de su dimensión, o un número si es una métrica.</summary>
 public enum ReportColumnType
