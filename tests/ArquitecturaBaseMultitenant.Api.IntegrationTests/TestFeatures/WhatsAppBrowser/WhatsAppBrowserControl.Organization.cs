@@ -28,7 +28,7 @@ public sealed partial class WhatsAppBrowserControl
     public const string OrganizationNumberPrefix = "browser-fixture-org-";
     private const string OrganizationWabaPrefix = "browser-waba-";
     public const string OrganizationDisplayNumber = "+5491134567700";
-    private const string OrganizationToken = "browser-fixture-org-token";
+    internal const string OrganizationToken = "browser-fixture-org-token";
     private readonly Dictionary<string, OrganizationNumber> _organizationNumbers = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -52,6 +52,8 @@ public sealed partial class WhatsAppBrowserControl
             "orgProcess" => await OrganizationProcessAsync(number, scenario, ct),
             "orgDeliver" => await OrganizationDeliverAsync(number, scenario, ct),
             "orgFormReply" => new { status = await OrganizationFormReplyAsync(request, number, scenario, client, nowUtc, ct) },
+            "orgInboundPhoto" => new { status = await OrganizationInboundPhotoAsync(number, scenario, client, nowUtc, ct) },
+            "orgLostFormReply" => new { status = await OrganizationLostFormReplyAsync(number, scenario, client, nowUtc, ct) },
             _ => await OrganizationOutboundAsync(number, scenario, ct),
         };
     }
@@ -106,7 +108,7 @@ public sealed partial class WhatsAppBrowserControl
         {
             ["from"] = scenario.Phone[1..],
             ["id"] = "wamid.fixture.org." + Guid.NewGuid().ToString("N"),
-            ["timestamp"] = new DateTimeOffset(nowUtc).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["timestamp"] = MessageTimestamp(nowUtc),
         };
         if (request.Text is { } text) { message["type"] = "text"; message["text"] = new { body = text }; }
         else
@@ -126,17 +128,20 @@ public sealed partial class WhatsAppBrowserControl
         return await PostOrganizationWebhookAsync(number, message, client, ct);
     }
 
-    private static async Task<int> PostOrganizationWebhookAsync(OrganizationNumber number, Dictionary<string, object> message,
-        HttpClient client, CancellationToken ct)
+    private static async Task<int> PostOrganizationWebhookAsync(OrganizationNumber number, Dictionary<string, object> item,
+        HttpClient client, CancellationToken ct, string collection = "messages")
     {
         var payload = JsonSerializer.Serialize(new
         {
             @object = "whatsapp_business_account",
             entry = new[] { new { id = number.WabaId, changes = new[] { new
             {
-                field = "messages", value = new { messaging_product = "whatsapp",
-                    metadata = new { display_phone_number = OrganizationDisplayNumber[1..], phone_number_id = number.PhoneNumberId },
-                    messages = new[] { message } },
+                field = "messages", value = new Dictionary<string, object>
+                {
+                    ["messaging_product"] = "whatsapp",
+                    ["metadata"] = new { display_phone_number = OrganizationDisplayNumber[1..], phone_number_id = number.PhoneNumberId },
+                    [collection] = new[] { item },
+                },
             } } } },
         });
         using var webhook = new HttpRequestMessage(HttpMethod.Post, "/webhooks/whatsapp") { Content = new StringContent(payload, Encoding.UTF8, "application/json") };
@@ -201,17 +206,16 @@ public sealed partial class WhatsAppBrowserControl
         };
         foreach (var (rawKey, value) in request.Answers!)
         {
-            var normalizedKey = Guid.TryParse(rawKey, out var fieldId)
-                ? "field_" + fieldId.ToString("N")
-                : rawKey.ToLowerInvariant();
+            var normalizedKey = "field_" + WhatsAppBrowserRequest.ReadFieldId(rawKey).ToString("N");
             responsePayload[normalizedKey] = value;
         }
+        if (request.Files is { Count: > 0 } files) AddFixtureFiles(responsePayload, number, files);
 
         var message = new Dictionary<string, object>
         {
             ["from"] = scenario.Phone[1..],
             ["id"] = "wamid.fixture.flow." + Guid.NewGuid().ToString("N"),
-            ["timestamp"] = new DateTimeOffset(nowUtc).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["timestamp"] = MessageTimestamp(nowUtc),
             ["type"] = "interactive",
             ["interactive"] = new Dictionary<string, object>
             {

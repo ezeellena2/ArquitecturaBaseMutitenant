@@ -18,27 +18,34 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsApp
 /// <summary>Binding privado y removible del módulo para el recorrido combinado.</summary>
 public static class RecorridoWhatsAppModule
 {
+    internal const string PlatformToken = "browser-fixture-token";
+
     public static void Configure(IWebHostBuilder builder) => builder
         // Program compone la disponibilidad al registrar DI, antes de los callbacks de configuración de WAF.
         .UseSetting("WhatsApp:PhoneNumberId", WhatsAppBrowserControl.NumberId)
-        .UseSetting("WhatsApp:AccessToken", "browser-fixture-token")
+        .UseSetting("WhatsApp:AccessToken", PlatformToken)
         .UseSetting("WhatsApp:AppSecret", WhatsAppBrowserControl.AppSecret)
         .UseSetting("WhatsApp:VerifyToken", "browser-fixture-verify")
         .UseSetting("Forms:PublicationWorkerEnabled", "true")
-        .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        .ConfigureAppConfiguration((context, configuration) =>
         {
-            ["Seed:PlatformOwner:Phone"] = WhatsAppBrowserControl.OperatorPhone,
-            ["WhatsApp:PhoneNumberId"] = WhatsAppBrowserControl.NumberId,
-            ["WhatsApp:AccessToken"] = "browser-fixture-token",
-            ["WhatsApp:AppSecret"] = WhatsAppBrowserControl.AppSecret,
-            ["WhatsApp:VerifyToken"] = "browser-fixture-verify",
-            ["WhatsApp:DisplayPhoneNumber"] = "+5491134567890",
-            ["WhatsApp:ProcessInboundInBackground"] = "false",
-            ["WhatsApp:DailyAuthCodeLimit"] = "1000",
-            ["WhatsApp:ProtectedAuthCodeFraction"] = "0.2",
-            ["WhatsApp:DailyNewAuthCodeIpLimit"] = "1000",
-            ["Forms:PublicationWorkerEnabled"] = "true",
-        }))
+            if (!context.HostingEnvironment.IsEnvironment("Testing"))
+                throw new InvalidOperationException("The private WhatsApp walkthrough requires Testing.");
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Seed:PlatformOwner:Phone"] = WhatsAppBrowserControl.OperatorPhone,
+                ["WhatsApp:PhoneNumberId"] = WhatsAppBrowserControl.NumberId,
+                ["WhatsApp:AccessToken"] = PlatformToken,
+                ["WhatsApp:AppSecret"] = WhatsAppBrowserControl.AppSecret,
+                ["WhatsApp:VerifyToken"] = "browser-fixture-verify",
+                ["WhatsApp:DisplayPhoneNumber"] = "+5491134567890",
+                ["WhatsApp:ProcessInboundInBackground"] = "false",
+                ["WhatsApp:DailyAuthCodeLimit"] = "1000",
+                ["WhatsApp:ProtectedAuthCodeFraction"] = "0.2",
+                ["WhatsApp:DailyNewAuthCodeIpLimit"] = "1000",
+                ["Forms:PublicationWorkerEnabled"] = "true",
+            });
+        })
         .ConfigureTestServices(services =>
         {
             var senders = services.Where(descriptor => descriptor.ServiceType == typeof(IChannelSender)
@@ -50,6 +57,10 @@ public static class RecorridoWhatsAppModule
             services.RemoveAll<IWhatsAppFlowClient>();
             services.AddSingleton<FakeWhatsAppFlowClient>();
             services.AddSingleton<IWhatsAppFlowClient>(provider => provider.GetRequiredService<FakeWhatsAppFlowClient>());
+
+            services.RemoveAll<IWhatsAppMediaClient>();
+            services.AddSingleton<RecorridoWhatsAppMediaClient>();
+            services.AddSingleton<IWhatsAppMediaClient>(provider => provider.GetRequiredService<RecorridoWhatsAppMediaClient>());
         });
 }
 

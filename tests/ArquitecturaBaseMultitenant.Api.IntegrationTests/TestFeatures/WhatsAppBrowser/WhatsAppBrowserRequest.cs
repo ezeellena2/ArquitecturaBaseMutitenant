@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -7,7 +8,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsApp
 /// <summary>Protocolo privado de la fixture, sin controles publicados por la API.</summary>
 public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string Phone, string? Ticket = null,
     Guid? RecoveryId = null, string? Email = null, Guid? MethodId = null, Guid? TenantId = null, string? Text = null,
-    WhatsAppBrowserReply? Reply = null, IReadOnlyDictionary<string, JsonElement>? Answers = null, int? FlowIndex = null)
+    WhatsAppBrowserReply? Reply = null, IReadOnlyDictionary<string, JsonElement>? Answers = null, int? FlowIndex = null,
+    IReadOnlyDictionary<Guid, IReadOnlyList<string>>? Files = null)
 {
     /// <summary>El PhoneNumberId de un número de organización lleva el escenario y no pasa del tope de Meta (60).</summary>
     public const int MaxOrganizationScenario = 40;
@@ -17,6 +19,7 @@ public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string
 
     public bool IsValid() => Kind is "begin" or "code" or "operatorCode" or "inbound" or "bot" or "events" or "expireTicket" or "recoveryNotice" or "methodEmailCode"
             or "orgNumber" or "orgInbound" or "orgProcess" or "orgOutbound" or "orgDeliver" or "orgFormReply"
+            or "orgInboundPhoto" or "orgLostFormReply"
         && Scenario is { Length: > 0 and <= 80 } && Scenario.All(value => char.IsAsciiLetterOrDigit(value) || value is '-' or '_')
         && Phone is { Length: 14 } && Phone.StartsWith("+54911345678", StringComparison.Ordinal) && Phone[1..].All(char.IsAsciiDigit)
         && (Kind != "operatorCode" || Phone == WhatsAppBrowserControl.OperatorPhone)
@@ -33,7 +36,18 @@ public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string
             ? Answers is { Count: <= WhatsAppFlowLimits.MaxQuestions }
                 && Answers.All(pair => IsFieldKey(pair.Key) && IsAnswerValue(pair.Value))
                 && FlowIndex is null or >= 0 and <= MaxSimulatedFlowIndex
-            : Answers is null && FlowIndex is null);
+                && ValidFiles(Files, Answers)
+            : Answers is null && FlowIndex is null && Files is null);
+
+    private static bool ValidFiles(IReadOnlyDictionary<Guid, IReadOnlyList<string>>? files,
+        IReadOnlyDictionary<string, JsonElement> answers) =>
+        files is null || files.Count <= StructuredAnswerRules.MaxFilesPerResponse
+        && files.All(pair => pair.Key != Guid.Empty && pair.Value is { Count: > 0 and <= StructuredAnswerRules.MaxFilesPerResponse }
+            && pair.Value.All(RecorridoWhatsAppMediaClient.IsFixture))
+        && files.Values.Sum(items => items.Count) <= StructuredAnswerRules.MaxFilesPerResponse
+        && !answers.Keys.Any(key => files.ContainsKey(ReadFieldId(key)));
+
+    internal static Guid ReadFieldId(string key) => Guid.TryParse(key, out var id) ? id : Guid.ParseExact(key.AsSpan(6), "N");
 
     // Texto plano de hasta 200 caracteres: sin controles ni saltos, como lo escribe una persona en una línea.
     private static bool IsPlainText(string text) => text.Length is > 0 and <= 200 && !string.IsNullOrWhiteSpace(text) && !text.Any(char.IsControl);

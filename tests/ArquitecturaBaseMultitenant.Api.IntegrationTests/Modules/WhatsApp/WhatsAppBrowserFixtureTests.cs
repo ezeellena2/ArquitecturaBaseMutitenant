@@ -1,5 +1,8 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
@@ -91,6 +94,7 @@ public sealed class WhatsAppBrowserFixtureTests
         var hostEnv = new FixtureEnvironment { EnvironmentName = environment };
         Assert.Throws<InvalidOperationException>(() => new FakeWhatsAppFlowClient(hostEnv, TimeProvider.System));
         Assert.Throws<InvalidOperationException>(() => new FlowTokenRecordingSender(hostEnv, TimeProvider.System));
+        Assert.Throws<InvalidOperationException>(() => new RecorridoWhatsAppMediaClient(hostEnv));
     }
 
     [Fact]
@@ -135,6 +139,125 @@ public sealed class WhatsAppBrowserFixtureTests
             Answers = hostileControl.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()),
         };
         Assert.False(withNul.IsValid());
+    }
+
+    [Theory]
+    [InlineData("orgInboundPhoto")]
+    [InlineData("orgLostFormReply")]
+    public async Task Media_commands_are_only_available_to_their_private_scenario(string kind)
+    {
+        using var services = Services("Testing");
+        using var client = new HttpClient();
+        var control = new WhatsAppBrowserControl(services);
+        var request = new WhatsAppBrowserRequest(kind, "e18-media", "+5491134567862");
+        Assert.True(request.IsValid());
+        Assert.False((request with { Phone = "+5491199999999" }).IsValid());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => control.ExecuteAsync(request, client, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("photo", true)]
+    [InlineData("photoAlt", true)]
+    [InlineData("document", true)]
+    [InlineData("badPhotoHash", true)]
+    [InlineData("unavailablePhoto", true)]
+    [InlineData("https://example.test/photo.png", false)]
+    [InlineData("../photo.png", false)]
+    public void Flow_media_command_accepts_only_named_synthetic_files(string descriptor, bool expected)
+    {
+        using var payload = JsonDocument.Parse($$"""
+            {
+                "kind": "orgFormReply", "scenario": "e18-media", "phone": "+5491134567862",
+                "answers": {},
+                "files": { "0195b3a0-1117-1000-8000-000000000001": [{{JsonSerializer.Serialize(descriptor)}}] }
+            }
+            """);
+        var command = payload.RootElement.Deserialize<WhatsAppBrowserRequest>(JsonSerializerOptions.Web)!;
+        Assert.Equal(expected, command.IsValid());
+    }
+
+    [Fact]
+    public void Flow_media_command_keeps_optional_fields_absent_and_disallows_duplicate_answers()
+    {
+        var fieldId = Guid.CreateVersion7();
+        var file = new Dictionary<Guid, IReadOnlyList<string>> { [fieldId] = ["photo", "photoAlt"] };
+        var reply = new WhatsAppBrowserRequest("orgFormReply", "e18-media", "+5491134567862",
+            Answers: new Dictionary<string, JsonElement>(), Files: file);
+        Assert.True(reply.IsValid());
+        Assert.True((reply with { Files = null }).IsValid());
+        Assert.False((reply with { Kind = "orgProcess", Answers = null }).IsValid());
+        Assert.False((reply with
+        {
+            Answers = new Dictionary<string, JsonElement>
+            {
+                ["field_" + fieldId.ToString("N").ToUpperInvariant()] = JsonSerializer.SerializeToElement("duplicado"),
+            },
+        }).IsValid());
+        Assert.False((reply with
+        {
+            Files = new Dictionary<Guid, IReadOnlyList<string>> { [fieldId] = new string[11] },
+        }).IsValid());
+        Assert.False((reply with { Files = new Dictionary<Guid, IReadOnlyList<string>> { [fieldId] = [] } }).IsValid());
+    }
+
+    [Theory]
+    [InlineData("photo", FileMediaTypes.Png, true)]
+    [InlineData("photoAlt", FileMediaTypes.Png, true)]
+    [InlineData("document", FileMediaTypes.Pdf, true)]
+    [InlineData("badPhotoHash", FileMediaTypes.Png, false)]
+    public async Task Simulated_media_delivers_scoped_bytes_and_metadata_and_closes_its_stream(string fixture, string mimeType, bool matchesHash)
+    {
+        var client = new RecorridoWhatsAppMediaClient(new FixtureEnvironment());
+        const string phoneNumberId = WhatsAppBrowserControl.OrganizationNumberPrefix + "e18-media";
+        var staged = client.Stage(phoneNumberId, fixture);
+        var ct = TestContext.Current.CancellationToken;
+
+        var wrongNumber = await client.DownloadAsync<int>(staged.Id, phoneNumberId + "-foreign",
+            WhatsAppBrowserControl.OrganizationToken, (_, _) => throw new InvalidOperationException(), ct);
+        var wrongToken = await client.DownloadAsync<int>(staged.Id, phoneNumberId,
+            RecorridoWhatsAppModule.PlatformToken, (_, _) => throw new InvalidOperationException(), ct);
+        Assert.Equal(WhatsAppMediaOutcome.Rejected, wrongNumber.Outcome);
+        Assert.Equal(WhatsAppMediaOutcome.Rejected, wrongToken.Outcome);
+
+        Stream? received = null;
+        var result = await client.DownloadAsync(staged.Id, phoneNumberId, WhatsAppBrowserControl.OrganizationToken, async (body, token) =>
+        {
+            received = body.Content;
+            Assert.Equal(staged.Id, body.Id);
+            Assert.Equal(mimeType, body.MediaType);
+            Assert.Equal(staged.Sha256, body.Sha256);
+            using var buffer = new MemoryStream();
+            await body.Content.CopyToAsync(buffer, token);
+            var bytes = buffer.ToArray();
+            Assert.Equal(body.ByteLength, bytes.LongLength);
+            Assert.True(FileSignaturePolicy.Matches(mimeType, bytes));
+            Assert.Equal(matchesHash, body.Sha256 == Convert.ToHexStringLower(SHA256.HashData(bytes)));
+            return bytes.Length;
+        }, ct);
+        Assert.Equal(WhatsAppMediaOutcome.Success, result.Outcome);
+        Assert.True(result.Value > 0);
+        Assert.NotNull(received);
+        Assert.False(received.CanRead);
+    }
+
+    [Fact]
+    public async Task Simulated_media_can_keep_a_download_unavailable_and_disposes_accepted_uploads()
+    {
+        var client = new RecorridoWhatsAppMediaClient(new FixtureEnvironment());
+        const string number = WhatsAppBrowserControl.OrganizationNumberPrefix + "e18-media";
+        var ct = TestContext.Current.CancellationToken;
+        var staged = client.Stage(number, "unavailablePhoto");
+        var unavailable = await client.DownloadAsync<int>(staged.Id, number, WhatsAppBrowserControl.OrganizationToken,
+            (_, _) => throw new InvalidOperationException(), ct);
+        Assert.Equal(WhatsAppMediaOutcome.Unavailable, unavailable.Outcome);
+
+        var upload = new MemoryStream("medio simulado"u8.ToArray());
+        var sent = await client.UploadAsync(number, WhatsAppBrowserControl.OrganizationToken, upload,
+            FileMediaTypes.Pdf, "fixture.pdf", ct);
+        Assert.Equal(WhatsAppMediaOutcome.Success, sent.Outcome);
+        Assert.NotNull(sent.MediaId);
+        Assert.All(sent.MediaId, character => Assert.True(char.IsAsciiDigit(character)));
+        Assert.False(upload.CanRead);
     }
 
     private sealed class FixtureEnvironment : IHostEnvironment
