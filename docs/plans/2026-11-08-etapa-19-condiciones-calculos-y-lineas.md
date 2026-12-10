@@ -7,8 +7,12 @@
 | Contrato | K0 | Hecha |
 | Contrato | K1 | Hecha |
 | Contrato | K2 | Hecha · Meta publicó 7 de 7 con cero errores de Flow JSON en la [cuenta de prueba](https://business.facebook.com/latest/whatsapp_manager/flows?business_id=3463172367157242&asset_id=1658125822339116) |
-| Back | B1–B10 | Pendiente |
-| Front | F1–F7 | Pendiente |
+| Back | B1–B4 | Hechas |
+| Back | B5 | En curso |
+| Back | B6–B10 | Pendientes |
+| Front | F1–F4 | Hechas |
+| Front | F5 | En curso |
+| Front | F6–F7 | Pendientes |
 | IA y MCP | Lecturas y reportes de Formularios | Pendiente antes del cierre |
 
 ## Forma de trabajo
@@ -149,7 +153,9 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 ## Cambios al contrato
 
 - El alta comparte `FormQuestionHttpInput` con el borrador. Los filtros de respuestas se comparten entre búsquedas, facetas, navegación, Excel y tablero. La tabla de la spec enumera el alcance común, incluido `notShown` como operador de presencia.
+- En las definiciones, `questions` admite 40 preguntas y el bloque (41 entradas). El bloque queda fuera del conteo, y sus preguntas cuentan según la decisión 13 de la spec.
 - El Flow `r10` y los formatos existentes siguen legibles. K1 declara las ampliaciones sin habilitar la escritura E19. B3–B10 implementan y exportan ejemplos reales.
+- B4 compila y verifica el Flow `r11`. B6 habilita su publicación junto con la captura para que las respuestas de un Flow publicado se puedan conservar completas.
 
 ## Para decidir
 
