@@ -1,14 +1,9 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Tenancy;
-using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
@@ -23,10 +18,8 @@ internal sealed class FormRecordWriter(
     IFormCatalogRepository catalogs,
     IFormCatalogReader catalogReader,
     FormRecordNumberIssuer numberIssuer,
-    IPermissionService permissions,
-    IUserStatusReader users,
-    IMemberReader members,
-    ICompanyMembershipReader companyMemberships)
+    FormRecordRespondentGuard respondents,
+    FormOfferBuilder offers)
 {
     public async Task<Result<FormRecordWriteOutcome>> WriteAsync(
         FormRecordWriteRequest request,
@@ -70,7 +63,7 @@ internal sealed class FormRecordWriter(
             return FormDefinitionErrors.NotFound;
         }
 
-        var respondentCheck = await RevalidateRespondentAsync(capture.Respondent, isWeb ? FormAudience.Employees : version.Audience, ct);
+        var respondentCheck = await respondents.RevalidateAsync(capture.Respondent, isWeb ? FormAudience.Employees : version.Audience, ct);
         if (respondentCheck.IsFailure)
         {
             return respondentCheck.Error;
@@ -96,14 +89,20 @@ internal sealed class FormRecordWriter(
         if (isWeb && CheckWebVersion(state, version) is { } unavailable) return unavailable;
 
         var byField = plan.Value.ValuesByField();
-        var catalogContext = await LockAndLoadCatalogContextAsync(questions, byField, ct);
-        var prepared = FormRecordLogicPolicy.Seal(plan.Value, catalogContext);
+        var catalogContext = await LockAndLoadCatalogContextAsync(isWeb ? [.. plan.Value.Questions, .. plan.Value.RowQuestions] : questions, byField, isWeb, ct);
+        if (isWeb)
+        {
+            var eligible = await offers.ResolveEntrySelectionsAsync(plan.Value, capture.Respondent, catalogContext, ct);
+            if (eligible.IsFailure) return eligible.Error;
+            byField = plan.Value.ValuesByField();
+        }
+        var prepared = FormRecordLogicPolicy.Seal(plan.Value, catalogContext, request.Channel);
         if (prepared.IsFailure)
         {
             return prepared.Error;
         }
 
-        var redactedChoices = await LockMemberChoicePrivacyAsync(plan.Value.RowQuestions, byField, catalogContext.Catalogs, ct);
+        var redactedChoices = await respondents.LockMemberChoicePrivacyAsync(plan.Value.RowQuestions, byField, catalogContext.Catalogs, ct);
         if (redactedChoices.IsFailure) return redactedChoices.Error;
 
         var numberResult = await numberIssuer.IssueNextAsync(definition.Id, ct);
@@ -169,7 +168,7 @@ internal sealed class FormRecordWriter(
             return FormRecordErrors.NotAllowed;
 
         // La reserva durable tiene alcance por persona. La clave histórica es única por organización.
-        return capture with { SourceKey = $"{FormRecord.WebChannel}:{userId:N}:{key:N}", SubmittedAtUtc = nowUtc };
+        return capture with { SourceKey = $"{FormRecord.WebChannel}:{userId:N}:{key:N}", SubmittedAtUtc = StoredInstant.Truncate(nowUtc) };
     }
 
     private static Error? CheckWebVersion(FormDefinitionState state, FormVersion version)
@@ -273,7 +272,7 @@ internal sealed class FormRecordWriter(
                 || existing.DefinitionId != webCapture.DefinitionId || existing.VersionId != webCapture.VersionId)
                 return FormRecordErrors.ReplayConflict;
 
-            var respondent = await RevalidateRespondentAsync(webCapture.Respondent, FormAudience.Employees, ct);
+            var respondent = await respondents.RevalidateAsync(webCapture.Respondent, FormAudience.Employees, ct);
             if (respondent.IsFailure) return respondent.Error;
         }
 
@@ -291,88 +290,13 @@ internal sealed class FormRecordWriter(
         return new FormRecordWriteOutcome(snapshot);
     }
 
-    private async Task<Result<IReadOnlyList<Guid>>> RevalidateRespondentAsync(
-        StructuredRecipient respondent,
-        FormAudience audience,
-        CancellationToken ct)
-    {
-        if (respondent.Kind == StructuredRecipientKind.Member)
-        {
-            if (audience is not (FormAudience.Employees or FormAudience.Both))
-            {
-                return FormRecordErrors.NotAllowed;
-            }
-
-            if (respondent.UserId is not { } userId || userId == Guid.Empty)
-            {
-                return FormRecordErrors.NotAllowed;
-            }
-
-            if (await users.GetStatusAsync(userId, ct) != UserStatus.Active)
-            {
-                return FormRecordErrors.NotAllowed;
-            }
-
-            var member = await members.FindByUserIdAsync(userId, ct);
-            if (member is null || member.Status != MemberStatus.Active)
-            {
-                return FormRecordErrors.NotAllowed;
-            }
-
-            if (!await permissions.HasPermissionAsync(userId, Permissions.Forms.RecordsCreate, ct))
-            {
-                return FormRecordErrors.NotAllowed;
-            }
-
-            var activeCompanies = await companyMemberships.ListActiveForUserAsync(userId, ct);
-            return Result.Success<IReadOnlyList<Guid>>([.. activeCompanies.Select(c => c.CompanyId)]);
-        }
-
-        if (respondent.Kind == StructuredRecipientKind.Contact)
-        {
-            if (audience is not (FormAudience.Customers or FormAudience.Both)
-                || respondent.ContactId is not { } contactId
-                || contactId == Guid.Empty)
-            {
-                return FormRecordErrors.NotAllowed;
-            }
-
-            return Result.Success<IReadOnlyList<Guid>>([]);
-        }
-
-        return FormRecordErrors.NotAllowed;
-    }
-
-    private async Task<Result<HashSet<(Guid CatalogId, Guid MemberId)>>> LockMemberChoicePrivacyAsync(
-        IReadOnlyList<FormDraftQuestion> rowQuestions,
-        ILookup<Guid, StructuredCapturedValue> byField,
-        IReadOnlyDictionary<Guid, FormCatalog> loadedCatalogs,
-        CancellationToken ct)
-    {
-        var memberChoices = rowQuestions
-            .Where(question => question.CatalogId is { } id && loadedCatalogs.GetValueOrDefault(id)?.Source == FormCatalogSource.Members)
-            .SelectMany(question => byField[question.FieldId].SelectMany(value => value.Choices ?? [])
-                .Select(choice => (CatalogId: question.CatalogId!.Value, MemberId: choice.ChoiceId)))
-            .ToHashSet();
-        if (memberChoices.Count == 0) return new HashSet<(Guid, Guid)>();
-
-        var userIds = await members.ListUserIdsByMemberIdAsync([.. memberChoices.Select(choice => choice.MemberId).Distinct()], ct);
-        // Si la captura gana el lock, la baja limpiará su fila. Si la baja ya reclamó la cuenta, la captura sella la opción sin nombre.
-        var states = await users.LockDeletionStatesAsync([.. userIds.Values.Distinct()], ct);
-        if (states.IsFailure) return states.Error;
-
-        var visibleAccounts = states.Value.Where(state => !state.HasDeletionStarted).Select(state => state.UserId).ToHashSet();
-        memberChoices.RemoveWhere(choice => userIds.TryGetValue(choice.MemberId, out var userId) && visibleAccounts.Contains(userId));
-        return memberChoices;
-    }
-
     private async Task<FormRecordCatalogContext> LockAndLoadCatalogContextAsync(
         IReadOnlyList<FormDraftQuestion> questions,
-        ILookup<Guid, StructuredCapturedValue> byFieldId,
+        ILookup<Guid, StructuredCapturedValue> byFieldId, bool isWeb,
         CancellationToken ct)
     {
         var referencedCatalogIds = questions
-            .Where(q => q.CatalogId is not null && byFieldId[q.FieldId].Any(value => value.Choices is { Count: > 0 }))
+            .Where(q => q.CatalogId is not null && (isWeb || byFieldId[q.FieldId].Any(value => value.Choices is { Count: > 0 })))
             .Select(q => q.CatalogId!.Value)
             .Distinct()
             .ToArray();

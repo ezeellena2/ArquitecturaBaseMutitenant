@@ -51,7 +51,7 @@ internal sealed partial class FormOfferFilterResolver
         return answer;
     }
 
-    private static bool MatchesEntrySource(IReadOnlyDictionary<string, JsonElement> values, string? match) =>
+    internal static bool MatchesEntrySource(IReadOnlyDictionary<string, JsonElement> values, string? match) =>
         match is null || FormCatalogItem.FieldValuesFromJson(match).All(filter =>
             values.TryGetValue(filter.Key, out var actual) && FormCatalogFieldValues.SameValue(actual, filter.Value));
 }

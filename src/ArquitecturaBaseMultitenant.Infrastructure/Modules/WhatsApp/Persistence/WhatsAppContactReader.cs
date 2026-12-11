@@ -121,6 +121,11 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
         }
 
         if (query.ExcludedContactId is { } excluded) customers = customers.Where(customer => customer.Id != excluded);
+        if (query.IncludedContactIds.Count > 0)
+        {
+            var ids = query.IncludedContactIds.ToArray();
+            customers = customers.Where(customer => ids.Contains(customer.Id));
+        }
         var ordered = query.Descending
             ? customers.OrderByDescending(customer => customer.Name).ThenByDescending(customer => customer.Id)
             : customers.OrderBy(customer => customer.Name).ThenBy(customer => customer.Id);

@@ -77,7 +77,19 @@ internal sealed partial class FormsContractContributor
         DescribeEntryQuestionSchemas(schemas);
         DescribeEntryValueSchemas(document, schemas);
         if (Property(schemas, nameof(FormEntrySubmittedResponse), "calculations") is { } calculations)
-            calculations.MaxItems = FormDraft.MaxQuestions;
+            calculations.MaxItems = FormDraft.MaxQuestions * FormDraftLogic.MaxRows;
+        if (Property(schemas, nameof(FormEntryCalculationResponse), "rowIndex") is { } rowIndex)
+        {
+            rowIndex.Type = JsonSchemaType.Integer;
+            rowIndex.Minimum = "0";
+            rowIndex.Maximum = (FormDraftLogic.MaxRows - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            rowIndex.Description = "Índice del ítem desde cero. Ausente para un cálculo de la raíz.";
+        }
+        if (LogicSchema(schemas, nameof(FormEntryCalculationResponse)) is { } calculation)
+        {
+            calculation.Required ??= new HashSet<string>(StringComparer.Ordinal);
+            calculation.Required.Add("value");
+        }
         if (Property(schemas, nameof(FormEntryCalculationResponse), "value") is not null)
             AddEntryProperty(schemas, nameof(FormEntryCalculationResponse), "value", new OpenApiSchema
             {
@@ -311,6 +323,8 @@ internal sealed partial class FormsContractContributor
         if (path == EntrySubmitPath)
         {
             Add(409, "Forms.Entry.VersionChanged");
+            Add(409, FormRecordErrors.ReplayConflictCode);
+            Add(404, FormRecordErrors.NotFoundCode);
             Add(409, FormRecordErrors.OptionWithdrawnCode, "questions.{id}");
             Add(409, FormOfferErrors.RecipientDataMissingCode, "questions.{id}");
             Add(413, "Forms.Entry.TooLarge");

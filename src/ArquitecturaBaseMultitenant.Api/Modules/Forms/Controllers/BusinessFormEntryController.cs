@@ -22,7 +22,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RecordsCreate)]
-public sealed class BusinessFormEntryController(IFormEntryService entry) : ControllerBase
+public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEntrySubmitService submissions) : ControllerBase
 {
     [HttpGet("entry")]
     [ProducesResponseType<PagedResult<FormEntryListItemResponse>>(200)]
@@ -64,7 +64,11 @@ public sealed class BusinessFormEntryController(IFormEntryService entry) : Contr
         }, ct)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records")]
+    [FormsEntryUploadSlot]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(FormsEntryUploadSlotAttribute.MaxMultipartBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = FormsEntryUploadSlotAttribute.MaxMultipartBytes)]
+    [IdempotencyDurable(RememberMalformedMultipart = true)]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [ProducesResponseType<FormEntrySubmittedResponse>(201)]
     [ProducesProblem(400)]
@@ -76,9 +80,13 @@ public sealed class BusinessFormEntryController(IFormEntryService entry) : Contr
     [ProducesProblem(422)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult Submit([FromRoute] Guid id) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Submit([FromRoute] Guid id, [FromForm] FormEntrySubmitHttpRequest request, CancellationToken ct)
+    {
+        var files = Request.Form.Files.Select(file =>
+            new FormEntryFileInput(file.Name, file.FileName, file.ContentType, file.Length, file.OpenReadStream)).ToArray();
+        return (await submissions.SubmitAsync(id, new FormEntrySubmitRequest(request.VersionId, request.Answers, files), ct))
+            .ToReferencedResult(this);
+    }
 
     [HttpGet("{id:guid}/own-records/columns")]
     [ProducesResponseType<FormRecordColumnsResponse>(200)]

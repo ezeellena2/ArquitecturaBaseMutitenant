@@ -10,6 +10,7 @@ public sealed record StructuredContactQuery(int Limit)
     public int Offset { get; init; }
     public string? Search { get; init; }
     public IReadOnlyList<StructuredContactTagCondition> Tags { get; init; } = [];
+    public IReadOnlyList<Guid> IncludedContactIds { get; init; } = [];
     /// <summary>El contacto que no entra, el de quien recibe («Sin incluir a quien lo recibe»).</summary>
     public Guid? ExcludedContactId { get; init; }
     /// <summary>Por nombre; con <c>true</c>, de la Z a la A.</summary>

@@ -15,6 +15,7 @@ public static class FormsApiModule
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
         services.AddSingleton<IHttpContractContributor, FormsContractContributor>();
+        services.AddSingleton<FormsEntryUploadQueue>();
         services.AddScoped<IMcpActionWriter, FormCatalogMcpWriter>();
         services.AddScoped<IMcpActionWriter, FormSettingsMcpWriter>();
         services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();

@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
@@ -84,10 +85,14 @@ public static class FormsModule
         services.AddScoped<FormRecordNumberIssuer>();
         services.AddScoped<FormRecordCardBuilder>();
         services.AddScoped<FormRecordWriter>();
+        services.AddScoped<FormRecordRespondentGuard>();
         services.AddScoped<FormRecordFileWriter>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files.IFileUseContributor, FormsFileUseContributor>();
         services.AddScoped<IFormRecordService, FormRecordService>();
         services.AddScoped<IFormEntryService, FormEntryService>();
+        services.AddScoped<IFormEntrySubmitService, FormEntrySubmitService>();
+        services.AddScoped<FormEntryAccessGuard>();
+        services.AddScoped<IDurableIdempotencyContributor, FormEntryIdempotencyContributor>();
         services.AddScoped<FormEntryOptionsResolver>();
         services.AddScoped<IFormRecordQueryService, FormRecordQueryService>();
         services.AddScoped<IFormRecordExportService, FormRecordExportService>();

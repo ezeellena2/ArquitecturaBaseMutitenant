@@ -16,7 +16,7 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
     IFormRecordFileReader reader, IFileIntake intake, ITenantContext tenant, ILogger<FormRecordFileWriter> logger)
 {
     public Result Add(Guid recordId, IReadOnlyList<FormDraftQuestion> questions, int maxFileBytes,
-        IReadOnlyList<StructuredCapturedFile> files)
+        IReadOnlyList<StructuredCapturedFile> files, bool isWeb = false)
     {
         if (files.Count > StructuredAnswerRules.MaxFilesPerResponse) return FormRecordErrors.InvalidResponse;
 
@@ -35,7 +35,7 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
             if (types is null) continue;
             var group = byField[question.FieldId].OrderBy(file => file.Position).ToArray();
             if (question.MinFiles is not { } min || question.MaxFiles is not { } max || group.Length < min || group.Length > max)
-                return FormRecordErrors.InvalidResponse;
+                return InvalidFile(question.FieldId, isWeb);
             for (var position = 0; position < group.Length; position++)
             {
                 var entry = group[position];
@@ -43,7 +43,7 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
                 if (entry.Position != position || file.Use != StructuredAnswerRules.RecordFileUse
                     || file.OrganizationId != tenant.RequiredTenantId || !types.Contains(file.MediaType, StringComparer.Ordinal)
                     || file.ByteLength <= 0 || file.ByteLength > maxFileBytes || !seenKeys.Add(file.StorageKey))
-                    return FormRecordErrors.InvalidResponse;
+                    return InvalidFile(question.FieldId, isWeb);
                 totalBytes += file.ByteLength;
             }
             matchedCount += group.Length;
@@ -58,6 +58,10 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
         }
         return Result.Success();
     }
+
+    private static Error InvalidFile(Guid fieldId, bool isWeb) => isWeb
+        ? FormEntryErrors.At($"questions.{fieldId:D}", FormRecordErrors.FileRejected)
+        : FormRecordErrors.InvalidResponse;
 
     public async Task<bool> MatchesAsync(Guid recordId, IReadOnlyList<StructuredRecordFileFingerprint> expected,
         CancellationToken ct)

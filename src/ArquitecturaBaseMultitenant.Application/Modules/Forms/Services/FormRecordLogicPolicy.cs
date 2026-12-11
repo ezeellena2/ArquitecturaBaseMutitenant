@@ -33,6 +33,7 @@ internal static class FormRecordLogicPolicy
     {
         var top = questions.Where(question => question.RowsOf is null).ToArray();
         var fields = top.Where(IsInput).Select(question => question.FieldId).ToHashSet();
+        var isWeb = channel == FormRecord.WebChannel;
         var received = CaptureMap(capture.Values, fields);
         if (received is null || !capture.InvalidFieldIds.IsSubsetOf(fields)) return FormRecordErrors.InvalidResponse;
 
@@ -47,7 +48,8 @@ internal static class FormRecordLogicPolicy
             previous.Add(question.FieldId, question.Type);
             if (shown.Value && (question.DependsOnFieldId is not { } source || !hidden.Contains(source)))
             {
-                if (capture.InvalidFieldIds.Contains(question.FieldId)) return FormRecordErrors.InvalidResponse;
+                if (capture.InvalidFieldIds.Contains(question.FieldId))
+                    return isWeb ? FormEntryErrors.At($"questions.{question.FieldId:D}", FormRecordErrors.InvalidResponse) : FormRecordErrors.InvalidResponse;
                 visible.Add(question);
             }
             else
@@ -60,24 +62,32 @@ internal static class FormRecordLogicPolicy
 
         var block = top.SingleOrDefault(question => question.Type == FormQuestionType.Rows);
         var children = questions.Where(question => question.RowsOf is not null && question.RowsOf == block?.FieldId).ToArray();
-        var maxRows = channel == FormRecord.WebChannel ? FormDraftLogic.MaxRows : StructuredAnswerRules.MaxItemsPerFlow;
+        var maxRows = isWeb ? FormDraftLogic.MaxRows : StructuredAnswerRules.MaxItemsPerFlow;
         var rows = PrepareRows(capture.Rows, block, children, maxRows);
         return rows.IsSuccess
             ? new FormRecordCapturePlan(visible, received, [.. hidden], block, children, rows.Value)
-            : rows.Error;
+            : isWeb && block is not null ? FormEntryErrors.At($"questions.{block.FieldId:D}", rows.Error) : rows.Error;
     }
 
-    public static Result<FormRecordSealedCapture> Seal(FormRecordCapturePlan plan, FormRecordCatalogContext catalogContext)
+    public static Result<FormRecordSealedCapture> Seal(FormRecordCapturePlan plan, FormRecordCatalogContext catalogContext,
+        string channel = FormRecord.WhatsAppChannel)
     {
-        if (InvalidDependentSelection(plan, catalogContext) is { } invalid) return FormRecordErrors.OptionWithdrawn(invalid.Label);
-        var top = FormRecordValuesBuilder.Prepare([.. plan.Questions.Where(IsInput)], plan.Values, catalogContext);
+        var isWeb = channel == FormRecord.WebChannel;
+        if (InvalidDependentSelection(plan, catalogContext) is { } invalid)
+        {
+            var error = FormRecordErrors.OptionWithdrawn(invalid.Label);
+            return isWeb ? FormEntryErrors.At($"questions.{invalid.FieldId:D}", error) : error;
+        }
+        var top = FormRecordValuesBuilder.Prepare([.. plan.Questions.Where(IsInput)], plan.Values, catalogContext,
+            isWeb ? "questions" : null);
         if (top.IsFailure) return top.Error;
 
         var rowQuestions = plan.RowQuestions.Where(IsInput).ToArray();
         var rows = new List<FormRecordPreparedValues>(plan.Rows.Count);
         foreach (var values in plan.Rows)
         {
-            var row = FormRecordValuesBuilder.Prepare(rowQuestions, values, catalogContext);
+            var row = FormRecordValuesBuilder.Prepare(rowQuestions, values, catalogContext,
+                isWeb ? $"questions.{plan.Block!.FieldId:D}.{rows.Count}" : null);
             if (row.IsFailure)
                 return row.Error.Code == FormRecordErrors.InvalidResponseCode ? FormRecordErrors.RowsInvalid : row.Error;
             rows.Add(row.Value);

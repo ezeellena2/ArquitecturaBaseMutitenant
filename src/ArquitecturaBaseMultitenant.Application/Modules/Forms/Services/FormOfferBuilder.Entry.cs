@@ -52,8 +52,8 @@ internal sealed partial class FormOfferBuilder
                 ReadFormulaFields(item, formulaFields)))]);
     }
 
-    private async Task<Result<PagedResult<FormEntryOptionResponse>>> ReadEntryDirectoryAsync(FormCatalogStoredRow catalog,
-        StructuredRecipient respondent, PagedRequest page, CancellationToken ct)
+    private async Task<PagedResult<FormEntryOptionResponse>> ReadEntryDirectoryAsync(FormCatalogStoredRow catalog,
+        StructuredRecipient respondent, PagedRequest page, CancellationToken ct, IReadOnlyList<Guid>? chosen = null)
     {
         var filters = catalog.Filters!;
         var offset = (page.Page - 1) * page.PageSize;
@@ -63,6 +63,7 @@ internal sealed partial class FormOfferBuilder
             var list = await memberDirectory.ListAsync(query with
             {
                 Active = [.. query.Active, true],
+                IncludedMemberIds = chosen ?? [],
                 Offset = offset,
                 Search = page.Search,
             }, ct);
@@ -74,6 +75,7 @@ internal sealed partial class FormOfferBuilder
         {
             Offset = offset,
             Search = page.Search,
+            IncludedContactIds = chosen ?? [],
         }, ct);
         var tags = filters.Detail == ContactsCatalogSource.Tags;
         return new PagedResult<FormEntryOptionResponse>([.. contactsPage.Contacts.Select(contact => DirectoryOption(contact.Id, contact.Name, tags ? contact.Tags : []))],

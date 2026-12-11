@@ -740,6 +740,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 record.RespondentUserId,
                 record.RespondentContactId,
                 record.HiddenFieldIds,
+                record.SubmittedAtUtc,
                 version.QuestionsJson,
             }).ToListAsync(ct);
 
@@ -798,6 +799,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 valuesByRecord.GetValueOrDefault(h.Id) ?? [])
             {
                 HiddenFieldIds = h.HiddenFieldIds,
+                SubmittedAtUtc = AsUtc(h.SubmittedAtUtc),
                 ItemValues = [.. itemsByRecord[h.Id]],
             }),
         ];

@@ -34,6 +34,11 @@ public sealed record FormEntryOptionResponse(Guid Id, string Text, string? Detai
 public sealed record FormEntrySubmittedResponse(Guid RecordId, string DisplayNumber, DateTime SubmittedAtUtc,
     IReadOnlyList<FormEntryCalculationResponse> Calculations);
 
-public sealed record FormEntryCalculationResponse(Guid FieldId, FormRecordValueResponse? Value);
+public sealed record FormEntryCalculationResponse(Guid FieldId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] FormRecordValueResponse? Value)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RowIndex { get; init; }
+}
 
 public sealed record FormAppPublicationResponse(Guid PublicationId, FormPublicationState State);

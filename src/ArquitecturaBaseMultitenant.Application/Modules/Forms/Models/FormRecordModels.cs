@@ -76,6 +76,7 @@ public sealed record FormStoredRecordSnapshotRow(
     IReadOnlyList<FormStoredRecordValueRow> Values)
 {
     public Guid[] HiddenFieldIds { get; init; } = [];
+    public DateTime SubmittedAtUtc { get; init; }
     public IReadOnlyList<FormStoredRecordItemValueRow> ItemValues { get; init; } = [];
 
     /// <summary>Una respuesta escrita con la versión con que se selló y el prefijo de su formulario.</summary>
@@ -102,6 +103,7 @@ public sealed record FormStoredRecordSnapshotRow(
             [.. values.Select(FormStoredRecordValueRow.From)])
         {
             HiddenFieldIds = record.HiddenFieldIds,
+            SubmittedAtUtc = record.SubmittedAtUtc,
             ItemValues = itemValues is null ? [] : [.. itemValues.Select(FormStoredRecordItemValueRow.From)],
         };
     }

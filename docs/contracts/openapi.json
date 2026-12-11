@@ -43852,7 +43852,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Forms.Record.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -43898,13 +43898,33 @@
                       "code": "Forms.Definition.NotFound",
                       "traceId": "example-trace-id"
                     }
+                  },
+                  "Forms.Record.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos esa respuesta.",
+                      "code": "Forms.Record.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find that response.",
+                      "code": "Forms.Record.NotFound",
+                      "traceId": "example-trace-id"
+                    }
                   }
                 }
               }
             }
           },
           "409": {
-            "description": "Conflict; Request.InProgress; Forms.Definition.NotPublished; Forms.Entry.Deactivated; Forms.Entry.NotForEmployees; Forms.Entry.VersionChanged; Forms.Record.OptionWithdrawn; Forms.Offer.RecipientDataMissing",
+            "description": "Conflict; Request.InProgress; Forms.Definition.NotPublished; Forms.Entry.Deactivated; Forms.Entry.NotForEmployees; Forms.Entry.VersionChanged; Forms.Record.ReplayConflict; Forms.Record.OptionWithdrawn; Forms.Offer.RecipientDataMissing",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -44008,6 +44028,26 @@
                       "status": 409,
                       "detail": "The form has a new version. Switch to it to send: what you entered is kept.",
                       "code": "Forms.Entry.VersionChanged",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.ReplayConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La respuesta llegó otra vez, distinta.",
+                      "code": "Forms.Record.ReplayConflict",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.ReplayConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The response arrived again, different.",
+                      "code": "Forms.Record.ReplayConflict",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -44256,38 +44296,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
           }
         },
         "security": [
@@ -44403,6 +44411,20 @@
           },
           {
             "status": 409,
+            "code": "Forms.Record.ReplayConflict",
+            "field": null,
+            "es": "La respuesta llegó otra vez, distinta.",
+            "en": "The response arrived again, different."
+          },
+          {
+            "status": 404,
+            "code": "Forms.Record.NotFound",
+            "field": null,
+            "es": "No encontramos esa respuesta.",
+            "en": "We couldn't find that response."
+          },
+          {
+            "status": 409,
             "code": "Forms.Record.OptionWithdrawn",
             "field": "questions.{id}",
             "es": "Eligió una opción que se dio de baja.",
@@ -44456,13 +44478,6 @@
             "field": "questions.{id}",
             "es": "Revisá la ubicación y volvé a pedirla.",
             "en": "Check the location and ask for it again."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 429,
@@ -140548,7 +140563,8 @@
       },
       "FormEntryCalculationResponse": {
         "required": [
-          "fieldId"
+          "fieldId",
+          "value"
         ],
         "type": "object",
         "properties": {
@@ -140568,6 +140584,13 @@
                 "$ref": "#/components/schemas/FormRecordValueResponseFormRecordMoneyValueResponse"
               }
             ]
+          },
+          "rowIndex": {
+            "maximum": 99,
+            "minimum": 0,
+            "type": "integer",
+            "description": "Índice del ítem desde cero. Ausente para un cálculo de la raíz.",
+            "format": "int32"
           }
         }
       },
@@ -140968,7 +140991,7 @@
             "format": "date-time"
           },
           "calculations": {
-            "maxItems": 40,
+            "maxItems": 4000,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormEntryCalculationResponse"

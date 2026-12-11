@@ -47,6 +47,12 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"GET {DefinitionsRoot}/{{id:guid}}/entry"] = Foreign(w => As(Form(w) + "/entry"));
         cases[$"GET {DefinitionsRoot}/{{id:guid}}/entry/questions/{{fieldid:guid}}/options"] = Foreign(
             w => As($"{Form(w)}/entry/questions/{w.B("forms.entry-field")}/options"));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/records"] = Foreign(w => As(Form(w) + "/records",
+            new MultipartFormDataContent
+            {
+                { new StringContent(Guid.NewGuid().ToString("D")), "versionId" },
+                { new StringContent("[]"), "answers" },
+            }));
         static string ForeignRecord(World w) => $"{Form(w)}/records/{w.B("forms.record")}";
         static string OwnFormForeignRecord(World w) => $"{DefinitionsRoot}/{w.A("forms.definition")}/records/{w.B("forms.record")}";
         cases[$"GET {DefinitionsRoot}/{{id:guid}}/records/columns"] = Foreign(w => As(Form(w) + "/records/columns"));
@@ -128,7 +134,6 @@ public sealed partial class RouteIsolationMatrixTests
         const string ownRecord = ownRecords + "/{recordid:guid}";
         foreach (var route in new[]
                  {
-                     $"POST {entry}/records",
                      $"GET {ownRecords}/columns", $"POST {ownRecords}/search", $"POST {ownRecords}/facets",
                      $"POST {ownRecords}/facet-options", $"GET {ownRecord}", $"POST {ownRecord}/navigation",
                      $"GET {ownRecord}/files/{{fileid:guid}}/thumbnail", $"GET {ownRecord}/files/{{fileid:guid}}/content",

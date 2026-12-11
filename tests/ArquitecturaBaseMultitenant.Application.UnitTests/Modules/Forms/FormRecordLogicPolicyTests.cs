@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
@@ -103,9 +104,11 @@ public sealed class FormRecordLogicPolicyTests
         Assert.Equal(20, FormRecordLogicPolicy.Prepare([block, child], capture, FormRecord.WebChannel).Value.Rows.Count);
         Assert.Equal(FormRecordErrors.RowsInvalidCode,
             FormRecordLogicPolicy.Prepare([block, child], capture, FormRecord.WhatsAppChannel).Error.Code);
-        Assert.Equal(FormRecordErrors.RowsInvalidCode,
-            FormRecordLogicPolicy.Prepare([block, child], capture with { Rows = new(block.FieldId, [.. items, []]) },
-                FormRecord.WebChannel).Error.Code);
+        var excessive = FormRecordLogicPolicy.Prepare([block, child], capture with { Rows = new(block.FieldId, [.. items, []]) },
+            FormRecord.WebChannel);
+        var validation = Assert.IsType<ValidationError>(excessive.Error);
+        Assert.Equal(FormEntryErrors.AnswersInvalid.Code, validation.Code);
+        Assert.Equal(FormRecordErrors.RowsInvalidCode, Assert.Single(validation.Errors[$"questions.{block.FieldId:D}"]));
     }
 
     [Theory]

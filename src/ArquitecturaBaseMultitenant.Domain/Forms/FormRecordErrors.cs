@@ -8,6 +8,7 @@ public static class FormRecordErrors
     public const string FileNotFoundCode = "Forms.Record.FileNotFound";
     public static readonly Error FileNotFound = Error.NotFound(FileNotFoundCode, "We couldn't find the file.");
     public const string FileRejectedCode = "Forms.Record.FileRejected";
+    public static readonly Error FileRejected = Error.Validation(FileRejectedCode, "A file isn't what it claims to be.");
     public const string FileDownloadFailedCode = "Forms.Record.FileDownloadFailed";
 
     public const string NotFoundCode = "Forms.Record.NotFound";

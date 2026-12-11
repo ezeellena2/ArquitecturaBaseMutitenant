@@ -9,6 +9,7 @@ public sealed class FormsOptions
     public FormCatalogFileOptions CatalogFiles { get; set; } = new();
     public FormMetaCallOptions MetaCalls { get; set; } = new();
     public FormRecordExportOptions RecordExports { get; set; } = new();
+    public FormEntryUploadOptions Uploads { get; set; } = new();
     public bool PublicationWorkerEnabled { get; set; } = true;
     public TimeSpan PublicationLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
 
@@ -20,7 +21,19 @@ public sealed class FormsOptions
         && files.RequestTimeout >= files.BodyTimeout && files.RequestTimeout <= FormWorkLease.MaxDuration
         && options.MetaCalls is { PerOrganizationPerMinute: >= 1 and <= 10_000 }
         && options.RecordExports is { Budget: var budget } && budget > TimeSpan.Zero && budget <= FormWorkLease.MaxDuration
+        && options.Uploads is { ConcurrencyLimit: >= 1 and <= 100, QueueLimit: >= 0 and <= 1000 } uploads
+        && uploads.QueuePerOrganization > 0 && uploads.QueuePerOrganization <= Math.Max(1, uploads.QueueLimit)
+        && uploads.BodyTimeout > TimeSpan.Zero && uploads.BodyTimeout <= TimeSpan.FromMinutes(5)
         && options.PublicationLeaseDuration > TimeSpan.Zero;
+}
+
+/// <summary>Capacidad de cada copia y plazo de lectura para la carga web.</summary>
+public sealed class FormEntryUploadOptions
+{
+    public int ConcurrencyLimit { get; set; } = 2;
+    public int QueueLimit { get; set; } = 8;
+    public int QueuePerOrganization { get; set; } = 2;
+    public TimeSpan BodyTimeout { get; set; } = TimeSpan.FromMinutes(2);
 }
 
 /// <summary>

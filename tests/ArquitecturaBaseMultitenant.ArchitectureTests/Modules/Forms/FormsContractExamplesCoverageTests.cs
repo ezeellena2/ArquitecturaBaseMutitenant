@@ -20,6 +20,8 @@ public sealed class FormsContractExamplesCoverageTests
     private const string Entry = "GET " + Prefix + "/{id}/entry";
     private const string EntryOptions = Entry + "/questions/{fieldId}/options";
     private const string E20EntryExample = "E20 B8: graba los ejemplos de lectura conectados en B2.";
+    private const string EntrySubmit = "POST " + Prefix + "/{id}/records";
+    private const string E20SubmitExample = "E20 B8: graba los ejemplos del envío multipart conectado en B4.";
 
     /// <summary>
     /// Lo que ninguna corrida puede dar todavía, con su motivo: un código en todas sus rutas, o una sola respuesta con la forma
@@ -54,6 +56,23 @@ public sealed class FormsContractExamplesCoverageTests
         [EntryOptions + " 409 Forms.Offer.PresentationInvalid"] = E20EntryExample,
         [EntryOptions + " 409 Forms.Offer.FilterUnavailable"] = E20EntryExample,
         [EntryOptions + " 409 Forms.Offer.RecipientDataMissing"] = E20EntryExample,
+        [EntrySubmit + " 201"] = E20SubmitExample,
+        [EntrySubmit + " 404 Forms.Definition.NotFound"] = E20SubmitExample,
+        [EntrySubmit + " 400 Validation.Failed"] = E20SubmitExample,
+        [EntrySubmit + " 403 Forms.Record.NotAllowed"] = E20SubmitExample,
+        [EntrySubmit + " 409 Forms.Definition.NotPublished"] = E20SubmitExample,
+        [EntrySubmit + " 409 Forms.Entry.Deactivated"] = E20SubmitExample,
+        [EntrySubmit + " 409 Forms.Entry.NotForEmployees"] = E20SubmitExample,
+        [EntrySubmit + " 409 Forms.Entry.VersionChanged"] = E20SubmitExample,
+        [EntrySubmit + " 409 Forms.Record.ReplayConflict"] = E20SubmitExample,
+        [EntrySubmit + " 404 Forms.Record.NotFound"] = E20SubmitExample,
+        [EntrySubmit + " 409 Forms.Record.OptionWithdrawn"] = E20SubmitExample,
+        [EntrySubmit + " 409 Forms.Offer.RecipientDataMissing"] = E20SubmitExample,
+        [EntrySubmit + " 413 Forms.Entry.TooLarge"] = E20SubmitExample,
+        [EntrySubmit + " 429 Forms.Entry.UploadBusy"] = E20SubmitExample,
+        [EntrySubmit + " 429 Forms.Entry.UploadQueueFull"] = E20SubmitExample,
+        [EntrySubmit + " 400 Forms.Entry.UploadTimedOut"] = E20SubmitExample,
+        [EntrySubmit + " 400 Forms.Entry.AnswersInvalid"] = E20SubmitExample,
     };
 
     [Fact]

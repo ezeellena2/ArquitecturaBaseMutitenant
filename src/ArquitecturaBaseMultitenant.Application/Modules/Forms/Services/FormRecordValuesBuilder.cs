@@ -31,7 +31,8 @@ internal static class FormRecordValuesBuilder
     public static Result<FormRecordPreparedValues> Prepare(
         IReadOnlyList<FormDraftQuestion> questions,
         Dictionary<Guid, StructuredCapturedValue> byFieldId,
-        FormRecordCatalogContext catalogContext)
+        FormRecordCatalogContext catalogContext,
+        string? fieldPath = null)
     {
         var factories = new List<Func<Guid, FormRecordValue>>(questions.Count);
         var sealedCatalogFields = new Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField>();
@@ -40,7 +41,8 @@ internal static class FormRecordValuesBuilder
         {
             byFieldId.TryGetValue(question.FieldId, out var captured);
             var step = PrepareQuestionValues(question, captured, catalogContext, factories, sealedCatalogFields);
-            if (step.IsFailure) return step.Error;
+            if (step.IsFailure)
+                return fieldPath is null ? step.Error : FormEntryErrors.At($"{fieldPath}.{question.FieldId:D}", step.Error);
         }
 
         return new FormRecordPreparedValues(factories, sealedCatalogFields);

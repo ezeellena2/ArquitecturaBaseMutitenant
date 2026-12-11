@@ -443,10 +443,9 @@ public sealed class FormRecordColumnsBuilderTests
             catalogRepo,
             new EmptyCatalogReader(),
             new FormRecordNumberIssuer(repo),
-            new AllowRecordsCreatePermissions(),
-            new ActiveUserStatusReader(),
-            new ActiveMemberReader(),
-            new EmptyCompanyMembershipReader());
+            new FormRecordRespondentGuard(new AllowRecordsCreatePermissions(), new ActiveUserStatusReader(),
+                new ActiveMemberReader(), new EmptyCompanyMembershipReader()),
+            null!);
 
         // 1) Si una opción está dada de baja, falla antes de emitir número y no registra ningún FormRecordCatalogField.
         var failed = await writer.WriteAsync(
