@@ -6,10 +6,10 @@
 | --- | --- | --- |
 | Contrato | K0 | Hecha |
 | Contrato | K1 | Hecha |
-| Back | B1–B5 | Hechas |
-| Back | B6–B9 | En curso |
-| Front | F1–F8 | Hechas |
-| Front | F9–F10 | En curso |
+| Back | B1–B6 | Hechas |
+| Back | B7–B9 | En curso |
+| Front | F1–F9 | Hechas |
+| Front | F10 | En curso |
 
 ## Forma de trabajo
 
@@ -150,6 +150,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - B4 devuelve `calculations[].rowIndex` para identificar el ítem desde cero en el recibo y en su reintento. Se omite en los cálculos de la raíz. Un cálculo visible sin valor viaja con `value: null`.
 - En `PUT /{id}/draft`, B5 conserva el valor actual cuando falta `appOnly`. Volver a «En la app y por WhatsApp» envía `appOnly: false`.
 - B6 suma `canLoad` y `deactivatedAtUtc` a las columnas de respuestas propias y de la organización. Con `activeVersionNumber` y el permiso `formrecords.create`, F2 decide cuándo mostrar «Agregar respuesta» sin cargar las preguntas antes de abrir el formulario.
+- B6 conecta las ocho operaciones `own-records` y el listado `/entry`. Con B2 y B4 quedan activas las 12 operaciones publicadas en K1. B8 completa sus ejemplos y guardas.
 - B7 devuelve `whatsAppConnected` también en `GET /api/organization/forms`, con el mismo valor que `/overview`. El listado con `forms.read` usa ese dato para mostrar las columnas «Estado» y «Dónde se completa».
 
 ## Para decidir
