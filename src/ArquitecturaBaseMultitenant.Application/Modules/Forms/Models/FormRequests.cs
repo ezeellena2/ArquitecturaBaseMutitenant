@@ -52,7 +52,7 @@ public sealed record CreateFormRequest(string? Name, string? Prefix, FormAudienc
 
 /// <summary>Guardar el borrador de un formulario con concurrencia optimista (E14, §5).</summary>
 public sealed record UpdateFormDraftRequest(Guid FormId, string? Name, string? Prefix, FormAudience? Audience, string? SubmitLabel,
-    IReadOnlyList<FormQuestionInput>? Questions, IReadOnlyList<FormSectionTitleInput>? Titles, uint? Version)
+    IReadOnlyList<FormQuestionInput>? Questions, IReadOnlyList<FormSectionTitleInput>? Titles, uint? Version, bool? AppOnly = null)
 {
     public override string ToString() => nameof(UpdateFormDraftRequest);
 }

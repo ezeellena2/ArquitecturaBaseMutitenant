@@ -21,6 +21,8 @@ internal sealed class FormVersionConfiguration : IEntityTypeConfiguration<FormVe
             .OnDelete(DeleteBehavior.Cascade);
         builder.Property(version => version.Name).HasMaxLength(FormsTextLimits.FormName).IsRequired();
         builder.Property(version => version.Audience).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
+        builder.Property(version => version.AppOnly).HasDefaultValue(false);
+        builder.Property(version => version.PublishedWithoutNumber).HasDefaultValue(false);
         builder.Property(version => version.QuestionsJson).HasColumnName("Questions").HasColumnType("jsonb").IsRequired();
         builder.Property(version => version.TitlesJson).HasColumnName("Titles").HasColumnType("jsonb");
         builder.Property(version => version.SubmitLabel).HasMaxLength(FormsTextLimits.SubmitLabel).IsRequired();

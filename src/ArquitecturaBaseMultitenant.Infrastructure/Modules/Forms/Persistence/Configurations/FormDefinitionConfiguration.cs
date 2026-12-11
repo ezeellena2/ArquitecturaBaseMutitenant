@@ -23,6 +23,7 @@ internal sealed class FormDefinitionConfiguration : IEntityTypeConfiguration<For
         builder.Property(form => form.Name).HasMaxLength(FormsTextLimits.FormName).IsRequired();
         builder.Property(form => form.Prefix).HasMaxLength(FormsTextLimits.FormPrefix).IsRequired();
         builder.Property(form => form.Audience).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
+        builder.Property(form => form.AppOnly).HasDefaultValue(false);
         builder.Property(form => form.Draft).HasColumnType("jsonb").IsRequired();
         builder.HasIndex(form => new { form.TenantId, form.Prefix }).IsUnique().HasDatabaseName(FormsUniqueKeys.FormPrefix);
         builder.HasIndex(form => new { form.TenantId, form.Name, form.Id });

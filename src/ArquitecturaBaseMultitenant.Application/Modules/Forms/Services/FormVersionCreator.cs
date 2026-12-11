@@ -13,7 +13,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Versión sellada junto con su publicación inicial y su trabajo de descubrimiento (E14, §6.4).</summary>
-internal sealed record CreatedFormPublication(FormVersion Version, FormPublication Publication, FormPublicationWork Work);
+internal sealed record CreatedFormPublication(FormVersion Version, FormPublication Publication, FormPublicationWork? Work);
 
 /// <summary>
 /// Sella una nueva <see cref="FormVersion"/> con su publicación inicial y su trabajo de descubrimiento, después de tomar los catálogos
@@ -37,7 +37,7 @@ internal sealed class FormVersionCreator(
     }
 
     public async Task<Result<CreatedFormPublication>> CreateAsync(FormDefinition definition, FormDefinitionState state,
-        int nextVersionNumber, DateTime nowUtc, CancellationToken ct)
+        int nextVersionNumber, DateTime nowUtc, CancellationToken ct, bool publishWithoutNumber = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(state);
@@ -48,13 +48,18 @@ internal sealed class FormVersionCreator(
 
         var maxFileMiB = await fileSettings.EffectiveMaxFileMiBAsync(ct);
         var sealedVersion = FormVersion.Seal(definition, nextVersionNumber, actor.Value.OwnerUserId, nowUtc,
-            maxFileMiB * FormFileLimits.BytesPerMiB);
+            maxFileMiB * FormFileLimits.BytesPerMiB, publishWithoutNumber);
         if (sealedVersion.IsFailure) return sealedVersion.Error;
 
         var publication = FormPublication.Create(definition.Id, sealedVersion.Value.Id, actor.Value.OwnerUserId, nowUtc);
-        var work = FormPublicationWork.Create(publication.Id, tenantId, actor.Value.OwnerUserId, actor.Value.Culture, actor.Value.TimeZoneId, nowUtc);
         state.LockPrefix(nowUtc);
+        if (sealedVersion.Value.AppOnly)
+        {
+            var activated = Activate(state, () => publication.PublishInApp(state, nowUtc));
+            return activated.IsFailure ? activated.Error : new CreatedFormPublication(sealedVersion.Value, publication, null);
+        }
 
+        var work = FormPublicationWork.Create(publication.Id, tenantId, actor.Value.OwnerUserId, actor.Value.Culture, actor.Value.TimeZoneId, nowUtc);
         return new CreatedFormPublication(sealedVersion.Value, publication, work);
     }
 

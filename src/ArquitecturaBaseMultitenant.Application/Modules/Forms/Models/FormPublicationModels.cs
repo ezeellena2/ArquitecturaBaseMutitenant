@@ -16,7 +16,8 @@ public sealed record PublicationCheckResponse(string ContentHash, bool CanPublis
     bool HasAccountWithoutFlow, IReadOnlyList<FormPublicationIssueResponse> Issues,
     IReadOnlyList<FormPublicationChangeResponse> Changes, IReadOnlyList<FormPublicationWarningResponse> Warnings,
     string NextRecordNumber, bool Reactivates,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ComponentCount = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ComponentCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly = false)
 {
     public override string ToString() => nameof(PublicationCheckResponse);
 }
@@ -28,7 +29,8 @@ public sealed record PublicationCheckResponse(string ContentHash, bool CanPublis
 public sealed record FormPublicationIssueResponse(Guid? FieldId, Guid? TitleId, Guid? ChoiceId, string Path, string Code,
     int? Limit, int? Length,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Minimum = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Minimum = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool WhatsApp = false);
 
 /// <summary>Un cambio del borrador respecto de la versión activa, para «Qué se publica» (E14, §5).</summary>
 public sealed record FormPublicationChangeResponse(FormPublicationChangeKind Kind, Guid FieldId, string Label)

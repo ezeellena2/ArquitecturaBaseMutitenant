@@ -57,30 +57,39 @@ internal sealed partial class WhatsAppAttentionContractContributor
 
     private static void DescribeAppOnlyForms(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
     {
+        const string choice = "WhatsAppFormChoiceResponse";
         const string appOnly = "WhatsAppAppOnlyFormResponse";
         const string sendable = "WhatsAppSendableFormResponse";
-        if (!schemas.TryGetValue(sendable, out var value) || value is not OpenApiSchema { Properties: { } properties }) return;
-        // Una fila apagada no ofrece la versión ni carga el resumen de preguntas.
-        properties["appOnly"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Enum = [JsonValue.Create(false)!] };
-        var appOnlyProperties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
+        const string currentPage = "PagedResultOfWhatsAppFormChoiceResponse";
+        const string publishedPage = "PagedResultOfWhatsAppSendableFormResponse";
+        if (!schemas.TryGetValue(choice + sendable, out var offered) || offered is not OpenApiSchema { Properties: { } offeredFields } sent
+            || !schemas.TryGetValue(choice + appOnly, out var disabled) || disabled is not OpenApiSchema { Properties: { } disabledFields } app
+            || Property(schemas, currentPage, "items") is not { } items
+            || !schemas.TryGetValue("WhatsAppSendableFormsResponse", out var response)
+            || response is not OpenApiSchema { Properties: { } responseFields })
+            return;
+
+        // Publica los nombres de K1. El discriminador en el JSON es appOnly, sin un campo $type.
+        sent.Type = JsonSchemaType.Object;
+        offeredFields["appOnly"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Enum = [JsonValue.Create(false)!] };
+        if (offeredFields["optionCounts"] is OpenApiSchema optionCounts) optionCounts.MaxItems = WhatsAppFeature.MaxFlowQuestions;
+        if (offeredFields["offerProblems"] is OpenApiSchema offerProblems) offerProblems.MaxItems = WhatsAppFeature.MaxFlowQuestions + 1;
+        app.Type = JsonSchemaType.Object;
+        app.AdditionalPropertiesAllowed = false;
+        disabledFields["appOnly"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Enum = [JsonValue.Create(true)!] };
+        app.Required!.Add("appOnly");
+        items.Items = new OpenApiSchema
         {
-            ["definitionId"] = properties["definitionId"],
-            ["name"] = properties["name"],
-            ["prefix"] = properties["prefix"],
-            ["appOnly"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Enum = [JsonValue.Create(true)!] },
+            OneOf = [new OpenApiSchemaReference(sendable, document), new OpenApiSchemaReference(appOnly, document)],
         };
-        schemas[appOnly] = new OpenApiSchema
-        {
-            Type = JsonSchemaType.Object,
-            Properties = appOnlyProperties,
-            Required = appOnlyProperties.Keys.ToHashSet(StringComparer.Ordinal),
-            AdditionalPropertiesAllowed = false,
-        };
-        if (Property(schemas, "PagedResultOfWhatsAppSendableFormResponse", "items") is { } items)
-            items.Items = new OpenApiSchema
-            {
-                OneOf = [new OpenApiSchemaReference(sendable, document), new OpenApiSchemaReference(appOnly, document)],
-            };
+        schemas[sendable] = sent;
+        schemas[appOnly] = app;
+        schemas[publishedPage] = schemas[currentPage];
+        responseFields["forms"] = new OpenApiSchemaReference(publishedPage, document);
+        schemas.Remove(choice);
+        schemas.Remove(choice + sendable);
+        schemas.Remove(choice + appOnly);
+        schemas.Remove(currentPage);
         if (Property(schemas, "WhatsAppFormOfferProblemResponse", "code") is { } code)
             code.Description += $" {WhatsAppErrors.FlowNotPublishedForNumberCode} indica que la versión publicada sin número requiere una nueva publicación.";
     }

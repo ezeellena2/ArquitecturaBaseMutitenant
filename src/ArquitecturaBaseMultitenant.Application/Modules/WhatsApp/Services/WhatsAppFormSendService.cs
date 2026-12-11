@@ -46,7 +46,7 @@ internal sealed class WhatsAppFormSendService(
             var culture = await cultureResolver.ResolveAsync(inbox, row.MemberUserId, row.WaId, cancellationToken);
             if (!await formSource.IsAvailableAsync(cancellationToken))
             {
-                return new WhatsAppSendableFormsResponse(false, null, culture, PagedResult.Empty<WhatsAppSendableFormResponse>(request));
+                return new WhatsAppSendableFormsResponse(false, null, culture, PagedResult.Empty<WhatsAppFormChoiceResponse>(request));
             }
 
             var (blocker, recipient) = await sendPolicy.EvaluateForListAsync(inbox, row, cancellationToken);
@@ -56,7 +56,7 @@ internal sealed class WhatsAppFormSendService(
                     false,
                     WhatsAppFormSendPolicy.ReasonText(blocker),
                     culture,
-                    PagedResult.Empty<WhatsAppSendableFormResponse>(request));
+                    PagedResult.Empty<WhatsAppFormChoiceResponse>(request));
             }
 
             var sendablePage = await formSource.ListSendableAsync(recipient!, request, cancellationToken);
@@ -66,17 +66,23 @@ internal sealed class WhatsAppFormSendService(
                     false,
                     WhatsAppTexts.Get("WhatsApp.Chat.FormUnavailable"),
                     culture,
-                    PagedResult.Empty<WhatsAppSendableFormResponse>(request));
+                    PagedResult.Empty<WhatsAppFormChoiceResponse>(request));
             }
 
-            var mapped = new List<WhatsAppSendableFormResponse>(sendablePage.Items.Count);
+            var mapped = new List<WhatsAppFormChoiceResponse>(sendablePage.Items.Count);
             var wabaId = row.ChannelWabaId ?? string.Empty;
             var publishedVersions = await bindings.ListPublishedVersionIdsAsync(
-                [.. sendablePage.Items.Select(item => item.VersionId)],
+                [.. sendablePage.Items.Where(item => !item.AppOnly).Select(item => item.VersionId)],
                 wabaId,
                 cancellationToken);
             foreach (var choice in sendablePage.Items)
             {
+                if (choice.AppOnly && !choice.PublishedWithoutNumber)
+                {
+                    mapped.Add(new WhatsAppAppOnlyFormResponse(choice.DefinitionId, choice.Name, choice.Prefix));
+                    continue;
+                }
+
                 var problems = new List<WhatsAppFormOfferProblemResponse>(choice.OfferProblems.Count + 1);
                 foreach (var problem in choice.OfferProblems)
                 {
@@ -84,7 +90,7 @@ internal sealed class WhatsAppFormSendService(
                         problem.MaxOptions, problem.DataName));
                 }
 
-                if (wabaId.Length == 0 || !publishedVersions.Contains(choice.VersionId))
+                if (choice.PublishedWithoutNumber || wabaId.Length == 0 || !publishedVersions.Contains(choice.VersionId))
                 {
                     problems.Add(new WhatsAppFormOfferProblemResponse(null, null, WhatsAppErrors.FlowNotPublishedForNumberCode, null, null));
                 }
@@ -138,6 +144,9 @@ internal sealed class WhatsAppFormSendService(
                 {
                     return WhatsAppErrors.ChatFormUnavailable;
                 }
+
+                if (sendable.Version.AppOnly)
+                    return sendable.Version.PublishedWithoutNumber ? WhatsAppErrors.FlowNotPublishedForNumber : WhatsAppErrors.ChatFormUnavailable;
 
                 if (sendable.Problems.Count > 0)
                 {

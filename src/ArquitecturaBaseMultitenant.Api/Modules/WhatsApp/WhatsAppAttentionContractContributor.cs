@@ -34,8 +34,6 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
         ("WhatsAppTeamDetailResponse", "members", WhatsAppFeature.MaxTeamMembers), ("WhatsAppTeamResponse", "memberPreview", WhatsAppFeature.MaxMemberPreview),
         ("WhatsAppTemplateResponse", "languages", WhatsAppFeature.MaxTemplateLanguages),
         ("WhatsAppNumberSelectionResponse", "candidates", 100),
-        ("WhatsAppSendableFormResponse", "optionCounts", WhatsAppFeature.MaxFlowQuestions),
-        ("WhatsAppSendableFormResponse", "offerProblems", WhatsAppFeature.MaxFlowQuestions + 1),
         ("WhatsAppChatMessageFormResponse", "values", WhatsAppFeature.MaxFlowQuestions),
         ("WhatsAppChatMessageFormResponse", "files", StructuredRecordFileResponse.MaxFilesPerResponse),
     ];

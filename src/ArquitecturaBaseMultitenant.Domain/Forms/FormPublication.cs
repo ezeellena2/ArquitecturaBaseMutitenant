@@ -138,6 +138,13 @@ public sealed class FormPublication : Entity, ITenantOwned, IVersioned
         return begun.IsFailure ? begun : CompleteActivation(definitionState, completedAtUtc);
     }
 
+    public Result PublishInApp(FormDefinitionState definitionState, DateTime completedAtUtc)
+    {
+        if (State != FormPublicationState.Accepted) return InvalidTransition();
+        State = FormPublicationState.ActivationPending;
+        return CompleteActivation(definitionState, completedAtUtc);
+    }
+
     public Result Fail(string? errorCode, string? issuesJson, DateTime completedAtUtc)
     {
         if (completedAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC timestamp required.", nameof(completedAtUtc));

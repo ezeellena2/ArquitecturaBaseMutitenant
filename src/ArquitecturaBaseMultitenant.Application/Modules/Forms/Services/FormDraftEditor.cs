@@ -188,7 +188,7 @@ internal sealed class FormDraftEditor(
         var questions = await ReadQuestionsAsync(request.Questions, recipientFilters, previous, ct);
         if (questions.IsFailure) return questions.Error;
         var saved = definition.SaveDraft(request.Name, request.Prefix!, request.Audience!.Value, request.SubmitLabel,
-            questions.Value, ToDraftTitles(request.Titles), isPrefixLocked, publishedFieldIds);
+            questions.Value, ToDraftTitles(request.Titles), isPrefixLocked, publishedFieldIds, request.AppOnly);
         if (saved.IsFailure) return saved.Error;
         var invalid = await logic.CheckCatalogReferencesAsync(saved.Value.Draft, previous, CanReadCatalogsAsync, ct);
         if (invalid is not null) return invalid;

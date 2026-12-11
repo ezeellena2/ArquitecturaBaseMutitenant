@@ -37,7 +37,8 @@ internal sealed record FormPublicationFilterCheck(FormPublicationIssueResponse? 
 internal sealed class FormPublicationFiltersPolicy(FormOfferFilterResolver resolver, IFormPersonDataReader personData)
 {
     public async Task<FormPublicationFilterCheck> CheckAsync(int index, FormDraftQuestion question, FormAudience audience,
-        FormCatalogStoredRow catalog, FormCatalogPresentationRow presentation, FormOfferFilterReads reads, CancellationToken ct)
+        FormCatalogStoredRow catalog, FormCatalogPresentationRow presentation, FormOfferFilterReads reads, CancellationToken ct,
+        bool appOnly = false)
     {
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -51,7 +52,7 @@ internal sealed class FormPublicationFiltersPolicy(FormOfferFilterResolver resol
         }
 
         var checkedFilters = await resolver.CheckForPublicationAsync(
-            [.. filters.Select(filter => new StructuredOptionFilter(filter.FieldId, filter.PersonDataId, filter.Value))],
+            [.. filters.Select(filter => new StructuredOptionFilter(filter.FieldId, filter.PersonDataId, filter.Value, filter.SourceFieldId))],
             catalog.Id, presentation, reads, ct);
         if (checkedFilters.BrokenIndex is { } broken)
         {
@@ -60,26 +61,30 @@ internal sealed class FormPublicationFiltersPolicy(FormOfferFilterResolver resol
                 FormDraftErrors.RecipientFilterInvalid(index, broken));
         }
 
+        if (filters.Any(filter => filter.Mode == FormRecipientFilterMode.Answer))
+            return new FormPublicationFilterCheck(null, null, true, checkedFilters.Match, true, []);
+
         var limit = question.Type == FormQuestionType.MultiChoice ? FormLimits.MaxMultiChoiceOptions : FormLimits.MaxCatalogChoiceOptions;
         var count = await personData.CountOfferOptionsAsync(new FormOfferOptionCountQuery(catalog.Id, checkedFilters.Match,
             [.. checkedFilters.Recipients.Select(recipient => recipient.Field)]), ct);
-        if (checkedFilters.Recipients.Count == 0 && count.Max > limit)
+        if (!appOnly && checkedFilters.Recipients.Count == 0 && count.Max > limit)
         {
             return FormPublicationFilterCheck.Blocked(new FormPublicationIssueResponse(question.FieldId, null, null,
-                $"questions.{index}.catalogId", FormDraftErrors.CatalogTooLargeCode, limit, count.Max), FormDraftErrors.CatalogTooLarge(index));
+                $"questions.{index}.catalogId", FormDraftErrors.CatalogTooLargeCode, limit, count.Max, WhatsApp: true),
+                FormDraftErrors.CatalogTooLarge(index));
         }
 
         return new FormPublicationFilterCheck(null, null, true, checkedFilters.Match, checkedFilters.Recipients.Count > 0,
-            Warnings(question, audience, checkedFilters, count, limit));
+            Warnings(question, audience, checkedFilters, count, limit, appOnly));
     }
 
     /// <summary>Los avisos de la pregunta, en el orden de la spec: el máximo o el cero, las personas sin el dato y los clientes.</summary>
     private static List<FormPublicationWarningResponse> Warnings(FormDraftQuestion question, FormAudience audience,
-        FormOfferFilterCheck checkedFilters, FormOfferOptionCounts count, int limit)
+        FormOfferFilterCheck checkedFilters, FormOfferOptionCounts count, int limit, bool appOnly)
     {
         var warnings = new List<FormPublicationWarningResponse>();
         var label = checkedFilters.Recipients.Count == 0 ? null : count.MaxLabel;
-        if (count.Max > limit)
+        if (!appOnly && count.Max > limit)
         {
             warnings.Add(new FormPublicationWarningResponse(question.FieldId, FormPublicationWarningCode.MaxOptionsPerRecipient, count.Max,
                 label, limit, null, null));
@@ -99,7 +104,7 @@ internal sealed class FormPublicationFiltersPolicy(FormOfferFilterResolver resol
             }
         }
 
-        if (checkedFilters.Recipients.Count > 0 && audience == FormAudience.Both)
+        if (!appOnly && checkedFilters.Recipients.Count > 0 && audience == FormAudience.Both)
         {
             warnings.Add(new FormPublicationWarningResponse(question.FieldId, FormPublicationWarningCode.NotForCustomers, null, null, null,
                 null, null));

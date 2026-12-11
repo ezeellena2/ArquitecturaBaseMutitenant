@@ -17,6 +17,9 @@ public sealed record FormDetailResponse(Guid Id, string Name, string Prefix, boo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxFileMiB { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AppOnly { get; init; }
+
     public override string ToString() => nameof(FormDetailResponse);
 }
 
@@ -70,11 +73,13 @@ public sealed record FormSectionTitleResponse(Guid TitleId, string Text, int Sta
 }
 
 /// <summary>La versión activa del formulario, si ya se publicó al menos una vez.</summary>
-public sealed record FormActiveVersionResponse(Guid Id, int Number, DateTime PublishedAtUtc);
+public sealed record FormActiveVersionResponse(Guid Id, int Number, DateTime PublishedAtUtc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly = false);
 
 /// <summary>Guardar el borrador: la versión nueva y las preguntas y los títulos con las identidades emitidas en el mismo orden.</summary>
 public sealed record FormDraftUpdatedResponse(uint Version, IReadOnlyList<FormQuestionResponse> Questions,
-    IReadOnlyList<FormSectionTitleResponse> Titles)
+    IReadOnlyList<FormSectionTitleResponse> Titles,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly = false)
 {
     public override string ToString() => nameof(FormDraftUpdatedResponse);
 }

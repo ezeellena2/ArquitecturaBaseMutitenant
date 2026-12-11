@@ -47,24 +47,25 @@ internal sealed partial class FormPublicationService(
                 : FormDraft.QuestionsFromJson(context.ActiveVersion.QuestionsJson);
             var nextVersionNumber = context.LastVersionNumber + 1;
 
+            var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(cancellationToken);
+            var appOnly = draft.AppOnly || !hasConnectedNumber;
             var draftCheck = await publicationPolicy.CheckDraftAsync(context.Id, context.Name, context.Prefix, draft,
-                nextVersionNumber, activeQuestions, cancellationToken);
+                nextVersionNumber, activeQuestions, cancellationToken, appOnly);
             if (draftCheck.Failure is { Code: FormDraftErrors.TooManyFilesCode or FormPublicationErrors.FilesUnavailableCode } filesError)
                 return filesError;
 
-            var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(cancellationToken);
-            var hasAccountWithoutFlow = context.ActiveVersion is not null
-                && hasConnectedNumber
-                && await channel.HasAccountWithoutFlowAsync(context.ActiveVersion.Id, cancellationToken);
+            var hasAccountWithoutFlow = !appOnly && context.ActiveVersion is { } active
+                && (active.AppOnly || await channel.HasAccountWithoutFlowAsync(active.Id, cancellationToken));
 
             // Los Flows de uno dado de baja no se recuperan: reactivarlo publica una versión nueva aunque el borrador no cambie (E17).
             var hasContentToPublish = context.ActiveVersion is null
                 || context.IsDeactivated
+                || context.ActiveVersion.AppOnly != appOnly
                 || !string.Equals(draftCheck.ContentHash, context.ActiveVersion.ContentHash, StringComparison.Ordinal)
                 || hasAccountWithoutFlow;
 
             var canPublish = draftCheck.Issues.Count == 0
-                && hasConnectedNumber
+                && (hasConnectedNumber || draft.Audience != FormAudience.Customers)
                 && context.OpenPublicationId is null
                 && hasContentToPublish;
 
@@ -76,12 +77,16 @@ internal sealed partial class FormPublicationService(
                 hasAccountWithoutFlow,
                 draftCheck.Issues,
                 draftCheck.Changes,
-                draftCheck.Warnings,
+                !hasConnectedNumber && draft.Audience != FormAudience.Customers
+                    ? [.. draftCheck.Warnings.Take(FormRecipientFilterLimits.MaxPublicationWarnings - 1),
+                        new FormPublicationWarningResponse(null, FormPublicationWarningCode.NoConnectedNumber, null, null, null, null, null)]
+                    : draftCheck.Warnings,
                 // La numeración sigue también al reactivar: la próxima respuesta es la siguiente a la última emitida (E17).
                 FormRecord.FormatDisplayNumber(context.Prefix, context.LastRecordNumber + 1),
                 // Publicar uno dado de baja lo reactiva: el diálogo lo dice y lo devuelve en reactivate (revisión de la E17).
                 context.IsDeactivated,
-                draftCheck.ComponentCount);
+                draftCheck.ComponentCount,
+                appOnly && draft.Audience != FormAudience.Customers);
         });
 
     public Task<Result<FormPublicationAcceptedResponse>> CreateAsync(CreateFormPublicationRequest request, CancellationToken cancellationToken)
@@ -279,29 +284,35 @@ internal sealed partial class FormPublicationService(
         var lastVersionNumber = await repository.GetLastVersionNumberAsync(request.FormId, ct);
         var nextVersionNumber = lastVersionNumber + 1;
 
+        var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(ct);
+        var appOnly = draft.AppOnly || !hasConnectedNumber;
         var draftCheck = await publicationPolicy.CheckDraftAsync(definition.Id, definition.Name, definition.Prefix, draft,
-            nextVersionNumber, activeVersion?.ReadQuestions(), ct);
+            nextVersionNumber, activeVersion?.ReadQuestions(), ct, appOnly);
         if (draftCheck.Failure is not null) return draftCheck.Failure;
 
-        if (!channel.IsAvailable || !await channel.HasConnectedNumberAsync(ct))
+        if (!hasConnectedNumber && draft.Audience == FormAudience.Customers)
             return FormPublicationErrors.ChannelUnavailable;
 
         if (!state.IsDeactivated
             && activeVersion is not null
+            && activeVersion.AppOnly == appOnly
             && string.Equals(activeVersion.ContentHash, currentHash, StringComparison.Ordinal)
-            && !await channel.HasAccountWithoutFlowAsync(activeVersion.Id, ct))
+            && (appOnly || !await channel.HasAccountWithoutFlowAsync(activeVersion.Id, ct)))
         {
             return FormPublicationErrors.NothingToPublish;
         }
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var created = await versionCreator.CreateAsync(definition, state, nextVersionNumber, nowUtc, ct);
+        var created = await versionCreator.CreateAsync(definition, state, nextVersionNumber, nowUtc, ct, publishWithoutNumber: !hasConnectedNumber);
         if (created.IsFailure) return created.Error;
 
         repository.AddVersion(created.Value.Version);
         repository.Add(created.Value.Publication);
-        repository.AddWork(created.Value.Work);
-        await versionCreator.EnqueuePublicationAsync(created.Value.Publication.Id, ct);
+        if (created.Value.Work is { } work)
+        {
+            repository.AddWork(work);
+            await versionCreator.EnqueuePublicationAsync(created.Value.Publication.Id, ct);
+        }
         versionCreator.StageNotice(created.Value.Publication.Id);
 
         return new FormPublicationAcceptedResponse(created.Value.Publication.Id, created.Value.Publication.State);

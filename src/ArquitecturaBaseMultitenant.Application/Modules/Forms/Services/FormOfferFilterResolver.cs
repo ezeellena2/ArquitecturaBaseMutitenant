@@ -108,7 +108,8 @@ internal sealed partial class FormOfferFilterResolver(IFormCatalogReader catalog
         ArgumentNullException.ThrowIfNull(filters);
         ArgumentNullException.ThrowIfNull(presentation);
         ArgumentNullException.ThrowIfNull(reads);
-        var walked = await WalkAsync(filters, FilterFields(catalogId, presentation, reads), withRecipient: true, reads, ct);
+        var walked = await WalkAsync(filters, FilterFields(catalogId, presentation, reads), withRecipient: true, reads, ct,
+            allowUnboundAnswer: true);
         if (walked.BrokenIndex is { } broken) return new FormOfferFilterCheck(broken, null, []);
         return new FormOfferFilterCheck(null, walked.Match.Count == 0 ? null : JsonSerializer.Serialize(walked.Match),
             [.. walked.ByRecipient.Select(item => (new FormOfferRecipientField(item.Field.Key, item.Data.Id, item.Data.CatalogId!.Value), item.Data))]);
@@ -120,7 +121,7 @@ internal sealed partial class FormOfferFilterResolver(IFormCatalogReader catalog
     /// </summary>
     private async Task<WalkedFilters> WalkAsync(IReadOnlyList<StructuredOptionFilter> filters,
         IReadOnlyDictionary<Guid, FormCatalogField> fields, bool withRecipient, FormOfferFilterReads reads, CancellationToken ct,
-        Guid? answer = null)
+        Guid? answer = null, bool allowUnboundAnswer = false)
     {
         var walked = new WalkedFilters(null, new Dictionary<string, JsonElement>(StringComparer.Ordinal), []);
         for (var index = 0; index < filters.Count; index++)
@@ -128,6 +129,7 @@ internal sealed partial class FormOfferFilterResolver(IFormCatalogReader catalog
             var filter = filters[index];
             if (filter.RecipientAttributeId is not null && !withRecipient) continue;
             if (!fields.TryGetValue(filter.FieldId, out var field)) return walked with { BrokenIndex = index };
+            if (allowUnboundAnswer && filter.SourceFieldId is not null && field.Type == FormCatalogFieldType.Catalog) continue;
             if (filter.RecipientAttributeId is { } dataId)
             {
                 reads.Data ??= await personData.ListActiveAsync(ct);

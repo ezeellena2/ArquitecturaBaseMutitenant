@@ -31,16 +31,18 @@ public sealed class FormPublicationChecksAndValidationTests
     private static readonly DateTime NowUtc = new(2026, 12, 3, 16, 0, 0, DateTimeKind.Utc);
 
     [Theory]
-    [InlineData(6, false, FormDraftErrors.TooManyFilesCode)]
-    [InlineData(5, false, FormPublicationErrors.FilesUnavailableCode)]
-    [InlineData(5, true, null)]
-    public async Task Attachment_checks_validate_the_total_first_and_only_then_need_storage(int maximum, bool configured, string? error)
+    [InlineData(6, false, false, FormDraftErrors.TooManyFilesCode)]
+    [InlineData(6, true, true, FormDraftErrors.TooManyFilesCode)]
+    [InlineData(5, false, false, FormPublicationErrors.FilesUnavailableCode)]
+    [InlineData(5, true, false, null)]
+    public async Task Attachment_checks_validate_the_total_first_and_only_then_need_storage(
+        int maximum, bool configured, bool appOnly, string? error)
     {
         var input = new FormDraftQuestionInput(null, FormQuestionType.Photo, "Foto", null, false,
             null, null, null, null, null, null, null, PhotoSource: FormPhotoSource.CameraOnly, MinFiles: 0, MaxFiles: maximum);
         var definition = FormDefinition.Create("Visita", "VIS", FormAudience.Both, "Enviar", [input, input], []).Value;
         var result = await new CreatorHarness { FileStorageConfigured = configured }.Policy.CheckDraftAsync(
-            definition.Id, definition.Name, definition.Prefix, definition.ReadDraft(), 1, null, Ct);
+            definition.Id, definition.Name, definition.Prefix, definition.ReadDraft(), 1, null, Ct, appOnly);
 
         Assert.Equal(error, result.Failure?.Code);
         if (result.Failure?.Code == FormDraftErrors.TooManyFilesCode)
@@ -84,6 +86,10 @@ public sealed class FormPublicationChecksAndValidationTests
         Assert.Equal(64, hashA.Length);
         Assert.Equal(hashA, hashB);
         Assert.Equal(definitionA.ComputeContentHash(), hashA);
+        var appOnly = draftWithSameField with { AppOnly = true };
+        Assert.NotEqual(hashA, appOnly.ComputeContentHash("Visita a cliente"));
+        Assert.DoesNotContain("appOnly", draftWithSameField.ToJson(), StringComparison.Ordinal);
+        Assert.True(FormDraft.FromJson(appOnly.ToJson()).AppOnly);
         Assert.NotEqual(hashA, definitionSameContentDifferentPrefix.ComputeContentHash());
     }
 
@@ -248,10 +254,15 @@ public sealed class FormPublicationChecksAndValidationTests
 
         Assert.NotNull(check.Failure);
         Assert.Contains(check.Issues, i => i.FieldId == qInactive && i.Code == FormDraftErrors.CatalogUnavailableCode);
-        Assert.Contains(check.Issues, i => i.FieldId == qTooLargeChoice && i.Code == FormDraftErrors.CatalogTooLargeCode && i.Limit == 200 && i.Length == 205);
-        Assert.Contains(check.Issues, i => i.FieldId == qTooLargeMulti && i.Code == FormDraftErrors.CatalogTooLargeCode && i.Limit == 20 && i.Length == 25);
+        Assert.Contains(check.Issues, i => i.FieldId == qTooLargeChoice && i.Code == FormDraftErrors.CatalogTooLargeCode
+            && i.Limit == 200 && i.Length == 205 && i.WhatsApp);
+        Assert.Contains(check.Issues, i => i.FieldId == qTooLargeMulti && i.Code == FormDraftErrors.CatalogTooLargeCode
+            && i.Limit == 20 && i.Length == 25 && i.WhatsApp);
         Assert.Contains(check.Issues, i => i.FieldId == qRemovedField && i.Code == FormDraftErrors.QuestionInvalidCode);
         Assert.Contains(check.Issues, i => i.FieldId == qEmptyTitle && i.Code == FormDraftErrors.CatalogPresentationInvalidCode);
+        var appCheck = await harness.Policy.CheckDraftAsync(Guid.CreateVersion7(), "Visita", "VIS", draft, 1, null, Ct, appOnly: true);
+        Assert.DoesNotContain(appCheck.Issues, issue => issue.Code == FormDraftErrors.CatalogTooLargeCode);
+        Assert.Contains(appCheck.Issues, issue => issue.Code == FormDraftErrors.CatalogUnavailableCode);
     }
 
     [Fact]

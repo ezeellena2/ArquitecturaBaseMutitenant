@@ -155,6 +155,100 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Without_a_number_it_activates_in_the_app_and_allows_publishing_to_WhatsApp_later()
+    {
+        var channel = new FakeFormChannel { ConnectedNumber = false };
+        using var host = CreateHost(channel, await StartClockAsync(2));
+        var (client, _, _) = await FormsTestData.BusinessAsync(factory, host, "Publicación en la app");
+        using var owner = client;
+        var formId = await CreatePublishableFormAsync(owner, "Visita");
+        channel.NextCheck = _ => throw new InvalidOperationException("The app must not check WhatsApp.");
+
+        var check = await CheckAsync(owner, formId);
+        Assert.True(check.GetProperty("canPublish").GetBoolean());
+        Assert.True(check.GetProperty("appOnly").GetBoolean());
+        Assert.Contains(check.GetProperty("warnings").EnumerateArray(),
+            warning => warning.GetProperty("code").GetString() == "NoConnectedNumber" && !warning.TryGetProperty("fieldId", out _));
+        var hash = check.GetProperty("contentHash").GetString()!;
+        var key = Guid.NewGuid().ToString("D");
+        using var response = await PostPublicationAsync(owner, formId, hash, key);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var receipt = await ReadJsonAsync(response);
+        Assert.Equal("Published", receipt.GetProperty("state").GetString());
+
+        using var replay = await PostPublicationAsync(owner, formId, hash, key);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal(receipt.GetProperty("publicationId").GetGuid(), (await ReadJsonAsync(replay)).GetProperty("publicationId").GetGuid());
+
+        var detail = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal("Published", detail.GetProperty("publication").GetProperty("state").GetString());
+        Assert.Equal(1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Empty(channel.PublishCalls);
+
+        var customersOnly = await CreatePublishableFormAsync(owner, "Visita para clientes", "Customers");
+        var customersCheck = await CheckAsync(owner, customersOnly);
+        Assert.False(customersCheck.GetProperty("canPublish").GetBoolean());
+        using var unavailable = await PostPublicationAsync(owner, customersOnly, customersCheck.GetProperty("contentHash").GetString()!);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        Assert.Equal(FormPublicationErrors.ChannelUnavailableCode, (await ReadJsonAsync(unavailable)).GetProperty("code").GetString());
+
+        channel.ConnectedNumber = true;
+        channel.NextCheck = _ => StructuredFormCheck.Valid;
+        Assert.True((await CheckAsync(owner, formId)).GetProperty("canPublish").GetBoolean());
+        using var connected = await PostPublicationAsync(owner, formId, hash);
+        Assert.Equal(HttpStatusCode.Accepted, connected.StatusCode);
+    }
+
+    [Fact]
+    public async Task Explicit_app_publication_respects_reactivation_and_rejects_customer_only_drafts()
+    {
+        var channel = new FakeFormChannel();
+        using var host = CreateHost(channel, await StartClockAsync(2));
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Solo en la app");
+        using var owner = client;
+        var formId = await CreatePublishableFormAsync(owner, "Pedido");
+        var draft = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        var version = draft.GetProperty("version").GetUInt32();
+        var prefix = draft.GetProperty("prefix").GetString();
+        var questions = new[]
+        {
+            new { fieldId = draft.GetProperty("questions")[0].GetProperty("fieldId").GetGuid(),
+                type = "ShortText", label = "Cliente", required = true, maxLength = 80 },
+        };
+        using var rejected = await owner.PutAsJsonAsync($"{Root}/{formId}/draft",
+            new { name = "Pedido", prefix, audience = "Customers", submitLabel = "Enviar", questions, version, appOnly = true }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Equal(FormDraftErrors.AppOnlyForCustomersCode, (await ReadJsonAsync(rejected)).GetProperty("code").GetString());
+
+        using var updated = await owner.PutAsJsonAsync($"{Root}/{formId}/draft",
+            new { name = "Pedido", prefix, audience = "Both", submitLabel = "Enviar", questions, version, appOnly = true }, Ct);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.True((await ReadJsonAsync(updated)).GetProperty("appOnly").GetBoolean());
+        channel.NextCheck = _ => throw new InvalidOperationException("Publication in the app does not check WhatsApp.");
+
+        var check = await CheckAsync(owner, formId);
+        Assert.True(check.GetProperty("appOnly").GetBoolean());
+        Assert.True(check.GetProperty("hasConnectedNumber").GetBoolean());
+        var hash = check.GetProperty("contentHash").GetString()!;
+        using var published = await PostPublicationAsync(owner, formId, hash);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        Assert.False((await CheckAsync(owner, formId)).GetProperty("canPublish").GetBoolean());
+
+        await DeactivateAsync(owner, formId);
+        using var stale = await PostPublicationAsync(owner, formId, hash);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        using var reactivated = await PostPublicationAsync(owner, formId, hash, reactivate: true);
+        Assert.Equal(HttpStatusCode.OK, reactivated.StatusCode);
+        var active = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(JsonValueKind.Null, active.GetProperty("deactivated").ValueKind);
+        Assert.True(active.GetProperty("activeVersion").GetProperty("appOnly").GetBoolean());
+        Assert.Equal(2, active.GetProperty("activeVersion").GetProperty("number").GetInt32());
+        Assert.Contains(FormLifecycleWriter.ReactivatedAuditKey, (await LifecycleAuditsAsync(tenantId, formId)).Select(audit => audit.Key));
+        Assert.Empty(channel.PublishCalls);
+    }
+
+    [Fact]
     public async Task Publication_lifecycle_covers_published_uncertain_backoff_failed_needs_review_and_manual_resolution()
     {
         var channel = new FakeFormChannel();
@@ -165,20 +259,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
 
         var formId = await CreatePublishableFormAsync(http, "Visita a cliente");
 
-        // 1. Sin número conectado -> canPublish=false y POST /publications -> 503 Forms.Publication.ChannelUnavailable.
-        channel.ConnectedNumber = false;
-        var checkDisconnected = await CheckAsync(http, formId);
-        Assert.False(checkDisconnected.GetProperty("canPublish").GetBoolean());
-        Assert.False(checkDisconnected.GetProperty("hasConnectedNumber").GetBoolean());
-        var hash = checkDisconnected.GetProperty("contentHash").GetString()!;
-
-        using (var unavailable = await PostPublicationAsync(http, formId, hash))
-        {
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
-            Assert.Equal(FormPublicationErrors.ChannelUnavailableCode, (await ReadJsonAsync(unavailable)).GetProperty("code").GetString());
-        }
-
-        // 2. Número conectado -> publica versión 1 con Published, fija el prefijo y activa la versión.
+        // Número conectado -> publica versión 1 con Published, fija el prefijo y activa la versión.
         channel.ConnectedNumber = true;
         channel.NextPublish = _ => new StructuredPublicationResult(
             StructuredPublicationState.Published,
@@ -190,6 +271,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var checkReady = await CheckAsync(http, formId);
         Assert.True(checkReady.GetProperty("canPublish").GetBoolean());
         Assert.Equal(1, checkReady.GetProperty("nextVersionNumber").GetInt32());
+        var hash = checkReady.GetProperty("contentHash").GetString()!;
 
         var pubKey = Guid.NewGuid().ToString("D");
         Guid pub1Id;
@@ -1304,10 +1386,12 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var entries = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AuditEntry>().AsNoTracking()
             .Where(row => row.EntityType == nameof(FormDefinition) && row.EntityId == formId && row.Action == AuditAction.Updated)
             .ToListAsync(Ct);
-        return [.. entries.Select(entry =>
+        return [.. entries.SelectMany(entry =>
         {
             using var changes = JsonDocument.Parse(entry.Changes);
-            return (Assert.Single(changes.RootElement.EnumerateObject()).Name, entry.ActorId);
+            return changes.RootElement.EnumerateObject()
+                .Where(change => change.Name is FormLifecycleWriter.DeactivatedAuditKey or FormLifecycleWriter.ReactivatedAuditKey)
+                .Select(change => (change.Name, entry.ActorId)).ToArray();
         })];
     }
 
@@ -1441,14 +1525,14 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal(detail.GetProperty("prefix").GetString(), after.GetProperty("prefix").GetString());
     }
 
-    private static async Task<Guid> CreatePublishableFormAsync(HttpClient client, string name)
+    private static async Task<Guid> CreatePublishableFormAsync(HttpClient client, string name, string audience = "Both")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Root)
         {
             Content = JsonContent.Create(new
             {
                 name,
-                audience = "Both",
+                audience,
                 submitLabel = "Enviar",
                 questions = new object[]
                 {

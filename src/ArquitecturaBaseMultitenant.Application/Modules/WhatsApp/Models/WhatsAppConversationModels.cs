@@ -203,15 +203,30 @@ public sealed record WhatsAppFormValueResponse(Guid FieldId, string Label, Whats
 /// esconde el botón (Forms no está disponible), y con <see cref="Reason"/> lo deja apagado con su motivo.
 /// </summary>
 public sealed record WhatsAppSendableFormsResponse(bool Available, string? Reason, string Culture,
-    PagedResult<WhatsAppSendableFormResponse> Forms)
+    PagedResult<WhatsAppFormChoiceResponse> Forms)
 {
     public override string ToString() => nameof(WhatsAppSendableFormsResponse);
+}
+
+/// <summary>Un formulario del selector de envío, con o sin una versión que se pueda mandar.</summary>
+[JsonDerivedType(typeof(WhatsAppSendableFormResponse))]
+[JsonDerivedType(typeof(WhatsAppAppOnlyFormResponse))]
+public abstract record WhatsAppFormChoiceResponse(Guid DefinitionId, string Name, string Prefix);
+
+/// <summary>La fila apagada del selector para un formulario publicado explícitamente solo en la app.</summary>
+public sealed record WhatsAppAppOnlyFormResponse(Guid DefinitionId, string Name, string Prefix)
+    : WhatsAppFormChoiceResponse(DefinitionId, Name, Prefix)
+{
+    public bool AppOnly { get; } = true;
+
+    public override string ToString() => nameof(WhatsAppAppOnlyFormResponse);
 }
 
 /// <summary>Un formulario publicado disponible para el diálogo «Enviar formulario» (E14, §5).</summary>
 public sealed record WhatsAppSendableFormResponse(Guid DefinitionId, Guid VersionId, int VersionNumber, string Name, string Prefix,
     int QuestionCount, IReadOnlyList<WhatsAppFormOptionCountResponse> OptionCounts,
     IReadOnlyList<WhatsAppFormOfferProblemResponse> OfferProblems)
+    : WhatsAppFormChoiceResponse(DefinitionId, Name, Prefix)
 {
     public override string ToString() => nameof(WhatsAppSendableFormResponse);
 }

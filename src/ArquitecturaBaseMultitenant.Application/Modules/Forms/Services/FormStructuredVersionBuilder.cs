@@ -19,7 +19,7 @@ internal static class FormStructuredVersionBuilder
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(contentHash);
         return Build(definitionId, versionId, number, prefix, name, draft.Audience, draft.SubmitLabel,
-            draft.Questions, draft.Titles, contentHash);
+            draft.Questions, draft.Titles, contentHash, appOnly: draft.AppOnly);
     }
 
     public static StructuredFormVersion ToStructuredVersion(FormVersion version, string prefix)
@@ -27,7 +27,8 @@ internal static class FormStructuredVersionBuilder
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(prefix);
         return Build(version.DefinitionId, version.Id, version.Number, prefix, version.Name, version.Audience,
-            version.SubmitLabel, version.ReadQuestions(), version.ReadTitles(), version.ContentHash, version.ReadMaxFileBytes());
+            version.SubmitLabel, version.ReadQuestions(), version.ReadTitles(), version.ContentHash, version.ReadMaxFileBytes(),
+            version.AppOnly, version.PublishedWithoutNumber);
     }
 
     public static StructuredFormVersion ToStructuredVersion(FormStoredPublishedVersionRow row)
@@ -44,15 +45,15 @@ internal static class FormStructuredVersionBuilder
             FormDraft.QuestionsFromJson(row.QuestionsJson),
             FormDraft.TitlesFromJson(row.TitlesJson),
             row.ContentHash,
-            row.MaxFileBytes ?? FormFileLimits.DefaultFileMiB * FormFileLimits.BytesPerMiB);
+            row.MaxFileBytes ?? FormFileLimits.DefaultFileMiB * FormFileLimits.BytesPerMiB, row.AppOnly, row.PublishedWithoutNumber);
     }
 
     public static FormPublicationIssueResponse ToIssueResponse(StructuredFormIssue issue) =>
-        new(issue.FieldId, issue.TitleId, issue.ChoiceId, issue.Path, issue.Code, issue.Limit, issue.Length, issue.Reason, issue.Minimum);
+        new(issue.FieldId, issue.TitleId, issue.ChoiceId, issue.Path, issue.Code, issue.Limit, issue.Length, issue.Reason, issue.Minimum, WhatsApp: true);
 
     private static StructuredFormVersion Build(Guid definitionId, Guid versionId, int number, string prefix,
         string name, FormAudience audience, string submitLabel, IReadOnlyList<FormDraftQuestion> questions,
-        IReadOnlyList<FormDraftTitle> titles, string contentHash, int? maxFileBytes = null) =>
+        IReadOnlyList<FormDraftTitle> titles, string contentHash, int? maxFileBytes = null, bool appOnly = false, bool publishedWithoutNumber = false) =>
         new(
             definitionId,
             versionId,
@@ -64,7 +65,7 @@ internal static class FormStructuredVersionBuilder
             [.. questions.Select(MapQuestion)],
             [.. titles.Select(title => new StructuredSectionTitle(title.TitleId, title.Text, title.Start))],
             contentHash,
-            maxFileBytes);
+            maxFileBytes, appOnly, publishedWithoutNumber);
 
     private static StructuredFormAudience MapAudience(FormAudience audience) => audience switch
     {

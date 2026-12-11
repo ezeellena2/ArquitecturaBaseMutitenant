@@ -594,6 +594,9 @@
   <data name="WhatsApp.Flow.ProviderRejected" xml:space="preserve">
     <value>WhatsApp rechazó la publicación.</value>
   </data>
+  <data name="WhatsApp.Flow.DependentListNotSupported" xml:space="preserve">
+    <value>Usa una lista dependiente, y WhatsApp no las muestra.</value>
+  </data>
   <data name="WhatsApp.Flow.ConditionNotSupported" xml:space="preserve">
     <value>WhatsApp no puede mostrar esta condición.</value>
   </data>

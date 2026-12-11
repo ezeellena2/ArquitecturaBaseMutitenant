@@ -29,6 +29,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     public string Name { get; private set; } = string.Empty;
     public string Prefix { get; private set; } = string.Empty;
     public FormAudience Audience { get; private set; }
+    public bool AppOnly { get; private set; }
     /// <summary>El borrador como jsonb (<see cref="FormDraft"/>).</summary>
     public string Draft { get; private set; } = FormDraft.Empty().ToJson();
 
@@ -68,6 +69,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
             Name = name,
             Prefix = prefix,
             Audience = audience,
+            AppOnly = draft.AppOnly,
             Draft = draftJson,
             _readDraftJson = draftJson,
             _readDraft = draft,
@@ -76,7 +78,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
 
     public Result<FormDraftSaveResult> SaveDraft(string? name, string prefix, FormAudience audience, string? submitLabel,
         IReadOnlyList<FormDraftQuestionInput> questions, IReadOnlyList<FormDraftTitleInput> titles, bool isPrefixLocked,
-        IReadOnlySet<Guid>? publishedFieldIds = null)
+        IReadOnlySet<Guid>? publishedFieldIds = null, bool? appOnly = null)
     {
         var cleanName = CleanName(name);
         var current = ReadDraft();
@@ -84,7 +86,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         var prefixResult = ValidatePrefixChange(prefix, isPrefixLocked);
         if (prefixResult.IsFailure) return prefixResult.Error;
 
-        var built = FormDraft.Build(current, audience, submitLabel, questions, titles, publishedFieldIds);
+        var built = FormDraft.Build(current, audience, submitLabel, questions, titles, publishedFieldIds, appOnly ?? current.AppOnly);
         if (built.IsFailure) return built.Error;
 
         var nextJson = built.Value.ToJson();
@@ -111,6 +113,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
 
         if (!string.Equals(currentJson, nextJson, StringComparison.Ordinal))
         {
+            AppOnly = built.Value.AppOnly;
             Draft = nextJson;
             _readDraftJson = nextJson;
             _readDraft = built.Value;

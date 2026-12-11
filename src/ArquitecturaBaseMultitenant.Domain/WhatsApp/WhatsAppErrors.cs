@@ -191,6 +191,7 @@ public static class WhatsAppErrors
     public const string FlowValidationFailedCode = "WhatsApp.Flow.ValidationFailed";
     public static readonly Error FlowValidationFailed = Error.Failure(FlowValidationFailedCode, "WhatsApp didn't accept the form.");
 
+    public const string FlowDependentListNotSupportedCode = "WhatsApp.Flow.DependentListNotSupported";
     public const string FlowConditionNotSupportedCode = "WhatsApp.Flow.ConditionNotSupported";
     public static Error FlowConditionNotSupported(string reason) => Error.Validation(FlowConditionNotSupportedCode,
         "WhatsApp can't show this condition.", new Dictionary<string, object?> { ["reason"] = reason });

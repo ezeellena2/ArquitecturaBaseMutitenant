@@ -17,7 +17,7 @@ public sealed record FormStoredDetailRow(Guid Id, string Name, string Prefix, bo
 }
 
 /// <summary>La versión activa persistida de un formulario.</summary>
-public sealed record FormStoredActiveVersionRow(Guid Id, int Number, DateTime PublishedAtUtc);
+public sealed record FormStoredActiveVersionRow(Guid Id, int Number, DateTime PublishedAtUtc, bool AppOnly = false);
 
 /// <summary>La última publicación persistida de un formulario.</summary>
 public sealed record FormStoredPublicationRow(Guid Id, FormPublicationState State, int VersionNumber, string? FlowName,
@@ -27,7 +27,8 @@ public sealed record FormStoredPublicationRow(Guid Id, FormPublicationState Stat
 }
 
 /// <summary>Instantánea de una versión sellada para comparar cambios del borrador y comprobar cuentas sin el Flow (E14, B5).</summary>
-public sealed record FormStoredVersionSnapshotRow(Guid Id, int Number, string QuestionsJson, string? TitlesJson, string ContentHash)
+public sealed record FormStoredVersionSnapshotRow(Guid Id, int Number, string QuestionsJson, string? TitlesJson, string ContentHash,
+    bool AppOnly = false)
 {
     public override string ToString() => nameof(FormStoredVersionSnapshotRow);
 }
@@ -74,7 +75,9 @@ public sealed record FormStoredPublishedVersionRow(
     string QuestionsJson,
     string? TitlesJson,
     string ContentHash,
-    int? MaxFileBytes = null)
+    int? MaxFileBytes = null,
+    bool AppOnly = false,
+    bool PublishedWithoutNumber = false)
 {
     public override string ToString() => nameof(FormStoredPublishedVersionRow);
 }

@@ -99,7 +99,7 @@ internal sealed partial class FormDefinitionService(
             return new FormDraftUpdatedResponse(
                 definition.Version,
                 FormDraftEditor.ToQuestionResponses(draft.Questions, filters),
-                FormDraftEditor.ToTitleResponses(draft.Titles));
+                FormDraftEditor.ToTitleResponses(draft.Titles), draft.AppOnly);
         });
     }
 

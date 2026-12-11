@@ -51,20 +51,16 @@ internal sealed class FormStructuredSource(
         }
 
         var cultureName = recipient.UserId is { } userId ? await cultures.FindByUserIdAsync(userId, ct) : null;
-        StructuredFormVersion[] versions = [.. activePage.Items.Select(FormStructuredVersionBuilder.ToStructuredVersion)];
+        StructuredFormVersion[] versions =
+            [.. activePage.Items.Where(row => !row.AppOnly).Select(FormStructuredVersionBuilder.ToStructuredVersion)];
         var built = await offers.BuildManyAsync(versions, recipient, cultureName, ct);
-        StructuredFormChoice[] choices =
-        [
-            .. activePage.Items.Select((row, index) => new StructuredFormChoice(
-                row.DefinitionId,
-                row.VersionId,
-                row.Number,
-                row.Name,
-                row.Prefix,
-                versions[index].Questions.Count,
-                built[index].OptionCounts,
-                built[index].Problems)),
-        ];
+        var offered = versions.Select((version, index) => new StructuredFormChoice(version.DefinitionId, version.VersionId,
+            version.Number, version.Name, version.Prefix, version.Questions.Count, built[index].OptionCounts, built[index].Problems))
+            .ToDictionary(choice => choice.VersionId);
+        StructuredFormChoice[] choices = [.. activePage.Items.Select(row => row.AppOnly
+            ? new StructuredFormChoice(row.DefinitionId, row.VersionId, row.Number, row.Name, row.Prefix, 0, [], [],
+                AppOnly: true, PublishedWithoutNumber: row.PublishedWithoutNumber)
+            : offered[row.VersionId])];
 
         return activePage.WithItems<StructuredFormChoice>(choices);
     }
@@ -90,7 +86,8 @@ internal sealed class FormStructuredSource(
             return null;
         }
 
-        return await FindActiveSendableAsync(recipient, null, versionId, ct);
+        var sendable = await FindActiveSendableAsync(recipient, null, versionId, ct);
+        return sendable?.Version.AppOnly == true ? null : sendable;
     }
 
     private async Task<StructuredSendableForm?> FindActiveSendableAsync(StructuredRecipient recipient, Guid? definitionId,
@@ -103,6 +100,9 @@ internal sealed class FormStructuredSource(
         }
 
         var version = FormStructuredVersionBuilder.ToStructuredVersion(row);
+        if (row.AppOnly)
+            return new StructuredSendableForm(version, new Dictionary<Guid, IReadOnlyList<StructuredOfferedOption>>(), []);
+
         var cultureName = recipient.UserId is { } userId ? await cultures.FindByUserIdAsync(userId, ct) : null;
         var built = await offers.BuildAsync(version, recipient, cultureName, ct);
         return built.ToSendableForm(version);

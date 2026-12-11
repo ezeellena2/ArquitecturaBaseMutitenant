@@ -47,7 +47,16 @@ internal sealed class WhatsAppStructuredFormChannel(
         return accounts.Any(account => !publishedWabas.Contains(account.WabaId));
     }
 
-    public StructuredFormCheck Check(StructuredFormVersion version) => WhatsAppFlowBuilder.Check(version);
+    public StructuredFormCheck Check(StructuredFormVersion version)
+    {
+        var check = WhatsAppFlowBuilder.Check(version);
+        var dependentLists = version.Questions.Select((question, index) => (question, index))
+            .Where(item => item.question.Filters?.Any(filter => filter.SourceFieldId is not null) == true)
+            .Select(item => new StructuredFormIssue(item.question.FieldId, null, null, $"questions.{item.index}",
+                WhatsAppErrors.FlowDependentListNotSupportedCode)).ToArray();
+
+        return dependentLists.Length == 0 ? check : check with { Issues = [.. check.Issues, .. dependentLists] };
+    }
 
     public async Task<StructuredPublicationResult> PublishAsync(StructuredPublicationRequest request, CancellationToken ct)
     {

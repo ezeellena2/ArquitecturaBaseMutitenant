@@ -54,7 +54,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             row.Version.QuestionsJson,
             row.Version.TitlesJson,
             row.Version.ContentHash,
-            row.Version.MaxFileBytes);
+            row.Version.MaxFileBytes,
+            row.Version.AppOnly,
+            row.Version.PublishedWithoutNumber);
 
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
 
@@ -447,7 +449,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     version.Number,
                     version.QuestionsJson,
                     version.TitlesJson,
-                    version.ContentHash))
+                    version.ContentHash,
+                    version.AppOnly))
                 .SingleOrDefaultAsync(ct);
         }
 
@@ -503,7 +506,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     version.QuestionsJson,
                     version.TitlesJson,
                     version.ContentHash,
-                    version.MaxFileBytes)).SingleOrDefaultAsync(ct);
+                    version.MaxFileBytes,
+                    version.AppOnly,
+                    version.PublishedWithoutNumber)).SingleOrDefaultAsync(ct);
     }
 
     public async Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
@@ -627,12 +632,13 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                           {
                               version.Id,
                               version.Number,
+                              version.AppOnly,
                               PublishedAtUtc = publication != null && publication.CompletedAtUtc != null
                                   ? publication.CompletedAtUtc.Value
                                   : version.CreatedAtUtc,
                           }).ToListAsync(ct);
 
-        return rows.ToDictionary(row => row.Id, row => new FormStoredActiveVersionRow(row.Id, row.Number, AsUtc(row.PublishedAtUtc)));
+        return rows.ToDictionary(row => row.Id, row => new FormStoredActiveVersionRow(row.Id, row.Number, AsUtc(row.PublishedAtUtc), row.AppOnly));
     }
 
     private async Task<Dictionary<Guid, FormSummaryPublicationResponse>> LoadLatestSummaryPublicationsAsync(Guid tenantId,

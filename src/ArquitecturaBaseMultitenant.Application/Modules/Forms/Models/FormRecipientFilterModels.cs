@@ -131,6 +131,7 @@ public enum FormPublicationWarningCode
     PeopleWithoutData,
     NotForCustomers,
     RowsOverLimit,
+    NoConnectedNumber,
 }
 
 /// <summary>
@@ -138,7 +139,8 @@ public enum FormPublicationWarningCode
 /// <c>MaxOptionsPerRecipient</c> (solo si pasa <see cref="Limit"/>) y <c>NoOptionsForRecipients</c> (si da cero, 157), y
 /// <see cref="People"/> y <see cref="DataName"/> con <c>PeopleWithoutData</c> («2 personas sin Zona»).
 /// </summary>
-public sealed record FormPublicationWarningResponse(Guid FieldId, FormPublicationWarningCode Code, int? Max, string? MaxLabel,
+public sealed record FormPublicationWarningResponse(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? FieldId, FormPublicationWarningCode Code, int? Max, string? MaxLabel,
     int? Limit, int? People, string? DataName)
 {
     public override string ToString() => nameof(FormPublicationWarningResponse);

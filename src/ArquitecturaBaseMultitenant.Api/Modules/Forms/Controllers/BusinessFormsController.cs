@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -117,7 +118,7 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     public async Task<IActionResult> UpdateDraft([FromRoute] Guid id, [FromBody] UpdateFormDraftHttpRequest request,
         CancellationToken cancellationToken) =>
         (await forms.UpdateDraftAsync(new UpdateFormDraftRequest(id, request.Name, request.Prefix, request.Audience,
-            request.SubmitLabel, ToQuestions(request.Questions), ToTitles(request.Titles), request.Version),
+            request.SubmitLabel, ToQuestions(request.Questions), ToTitles(request.Titles), request.Version, request.AppOnly),
             cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/publication-checks")]
@@ -148,9 +149,11 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
         CancellationToken cancellationToken)
     {
         var created = await publications.CreateAsync(new CreateFormPublicationRequest(id, request.ContentHash, request.Reactivate), cancellationToken);
-        return created.IsSuccess
-            ? AcceptedAtAction(nameof(GetPublication), new { id, publicationId = created.Value.PublicationId }, created.Value)
-            : created.ToActionResult(this);
+        if (created.IsFailure) return created.ToActionResult(this);
+        if (created.Value.State == FormPublicationState.Published)
+            return Ok(new FormAppPublicationResponse(created.Value.PublicationId, created.Value.State));
+
+        return AcceptedAtAction(nameof(GetPublication), new { id, publicationId = created.Value.PublicationId }, created.Value);
     }
 
     [HttpGet("{id:guid}/publications/{publicationId:guid}")]

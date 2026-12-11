@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// los mismos bytes (T24).
 /// </summary>
 public sealed record FormDraft(int Format, FormAudience Audience, string SubmitLabel,
-    IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle> Titles)
+    IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle> Titles, bool AppOnly = false)
 {
     public const int CurrentFormat = 1;
     public const int MaxQuestions = 40;
@@ -34,7 +34,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         new(CurrentFormat, audience, submitLabel, [], []);
 
     public string ToJson() => JsonSerializer.Serialize(
-        new StoredDraft(Format, Audience, SubmitLabel, Questions, Titles.Count == 0 ? null : Titles), JsonOptions);
+        new StoredDraft(Format, Audience, SubmitLabel, Questions, Titles.Count == 0 ? null : Titles, AppOnly), JsonOptions);
 
     public static FormDraft FromJson(string json)
     {
@@ -42,7 +42,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         var stored = JsonSerializer.Deserialize<StoredDraft>(json, JsonOptions)
             ?? throw new InvalidOperationException("The form draft JSON is empty.");
         return new FormDraft(stored.Format <= 0 ? CurrentFormat : stored.Format, stored.Audience,
-            stored.SubmitLabel ?? string.Empty, stored.Questions ?? [], stored.Titles ?? []);
+            stored.SubmitLabel ?? string.Empty, stored.Questions ?? [], stored.Titles ?? [], stored.AppOnly);
     }
 
     public static IReadOnlyList<FormDraftQuestion> QuestionsFromJson(string json)
@@ -62,7 +62,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         ArgumentNullException.ThrowIfNull(name);
         var canonical = JsonSerializer.Serialize(
             new CanonicalVersionContent(CurrentFormat, name.Trim(), Audience, SubmitLabel, Questions,
-                Titles.Count == 0 ? null : Titles),
+                Titles.Count == 0 ? null : Titles, AppOnly),
             JsonOptions);
         var digest = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));
         return Convert.ToHexStringLower(digest);
@@ -70,11 +70,12 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
 
     internal static Result<FormDraft> Build(FormDraft? current, FormAudience audience, string? submitLabel,
         IReadOnlyList<FormDraftQuestionInput> questions, IReadOnlyList<FormDraftTitleInput> titles,
-        IReadOnlySet<Guid>? publishedFieldIds)
+        IReadOnlySet<Guid>? publishedFieldIds, bool appOnly = false)
     {
         ArgumentNullException.ThrowIfNull(questions);
         ArgumentNullException.ThrowIfNull(titles);
         if (!Enum.IsDefined(audience)) throw new ArgumentOutOfRangeException(nameof(audience));
+        if (appOnly && audience == FormAudience.Customers) return FormDraftErrors.AppOnlyForCustomers;
 
         var cleanSubmitLabel = (submitLabel ?? string.Empty).Trim();
         if (cleanSubmitLabel.Length > FormsTextLimits.SubmitLabel)
@@ -134,7 +135,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
             builtTitles.Add(new FormDraftTitle(input.TitleId ?? Guid.CreateVersion7(), text, input.Start));
         }
 
-        return new FormDraft(CurrentFormat, audience, cleanSubmitLabel, builtQuestions, builtTitles);
+        return new FormDraft(CurrentFormat, audience, cleanSubmitLabel, builtQuestions, builtTitles, appOnly);
     }
 
     private static Result<FormDraftQuestion> BuildQuestion(int index, FormDraftQuestionInput input,
@@ -338,10 +339,12 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         new(code, description, new Dictionary<string, string[]> { [field] = [code] }, ErrorType.Validation);
 
     private sealed record StoredDraft(int Format, FormAudience Audience, string SubmitLabel,
-        IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles);
+        IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly);
 
     private sealed record CanonicalVersionContent(int Format, string Name, FormAudience Audience, string SubmitLabel,
-        IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles);
+        IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly);
 }
 
 /// <summary>

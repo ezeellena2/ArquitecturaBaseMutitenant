@@ -62,7 +62,9 @@ public sealed partial class WhatsAppFormSendServiceTests
         harness.FormSource.Choices =
         [
             new StructuredFormChoice(Guid.NewGuid(), versionWithFlow, 1, "Con Flow", "CF", 2, [], []),
-            new StructuredFormChoice(Guid.NewGuid(), versionWithoutFlow, 2, "Sin Flow", "SF", 3, [], []),
+            new StructuredFormChoice(Guid.NewGuid(), versionWithoutFlow, 2, "Sin Flow", "SF", 0, [], [],
+                AppOnly: true, PublishedWithoutNumber: true),
+            new StructuredFormChoice(Guid.NewGuid(), Guid.NewGuid(), 1, "En la app", "APP", 0, [], [], AppOnly: true),
             new StructuredFormChoice(Guid.NewGuid(), versionWithFlow, 3, "Con tope", "CT", 1, [],
                 [new StructuredOfferProblem(Guid.NewGuid(), "Fallas", FormOfferErrors.TooManyOptionsCode, null, 20)]),
         ];
@@ -78,12 +80,18 @@ public sealed partial class WhatsAppFormSendServiceTests
         Assert.True(ready.Value.Available);
         Assert.Null(ready.Value.Reason);
         Assert.Equal("en-US", ready.Value.Culture);
-        Assert.Empty(ready.Value.Forms.Items[0].OfferProblems);
-        var problem = Assert.Single(ready.Value.Forms.Items[1].OfferProblems);
+        Assert.Empty(Assert.IsType<WhatsAppSendableFormResponse>(ready.Value.Forms.Items[0]).OfferProblems);
+        var app = Assert.IsType<WhatsAppAppOnlyFormResponse>(ready.Value.Forms.Items[2]);
+        Assert.True(app.AppOnly);
+        Assert.Equal("En la app", app.Name);
+        var serialized = JsonSerializer.SerializeToElement<WhatsAppFormChoiceResponse>(app, JsonSerializerOptions.Web);
+        Assert.Equal(["appOnly", "definitionId", "name", "prefix"],
+            serialized.EnumerateObject().Select(property => property.Name).Order());
+        var problem = Assert.Single(Assert.IsType<WhatsAppSendableFormResponse>(ready.Value.Forms.Items[1]).OfferProblems);
         Assert.Equal(WhatsAppErrors.FlowNotPublishedForNumberCode, problem.Code);
         Assert.Null(problem.FieldId);
         Assert.Null(problem.MaxOptions);
-        var overLimit = Assert.Single(ready.Value.Forms.Items[2].OfferProblems);
+        var overLimit = Assert.Single(Assert.IsType<WhatsAppSendableFormResponse>(ready.Value.Forms.Items[3]).OfferProblems);
         Assert.Equal((FormOfferErrors.TooManyOptionsCode, (int?)null, (int?)20), (overLimit.Code, overLimit.MinSelections, overLimit.MaxOptions));
 
         // Si en Internos la persona dejó de ser miembro activo, el botón queda apagado con NotEmployee.

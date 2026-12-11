@@ -59964,12 +59964,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "WhatsApp acepta 10 archivos por respuesta.",
+                      "detail": "Podés adjuntar hasta 10 archivos por respuesta.",
                       "code": "Forms.Draft.TooManyFiles",
                       "traceId": "example-trace-id",
                       "errors": {
                         "questions": [
-                          "WhatsApp acepta 10 archivos por respuesta."
+                          "Podés adjuntar hasta 10 archivos por respuesta."
                         ]
                       }
                     }
@@ -59979,12 +59979,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "WhatsApp accepts 10 files per response.",
+                      "detail": "You can attach up to 10 files per response.",
                       "code": "Forms.Draft.TooManyFiles",
                       "traceId": "example-trace-id",
                       "errors": {
                         "questions": [
-                          "WhatsApp accepts 10 files per response."
+                          "You can attach up to 10 files per response."
                         ]
                       }
                     }
@@ -60088,8 +60088,8 @@
             "status": 400,
             "code": "Forms.Draft.TooManyFiles",
             "field": "questions",
-            "es": "WhatsApp acepta 10 archivos por respuesta.",
-            "en": "WhatsApp accepts 10 files per response."
+            "es": "Podés adjuntar hasta 10 archivos por respuesta.",
+            "en": "You can attach up to 10 files per response."
           },
           {
             "status": 503,
@@ -60234,12 +60234,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "WhatsApp acepta 10 archivos por respuesta.",
+                      "detail": "Podés adjuntar hasta 10 archivos por respuesta.",
                       "code": "Forms.Draft.TooManyFiles",
                       "traceId": "example-trace-id",
                       "errors": {
                         "questions": [
-                          "WhatsApp acepta 10 archivos por respuesta."
+                          "Podés adjuntar hasta 10 archivos por respuesta."
                         ]
                       }
                     }
@@ -60249,12 +60249,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "WhatsApp accepts 10 files per response.",
+                      "detail": "You can attach up to 10 files per response.",
                       "code": "Forms.Draft.TooManyFiles",
                       "traceId": "example-trace-id",
                       "errors": {
                         "questions": [
-                          "WhatsApp accepts 10 files per response."
+                          "You can attach up to 10 files per response."
                         ]
                       }
                     }
@@ -60970,8 +60970,8 @@
             "status": 400,
             "code": "Forms.Draft.TooManyFiles",
             "field": "questions",
-            "es": "WhatsApp acepta 10 archivos por respuesta.",
-            "en": "WhatsApp accepts 10 files per response."
+            "es": "Podés adjuntar hasta 10 archivos por respuesta.",
+            "en": "You can attach up to 10 files per response."
           },
           {
             "status": 503,
@@ -140438,13 +140438,13 @@
             ],
             "format": "int32"
           },
-          "whatsAppConnected": {
-            "type": "boolean",
-            "description": "Hay un número de WhatsApp conectado."
-          },
           "appOnly": {
             "type": "boolean",
             "description": "El borrador se completa solo en la app. Se omite para false."
+          },
+          "whatsAppConnected": {
+            "type": "boolean",
+            "description": "Hay un número de WhatsApp conectado."
           }
         },
         "description": "El detalle de un formulario (E14, §5): su borrador actual, si el prefijo ya quedó fijo, la versión activa, la última publicación,\npermisos de quien consulta, si hay un número de WhatsApp conectado y quién guardó el borrador por última vez. El ciclo de vida\n(E17): quién lo dio de baja y cuándo, si tiene respuestas (`LastRecordNumber &gt; 0`) y, dado de baja, el retiro de WhatsApp."
@@ -140475,13 +140475,13 @@
               "$ref": "#/components/schemas/FormSectionTitleResponse"
             }
           },
-          "whatsAppConnected": {
-            "type": "boolean",
-            "description": "Hay un número de WhatsApp conectado."
-          },
           "appOnly": {
             "type": "boolean",
             "description": "El borrador se completa solo en la app. Se omite para false."
+          },
+          "whatsAppConnected": {
+            "type": "boolean",
+            "description": "Hay un número de WhatsApp conectado."
           }
         },
         "description": "Guardar el borrador: la versión nueva y las preguntas y los títulos con las identidades emitidas en el mismo orden."
@@ -152691,7 +152691,7 @@
           },
           "appOnly": {
             "type": "boolean",
-            "description": "El borrador se completa solo en la app. Se omite para false."
+            "description": "true publica solo en la app; false vuelve a habilitar WhatsApp. Si se omite, conserva el ajuste del borrador."
           }
         },
         "description": "Guardar el borrador de un formulario con la versión leída (E14, §5); responde 409 si otra persona guardó antes."
@@ -154163,6 +154163,12 @@
         ],
         "type": "object",
         "properties": {
+          "appOnly": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
           "definitionId": {
             "type": "string",
             "format": "uuid"
@@ -154172,15 +154178,10 @@
           },
           "prefix": {
             "type": "string"
-          },
-          "appOnly": {
-            "enum": [
-              true
-            ],
-            "type": "boolean"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "La fila apagada del selector para un formulario publicado explícitamente solo en la app."
       },
       "WhatsAppAudienceInput": {
         "type": "object",
@@ -156229,21 +156230,17 @@
       },
       "WhatsAppSendableFormResponse": {
         "required": [
-          "definitionId",
           "versionId",
           "versionNumber",
-          "name",
-          "prefix",
           "questionCount",
           "optionCounts",
-          "offerProblems"
+          "offerProblems",
+          "definitionId",
+          "name",
+          "prefix"
         ],
         "type": "object",
         "properties": {
-          "definitionId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "versionId": {
             "type": "string",
             "format": "uuid"
@@ -156251,12 +156248,6 @@
           "versionNumber": {
             "type": "integer",
             "format": "int32"
-          },
-          "name": {
-            "type": "string"
-          },
-          "prefix": {
-            "type": "string"
           },
           "questionCount": {
             "type": "integer",
@@ -156275,6 +156266,16 @@
             "items": {
               "$ref": "#/components/schemas/WhatsAppFormOfferProblemResponse"
             }
+          },
+          "definitionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
           },
           "appOnly": {
             "enum": [

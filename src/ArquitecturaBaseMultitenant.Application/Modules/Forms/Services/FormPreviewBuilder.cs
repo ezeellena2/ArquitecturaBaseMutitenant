@@ -28,7 +28,7 @@ internal sealed class FormPreviewBuilder(
         if (!await reader.ExistsAsync(formId, ct)) return FormDefinitionErrors.NotFound;
 
         var stored = await reader.FindPublishedVersionAsync(formId, versionId, ct);
-        if (stored is null || !channel.IsAvailable) return FormPublicationErrors.PreviewNotAvailable;
+        if (stored is null || stored.AppOnly || !channel.IsAvailable) return FormPublicationErrors.PreviewNotAvailable;
 
         return FormStructuredVersionBuilder.ToStructuredVersion(stored);
     }

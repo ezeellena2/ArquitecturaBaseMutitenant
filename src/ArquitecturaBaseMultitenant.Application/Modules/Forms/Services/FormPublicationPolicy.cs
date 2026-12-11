@@ -104,7 +104,7 @@ internal sealed class FormPublicationPolicy(
     }
 
     public async Task<FormDraftPublicationCheck> CheckDraftAsync(Guid definitionId, string name, string prefix, FormDraft draft,
-        int nextVersionNumber, IReadOnlyList<FormDraftQuestion>? activeQuestions, CancellationToken ct)
+        int nextVersionNumber, IReadOnlyList<FormDraftQuestion>? activeQuestions, CancellationToken ct, bool appOnly = false)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(prefix);
@@ -113,7 +113,7 @@ internal sealed class FormPublicationPolicy(
         var contentHash = ComputeContentHash(name, draft);
         if (files.CheckAttachments(draft) is { } fileError)
             return new FormDraftPublicationCheck(contentHash, [], [], fileError, []);
-        var scope = new DraftCheckScope(draft.Audience);
+        var scope = new DraftCheckScope(draft.Audience, appOnly);
         var issues = scope.Issues;
         Error? failure = null;
 
@@ -132,14 +132,18 @@ internal sealed class FormPublicationPolicy(
         var catalogError = await CheckCatalogQuestionsAsync(draft, scope, ct);
         failure ??= catalogError;
 
-        var structured = FormStructuredVersionBuilder.ToStructuredVersion(definitionId, Guid.Empty,
-            Math.Max(1, nextVersionNumber), prefix, name, draft, contentHash);
-        var channelCheck = files.CheckChannel(structured);
-        var channelError = AppendChannelIssues(channelCheck, issues);
-        failure ??= channelError;
-        if (channelCheck.RowsWarning is { } rowsWarning)
-            scope.Warnings.Add(new FormPublicationWarningResponse(rowsWarning.FieldId, FormPublicationWarningCode.RowsOverLimit,
-                rowsWarning.Max, null, rowsWarning.Limit, null, null));
+        StructuredFormCheck? channelCheck = null;
+        if (!appOnly)
+        {
+            var structured = FormStructuredVersionBuilder.ToStructuredVersion(definitionId, Guid.Empty,
+                Math.Max(1, nextVersionNumber), prefix, name, draft, contentHash);
+            channelCheck = files.CheckChannel(structured);
+            var channelError = AppendChannelIssues(channelCheck, issues);
+            failure ??= channelError;
+            if (channelCheck.RowsWarning is { } rowsWarning)
+                scope.Warnings.Add(new FormPublicationWarningResponse(rowsWarning.FieldId, FormPublicationWarningCode.RowsOverLimit,
+                    rowsWarning.Max, null, rowsWarning.Limit, null, null));
+        }
 
         var cappedIssues = issues.Count <= FormLimits.MaxPublicationIssues
             ? issues
@@ -148,7 +152,7 @@ internal sealed class FormPublicationPolicy(
         var warnings = scope.Warnings.Count <= FormRecipientFilterLimits.MaxPublicationWarnings
             ? scope.Warnings
             : [.. scope.Warnings.Take(FormRecipientFilterLimits.MaxPublicationWarnings)];
-        return new FormDraftPublicationCheck(contentHash, cappedIssues, changes, failure, warnings, channelCheck.ComponentCount);
+        return new FormDraftPublicationCheck(contentHash, cappedIssues, changes, failure, warnings, channelCheck?.ComponentCount);
     }
 
     /// <summary>Quien pidió publicar sigue con <c>forms.publish</c>: si lo perdió antes de tocar el canal, la publicación no sale (§6.4).</summary>
@@ -255,7 +259,7 @@ internal sealed class FormPublicationPolicy(
                 : FormDraftErrors.CatalogPresentationInvalid(index);
         }
 
-        var filtered = await recipientFilters.CheckAsync(index, question, scope.Audience, catalog, storedPresentation, scope.Reads, ct);
+        var filtered = await recipientFilters.CheckAsync(index, question, scope.Audience, catalog, storedPresentation, scope.Reads, ct, scope.AppOnly);
         scope.Warnings.AddRange(filtered.Warnings);
         if (filtered.Issue is not null)
         {
@@ -266,10 +270,10 @@ internal sealed class FormPublicationPolicy(
         var maxOptions = question.Type == FormQuestionType.MultiChoice
             ? FormLimits.MaxMultiChoiceOptions
             : FormLimits.MaxCatalogChoiceOptions;
-        if (!filtered.IsFiltered && catalog.ActiveItems > maxOptions)
+        if (!scope.AppOnly && !filtered.IsFiltered && catalog.ActiveItems > maxOptions)
         {
             issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
-                $"questions.{index}.catalogId", FormDraftErrors.CatalogTooLargeCode, maxOptions, catalog.ActiveItems));
+                $"questions.{index}.catalogId", FormDraftErrors.CatalogTooLargeCode, maxOptions, catalog.ActiveItems, WhatsApp: true));
             return FormDraftErrors.CatalogTooLarge(index);
         }
 
@@ -279,10 +283,11 @@ internal sealed class FormPublicationPolicy(
         var batch = filtered.Match is null
             ? await catalogReader.ListActiveItemBatchAsync(catalog.Id, fieldKeys, afterPosition: null, take, ct)
             : await catalogReader.ListMatchingActiveItemBatchAsync(catalog.Id, fieldKeys, filtered.Match, take, ct);
-        if (batch.Count > maxOptions)
+        if (!scope.AppOnly && batch.Count > maxOptions)
         {
             issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null, $"questions.{index}.catalogId",
-                FormDraftErrors.CatalogTooLargeCode, maxOptions, filtered.IsFiltered ? batch.Count : Math.Max(catalog.ActiveItems, batch.Count)));
+                FormDraftErrors.CatalogTooLargeCode, maxOptions, filtered.IsFiltered ? batch.Count : Math.Max(catalog.ActiveItems, batch.Count),
+                WhatsApp: true));
             return FormDraftErrors.CatalogTooLarge(index);
         }
 
@@ -351,9 +356,10 @@ internal sealed class FormPublicationPolicy(
     };
 
     /// <summary>Lo que junta una comprobación: los problemas, los avisos y lo que se lee una vez por borrador.</summary>
-    private sealed class DraftCheckScope(FormAudience audience)
+    private sealed class DraftCheckScope(FormAudience audience, bool appOnly)
     {
         public FormAudience Audience { get; } = audience;
+        public bool AppOnly { get; } = appOnly;
         public List<FormPublicationIssueResponse> Issues { get; } = [];
         public List<FormPublicationWarningResponse> Warnings { get; } = [];
         public Dictionary<Guid, FormCatalogPresentationRow?> Presentations { get; } = [];

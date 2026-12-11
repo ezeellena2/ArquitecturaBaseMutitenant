@@ -31,17 +31,17 @@ internal sealed partial class FormsContractContributor
         }
         foreach (var name in new[] { "FormOverviewResponse", "FormDetailResponse", "FormDraftUpdatedResponse" })
             AddEntryProperty(schemas, name, "whatsAppConnected", EntryBoolean("Hay un número de WhatsApp conectado."));
-        foreach (var name in new[] { "FormDetailResponse", "FormDraftUpdatedResponse", "UpdateFormDraftHttpRequest" })
+        foreach (var name in new[] { "FormDetailResponse", "FormDraftUpdatedResponse" })
             AddEntryProperty(schemas, name, "appOnly", EntryBoolean("El borrador se completa solo en la app. Se omite para false."));
+        AddEntryProperty(schemas, "UpdateFormDraftHttpRequest", "appOnly",
+            EntryBoolean("true publica solo en la app; false vuelve a habilitar WhatsApp. Si se omite, conserva el ajuste del borrador."));
         AddEntryProperty(schemas, "FormLifecycleResponse", "appOnly", EntryBoolean("La versión activa se completa solo en la app."));
         AddEntryProperty(schemas, "FormActiveVersionResponse", "appOnly", EntryBoolean("La versión activa se completa solo en la app."));
         AddEntryProperty(schemas, "FormLifecycleResponse", "loadsInApp", EntryBoolean("La versión activa admite respuestas de empleados en la app."));
         AddEntryProperty(schemas, "PublicationCheckResponse", "appOnly", EntryBoolean("La publicación comprobada se completa solo en la app."));
         AddEntryProperty(schemas, "FormPublicationIssueResponse", "whatsApp", EntryBoolean("El problema solo se aplica al publicar en WhatsApp."));
-        if (LogicSchema(schemas, "FormPublicationWarningCode") is { } warning)
-            ExtendLogicEnum(warning, "NoConnectedNumber");
-        if (LogicSchema(schemas, "FormPublicationWarningResponse") is { } warningResponse)
-            warningResponse.Required?.Remove("fieldId");
+        if (Property(schemas, nameof(FormPublicationWarningResponse), "fieldId") is { } warningField)
+            warningField.Type = JsonSchemaType.String;
         AddEntryProperty(schemas, nameof(FormAppPublicationResponse), "state", LogicEnum("Published"));
 
         if (LogicSchema(schemas, "FormQuestionType") is { } questionType)

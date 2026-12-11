@@ -42,7 +42,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
 
         var activeVersion = row.ActiveVersion is null
             ? null
-            : new FormActiveVersionResponse(row.ActiveVersion.Id, row.ActiveVersion.Number, row.ActiveVersion.PublishedAtUtc);
+            : new FormActiveVersionResponse(row.ActiveVersion.Id, row.ActiveVersion.Number, row.ActiveVersion.PublishedAtUtc, row.ActiveVersion.AppOnly);
 
         var publication = row.Publication is null
             ? null
@@ -74,6 +74,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.DeactivatedAtUtc is null ? null : (await retirement.DescribeAsync([row.Id], ct)).GetValueOrDefault(row.Id)?.Retirement)
         {
             MaxFileMiB = await fileSettings.EffectiveMaxFileMiBAsync(ct),
+            AppOnly = draft.AppOnly,
         };
     }
 
@@ -162,6 +163,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             Retirement: null)
         {
             MaxFileMiB = context.MaxFileMiB,
+            AppOnly = draft.AppOnly,
         };
     }
 

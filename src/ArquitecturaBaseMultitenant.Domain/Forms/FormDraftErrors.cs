@@ -5,9 +5,13 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// <summary>Errores del borrador de un formulario y sus preguntas (E14, §4, y sus filtros, E16); los textos están en FormsTexts.</summary>
 public static class FormDraftErrors
 {
+    public const string AppOnlyForCustomersCode = "Forms.Draft.AppOnlyForCustomers";
+    public static readonly Error AppOnlyForCustomers =
+        Field(AppOnlyForCustomersCode, "Customers answer only on WhatsApp.", "appOnly", ErrorType.Validation);
+
     public const string TooManyFilesCode = "Forms.Draft.TooManyFiles";
     public static Error TooManyFiles(int count) => Field(TooManyFilesCode,
-        "WhatsApp accepts 10 files per response.", "questions", ErrorType.Validation) with
+        "A response can include up to 10 files.", "questions", ErrorType.Validation) with
         {
             Metadata = new Dictionary<string, object?> { ["limit"] = FormFileLimits.MaxFilesPerResponse, ["length"] = count },
         };

@@ -17,6 +17,8 @@ public sealed class FormVersion : Entity, ITenantOwned
     public int Number { get; private set; }
     public string Name { get; private set; } = string.Empty;
     public FormAudience Audience { get; private set; }
+    public bool AppOnly { get; private set; }
+    public bool PublishedWithoutNumber { get; private set; }
     public string QuestionsJson { get; private set; } = "[]";
     public string? TitlesJson { get; private set; }
     public string SubmitLabel { get; private set; } = string.Empty;
@@ -26,7 +28,7 @@ public sealed class FormVersion : Entity, ITenantOwned
     public int? MaxFileBytes { get; private set; }
 
     public static Result<FormVersion> Seal(FormDefinition definition, int number, Guid createdByUserId, DateTime createdAtUtc,
-        int? maxFileBytes = null)
+        int? maxFileBytes = null, bool publishWithoutNumber = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
@@ -48,6 +50,8 @@ public sealed class FormVersion : Entity, ITenantOwned
             Number = number,
             Name = definition.Name,
             Audience = draft.Audience,
+            AppOnly = draft.AppOnly || publishWithoutNumber,
+            PublishedWithoutNumber = publishWithoutNumber && !draft.AppOnly,
             QuestionsJson = questionsJson,
             TitlesJson = titlesJson,
             SubmitLabel = draft.SubmitLabel,

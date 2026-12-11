@@ -122,7 +122,9 @@ public sealed record StructuredFormVersion(
     IReadOnlyList<StructuredFormQuestion> Questions,
     IReadOnlyList<StructuredSectionTitle> Titles,
     string ContentHash,
-    int? MaxFileBytes = null)
+    int? MaxFileBytes = null,
+    bool AppOnly = false,
+    bool PublishedWithoutNumber = false)
 {
     public override string ToString() => nameof(StructuredFormVersion);
 }
@@ -188,7 +190,9 @@ public sealed record StructuredFormChoice(
     string Prefix,
     int QuestionCount,
     IReadOnlyList<StructuredOptionCount> OptionCounts,
-    IReadOnlyList<StructuredOfferProblem> OfferProblems)
+    IReadOnlyList<StructuredOfferProblem> OfferProblems,
+    bool AppOnly = false,
+    bool PublishedWithoutNumber = false)
 {
     public override string ToString() => nameof(StructuredFormChoice);
 }
