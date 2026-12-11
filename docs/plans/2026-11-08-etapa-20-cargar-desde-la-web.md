@@ -1,14 +1,15 @@
 # E20 · Cargar una respuesta desde la web · plan ejecutable
 
-**Estado:** en curso (KAN-212) · Spec: `docs/plans/formularios/20-cargar-desde-la-web.md` y sus partes `20-parte-contrato-datos-y-pasos.md` y `20-parte-errores-y-celular.md`. Tableros redibujados y aprobados en el lienzo v189 (vigente v192, decisión 287), con el recorrido guiado `cargar-una-respuesta`.
+**Estado:** en curso (KAN-197). Implementación en `main`, pendiente de revisión integral y verificación operativa. La spec está en `docs/plans/formularios/20-cargar-desde-la-web.md` y sus partes `20-parte-contrato-datos-y-pasos.md` y `20-parte-errores-y-celular.md`. Tableros redibujados y aprobados en el lienzo v189 (vigente v192, decisión 287), con el recorrido guiado `cargar-una-respuesta`.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
 | Contrato | K0 | Hecha |
 | Contrato | K1 | Hecha |
-| Back | B1–B7 | Hechas |
-| Back | B8–B9 | En curso |
+| Back | B1–B9 | Hechas |
 | Front | F1–F10 | Hechas |
+| Hito 1 | Revisión integral y suites completas | Pendiente |
+| Hito 2 | Contrato, E2E real, galería y recorrido | Pendiente |
 
 ## Forma de trabajo
 
