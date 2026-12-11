@@ -266,4 +266,7 @@
   <data name="Forms.Record.LocationInvalid" xml:space="preserve">
     <value>Revisá la ubicación y volvé a pedirla.</value>
   </data>
+  <data name="RecordExport.Location.Latitude" xml:space="preserve"><value>Latitud</value></data>
+  <data name="RecordExport.Location.Longitude" xml:space="preserve"><value>Longitud</value></data>
+  <data name="RecordExport.Location.Accuracy" xml:space="preserve"><value>Precisión (m)</value></data>
 </root>

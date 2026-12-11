@@ -93,9 +93,12 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
                 : null;
             var original = owners[inbound.Sender];
             var kind = inbound.Text is not null && text is null ? WhatsAppMessageKind.Authentication : inbound.Kind;
+            var encryptedText = inbound.Location is { } point && route.OrganizationId is { } locationOrg
+                ? protector.Protect(WhatsAppFlowLocationPayload.Write(point), locationOrg)
+                : text is null ? null : protector.Protect(text);
             var message = WhatsAppMessage.Create(inbound.PhoneNumberId, inbound.Wamid, WhatsAppMessage.InboundEventType, WhatsAppMessageDirection.Inbound,
                 kind, WhatsAppMessageStatus.Pending, inbound.OccurredAtUtc, nowUtc, contact.Id,
-                text is null ? null : protector.Protect(text), originalUserId: original?.UserId,
+                encryptedText, originalUserId: original?.UserId,
                 originalMethodId: original?.MethodId, replyId: inbound.ReplyId, channelId: route.Id, contentType: inbound.ContentType,
                 encryptedProfileName: profileName is null ? null : protector.Protect(profileName),
                 protectedFlowResponse: protectedFlowResponse);

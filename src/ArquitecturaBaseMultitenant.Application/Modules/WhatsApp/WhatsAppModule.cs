@@ -27,6 +27,8 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppChatFileService, WhatsAppChatFileService>();
         services.AddScoped<IQueuedMessageConsumer<Models.DownloadChatMedia>>(provider => provider.GetRequiredService<IWhatsAppChatFileService>());
         services.AddScoped<WhatsAppInboundMediaWriter>();
+        services.AddScoped<WhatsAppFlowLocationWriter>();
+        services.AddScoped<WhatsAppOrganizationInboundContentWriter>();
         services.AddScoped<WhatsAppChatMediaWriter>();
         services.AddScoped<WhatsAppChatMediaResolver>();
         services.AddScoped<IFileUseContributor, WhatsAppChatFileUseContributor>();

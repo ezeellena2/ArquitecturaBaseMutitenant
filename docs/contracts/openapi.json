@@ -43916,7 +43916,206 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "required": [
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "instance": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "retryAfter": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "attemptsLeft": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "dailyLimit": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "dailyResetAtUtc": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "date-time"
+                    },
+                    "monthlyResetAtUtc": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "date-time"
+                    },
+                    "n": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "uses": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "invalidCount": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "invalidRows": {
+                      "maxItems": 50,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "required": [
+                          "position",
+                          "itemId",
+                          "text",
+                          "reason"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer",
+                            "format": "int32"
+                          },
+                          "itemId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "enum": [
+                              "required",
+                              "range",
+                              "length",
+                              "invalid"
+                            ],
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "length": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "publicationId": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "uuid"
+                    },
+                    "forms": {
+                      "maxItems": 3,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/FormCatalogFieldUsage"
+                      }
+                    },
+                    "issues": {
+                      "maxItems": 200,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/FormPublicationIssueResponse"
+                      }
+                    },
+                    "count": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "dataName": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "fieldLabel": {
+                      "type": "string",
+                      "description": "Etiqueta de la pregunta cuya opción fue retirada, si está disponible."
+                    }
+                  }
                 },
                 "examples": {
                   "Request.InProgress.es": {

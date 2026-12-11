@@ -130,6 +130,14 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
         var multiple = question.Type == FormQuestionType.MultiChoice;
         if (showQuestion || shows(question.ColumnKey))
         {
+            if (question.Type == FormQuestionType.Location)
+            {
+                yield return LocationColumn(question, texts, "Latitude", point => point.Latitude);
+                yield return LocationColumn(question, texts, "Longitude", point => point.Longitude);
+                yield return LocationColumn(question, texts, "Accuracy", point => point.AccuracyMeters);
+                yield break;
+            }
+
             var header = question.Currency is { } currency ? $"{question.Label} ({currency})" : question.Label;
             yield return new(header, row => Answer(row, question, texts, value => ValueCell(value, question, texts)));
             if (question.CatalogId is { } catalogId && schema.CatalogsById.TryGetValue(catalogId, out var catalog)
@@ -142,6 +150,13 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
             || (showQuestion && subcolumn.Role != FormCatalogFieldRole.Filter)))
             yield return new(subcolumn.Label, row => Answer(row, question, texts, value => SealedFieldCell(value, subcolumn, multiple, texts)));
     }
+
+    private static FormRecordSheetColumn LocationColumn(FormRecordSchemaQuestion question, SheetTexts texts, string component,
+        Func<FormRecordLocationValueResponse, decimal?> select) =>
+        new(FormRecordColumnsBuilder.SubcolumnLabel(question.Label, texts.Get("RecordExport.Location." + component)),
+            row => Answer(row, question, texts, value => value is FormRecordLocationValueResponse point && select(point) is { } number
+                ? new FormRecordCell(null, Number: number, Format: FormCatalogExportBuilder.ExcelNumberFormat(6))
+                : FormRecordCell.Blank));
 
     // «—» si la pregunta no existía en la versión de la respuesta; vacía si quedó sin responder.
     private static FormRecordCell Answer(FormRecordSheetRow row, FormRecordSchemaQuestion question, SheetTexts texts,

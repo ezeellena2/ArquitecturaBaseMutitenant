@@ -12,6 +12,8 @@ public enum WhatsAppFlowSessionState
     Receiving,
 }
 
+public enum WhatsAppFlowLocationState { Requested, Received, Skipped }
+
 /// <summary>
 /// Sesión durable de un formulario enviado desde una conversación de WhatsApp de la organización (E14, §3, §6.6 y 270).
 /// El <c>flow_token</c> viaja solo hacia Meta; acá se guarda únicamente su SHA-256 (<see cref="TokenHash"/>).
@@ -46,6 +48,8 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public int? ExpectedFileCount { get; private set; }
     public string? ProtectedOffer { get; private set; }
     public string? OfferHash { get; private set; }
+    public WhatsAppFlowLocationState? LocationState { get; private set; }
+    public string? ProtectedLocation { get; private set; }
 
     public static WhatsAppFlowSession CreateForMember(
         Guid conversationId,
@@ -100,12 +104,41 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     /// <summary>La cuenta se eliminó (B11): olvida su usuario en quién envió y en quién recibió, sin perder la sesión.</summary>
     public void ForgetUser(Guid userId)
     {
-        if (RecipientUserId == userId) RecipientUserId = null;
+        if (RecipientUserId == userId)
+        {
+            RecipientUserId = null;
+            ProtectedLocation = null;
+        }
         if (SentByUserId == userId) SentByUserId = null;
     }
 
     /// <summary>Limpia la oferta cifrada cuando la sesión ya se procesó o venció (§6.9).</summary>
-    public void ClearOffer() => ProtectedOffer = null;
+    public void ClearOffer()
+    {
+        ProtectedOffer = null;
+        ProtectedLocation = null;
+    }
+
+    public void RequestLocation(string protectedPendingFlow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(protectedPendingFlow);
+        if (LocationState is not null || State != WhatsAppFlowSessionState.Pending)
+            throw new InvalidOperationException("Only a new pending flow can request a location.");
+        LocationState = WhatsAppFlowLocationState.Requested;
+        ProtectedLocation = protectedPendingFlow;
+    }
+
+    public bool CanResolveLocation(DateTime occurredAtUtc, DateTime nowUtc) => LocationState == WhatsAppFlowLocationState.Requested
+        && State == WhatsAppFlowSessionState.Pending && ProtectedLocation is not null && ReplacedBySessionId is null
+        && ResponseMessageId is null && SentAtUtc <= occurredAtUtc && occurredAtUtc <= ExpiresAtUtc && nowUtc < ExpiresAtUtc;
+
+    public void ResolveLocation(string? protectedPoint)
+    {
+        if (LocationState != WhatsAppFlowLocationState.Requested || State != WhatsAppFlowSessionState.Pending)
+            throw new InvalidOperationException("The flow is not waiting for a location.");
+        ProtectedLocation = protectedPoint;
+        LocationState = protectedPoint is null ? WhatsAppFlowLocationState.Skipped : WhatsAppFlowLocationState.Received;
+    }
 
     /// <summary>Asocia el mensaje entrante mientras la respuesta se valida y captura en Forms (<c>Saving</c>, §6.7).</summary>
     public void AttachResponse(Guid responseMessageId)

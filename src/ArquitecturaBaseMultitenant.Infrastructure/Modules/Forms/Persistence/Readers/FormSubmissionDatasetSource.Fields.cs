@@ -18,7 +18,7 @@ internal sealed partial class FormSubmissionDatasetSource
         foreach (var filter in filters)
         {
             if (!fields.TryGetValue(filter.Dimension, out var field) || field.Subcolumn is not null
-                || field.Kind == FieldKind.Files || field.Question.Type == FormQuestionType.Rows)
+                || field.Kind is FieldKind.Files or FieldKind.Location || field.Question.Type == FormQuestionType.Rows)
                 continue;
 
             var question = field.Question;
@@ -59,6 +59,7 @@ internal sealed partial class FormSubmissionDatasetSource
             FieldKind.YesNo => Field(row => first.Where(value => value.RecordId == row.Record.Id).Select(value => value.BoolValue).FirstOrDefault()),
             FieldKind.Text => Field(row => first.Where(value => value.RecordId == row.Record.Id).Select(value => value.TextValue).FirstOrDefault()),
             FieldKind.Files => Field(row => fileRows.Any(file => file.RecordId == row.Record.Id)),
+            FieldKind.Location => Field(row => first.Any(value => value.RecordId == row.Record.Id)),
             _ => throw new InvalidOperationException("Unknown form report field."),
         };
     }

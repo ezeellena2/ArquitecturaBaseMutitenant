@@ -335,6 +335,12 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         var to = RecipientOf(message, argentinaWithoutNine);
         if (message.Body is not null)
         {
+            if (message.LocationRequest)
+                return new
+                {
+                    messaging_product = "whatsapp", recipient_type = "individual", to, type = "interactive",
+                    interactive = new { type = "location_request_message", body = new { text = message.Body }, action = new { name = "send_location" } },
+                };
             if (message.Kind == ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppMessageKind.Text)
                 return new { messaging_product = "whatsapp", recipient_type = "individual", to, type = "text", text = new { body = message.Body } };
             var interactive = new System.Text.Json.Nodes.JsonObject

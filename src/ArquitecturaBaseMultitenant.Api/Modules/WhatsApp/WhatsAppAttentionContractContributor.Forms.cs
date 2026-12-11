@@ -99,6 +99,9 @@ internal sealed partial class WhatsAppAttentionContractContributor
         // El esquema de mensajes personales conserva su enum, sin el contenido exclusivo de números de organización.
         if (!schemas.TryGetValue("WhatsAppChatMessageResponse", out var value) || value is not OpenApiSchema { Properties: { } properties })
             return;
+        if (schemas.TryGetValue("WhatsAppChatMessageKind", out var kind)
+            && kind is OpenApiSchema { Enum: { } baseKinds } baseSchema)
+            baseSchema.Enum = [.. baseKinds.Where(node => node?.GetValue<string>() is not ("Location" or "LocationRequest"))];
         const string request = "WhatsAppChatLocationRequestResponse";
         const string location = "WhatsAppChatLocationResponse";
         schemas[request] = new OpenApiSchema

@@ -50,7 +50,7 @@ internal static class FormSubmissionReportFields
         ReportDimensionType.CivilDate => DateOperators,
         ReportDimensionType.Text when field.Kind == FieldKind.CatalogChoice => [ReportFilterOperator.In],
         ReportDimensionType.Text => [ReportFilterOperator.Contains],
-        ReportDimensionType.Bool when field.Kind == FieldKind.Files => [ReportFilterOperator.Eq],
+        ReportDimensionType.Bool when field.Kind is FieldKind.Files or FieldKind.Location => [ReportFilterOperator.Eq],
         _ => [ReportFilterOperator.In],
     };
 
@@ -90,6 +90,7 @@ internal static class FormSubmissionReportFields
         FormQuestionType.YesNo => new(question, null, FieldKind.YesNo, ReportDimensionType.Bool),
         FormQuestionType.Date => new(question, null, FieldKind.Date, ReportDimensionType.CivilDate),
         FormQuestionType.Photo or FormQuestionType.Document => new(question, null, FieldKind.Files, ReportDimensionType.Bool),
+        FormQuestionType.Location => new(question, null, FieldKind.Location, ReportDimensionType.Bool),
         _ => null,
     };
 
@@ -119,5 +120,5 @@ internal static class FormSubmissionReportFields
         internal bool Money => Subcolumn is null && Question.RowsOf is null && Question.Currency is not null;
     }
 
-    internal enum FieldKind { Choice, CatalogChoice, Number, YesNo, Date, Text, Files }
+    internal enum FieldKind { Choice, CatalogChoice, Number, YesNo, Date, Text, Files, Location }
 }

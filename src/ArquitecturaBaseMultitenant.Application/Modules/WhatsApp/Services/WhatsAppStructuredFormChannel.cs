@@ -55,7 +55,11 @@ internal sealed class WhatsAppStructuredFormChannel(
             .Select(item => new StructuredFormIssue(item.question.FieldId, null, null, $"questions.{item.index}",
                 WhatsAppErrors.FlowDependentListNotSupportedCode)).ToArray();
 
-        return dependentLists.Length == 0 ? check : check with { Issues = [.. check.Issues, .. dependentLists] };
+        var extraLocations = version.Questions.Select((question, index) => (question, index))
+            .Where(item => item.question.Type == StructuredQuestionType.Location).Skip(1)
+            .Select(item => new StructuredFormIssue(item.question.FieldId, null, null, $"questions.{item.index}",
+                WhatsAppErrors.FlowTooManyLocationsCode));
+        return check with { Issues = [.. check.Issues, .. dependentLists, .. extraLocations] };
     }
 
     public async Task<StructuredPublicationResult> PublishAsync(StructuredPublicationRequest request, CancellationToken ct)

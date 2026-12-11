@@ -158,7 +158,7 @@ internal sealed partial class FormsContractContributor
         var recordLocation = RecordValueName + "FormRecordLocationValueResponse";
         schemas[recordLocation] = EntryLocation(withKind: true);
         var reference = new OpenApiSchemaReference(recordLocation, document);
-        variants.Add(reference);
+        if (!mapping.ContainsKey("location")) variants.Add(reference);
         mapping["location"] = reference;
     }
 
@@ -219,12 +219,38 @@ internal sealed partial class FormsContractContributor
             });
             DescribeEntryQuery(operation, "dependsOn", LogicFieldId("Opción de catálogo elegida en la pregunta de la que depende."));
         }
-        if (path == EntrySubmitPath) DescribeEntryUpload(document, operation);
+        if (path == EntrySubmitPath)
+        {
+            DescribeEntryUpload(document, operation);
+            DescribeEntryConflict(document, operation);
+        }
         if (method == HttpMethod.Get && (path == FormsPrefix || path == FormsPrefix + "/overview"))
         {
             if (operation.Parameters?.OfType<OpenApiParameter>().FirstOrDefault(item => string.Equals(item.Name, "sort", StringComparison.OrdinalIgnoreCase)) is { } sort)
                 sort.Description += " E20 suma appOnly y -appOnly (Dónde se completa).";
         }
+    }
+
+    private static void DescribeEntryConflict(OpenApiDocument document, OpenApiOperation operation)
+    {
+        if (document.Components?.Schemas is not { } schemas || LogicSchema(schemas, "ProblemDetails") is not { Properties: { } properties } problem
+            || operation.Responses?["409"].Content?.TryGetValue("application/problem+json", out var media) != true || media is null) return;
+
+        var entryProperties = new Dictionary<string, IOpenApiSchema>(properties, StringComparer.Ordinal)
+        {
+            ["fieldLabel"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Description = "Etiqueta de la pregunta cuya opción fue retirada, si está disponible.",
+            },
+        };
+        media.Schema = new OpenApiSchema
+        {
+            Type = problem.Type,
+            Required = problem.Required,
+            Properties = entryProperties,
+            AdditionalPropertiesAllowed = problem.AdditionalPropertiesAllowed,
+        };
     }
 
     private static void DescribeEntryUpload(OpenApiDocument document, OpenApiOperation operation)

@@ -95,6 +95,7 @@ public sealed record FormRecordCompanyResponse(Guid Id, string Name)
 [JsonDerivedType(typeof(FormRecordHiddenValueResponse), "hidden")]
 [JsonDerivedType(typeof(FormRecordMoneyValueResponse), "money")]
 [JsonDerivedType(typeof(FormRecordRowsValueResponse), "rows")]
+[JsonDerivedType(typeof(FormRecordLocationValueResponse), "location")]
 public abstract record FormRecordValueResponse
 {
     public override string ToString() => GetType().Name;
@@ -122,6 +123,13 @@ public sealed record FormRecordDateValueResponse(DateOnly Date) : FormRecordValu
 public sealed record FormRecordBoolValueResponse(bool Bool) : FormRecordValueResponse
 {
     public override string ToString() => nameof(FormRecordBoolValueResponse);
+}
+
+/// <summary>El punto guardado, con precisión en metros cuando la informó el dispositivo.</summary>
+public sealed record FormRecordLocationValueResponse(decimal Latitude, decimal Longitude,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? AccuracyMeters) : FormRecordValueResponse
+{
+    public override string ToString() => nameof(FormRecordLocationValueResponse);
 }
 
 /// <summary>Opciones elegidas en «Elegir una» o «Elegir varias», en el orden en que se eligieron (E15, precisión 5).</summary>
@@ -245,6 +253,13 @@ public sealed record FormRecordDetailResponse(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FormRecordEnteredByResponse? EnteredBy { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? LocationRequested { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? LocationReceived { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? LocationSkipped { get; init; }
 
     public override string ToString() => nameof(FormRecordDetailResponse);
 }

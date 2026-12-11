@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -309,7 +310,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         Guid[] formMessageIds =
         [
             .. items
-                .Where(item => item.Kind == WhatsAppChatMessageKind.Form)
+                .Where(item => item.Kind is WhatsAppChatMessageKind.Form or WhatsAppChatMessageKind.LocationRequest)
                 .Select(item => item.Id),
         ];
 
@@ -360,15 +361,32 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                             && inbound.EventType == WhatsAppMessage.InboundEventType
                             && inbound.Status == WhatsAppMessageStatus.Failed
                             && inbound.NextAttemptAtUtc != null
-                        select inbound.Id).Any()))
+                        select inbound.Id).Any(),
+                session == null ? null : session.LocationState))
             .ToDictionaryAsync(detail => detail.MessageId, ct);
 
         return
         [
             .. items.Select(item => details.TryGetValue(item.Id, out var detail)
-                ? item with { Form = WhatsAppFormMessageStateBuilder.Build(detail, nowUtc) }
+                ? WithFormOrLocationRequest(item, detail, nowUtc)
                 : item),
         ];
+    }
+
+    private static WhatsAppChatMessageResponse WithFormOrLocationRequest(WhatsAppChatMessageResponse item, WhatsAppFormMessageRow detail,
+        DateTime nowUtc)
+    {
+        if (item.Kind != WhatsAppChatMessageKind.LocationRequest)
+            return item with { Form = WhatsAppFormMessageStateBuilder.Build(detail, nowUtc) };
+
+        var state = detail.LocationState switch
+        {
+            WhatsAppFlowLocationState.Received => "Received",
+            WhatsAppFlowLocationState.Skipped => "Skipped",
+            _ when detail.SessionExpiresAtUtc <= nowUtc => "Expired",
+            _ => "Waiting",
+        };
+        return detail.SessionFormName is { } name ? item with { Text = null, LocationRequest = new(name, state) } : item;
     }
 
     private static WhatsAppConversationRow Row(ConversationProjection row, WhatsAppConversationLastFormResponse? lastForm,
@@ -407,11 +425,14 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         var (status, reason) = row.Direction == WhatsAppMessageDirection.Inbound || row.Kind == WhatsAppChatMessageKind.Note
             ? (row.Status, row.FailureReason)
             : ResolveOutboundStatus(row.Status, row.FailureReason, row.OutboxStatus, row.OutboxError);
-        return new(row.Id, row.Kind, row.Direction, row.Author, row.Text, row.MediaKind, status, reason, row.CreatedAtUtc)
+        var isLocation = row.Kind == WhatsAppChatMessageKind.Location;
+        var point = isLocation ? StructuredRecordLocation.Read(row.Text) : null;
+        return new(row.Id, row.Kind, row.Direction, row.Author, isLocation ? null : row.Text, row.MediaKind, status, reason, row.CreatedAtUtc)
         {
             ReviewedByName = row.ReviewedByName,
             ReviewedAtUtc = row.ReviewedAtUtc,
             SentFromPhone = row.SentFromPhone,
+            Location = point is null ? null : new(point.Latitude, point.Longitude),
         };
     }
 

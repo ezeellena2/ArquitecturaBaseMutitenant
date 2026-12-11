@@ -101,6 +101,7 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
                         required = true,
                         options = new[] { new { label = "Ana Gómez" } },
                     },
+                    new { type = "Location", label = "Ubicación", required = false },
                 },
             }),
         })
@@ -137,6 +138,7 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
         var textFieldId = detail.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
         var choiceFieldId = detail.GetProperty("questions")[1].GetProperty("fieldId").GetGuid();
         var choiceOptionId = detail.GetProperty("questions")[1].GetProperty("options")[0].GetProperty("choiceId").GetGuid();
+        var locationFieldId = detail.GetProperty("questions")[2].GetProperty("fieldId").GetGuid();
 
         // Capturamos una respuesta del miembro que se da de baja y otra del miembro que permanece, más una barrera vigente y los ajustes
         // del tablero de cada uno.
@@ -150,7 +152,8 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
             "Relevamiento de Juan Pérez",
             choiceFieldId,
             choiceOptionId,
-            "Ana Gómez");
+            "Ana Gómez",
+            locationFieldId);
         Guid stayingRecordId = await CaptureMemberRecordAsync(
             host.Services,
             tenantId,
@@ -161,7 +164,8 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
             "Relevamiento de Sofía Ruiz",
             choiceFieldId,
             choiceOptionId,
-            "Ana Gómez");
+            "Ana Gómez",
+            locationFieldId);
 
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var directory = FormCatalog.CreateMembers("Integrantes sellados", null,
@@ -243,6 +247,8 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
 
         var stayingRecord = await verifyDb.Set<FormRecord>().AsNoTracking().SingleAsync(r => r.Id == stayingRecordId, Ct);
         Assert.Equal(stayingAccount.UserId, stayingRecord.RespondentUserId);
+        Assert.Equal(3, await verifyDb.Set<FormRecordValue>().CountAsync(value => value.RecordId == stayingRecordId
+            && value.FieldId == locationFieldId && value.Type == FormQuestionType.Location, Ct));
         var rows = await verifyDb.Set<FormRecordRowValue>().AsNoTracking().Where(row => row.RecordId == stayingRecordId)
             .OrderBy(row => row.RowPosition).ToArrayAsync(Ct);
         Assert.Equal(["", "Integrante que sigue", "Opción a mano"], rows.Select(row => row.ChoiceLabel));
@@ -450,7 +456,8 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
         string textValue,
         Guid choiceFieldId,
         Guid choiceOptionId,
-        string choiceLabel)
+        string choiceLabel,
+        Guid locationFieldId)
     {
         await using var scope = rootServices.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -465,6 +472,7 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
             [
                 new StructuredCapturedValue(textFieldId, Text: textValue),
                 new StructuredCapturedValue(choiceFieldId, Choices: [new StructuredChosenOption(choiceOptionId, choiceLabel)]),
+                new StructuredCapturedValue(locationFieldId, Location: new StructuredRecordLocation(-34.603722m, -58.381592m, 10m)),
             ],
             "es-AR");
 

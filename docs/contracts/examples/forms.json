@@ -9843,10 +9843,6 @@
             "photoSource": null,
             "minFiles": null,
             "maxFiles": null,
-            "visibleIf": null,
-            "calculation": null,
-            "rows": null,
-            "rowsOf": null,
             "options": {
               "total": 2,
               "single": null,
@@ -9868,13 +9864,10 @@
             "photoSource": null,
             "minFiles": null,
             "maxFiles": null,
-            "visibleIf": null,
-            "calculation": null,
             "rows": {
               "minRows": 1,
               "maxRows": 2
-            },
-            "rowsOf": null
+            }
           },
           {
             "fieldId": "00000000-0000-4000-8000-000000000140",
@@ -9891,9 +9884,6 @@
             "photoSource": null,
             "minFiles": null,
             "maxFiles": null,
-            "visibleIf": null,
-            "calculation": null,
-            "rows": null,
             "rowsOf": "00000000-0000-4000-8000-000000000139"
           },
           {
@@ -9911,7 +9901,6 @@
             "photoSource": null,
             "minFiles": null,
             "maxFiles": null,
-            "visibleIf": null,
             "calculation": {
               "tokens": [
                 {
@@ -9921,7 +9910,6 @@
               ],
               "decimals": 2
             },
-            "rows": null,
             "rowsOf": "00000000-0000-4000-8000-000000000139"
           },
           {
@@ -9938,11 +9926,7 @@
             "presentation": null,
             "photoSource": "CameraOrGallery",
             "minFiles": 0,
-            "maxFiles": 2,
-            "visibleIf": null,
-            "calculation": null,
-            "rows": null,
-            "rowsOf": null
+            "maxFiles": 2
           }
         ],
         "titles": []
@@ -11147,6 +11131,93 @@
         "totalPages": 1,
         "hasPrevious": false,
         "hasNext": false
+      }
+    },
+    {
+      "name": "Publicar un formulario con ubicación en la app",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 200,
+      "body": {
+        "publicationId": "00000000-0000-4000-8000-000000000153",
+        "state": "Published"
+      }
+    },
+    {
+      "name": "Rechazar una ubicación fuera de rango",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá la ubicación y volvé a pedirla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.LocationInvalid",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000154": [
+            "Revisá la ubicación y volvé a pedirla."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cargar una ubicación desde la app",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records",
+      "status": 201,
+      "body": {
+        "recordId": "00000000-0000-4000-8000-000000000155",
+        "displayNumber": "VAC-000001",
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "calculations": []
+      }
+    },
+    {
+      "name": "Leer la ubicación sellada de una respuesta propia",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000155",
+        "displayNumber": "VAC-000001",
+        "versionNumber": 1,
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "channel": "web",
+        "respondent": {
+          "kind": "Member",
+          "id": "00000000-0000-4000-8000-000000000147",
+          "name": null
+        },
+        "companies": [],
+        "formName": "Visita a cliente",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000154",
+            "type": "Location",
+            "label": "Ubicación de la visita",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          }
+        ],
+        "titles": [],
+        "values": {
+          "00000000-0000-4000-8000-000000000154": {
+            "kind": "location",
+            "latitude": -34.6037230000,
+            "longitude": -58.3815930000,
+            "accuracyMeters": 25.0000000000
+          }
+        },
+        "sentBy": null,
+        "conversationId": null,
+        "conversationInbox": null,
+        "enteredBy": {
+          "name": null,
+          "atUtc": "2026-11-27T12:00:00Z"
+        }
       }
     },
     {

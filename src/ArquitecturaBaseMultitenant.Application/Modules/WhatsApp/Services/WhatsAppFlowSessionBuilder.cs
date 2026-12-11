@@ -13,7 +13,8 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Sesión durable y mensaje de outbox listos para persistirse en la misma transacción (E14, §6.6 y §6b.2).</summary>
-internal sealed record WhatsAppBuiltFlowSession(WhatsAppFlowSession Session, WhatsAppOutboundMessage Outbound, string BodyText)
+internal sealed record WhatsAppBuiltFlowSession(WhatsAppFlowSession Session, WhatsAppOutboundMessage Outbound, string BodyText,
+    WhatsAppOutboundMessage? LocationSkip = null)
 {
     public override string ToString() => nameof(WhatsAppBuiltFlowSession);
 }
@@ -149,6 +150,25 @@ internal sealed class WhatsAppFlowSessionBuilder(
             Flow: flowPayload);
         outbound.Validate();
 
-        return new WhatsAppBuiltFlowSession(session, outbound, bodyText);
+        return sendable.Version.Questions.FirstOrDefault(question => question.Type == StructuredQuestionType.Location) is { } location
+            ? BuildLocationRequest(session, outbound, location)
+            : new WhatsAppBuiltFlowSession(session, outbound, bodyText);
+    }
+
+    private WhatsAppBuiltFlowSession BuildLocationRequest(WhatsAppFlowSession session, WhatsAppOutboundMessage flow,
+        StructuredFormQuestion location)
+    {
+        var organization = tenantContext.RequiredTenantId;
+        var deferred = new WhatsAppWaitingLocation(location.FieldId, location.Required, flow with { OrganizationId = organization });
+        session.RequestLocation(protector.Protect(WhatsAppFlowLocationPayload.Write(deferred), organization));
+        var text = WhatsAppTexts.Get("Flow.LocationRequest", session.Culture).Replace("{0}", session.FormName, StringComparison.Ordinal);
+        var request = flow with { Flow = null, LocationRequest = true, Body = text, OrganizationId = organization };
+        var skip = location.Required ? null : request with
+        {
+            LocationRequest = false,
+            Body = WhatsAppTexts.Get("Flow.LocationOptional", session.Culture),
+            ReplyButtons = [new(WhatsAppFlowLocationReply.Create(session.Id), WhatsAppTexts.Get("Flow.LocationSkip", session.Culture))],
+        };
+        return new WhatsAppBuiltFlowSession(session, request, text, skip);
     }
 }

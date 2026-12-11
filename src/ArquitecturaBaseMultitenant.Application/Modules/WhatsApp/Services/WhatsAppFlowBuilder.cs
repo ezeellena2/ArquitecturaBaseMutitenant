@@ -36,6 +36,7 @@ internal static partial class WhatsAppFlowBuilder
     public static StructuredFormCheck Check(StructuredFormVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
+        version = WithoutLocation(version);
         if (HasFlowLogic(version)) return CheckLogic(version);
         version = LegacyFlowInputs(version);
         var issues = new List<StructuredFormIssue>();
@@ -91,6 +92,7 @@ internal static partial class WhatsAppFlowBuilder
     public static WhatsAppBuiltFlow Build(StructuredFormVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
+        version = WithoutLocation(version);
         if (HasFlowLogic(version))
         {
             var plan = PlanLogicScreens(version.Questions);
@@ -201,6 +203,7 @@ internal static partial class WhatsAppFlowBuilder
         IReadOnlyDictionary<Guid, IReadOnlyList<WhatsAppFlowRuntimeOption>>? catalogOptions = null)
     {
         ArgumentNullException.ThrowIfNull(version);
+        version = WithoutLocation(version);
         var lang = string.IsNullOrWhiteSpace(culture) ? "es" : culture;
         var data = new JsonObject();
 
@@ -379,14 +382,20 @@ internal static partial class WhatsAppFlowBuilder
         return true;
     }
 
-    private static StructuredFormVersion LegacyFlowInputs(StructuredFormVersion version)
+    private static StructuredFormVersion LegacyFlowInputs(StructuredFormVersion version) =>
+        WithoutQuestions(version, question => !IsFlowInput(question));
+
+    private static StructuredFormVersion WithoutLocation(StructuredFormVersion version) =>
+        WithoutQuestions(version, question => question.Type == StructuredQuestionType.Location);
+
+    private static StructuredFormVersion WithoutQuestions(StructuredFormVersion version, Func<StructuredFormQuestion, bool> remove)
     {
-        if (!version.Questions.Any(question => question.Type == StructuredQuestionType.Calculation)) return version;
+        if (!version.Questions.Any(remove)) return version;
         var capturedBefore = new int[version.Questions.Count + 1];
         var questions = new List<StructuredFormQuestion>();
         for (var index = 0; index < version.Questions.Count; index++)
         {
-            if (IsFlowInput(version.Questions[index])) questions.Add(version.Questions[index]);
+            if (!remove(version.Questions[index])) questions.Add(version.Questions[index]);
             capturedBefore[index + 1] = questions.Count;
         }
         var titles = version.Titles.Select(title => title with { Start = capturedBefore[Math.Clamp(title.Start, 0, version.Questions.Count)] }).ToArray();

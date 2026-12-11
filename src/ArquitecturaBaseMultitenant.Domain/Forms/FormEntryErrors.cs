@@ -19,9 +19,12 @@ public static class FormEntryErrors
     public static Error UploadQueueFull(int retryAfter) => Error.TooManyRequests("Forms.Entry.UploadQueueFull",
         "Many responses are being uploaded. Try again in a moment.", new Dictionary<string, object?> { ["retryAfter"] = retryAfter });
 
-    public static Error At(string path, Error error) => new ValidationError(
-        error.Type == ErrorType.Validation ? AnswersInvalid.Code : error.Code,
-        error.Type == ErrorType.Validation ? AnswersInvalid.Description : error.Description,
-        new Dictionary<string, string[]>(StringComparer.Ordinal) { [path] = [error.Code] }, error.Type)
-    { Metadata = error.Metadata };
+    public static Error At(string path, Error error)
+    {
+        var aggregate = error.Type == ErrorType.Validation && error.Code != FormRecordErrors.LocationInvalidCode;
+        return new ValidationError(aggregate ? AnswersInvalid.Code : error.Code,
+            aggregate ? AnswersInvalid.Description : error.Description,
+            new Dictionary<string, string[]>(StringComparer.Ordinal) { [path] = [error.Code] }, error.Type)
+        { Metadata = error.Metadata };
+    }
 }

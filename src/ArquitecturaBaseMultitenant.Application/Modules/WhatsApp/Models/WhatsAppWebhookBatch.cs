@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -17,7 +18,7 @@ public sealed record WhatsAppWebhookTemplate(string WabaId, WhatsAppMetaTemplate
 /// <summary>Un mensaje recibido, con el nombre del perfil de WhatsApp del remitente si Meta lo mandó (C14 de la E12) y el <c>response_json</c> si es <c>nfm_reply</c> (E14, B9).</summary>
 public sealed record WhatsAppWebhookMessage(string PhoneNumberId, string Wamid, string Sender, WhatsAppMessageKind Kind,
     string? Text, string? ReplyId, DateTime OccurredAtUtc, string? ContentType = null, string? ProfileName = null,
-    string? FlowResponse = null, WhatsAppWebhookMedia? Media = null)
+    string? FlowResponse = null, WhatsAppWebhookMedia? Media = null, StructuredRecordLocation? Location = null)
 {
     public override string ToString() => nameof(WhatsAppWebhookMessage);
 }

@@ -97,7 +97,20 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WhatsAppChatFileResponse? File { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppChatLocationRequestResponse? LocationRequest { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppChatLocationResponse? Location { get; init; }
+
     public WhatsAppChatMessageResponse WithoutFiles() => this with { File = null, Form = Form?.WithoutFiles() };
+}
+
+public sealed record WhatsAppChatLocationRequestResponse(string FormName, string State);
+
+public sealed record WhatsAppChatLocationResponse(decimal Latitude, decimal Longitude)
+{
+    public override string ToString() => nameof(WhatsAppChatLocationResponse);
 }
 
 /// <summary>La conversación y sus mensajes: la página 1 trae los más recientes, en orden descendente.</summary>

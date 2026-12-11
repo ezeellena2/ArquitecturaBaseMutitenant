@@ -162,6 +162,8 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
                 new FormRecordNumberValueResponse(FormCatalogValueText.Number(number)),
             FormQuestionType.Date when first.DateValue is { } date => new FormRecordDateValueResponse(date),
             FormQuestionType.YesNo when first.BoolValue is { } boolean => new FormRecordBoolValueResponse(boolean),
+            FormQuestionType.Location when rows.Length is 2 or 3 && first.NumberValue is { } latitude && rows[1].NumberValue is { } longitude =>
+                new FormRecordLocationValueResponse(latitude, longitude, rows.Length == 3 ? rows[2].NumberValue : null),
             FormQuestionType.Choice or FormQuestionType.MultiChoice =>
                 new FormRecordChoicesValueResponse([.. rows.Where(row => row.ChoiceId is not null).Select(row => ToChoice(schema, row))]),
             _ => null,

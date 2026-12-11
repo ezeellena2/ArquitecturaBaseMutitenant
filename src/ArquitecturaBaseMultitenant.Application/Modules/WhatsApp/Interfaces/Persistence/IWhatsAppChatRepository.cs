@@ -33,6 +33,8 @@ public interface IWhatsAppChatRepository
     Task<IReadOnlyList<WhatsAppChat>> ListTakenByAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
     /// <summary>Los mensajes y notas que escribió o revisó esa persona (para la baja de su cuenta).</summary>
     Task<IReadOnlyList<WhatsAppChatMessage>> ListAuthoredByAsync(Guid userId, CancellationToken ct);
+
+    Task ClearReceivedLocationsAsync(Guid userId, CancellationToken ct);
     void Add(WhatsAppChat chat);
     void Add(WhatsAppChatMessage message);
     /// <summary>Un mensaje de esa conversación, para cambiarlo; null si es de otra.</summary>

@@ -32,7 +32,12 @@ internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService featu
         var inbox = await CanSeeAsync(session.Inbox, ct)
             ? session.Inbox == WhatsAppInbox.Internal ? StructuredConversationInbox.Internal : StructuredConversationInbox.Customers
             : (StructuredConversationInbox?)null;
-        return new StructuredRecordOrigin(session.SentByUserId, session.SentAtUtc, inbox is null ? null : session.ConversationId, inbox);
+        return new StructuredRecordOrigin(session.SentByUserId, session.SentAtUtc, inbox is null ? null : session.ConversationId, inbox)
+        {
+            LocationRequested = session.LocationState is null ? null : session.SentAtUtc,
+            LocationReceived = session.LocationState == WhatsAppFlowLocationState.Received ? session.LocationResolvedAtUtc : null,
+            LocationSkipped = session.LocationState == WhatsAppFlowLocationState.Skipped ? session.LocationResolvedAtUtc : null,
+        };
     }
 
     private async Task<bool> CanSeeAsync(WhatsAppInbox inbox, CancellationToken ct)

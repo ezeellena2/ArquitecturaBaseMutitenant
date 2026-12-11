@@ -49,7 +49,8 @@ internal static class FormRecordLogicPolicy
             if (shown.Value && (question.DependsOnFieldId is not { } source || !hidden.Contains(source)))
             {
                 if (capture.InvalidFieldIds.Contains(question.FieldId))
-                    return isWeb ? FormEntryErrors.At($"questions.{question.FieldId:D}", FormRecordErrors.InvalidResponse) : FormRecordErrors.InvalidResponse;
+                    return isWeb ? FormEntryErrors.At($"questions.{question.FieldId:D}", question.Type == FormQuestionType.Location
+                        ? FormRecordErrors.LocationInvalid : FormRecordErrors.InvalidResponse) : FormRecordErrors.InvalidResponse;
                 visible.Add(question);
             }
             else

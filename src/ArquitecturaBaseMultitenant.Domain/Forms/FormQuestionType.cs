@@ -14,6 +14,7 @@ public enum FormQuestionType
     Document,
     Calculation,
     Rows,
+    Location,
 }
 
 /// <summary>Origen permitido de la foto que responde a una pregunta.</summary>

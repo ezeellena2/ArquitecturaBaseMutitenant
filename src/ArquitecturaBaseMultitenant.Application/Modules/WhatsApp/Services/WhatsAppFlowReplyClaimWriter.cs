@@ -118,6 +118,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
 
         // Sin sesión vigente o cuando llega un segundo nfm_reply con otro wamid sobre una sesión ya consumida: entra como no reconocido.
         if (session is null
+            || session.LocationState == WhatsAppFlowLocationState.Requested
             || session.State is not (WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving)
             || (existingChatMessage is not null && existingChatMessage.ChatId != session.ConversationId)
             || (session.State == WhatsAppFlowSessionState.Receiving && session.ResponseMessageId != existingChatMessage?.Id)
@@ -205,6 +206,19 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
+        var capturedValues = verification.Values!;
+        if (session.LocationState == WhatsAppFlowLocationState.Received)
+        {
+            var point = session.ProtectedLocation is { } protectedPoint
+                ? WhatsAppFlowLocationPayload.Read<WhatsAppCapturedLocation>(protector.TryUnprotect(protectedPoint, organizationId)) : null;
+            if (point is null)
+            {
+                session.Reject(chatMessage.Id, StructuredAnswerRules.InvalidResponseCode);
+                return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
+            }
+            capturedValues = [.. capturedValues, new(point.FieldId, Location: point.Point)];
+        }
+
         var respondent = session.Inbox == WhatsAppInbox.Internal
             ? StructuredRecipient.Member(session.RecipientUserId ?? Guid.Empty)
             : StructuredRecipient.Contact(session.RecipientContactId ?? Guid.Empty);
@@ -214,7 +228,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             session.VersionId,
             respondent,
             message.OccurredAtUtc,
-            verification.Values!,
+            capturedValues,
             session.Culture)
         {
             Rows = verification.Rows,

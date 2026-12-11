@@ -15,7 +15,15 @@ internal sealed class WhatsAppFlowSessionReader(ApplicationDbContext context, IT
         return context.Set<WhatsAppFlowSession>().AsNoTracking()
             .Where(session => session.TenantId == tenantId && session.Id == sessionId)
             .Select(session => new WhatsAppFlowSessionOriginRow(session.ConversationId, session.Inbox, session.SentByUserId,
-                session.SentAtUtc))
+                session.SentAtUtc)
+            {
+                LocationState = session.LocationState,
+                LocationResolvedAtUtc = session.LocationState == null ? null : context.Set<WhatsAppChatMessage>()
+                    .Where(message => message.TenantId == tenantId && message.FlowSessionId == session.Id
+                        && message.Direction == WhatsAppMessageDirection.Inbound
+                        && (message.Kind == WhatsAppChatMessageKind.Location || message.Kind == WhatsAppChatMessageKind.Event))
+                    .Min(message => (DateTime?)message.CreatedAtUtc),
+            })
             .SingleOrDefaultAsync(ct);
     }
 

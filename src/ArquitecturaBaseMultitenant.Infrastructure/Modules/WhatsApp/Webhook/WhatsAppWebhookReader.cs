@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Phones;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -103,12 +104,21 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             }
             if (flowResponse is null) text ??= Caption(message, type);
             // Solo identificadores de respuestas que ofrece el bot; nunca un token recibido.
-            reply = BotButtons.IsKnown(reply) ? reply : null;
+            reply = BotButtons.IsKnown(reply) || WhatsAppFlowLocationReply.TryParse(reply, out _) ? reply : null;
             // Se conserva el tipo (D7). Solo los adjuntos admitidos llevan metadatos para descargar después.
             var contentType = kind == WhatsAppMessageKind.Unsupported ? Short(type) : null;
             messages.Add(new(number, id, sender.Value.Value, kind, text, reply, time, contentType, profiles.GetValueOrDefault(from), flowResponse,
-                ReadMedia(message, contentType)));
+                ReadMedia(message, contentType), type == WhatsAppMessage.LocationContentType ? ReadLocation(message) : null));
         }
+    }
+
+    private static StructuredRecordLocation? ReadLocation(JsonElement message)
+    {
+        if (!Property(message, WhatsAppMessage.LocationContentType, out var value)
+            || !Property(value, "latitude", out var lat) || lat.ValueKind != JsonValueKind.Number || !lat.TryGetDecimal(out var latitude)
+            || !Property(value, "longitude", out var lng) || lng.ValueKind != JsonValueKind.Number || !lng.TryGetDecimal(out var longitude))
+            return null;
+        return StructuredRecordLocation.Create(latitude, longitude);
     }
 
     /// <summary>

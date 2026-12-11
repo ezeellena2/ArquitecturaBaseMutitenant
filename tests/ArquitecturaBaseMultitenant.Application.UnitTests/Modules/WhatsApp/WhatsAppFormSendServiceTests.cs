@@ -292,6 +292,72 @@ public sealed partial class WhatsAppFormSendServiceTests
         Assert.Equal("Completá el formulario «Visita a cliente».", harness.Chats.AddedMessages[1].Text);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SendForm_waits_for_location_or_an_optional_skip_before_enqueuing_the_flow(bool required)
+    {
+        var harness = new Harness();
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var locationId = Guid.NewGuid();
+        var template = SampleVersion(definitionId, versionId, "Visita", Guid.NewGuid());
+        var location = new StructuredFormQuestion(locationId, StructuredQuestionType.Location, "Ubicación", null, required,
+            null, null, null, null, null, null, []);
+        var version = template with { Questions = [template.Questions[1], location] };
+        harness.FormSource.Sendable = new StructuredSendableForm(version, new Dictionary<Guid, IReadOnlyList<StructuredOfferedOption>>(), []);
+        harness.Bindings.Rows.Add(new WhatsAppFlowBindingRow(
+            Guid.NewGuid(), Guid.NewGuid(), versionId, harness.Channel.WabaId, null, "Visita · v1",
+            WhatsAppFlowPublicationStep.Verify, WhatsAppFlowBindingState.Published, WhatsAppFlowLimits.Profile,
+            new string('a', 64), """{"profile":"flow-static-7.3-r9","fields":[]}""", null));
+
+        var sent = await harness.Service.SendFormAsync(WhatsAppInbox.Internal, harness.InternalChat.Id,
+            new SendWhatsAppFormRequest(definitionId, versionId, Text: null), Ct);
+        Assert.True(sent.IsSuccess, sent.IsFailure ? sent.Error.Code : null);
+        var session = Assert.Single(harness.Sessions.Added);
+        Assert.Equal(WhatsAppFlowLocationState.Requested, session.LocationState);
+        Assert.StartsWith($"protected:{harness.TenantId:N}:", session.ProtectedLocation, StringComparison.Ordinal);
+        Assert.DoesNotContain(harness.Tokens.LastRawToken, session.ProtectedLocation, StringComparison.Ordinal);
+
+        var requests = harness.Outbox.Enqueued.Select(entry => JsonSerializer.Deserialize<WhatsAppOutboundMessage>(entry.Payload)!).ToArray();
+        Assert.Equal(required ? 1 : 2, requests.Length);
+        Assert.True(requests[0].LocationRequest);
+        Assert.All(requests, request => Assert.Null(request.Flow));
+
+        var now = harness.NowUtc.AddMinutes(1);
+        var skip = WhatsAppMessage.Create(harness.Channel.PhoneNumberId, "wamid.skip", WhatsAppMessage.InboundEventType,
+            WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Interactive, WhatsAppMessageStatus.Pending, now, now,
+            replyId: WhatsAppFlowLocationReply.Create(session.Id), channelId: harness.Channel.Id);
+        var skipped = await harness.LocationWriter.RecordAsync(skip, harness.InternalChat, harness.TenantId, now, now, Ct);
+        if (required)
+        {
+            Assert.Null(skipped);
+            Assert.Equal(WhatsAppFlowLocationState.Requested, session.LocationState);
+            Assert.Single(harness.Outbox.Enqueued);
+            var point = new StructuredRecordLocation(-34.603722m, -58.381592m, 10m);
+            var cipher = harness.Protector.Protect(WhatsAppFlowLocationPayload.Write(point), harness.TenantId);
+            var incoming = WhatsAppMessage.Create(harness.Channel.PhoneNumberId, "wamid.location", WhatsAppMessage.InboundEventType,
+                WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Unsupported, WhatsAppMessageStatus.Pending, now, now,
+                encryptedText: cipher, channelId: harness.Channel.Id, contentType: WhatsAppMessage.LocationContentType);
+            Assert.Null(await harness.LocationWriter.RecordAsync(incoming, harness.InternalChat, Guid.NewGuid(), now, now, Ct));
+            Assert.NotNull(await harness.LocationWriter.RecordAsync(incoming, harness.InternalChat, harness.TenantId, now, now, Ct));
+            Assert.Equal(WhatsAppFlowLocationState.Received, session.LocationState);
+            var pending = harness.Protector.Unprotect(session.ProtectedLocation!, harness.TenantId);
+            Assert.Equal(new WhatsAppCapturedLocation(locationId, point), WhatsAppFlowLocationPayload.Read<WhatsAppCapturedLocation>(pending));
+            await harness.LocationWriter.RecordAsync(incoming, harness.InternalChat, harness.TenantId, now, now, Ct);
+        }
+        else
+        {
+            Assert.NotNull(skipped);
+            Assert.Equal(WhatsAppFlowLocationState.Skipped, session.LocationState);
+            Assert.Null(session.ProtectedLocation);
+        }
+
+        var actual = Assert.Single(harness.Outbox.Enqueued.Skip(requests.Length));
+        var outbound = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(actual.Payload)!;
+        Assert.Equal(harness.Tokens.LastRawToken, outbound.Flow?.FlowToken);
+    }
+
     private static StructuredFormVersion SampleVersion(Guid definitionId, Guid versionId, string name, Guid catalogFieldId) =>
         new(
             definitionId,
@@ -345,6 +411,8 @@ public sealed partial class WhatsAppFormSendServiceTests
         public WhatsAppChat CustomerChat { get; }
         public WhatsAppFormSendService Service { get; }
         public WhatsAppFormIssuer Issuer { get; }
+        public PrefixPayloadProtector Protector { get; } = new();
+        public WhatsAppFlowLocationWriter LocationWriter { get; }
 
         public Harness()
         {
@@ -377,7 +445,7 @@ public sealed partial class WhatsAppFormSendServiceTests
             var sendPolicy = new WhatsAppFormSendPolicy(
                 ConversationReader, new FakeChannelReader(Channels), Channels, ActiveMembers,
                 new ArquitecturaBaseMultitenant.Infrastructure.Time.TimeZoneService(Fixture.TimeProvider), Names, currentUser, Fixture.TimeProvider);
-            var sessionBuilder = new WhatsAppFlowSessionBuilder(new PrefixPayloadProtector(), Tokens, tenantContext);
+            var sessionBuilder = new WhatsAppFlowSessionBuilder(Protector, Tokens, tenantContext);
             Users = new ActiveUsers(OperatorUserId);
             var attendance = new WhatsAppAttendancePolicy(
                 Users,
@@ -387,6 +455,7 @@ public sealed partial class WhatsAppFormSendServiceTests
             var linkWriter = new WhatsAppConversationLinkWriter(
                 new NoConversationLinks(), new NoAccesses(), TenantSettings, Channels, new NoUserLookup(), notices);
             var messageWriter = new WhatsAppConversationMessageWriter(Chats, null!, linkWriter, notices);
+            LocationWriter = new WhatsAppFlowLocationWriter(Sessions, Protector, Outbox, messageWriter);
             var settingsResolver = new WhatsAppSettingsResolver(
                 SettingsReader,
                 new DummyChannelSettings(),
@@ -621,6 +690,7 @@ public sealed partial class WhatsAppFormSendServiceTests
         public Task<IReadOnlyList<WhatsAppChatMessage>> ListOutboundByOutboxIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppChat>> ListTakenByAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppChatMessage>> ListAuthoredByAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ClearReceivedLocationsAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppChat>> ListByTeamAsync(Guid teamId, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct) => throw new NotSupportedException();
         public void Add(WhatsAppChat chat) => throw new NotSupportedException();
@@ -645,6 +715,10 @@ public sealed partial class WhatsAppFormSendServiceTests
                     .Select(session => new WhatsAppFlowResendCandidate(session.Id, session.SentByUserId!.Value,
                         session.ConversationId, session.SentAtUtc))]);
         public Task<WhatsAppFlowSession?> GetByResponseMessageForUpdateAsync(Guid responseMessageId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppFlowSession?> FindWaitingLocationAsync(Guid conversationId, Guid? sessionId, DateTime occurredAtUtc,
+            DateTime nowUtc, CancellationToken ct) => Task.FromResult(Added.FirstOrDefault(session =>
+                session.ConversationId == conversationId && (sessionId is null || session.Id == sessionId)
+                && session.CanResolveLocation(occurredAtUtc, nowUtc)));
         public Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, int limit, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppFlowSession>> ListInvolvingUserAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
@@ -690,6 +764,16 @@ public sealed partial class WhatsAppFormSendServiceTests
     {
         public string Protect(string payload) => "protected:" + payload;
         public string Unprotect(string protectedPayload) => protectedPayload["protected:".Length..];
+
+        public string Protect(string payload, Guid scopeId) =>
+            $"protected:{scopeId:N}:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(payload));
+
+        public string Unprotect(string protectedPayload, Guid scopeId)
+        {
+            var prefix = $"protected:{scopeId:N}:";
+            if (!protectedPayload.StartsWith(prefix, StringComparison.Ordinal)) throw new System.Security.Cryptography.CryptographicException();
+            return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(protectedPayload[prefix.Length..]));
+        }
     }
 
     private sealed class ActiveUsers(params Guid[] active) : IUserStatusReader

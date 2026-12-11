@@ -65,6 +65,16 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
                 .SetProperty(value => value.ChoiceDetail, (string?)null), ct);
     }
 
+    public async Task RemoveRespondentLocationsAsync(Guid userId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        if (userId == Guid.Empty) return;
+        var tenantId = tenant.RequiredTenantId;
+        var records = db.Set<FormRecord>().Where(record => record.TenantId == tenantId && record.RespondentUserId == userId);
+        await db.Set<FormRecordValue>().Where(value => value.TenantId == tenantId && value.Type == FormQuestionType.Location
+            && records.Any(record => record.Id == value.RecordId)).ExecuteDeleteAsync(ct);
+    }
+
     public void RemoveWorkLeases(IEnumerable<FormWorkLease> leases) => db.RemoveRange(leases);
 
     public async Task<IReadOnlyList<FormDashboardSettings>> ListDashboardSettingsAsync(Guid userId, CancellationToken ct)

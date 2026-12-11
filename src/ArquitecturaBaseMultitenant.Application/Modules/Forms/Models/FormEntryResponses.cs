@@ -14,7 +14,10 @@ public sealed record FormEntryResponse(Guid VersionId, int VersionNumber, string
 public sealed record FormEntryQuestionResponse(Guid FieldId, FormQuestionType Type, string Label, string? Help, bool Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentationDetail? Presentation, FormPhotoSource? PhotoSource, int? MinFiles, int? MaxFiles,
-    IReadOnlyList<FormLogicConditionInput>? VisibleIf, FormCalculationInput? Calculation, FormRowsInput? Rows, Guid? RowsOf)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<FormLogicConditionInput>? VisibleIf,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormCalculationInput? Calculation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormRowsInput? Rows,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RowsOf)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<FormChoiceResponse>? Choices { get; init; }

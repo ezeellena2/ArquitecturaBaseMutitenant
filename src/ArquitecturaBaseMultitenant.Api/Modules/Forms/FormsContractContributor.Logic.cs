@@ -192,7 +192,7 @@ internal sealed partial class FormsContractContributor
                     AnyOf =
                     [
                         new OpenApiSchema { Type = JsonSchemaType.Null },
-                        .. mapping.Where(entry => entry.Key is not ("files" or "rows")).Select(entry => entry.Value),
+                        .. mapping.Where(entry => entry.Key is not ("files" or "rows" or "location")).Select(entry => entry.Value),
                     ],
                 },
             },

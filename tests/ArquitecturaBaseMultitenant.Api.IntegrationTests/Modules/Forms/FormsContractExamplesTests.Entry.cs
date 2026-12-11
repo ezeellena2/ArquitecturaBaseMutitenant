@@ -105,10 +105,37 @@ public sealed partial class FormsContractExamplesTests
         await RecordEntryCatalogErrorsAsync(host.Services, tenantId, customer, channel);
         await RecordEntryPresentationErrorAsync(host.Services, tenantId, formId, version, ids[0]);
         await RecordEntryUnavailableExamplesAsync(unpublished, customer, formId, version, ids[0]);
+        await RecordEntryLocationExamplesAsync(channel);
 
         var permissions = host.Services.GetRequiredService<EntryExamplePermissions>();
         permissions.RevokeAfterAuthorization = true;
         await RecordEntryAccessChangedAsync(formId, version, ids[0], record);
+    }
+
+    private async Task RecordEntryLocationExamplesAsync(FormPublicationsTests.FakeFormChannel channel)
+    {
+        channel.ConnectedNumber = false;
+        var draft = await CreateEntryExampleFormAsync("Visita a cliente", "VAC", "Employees",
+            [new { type = "Location", label = "Ubicación de la visita", required = true }]);
+        var form = draft.GetProperty("id").GetGuid();
+        var fieldId = draft.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
+        var check = await PostEmptyAsync(null, EntryForm + "/publication-checks", $"{EntryForms}/{form:D}/publication-checks");
+        await PostAsync("Publicar un formulario con ubicación en la app", EntryForm + "/publications",
+            $"{EntryForms}/{form:D}/publications", new { contentHash = check.GetProperty("contentHash").GetString() }, idempotent: true);
+        var version = (await FormDetailAsync(form)).GetProperty("activeVersion").GetProperty("id").GetGuid();
+        var invalid = await SendEntryExampleAsync("Rechazar una ubicación fuera de rango", form, version,
+            [new { fieldId, value = new { latitude = 90.01m, longitude = -58m } }]);
+        AssertContractCode(invalid, FormRecordErrors.LocationInvalidCode);
+
+        var submitted = await SendEntryExampleAsync("Cargar una ubicación desde la app", form, version,
+            [new { fieldId, value = new { latitude = -34.6037225m, longitude = -58.3815925m, accuracyMeters = 25m } }]);
+        var record = submitted.GetProperty("recordId").GetGuid();
+        var detail = await GetAsync("Leer la ubicación sellada de una respuesta propia", EntryOwnRecord,
+            $"{EntryForms}/{form:D}/own-records/{record:D}");
+        var point = detail.GetProperty("values").GetProperty(fieldId.ToString("D"));
+        Assert.Equal("location", point.GetProperty("kind").GetString());
+        Assert.Equal(-34.603723m, point.GetProperty("latitude").GetDecimal());
+        Assert.Equal(-58.381593m, point.GetProperty("longitude").GetDecimal());
     }
 
     private async Task<JsonElement> CreateEntryExampleFormAsync(string name, string prefix, string audience, object[] questions)

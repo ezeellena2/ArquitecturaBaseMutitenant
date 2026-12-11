@@ -114,6 +114,7 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         null => null,
         FormRecordFilesValueResponse files => JsonSerializer.SerializeToElement(new { kind = "files", count = files.Files.Count,
             answered = files.Files.Count > 0 }, JsonSerializerOptions.Web),
+        FormRecordLocationValueResponse => JsonSerializer.SerializeToElement(new { kind = "location", answered = true }, JsonSerializerOptions.Web),
         FormRecordRowsValueResponse { Rows: { } items } rows => JsonSerializer.SerializeToElement(new
         {
             kind = "rows",

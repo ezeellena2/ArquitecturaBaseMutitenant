@@ -115,6 +115,10 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
                         offerHash))
                     .ToArray();
                 lockedExpiredId = expiredSessions[0].Id;
+                // Esta sesión no tiene catálogos. Cuando salga el resto del lote, sólo la ubicación debe descubrir la organización.
+                expiredSessions[0].ClearOffer();
+                expiredSessions[0].RequestLocation("enc:location-flow");
+                expiredSessions[0].ResolveLocation("enc:expired-point");
                 expiredIds.AddRange(expiredSessions.Select(row => row.Id));
 
                 var processed = WhatsAppFlowSession.CreateForCustomer(
@@ -354,6 +358,8 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
         Guid colleagueToRecipientId = Guid.Empty;
         Guid senderToCustomerId = Guid.Empty;
         Guid customerId = Guid.Empty;
+        Guid memberLocationId = Guid.Empty, customerLocationId = Guid.Empty;
+        const string point = """{"latitude":-34.6,"longitude":-58.4}""";
 
         await using (var setup = host.Services.CreateAsyncScope())
         {
@@ -426,7 +432,11 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
                     offerHash: null);
                 senderToCustomerId = s3.Id;
 
-                db.AddRange(customer, internalChat, customerChat, binding, s1, s2, s3);
+                var memberLocation = WhatsAppChatMessage.InboundLocation(internalChat.Id, "wamid." + Guid.NewGuid(), s1.Id, point, nowUtc);
+                var customerLocation = WhatsAppChatMessage.InboundLocation(customerChat.Id, "wamid." + Guid.NewGuid(), s3.Id, point, nowUtc);
+                memberLocationId = memberLocation.Id;
+                customerLocationId = customerLocation.Id;
+                db.AddRange(customer, internalChat, customerChat, binding, s1, s2, s3, memberLocation, customerLocation);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
@@ -443,13 +453,13 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
         Assert.Equal(((Guid?)colleagueId, (Guid?)recipientId, (Guid?)null), afterSenderDeleted[colleagueToRecipientId]);
         Assert.Equal(((Guid?)null, (Guid?)null, (Guid?)customerId), afterSenderDeleted[senderToCustomerId]);
 
-        // Baja del empleado destinatario: olvida RecipientUserId conservando la sesión y su comprobante.
+        // Baja del empleado destinatario: olvida el usuario y sus coordenadas, conservando la sesión, el comprobante y el mensaje.
         await RunWhatsAppAccountDeletionAsync(host.Services, organizationId, recipientId, nowUtc);
 
         await using var verify = host.Services.CreateAsyncScope();
         using var enterVerify = verify.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
-        var sessions = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
-            .Set<WhatsAppFlowSession>()
+        var verifyDb = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var sessions = await verifyDb.Set<WhatsAppFlowSession>()
             .AsNoTracking()
             .Where(row => row.Id == senderToRecipientId || row.Id == colleagueToRecipientId)
             .ToDictionaryAsync(row => row.Id, Ct);
@@ -459,6 +469,13 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
         Assert.Equal("REL-000001", sessions[senderToRecipientId].RecordNumber);
         Assert.Equal(colleagueId, sessions[colleagueToRecipientId].SentByUserId);
         Assert.Null(sessions[colleagueToRecipientId].RecipientUserId);
+
+        var locations = await verifyDb.Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(row => row.Id == memberLocationId || row.Id == customerLocationId)
+            .ToDictionaryAsync(row => row.Id, Ct);
+        Assert.Equal(WhatsAppChatMessageKind.Location, locations[memberLocationId].Kind);
+        Assert.Null(locations[memberLocationId].Text);
+        Assert.Equal(point, locations[customerLocationId].Text);
     }
 
     private static WhatsAppFlowSessionCleanupJob CreateCleanupJob(IServiceProvider services) =>
@@ -479,7 +496,7 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
             .Set<WhatsAppFlowSession>()
             .AsNoTracking()
             .Where(row => ids.Contains(row.Id))
-            .ToDictionaryAsync(row => row.Id, row => row.ProtectedOffer, Ct);
+            .ToDictionaryAsync(row => row.Id, row => row.ProtectedOffer ?? row.ProtectedLocation, Ct);
     }
 
     private static async Task<Dictionary<Guid, (Guid? SentBy, Guid? RecipientUser, Guid? RecipientContact)>> ReadSessionUsersAsync(

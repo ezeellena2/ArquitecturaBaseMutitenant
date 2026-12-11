@@ -118,11 +118,26 @@ internal sealed class WhatsAppFormIssuer(
             built.BodyText,
             outboxMessageId,
             built.Session.Id,
-            nowUtc);
+            nowUtc,
+            locationRequest: built.Outbound.LocationRequest);
 
-        await messages.SaveSentFormAsync(locked.Chat, message, built.Session.FormName, built.Session.VersionNumber,
-            built.BodyText, nowUtc, ct);
+        if (built.Outbound.LocationRequest)
+            await SaveLocationRequestAsync(locked.Chat, built, message, author, discardAfterUtc, nowUtc, ct);
+        else
+            await messages.SaveSentFormAsync(locked.Chat, message, built.Session.FormName, built.Session.VersionNumber,
+                built.BodyText, nowUtc, ct);
 
         return new SendWhatsAppFormResponse(built.Session.Id, message.Id);
+    }
+
+    private async Task SaveLocationRequestAsync(WhatsAppChat chat, WhatsAppBuiltFlowSession built, WhatsAppChatMessage message,
+        Guid? author, DateTime discardAfterUtc, DateTime nowUtc, CancellationToken ct)
+    {
+        chats.Add(message);
+        chat.RecordOutbound(nowUtc, built.BodyText);
+        var afterRequest = nowUtc.AddMilliseconds(1);
+        if (built.LocationSkip is { } skip && discardAfterUtc > afterRequest)
+            outbox.Enqueue("whatsapp", JsonSerializer.Serialize(skip), author, skip.QueueOptions(OutboxPriority.Reply, discardAfterUtc, afterRequest));
+        await messages.NoticeAsync(chat, ct);
     }
 }

@@ -86,6 +86,25 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
             $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_flow_offers({nowUtc}, {abandonedBeforeUtc}) AS id""")
             .ToArrayAsync(ct);
 
+    public async Task<WhatsAppFlowSession?> FindWaitingLocationAsync(Guid conversationId, Guid? sessionId, DateTime occurredAtUtc,
+        DateTime nowUtc, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        var target = sessionId ?? Guid.Empty;
+        var waiting = await context.Set<WhatsAppFlowSession>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppFlowSessions"
+            WHERE "TenantId" = {tenantId} AND "ConversationId" = {conversationId}
+              AND ({target} = {Guid.Empty} OR "Id" = {target})
+              AND "State" = 'Pending' AND "LocationState" = 'Requested' AND "ProtectedLocation" IS NOT NULL
+              AND "ResponseMessageId" IS NULL AND "ReplacedBySessionId" IS NULL
+              AND "SentAtUtc" <= {occurredAtUtc} AND "ExpiresAtUtc" >= {occurredAtUtc} AND "ExpiresAtUtc" > {nowUtc}
+            ORDER BY "SentAtUtc", "Id"
+            LIMIT 1 FOR UPDATE
+            """).ToArrayAsync(ct);
+        return await ReloadSingleAsync(waiting, ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(
         DateTime nowUtc,
         DateTime abandonedBeforeUtc,
@@ -98,7 +117,7 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
         var rows = await context.Set<WhatsAppFlowSession>().FromSqlInterpolated($"""
             SELECT * FROM tenant."WhatsAppFlowSessions"
             WHERE "TenantId" = {tenantId}
-              AND "ProtectedOffer" IS NOT NULL
+              AND ("ProtectedOffer" IS NOT NULL OR "ProtectedLocation" IS NOT NULL)
               AND "State" <> 'Receiving'
               AND ("State" <> 'Pending'
                 OR ("ExpiresAtUtc" <= {nowUtc} AND ("ResponseMessageId" IS NULL OR "ExpiresAtUtc" <= {abandonedBeforeUtc})))

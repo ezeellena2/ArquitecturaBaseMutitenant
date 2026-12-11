@@ -179,7 +179,7 @@ public static class FormDraftLogic
 
         if (question.RowsOf is null) currentBlock = null;
         if (question.Rows is not null || (question.RowsOf.HasValue && (question.RowsOf != currentBlock
-            || question.Type is FormQuestionType.MultiChoice or FormQuestionType.Photo or FormQuestionType.Document)))
+            || question.Type is FormQuestionType.MultiChoice or FormQuestionType.Photo or FormQuestionType.Document or FormQuestionType.Location)))
             return FormDraftErrors.RowsInvalid(index);
 
         return null;
@@ -192,7 +192,7 @@ public static class FormDraftLogic
         Dictionary<Guid, QuestionAt> sources, bool publishing)
     {
         if (question.VisibleIf is not { Count: > 0 } conditions) yield break;
-        if (question is { Type: FormQuestionType.Rows } || question.RowsOf.HasValue || conditions.Count > MaxConditions)
+        if (question.Type is FormQuestionType.Rows or FormQuestionType.Location || question.RowsOf.HasValue || conditions.Count > MaxConditions)
         {
             yield return new FormDraftLogicIssue(index, FormDraftErrors.ConditionInvalid(index, Math.Min(conditions.Count - 1, MaxConditions)));
             yield break;
@@ -222,7 +222,7 @@ public static class FormDraftLogic
     private static bool SupportsCondition(FormQuestionType type, string @operator) => @operator switch
     {
         FormConditionOperators.Answered or FormConditionOperators.Unanswered =>
-            type is not (FormQuestionType.Calculation or FormQuestionType.Rows),
+            type is not (FormQuestionType.Calculation or FormQuestionType.Rows or FormQuestionType.Location),
         FormConditionOperators.EqualTo or FormConditionOperators.GreaterOrEqual or FormConditionOperators.LessOrEqual =>
             type is FormQuestionType.Number or FormQuestionType.Date,
         FormConditionOperators.In => type is FormQuestionType.Choice or FormQuestionType.YesNo,

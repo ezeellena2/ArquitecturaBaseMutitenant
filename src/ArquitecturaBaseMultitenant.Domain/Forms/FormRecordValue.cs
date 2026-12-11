@@ -34,6 +34,13 @@ public sealed class FormRecordValue : FormRecordStoredValue, ITenantOwned
     public static FormRecordValue ForCalculation(Guid recordId, Guid fieldId, decimal value, CurrencyCode? currency = null) =>
         ForNumeric(recordId, fieldId, FormQuestionType.Calculation, value, currency);
 
+    public static FormRecordValue ForLocation(Guid recordId, Guid fieldId, short position, decimal value)
+    {
+        RequireIds(recordId, fieldId);
+        if (position is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(position));
+        return new FormRecordValue { RecordId = recordId, FieldId = fieldId, Position = position, Type = FormQuestionType.Location, NumberValue = value };
+    }
+
     public static FormRecordValue ForRows(Guid recordId, Guid fieldId, int count)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);

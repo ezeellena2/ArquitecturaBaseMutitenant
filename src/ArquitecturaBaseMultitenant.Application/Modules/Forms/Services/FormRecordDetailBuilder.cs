@@ -49,6 +49,9 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
             })
         {
             EnteredBy = isWeb ? new FormRecordEnteredByResponse(row.Respondent.Name, row.SubmittedAtUtc) : null,
+            LocationRequested = origin?.LocationRequested,
+            LocationReceived = origin?.LocationReceived,
+            LocationSkipped = origin?.LocationSkipped,
         };
     }
 

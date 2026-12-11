@@ -18,6 +18,7 @@ internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, 
         foreach (var chat in taken) chat.Transfer(null, null, nowUtc);
         await liveNotices.OrganizationAsync([.. taken.Select(chat => chat.Id)], ct);
         foreach (var message in await chats.ListAuthoredByAsync(userId, ct)) message.ForgetAuthor(userId);
+        await chats.ClearReceivedLocationsAsync(userId, ct);
         foreach (var session in await flowSessions.ListInvolvingUserAsync(userId, ct)) session.ForgetUser(userId);
     }
 

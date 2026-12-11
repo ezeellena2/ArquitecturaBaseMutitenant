@@ -43,6 +43,7 @@ internal sealed class FormsAccountDeletionParticipant(
                     record.ForgetRespondent();
                 }
 
+                await cleanup.RemoveRespondentLocationsAsync(context.UserId, ct);
                 await cleanup.ClearRowMemberLabelsAsync(context.UserId, ct);
 
                 var leases = await cleanup.ListWorkLeasesAsync(context.UserId, ct);

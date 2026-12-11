@@ -9,8 +9,12 @@ public sealed partial class TransactionBoundaryTests
     static partial void ContributeFormsTransactionOwners(HashSet<string> owners) =>
         owners.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories.FormWorkLeaseStore");
 
-    // E19: la baja de cuenta limpia solo etiquetas selladas del miembro en los ítems de su organización.
-    // Las filas quedan en la misma UoW del llamador y no tienen auditoría ni borrado lógico.
-    static partial void ContributeFormsBulkUpdateOwners(HashSet<string> owners) =>
-        owners.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories.FormsAccountDeletionCleanupRepository");
+    // La baja limpia las etiquetas de ítems (E19) y borra las coordenadas del miembro (E20), en la organización y UoW del llamador.
+    // Esas filas no tienen auditoría ni borrado lógico.
+    static partial void ContributeFormsBulkWrites(HashSet<(string Owner, string Method)> operations)
+    {
+        const string cleanup = "ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories.FormsAccountDeletionCleanupRepository";
+        operations.Add((cleanup, "ExecuteUpdateAsync"));
+        operations.Add((cleanup, "ExecuteDeleteAsync"));
+    }
 }

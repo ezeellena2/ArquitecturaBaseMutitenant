@@ -194,13 +194,16 @@ public sealed partial class TransactionBoundaryTests
         // E3b: LoginMethod es identidad técnica sin auditoría ni soft-delete.
         // Solo esta operación retira el principal antes del índice parcial inmediato;
         // exige la UoW y la prueba real cubre cambio de principal/rollback.
-        var allowed = new HashSet<string>(StringComparer.Ordinal)
+        var allowed = new HashSet<(string Owner, string Method)>
         {
-            "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.LoginMethodRepository",
+            ("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.LoginMethodRepository", "ExecuteUpdateAsync"),
         };
-        ContributeFormsBulkUpdateOwners(allowed);
-        Assert.Equal(allowed.Order(StringComparer.Ordinal), calls.Select(call => call.Owner).Order(StringComparer.Ordinal));
-        Assert.All(calls, call => Assert.Equal("ExecuteUpdateAsync", call.Method));
+        ContributeFormsBulkWrites(allowed);
+        ContributeWhatsAppBulkWrites(allowed);
+        Assert.Equal(
+            allowed.OrderBy(call => call.Owner, StringComparer.Ordinal).ThenBy(call => call.Method, StringComparer.Ordinal),
+            calls.Select(call => (call.Owner, call.Method))
+                .OrderBy(call => call.Owner, StringComparer.Ordinal).ThenBy(call => call.Method, StringComparer.Ordinal));
         Assert.True(IsEfBulkWrite(new CallSites.Call("Rogue",
             "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions", "ExecuteDeleteAsync", 2)));
     }
@@ -263,7 +266,8 @@ public sealed partial class TransactionBoundaryTests
 
     // Cada módulo quitable aporta los suyos en su propio método parcial: un módulo retirado no deja referencias.
     static partial void ContributeFormsTransactionOwners(HashSet<string> owners);
-    static partial void ContributeFormsBulkUpdateOwners(HashSet<string> owners);
+    static partial void ContributeFormsBulkWrites(HashSet<(string Owner, string Method)> operations);
+    static partial void ContributeWhatsAppBulkWrites(HashSet<(string Owner, string Method)> operations);
 
     private static bool IsTransactionCall(CallSites.Call call) =>
         call.Method is "BeginTransaction" or "BeginTransactionAsync"

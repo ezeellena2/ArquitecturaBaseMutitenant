@@ -55,17 +55,39 @@ internal static class FormRecordValuesBuilder
         List<Func<Guid, FormRecordValue>> factories,
         Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> sealedCatalogFields)
     {
+        if (captured?.Location is not null && question.Type != FormQuestionType.Location)
+            return FormRecordErrors.InvalidResponse;
+
         return question.Type switch
         {
             FormQuestionType.ShortText or FormQuestionType.LongText => PrepareTextValue(question, captured, factories),
             FormQuestionType.Number => PrepareNumberValue(question, captured, factories),
             FormQuestionType.Date => PrepareDateValue(question, captured, factories),
             FormQuestionType.YesNo => PrepareYesNoValue(question, captured, factories),
+            FormQuestionType.Location => PrepareLocation(question, captured, factories),
             FormQuestionType.Choice or FormQuestionType.MultiChoice =>
                 PrepareChoiceValues(question, captured, catalogContext, factories, sealedCatalogFields),
             FormQuestionType.Photo or FormQuestionType.Document when captured is null => Result.Success(),
             _ => FormRecordErrors.InvalidResponse,
         };
+    }
+
+    private static Result PrepareLocation(FormDraftQuestion question, StructuredCapturedValue? captured,
+        List<Func<Guid, FormRecordValue>> factories)
+    {
+        if (captured is { Text: not null } or { Number: not null } or { Date: not null } or { Bool: not null } or { Choices: not null })
+            return FormRecordErrors.LocationInvalid;
+        if (captured?.Location is not { } point)
+            return question.Required ? FormRecordErrors.LocationInvalid : Result.Success();
+        if (StructuredRecordLocation.Create(point.Latitude, point.Longitude, point.AccuracyMeters) is not { } location)
+            return FormRecordErrors.LocationInvalid;
+
+        var field = question.FieldId;
+        factories.Add(record => FormRecordValue.ForLocation(record, field, 0, location.Latitude));
+        factories.Add(record => FormRecordValue.ForLocation(record, field, 1, location.Longitude));
+        if (location.AccuracyMeters is { } accuracy)
+            factories.Add(record => FormRecordValue.ForLocation(record, field, 2, accuracy));
+        return Result.Success();
     }
 
     private static Result PrepareTextValue(

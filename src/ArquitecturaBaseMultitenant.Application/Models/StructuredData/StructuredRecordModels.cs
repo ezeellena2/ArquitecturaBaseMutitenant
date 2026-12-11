@@ -25,7 +25,8 @@ public sealed record StructuredCapturedValue(
     decimal? Number = null,
     DateOnly? Date = null,
     bool? Bool = null,
-    IReadOnlyList<StructuredChosenOption>? Choices = null)
+    IReadOnlyList<StructuredChosenOption>? Choices = null,
+    StructuredRecordLocation? Location = null)
 {
     public override string ToString() => nameof(StructuredCapturedValue);
 }

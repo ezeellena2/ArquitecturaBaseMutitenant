@@ -44,10 +44,13 @@ public abstract class WhatsAppChatMessageBase : Entity
         Wamid = wamid; MediaKind = mediaKind; Status = WhatsAppChatMessageStatus.Received;
     }
 
-    protected void InitializeInboundForm(Guid chatId, string wamid, DateTime occurredAtUtc)
+    protected void InitializeInboundForm(Guid chatId, string wamid, DateTime occurredAtUtc) =>
+        InitializeInboundEvent(chatId, wamid, WhatsAppChatMessageKind.Form, null, occurredAtUtc);
+
+    protected void InitializeInboundEvent(Guid chatId, string wamid, WhatsAppChatMessageKind kind, string? text, DateTime occurredAtUtc)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(wamid);
-        Initialize(chatId, WhatsAppChatMessageKind.Form, WhatsAppMessageDirection.Inbound, null, null, null, occurredAtUtc);
+        Initialize(chatId, kind, WhatsAppMessageDirection.Inbound, null, null, text, occurredAtUtc);
         Wamid = wamid;
         Status = WhatsAppChatMessageStatus.Received;
     }
@@ -67,7 +70,7 @@ public abstract class WhatsAppChatMessageBase : Entity
     protected void InitializeOutbound(Guid chatId, WhatsAppChatMessageKind kind, Guid? authorUserId, string? authorName, string text,
         Guid outboxMessageId, Guid? templateId, DateTime nowUtc)
     {
-        if (kind is not (WhatsAppChatMessageKind.Text or WhatsAppChatMessageKind.Template or WhatsAppChatMessageKind.Form))
+        if (kind is not (WhatsAppChatMessageKind.Text or WhatsAppChatMessageKind.Template or WhatsAppChatMessageKind.Form or WhatsAppChatMessageKind.LocationRequest))
             throw new ArgumentOutOfRangeException(nameof(kind));
         if (outboxMessageId == Guid.Empty) throw new ArgumentException("The outbox message is required.", nameof(outboxMessageId));
         ArgumentException.ThrowIfNullOrWhiteSpace(text);

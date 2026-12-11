@@ -226,7 +226,8 @@ internal sealed class FormRecordWriter(
             .ToDictionary(g => g.Key, g => g.OrderBy(v => v.Position).ToArray());
 
         var capturedNonEmpty = captured
-            .Where(v => v.Text is not null || v.Number is not null || v.Date is not null || v.Bool is not null || v.Choices is { Count: > 0 })
+            .Where(v => v.Text is not null || v.Number is not null || v.Date is not null || v.Bool is not null
+                || v.Choices is { Count: > 0 } || v.Location is not null)
             .ToArray();
 
         if (storedByField.Count != capturedNonEmpty.Length) return false;
@@ -242,6 +243,13 @@ internal sealed class FormRecordWriter(
 
     private static bool MatchesFieldRows(FormStoredRecordValueRow[] storedRows, StructuredCapturedValue incoming)
     {
+        if (incoming.Location is { } point)
+            return StructuredRecordLocation.Create(point.Latitude, point.Longitude, point.AccuracyMeters) is { } rounded
+                && storedRows.Length == (rounded.AccuracyMeters.HasValue ? 3 : 2)
+                && storedRows[0].Type == FormQuestionType.Location
+                && storedRows[0].NumberValue == rounded.Latitude && storedRows[1].NumberValue == rounded.Longitude
+                && (storedRows.Length == 2 || storedRows[2].NumberValue == rounded.AccuracyMeters);
+
         if (incoming.Choices is { Count: > 0 } choices)
         {
             if (storedRows.Length != choices.Count) return false;

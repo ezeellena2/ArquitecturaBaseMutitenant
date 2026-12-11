@@ -17,5 +17,8 @@ public sealed record StructuredRecordOrigin(
     Guid? ConversationId,
     StructuredConversationInbox? ConversationInbox)
 {
+    public DateTime? LocationRequested { get; init; }
+    public DateTime? LocationReceived { get; init; }
+    public DateTime? LocationSkipped { get; init; }
     public override string ToString() => nameof(StructuredRecordOrigin);
 }

@@ -102,6 +102,7 @@ internal static class FormEntryAnswerPolicy
             FormQuestionType.Date when value.ValueKind == JsonValueKind.String
                 && FormCatalogValueText.TryParseDate(value.GetString()!, out var day) => new(id, Date: day),
             FormQuestionType.YesNo when value.ValueKind is JsonValueKind.True or JsonValueKind.False => new(id, Bool: value.GetBoolean()),
+            FormQuestionType.Location when StructuredRecordLocation.Read(value) is { } point => new(id, Location: point),
             FormQuestionType.Choice when TryId(value, out var selected) => new(id, Choices: [new(selected, string.Empty, question.CatalogId)]),
             FormQuestionType.MultiChoice when ReadChoices(value, question.CatalogId) is { } choices => new(id, Choices: choices),
             _ => null,

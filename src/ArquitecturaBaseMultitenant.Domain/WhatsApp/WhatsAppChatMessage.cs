@@ -25,6 +25,15 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
         return message;
     }
 
+    /// <summary>Un punto o la omisión de la ubicación, con su sesión si resolvió un pedido.</summary>
+    public static WhatsAppChatMessage InboundLocation(Guid chatId, string wamid, Guid? sessionId, string? point, DateTime occurredAtUtc)
+    {
+        var message = new WhatsAppChatMessage { FlowSessionId = sessionId };
+        message.InitializeInboundEvent(chatId, wamid, point is null ? WhatsAppChatMessageKind.Event : WhatsAppChatMessageKind.Location,
+            point, occurredAtUtc);
+        return message;
+    }
+
     public static WhatsAppChatMessage FromPhone(Guid chatId, string wamid, string? text, WhatsAppMediaKind? mediaKind, DateTime occurredAtUtc)
     {
         var message = new WhatsAppChatMessage();
@@ -41,12 +50,13 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     }
 
     public static WhatsAppChatMessage OutboundForm(Guid chatId, Guid? authorUserId, string? authorName, string text,
-        Guid outboxMessageId, Guid flowSessionId, DateTime nowUtc)
+        Guid outboxMessageId, Guid flowSessionId, DateTime nowUtc, bool locationRequest = false)
     {
         if (authorUserId == Guid.Empty) throw new ArgumentException("An author is required.", nameof(authorUserId));
         if (flowSessionId == Guid.Empty) throw new ArgumentException("A flow session is required.", nameof(flowSessionId));
         var message = new WhatsAppChatMessage { FlowSessionId = flowSessionId };
-        message.InitializeOutbound(chatId, WhatsAppChatMessageKind.Form, authorUserId, authorName, text, outboxMessageId, null, nowUtc);
+        var kind = locationRequest ? WhatsAppChatMessageKind.LocationRequest : WhatsAppChatMessageKind.Form;
+        message.InitializeOutbound(chatId, kind, authorUserId, authorName, text, outboxMessageId, null, nowUtc);
         return message;
     }
 

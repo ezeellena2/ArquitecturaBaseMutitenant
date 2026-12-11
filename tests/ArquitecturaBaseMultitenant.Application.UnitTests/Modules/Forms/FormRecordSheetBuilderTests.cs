@@ -110,6 +110,34 @@ public sealed class FormRecordSheetBuilderTests
     }
 
     [Fact]
+    public async Task Location_exports_three_numeric_columns_and_preserves_old_version_dashes()
+    {
+        var fieldId = Guid.NewGuid();
+        var schema = FormRecordColumnsBuilder.Build(new FormRecordSchemaSourceRow(Guid.NewGuid(), "Visita", "VIS", V2,
+            [new FormRecordVersionSnapshotRow(V1, 1, "Visita", "v1"), new FormRecordVersionSnapshotRow(V2, 2, "Visita", "v2")], [],
+            new Dictionary<Guid, FormRecordCatalogSummaryRow>()),
+            questionsJson => questionsJson == "v2" ? [Question(fieldId, FormQuestionType.Location, "GPS")] : []);
+        var sheet = await SheetAsync("es-AR", withCustomer: false, schema: schema);
+        var point = new FormRecordLocationValueResponse(-34.603722m, -58.381592m, 9.125m);
+        var answer = FullRow() with { Values = new Dictionary<Guid, FormRecordValueResponse?> { [fieldId] = point } };
+        var numeric = Cells(sheet, sheet.Row(answer));
+        Assert.Equal(point.Latitude, numeric["GPS · Latitud"].Number);
+        Assert.Equal(point.Longitude, numeric["GPS · Longitud"].Number);
+        Assert.Equal(point.AccuracyMeters, numeric["GPS · Precisión (m)"].Number);
+
+        var unanswered = Cells(sheet, sheet.Row(answer with
+        {
+            Values = new Dictionary<Guid, FormRecordValueResponse?> { [fieldId] = null },
+        }));
+        var old = Cells(sheet, sheet.Row(OldRow(name: null)));
+        foreach (var label in new[] { "GPS · Latitud", "GPS · Longitud", "GPS · Precisión (m)" })
+        {
+            Assert.Equal(FormRecordCell.Blank, unanswered[label]);
+            Assert.Equal("—", old[label].Text);
+        }
+    }
+
+    [Fact]
     public async Task Visible_columns_follow_the_keys_and_unknown_keys_add_nothing()
     {
         var sheet = await SheetAsync("es-AR", withCustomer: false, FormRecordExportColumns.Visible,

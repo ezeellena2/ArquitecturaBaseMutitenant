@@ -129,6 +129,17 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
         return await context.Set<WhatsAppChat>().Where(value => value.TenantId == tenantId && value.TeamId == teamId).ToArrayAsync(ct);
     }
 
+    public async Task ClearReceivedLocationsAsync(Guid userId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        var chats = context.Set<WhatsAppChat>().Where(chat => chat.TenantId == tenantId && chat.MemberUserId == userId);
+        await context.Set<WhatsAppChatMessage>()
+            .Where(message => message.TenantId == tenantId && message.Kind == WhatsAppChatMessageKind.Location
+                && message.Text != null && chats.Any(chat => chat.Id == message.ChatId))
+            .ExecuteUpdateAsync(update => update.SetProperty(message => message.Text, (string?)null), ct);
+    }
+
     public Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct)
     {
         context.RequireTransaction();

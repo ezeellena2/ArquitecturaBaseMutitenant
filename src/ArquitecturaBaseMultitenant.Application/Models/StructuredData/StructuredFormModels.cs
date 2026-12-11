@@ -22,6 +22,7 @@ public enum StructuredQuestionType
     Document,
     Calculation,
     Rows,
+    Location,
 }
 
 /// <summary>Origen permitido para una foto elegida en el canal.</summary>

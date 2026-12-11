@@ -597,6 +597,10 @@
   <data name="WhatsApp.Flow.DependentListNotSupported" xml:space="preserve">
     <value>It uses a dependent list, and WhatsApp doesn't show them.</value>
   </data>
+  <data name="WhatsApp.Flow.TooManyLocations" xml:space="preserve"><value>Only one location can be requested on WhatsApp.</value></data>
+  <data name="Flow.LocationRequest" xml:space="preserve"><value>To fill in “{0}”, send us your location.</value></data>
+  <data name="Flow.LocationOptional" xml:space="preserve"><value>The location is optional.</value></data>
+  <data name="Flow.LocationSkip" xml:space="preserve"><value>Continue without it</value></data>
   <data name="WhatsApp.Flow.ConditionNotSupported" xml:space="preserve">
     <value>WhatsApp can&#x27;t show this condition.</value>
   </data>

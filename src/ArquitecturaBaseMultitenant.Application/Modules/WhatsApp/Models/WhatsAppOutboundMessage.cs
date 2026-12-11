@@ -22,7 +22,8 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? FileId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhatsAppMediaKind? FileKind = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FileCaption = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? DeliveryExpiresAtUtc = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? DeliveryExpiresAtUtc = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LocationRequest = false)
 {
     /// <summary>Topes de Meta para la lista interactiva: el botón que la abre y cada fila.</summary>
     public const int MaxListButton = 20;
@@ -33,7 +34,7 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
         ? WhatsAppMessageKind.Media
         : ReplyKind;
     private WhatsAppMessageKind ReplyKind => Body is not null
-        ? Flow is not null || LinkUrl is not null || ReplyButtons?.Count > 0 || ListRows?.Count > 0
+        ? LocationRequest || Flow is not null || LinkUrl is not null || ReplyButtons?.Count > 0 || ListRows?.Count > 0
             ? WhatsAppMessageKind.Interactive
             : WhatsAppMessageKind.Text
         : IsAuthentication ? WhatsAppMessageKind.Authentication : WhatsAppMessageKind.Template;
@@ -42,6 +43,9 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
         ArgumentException.ThrowIfNullOrWhiteSpace(PhoneNumberId);
         if (PhoneNumberId.Length > ArquitecturaBaseMultitenant.Domain.Common.TextLimits.ShortName) throw new ArgumentException("Invalid technical number identifier.");
         if (PhoneNumber.Create(To).IsFailure) throw new ArgumentException("Canonical phone required.");
+        if (LocationRequest && (OrganizationId is not { } organization || organization == Guid.Empty || Body is null
+            || Flow is not null || FileId is not null || LinkUrl is not null || ReplyButtons is not null || ListRows is not null))
+            throw new ArgumentException("Invalid organization location request.");
         if (FileId is not null)
         {
             ValidateFile();

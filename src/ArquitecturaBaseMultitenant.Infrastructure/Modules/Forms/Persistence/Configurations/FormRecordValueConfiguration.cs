@@ -16,8 +16,7 @@ internal sealed class FormRecordValueConfiguration : IEntityTypeConfiguration<Fo
     {
         builder.ToTable("FormRecordValues", Schemas.Tenant, table =>
         {
-            table.HasCheckConstraint("CK_FormRecordValues_SingleValue",
-                $"{FormRecordValueConstraints.SingleValue} AND \"Position\" >= 0 AND (\"Type\" = '{nameof(FormQuestionType.MultiChoice)}' OR \"Position\" = 0)");
+            table.HasCheckConstraint("CK_FormRecordValues_SingleValue", FormRecordValueConstraints.PositionedValue);
             table.HasCheckConstraint("CK_FormRecordValues_LogicValue", FormRecordValueConstraints.LogicValue);
         });
         builder.HasKey(val => new { val.TenantId, val.RecordId, val.FieldId, val.Position });

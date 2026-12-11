@@ -9,6 +9,40 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 public sealed class FormRecordLogicPolicyTests
 {
     [Fact]
+    public void Location_is_sealed_as_three_numbers_rounded_away_from_zero()
+    {
+        var question = Question(FormQuestionType.Location) with { Required = true };
+        var capture = Capture();
+        var answers = $$$"""[{"fieldId":"{{{question.FieldId:D}}}","value":{"latitude":-34.6037225,"longitude":-58.3815925,"accuracyMeters":3.5678915}}]""";
+        var parsed = FormEntryAnswerPolicy.Parse(answers, capture.DefinitionId, capture.VersionId, capture.Respondent, [question]).Value;
+
+        var plan = FormRecordLogicPolicy.Prepare([question], parsed, FormRecord.WebChannel).Value;
+        var sealedCapture = FormRecordLogicPolicy.Seal(plan, FormRecordCatalogContext.Empty, FormRecord.WebChannel).Value;
+        var values = FormRecordLogicPolicy.Materialize(Guid.NewGuid(), sealedCapture, new HashSet<(Guid, Guid)>()).Values;
+
+        Assert.Equal([(0, -34.603723m), (1, -58.381593m), (2, 3.567892m)],
+            values.Select(value => ((int)value.Position, value.NumberValue!.Value)));
+    }
+
+    [Theory]
+    [InlineData("{\"latitude\":91,\"longitude\":-58}")]
+    [InlineData("{\"latitude\":-34,\"longitude\":181}")]
+    [InlineData("{\"latitude\":-34,\"longitude\":-58,\"accuracyMeters\":100000.1}")]
+    [InlineData("{\"latitude\":-34,\"longitude\":-58,\"address\":\"sobrante\"}")]
+    [InlineData("{\"latitude\":-34,\"latitude\":-35,\"longitude\":-58}")]
+    [InlineData("{\"latitude\":\"-34\",\"longitude\":-58}")]
+    public void Invalid_location_is_rejected_at_its_question(string value)
+    {
+        var question = Question(FormQuestionType.Location);
+        var capture = Capture();
+        var answers = $$$"""[{"fieldId":"{{{question.FieldId:D}}}","value":{{{value}}}}]""";
+        var parsed = FormEntryAnswerPolicy.Parse(answers, capture.DefinitionId, capture.VersionId, capture.Respondent, [question]).Value;
+        var result = FormRecordLogicPolicy.Prepare([question], parsed, FormRecord.WebChannel);
+
+        Assert.Equal(FormRecordErrors.LocationInvalidCode, result.Error.Code);
+    }
+
+    [Fact]
     public void A_list_whose_source_is_hidden_is_also_hidden_and_its_value_is_discarded()
     {
         var gate = Question(FormQuestionType.YesNo);

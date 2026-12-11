@@ -26,6 +26,9 @@ public static class FormRecordErrors
     public const string NotAllowedCode = "Forms.Record.NotAllowed";
     public static readonly Error NotAllowed = Error.Forbidden(NotAllowedCode, "They can no longer answer forms.");
 
+    public const string LocationInvalidCode = "Forms.Record.LocationInvalid";
+    public static readonly Error LocationInvalid = Error.Validation(LocationInvalidCode, "The location is invalid.");
+
     public const string OptionWithdrawnCode = "Forms.Record.OptionWithdrawn";
     public static Error OptionWithdrawn(string? fieldLabel = null) => fieldLabel is null
         ? Error.Conflict(OptionWithdrawnCode, "They chose a deactivated option.")
