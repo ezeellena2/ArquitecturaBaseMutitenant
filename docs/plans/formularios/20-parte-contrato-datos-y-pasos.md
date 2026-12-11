@@ -80,6 +80,7 @@ Dos migraciones aditivas: `<fecha>_FormEntry.cs` (B5), con `AppOnly`, y `<fecha>
 | --- | --- | --- | --- |
 | `FormDefinitions` | `AppOnly` | bool, false | «Dónde se completa» del borrador, como `Audience`; `draft.appOnly` se omite si es false, así las huellas no cambian |
 | `FormVersions` | `AppOnly` | bool, false | se sella al publicar: lo del borrador o, sin número, la app. La versión sella también lo elegido, así el chat distingue la publicada sin número (103) |
+| `FormVersions` | `PublishedWithoutNumber` | bool, false | `true` cuando el borrador permitía WhatsApp y la versión se publicó en la app porque faltaba un número. Esa versión pide volver a publicar al conectar uno (103) |
 | `FormRecords` | `Channel` | texto | admite `web` |
 | `WhatsAppFlowSessions` [E14] | `LocationState?`, `ProtectedLocation?` | texto, texto | `Requested`, `Received` o `Skipped`; el punto que llegó, cifrado con `IPayloadProtector`, que se vacía al cerrar la captura o al vencer el envío (`ClearOffer`, `ListExpiredOffersAsync`, su índice parcial y `platform.find_organizations_with_expired_flow_offers` de [0077](../../decisions/0077-patrones-transversales-pre-e18.md) `KAN-456` miran `ProtectedOffer IS NOT NULL OR ProtectedLocation IS NOT NULL`) |
 

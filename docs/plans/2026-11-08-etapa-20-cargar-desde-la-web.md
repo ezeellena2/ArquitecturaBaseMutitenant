@@ -6,10 +6,10 @@
 | --- | --- | --- |
 | Contrato | K0 | Hecha |
 | Contrato | K1 | Hecha |
-| Back | B1–B3 | Hechas |
-| Back | B4–B9 | En curso |
-| Front | F1–F4 | Hechas |
-| Front | F5–F10 | En curso |
+| Back | B1–B4 | Hechas |
+| Back | B5–B9 | En curso |
+| Front | F1–F6 | Hechas |
+| Front | F7–F10 | En curso |
 
 ## Forma de trabajo
 
