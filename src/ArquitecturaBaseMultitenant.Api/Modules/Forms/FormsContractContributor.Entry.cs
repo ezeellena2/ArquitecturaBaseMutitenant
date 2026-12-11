@@ -102,6 +102,7 @@ internal sealed partial class FormsContractContributor
         if (Property(schemas, nameof(FormEntryOptionResponse), "fields") is { } fields)
         {
             fields.MaxProperties = FormCatalogLimits.MaxFields;
+            fields.AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null };
             fields.Description = "Valores decimales canónicos de campos de catálogo (clave: identificador) usados por una fórmula; null si el dato falta.";
         }
     }
@@ -294,11 +295,19 @@ internal sealed partial class FormsContractContributor
             errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
         if (path is EntryPath or EntryOptionsPath or EntrySubmitPath)
         {
-            Add(409, "Forms.Entry.Deactivated");
-            Add(409, "Forms.Entry.NotForEmployees");
+            Add(403, FormRecordErrors.NotAllowedCode);
+            Add(409, FormDefinitionErrors.NotPublishedCode);
+            Add(409, FormEntryErrors.Deactivated.Code);
+            Add(409, FormEntryErrors.NotForEmployees.Code);
         }
         if (path == EntryOptionsPath)
-            Add(404, "Forms.Entry.QuestionNotFound");
+        {
+            Add(404, FormEntryErrors.QuestionNotFound.Code);
+            Add(409, FormOfferErrors.CatalogUnavailableCode);
+            Add(409, FormOfferErrors.PresentationInvalidCode);
+            Add(409, FormOfferErrors.FilterUnavailableCode);
+            Add(409, FormOfferErrors.RecipientDataMissingCode);
+        }
         if (path == EntrySubmitPath)
         {
             Add(409, "Forms.Entry.VersionChanged");

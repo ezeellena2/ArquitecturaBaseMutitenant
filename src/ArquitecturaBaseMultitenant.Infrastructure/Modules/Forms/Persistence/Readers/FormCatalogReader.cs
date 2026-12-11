@@ -232,21 +232,8 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
 
         // Solo las claves pedidas de cada opción, armadas en la base: el jsonb entero no sale. Las posiciones empiezan en 0, así que
         // -1 es «desde la primera».
-        var tenantId = tenantContext.RequiredTenantId;
-        var afterOrStart = afterPosition ?? -1;
-        var rows = await context.Database.SqlQuery<ItemProjection>($"""
-            SELECT item."Id", item."Code", item."CodeNormalized", item."Text", item."Detail", item."DateValue", item."NumberValue",
-                item."Position", item."IsActive",
-                COALESCE((
-                    SELECT jsonb_object_agg(wanted.key, item."FieldValuesJson" -> wanted.key)
-                    FROM unnest({keys}::text[]) AS wanted(key)
-                    WHERE jsonb_exists(item."FieldValuesJson", wanted.key)
-                ), jsonb_build_object())::text AS "FieldValuesJson"
-            FROM tenant."FormCatalogItems" AS item
-            WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {catalogId} AND item."IsActive" AND item."Position" > {afterOrStart}
-            ORDER BY item."Position"
-            LIMIT {take}
-            """).ToListAsync(ct);
+        var rows = await ProjectActiveItems(catalogId, keys, afterPosition, match: null)
+            .OrderBy(item => item.Position).Take(take).ToListAsync(ct);
         return [.. rows.Select(row => row.ToStored())];
     }
 
@@ -259,8 +246,25 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         ArgumentException.ThrowIfNullOrWhiteSpace(match);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
         string[] keys = [.. fieldKeys.Where(key => !string.IsNullOrWhiteSpace(key)).Distinct(StringComparer.Ordinal)];
+        var rows = await ProjectActiveItems(catalogId, keys, afterPosition: null, match)
+            .OrderBy(item => item.Position).Take(take).ToListAsync(ct);
+        return [.. rows.Select(row => row.ToStored())];
+    }
+
+    public async Task<PagedResult<FormCatalogStoredItemRow>> ListEntryOptionsAsync(Guid catalogId,
+        IReadOnlyCollection<string> fieldKeys, string? match, PagedRequest page, CancellationToken ct)
+    {
+        var candidates = ProjectActiveItems(catalogId, [.. fieldKeys], afterPosition: null, match)
+            .ApplySearch(page.Search, item => item.Text, item => item.Code);
+        var result = await candidates.OrderBy(item => item.Position).ThenBy(item => item.Id).ToPagedResultAsync(page, ct);
+        return result.Map(item => item.ToStored());
+    }
+
+    private IQueryable<ItemProjection> ProjectActiveItems(Guid catalogId, string[] keys, int? afterPosition, string? match)
+    {
         var tenantId = tenantContext.RequiredTenantId;
-        var rows = await context.Database.SqlQuery<ItemProjection>($"""
+        var afterOrStart = afterPosition ?? -1;
+        return context.Database.SqlQuery<ItemProjection>($"""
             SELECT item."Id", item."Code", item."CodeNormalized", item."Text", item."Detail", item."DateValue", item."NumberValue",
                 item."Position", item."IsActive",
                 COALESCE((
@@ -269,12 +273,9 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
                     WHERE jsonb_exists(item."FieldValuesJson", wanted.key)
                 ), jsonb_build_object())::text AS "FieldValuesJson"
             FROM tenant."FormCatalogItems" AS item
-            WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {catalogId} AND item."IsActive"
-                AND item."FieldValuesJson" @> {match}::jsonb
-            ORDER BY item."Position"
-            LIMIT {take}
-            """).ToListAsync(ct);
-        return [.. rows.Select(row => row.ToStored())];
+            WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {catalogId} AND item."IsActive" AND item."Position" > {afterOrStart}
+                AND ({match}::jsonb IS NULL OR item."FieldValuesJson" @> {match}::jsonb)
+            """);
     }
 
     public async Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,

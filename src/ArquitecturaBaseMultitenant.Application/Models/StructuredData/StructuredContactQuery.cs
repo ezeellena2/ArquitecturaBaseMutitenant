@@ -7,6 +7,8 @@ namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 /// </summary>
 public sealed record StructuredContactQuery(int Limit)
 {
+    public int Offset { get; init; }
+    public string? Search { get; init; }
     public IReadOnlyList<StructuredContactTagCondition> Tags { get; init; } = [];
     /// <summary>El contacto que no entra, el de quien recibe («Sin incluir a quien lo recibe»).</summary>
     public Guid? ExcludedContactId { get; init; }

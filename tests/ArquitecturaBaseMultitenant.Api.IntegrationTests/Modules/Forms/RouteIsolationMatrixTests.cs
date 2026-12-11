@@ -44,6 +44,9 @@ public sealed partial class RouteIsolationMatrixTests
 
         // Las respuestas (E15): el formulario ajeno, y la respuesta ajena bajo el formulario ajeno y bajo uno propio.
         static string Form(World w) => $"{DefinitionsRoot}/{w.B("forms.definition")}";
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}/entry"] = Foreign(w => As(Form(w) + "/entry"));
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}/entry/questions/{{fieldid:guid}}/options"] = Foreign(
+            w => As($"{Form(w)}/entry/questions/{w.B("forms.entry-field")}/options"));
         static string ForeignRecord(World w) => $"{Form(w)}/records/{w.B("forms.record")}";
         static string OwnFormForeignRecord(World w) => $"{DefinitionsRoot}/{w.A("forms.definition")}/records/{w.B("forms.record")}";
         cases[$"GET {DefinitionsRoot}/{{id:guid}}/records/columns"] = Foreign(w => As(Form(w) + "/records/columns"));
@@ -125,7 +128,7 @@ public sealed partial class RouteIsolationMatrixTests
         const string ownRecord = ownRecords + "/{recordid:guid}";
         foreach (var route in new[]
                  {
-                     $"GET {entry}/entry", $"GET {entry}/entry/questions/{{fieldid:guid}}/options", $"POST {entry}/records",
+                     $"POST {entry}/records",
                      $"GET {ownRecords}/columns", $"POST {ownRecords}/search", $"POST {ownRecords}/facets",
                      $"POST {ownRecords}/facet-options", $"GET {ownRecord}", $"POST {ownRecord}/navigation",
                      $"GET {ownRecord}/files/{{fileid:guid}}/thumbnail", $"GET {ownRecord}/files/{{fileid:guid}}/content",
@@ -153,6 +156,7 @@ public sealed partial class RouteIsolationMatrixTests
             world.OrganizationMark, "AJE", records: 1, FormsRecordsStartUtc, text: world.OrganizationMark);
         (world.Own["forms.definition"], world.Own["forms.record"]) = (own.FormId, own.RecordIds[0]);
         (world.Foreign["forms.definition"], world.Foreign["forms.record"]) = (foreign.FormId, foreign.RecordIds[0]);
+        world.Foreign["forms.entry-field"] = foreign.FieldId;
         var ownFile = await SeedFormRecordFileAsync(world, world.OrganizationA, own.RecordIds[0], own.FieldId);
         world.Foreign["forms.record-file"] = await SeedFormRecordFileAsync(world, world.OrganizationB, foreign.RecordIds[0], foreign.FieldId);
         using (var scope = world.Factory.Services.CreateScope())

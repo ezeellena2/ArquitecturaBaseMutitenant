@@ -63,6 +63,10 @@ public interface IFormCatalogReader
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListMatchingActiveItemBatchAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys,
         string match, int take, CancellationToken ct);
 
+    /// <summary>Opciones activas para cargar en la app, filtradas por búsqueda y por destinatario antes de paginar.</summary>
+    Task<PagedResult<FormCatalogStoredItemRow>> ListEntryOptionsAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys,
+        string? match, PagedRequest page, CancellationToken ct);
+
     /// <summary>Las opciones del catálogo con esos ids, sin las de otro: lo que vuelve a leer una propuesta guardada (ADR 0068 §9).</summary>
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
 

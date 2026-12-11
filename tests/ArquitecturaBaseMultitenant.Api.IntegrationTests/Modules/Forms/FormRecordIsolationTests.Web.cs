@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -15,6 +18,39 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 public sealed partial class FormRecordIsolationTests
 {
+    [Fact]
+    public async Task Entry_reads_the_sealed_version_with_records_create_and_refuses_a_deactivated_form()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Lee la versión para cargar");
+        using var ownedClient = client;
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Lugares", ("N", "Norte"));
+        var (formId, versionId, questions) = await CreateAndActivateFormAsync(client, tenantId, ownerId,
+            "Visita técnica", "ENT", FormAudience.Employees,
+            [new { type = "ShortText", label = "Nota", required = true }, new { type = "Choice", label = "Lugar", required = true, catalogId = catalog.Id }]);
+        using var respondent = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.RecordsCreate);
+        var route = $"{FormsTestData.Forms}/{formId}/entry";
+
+        var version = await respondent.GetFromJsonAsync<JsonElement>(route, Ct);
+        Assert.Equal(versionId, version.GetProperty("versionId").GetGuid());
+        Assert.Equal("Visita técnica", version.GetProperty("name").GetString());
+        var question = version.GetProperty("questions")[0];
+        Assert.Equal(questions[0].GetProperty("fieldId").GetGuid(), question.GetProperty("fieldId").GetGuid());
+        Assert.Equal("Nota", question.GetProperty("label").GetString());
+        var choice = version.GetProperty("questions")[1];
+        var option = choice.GetProperty("options").GetProperty("single");
+        Assert.Equal("Norte", option.GetProperty("text").GetString());
+        var page = await respondent.GetFromJsonAsync<JsonElement>($"{route}/questions/{choice.GetProperty("fieldId").GetGuid()}/options", Ct);
+        Assert.Equal(50, page.GetProperty("pageSize").GetInt32());
+        Assert.Equal(option.GetRawText(), Assert.Single(page.GetProperty("items").EnumerateArray()).GetRawText());
+
+        using var noQuestion = await respondent.GetAsync($"{route}/questions/{Guid.NewGuid()}/options", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, noQuestion.StatusCode);
+        using var deactivated = await client.PostAsync($"{FormsTestData.Forms}/{formId}/deactivation", content: null, Ct);
+        deactivated.EnsureSuccessStatusCode();
+        using var blocked = await respondent.GetAsync(route, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+    }
+
     [Fact]
     public async Task Web_capture_shares_the_sequence_seals_companies_and_uses_server_time_and_a_key_scoped_to_the_member()
     {

@@ -26,8 +26,6 @@ public sealed class ClosedStageNo501ContractTests
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
     {
         ["GET /api/organization/forms/entry"] = 20,
-        ["GET /api/organization/forms/{id}/entry"] = 20,
-        ["GET /api/organization/forms/{id}/entry/questions/{fieldId}/options"] = 20,
         ["POST /api/organization/forms/{id}/records"] = 20,
         ["GET /api/organization/forms/{id}/own-records/columns"] = 20,
         ["POST /api/organization/forms/{id}/own-records/search"] = 20,

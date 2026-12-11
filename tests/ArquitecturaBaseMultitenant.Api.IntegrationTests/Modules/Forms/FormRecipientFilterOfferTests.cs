@@ -130,6 +130,18 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         var few = await OfferAsync(tenantId, choice, StructuredRecipient.Member(east), host);
         Assert.Equal(["Proveedor 00001", "Proveedor 00002", "Proveedor 00003"], Texts(few, choice));
         await AssertFilteredWithIndexAsync(tenantId, capture.Reads(), 3);
+
+        // En la app, el filtrado ocurre antes de la segunda página y no aplica el tope de WhatsApp.
+        capture.Clear();
+        var web = await WithBuilderAsync(tenantId, host, builder => builder.ReadEntryPageAsync(choice,
+            StructuredRecipient.Member(north), new HashSet<Guid>(), new FormEntryOptionsRequest { Page = 2, PageSize = 50 }, Ct));
+        Assert.True(web.IsSuccess, web.IsFailure ? web.Error.Code : null);
+        Assert.Equal(4_998, web.Value.TotalCount);
+        Assert.True(web.Value.HasNext);
+        Assert.Equal(50, web.Value.Items.Count);
+        Assert.Equal("Proveedor 00105", web.Value.Items[0].Text);
+        await AssertFilteredWithIndexAsync(tenantId,
+            [.. capture.Reads().Where(read => read.Sql.Contains("LIMIT", StringComparison.Ordinal))], 50);
     }
 
     [Fact]

@@ -245,6 +245,9 @@ public sealed class FormCatalogPresentationBuilderTests
                 ? new FormCatalogPresentationRow(FormCatalogField.ToJson(fields), Presentation.ToJson())
                 : null);
 
+        public Task<PagedResult<FormCatalogStoredItemRow>> ListEntryOptionsAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys,
+            string? match, PagedRequest page, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListMatchingActiveItemBatchAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys, string match, int take, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId,
             IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct)

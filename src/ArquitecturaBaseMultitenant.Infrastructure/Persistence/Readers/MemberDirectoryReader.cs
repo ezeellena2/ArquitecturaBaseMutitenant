@@ -20,17 +20,18 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentOutOfRangeException.ThrowIfLessThan(query.Limit, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(query.Offset);
         var tenantId = tenantContext.RequiredTenantId;
         using var timeout = ShortQueryTimeout.Apply(context);
-        var members = Filter(Named(tenantId, activeOnly: false), query, tenantId);
+        var members = Filter(Named(tenantId, activeOnly: false), query, tenantId).ApplySearch(query.Search, member => member.DisplayName);
         var ordered = query.Descending
             ? members.OrderByDescending(member => member.DisplayName).ThenByDescending(member => member.MemberId)
             : members.OrderBy(member => member.DisplayName).ThenBy(member => member.MemberId);
-        var rows = await ordered.Take(query.Limit + 1).ToListAsync(ct);
+        var rows = await ordered.Skip(query.Offset).Take(query.Limit + 1).ToListAsync(ct);
         var exceedsLimit = rows.Count > query.Limit;
         if (exceedsLimit) rows.RemoveAt(rows.Count - 1);
-        // El total exacto lo cuenta un COUNT con el mismo timeout, solo si pasa el tope.
-        var total = exceedsLimit ? await members.CountAsync(ct) : rows.Count;
+        // La primera página completa alcanza para conocer el total si no queda otra.
+        var total = exceedsLimit || query.Offset != 0 ? await members.CountAsync(ct) : rows.Count;
         var ids = rows.Select(row => row.MemberId).ToArray();
         var details = query.Detail switch
         {

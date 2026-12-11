@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -21,7 +22,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RecordsCreate)]
-public sealed class BusinessFormEntryController : ControllerBase
+public sealed class BusinessFormEntryController(IFormEntryService entry) : ControllerBase
 {
     [HttpGet("entry")]
     [ProducesResponseType<PagedResult<FormEntryListItemResponse>>(200)]
@@ -41,9 +42,8 @@ public sealed class BusinessFormEntryController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetEntry([FromRoute] Guid id) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetEntry([FromRoute] Guid id, CancellationToken ct) =>
+        (await entry.GetEntryAsync(id, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/entry/questions/{fieldId:guid}/options")]
     [ProducesResponseType<PagedResult<FormEntryOptionResponse>>(200)]
@@ -53,10 +53,15 @@ public sealed class BusinessFormEntryController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListOptions([FromRoute] Guid id, [FromRoute] Guid fieldId,
-        [FromQuery] FormEntryOptionsHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListOptions([FromRoute] Guid id, [FromRoute] Guid fieldId,
+        [FromQuery] FormEntryOptionsHttpQuery query, CancellationToken ct) =>
+        (await entry.ListOptionsAsync(id, fieldId, new FormEntryOptionsRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? FormEntryOptionsRequest.Size,
+            Search = query.Search,
+            DependsOn = query.DependsOn,
+        }, ct)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records")]
     [Consumes("multipart/form-data")]

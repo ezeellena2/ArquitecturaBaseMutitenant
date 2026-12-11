@@ -7,6 +7,8 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 /// </summary>
 public sealed record MemberDirectoryQuery(int Limit)
 {
+    public int Offset { get; init; }
+    public string? Search { get; init; }
     /// <summary>El nombre visible de la cuenta, sin distinguir mayúsculas ni tildes.</summary>
     public IReadOnlyList<MemberDirectoryNameCondition> Names { get; init; } = [];
     /// <summary>Roles de la organización: cualquier asignación, de organización o de empresa.</summary>

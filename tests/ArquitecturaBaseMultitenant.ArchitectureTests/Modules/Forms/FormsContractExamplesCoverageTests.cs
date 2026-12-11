@@ -17,6 +17,9 @@ public sealed class FormsContractExamplesCoverageTests
     private const string Prefix = "/api/organization/forms";
     private const string PlatformSettings = "/api/platform/forms/settings";
     private const string ExamplesFile = "forms.json";
+    private const string Entry = "GET " + Prefix + "/{id}/entry";
+    private const string EntryOptions = Entry + "/questions/{fieldId}/options";
+    private const string E20EntryExample = "E20 B8: graba los ejemplos de lectura conectados en B2.";
 
     /// <summary>
     /// Lo que ninguna corrida puede dar todavía, con su motivo: un código en todas sus rutas, o una sola respuesta con la forma
@@ -33,11 +36,32 @@ public sealed class FormsContractExamplesCoverageTests
         ["Forms.Draft.AppOnlyForCustomers"] = "E20 B8: ejemplo de publicación en la app para clientes.",
         ["POST /api/organization/forms/{id}/publications 200"] = "E20 B8: publicación local sin trabajo en WhatsApp.",
         ["Forms.Record.LocationInvalid"] = "E20 B9: ejemplo de ubicación rechazada al enviar.",
+        [Entry + " 200"] = E20EntryExample,
+        [Entry + " 404 Forms.Definition.NotFound"] = E20EntryExample,
+        [Entry + " 403 Forms.Record.NotAllowed"] = E20EntryExample,
+        [Entry + " 409 Forms.Definition.NotPublished"] = E20EntryExample,
+        [Entry + " 409 Forms.Entry.Deactivated"] = E20EntryExample,
+        [Entry + " 409 Forms.Entry.NotForEmployees"] = E20EntryExample,
+        [EntryOptions + " 200"] = E20EntryExample,
+        [EntryOptions + " 404 Forms.Definition.NotFound"] = E20EntryExample,
+        [EntryOptions + " 400 Validation.Failed"] = E20EntryExample,
+        [EntryOptions + " 403 Forms.Record.NotAllowed"] = E20EntryExample,
+        [EntryOptions + " 409 Forms.Definition.NotPublished"] = E20EntryExample,
+        [EntryOptions + " 409 Forms.Entry.Deactivated"] = E20EntryExample,
+        [EntryOptions + " 409 Forms.Entry.NotForEmployees"] = E20EntryExample,
+        [EntryOptions + " 404 Forms.Entry.QuestionNotFound"] = E20EntryExample,
+        [EntryOptions + " 409 Forms.Offer.CatalogUnavailable"] = E20EntryExample,
+        [EntryOptions + " 409 Forms.Offer.PresentationInvalid"] = E20EntryExample,
+        [EntryOptions + " 409 Forms.Offer.FilterUnavailable"] = E20EntryExample,
+        [EntryOptions + " 409 Forms.Offer.RecipientDataMissing"] = E20EntryExample,
     };
 
     [Fact]
     public void Every_forms_response_and_business_error_has_an_example_of_a_real_run()
     {
+        if (HarnessStage.ClosedStages.Contains(20))
+            Assert.DoesNotContain(NotReachableYet, entry => entry.Value.StartsWith("E20 ", StringComparison.Ordinal));
+
         using var openApi = Read("openapi.json");
         using var examples = Read("examples", ExamplesFile);
 

@@ -683,6 +683,9 @@ public sealed class FormOfferBuilderTests
         }
 
         // Como FieldValuesJson @> match: cada clave del filtro está en los campos de la opción con el mismo valor JSON.
+        public Task<PagedResult<FormCatalogStoredItemRow>> ListEntryOptionsAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys,
+            string? match, PagedRequest page, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListMatchingActiveItemBatchAsync(Guid catalogId,
             IReadOnlyCollection<string> fieldKeys, string match, int take, CancellationToken ct)
         {

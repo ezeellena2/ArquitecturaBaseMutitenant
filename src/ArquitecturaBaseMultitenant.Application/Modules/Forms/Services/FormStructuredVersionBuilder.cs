@@ -89,7 +89,7 @@ internal static class FormStructuredVersionBuilder
         _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 
-    private static StructuredFormQuestion MapQuestion(FormDraftQuestion question) =>
+    internal static StructuredFormQuestion MapQuestion(FormDraftQuestion question) =>
         new(
             question.FieldId,
             MapQuestionType(question.Type),

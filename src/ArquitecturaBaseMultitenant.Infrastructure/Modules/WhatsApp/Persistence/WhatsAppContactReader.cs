@@ -105,8 +105,9 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentOutOfRangeException.ThrowIfLessThan(query.Limit, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(query.Offset);
         using var timeout = ShortQueryTimeout.Apply(context);
-        var customers = Named();
+        var customers = Named().ApplySearch(query.Search, customer => customer.Name);
         foreach (var condition in query.Tags)
         {
             // La etiqueta se compara sin distinguir mayúsculas, con los valores como parámetros.
@@ -123,11 +124,11 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
         var ordered = query.Descending
             ? customers.OrderByDescending(customer => customer.Name).ThenByDescending(customer => customer.Id)
             : customers.OrderBy(customer => customer.Name).ThenBy(customer => customer.Id);
-        var rows = await ordered.Take(query.Limit + 1)
+        var rows = await ordered.Skip(query.Offset).Take(query.Limit + 1)
             .Select(customer => new StructuredRow { Id = customer.Id, Name = customer.Name!, Tags = customer.Tags }).ToListAsync(ct);
         var exceedsLimit = rows.Count > query.Limit;
         if (exceedsLimit) rows.RemoveAt(rows.Count - 1);
-        var total = exceedsLimit ? await customers.CountAsync(ct) : rows.Count;
+        var total = exceedsLimit || query.Offset != 0 ? await customers.CountAsync(ct) : rows.Count;
         return new StructuredContactPage([.. rows.Select(Structured)], total, exceedsLimit);
     }
 

@@ -72,7 +72,7 @@ internal sealed record FormOfferSamplePreview(FormOfferFilterOutcome Outcome, IR
 /// una sola vez, aunque lo usen muchas preguntas. Los filtros por destinatario de una pregunta (E16) los resuelve
 /// <see cref="FormOfferFilterResolver"/> para el miembro real, y filtran en la base antes del tope.
 /// </summary>
-internal sealed class FormOfferBuilder(
+internal sealed partial class FormOfferBuilder(
     IFormCatalogReader catalogReader,
     FormCatalogPresentationBuilder presentations,
     FormCatalogFiltersPolicy filtersPolicy,
