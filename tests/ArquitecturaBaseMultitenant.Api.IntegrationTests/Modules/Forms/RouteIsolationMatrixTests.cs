@@ -28,7 +28,7 @@ public sealed partial class RouteIsolationMatrixTests
 
     static partial void AddFormsCases(Dictionary<string, RouteCase> cases)
     {
-        AddFormEntryPlaceholderCases(cases);
+        AddOwnRecordCases(cases);
         static string ForeignPath(World w) => $"{FormsRoot}/{w.B("forms.catalog")}";
         static Probe As(string path, object? body = null) => new(Caller.Business, path, body);
 
@@ -127,18 +127,29 @@ public sealed partial class RouteIsolationMatrixTests
             new { values = new Dictionary<Guid, string?> { [w.A("forms.person-data")] = null }, version = (uint?)null }));
     }
 
-    private static void AddFormEntryPlaceholderCases(Dictionary<string, RouteCase> cases)
+    private static void AddOwnRecordCases(Dictionary<string, RouteCase> cases)
     {
-        const string entry = DefinitionsRoot + "/{id:guid}";
-        const string ownRecords = entry + "/own-records";
-        const string ownRecord = ownRecords + "/{recordid:guid}";
-        foreach (var route in new[]
-                 {
-                     $"GET {ownRecords}/columns", $"POST {ownRecords}/search", $"POST {ownRecords}/facets",
-                     $"POST {ownRecords}/facet-options", $"GET {ownRecord}", $"POST {ownRecord}/navigation",
-                     $"GET {ownRecord}/files/{{fileid:guid}}/thumbnail", $"GET {ownRecord}/files/{{fileid:guid}}/content",
-                 })
-            cases[route] = Shared("E20 K1 publica un 501 sin leer identificadores. E20 B8 agrega las pruebas con datos ajenos al conectar el servicio.");
+        const string routes = DefinitionsRoot + "/{id:guid}/own-records";
+        static string Own(World world) => $"{DefinitionsRoot}/{world.A("forms.definition")}/own-records";
+        static string Other(World world) => $"{DefinitionsRoot}/{world.B("forms.definition")}/own-records";
+        static string Record(World world) => $"/{world.B("forms.record")}";
+        static Probe As(string path, object? body = null) => new(Caller.Business, path, body);
+
+        cases[$"GET {routes}/columns"] = Foreign(world => As(Other(world) + "/columns"));
+        cases[$"POST {routes}/search"] = Foreign(world => As(Other(world) + "/search", new { }));
+        cases[$"POST {routes}/facets"] = Foreign(world => As(Other(world) + "/facets", new { dimensions = new[] { "company" } }));
+        cases[$"POST {routes}/facet-options"] = Foreign(world => As(Other(world) + "/facet-options", new { dimension = "company" }));
+        cases[$"GET {routes}/{{recordid:guid}}"] = Foreign(world => As(Other(world) + Record(world)),
+            world => As(Own(world) + Record(world)));
+        cases[$"POST {routes}/{{recordid:guid}}/navigation"] = Foreign(
+            world => As(Other(world) + Record(world) + "/navigation", new { }),
+            world => As(Own(world) + Record(world) + "/navigation", new { }));
+        foreach (var variant in new[] { "content", "thumbnail" })
+        {
+            cases[$"GET {routes}/{{recordid:guid}}/files/{{fileid:guid}}/{variant}"] = Foreign(
+                world => As($"{Other(world)}{Record(world)}/files/{world.B("forms.record-file")}/{variant}"),
+                world => As($"{Own(world)}/{world.A("forms.record")}/files/{world.B("forms.record-file")}/{variant}"));
+        }
     }
 
     static partial void AddFormsSeed(List<Func<World, Task>> seeds) => seeds.Add(SeedFormsAsync);

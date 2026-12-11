@@ -154,6 +154,10 @@ public sealed record FormRecordSchemaSourceRow(
     IReadOnlyList<FormRecordSealedCatalogFieldRow> SealedCatalogFields,
     IReadOnlyDictionary<Guid, FormRecordCatalogSummaryRow> CatalogsById)
 {
+    public DateTime? DeactivatedAtUtc { get; init; }
+
+    public FormAudience? ActiveAudience { get; init; }
+
     public override string ToString() => nameof(FormRecordSchemaSourceRow);
 }
 
@@ -219,5 +223,7 @@ public sealed record FormRecordSchema(
     IReadOnlyDictionary<(Guid FieldId, Guid CatalogFieldId), FormRecordSchemaSubcolumn> SubcolumnsById,
     IReadOnlyDictionary<Guid, FormRecordCatalogSummaryRow> CatalogsById)
 {
+    public Guid? OwnRespondentUserId { get; init; }
+
     public override string ToString() => nameof(FormRecordSchema);
 }

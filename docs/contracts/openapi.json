@@ -42197,7 +42197,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42241,6 +42241,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -42305,38 +42325,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -42436,11 +42424,11 @@
             "en": "Check the highlighted fields."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
             "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 429,
@@ -44556,7 +44544,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -44600,6 +44588,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -44684,38 +44692,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -44815,11 +44791,11 @@
             "en": "We couldn't find the form."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
             "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 429,
@@ -44979,7 +44955,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45023,6 +44999,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -45107,38 +45103,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -45252,11 +45216,11 @@
             "en": "This filter isn't valid."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
             "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 429,
@@ -45416,7 +45380,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45460,6 +45424,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -45544,38 +45528,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -45689,11 +45641,11 @@
             "en": "This filter isn't valid."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
             "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 429,
@@ -45853,7 +45805,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45897,6 +45849,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -45981,38 +45953,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -46126,11 +46066,11 @@
             "en": "This filter isn't valid."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
             "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 429,
@@ -46217,7 +46157,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46261,6 +46201,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -46372,38 +46332,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -46503,11 +46431,11 @@
             "en": "We couldn't find that response."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
             "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 429,
@@ -46676,7 +46604,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46720,6 +46648,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -46824,38 +46772,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -46976,11 +46892,11 @@
             "en": "We couldn't find that response."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
             "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 429,
@@ -47238,38 +47154,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -47360,13 +47244,6 @@
             "field": null,
             "es": "No encontramos el archivo.",
             "en": "We couldn't find the file."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 429,
@@ -47624,38 +47501,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -47746,13 +47591,6 @@
             "field": null,
             "es": "No encontramos el archivo.",
             "en": "We couldn't find the file."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 429,
@@ -142590,6 +142428,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "canLoad": {
+            "type": "boolean"
+          },
+          "deactivatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "description": "Columnas de la planilla de respuestas de un formulario (E15, precisión 1): primero las preguntas de la versión activa en su orden,\ndespués las retiradas, y tras cada pregunta de catálogo sus subcolumnas selladas (`field:&lt;fieldId&gt;:&lt;key&gt;`)."

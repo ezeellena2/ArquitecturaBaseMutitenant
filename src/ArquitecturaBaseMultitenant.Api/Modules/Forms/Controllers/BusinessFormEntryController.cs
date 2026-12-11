@@ -1,14 +1,17 @@
 using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -22,7 +25,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RecordsCreate)]
-public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEntrySubmitService submissions) : ControllerBase
+public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEntrySubmitService submissions,
+    IFormRecordQueryService records, IStoredFileService files) : ControllerBase
 {
     [HttpGet("entry")]
     [ProducesResponseType<PagedResult<FormEntryListItemResponse>>(200)]
@@ -31,9 +35,15 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult List([FromQuery] FormEntryListHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> List([FromQuery] FormEntryListHttpQuery query, CancellationToken ct) =>
+        (await entry.ListAsync(new ListFormEntriesRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+            Search = query.Search,
+            Sort = query.Sort,
+            Status = query.Status,
+        }, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/entry")]
     [ProducesResponseType<FormEntryResponse>(200)]
@@ -94,9 +104,8 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnColumns([FromRoute] Guid id) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetOwnColumns([FromRoute] Guid id, CancellationToken ct) =>
+        (await records.GetColumnsAsync(id, ct, FormRecordReadScope.Own)).ToActionResult(this);
 
     [HttpPost("{id:guid}/own-records/search")]
     [ProducesResponseType<PagedResult<FormRecordRowResponse>>(200)]
@@ -105,9 +114,8 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult SearchOwn([FromRoute] Guid id, [FromBody] SearchFormRecordsHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> SearchOwn([FromRoute] Guid id, [FromBody] SearchFormRecordsHttpRequest request, CancellationToken ct) =>
+        (await records.SearchAsync(id, request.ToRequest(), ct, FormRecordReadScope.Own)).ToActionResult(this);
 
     [HttpPost("{id:guid}/own-records/facets")]
     [ProducesResponseType<FormRecordFacetsResponse>(200)]
@@ -116,9 +124,9 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnFacets([FromRoute] Guid id, [FromBody] FormRecordFacetsHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetOwnFacets([FromRoute] Guid id, [FromBody] FormRecordFacetsHttpRequest request, CancellationToken ct) =>
+        (await records.GetFacetsAsync(id, new FormRecordFacetsRequest(request.Filters.ToFilters(), request.Dimensions), ct,
+            FormRecordReadScope.Own)).ToActionResult(this);
 
     [HttpPost("{id:guid}/own-records/facet-options")]
     [ProducesResponseType<PagedResult<FormRecordFacetOptionResponse>>(200)]
@@ -127,9 +135,8 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListOwnFacetOptions([FromRoute] Guid id, [FromBody] FormRecordFacetOptionsHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListOwnFacetOptions([FromRoute] Guid id, [FromBody] FormRecordFacetOptionsHttpRequest request, CancellationToken ct) =>
+        (await records.ListFacetOptionsAsync(id, request.ToRequest(), ct, FormRecordReadScope.Own)).ToActionResult(this);
 
     [HttpGet("{id:guid}/own-records/{recordId:guid}")]
     [ProducesResponseType<FormRecordDetailResponse>(200)]
@@ -137,9 +144,8 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnRecord([FromRoute] Guid id, [FromRoute] Guid recordId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetOwnRecord([FromRoute] Guid id, [FromRoute] Guid recordId, CancellationToken ct) =>
+        (await records.GetRecordAsync(id, recordId, ct, FormRecordReadScope.Own)).ToActionResult(this);
 
     [HttpPost("{id:guid}/own-records/{recordId:guid}/navigation")]
     [ProducesResponseType<FormRecordNavigationResponse>(200)]
@@ -148,10 +154,9 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnNavigation([FromRoute] Guid id, [FromRoute] Guid recordId,
-        [FromBody] FormRecordNavigationHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetOwnNavigation([FromRoute] Guid id, [FromRoute] Guid recordId,
+        [FromBody] FormRecordNavigationHttpRequest request, CancellationToken ct) =>
+        (await records.GetNavigationAsync(id, recordId, request.ToRequest(), ct, FormRecordReadScope.Own)).ToActionResult(this);
 
     [HttpGet("{id:guid}/own-records/{recordId:guid}/files/{fileId:guid}/thumbnail")]
     [ProducesResponseType<byte[]>(200, "image/jpeg")]
@@ -159,9 +164,8 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnFileThumbnail([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetOwnFileThumbnail([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId,
+        CancellationToken ct) => await OpenOwnFileAsync(id, recordId, fileId, StoredFileVariant.Thumbnail, ct);
 
     [HttpGet("{id:guid}/own-records/{recordId:guid}/files/{fileId:guid}/content")]
     [ProducesResponseType<byte[]>(200, "application/octet-stream")]
@@ -169,7 +173,10 @@ public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEn
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnFileContent([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetOwnFileContent([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId,
+        CancellationToken ct) => await OpenOwnFileAsync(id, recordId, fileId, StoredFileVariant.Content, ct);
+
+    private async Task<IActionResult> OpenOwnFileAsync(Guid id, Guid recordId, Guid fileId, StoredFileVariant variant, CancellationToken ct) =>
+        (await files.OpenAsync(StructuredAnswerRules.RecordFileUse, new(fileId, recordId, id) { OwnResourceOnly = true }, variant, ct))
+            .ToFileResult(this);
 }

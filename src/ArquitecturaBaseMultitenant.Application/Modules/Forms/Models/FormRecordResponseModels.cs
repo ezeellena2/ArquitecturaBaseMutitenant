@@ -18,6 +18,11 @@ public sealed record FormRecordColumnsResponse(
     IReadOnlyList<int> Versions,
     IReadOnlyList<string> SearchLabels)
 {
+    public bool CanLoad { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? DeactivatedAtUtc { get; init; }
+
     public override string ToString() => nameof(FormRecordColumnsResponse);
 }
 

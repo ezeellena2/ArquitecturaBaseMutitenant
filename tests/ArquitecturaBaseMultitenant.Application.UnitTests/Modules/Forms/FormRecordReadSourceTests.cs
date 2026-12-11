@@ -54,17 +54,17 @@ public sealed class FormRecordReadSourceTests
 
     private sealed class GetOnly(FormRecordDetailResponse row) : IFormRecordQueryService
     {
-        public Task<Result<FormRecordDetailResponse>> GetRecordAsync(Guid formId, Guid recordId, CancellationToken ct) =>
+        public Task<Result<FormRecordDetailResponse>> GetRecordAsync(Guid formId, Guid recordId, CancellationToken ct, FormRecordReadScope scope) =>
             Task.FromResult(Result.Success(row));
 
-        public Task<Result<FormRecordColumnsResponse>> GetColumnsAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<FormRecordColumnsResponse>> GetColumnsAsync(Guid formId, CancellationToken ct, FormRecordReadScope scope) => throw new NotSupportedException();
         public Task<Result<PagedResult<FormRecordRowResponse>>> SearchAsync(Guid formId, SearchFormRecordsRequest request,
-            CancellationToken ct) => throw new NotSupportedException();
+            CancellationToken ct, FormRecordReadScope scope) => throw new NotSupportedException();
         public Task<Result<FormRecordFacetsResponse>> GetFacetsAsync(Guid formId, FormRecordFacetsRequest request,
-            CancellationToken ct) => throw new NotSupportedException();
+            CancellationToken ct, FormRecordReadScope scope) => throw new NotSupportedException();
         public Task<Result<PagedResult<FormRecordFacetOptionResponse>>> ListFacetOptionsAsync(Guid formId,
-            FormRecordFacetOptionsRequest request, CancellationToken ct) => throw new NotSupportedException();
+            FormRecordFacetOptionsRequest request, CancellationToken ct, FormRecordReadScope scope) => throw new NotSupportedException();
         public Task<Result<FormRecordNavigationResponse>> GetNavigationAsync(Guid formId, Guid recordId,
-            SearchFormRecordsRequest request, CancellationToken ct) => throw new NotSupportedException();
+            SearchFormRecordsRequest request, CancellationToken ct, FormRecordReadScope scope) => throw new NotSupportedException();
     }
 }

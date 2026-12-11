@@ -117,6 +117,12 @@ public sealed record FormRecordSearch(string Text, IReadOnlySet<Guid> FieldIds)
     public override string ToString() => nameof(FormRecordSearch);
 }
 
+public enum FormRecordReadScope
+{
+    Organization,
+    Own,
+}
+
 /// <summary>
 /// Los filtros y el orden ya decididos por <c>FormRecordFiltersPolicy</c> contra el esquema fijo del pedido (E15, B4): la única
 /// entrada de <c>FormRecordQueryFilters</c>, que usan la planilla, los conteos, la navegación, el Excel y el tablero.
@@ -136,6 +142,8 @@ public sealed record FormRecordQuery(
     IReadOnlyList<FormRecordConditionFilter> Conditions,
     FormRecordSort Sort)
 {
+    public Guid? OwnRespondentUserId { get; init; }
+
     public bool FiltersCompanies => CompanyIds.Count > 0 || WithoutCompany;
 
     public bool FiltersRespondents => MemberIds.Count > 0 || ContactIds.Count > 0;

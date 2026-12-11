@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -14,17 +15,31 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// mira cuando hace falta. Lo comparten la planilla, los conteos, el detalle, la navegación y el Excel. No escribe.
 /// </summary>
 internal sealed class FormRecordQueryResolver(IFormRecordReader reader, FormRecordFiltersPolicy filtersPolicy, IProfileService profiles,
-    IPermissionService permissions, ICurrentUser user, ITenantSettingsReader tenantSettings)
+    IPermissionService permissions, ICurrentUser user, ITenantSettingsReader tenantSettings, FormEntryAccessGuard entryAccess)
 {
     /// <summary>
     /// El esquema del formulario, o <c>null</c> si no existe en la organización activa. Uno que nunca se publicó solo tiene el
     /// nombre del borrador: para quien ve respuestas sin <c>forms.read</c> tampoco existe, como en la lista de publicados (79).
     /// </summary>
-    public async Task<FormRecordSchema?> LoadSchemaAsync(Guid formId, CancellationToken ct)
+    public async Task<FormRecordSchema?> LoadSchemaAsync(Guid formId, CancellationToken ct, Guid? ownRespondentUserId = null)
     {
-        if (await reader.FindSchemaSourceAsync(formId, ct) is not { } source) return null;
+        if (await reader.FindSchemaSourceAsync(formId, ct, ownRespondentUserId) is not { } source) return null;
         if (source.ActiveVersionId is null && !await CanReadDesignAsync(ct)) return null;
-        return FormRecordColumnsBuilder.Build(source);
+        return FormRecordColumnsBuilder.Build(source) with { OwnRespondentUserId = ownRespondentUserId };
+    }
+
+    public async Task<Result<FormRecordSchema>> ResolveSchemaAsync(Guid formId, FormRecordReadScope scope, CancellationToken ct)
+    {
+        Guid? ownerId = null;
+        if (scope == FormRecordReadScope.Own)
+        {
+            var member = await entryAccess.CheckMemberAsync(ct);
+            if (member.IsFailure) return member.Error;
+            ownerId = member.Value;
+        }
+
+        var schema = await LoadSchemaAsync(formId, ct, ownerId);
+        return schema is null ? FormDefinitionErrors.NotFound : schema;
     }
 
     /// <summary>
@@ -37,7 +52,8 @@ internal sealed class FormRecordQueryResolver(IFormRecordReader reader, FormReco
         var timeZone = await ViewerTimeZoneAsync(filters?.Received?.Preset is not null || zoneWanted, ct);
         if (timeZone.IsFailure) return timeZone.Error;
         var query = filtersPolicy.Decide(schema, filters, sort?.Sort, sort?.SortFieldId, sort?.SortCatalogFieldId, timeZone.Value);
-        return query.IsFailure ? query.Error : new FormRecordDecidedQuery(query.Value, timeZone.Value);
+        return query.IsFailure ? query.Error : new FormRecordDecidedQuery(
+            query.Value with { OwnRespondentUserId = schema.OwnRespondentUserId }, timeZone.Value);
     }
 
     private Task<bool> CanReadDesignAsync(CancellationToken ct) => user.UserId is { } me

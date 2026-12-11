@@ -14,16 +14,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 internal static class FormAvailabilityQueryFilters
 {
     /// <summary>Los formularios disponibles de la organización, cada uno con su versión activa, sin seguimiento.</summary>
-    public static IQueryable<FormAvailableRow> Available(ApplicationDbContext context, Guid tenantId)
+    public static IQueryable<FormAvailableRow> Available(ApplicationDbContext context, Guid tenantId) =>
+        Published(context, tenantId).Where(row => row.DeactivatedAtUtc == null);
+
+    public static IQueryable<FormAvailableRow> Published(ApplicationDbContext context, Guid tenantId)
     {
         ArgumentNullException.ThrowIfNull(context);
         return from form in context.Set<FormDefinition>().AsNoTracking().Where(row => row.TenantId == tenantId)
                join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
                    on form.Id equals state.DefinitionId
-               where state.ActiveVersionId != null && state.DeactivatedAtUtc == null
+               where state.ActiveVersionId != null
                join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
                    on state.ActiveVersionId equals version.Id
-               select new FormAvailableRow { Form = form, Version = version };
+               select new FormAvailableRow { Form = form, Version = version, DeactivatedAtUtc = state.DeactivatedAtUtc };
     }
 
     /// <summary>Un formulario disponible con su versión activa; con inicializadores, así EF compone encima filtros y órdenes.</summary>
@@ -31,5 +34,6 @@ internal static class FormAvailabilityQueryFilters
     {
         public FormDefinition Form { get; init; } = null!;
         public FormVersion Version { get; init; } = null!;
+        public DateTime? DeactivatedAtUtc { get; init; }
     }
 }

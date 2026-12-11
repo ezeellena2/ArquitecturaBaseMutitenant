@@ -305,6 +305,8 @@ internal sealed partial class FormsContractContributor
 
         if (path == EntryListPath || path == EntryOptionsPath || path == EntrySubmitPath)
             errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
+        if (path == EntryListPath || path.Contains(OwnRecordsSegment, StringComparison.Ordinal) && !IsRecordFilePath(SharedRecordPath(path)))
+            Add(403, FormRecordErrors.NotAllowedCode);
         if (path is EntryPath or EntryOptionsPath or EntrySubmitPath)
         {
             Add(403, FormRecordErrors.NotAllowedCode);

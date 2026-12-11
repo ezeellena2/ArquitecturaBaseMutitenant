@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -9,9 +10,18 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Lee la versión publicada de un formulario que el miembro de la sesión puede completar en la app.</summary>
-internal sealed class FormEntryService(FormEntryAccessGuard access, FormEntryOptionsResolver options, IRequestValidator validator,
+internal sealed class FormEntryService(FormEntryAccessGuard access, FormEntryOptionsResolver options, IFormEntryReader entries, IRequestValidator validator,
     TimeProvider clock, ILogger<FormEntryService> logger) : IFormEntryService
 {
+    public Task<Result<PagedResult<FormEntryListItemResponse>>> ListAsync(ListFormEntriesRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<PagedResult<FormEntryListItemResponse>>(logger, clock, "ListFormEntries", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            var member = await access.CheckMemberAsync(ct);
+            if (member.IsFailure) return member.Error;
+            return await entries.ListAsync(member.Value, request, ct);
+        });
+
     public Task<Result<FormEntryResponse>> GetEntryAsync(Guid formId, CancellationToken ct) =>
         OperationLog.RunAsync<FormEntryResponse>(logger, clock, "ReadFormEntry", async () =>
         {

@@ -25,15 +25,21 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
     // Compilada una vez y en este archivo, después de PageRow: entre archivos parciales, el orden de los campos estáticos no está fijo.
     private static readonly Func<FormRecord, FormRecordPageRow> ToPageRow = PageRow.Compile();
 
-    public async Task<FormRecordSchemaSourceRow?> FindSchemaSourceAsync(Guid formId, CancellationToken ct)
+    public async Task<FormRecordSchemaSourceRow?> FindSchemaSourceAsync(Guid formId, CancellationToken ct, Guid? ownRespondentUserId = null)
     {
         var tenantId = tenantContext.RequiredTenantId;
+        var ownRecords = context.Set<FormRecord>().AsNoTracking().Where(record => record.TenantId == tenantId
+            && record.DefinitionId == formId && record.RespondentUserId == ownRespondentUserId);
         var header = await (from form in context.Set<FormDefinition>().AsNoTracking()
                             where form.TenantId == tenantId && form.Id == formId
                             join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
                                 on form.Id equals state.DefinitionId into states
                             from state in states.DefaultIfEmpty()
-                            select new { form.Name, form.Prefix, ActiveVersionId = (Guid?)state.ActiveVersionId })
+                            where ownRespondentUserId == null || state.ActiveVersionId != null
+                                && (state.DeactivatedAtUtc == null || ownRecords.Any())
+                            select new { form.Name, form.Prefix, state.ActiveVersionId, state.DeactivatedAtUtc,
+                                ActiveAudience = context.Set<FormVersion>().Where(version => version.TenantId == tenantId
+                                    && version.Id == state.ActiveVersionId).Select(version => (FormAudience?)version.Audience).FirstOrDefault() })
             .SingleOrDefaultAsync(ct);
         if (header is null) return null;
 
@@ -43,6 +49,8 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
                               where version.TenantId == tenantId && version.DefinitionId == formId
                               where context.Set<FormPublication>().Any(publication => publication.TenantId == tenantId
                                   && publication.VersionId == version.Id && publication.State == FormPublicationState.Published)
+                              where ownRespondentUserId == null || version.Id == header.ActiveVersionId
+                                  || ownRecords.Any(record => record.VersionId == version.Id)
                               orderby version.Number
                               select new FormRecordVersionSnapshotRow(version.Id, version.Number, version.Name, version.QuestionsJson))
             .ToListAsync(ct);
@@ -55,7 +63,11 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
             .ToListAsync(ct);
 
         return new FormRecordSchemaSourceRow(formId, header.Name, header.Prefix, header.ActiveVersionId, versions, sealedFields,
-            await CatalogsAsync(tenantId, [.. versions.Select(version => version.Id)], ct));
+            await CatalogsAsync(tenantId, [.. versions.Select(version => version.Id)], ct))
+        {
+            DeactivatedAtUtc = header.DeactivatedAtUtc,
+            ActiveAudience = header.ActiveAudience,
+        };
     }
 
     public async Task<FormRecordPageResponse> SearchAsync(FormRecordQuery query, PagedRequest page, CancellationToken ct)

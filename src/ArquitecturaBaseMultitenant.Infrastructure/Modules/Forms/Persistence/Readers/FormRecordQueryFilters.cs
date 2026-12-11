@@ -55,8 +55,9 @@ internal static class FormRecordQueryFilters
         ArgumentNullException.ThrowIfNull(query);
         var definitionId = query.DefinitionId;
         Guid[] versionIds = [.. query.VersionIds];
-        return context.Set<FormRecord>().AsNoTracking()
+        var records = context.Set<FormRecord>().AsNoTracking()
             .Where(record => record.TenantId == tenantId && record.DefinitionId == definitionId && versionIds.Contains(record.VersionId));
+        return query.OwnRespondentUserId is { } ownerId ? records.Where(record => record.RespondentUserId == ownerId) : records;
     }
 
     /// <summary>

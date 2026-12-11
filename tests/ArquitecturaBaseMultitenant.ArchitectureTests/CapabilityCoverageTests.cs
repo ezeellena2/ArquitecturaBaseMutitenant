@@ -17,9 +17,9 @@ public sealed class CapabilityCoverageTests
         var exemptions = Exemptions();
 
         Assert.NotEmpty(covered);
-        var httpOnlyAttachments = WhatsAppAttachmentRoutes();
-        Assert.All(httpOnlyAttachments, route => Assert.Contains(route, exemptions.Keys, Routes));
-        Assert.True(exemptions.Keys.Except(httpOnlyAttachments, Routes).Count() <= 105,
+        var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).ToHashSet(Routes);
+        Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions.Keys, Routes));
+        Assert.True(exemptions.Keys.Except(httpOnlyRoutes, Routes).Count() <= 105,
             "The historical MCP exception list may only shrink.");
         Assert.All(covered, route =>
         {
@@ -61,6 +61,16 @@ public sealed class CapabilityCoverageTests
             "POST api/organization/whatsapp/internal/conversations/{id}/attachments",
         };
     }
+
+    // E20: la carga multipart es interactiva y las consultas propias se identifican con el usuario de la sesión.
+    private static IReadOnlyList<string> FormEntryRoutes() =>
+    [
+        "POST api/organization/forms/{id}/records",
+        "POST api/organization/forms/{id}/own-records/search",
+        "POST api/organization/forms/{id}/own-records/facets",
+        "POST api/organization/forms/{id}/own-records/facet-options",
+        "POST api/organization/forms/{id}/own-records/{recordid}/navigation",
+    ];
 
     // Las pendientes se eliminan cuando entra el writer de la acción. Las exclusiones tienen un motivo de canal.
     private static Dictionary<string, string> Exemptions() =>

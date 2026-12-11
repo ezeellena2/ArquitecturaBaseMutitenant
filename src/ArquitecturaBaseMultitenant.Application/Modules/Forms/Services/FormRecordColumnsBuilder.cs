@@ -190,7 +190,12 @@ internal static class FormRecordColumnsBuilder
             activeParsed.Number,
             columns,
             versionNumbers,
-            searchLabels);
+            searchLabels)
+        {
+            CanLoad = FormAvailabilityPolicy.IsAvailable(source.ActiveVersionId, source.DeactivatedAtUtc)
+                && source.ActiveAudience is FormAudience.Employees or FormAudience.Both,
+            DeactivatedAtUtc = source.DeactivatedAtUtc,
+        };
 
         return new FormRecordSchema(
             source.DefinitionId,

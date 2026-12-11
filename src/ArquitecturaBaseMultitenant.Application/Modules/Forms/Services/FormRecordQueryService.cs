@@ -30,18 +30,23 @@ internal sealed class FormRecordQueryService(
     TimeProvider clock,
     ILogger<FormRecordQueryService> logger) : IFormRecordQueryService
 {
-    public Task<Result<FormRecordColumnsResponse>> GetColumnsAsync(Guid formId, CancellationToken cancellationToken) =>
+    public Task<Result<FormRecordColumnsResponse>> GetColumnsAsync(Guid formId, CancellationToken cancellationToken, FormRecordReadScope scope = FormRecordReadScope.Organization) =>
         OperationLog.RunAsync<FormRecordColumnsResponse>(logger, clock, "GetFormRecordColumns", async () =>
-            await resolver.LoadSchemaAsync(formId, cancellationToken) is { } schema ? schema.Response : FormDefinitionErrors.NotFound);
+        {
+            var schema = await resolver.ResolveSchemaAsync(formId, scope, cancellationToken);
+            return schema.IsFailure ? schema.Error : schema.Value.Response;
+        });
 
     public Task<Result<PagedResult<FormRecordRowResponse>>> SearchAsync(Guid formId, SearchFormRecordsRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, FormRecordReadScope scope = FormRecordReadScope.Organization)
     {
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<PagedResult<FormRecordRowResponse>>(logger, clock, "SearchFormRecords", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            if (await resolver.LoadSchemaAsync(formId, cancellationToken) is not { } schema) return FormDefinitionErrors.NotFound;
+            var loaded = await resolver.ResolveSchemaAsync(formId, scope, cancellationToken);
+            if (loaded.IsFailure) return loaded.Error;
+            var schema = loaded.Value;
             var decided = await resolver.DecideAsync(schema, request.Filters, request, zoneWanted: false, cancellationToken);
             if (decided.IsFailure) return decided.Error;
 
@@ -51,35 +56,37 @@ internal sealed class FormRecordQueryService(
     }
 
     public Task<Result<FormRecordFacetsResponse>> GetFacetsAsync(Guid formId, FormRecordFacetsRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, FormRecordReadScope scope = FormRecordReadScope.Organization)
     {
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<FormRecordFacetsResponse>(logger, clock, "GetFormRecordFacets", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var scope = await FacetScopeAsync(formId, request.Filters, request.Dimensions, "dimensions", cancellationToken);
-            return scope.IsFailure ? scope.Error : await facets.BuildAsync(scope.Value, cancellationToken);
+            var facetScope = await FacetScopeAsync(formId, request.Filters, request.Dimensions, "dimensions", scope, cancellationToken);
+            return facetScope.IsFailure ? facetScope.Error : await facets.BuildAsync(facetScope.Value, cancellationToken);
         });
     }
 
     public Task<Result<PagedResult<FormRecordFacetOptionResponse>>> ListFacetOptionsAsync(Guid formId,
-        FormRecordFacetOptionsRequest request, CancellationToken cancellationToken)
+        FormRecordFacetOptionsRequest request, CancellationToken cancellationToken, FormRecordReadScope scope = FormRecordReadScope.Organization)
     {
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<PagedResult<FormRecordFacetOptionResponse>>(logger, clock, "ListFormRecordFacetOptions", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var scope = await FacetScopeAsync(formId, request.Filters, [request.Dimension], "dimension", cancellationToken);
-            return scope.IsFailure
-                ? scope.Error
-                : await facets.ListOptionsAsync(scope.Value, scope.Value.Dimensions[0], request.Search, request, cancellationToken);
+            var facetScope = await FacetScopeAsync(formId, request.Filters, [request.Dimension], "dimension", scope, cancellationToken);
+            return facetScope.IsFailure
+                ? facetScope.Error
+                : await facets.ListOptionsAsync(facetScope.Value, facetScope.Value.Dimensions[0], request.Search, request, cancellationToken);
         });
     }
 
-    public Task<Result<FormRecordDetailResponse>> GetRecordAsync(Guid formId, Guid recordId, CancellationToken cancellationToken) =>
+    public Task<Result<FormRecordDetailResponse>> GetRecordAsync(Guid formId, Guid recordId, CancellationToken cancellationToken, FormRecordReadScope scope = FormRecordReadScope.Organization) =>
         OperationLog.RunAsync<FormRecordDetailResponse>(logger, clock, "GetFormRecord", async () =>
         {
-            if (await resolver.LoadSchemaAsync(formId, cancellationToken) is not { } schema) return FormDefinitionErrors.NotFound;
+            var loaded = await resolver.ResolveSchemaAsync(formId, scope, cancellationToken);
+            if (loaded.IsFailure) return loaded.Error;
+            var schema = loaded.Value;
             // Sin filtros: la respuesta sale de las mismas versiones fijas del pedido que la planilla.
             var decided = await resolver.DecideAsync(schema, filters: null, sort: null, zoneWanted: false, cancellationToken);
             if (decided.IsFailure) return decided.Error;
@@ -89,13 +96,15 @@ internal sealed class FormRecordQueryService(
         });
 
     public Task<Result<FormRecordNavigationResponse>> GetNavigationAsync(Guid formId, Guid recordId, SearchFormRecordsRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, FormRecordReadScope scope = FormRecordReadScope.Organization)
     {
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<FormRecordNavigationResponse>(logger, clock, "GetFormRecordNavigation", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            if (await resolver.LoadSchemaAsync(formId, cancellationToken) is not { } schema) return FormDefinitionErrors.NotFound;
+            var loaded = await resolver.ResolveSchemaAsync(formId, scope, cancellationToken);
+            if (loaded.IsFailure) return loaded.Error;
+            var schema = loaded.Value;
             var decided = await resolver.DecideAsync(schema, request.Filters, request, zoneWanted: false, cancellationToken);
             if (decided.IsFailure) return decided.Error;
             if (await reader.FindNavigationAsync(decided.Value.Query, recordId, cancellationToken) is not { } navigation)
@@ -107,9 +116,11 @@ internal sealed class FormRecordQueryService(
     // El esquema, las dimensiones pedidas (que se cuentan sin su propio filtro) y los filtros decididos; los rangos de «Recibida» en la
     // zona de quien mira, solo si se pide esa dimensión.
     private async Task<Result<FormRecordFacetScope>> FacetScopeAsync(Guid formId, FormRecordFiltersInput? filters,
-        IReadOnlyList<string?>? keys, string field, CancellationToken ct)
+        IReadOnlyList<string?>? keys, string field, FormRecordReadScope scope, CancellationToken ct)
     {
-        if (await resolver.LoadSchemaAsync(formId, ct) is not { } schema) return FormDefinitionErrors.NotFound;
+        var loaded = await resolver.ResolveSchemaAsync(formId, scope, ct);
+        if (loaded.IsFailure) return loaded.Error;
+        var schema = loaded.Value;
         var dimensions = FormRecordFiltersPolicy.DecideDimensions(schema, keys, field);
         if (dimensions.IsFailure) return dimensions.Error;
 

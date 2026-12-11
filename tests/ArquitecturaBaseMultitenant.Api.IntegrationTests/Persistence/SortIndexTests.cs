@@ -121,6 +121,11 @@ public sealed class SortIndexTests(ApiFactory factory)
             new("FormCatalogReader.Sort", "status", null),
             // Formularios (E14, §3): un formulario proyecta la cantidad de preguntas del borrador, su estado y su último cambio.
             new("FormReader.Sort", "name", new("tenant", "FormDefinitions", "Name")),
+            // Los conteos y últimas cargas de cada miembro son proyecciones acotadas por RespondentUserId.
+            new("FormEntryReader.Sort", "name", null),
+            new("FormEntryReader.Sort", "ownCount", null),
+            new("FormEntryReader.Sort", "lastOwnNumber", null),
+            new("FormEntryReader.Sort", "lastOwnAtUtc", null),
             new("FormReader.Sort", "questionCount", null),
             new("FormReader.Sort", "status", null),
             new("FormReader.Sort", "updatedAtUtc", new("tenant", "FormDefinitions", "ModifiedAtUtc")),

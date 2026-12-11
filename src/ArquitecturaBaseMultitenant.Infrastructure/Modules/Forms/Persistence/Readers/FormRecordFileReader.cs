@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 
 internal sealed class FormRecordFileReader(ApplicationDbContext context, ITenantContext tenant) : IFormRecordFileReader
 {
-    public Task<bool> ExistsAsync(Guid definitionId, Guid recordId, Guid fileId, CancellationToken ct)
+    public Task<bool> ExistsAsync(Guid definitionId, Guid recordId, Guid fileId, CancellationToken ct, Guid? ownRespondentUserId = null)
     {
         var tenantId = tenant.RequiredTenantId;
         return (
@@ -21,6 +21,7 @@ internal sealed class FormRecordFileReader(ApplicationDbContext context, ITenant
             join definition in context.Set<FormDefinition>()
                 on new { record.TenantId, Id = record.DefinitionId } equals new { definition.TenantId, definition.Id }
             where definition.Id == definitionId
+                && (ownRespondentUserId == null || record.RespondentUserId == ownRespondentUserId)
             select link.FileId).AnyAsync(ct);
     }
 

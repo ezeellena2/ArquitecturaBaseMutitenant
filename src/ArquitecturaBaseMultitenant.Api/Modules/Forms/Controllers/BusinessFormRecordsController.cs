@@ -11,7 +11,6 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -55,15 +54,7 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(500)]
     public async Task<IActionResult> Search([FromRoute] Guid id, [FromBody] SearchFormRecordsHttpRequest request,
         CancellationToken cancellationToken) =>
-        (await records.SearchAsync(id, new SearchFormRecordsRequest
-        {
-            Page = request.Page ?? PagedRequest.DefaultPage,
-            PageSize = request.PageSize ?? PagedRequest.DefaultPageSize,
-            Sort = request.Sort,
-            SortFieldId = request.SortFieldId,
-            SortCatalogFieldId = request.SortCatalogFieldId,
-            Filters = ToFilters(request.Filters),
-        }, cancellationToken)).ToActionResult(this);
+        (await records.SearchAsync(id, request.ToRequest(), cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/facets")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -75,7 +66,7 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(500)]
     public async Task<IActionResult> GetFacets([FromRoute] Guid id, [FromBody] FormRecordFacetsHttpRequest request,
         CancellationToken cancellationToken) =>
-        (await records.GetFacetsAsync(id, new FormRecordFacetsRequest(ToFilters(request.Filters), request.Dimensions),
+        (await records.GetFacetsAsync(id, new FormRecordFacetsRequest(request.Filters.ToFilters(), request.Dimensions),
             cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/facet-options")]
@@ -88,14 +79,7 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(500)]
     public async Task<IActionResult> ListFacetOptions([FromRoute] Guid id, [FromBody] FormRecordFacetOptionsHttpRequest request,
         CancellationToken cancellationToken) =>
-        (await records.ListFacetOptionsAsync(id, new FormRecordFacetOptionsRequest
-        {
-            Page = request.Page ?? PagedRequest.DefaultPage,
-            PageSize = request.PageSize ?? PagedRequest.DefaultPageSize,
-            Search = request.Search,
-            Dimension = request.Dimension,
-            Filters = ToFilters(request.Filters),
-        }, cancellationToken)).ToActionResult(this);
+        (await records.ListFacetOptionsAsync(id, request.ToRequest(), cancellationToken)).ToActionResult(this);
 
     [HttpGet("{id:guid}/records/{recordId:guid}")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -141,13 +125,7 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(500)]
     public async Task<IActionResult> GetNavigation([FromRoute] Guid id, [FromRoute] Guid recordId,
         [FromBody] FormRecordNavigationHttpRequest request, CancellationToken cancellationToken) =>
-        (await records.GetNavigationAsync(id, recordId, new SearchFormRecordsRequest
-        {
-            Sort = request.Sort,
-            SortFieldId = request.SortFieldId,
-            SortCatalogFieldId = request.SortCatalogFieldId,
-            Filters = ToFilters(request.Filters),
-        }, cancellationToken)).ToActionResult(this);
+        (await records.GetNavigationAsync(id, recordId, request.ToRequest(), cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/export")]
     [HasPermission(Permissions.Forms.RecordsExport)]
@@ -162,7 +140,7 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(503)]
     public async Task<IActionResult> Export([FromRoute] Guid id, [FromBody] ExportFormRecordsHttpRequest request,
         CancellationToken cancellationToken) =>
-        (await exports.ExportAsync(id, new ExportFormRecordsRequest(ToFilters(request.Filters), request.Sort, request.SortFieldId,
+        (await exports.ExportAsync(id, new ExportFormRecordsRequest(request.Filters.ToFilters(), request.Sort, request.SortFieldId,
             request.SortCatalogFieldId, request.Columns, request.VisibleKeys, request.RowsPer), cancellationToken)).ToFileResult(this);
 
     [HttpPost("{id:guid}/records/dashboard")]
@@ -175,7 +153,7 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(500)]
     public async Task<IActionResult> GetDashboard([FromRoute] Guid id, [FromBody] FormDashboardHttpRequest request,
         CancellationToken cancellationToken) =>
-        (await dashboards.GetAsync(id, new FormDashboardRequest(ToFilters(request.Filters), request.Period), cancellationToken))
+        (await dashboards.GetAsync(id, new FormDashboardRequest(request.Filters.ToFilters(), request.Period), cancellationToken))
             .ToActionResult(this);
 
     [HttpGet("{id:guid}/dashboard-settings")]
@@ -201,15 +179,4 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
         (await dashboards.UpdateSettingsAsync(id, new UpdateFormDashboardSettingsRequest(request.HiddenCards, request.CountBy),
             cancellationToken)).ToActionResult(this);
 
-    // Los filtros del cuerpo, sin validar: los valida el servicio, que los comparte la planilla, los conteos, el Excel y el tablero.
-    private static FormRecordFiltersInput? ToFilters(FormRecordFiltersHttpRequest? filters) => filters is null
-        ? null
-        : new FormRecordFiltersInput(
-            filters.Search,
-            filters.Companies,
-            filters.Respondents?.Select(item => new FormRecordRespondentInput(item?.Kind, item?.Id)).ToArray(),
-            filters.Versions,
-            filters.Received is { } received ? new FormRecordReceivedInput(received.Preset, received.FromUtc, received.ToUtc) : null,
-            filters.Conditions?.Select(item => item is null ? null : new FormRecordConditionInput(item.FieldId, item.Operator, item.Values))
-                .ToArray());
 }

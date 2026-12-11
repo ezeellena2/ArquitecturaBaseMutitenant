@@ -23,6 +23,8 @@ public sealed class FormsContractExamplesCoverageTests
     private const string EntrySubmit = "POST " + Prefix + "/{id}/records";
     private const string E20SubmitExample = "E20 B8: graba los ejemplos del envío multipart conectado en B4.";
 
+    private const string E20OwnExample = "E20 B8: graba los ejemplos del listado y las respuestas propias conectados en B6.";
+
     /// <summary>
     /// Lo que ninguna corrida puede dar todavía, con su motivo: un código en todas sus rutas, o una sola respuesta con la forma
     /// «MÉTODO ruta status código». La tarea que lo produce graba su ejemplo y lo saca de acá.
@@ -73,6 +75,39 @@ public sealed class FormsContractExamplesCoverageTests
         [EntrySubmit + " 429 Forms.Entry.UploadQueueFull"] = E20SubmitExample,
         [EntrySubmit + " 400 Forms.Entry.UploadTimedOut"] = E20SubmitExample,
         [EntrySubmit + " 400 Forms.Entry.AnswersInvalid"] = E20SubmitExample,
+        ["GET " + Prefix + "/entry 200"] = E20OwnExample,
+        ["GET " + Prefix + "/entry 400 Validation.Failed"] = E20OwnExample,
+        ["GET " + Prefix + "/entry 403 Forms.Record.NotAllowed"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/columns 200"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/columns 404 Forms.Definition.NotFound"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/columns 403 Forms.Record.NotAllowed"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/search 200"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/search 400 Validation.Failed"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/search 404 Forms.Definition.NotFound"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/search 400 Forms.RecordFilter.Invalid"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/search 403 Forms.Record.NotAllowed"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facets 200"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facets 400 Validation.Failed"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facets 404 Forms.Definition.NotFound"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facets 400 Forms.RecordFilter.Invalid"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facets 403 Forms.Record.NotAllowed"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facet-options 200"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facet-options 400 Validation.Failed"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facet-options 404 Forms.Definition.NotFound"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facet-options 400 Forms.RecordFilter.Invalid"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/facet-options 403 Forms.Record.NotAllowed"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/{recordId} 200"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/{recordId} 404 Forms.Definition.NotFound"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/{recordId} 404 Forms.Record.NotFound"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/{recordId} 403 Forms.Record.NotAllowed"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 200"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 400 Validation.Failed"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 404 Forms.Definition.NotFound"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 400 Forms.RecordFilter.Invalid"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 404 Forms.Record.NotFound"] = E20OwnExample,
+        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 403 Forms.Record.NotAllowed"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/{recordId}/files/{fileId}/thumbnail 404 Forms.Record.FileNotFound"] = E20OwnExample,
+        ["GET " + Prefix + "/{id}/own-records/{recordId}/files/{fileId}/content 404 Forms.Record.FileNotFound"] = E20OwnExample,
     };
 
     [Fact]

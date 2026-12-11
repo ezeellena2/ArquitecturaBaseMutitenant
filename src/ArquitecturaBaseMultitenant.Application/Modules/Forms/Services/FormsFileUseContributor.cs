@@ -12,7 +12,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormsFileUseContributor(ICurrentUser user, IFeatureService features,
-    IPermissionService permissions, IFormRecordFileReader files) : IFileUseContributor, IStoredFileReadPolicy
+    IPermissionService permissions, IFormRecordFileReader files, FormEntryAccessGuard entryAccess) : IFileUseContributor, IStoredFileReadPolicy
 {
     private static readonly FileUseDefinition Definition = new(StructuredAnswerRules.RecordFileUse,
         StructuredAnswerRules.PhotoMediaTypes.Union(StructuredAnswerRules.DocumentMediaTypes, StringComparer.Ordinal)
@@ -22,11 +22,20 @@ internal sealed class FormsFileUseContributor(ICurrentUser user, IFeatureService
 
     public Error NotFound => FormRecordErrors.FileNotFound;
 
-    public async Task<bool> CanReadAsync(StoredFileReadTarget target, CancellationToken ct) =>
-        user.Access == Access.Business && user.UserId is { } viewerId && target.ParentId is { } definitionId
-        && await features.IsEnabledAsync("forms", ct)
-        && await permissions.HasPermissionAsync(viewerId, Permissions.Forms.RecordsRead, ct)
-        && await files.ExistsAsync(definitionId, target.ResourceId, target.FileId, ct);
+    public async Task<bool> CanReadAsync(StoredFileReadTarget target, CancellationToken ct)
+    {
+        if (target.ParentId is not { } definitionId) return false;
+        if (target.OwnResourceOnly)
+        {
+            var member = await entryAccess.CheckMemberAsync(ct);
+            return member.IsSuccess && await files.ExistsAsync(definitionId, target.ResourceId, target.FileId, ct, member.Value);
+        }
+
+        return user.Access == Access.Business && user.UserId is { } viewerId
+            && await features.IsEnabledAsync("forms", ct)
+            && await permissions.HasPermissionAsync(viewerId, Permissions.Forms.RecordsRead, ct)
+            && await files.ExistsAsync(definitionId, target.ResourceId, target.FileId, ct);
+    }
 
     public StoredFileDelivery DeliveryFor(string verifiedMediaType) =>
         StructuredAnswerRules.PhotoMediaTypes.Contains(verifiedMediaType, StringComparer.Ordinal)

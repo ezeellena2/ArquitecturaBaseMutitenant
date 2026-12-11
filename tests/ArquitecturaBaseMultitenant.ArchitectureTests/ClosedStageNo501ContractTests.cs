@@ -25,15 +25,6 @@ public sealed class ClosedStageNo501ContractTests
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
     {
-        ["GET /api/organization/forms/entry"] = 20,
-        ["GET /api/organization/forms/{id}/own-records/columns"] = 20,
-        ["POST /api/organization/forms/{id}/own-records/search"] = 20,
-        ["POST /api/organization/forms/{id}/own-records/facets"] = 20,
-        ["POST /api/organization/forms/{id}/own-records/facet-options"] = 20,
-        ["GET /api/organization/forms/{id}/own-records/{recordId}"] = 20,
-        ["POST /api/organization/forms/{id}/own-records/{recordId}/navigation"] = 20,
-        ["GET /api/organization/forms/{id}/own-records/{recordId}/files/{fileId}/thumbnail"] = 20,
-        ["GET /api/organization/forms/{id}/own-records/{recordId}/files/{fileId}/content"] = 20,
     };
 
     private static readonly Lazy<HashSet<string>> TemporaryPlaceholderKeys = new(() =>

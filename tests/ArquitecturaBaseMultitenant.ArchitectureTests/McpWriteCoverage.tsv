@@ -49,6 +49,11 @@ POST api/organization/forms/{id}/records/facet-options	E15 B14: consultas de res
 POST api/organization/forms/{id}/records/facets	E15 B14: consultas de respuestas y tablero con alcance de bandeja, no son escrituras de negocio.
 POST api/organization/forms/{id}/records/search	E15 B14: consultas de respuestas y tablero con alcance de bandeja, no son escrituras de negocio.
 POST api/organization/forms/{id}/records/{recordid}/navigation	E15 B14: consultas de respuestas y tablero con alcance de bandeja, no son escrituras de negocio.
+POST api/organization/forms/{id}/records	E20: carga humana multipart con campos de una versión y adjuntos; fuera de las acciones cerradas de la ADR 0068.
+POST api/organization/forms/{id}/own-records/search	E20: la planilla propia identifica al miembro autenticado; una API key no tiene ese usuario.
+POST api/organization/forms/{id}/own-records/facets	E20: los conteos propios identifican al miembro autenticado; una API key no tiene ese usuario.
+POST api/organization/forms/{id}/own-records/facet-options	E20: las opciones de filtros propios identifican al miembro autenticado; una API key no tiene ese usuario.
+POST api/organization/forms/{id}/own-records/{recordid}/navigation	E20: la navegación propia identifica al miembro autenticado; una API key no tiene ese usuario.
 POST api/organization/integrations	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/integrations/{id}/revoke	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/integrations/{id}/rotate	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.

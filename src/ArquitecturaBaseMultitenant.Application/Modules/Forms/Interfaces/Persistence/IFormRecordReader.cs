@@ -14,7 +14,7 @@ public interface IFormRecordReader
     /// Lo que arma el esquema de columnas, leído una vez por pedido: las versiones publicadas, los campos sellados de cada pregunta y los
     /// catálogos que usan; <c>null</c> si el formulario no existe en la organización activa.
     /// </summary>
-    Task<FormRecordSchemaSourceRow?> FindSchemaSourceAsync(Guid formId, CancellationToken ct);
+    Task<FormRecordSchemaSourceRow?> FindSchemaSourceAsync(Guid formId, CancellationToken ct, Guid? ownRespondentUserId = null);
 
     /// <summary>Una página de la planilla con los filtros y el orden de <paramref name="query"/>, y los valores de sus filas.</summary>
     Task<FormRecordPageResponse> SearchAsync(FormRecordQuery query, PagedRequest page, CancellationToken ct);
