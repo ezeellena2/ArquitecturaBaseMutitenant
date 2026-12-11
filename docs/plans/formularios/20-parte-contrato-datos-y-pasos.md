@@ -51,6 +51,8 @@ Son rutas de `/api/organization/forms`, con `[Access(Access.Business)]`, `[Featu
 
 **Puerto:** «sin número» sale de `HasConnectedNumberAsync`, de la E14. `ListSendableAsync` trae marcadas las versiones de la app. `StructuredFormVersion` suma `AppOnly` y la ubicación; `StructuredRecordCapture` suma el punto, que pone el envío y nunca el Flow.
 
+La respuesta `201` del envío identifica cada cálculo con `fieldId` y su `value` sellado. Un cálculo de un ítem agrega `rowIndex` desde cero. El reintento devuelve el mismo recibo, incluidos los cálculos visibles con `value: null`.
+
 **Errores:** los `Forms.Entry.*`, en `D/Forms/FormEntryErrors.cs`, nuevo; los demás, en sus archivos de la E14 y en `WhatsAppErrors.cs`.
 
 | Código | Tipo | Cuándo |

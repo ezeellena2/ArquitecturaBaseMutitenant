@@ -6,10 +6,10 @@
 | --- | --- | --- |
 | Contrato | K0 | Hecha |
 | Contrato | K1 | Hecha |
-| Back | B1–B2 | Hechas |
-| Back | B3–B9 | En curso |
-| Front | F1–F2 | Hechas |
-| Front | F3–F10 | En curso |
+| Back | B1–B3 | Hechas |
+| Back | B4–B9 | En curso |
+| Front | F1–F4 | Hechas |
+| Front | F5–F10 | En curso |
 
 ## Forma de trabajo
 
@@ -147,6 +147,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - Para una carga web, B1 compone `SourceKey` como `web:<miembro>:<clave>`. Conserva el índice único por organización y el mismo alcance por actor que usa la idempotencia durable de B4.
 - B2 publica `fields` de las opciones de catálogo como un mapa de decimales canónicos en texto o `null` cuando falta el dato.
 - B2 conecta las dos lecturas de la versión y sus opciones. Quita sus `501` y conserva las excepciones acotadas de ejemplos hasta que B8 grabe los intercambios reales.
+- B4 devuelve `calculations[].rowIndex` para identificar el ítem desde cero en el recibo y en su reintento. Se omite en los cálculos de la raíz. Un cálculo visible sin valor viaja con `value: null`.
 - B6 suma `canLoad` y `deactivatedAtUtc` a las columnas de respuestas propias y de la organización. Con `activeVersionNumber` y el permiso `formrecords.create`, F2 decide cuándo mostrar «Agregar respuesta» sin cargar las preguntas antes de abrir el formulario.
 - B7 devuelve `whatsAppConnected` también en `GET /api/organization/forms`, con el mismo valor que `/overview`. El listado con `forms.read` usa ese dato para mostrar las columnas «Estado» y «Dónde se completa».
 
