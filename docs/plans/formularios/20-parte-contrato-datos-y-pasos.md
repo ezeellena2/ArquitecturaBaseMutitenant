@@ -37,7 +37,7 @@ Son rutas de `/api/organization/forms`, con `[Access(Access.Business)]`, `[Featu
 
 | Ruta | Qué suma |
 | --- | --- |
-| `GET /` y `GET /overview` | `canLoad` y `appOnly`, el de la versión activa o, sin versión, el del borrador; `overview` suma `whatsAppConnected`, que muestra las columnas de la 229; `sort` suma `appOnly` (264) |
+| `GET /` y `GET /overview` | `canLoad` y `appOnly`, el de la versión activa o, sin versión, el del borrador. Ambos suman `whatsAppConnected`, que muestra las columnas de la 229. `sort` suma `appOnly` (264) |
 | `GET /{id}` y `PUT /{id}/draft` | `appOnly` del borrador, al nivel de `questions` y `titles`, omitido si es `false`. El detalle suma `activeVersion.appOnly` y `whatsAppConnected`. Las definiciones de preguntas suman el tipo `Location` y `recipientFilters[].mode` admite `answer`, con `sourceFieldId` |
 | `GET /{id}/lifecycle` | `appOnly` y `loadsInApp` (para empleados o para los dos), de la versión activa |
 | `POST /{id}/publication-checks` | `appOnly`, dónde se publica: lo del borrador o, sin número, la app. Con «En la app y por WhatsApp», cada problema que WhatsApp no puede mostrar suma `whatsApp: true`, que el front ofrece pasar a «Solo en la app»: los del canal (`ChannelIssues`, `CatalogTooLarge`, `RowsMinimumOverLimit`, `ConditionNotSupported`) y los nuevos `DependentListNotSupported` y `TooManyLocations`. Con «Solo en la app», sin ellos. Sin número, sin ellos y con el aviso `NoConnectedNumber` en `warnings[]`, sin `fieldId`; uno solo para clientes frena con `ChannelUnavailable` (98) |
@@ -45,6 +45,7 @@ Son rutas de `/api/organization/forms`, con `[Access(Access.Business)]`, `[Featu
 | `GET …/conversations/{id}/forms` | los formularios de la app, con `appOnly: true` y sin versión, preguntas ni `optionCounts`, para mostrarlos apagados (184). Uno publicado sin número, con un número conectado, va con `NotPublishedForNumber` (103) |
 | Los mensajes del chat [E11 y E14] | un mensaje saliente «Pedido de ubicación», `{formName, state}`, con `state` `Waiting`, `Received`, `Skipped` o `Expired`, y al vencer, la línea «El pedido de ubicación venció.»; uno entrante `location`, `{latitude, longitude}`, con «Ver en el mapa». Son contenido del chat y se guardan cifrados ([ADR 0065](../../decisions/0065-contenido-del-chat-cifrado.md)) |
 | `POST …/records/facets` y `search` | La dimensión y el filtro `channel` (`whatsapp`, `web`). El filtro común también aplica a opciones de faceta, navegación, tablero y exportación. Una ubicación filtra solo con `answered`, `unanswered` y `notAsked`, y no ordena |
+| `GET …/records/columns` y `GET …/own-records/columns` | `canLoad` y `deactivatedAtUtc?`. Con `activeVersionNumber`, indican si la persona con `formrecords.create` puede abrir «Agregar respuesta», si la opción se muestra apagada por audiencia o si no aparece por baja o falta de publicación |
 | `GET …/records/{recordId}` | `enteredBy?: {name, atUtc}`, el valor de ubicación `{kind: "location", latitude, longitude, accuracyMeters?}` y los momentos `locationRequested`, `locationReceived` y `locationSkipped`, que la actividad muestra como renglones (267) |
 | `POST …/records/export` | «App» en «Canal» y las tres columnas de una ubicación, vacías sin respuesta y «—» si la pregunta no existía |
 
@@ -82,7 +83,7 @@ Dos migraciones aditivas: `<fecha>_FormEntry.cs` (B5), con `AppOnly`, y `<fecha>
 
 **La ubicación,** sin columnas nuevas: tres filas de `FormRecordValues` con `NumberValue`, `Position` 0 la latitud, 1 la longitud y 2 la precisión, si vino, redondeadas a seis decimales con `AwayFromZero`; `Type` admite `location`.
 
-Quien cargó es `RespondentUserId`. `SourceKey` es `web:<clave>`, con el mismo índice único.
+Quien cargó es `RespondentUserId`. `SourceKey` usa `web:<miembro>:<clave>`, con ambos GUID en formato `N` y el mismo índice único por organización. Dos miembros pueden usar el mismo `Idempotency-Key` para sus propias operaciones.
 
 ## Pasos
 

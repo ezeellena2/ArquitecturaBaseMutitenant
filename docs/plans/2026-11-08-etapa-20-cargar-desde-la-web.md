@@ -6,8 +6,10 @@
 | --- | --- | --- |
 | Contrato | K0 | Hecha |
 | Contrato | K1 | Hecha |
-| Back | B1–B9 | Pendiente |
-| Front | F1–F10 | Pendiente |
+| Back | B1 | Hecha |
+| Back | B2–B9 | En curso |
+| Front | F1 | Hecha |
+| Front | F2–F10 | En curso |
 
 ## Forma de trabajo
 
@@ -30,7 +32,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 
 ## Contrato
 
-**Rutas nuevas y rutas que cambian,** en `/api/organization/forms`, con `[Access(Access.Business)]`, `[FeatureGate("forms")]` y `[HasPermission]` (`formrecords.create` separado de `forms.read` y `formrecords.read`), cuotas generales y sin acciones del asistente (0068). La organización y quien carga salen siempre de la sesión. La [tabla del contrato](formularios/20-parte-contrato-datos-y-pasos.md#contrato) enumera 12 operaciones nuevas (4 de entrada y 8 de `own-records`), 10 grupos de ampliaciones, los puertos y los datos de `<fecha>_FormEntry.cs` (B5) y `<fecha>_WhatsAppFlowLocation.cs` (B9). Los [textos de error es/en](formularios/20-parte-errores-y-celular.md#errores-y-sus-textos) van en `FormsTexts.resx` y `WhatsAppTexts.resx` (`FormEntryErrors.cs` nuevo, `FormDraftErrors.cs`, `FormRecordErrors.cs` y `WhatsAppErrors.cs`).
+**Rutas nuevas y rutas que cambian,** en `/api/organization/forms`, con `[Access(Access.Business)]`, `[FeatureGate("forms")]` y `[HasPermission]` (`formrecords.create` separado de `forms.read` y `formrecords.read`), cuotas generales y sin acciones del asistente (0068). La organización y quien carga salen siempre de la sesión. La [tabla del contrato](formularios/20-parte-contrato-datos-y-pasos.md#contrato) enumera 12 operaciones nuevas (4 de entrada y 8 de `own-records`), las ampliaciones, los puertos y los datos de `<fecha>_FormEntry.cs` (B5) y `<fecha>_WhatsAppFlowLocation.cs` (B9). Los [textos de error es/en](formularios/20-parte-errores-y-celular.md#errores-y-sus-textos) van en `FormsTexts.resx` y `WhatsAppTexts.resx` (`FormEntryErrors.cs` nuevo, `FormDraftErrors.cs`, `FormRecordErrors.cs` y `WhatsAppErrors.cs`).
 - `POST /{id}/records` es multipart con `versionId`, `answers` como texto JSON con valores canónicos de la E13 y partes `file.<fieldId>` repetibles. Usa la barrera común de `P/Uploads/` (`forms-entry`, 100 MiB de adjuntos y 101 MiB de cuerpo, [E18 B11], KAN-460) y `[Idempotent(Mode = IdempotencyMode.DurableReference)]` sobre `DurableIdempotencyBindings` (`forms:entry`, [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md) §3, KAN-457). Devuelve `201 {recordId, displayNumber, submittedAtUtc, calculations[{fieldId, value}]}` con `Location` a `own-records/{recordId}`. Un cálculo «Sin respuesta» devuelve `null`. Un `403` pasajero deja libre la clave para reintentar.
 - `POST /{id}/publications` devuelve `200 {publicationId, state: "Published"}` cuando publica en la app (misma UoW, sin encolar `ExecuteFormPublication` en Wolverine y respetando `request.Reactivate` de la E17) y `202` cuando va a WhatsApp; `NothingToPublish` no aplica si la versión activa es de la app y el borrador pasa a WhatsApp con número conectado.
 - `P/Hosting/SecurityHeadersExtensions.cs` cambia `geolocation=()` por `geolocation=(self)` en `Permissions-Policy` ([api-http](../rules/api-http.md)), y `/org/formularios/:id/cargar` se sincroniza en `docs/contracts/frontend-routes.json`.
@@ -137,11 +139,15 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
-- Las 12 operaciones nuevas se cuentan por método y ruta. Las diez filas de ampliación de la spec incluyen esquemas que comparten varias operaciones y los dos chats de WhatsApp de Organización (clientes e interno).
+- Las 12 operaciones nuevas se cuentan por método y ruta. Las ampliaciones de la spec incluyen esquemas que comparten varias operaciones y los dos chats de WhatsApp de Organización (clientes e interno).
 - `Location` es el tipo de pregunta en las definiciones HTTP. `kind: "location"` discrimina el valor de una respuesta. El `200` de publicación en la app se suma al `202` existente de WhatsApp, con su forma de respuesta preservada.
 - El `appOnly` del borrador se publica en el objeto de nivel superior de `GET /{id}` y `PUT /{id}/draft`, como las preguntas y los títulos del borrador. `activeVersion.appOnly` informa la versión activa por separado.
 - `GET /{id}/entry` expone las opciones fijas en `choices`, la opción única de un catálogo con la misma forma que la lista paginada y el origen de una lista dependiente en `dependsOnFieldId`.
 - En K1, el adaptador `sendableFormOptions` conserva las opciones enviables del Picker vigente. F9 admite también los formularios `appOnly` y los muestra apagados como pide la spec.
+- Para una carga web, B1 compone `SourceKey` como `web:<miembro>:<clave>`. Conserva el índice único por organización y el mismo alcance por actor que usa la idempotencia durable de B4.
+- B2 publica `fields` de las opciones de catálogo como un mapa de decimales canónicos en texto o `null` cuando falta el dato.
+- B6 suma `canLoad` y `deactivatedAtUtc` a las columnas de respuestas propias y de la organización. Con `activeVersionNumber` y el permiso `formrecords.create`, F2 decide cuándo mostrar «Agregar respuesta» sin cargar las preguntas antes de abrir el formulario.
+- B7 devuelve `whatsAppConnected` también en `GET /api/organization/forms`, con el mismo valor que `/overview`. El listado con `forms.read` usa ese dato para mostrar las columnas «Estado» y «Dónde se completa».
 
 ## Para decidir
 
