@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -304,7 +305,7 @@ internal sealed partial class FormsContractContributor
     {
         void Add(int status, string code, string? field = null) => errors.Add(FormTextError(status, code, field));
 
-        if (path == EntryListPath || path == EntryOptionsPath || path == EntrySubmitPath)
+        if (path == EntryListPath || path == EntryOptionsPath)
             errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
         if (path == EntryListPath || path.Contains(OwnRecordsSegment, StringComparison.Ordinal) && !IsRecordFilePath(SharedRecordPath(path)))
             Add(403, FormRecordErrors.NotAllowedCode);
@@ -325,6 +326,7 @@ internal sealed partial class FormsContractContributor
         }
         if (path == EntrySubmitPath)
         {
+            errors.Add(HttpContractDocumentation.CoreError(400, ApiErrorCodes.InvalidRequest));
             Add(409, "Forms.Entry.VersionChanged");
             Add(409, FormRecordErrors.ReplayConflictCode);
             Add(404, FormRecordErrors.NotFoundCode);

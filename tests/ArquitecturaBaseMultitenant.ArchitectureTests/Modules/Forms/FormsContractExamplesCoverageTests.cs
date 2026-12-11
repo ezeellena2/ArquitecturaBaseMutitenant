@@ -17,13 +17,6 @@ public sealed class FormsContractExamplesCoverageTests
     private const string Prefix = "/api/organization/forms";
     private const string PlatformSettings = "/api/platform/forms/settings";
     private const string ExamplesFile = "forms.json";
-    private const string Entry = "GET " + Prefix + "/{id}/entry";
-    private const string EntryOptions = Entry + "/questions/{fieldId}/options";
-    private const string E20EntryExample = "E20 B8: graba los ejemplos de lectura conectados en B2.";
-    private const string EntrySubmit = "POST " + Prefix + "/{id}/records";
-    private const string E20SubmitExample = "E20 B8: graba los ejemplos del envío multipart conectado en B4.";
-
-    private const string E20OwnExample = "E20 B8: graba los ejemplos del listado y las respuestas propias conectados en B6.";
 
     /// <summary>
     /// Lo que ninguna corrida puede dar todavía, con su motivo: un código en todas sus rutas, o una sola respuesta con la forma
@@ -35,79 +28,7 @@ public sealed class FormsContractExamplesCoverageTests
         ["PUT /api/organization/forms/{id}/draft 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["Forms.Draft.RecipientFilterForCustomers"] = "E16 B7: filtro según quien lo recibe en un formulario solo para clientes (K1 publica el código)",
-        ["Forms.Draft.DependentListInvalid"] = "E20 B8: ejemplo de una dependencia inválida.",
-        ["Forms.Draft.DependentListForCustomers"] = "E20 B8: ejemplo de dependencia en formulario solo para clientes.",
-        ["Forms.Draft.AppOnlyForCustomers"] = "E20 B8: ejemplo de publicación en la app para clientes.",
-        ["POST /api/organization/forms/{id}/publications 200"] = "E20 B8: publicación local sin trabajo en WhatsApp.",
         ["Forms.Record.LocationInvalid"] = "E20 B9: ejemplo de ubicación rechazada al enviar.",
-        [Entry + " 200"] = E20EntryExample,
-        [Entry + " 404 Forms.Definition.NotFound"] = E20EntryExample,
-        [Entry + " 403 Forms.Record.NotAllowed"] = E20EntryExample,
-        [Entry + " 409 Forms.Definition.NotPublished"] = E20EntryExample,
-        [Entry + " 409 Forms.Entry.Deactivated"] = E20EntryExample,
-        [Entry + " 409 Forms.Entry.NotForEmployees"] = E20EntryExample,
-        [EntryOptions + " 200"] = E20EntryExample,
-        [EntryOptions + " 404 Forms.Definition.NotFound"] = E20EntryExample,
-        [EntryOptions + " 400 Validation.Failed"] = E20EntryExample,
-        [EntryOptions + " 403 Forms.Record.NotAllowed"] = E20EntryExample,
-        [EntryOptions + " 409 Forms.Definition.NotPublished"] = E20EntryExample,
-        [EntryOptions + " 409 Forms.Entry.Deactivated"] = E20EntryExample,
-        [EntryOptions + " 409 Forms.Entry.NotForEmployees"] = E20EntryExample,
-        [EntryOptions + " 404 Forms.Entry.QuestionNotFound"] = E20EntryExample,
-        [EntryOptions + " 409 Forms.Offer.CatalogUnavailable"] = E20EntryExample,
-        [EntryOptions + " 409 Forms.Offer.PresentationInvalid"] = E20EntryExample,
-        [EntryOptions + " 409 Forms.Offer.FilterUnavailable"] = E20EntryExample,
-        [EntryOptions + " 409 Forms.Offer.RecipientDataMissing"] = E20EntryExample,
-        [EntrySubmit + " 201"] = E20SubmitExample,
-        [EntrySubmit + " 404 Forms.Definition.NotFound"] = E20SubmitExample,
-        [EntrySubmit + " 400 Validation.Failed"] = E20SubmitExample,
-        [EntrySubmit + " 403 Forms.Record.NotAllowed"] = E20SubmitExample,
-        [EntrySubmit + " 409 Forms.Definition.NotPublished"] = E20SubmitExample,
-        [EntrySubmit + " 409 Forms.Entry.Deactivated"] = E20SubmitExample,
-        [EntrySubmit + " 409 Forms.Entry.NotForEmployees"] = E20SubmitExample,
-        [EntrySubmit + " 409 Forms.Entry.VersionChanged"] = E20SubmitExample,
-        [EntrySubmit + " 409 Forms.Record.ReplayConflict"] = E20SubmitExample,
-        [EntrySubmit + " 404 Forms.Record.NotFound"] = E20SubmitExample,
-        [EntrySubmit + " 409 Forms.Record.OptionWithdrawn"] = E20SubmitExample,
-        [EntrySubmit + " 409 Forms.Offer.RecipientDataMissing"] = E20SubmitExample,
-        [EntrySubmit + " 413 Forms.Entry.TooLarge"] = E20SubmitExample,
-        [EntrySubmit + " 429 Forms.Entry.UploadBusy"] = E20SubmitExample,
-        [EntrySubmit + " 429 Forms.Entry.UploadQueueFull"] = E20SubmitExample,
-        [EntrySubmit + " 400 Forms.Entry.UploadTimedOut"] = E20SubmitExample,
-        [EntrySubmit + " 400 Forms.Entry.AnswersInvalid"] = E20SubmitExample,
-        ["GET " + Prefix + "/entry 200"] = E20OwnExample,
-        ["GET " + Prefix + "/entry 400 Validation.Failed"] = E20OwnExample,
-        ["GET " + Prefix + "/entry 403 Forms.Record.NotAllowed"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/columns 200"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/columns 404 Forms.Definition.NotFound"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/columns 403 Forms.Record.NotAllowed"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/search 200"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/search 400 Validation.Failed"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/search 404 Forms.Definition.NotFound"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/search 400 Forms.RecordFilter.Invalid"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/search 403 Forms.Record.NotAllowed"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facets 200"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facets 400 Validation.Failed"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facets 404 Forms.Definition.NotFound"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facets 400 Forms.RecordFilter.Invalid"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facets 403 Forms.Record.NotAllowed"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facet-options 200"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facet-options 400 Validation.Failed"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facet-options 404 Forms.Definition.NotFound"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facet-options 400 Forms.RecordFilter.Invalid"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/facet-options 403 Forms.Record.NotAllowed"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/{recordId} 200"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/{recordId} 404 Forms.Definition.NotFound"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/{recordId} 404 Forms.Record.NotFound"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/{recordId} 403 Forms.Record.NotAllowed"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 200"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 400 Validation.Failed"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 404 Forms.Definition.NotFound"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 400 Forms.RecordFilter.Invalid"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 404 Forms.Record.NotFound"] = E20OwnExample,
-        ["POST " + Prefix + "/{id}/own-records/{recordId}/navigation 403 Forms.Record.NotAllowed"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/{recordId}/files/{fileId}/thumbnail 404 Forms.Record.FileNotFound"] = E20OwnExample,
-        ["GET " + Prefix + "/{id}/own-records/{recordId}/files/{fileId}/content 404 Forms.Record.FileNotFound"] = E20OwnExample,
     };
 
     [Fact]

@@ -30,7 +30,7 @@ internal static partial class SecurityHeadersExtensions
     ];
 
     private const string PermissionsPolicy =
-        "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
+        "accelerometer=(), camera=(), geolocation=(self), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
 
     /// <summary>Las únicas directivas que un módulo puede ampliar.</summary>
     internal static readonly string[] ModuleDirectives = ["script-src", "frame-src", "connect-src"];

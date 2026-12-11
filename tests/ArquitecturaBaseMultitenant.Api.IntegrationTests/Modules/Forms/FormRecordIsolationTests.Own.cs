@@ -19,6 +19,28 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 public sealed partial class FormRecordIsolationTests
 {
     [Fact]
+    public async Task Entry_requires_a_signed_in_member_with_creation_permission_and_enabled_forms()
+    {
+        var path = FormsTestData.Forms + "/entry";
+        using var anonymous = FormsTestData.Client(factory);
+        using var unauthenticated = await anonymous.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Permisos de carga");
+        using var owner = client;
+        using var noPermission = await FormsTestData.MemberAsync(factory, tenantId, permission: null);
+        using var forbidden = await noPermission.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        using var noModule = FormsTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, noModule, Ct);
+        var disabledTenantId = await OrganizationJourney.StageAsync(factory, account, "Carga sin módulo", Ct);
+        await AccountJourney.AuthorizeAsync(noModule, "business", Ct, disabledTenantId);
+        using var disabled = await noModule.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, disabled.StatusCode);
+    }
+
+    [Fact]
     public async Task Entry_list_and_sheet_count_only_the_members_own_responses()
     {
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Respuestas propias");

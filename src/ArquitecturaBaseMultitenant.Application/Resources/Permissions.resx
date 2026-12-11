@@ -90,10 +90,10 @@
   <data name="Permission.forms.manage" xml:space="preserve"><value>Diseñar formularios</value></data>
   <data name="PermissionDescription.forms.manage" xml:space="preserve"><value>Crear y editar formularios en la pestaña «Diseño», copiarlos y borrarlos.</value></data>
   <data name="Permission.forms.publish" xml:space="preserve"><value>Publicar formularios</value></data>
-  <data name="PermissionDescription.forms.publish" xml:space="preserve"><value>Publicar un formulario en WhatsApp, darlo de baja y reactivarlo.</value></data>
+  <data name="PermissionDescription.forms.publish" xml:space="preserve"><value>Publicar un formulario en la app o en la app y por WhatsApp, darlo de baja y reactivarlo.</value></data>
   <data name="Area.formrecords" xml:space="preserve"><value>Respuestas</value></data>
   <data name="Permission.formrecords.create" xml:space="preserve"><value>Responder formularios</value></data>
-  <data name="PermissionDescription.formrecords.create" xml:space="preserve"><value>Completar formularios por WhatsApp.</value></data>
+  <data name="PermissionDescription.formrecords.create" xml:space="preserve"><value>Completar formularios en la app o por WhatsApp y ver tus propias respuestas y archivos.</value></data>
   <data name="Permission.formrecords.read" xml:space="preserve"><value>Ver respuestas</value></data>
   <data name="PermissionDescription.formrecords.read" xml:space="preserve"><value>Ver las respuestas y sus valores.</value></data>
   <data name="Permission.formrecords.export" xml:space="preserve"><value>Exportar respuestas</value></data>

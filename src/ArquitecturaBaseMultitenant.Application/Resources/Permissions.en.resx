@@ -90,10 +90,10 @@
   <data name="Permission.forms.manage" xml:space="preserve"><value>Design forms</value></data>
   <data name="PermissionDescription.forms.manage" xml:space="preserve"><value>Create and edit forms in the Design tab, copy them and delete them.</value></data>
   <data name="Permission.forms.publish" xml:space="preserve"><value>Publish forms</value></data>
-  <data name="PermissionDescription.forms.publish" xml:space="preserve"><value>Publish a form on WhatsApp, deactivate it and reactivate it.</value></data>
+  <data name="PermissionDescription.forms.publish" xml:space="preserve"><value>Publish a form in the app or in the app and on WhatsApp, deactivate it and reactivate it.</value></data>
   <data name="Area.formrecords" xml:space="preserve"><value>Responses</value></data>
   <data name="Permission.formrecords.create" xml:space="preserve"><value>Answer forms</value></data>
-  <data name="PermissionDescription.formrecords.create" xml:space="preserve"><value>Fill in forms on WhatsApp.</value></data>
+  <data name="PermissionDescription.formrecords.create" xml:space="preserve"><value>Fill in forms in the app or on WhatsApp and view your own responses and files.</value></data>
   <data name="Permission.formrecords.read" xml:space="preserve"><value>View responses</value></data>
   <data name="PermissionDescription.formrecords.read" xml:space="preserve"><value>View responses and their values.</value></data>
   <data name="Permission.formrecords.export" xml:space="preserve"><value>Export responses</value></data>
