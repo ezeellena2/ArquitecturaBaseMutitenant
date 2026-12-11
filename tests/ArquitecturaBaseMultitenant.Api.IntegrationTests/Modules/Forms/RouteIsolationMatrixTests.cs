@@ -28,6 +28,7 @@ public sealed partial class RouteIsolationMatrixTests
 
     static partial void AddFormsCases(Dictionary<string, RouteCase> cases)
     {
+        AddFormEntryPlaceholderCases(cases);
         static string ForeignPath(World w) => $"{FormsRoot}/{w.B("forms.catalog")}";
         static Probe As(string path, object? body = null) => new(Caller.Business, path, body);
 
@@ -115,6 +116,21 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"GET {PersonDataRoot}/members/{{memberid:guid}}"] = Foreign(w => As(ForeignMember(w)));
         cases[$"PUT {PersonDataRoot}/members/{{memberid:guid}}"] = Foreign(w => As(ForeignMember(w),
             new { values = new Dictionary<Guid, string?> { [w.A("forms.person-data")] = null }, version = (uint?)null }));
+    }
+
+    private static void AddFormEntryPlaceholderCases(Dictionary<string, RouteCase> cases)
+    {
+        const string entry = DefinitionsRoot + "/{id:guid}";
+        const string ownRecords = entry + "/own-records";
+        const string ownRecord = ownRecords + "/{recordid:guid}";
+        foreach (var route in new[]
+                 {
+                     $"GET {entry}/entry", $"GET {entry}/entry/questions/{{fieldid:guid}}/options", $"POST {entry}/records",
+                     $"GET {ownRecords}/columns", $"POST {ownRecords}/search", $"POST {ownRecords}/facets",
+                     $"POST {ownRecords}/facet-options", $"GET {ownRecord}", $"POST {ownRecord}/navigation",
+                     $"GET {ownRecord}/files/{{fileid:guid}}/thumbnail", $"GET {ownRecord}/files/{{fileid:guid}}/content",
+                 })
+            cases[route] = Shared("E20 K1 publica un 501 sin leer identificadores. E20 B8 agrega las pruebas con datos ajenos al conectar el servicio.");
     }
 
     static partial void AddFormsSeed(List<Func<World, Task>> seeds) => seeds.Add(SeedFormsAsync);

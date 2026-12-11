@@ -28,6 +28,11 @@ public sealed class FormsContractExamplesCoverageTests
         ["PUT /api/organization/forms/{id}/draft 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["Forms.Draft.RecipientFilterForCustomers"] = "E16 B7: filtro según quien lo recibe en un formulario solo para clientes (K1 publica el código)",
+        ["Forms.Draft.DependentListInvalid"] = "E20 B8: ejemplo de una dependencia inválida.",
+        ["Forms.Draft.DependentListForCustomers"] = "E20 B8: ejemplo de dependencia en formulario solo para clientes.",
+        ["Forms.Draft.AppOnlyForCustomers"] = "E20 B8: ejemplo de publicación en la app para clientes.",
+        ["POST /api/organization/forms/{id}/publications 200"] = "E20 B8: publicación local sin trabajo en WhatsApp.",
+        ["Forms.Record.LocationInvalid"] = "E20 B9: ejemplo de ubicación rechazada al enviar.",
     };
 
     [Fact]
@@ -147,12 +152,17 @@ public sealed class FormsContractExamplesCoverageTests
                         .Select(text => (response, field.Name, text.GetString()!)));
         }
         var missing = new List<string>();
+        var placeholders = ClosedStageNo501ContractTests.TemporaryPlaceholdersWithoutLeadingSlash().ToHashSet(StringComparer.Ordinal);
         foreach (var path in openApi.GetProperty("paths").EnumerateObject()
                      .Where(path => path.Name == Prefix || path.Name == PlatformSettings || path.Name.StartsWith(Prefix + "/", StringComparison.Ordinal)))
             foreach (var operation in path.Value.EnumerateObject())
             {
                 var method = operation.Name.ToUpperInvariant();
-                foreach (var response in operation.Value.GetProperty("responses").EnumerateObject())
+                var responses = operation.Value.GetProperty("responses");
+                // La guarda de las etapas abiertas comprueba que la acción aún no está conectada. Una vez conectada, exige ejemplos.
+                if (responses.TryGetProperty("501", out _) && placeholders.Contains(method + " " + path.Name.TrimStart('/')))
+                    continue;
+                foreach (var response in responses.EnumerateObject())
                 {
                     if (!response.Name.StartsWith('2') || !response.Value.TryGetProperty("content", out var content)
                         || !content.EnumerateObject().Any(type => type.Name.EndsWith("json", StringComparison.Ordinal))) continue;

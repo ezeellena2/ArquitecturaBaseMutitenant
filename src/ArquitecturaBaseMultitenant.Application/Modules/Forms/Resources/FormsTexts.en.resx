@@ -225,4 +225,43 @@
   <data name="Action.forms.settings.edit@1.Description" xml:space="preserve"><value>Changes the maximum file size for future form publications. Use “Form settings” as the target. Each published version keeps the maximum that applied when it was published.</value></data>
   <data name="Action.forms.settings.edit@1.Field.maxFileMiB" xml:space="preserve"><value>Maximum file size (MB)</value></data>
   <data name="Action.forms.settings.edit@1.Target" xml:space="preserve"><value>Form settings</value></data>
+  <data name="Forms.Entry.VersionChanged" xml:space="preserve">
+    <value>The form has a new version. Switch to it to send: what you entered is kept.</value>
+  </data>
+  <data name="Forms.Entry.Deactivated" xml:space="preserve">
+    <value>The form was deactivated and can no longer be filled in.</value>
+  </data>
+  <data name="Forms.Entry.NotForEmployees" xml:space="preserve">
+    <value>The form is for customers only: it's answered on WhatsApp.</value>
+  </data>
+  <data name="Forms.Entry.QuestionNotFound" xml:space="preserve">
+    <value>That question isn't part of this form.</value>
+  </data>
+  <data name="Forms.Entry.TooLarge" xml:space="preserve">
+    <value>What you're sending is over 100 MiB. Remove a file and send it again.</value>
+  </data>
+  <data name="Forms.Entry.UploadBusy" xml:space="preserve">
+    <value>You're already sending a response. Wait for it to finish.</value>
+  </data>
+  <data name="Forms.Entry.UploadQueueFull" xml:space="preserve">
+    <value>Many responses are being sent. Try again in a moment.</value>
+  </data>
+  <data name="Forms.Entry.UploadTimedOut" xml:space="preserve">
+    <value>The response took too long to upload. Send it again.</value>
+  </data>
+  <data name="Forms.Entry.AnswersInvalid" xml:space="preserve">
+    <value>Check the highlighted answers.</value>
+  </data>
+  <data name="Forms.Draft.DependentListInvalid" xml:space="preserve">
+    <value>It has to be an earlier question from the same catalog.</value>
+  </data>
+  <data name="Forms.Draft.DependentListForCustomers" xml:space="preserve">
+    <value>A dependent list can't be used in a form for customers only.</value>
+  </data>
+  <data name="Forms.Draft.AppOnlyForCustomers" xml:space="preserve">
+    <value>Customers answer only on WhatsApp.</value>
+  </data>
+  <data name="Forms.Record.LocationInvalid" xml:space="preserve">
+    <value>Check the location and ask for it again.</value>
+  </data>
 </root>

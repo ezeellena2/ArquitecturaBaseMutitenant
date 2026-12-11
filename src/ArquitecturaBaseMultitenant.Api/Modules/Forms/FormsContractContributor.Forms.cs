@@ -61,6 +61,7 @@ internal sealed partial class FormsContractContributor
             facetPageSize.Enum = [.. PagedRequest.AllowedPageSizes.Select(size => (JsonNode)JsonValue.Create(size)!), null!];
         DescribeFileSettingsSchema(schemas);
         DescribeLogicSchemas(document, schemas);
+        DescribeEntrySchemas(document, schemas);
     }
 
     private static void DescribeFileSettingsSchema(IDictionary<string, IOpenApiSchema> schemas)
@@ -112,20 +113,31 @@ internal sealed partial class FormsContractContributor
             {
                 var platform = path == PlatformSettings;
                 var idempotent = IsFormsIdempotent(path, method);
-                var errors = FormErrors(path, method);
+                var sharedPath = SharedRecordPath(path);
+                var errors = FormErrors(sharedPath, method);
+                AddEntryErrors(path, method, errors);
                 if (operation.Responses?.ContainsKey("501") == true)
                     errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
                 var context = platform
                     ? "Configuración de Formularios de Plataforma."
                     : "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404.";
-                HttpContractDocumentation.Describe(document, path, method,
-                    context + " " + FormDescription(path, method) + FormLogicDescription(path, method), errors,
+                var description = EntryDescription(path);
+                if (description.Length == 0)
+                    description = FormDescription(sharedPath, method) + FormLogicDescription(sharedPath, method);
+                if (path.Contains(OwnRecordsSegment, StringComparison.Ordinal))
+                    description += " Solo respuestas propias de quien consulta y sus archivos; cualquier respuesta ajena devuelve 404.";
+                if (path.EndsWith("/records/export", StringComparison.Ordinal))
+                    description += " App aparece en Canal. Una pregunta de ubicación exporta latitud, longitud y precisión.";
+                if (sharedPath.EndsWith("/records/{recordId}", StringComparison.Ordinal))
+                    description += " Para la carga en la app, enteredBy indica quién y cuándo. El detalle incluye el punto y los momentos de pedido, recepción u omisión de ubicación cuando corresponden.";
+                HttpContractDocumentation.Describe(document, path, method, context + " " + description, errors,
                     idempotent: idempotent, authenticated: true);
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
                 operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(platform ? "platform" : "business")!);
                 operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray(JsonValue.Create(FormPermission(path, method))));
                 operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(platform ? "installed-management" : "feature:forms")!);
-                if (idempotent) operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create("BufferedJson")!);
+                if (idempotent) operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(
+                    path == EntrySubmitPath ? nameof(Idempotency.IdempotencyMode.DurableReference) : "BufferedJson")!);
                 if (path.EndsWith("/preview", StringComparison.Ordinal)
                     && operation.Responses?.TryGetValue("200", out var previewResponse) == true
                     && previewResponse is OpenApiResponse editable)
@@ -141,8 +153,9 @@ internal sealed partial class FormsContractContributor
                     && operation.Responses?.TryGetValue("200", out var exportResponse) == true
                     && exportResponse is OpenApiResponse file)
                     DescribeFileHeaders(file);
-                if (IsRecordFilePath(path))
+                if (IsRecordFilePath(sharedPath))
                     HttpFileContractDocumentation.Describe(operation, thumbnail: path.EndsWith("/thumbnail", StringComparison.Ordinal));
+                DescribeEntryOperation(document, path, method, operation);
                 foreach (var response in operation.Responses?.Values.AsEnumerable() ?? [])
                     if (response.Content?.ContainsKey("application/json") == true)
                     { response.Content.Remove("text/plain"); response.Content.Remove("text/json"); }
@@ -197,12 +210,13 @@ internal sealed partial class FormsContractContributor
     /// <summary>Solo los POST con 201 o 202 llevan Idempotency-Key (el alta, publicar y copiar, E17); las búsquedas y lecturas de respuestas (E15), publication-checks/check/resolution/discard y dar de baja (E17) responden 200 y no la llevan.</summary>
     private static bool IsFormsIdempotent(string path, HttpMethod method) =>
         method == HttpMethod.Post && (path == FormsPrefix || path.EndsWith("/publications", StringComparison.Ordinal)
-            || path.EndsWith("/copies", StringComparison.Ordinal));
+            || path.EndsWith("/copies", StringComparison.Ordinal) || path == EntrySubmitPath);
 
     private static string FormPermission(string path, HttpMethod method) => path switch
     {
         PlatformSettings => PlatformPermissions.Settings.Manage,
         OrganizationSettings when method == HttpMethod.Put => FormsPermissions.Manage,
+        _ when IsEntryPath(path) => FormsPermissions.RecordsCreate,
         _ => FormDefinitionPermission(path, method),
     };
 
@@ -376,9 +390,9 @@ internal sealed partial class FormsContractContributor
             ? "Miniatura JPEG en línea de un archivo de una respuesta."
             : "Original de un archivo de una respuesta, en línea si es foto y como adjunto si es documento.";
         if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "{all, deactivated}: los activos y los dados de baja que dice el resumen del listado (262, E17).";
-        if (path.EndsWith("/draft", StringComparison.Ordinal)) return "Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden. Una pregunta «De un catálogo» puede traer recipientFilters (E16): {fieldId, mode, personDataId?, value?}, con mode fixed o recipient; al leerla vuelven con fieldName, personDataName y valueLabel.";
+        if (path.EndsWith("/draft", StringComparison.Ordinal)) return "Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden. Una pregunta «De un catálogo» puede traer recipientFilters (E16), con mode fixed, recipient o answer. answer usa sourceFieldId (E20). Al leer vuelven con fieldName, personDataName y valueLabel.";
         if (path.EndsWith("/publication-checks", StringComparison.Ordinal)) return "Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues, changes y warnings (E16): MaxOptionsPerRecipient (solo si pasa el límite) y NoOptionsForRecipients (si da cero, 157) con max y maxLabel, PeopleWithoutData con people y dataName, y NotForCustomers. Un cambio de filtro cuenta como una pregunta cambiada en changes. nextRecordNumber es la próxima respuesta, armada como displayNumber (E17), y sobre un formulario dado de baja no hay NothingToPublish: publicarlo es reactivarlo, y reactivates lo dice.";
-        if (path.EndsWith("/publications", StringComparison.Ordinal)) return "Acepta la publicación (202) con el contentHash comprobado y Idempotency-Key; la misma clave devuelve la misma publicación («Repetir el mismo intento»). Sobre un formulario dado de baja, reactiva: sella una versión nueva aunque el borrador no cambie, y sigue de baja hasta que la versión se activa (E17). reactivate (ausente es false) repite el reactivates del chequeo: si no coincide con la baja, 409 General.ConcurrencyConflict antes que cualquier otra regla.";
+        if (path.EndsWith("/publications", StringComparison.Ordinal)) return "Publica en la app (200 Published) o acepta el trabajo de publicación en WhatsApp (202) con el contentHash comprobado y el Idempotency-Key. La misma clave devuelve la misma publicación («Repetir el mismo intento»). Sobre un formulario dado de baja, reactiva: sella una versión nueva aunque el borrador no cambie, y sigue de baja hasta que la versión se activa (E17). reactivate (ausente es false) repite el reactivates del chequeo: si no coincide con la baja, 409 General.ConcurrencyConflict antes que cualquier otra regla.";
         if (path.EndsWith("/publications/{publicationId}", StringComparison.Ordinal)) return "Estado actual de una publicación en WhatsApp.";
         if (path.EndsWith("/check", StringComparison.Ordinal)) return "«Consultar publicación»: le pregunta el estado a Meta sin repetir un POST ni pedir Idempotency-Key.";
         if (path.EndsWith("/resolution", StringComparison.Ordinal)) return "«Salió» o «No salió» sobre una publicación en NeedsReview (175); lo protege el estado, sin version ni Idempotency-Key.";

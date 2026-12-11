@@ -67,8 +67,9 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
             DescribeMoney(schemas);
             DescribeUncertain(schemas);
             DescribeSettings(schemas);
-            DescribeFormSchemas(schemas);
+            DescribeFormSchemas(document, schemas);
             DescribePersonalMessagesWithoutFiles(document, schemas);
+            DescribeLocationMessages(document, schemas);
         }
 
         foreach (var (path, item) in document.Paths.Where(pair => IsOwnPath(pair.Key)))

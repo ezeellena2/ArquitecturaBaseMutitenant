@@ -134,6 +134,7 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [HttpPost("{id:guid}/publications")]
     [Idempotent]
     [HasPermission(Permissions.Forms.Publish)]
+    [ProducesResponseType<FormAppPublicationResponse>(200)]
     [ProducesResponseType<FormPublicationAcceptedResponse>(202)]
     [ProducesProblem(400)]
     [ProducesProblem(401)]

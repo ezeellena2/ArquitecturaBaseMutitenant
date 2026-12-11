@@ -1,0 +1,162 @@
+using ArquitecturaBaseMultitenant.Api.Authorization;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Api.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.FeatureManagement.Mvc;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
+
+/// <summary>Contrato de carga en la app y lectura de respuestas propias. La K1 publica las rutas antes de conectar sus servicios.</summary>
+[ApiController]
+[Route("api/organization/forms")]
+[Tags("Forms")]
+[Access(Access.Business)]
+[FeatureGate("forms")]
+[HasPermission(Permissions.Forms.RecordsCreate)]
+public sealed class BusinessFormEntryController : ControllerBase
+{
+    [HttpGet("entry")]
+    [ProducesResponseType<PagedResult<FormEntryListItemResponse>>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult List([FromQuery] FormEntryListHttpQuery query) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/entry")]
+    [ProducesResponseType<FormEntryResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetEntry([FromRoute] Guid id) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/entry/questions/{fieldId:guid}/options")]
+    [ProducesResponseType<PagedResult<FormEntryOptionResponse>>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult ListOptions([FromRoute] Guid id, [FromRoute] Guid fieldId,
+        [FromQuery] FormEntryOptionsHttpQuery query) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("{id:guid}/records")]
+    [Consumes("multipart/form-data")]
+    [Idempotent(Mode = IdempotencyMode.DurableReference)]
+    [ProducesResponseType<FormEntrySubmittedResponse>(201)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(413)]
+    [ProducesProblem(422)]
+    [ProducesProblem(429)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult Submit([FromRoute] Guid id) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/own-records/columns")]
+    [ProducesResponseType<FormRecordColumnsResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetOwnColumns([FromRoute] Guid id) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("{id:guid}/own-records/search")]
+    [ProducesResponseType<PagedResult<FormRecordRowResponse>>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult SearchOwn([FromRoute] Guid id, [FromBody] SearchFormRecordsHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("{id:guid}/own-records/facets")]
+    [ProducesResponseType<FormRecordFacetsResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetOwnFacets([FromRoute] Guid id, [FromBody] FormRecordFacetsHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("{id:guid}/own-records/facet-options")]
+    [ProducesResponseType<PagedResult<FormRecordFacetOptionResponse>>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult ListOwnFacetOptions([FromRoute] Guid id, [FromBody] FormRecordFacetOptionsHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/own-records/{recordId:guid}")]
+    [ProducesResponseType<FormRecordDetailResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetOwnRecord([FromRoute] Guid id, [FromRoute] Guid recordId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("{id:guid}/own-records/{recordId:guid}/navigation")]
+    [ProducesResponseType<FormRecordNavigationResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetOwnNavigation([FromRoute] Guid id, [FromRoute] Guid recordId,
+        [FromBody] FormRecordNavigationHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/own-records/{recordId:guid}/files/{fileId:guid}/thumbnail")]
+    [ProducesResponseType<byte[]>(200, "image/jpeg")]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetOwnFileThumbnail([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/own-records/{recordId:guid}/files/{fileId:guid}/content")]
+    [ProducesResponseType<byte[]>(200, "application/octet-stream")]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetOwnFileContent([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+}

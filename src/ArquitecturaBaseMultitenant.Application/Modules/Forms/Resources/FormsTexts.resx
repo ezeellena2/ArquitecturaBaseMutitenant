@@ -225,4 +225,43 @@
   <data name="Action.forms.settings.edit@1.Description" xml:space="preserve"><value>Cambia el tamaño máximo por archivo para las próximas publicaciones de Formularios. Usá «Configuración de Formularios» como destino. Cada versión publicada conserva el máximo que tenía al publicarse.</value></data>
   <data name="Action.forms.settings.edit@1.Field.maxFileMiB" xml:space="preserve"><value>Tamaño máximo por archivo (MB)</value></data>
   <data name="Action.forms.settings.edit@1.Target" xml:space="preserve"><value>Configuración de Formularios</value></data>
+  <data name="Forms.Entry.VersionChanged" xml:space="preserve">
+    <value>El formulario tiene una versión nueva. Pasá a ella para enviar: lo que cargaste se conserva.</value>
+  </data>
+  <data name="Forms.Entry.Deactivated" xml:space="preserve">
+    <value>El formulario se dio de baja y ya no se puede cargar.</value>
+  </data>
+  <data name="Forms.Entry.NotForEmployees" xml:space="preserve">
+    <value>El formulario es solo para clientes: se responde por WhatsApp.</value>
+  </data>
+  <data name="Forms.Entry.QuestionNotFound" xml:space="preserve">
+    <value>Esa pregunta no es de este formulario.</value>
+  </data>
+  <data name="Forms.Entry.TooLarge" xml:space="preserve">
+    <value>Lo que mandás pasa de 100 MiB. Sacá algún archivo y volvé a enviar.</value>
+  </data>
+  <data name="Forms.Entry.UploadBusy" xml:space="preserve">
+    <value>Ya estás enviando una respuesta. Esperá a que termine.</value>
+  </data>
+  <data name="Forms.Entry.UploadQueueFull" xml:space="preserve">
+    <value>Se están enviando muchas respuestas. Probá de nuevo en un momento.</value>
+  </data>
+  <data name="Forms.Entry.UploadTimedOut" xml:space="preserve">
+    <value>La respuesta tardó demasiado en subir. Volvé a enviarla.</value>
+  </data>
+  <data name="Forms.Entry.AnswersInvalid" xml:space="preserve">
+    <value>Revisá las respuestas marcadas.</value>
+  </data>
+  <data name="Forms.Draft.DependentListInvalid" xml:space="preserve">
+    <value>Tiene que ser una pregunta anterior del mismo catálogo.</value>
+  </data>
+  <data name="Forms.Draft.DependentListForCustomers" xml:space="preserve">
+    <value>Una lista dependiente no se puede usar en un formulario solo para clientes.</value>
+  </data>
+  <data name="Forms.Draft.AppOnlyForCustomers" xml:space="preserve">
+    <value>Los clientes responden solo por WhatsApp.</value>
+  </data>
+  <data name="Forms.Record.LocationInvalid" xml:space="preserve">
+    <value>Revisá la ubicación y volvé a pedirla.</value>
+  </data>
 </root>

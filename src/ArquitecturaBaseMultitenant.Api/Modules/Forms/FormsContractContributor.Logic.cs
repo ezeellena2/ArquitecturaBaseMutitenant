@@ -59,7 +59,7 @@ internal sealed partial class FormsContractContributor
             ["decimals"] = LogicInteger("0"),
         }, "tokens", "decimals");
 
-        foreach (var name in new[] { "FormQuestionHttpInput", "FormQuestionResponse" })
+        foreach (var name in new[] { "FormQuestionHttpInput", "FormQuestionResponse", "FormEntryQuestionResponse" })
         {
             if (LogicSchema(schemas, name) is not { Properties: { } properties }) continue;
             properties["visibleIf"] = LogicArray(new OpenApiSchemaReference(LogicConditionName, document), FormDraftLogic.MaxConditions);

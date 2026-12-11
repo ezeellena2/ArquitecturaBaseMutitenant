@@ -13,7 +13,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
     private static readonly string[] UnsupportedConditionReasons =
         ["number", "date", "multiple", "catalogValues", "chain", "unansweredConditional", "file"];
 
-    private static void DescribeFormSchemas(IDictionary<string, IOpenApiSchema> schemas)
+    private static void DescribeFormSchemas(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
     {
         // El DTO usa null para omitir el indicador. En JSON, cuando está presente, es un booleano.
         if (Property(schemas, "WhatsAppChatMessageFormResponse", "retrying") is { } retrying)
@@ -52,7 +52,76 @@ internal sealed partial class WhatsAppAttentionContractContributor
                 Description = $"Mínimo configurado en el bloque cuando se informa {WhatsAppErrors.FlowRowsMinimumOverLimitCode}.",
             };
         }
+        DescribeAppOnlyForms(document, schemas);
     }
+
+    private static void DescribeAppOnlyForms(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
+    {
+        const string appOnly = "WhatsAppAppOnlyFormResponse";
+        const string sendable = "WhatsAppSendableFormResponse";
+        if (!schemas.TryGetValue(sendable, out var value) || value is not OpenApiSchema { Properties: { } properties }) return;
+        // Una fila apagada no ofrece la versión ni carga el resumen de preguntas.
+        properties["appOnly"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Enum = [JsonValue.Create(false)!] };
+        var appOnlyProperties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
+        {
+            ["definitionId"] = properties["definitionId"],
+            ["name"] = properties["name"],
+            ["prefix"] = properties["prefix"],
+            ["appOnly"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Enum = [JsonValue.Create(true)!] },
+        };
+        schemas[appOnly] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Properties = appOnlyProperties,
+            Required = appOnlyProperties.Keys.ToHashSet(StringComparer.Ordinal),
+            AdditionalPropertiesAllowed = false,
+        };
+        if (Property(schemas, "PagedResultOfWhatsAppSendableFormResponse", "items") is { } items)
+            items.Items = new OpenApiSchema
+            {
+                OneOf = [new OpenApiSchemaReference(sendable, document), new OpenApiSchemaReference(appOnly, document)],
+            };
+        if (Property(schemas, "WhatsAppFormOfferProblemResponse", "code") is { } code)
+            code.Description += $" {WhatsAppErrors.FlowNotPublishedForNumberCode} indica que la versión publicada sin número requiere una nueva publicación.";
+    }
+
+    private static void DescribeLocationMessages(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
+    {
+        // El esquema de mensajes personales conserva su enum, sin el contenido exclusivo de números de organización.
+        if (!schemas.TryGetValue("WhatsAppChatMessageResponse", out var value) || value is not OpenApiSchema { Properties: { } properties })
+            return;
+        const string request = "WhatsAppChatLocationRequestResponse";
+        const string location = "WhatsAppChatLocationResponse";
+        schemas[request] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Required = new HashSet<string>(StringComparer.Ordinal) { "formName", "state" },
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["formName"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                ["state"] = ChatLocationEnum("Waiting", "Received", "Skipped", "Expired"),
+            },
+        };
+        schemas[location] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Required = new HashSet<string>(StringComparer.Ordinal) { "latitude", "longitude" },
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["latitude"] = new OpenApiSchema { Type = JsonSchemaType.Number, Minimum = "-90", Maximum = "90" },
+                ["longitude"] = new OpenApiSchema { Type = JsonSchemaType.Number, Minimum = "-180", Maximum = "180" },
+            },
+        };
+        properties["kind"] = new OpenApiSchema
+        {
+            AnyOf = [properties["kind"], ChatLocationEnum("LocationRequest", "Location")],
+        };
+        properties["locationRequest"] = new OpenApiSchemaReference(request, document);
+        properties["location"] = new OpenApiSchemaReference(location, document);
+    }
+
+    private static OpenApiSchema ChatLocationEnum(params string[] values) =>
+        new() { Type = JsonSchemaType.String, Enum = [.. values.Select(value => (JsonNode)JsonValue.Create(value)!)] };
 
     private static void AddConversationFormErrors(string path, HttpMethod method, List<HttpContractError> errors,
         Action<int, string, string?> add)

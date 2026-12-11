@@ -26,6 +26,7 @@
   "/org/empresas/:companyId",
   "/org/formularios",
   "/org/formularios/:id",
+  "/org/formularios/:id/cargar",
   "/org/formularios/:id/respuestas",
   "/org/formularios/:id/respuestas/:recordId/completa",
   "/org/formularios/:id/tablero",
