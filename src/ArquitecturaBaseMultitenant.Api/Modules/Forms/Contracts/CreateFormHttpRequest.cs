@@ -33,12 +33,14 @@ public sealed record FormQuestionHttpInput(Guid? FieldId, FormQuestionType? Type
 /// Un filtro por destinatario (E16): el campo con papel «Filtro» y, con <c>fixed</c>, su <c>value</c> (el valor canónico del
 /// campo; en uno «De un catálogo», la identidad de la opción) o, con <c>recipient</c>, el dato de la persona (<c>personDataId</c>).
 /// </summary>
-public sealed record FormRecipientFilterHttpInput(Guid? FieldId, FormRecipientFilterMode? Mode, Guid? PersonDataId, string? Value)
+public sealed record FormRecipientFilterHttpInput(Guid? FieldId, FormRecipientFilterMode? Mode, Guid? PersonDataId, string? Value,
+    Guid? SourceFieldId = null)
 {
     /// <summary>Los filtros del pedido como los recibe el servicio; un elemento nulo sigue nulo, para que lo marque el validador.</summary>
     public static IReadOnlyList<FormRecipientFilterInput>? ToInputs(IReadOnlyList<FormRecipientFilterHttpInput>? filters) =>
         filters is null ? null
-            : [.. filters.Select(filter => filter is null ? null! : new FormRecipientFilterInput(filter.FieldId, filter.Mode, filter.PersonDataId, filter.Value))];
+            : [.. filters.Select(filter => filter is null ? null! : new FormRecipientFilterInput(filter.FieldId, filter.Mode,
+                filter.PersonDataId, filter.Value, filter.SourceFieldId))];
 
     public override string ToString() => nameof(FormRecipientFilterHttpInput);
 }

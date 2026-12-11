@@ -8,6 +8,29 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 public sealed class FormRecordLogicPolicyTests
 {
     [Fact]
+    public void A_list_whose_source_is_hidden_is_also_hidden_and_its_value_is_discarded()
+    {
+        var gate = Question(FormQuestionType.YesNo);
+        var source = Question(FormQuestionType.Choice) with
+        {
+            VisibleIf = [new(gate.FieldId, FormConditionOperators.In, ["true"])],
+        };
+        var dependent = Question(FormQuestionType.Choice) with
+        {
+            Required = true,
+            RecipientFilters = [FormRecipientFilter.Answer(Guid.NewGuid(), source.FieldId)],
+        };
+        var capture = Capture(new(gate.FieldId, Bool: false), new(source.FieldId, Choices: [new(Guid.NewGuid(), "Zona")]),
+            new(dependent.FieldId, Choices: [new(Guid.NewGuid(), "Proveedor")]));
+
+        var plan = FormRecordLogicPolicy.Prepare([gate, source, dependent], capture, FormRecord.WebChannel).Value;
+
+        Assert.Equal([source.FieldId, dependent.FieldId], plan.HiddenFields);
+        Assert.Single(plan.Values);
+        Assert.True(FormRecordLogicPolicy.Seal(plan, FormRecordCatalogContext.Empty).IsSuccess);
+    }
+
+    [Fact]
     public void A_hidden_malformed_value_does_not_satisfy_later_conditions_but_does_count_as_unanswered()
     {
         var first = Question(FormQuestionType.YesNo);

@@ -353,7 +353,11 @@ public sealed record FormDraftQuestion(Guid FieldId, FormQuestionType Type, stri
     FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoice> Options,
     IReadOnlyList<FormRecipientFilter>? RecipientFilters = null, FormPhotoSource? PhotoSource = null,
     int? MinFiles = null, int? MaxFiles = null, IReadOnlyList<FormLogicCondition>? VisibleIf = null,
-    FormCalculation? Calculation = null, FormRowsRange? Rows = null, Guid? RowsOf = null);
+    FormCalculation? Calculation = null, FormRowsRange? Rows = null, Guid? RowsOf = null)
+{
+    [JsonIgnore]
+    public Guid? DependsOnFieldId => RecipientFilters?.FirstOrDefault(filter => filter.Mode == FormRecipientFilterMode.Answer)?.SourceFieldId;
+}
 
 /// <summary>Una opción propia de una pregunta de selección (E14, §3).</summary>
 public sealed record FormDraftChoice(Guid ChoiceId, string Label);

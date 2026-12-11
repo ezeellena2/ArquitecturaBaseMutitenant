@@ -39,6 +39,39 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task A_dependent_list_accepts_the_source_alias_and_the_copy_keeps_the_resolved_reference()
+    {
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Listas dependientes");
+        using var owner = client;
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"));
+        var north = (await OptionIdsAsync(tenantId, zones.Id))["N"];
+        var providers = await ProvidersAsync(tenantId, zones.Id, ("P", "Proveedor norte", north, "Frío"));
+        var alias = Guid.NewGuid();
+        var (formId, fields) = await CreateFormAsync(owner, "Pedido dependiente", "Employees",
+            new { type = "Choice", label = "Zona", required = true, catalogId = zones.Id, clientFieldId = alias },
+            new { type = "Choice", label = "Proveedor", required = true, catalogId = providers.Id,
+                recipientFilters = new[] { new { fieldId = providers.Fields[0].Id, mode = "answer", sourceFieldId = alias } } });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{formId:D}/copies")
+        {
+            Content = JsonContent.Create(new { name = "Pedido dependiente copiado", prefix = "PDC" }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var response = await owner.SendAsync(request, Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, body);
+        using var copy = JsonDocument.Parse(body);
+        var copyId = copy.RootElement.GetProperty("id").GetGuid();
+        using var detail = await owner.GetAsync($"{FormsTestData.Forms}/{copyId:D}", Ct);
+        detail.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(Ct));
+        var filter = document.RootElement.GetProperty("questions")[1].GetProperty("recipientFilters")[0];
+        Assert.NotEqual(alias, fields[0]);
+        Assert.Equal(fields[0], filter.GetProperty("sourceFieldId").GetGuid());
+        Assert.Equal("answer", filter.GetProperty("mode").GetString());
+    }
+
+    [Fact]
     public async Task Each_zone_gets_its_options_and_missing_data_another_source_a_broken_filter_and_a_customer_stop_the_offer()
     {
         var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Oferta filtrada");

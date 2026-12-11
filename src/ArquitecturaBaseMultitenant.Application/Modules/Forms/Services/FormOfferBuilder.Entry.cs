@@ -20,7 +20,7 @@ internal sealed partial class FormOfferBuilder
         var states = await filtersPolicy.DecideStatesAsync([catalog], ct);
         if (states[catalogId].Reason is not null) return FormOfferErrors.CatalogUnavailable;
         var scope = new OfferScope(null);
-        var filtered = await ResolveFiltersAsync(question, catalog, respondent, scope, ct);
+        var filtered = await ResolveFiltersAsync(question, catalog, respondent, scope, ct, page.DependsOn);
         if (filtered.ProblemCode is { } problem)
             return problem == FormOfferErrors.RecipientDataMissingCode
                 ? FormOfferErrors.RecipientDataMissing(filtered.DataName ?? string.Empty)

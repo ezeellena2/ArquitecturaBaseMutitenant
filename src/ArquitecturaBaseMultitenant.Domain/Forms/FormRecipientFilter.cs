@@ -7,7 +7,8 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// (<see cref="PersonDataId"/>). Los filtros de una pregunta se unen con «y», uno por campo. Que el campo tenga el papel, que el
 /// valor sea de su fuente y que el dato tenga la misma fuente que el campo lo comprueba el servicio con el catálogo y los datos.
 /// </summary>
-public sealed record FormRecipientFilter(Guid FieldId, FormRecipientFilterMode Mode, Guid? PersonDataId, string? Value)
+public sealed record FormRecipientFilter(Guid FieldId, FormRecipientFilterMode Mode, Guid? PersonDataId, string? Value,
+    Guid? SourceFieldId = null)
 {
     /// <summary>«Rubro es Frío»: el campo es igual a un valor elegido.</summary>
     public static FormRecipientFilter Fixed(Guid fieldId, string value)
@@ -24,6 +25,13 @@ public sealed record FormRecipientFilter(Guid FieldId, FormRecipientFilterMode M
         RequireField(fieldId);
         if (personDataId == Guid.Empty) throw new ArgumentException("The data item is required.", nameof(personDataId));
         return new FormRecipientFilter(fieldId, FormRecipientFilterMode.Recipient, personDataId, null);
+    }
+
+    public static FormRecipientFilter Answer(Guid fieldId, Guid sourceFieldId)
+    {
+        RequireField(fieldId);
+        if (sourceFieldId == Guid.Empty) throw new ArgumentException("The source question is required.", nameof(sourceFieldId));
+        return new FormRecipientFilter(fieldId, FormRecipientFilterMode.Answer, null, null, sourceFieldId);
     }
 
     private static void RequireField(Guid fieldId)

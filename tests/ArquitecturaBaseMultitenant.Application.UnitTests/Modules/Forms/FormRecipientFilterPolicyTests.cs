@@ -42,6 +42,50 @@ public sealed class FormRecipientFilterPolicyTests
     private static readonly FormPersonDataActiveRow FileData = new(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null, "legajo");
 
     [Theory]
+    [InlineData("later")]
+    [InlineData("multiple")]
+    [InlineData("wrong-catalog")]
+    [InlineData("source-in-block")]
+    [InlineData("dependent-in-block")]
+    [InlineData("target-field-not-catalog")]
+    [InlineData("missing-source")]
+    public async Task A_dependent_list_requires_a_top_level_single_choice_source_from_the_right_catalog(string reason)
+    {
+        var source = Question(Zones) with { FieldId = Guid.NewGuid() };
+        var dependent = Question(Stores, new FormRecipientFilterInput(
+            reason == "target-field-not-catalog" ? Brand.Id : Zone.Id, FormRecipientFilterMode.Answer, null, null,
+            reason == "missing-source" ? null : source.FieldId));
+        source = reason switch
+        {
+            "multiple" => source with { Type = FormQuestionType.MultiChoice },
+            "wrong-catalog" => source with { CatalogId = Stores },
+            "source-in-block" => source with { RowsOf = Guid.NewGuid() },
+            _ => source,
+        };
+        if (reason == "dependent-in-block") dependent = dependent with { RowsOf = Guid.NewGuid() };
+        var index = reason == "later" ? 0 : 1;
+        IReadOnlyList<FormQuestionInput> questions = index == 0 ? [dependent, source] : [source, dependent];
+
+        var decided = await Policy().DecideAsync(questions, FormAudience.Employees, null, Ct);
+
+        Assert.Equal(FormDraftErrors.DependentListInvalidCode, decided.Error.Code);
+        Assert.Equal([$"questions.{index}.recipientFilters.0"], Assert.IsType<ValidationError>(decided.Error).Errors.Keys);
+    }
+
+    [Fact]
+    public async Task A_dependent_list_is_rejected_in_a_customers_only_form()
+    {
+        var source = Question(Zones) with { FieldId = Guid.NewGuid() };
+        var dependent = Question(Stores, new FormRecipientFilterInput(Zone.Id, FormRecipientFilterMode.Answer, null, null,
+            source.FieldId));
+
+        var decided = await Policy().DecideAsync([source, dependent], FormAudience.Customers, null, Ct);
+
+        Assert.Equal(FormDraftErrors.DependentListForCustomersCode, decided.Error.Code);
+        Assert.Equal(["questions.1"], Assert.IsType<ValidationError>(decided.Error).Errors.Keys);
+    }
+
+    [Theory]
     [InlineData("data-role")]
     [InlineData("removed-field")]
     [InlineData("unknown-field")]

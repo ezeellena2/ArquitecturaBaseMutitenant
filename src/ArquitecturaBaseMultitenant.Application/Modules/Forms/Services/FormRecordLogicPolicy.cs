@@ -38,14 +38,14 @@ internal static class FormRecordLogicPolicy
 
         var files = capture.Files.Select(file => file.FieldId).ToHashSet();
         var visible = new List<FormDraftQuestion>(top.Length);
-        var hidden = new List<Guid>();
+        var hidden = new HashSet<Guid>();
         var previous = new Dictionary<Guid, FormQuestionType>(top.Length);
         foreach (var question in top)
         {
             var shown = IsVisible(question.VisibleIf, previous, received, files);
             if (shown.IsFailure) return shown.Error;
             previous.Add(question.FieldId, question.Type);
-            if (shown.Value)
+            if (shown.Value && (question.DependsOnFieldId is not { } source || !hidden.Contains(source)))
             {
                 if (capture.InvalidFieldIds.Contains(question.FieldId)) return FormRecordErrors.InvalidResponse;
                 visible.Add(question);
@@ -63,12 +63,13 @@ internal static class FormRecordLogicPolicy
         var maxRows = channel == FormRecord.WebChannel ? FormDraftLogic.MaxRows : StructuredAnswerRules.MaxItemsPerFlow;
         var rows = PrepareRows(capture.Rows, block, children, maxRows);
         return rows.IsSuccess
-            ? new FormRecordCapturePlan(visible, received, hidden, block, children, rows.Value)
+            ? new FormRecordCapturePlan(visible, received, [.. hidden], block, children, rows.Value)
             : rows.Error;
     }
 
     public static Result<FormRecordSealedCapture> Seal(FormRecordCapturePlan plan, FormRecordCatalogContext catalogContext)
     {
+        if (InvalidDependentSelection(plan, catalogContext) is { } invalid) return FormRecordErrors.OptionWithdrawn(invalid.Label);
         var top = FormRecordValuesBuilder.Prepare([.. plan.Questions.Where(IsInput)], plan.Values, catalogContext);
         if (top.IsFailure) return top.Error;
 
@@ -83,6 +84,38 @@ internal static class FormRecordLogicPolicy
         }
 
         return new FormRecordSealedCapture(plan, top.Value, rows);
+    }
+
+    private static FormDraftQuestion? InvalidDependentSelection(FormRecordCapturePlan plan, FormRecordCatalogContext context)
+    {
+        foreach (var question in plan.Questions)
+        {
+            if (question.DependsOnFieldId is not { } source || question.CatalogId is not { } catalogId
+                || plan.Values.GetValueOrDefault(question.FieldId)?.Choices is not { Count: > 0 } selected) continue;
+            if (plan.Values.GetValueOrDefault(source)?.Choices is not [{ ChoiceId: var sourceOption }]
+                || !SelectedEntriesMatch(question, context, catalogId, selected, sourceOption))
+                return question;
+        }
+
+        return null;
+    }
+
+    private static bool SelectedEntriesMatch(FormDraftQuestion question, FormRecordCatalogContext context, Guid catalogId,
+        IReadOnlyList<StructuredChosenOption> selected, Guid sourceOption)
+    {
+        if (!context.Catalogs.TryGetValue(catalogId, out var catalog)) return false;
+        var fields = catalog.ReadFields().Where(field => field.IsActive && field.Role == FormCatalogFieldRole.Filter)
+            .ToDictionary(field => field.Id);
+        var dependentFilters = question.RecipientFilters!.Where(filter => filter.Mode == FormRecipientFilterMode.Answer).ToArray();
+        foreach (var choice in selected)
+        {
+            if (choice is null || !context.Items.TryGetValue((catalogId, choice.ChoiceId), out var item)) return false;
+            var values = item.ReadFieldValues();
+            if (dependentFilters.Any(filter => !fields.TryGetValue(filter.FieldId, out var field)
+                || FormCatalogFieldValues.StoredOptionId(values, field.Key) != sourceOption)) return false;
+        }
+
+        return true;
     }
 
     public static (List<FormRecordValue> Values, List<FormRecordRowValue> Rows) Materialize(

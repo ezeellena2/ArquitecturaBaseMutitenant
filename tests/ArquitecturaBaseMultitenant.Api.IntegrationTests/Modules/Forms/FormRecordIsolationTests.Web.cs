@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -18,6 +19,89 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 public sealed partial class FormRecordIsolationTests
 {
+    [Fact]
+    public async Task Entry_options_respect_the_sources_own_filters_and_the_writer_rejects_a_nonmatching_option()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Listas según una respuesta");
+        using var owner = client;
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas",
+            [new FormCatalogFieldInput(null, "m", "habilitada", "Habilitada", FormCatalogFieldType.Text,
+                null, false, false, null, null, null, FormCatalogFieldRole.Filter)], [("N", "Norte"), ("S", "Sur")]);
+        var suppliers = await FormsTestData.CreateManualAsync(factory, tenantId, "Proveedores",
+            [new FormCatalogFieldInput(null, "z", "zona", "Zona", FormCatalogFieldType.Catalog,
+                zones.Id, false, false, null, null, null, FormCatalogFieldRole.Filter)], [("PN", "Norte SA"), ("PS", "Sur SA")]);
+        var carriers = await FormsTestData.CreateManualAsync(factory, tenantId, "Transportes",
+            [new FormCatalogFieldInput(null, "p", "proveedor", "Proveedor", FormCatalogFieldType.Catalog,
+                suppliers.Id, false, false, null, null, null, FormCatalogFieldRole.Filter)], [("TN", "Transporte Norte"), ("TS", "Transporte Sur")]);
+        var (north, south, northSupplier, southSupplier) = await SeedDependentOptionsAsync(tenantId, zones.Id, suppliers.Id, carriers.Id);
+        var sourceAlias = Guid.NewGuid();
+        var supplierAlias = Guid.NewGuid();
+        var (formId, versionId, questions) = await CreateAndActivateFormAsync(owner, tenantId, ownerId, "Compra", "COM",
+            FormAudience.Employees,
+            [
+                new { type = "Choice", label = "Zona", required = true, catalogId = zones.Id, clientFieldId = sourceAlias,
+                    recipientFilters = new[] { new { fieldId = zones.Fields[0].Id, mode = "fixed", value = "Disponible" } } },
+                new { type = "Choice", label = "Proveedor", required = true, catalogId = suppliers.Id, clientFieldId = supplierAlias,
+                    recipientFilters = new[] { new { fieldId = suppliers.Fields[0].Id, mode = "answer", sourceFieldId = sourceAlias } } },
+                new { type = "Choice", label = "Transporte", required = false, catalogId = carriers.Id,
+                    recipientFilters = new[] { new { fieldId = carriers.Fields[0].Id, mode = "answer", sourceFieldId = supplierAlias } } },
+            ]);
+        var source = questions[0].GetProperty("fieldId").GetGuid();
+        var dependent = questions[1].GetProperty("fieldId").GetGuid();
+        using var respondent = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.RecordsCreate);
+        var entry = $"{FormsTestData.Forms}/{formId:D}/entry";
+        var options = $"{entry}/questions/{dependent:D}/options";
+
+        var version = await respondent.GetFromJsonAsync<JsonElement>(entry, Ct);
+        Assert.Equal(source, version.GetProperty("questions")[1].GetProperty("dependsOnFieldId").GetGuid());
+        var waiting = await respondent.GetFromJsonAsync<JsonElement>(options, Ct);
+        Assert.Empty(waiting.GetProperty("items").EnumerateArray());
+        var eligible = await respondent.GetFromJsonAsync<JsonElement>($"{options}?dependsOn={north:D}", Ct);
+        Assert.Equal(northSupplier, Assert.Single(eligible.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        using var forbidden = await respondent.GetAsync($"{options}?dependsOn={south:D}", Ct);
+        Assert.Equal(HttpStatusCode.Conflict, forbidden.StatusCode);
+
+        var carrierOptions = $"{entry}/questions/{questions[2].GetProperty("fieldId").GetGuid():D}/options";
+        var carriersPage = await respondent.GetFromJsonAsync<JsonElement>($"{carrierOptions}?dependsOn={northSupplier:D}", Ct);
+        Assert.Equal("Transporte Norte", Assert.Single(carriersPage.GetProperty("items").EnumerateArray()).GetProperty("text").GetString());
+        using var blockedThroughChain = await respondent.GetAsync($"{carrierOptions}?dependsOn={southSupplier:D}", Ct);
+        Assert.Equal(HttpStatusCode.Conflict, blockedThroughChain.StatusCode);
+
+        var now = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var capture = new StructuredRecordCapture("prueba web", formId, versionId, StructuredRecipient.Member(ownerId), now,
+            [new(source, Choices: [new(north, "Norte")]), new(dependent, Choices: [new(southSupplier, "Sur SA")])]);
+        var rejected = await WriteWebInScopeAsync(tenantId, capture, Guid.NewGuid(), now);
+        Assert.Equal(FormRecordErrors.OptionWithdrawnCode, rejected.Error.Code);
+        var accepted = await WriteWebInScopeAsync(tenantId, capture with
+        {
+            Values = [capture.Values[0], new(dependent, Choices: [new(northSupplier, "Norte SA")])],
+        }, Guid.NewGuid(), now);
+        Assert.Equal(1, accepted.Value.Snapshot.Number);
+    }
+
+    private async Task<(Guid North, Guid South, Guid NorthSupplier, Guid SouthSupplier)> SeedDependentOptionsAsync(
+        Guid tenantId, Guid zonesId, Guid suppliersId, Guid carriersId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var seeded = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var rows = await db.Set<FormCatalogItem>()
+                .Where(item => item.CatalogId == zonesId || item.CatalogId == suppliersId || item.CatalogId == carriersId)
+                .ToDictionaryAsync(item => item.Code!, ct);
+            rows["N"].ReplaceFieldValues(new Dictionary<string, JsonElement?> { ["habilitada"] = JsonSerializer.SerializeToElement("Disponible") });
+            rows["S"].ReplaceFieldValues(new Dictionary<string, JsonElement?> { ["habilitada"] = JsonSerializer.SerializeToElement("Privada") });
+            rows["PN"].ReplaceFieldValues(new Dictionary<string, JsonElement?> { ["zona"] = JsonSerializer.SerializeToElement(rows["N"].Id) });
+            rows["PS"].ReplaceFieldValues(new Dictionary<string, JsonElement?> { ["zona"] = JsonSerializer.SerializeToElement(rows["S"].Id) });
+            rows["TN"].ReplaceFieldValues(new Dictionary<string, JsonElement?> { ["proveedor"] = JsonSerializer.SerializeToElement(rows["PN"].Id) });
+            rows["TS"].ReplaceFieldValues(new Dictionary<string, JsonElement?> { ["proveedor"] = JsonSerializer.SerializeToElement(rows["PS"].Id) });
+            return Result.Success((rows["N"].Id, rows["S"].Id, rows["PN"].Id, rows["PS"].Id));
+        }, CommitPolicy.OnSuccess, Ct);
+        return seeded.Value;
+    }
+
     [Fact]
     public async Task Entry_reads_the_sealed_version_with_records_create_and_refuses_a_deactivated_form()
     {

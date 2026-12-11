@@ -129,5 +129,6 @@ internal static class FormStructuredVersionBuilder
             ? null
             : [.. filters.Select(filter => new StructuredOptionFilter(filter.FieldId,
                 filter.Mode == FormRecipientFilterMode.Recipient ? filter.PersonDataId : null,
-                filter.Mode == FormRecipientFilterMode.Fixed ? filter.Value : null))];
+                filter.Mode == FormRecipientFilterMode.Fixed ? filter.Value : null,
+                filter.SourceFieldId))];
 }

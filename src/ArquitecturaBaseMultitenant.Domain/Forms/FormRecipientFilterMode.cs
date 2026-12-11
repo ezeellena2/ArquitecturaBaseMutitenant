@@ -10,4 +10,5 @@ public enum FormRecipientFilterMode
 {
     [JsonStringEnumMemberName("fixed")] Fixed,
     [JsonStringEnumMemberName("recipient")] Recipient,
+    [JsonStringEnumMemberName("answer")] Answer,
 }

@@ -8,7 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Forma de carga de la versión sellada y páginas de sus preguntas de catálogo.</summary>
-internal sealed class FormEntryOptionsResolver(FormOfferBuilder offers)
+internal sealed class FormEntryOptionsResolver(FormOfferBuilder offers, FormOfferFilterResolver filters)
 {
     public async Task<FormEntryResponse> DescribeAsync(FormStoredPublishedVersionRow version, StructuredRecipient respondent,
         CancellationToken ct)
@@ -20,7 +20,8 @@ internal sealed class FormEntryOptionsResolver(FormOfferBuilder offers)
         for (var index = 0; index < questions.Count; index++)
         {
             var question = described[index];
-            var options = question.CatalogId is null ? null : await SummarizeAsync(questions[index], questions, respondent, ct);
+            var source = questions[index].DependsOnFieldId;
+            var options = question.CatalogId is null || source.HasValue ? null : await SummarizeAsync(questions[index], questions, respondent, ct);
             metadata.Add(new FormEntryQuestionResponse(question.FieldId, question.Type, question.Label, question.Help,
                 question.Required, question.MaxLength, question.Decimals, question.MinSelections, question.MaxSelections,
                 question.CatalogId, question.Presentation, question.PhotoSource, question.MinFiles, question.MaxFiles,
@@ -28,6 +29,7 @@ internal sealed class FormEntryOptionsResolver(FormOfferBuilder offers)
             {
                 Choices = question.Options.Count == 0 ? null : question.Options,
                 Options = options,
+                DependsOnFieldId = source,
             });
         }
 
@@ -56,12 +58,20 @@ internal sealed class FormEntryOptionsResolver(FormOfferBuilder offers)
         return new(0, null, missing);
     }
 
-    private Task<Result<PagedResult<FormEntryOptionResponse>>> ReadAsync(FormDraftQuestion question,
+    private async Task<Result<PagedResult<FormEntryOptionResponse>>> ReadAsync(FormDraftQuestion question,
         IReadOnlyList<FormDraftQuestion> questions, StructuredRecipient respondent, FormEntryOptionsRequest request, CancellationToken ct)
     {
+        if (question.DependsOnFieldId is { } source)
+        {
+            if (request.DependsOn is not { } selected)
+                return new PagedResult<FormEntryOptionResponse>([], request.Page, request.PageSize, 0);
+            if (!await filters.AllowsEntrySourceAsync(questions, source, selected, respondent, ct))
+                return FormOfferErrors.FilterUnavailable;
+        }
+
         var fields = questions.Where(item => item.Calculation is not null).SelectMany(item => item.Calculation!.Tokens)
             .Where(token => token.Kind == FormFormulaTokenKind.CatalogField && token.FieldId == question.FieldId && token.CatalogFieldId is not null)
             .Select(token => token.CatalogFieldId!.Value).ToHashSet();
-        return offers.ReadEntryPageAsync(FormStructuredVersionBuilder.MapQuestion(question), respondent, fields, request, ct);
+        return await offers.ReadEntryPageAsync(FormStructuredVersionBuilder.MapQuestion(question), respondent, fields, request, ct);
     }
 }

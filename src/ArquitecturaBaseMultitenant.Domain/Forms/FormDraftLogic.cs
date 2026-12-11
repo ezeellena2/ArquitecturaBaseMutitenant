@@ -123,6 +123,8 @@ public static class FormDraftLogic
             RowsOf = question.RowsOf is { } rowsOf ? ResolveField(rowsOf) : null,
             Calculation = calculation,
             VisibleIf = question.VisibleIf is { } conditions ? [.. conditions.Select(ResolveCondition)] : null,
+            RecipientFilters = question.RecipientFilters is { } filters ? [.. filters.Select(filter =>
+                filter.SourceFieldId is { } source ? filter with { SourceFieldId = ResolveField(source) } : filter)] : null,
         };
     }
 
@@ -141,9 +143,27 @@ public static class FormDraftLogic
                 yield return new FormDraftLogicIssue(index, FormDraftErrors.RowsEmpty(index));
             if (!ValidCalculation(question, index, sources, publishing))
                 yield return new FormDraftLogicIssue(index, FormDraftErrors.FormulaInvalid(index));
+            if (InvalidDependentFilter(question, index, sources) is { } filter)
+                yield return new FormDraftLogicIssue(index, FormDraftErrors.DependentListInvalid(index, filter));
             foreach (var issue in ValidateConditions(question, index, sources, publishing))
                 yield return issue;
         }
+    }
+
+    private static int? InvalidDependentFilter(FormDraftQuestion question, int index, Dictionary<Guid, QuestionAt> sources)
+    {
+        var filters = question.RecipientFilters ?? [];
+        for (var position = 0; position < filters.Count; position++)
+        {
+            var filter = filters[position];
+            if (filter.Mode == FormRecipientFilterMode.Answer && (question.RowsOf.HasValue
+                || filter.SourceFieldId is not { } fieldId || fieldId != question.DependsOnFieldId
+                || !sources.TryGetValue(fieldId, out var source) || source.Index >= index
+                || source.Question is not { Type: FormQuestionType.Choice, RowsOf: null, CatalogId: not null }))
+                return position;
+        }
+
+        return null;
     }
 
     private static Error? ValidateRows(FormDraftQuestion question, int index, ref bool hasBlock, ref Guid? currentBlock)

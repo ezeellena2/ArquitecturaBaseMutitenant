@@ -142295,8 +142295,8 @@
         "enum": [
           "fixed",
           "recipient",
-          null,
-          "answer"
+          "answer",
+          null
         ],
         "type": [
           "null",

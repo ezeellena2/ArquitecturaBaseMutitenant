@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -18,7 +19,8 @@ public static class FormRecipientFilterLimits
 /// con papel «Filtro» (<see cref="FieldId"/>) y, con <c>fixed</c>, su <see cref="Value"/> (el valor canónico del campo; en uno «De
 /// un catálogo», la identidad de la opción) o, con <c>recipient</c>, el dato de la persona (<see cref="PersonDataId"/>).
 /// </summary>
-public sealed record FormRecipientFilterInput(Guid? FieldId, FormRecipientFilterMode? Mode, Guid? PersonDataId, string? Value)
+public sealed record FormRecipientFilterInput(Guid? FieldId, FormRecipientFilterMode? Mode, Guid? PersonDataId, string? Value,
+    Guid? SourceFieldId = null)
 {
     public override string ToString() => nameof(FormRecipientFilterInput);
 }
@@ -28,7 +30,8 @@ public sealed record FormRecipientFilterInput(Guid? FieldId, FormRecipientFilter
 /// <c>forms.read</c> no se llega a <c>/person-data/options</c>.
 /// </summary>
 public sealed record FormRecipientFilterResponse(Guid FieldId, string FieldName, FormRecipientFilterMode Mode, Guid? PersonDataId,
-    string? PersonDataName, string? Value, string? ValueLabel)
+    string? PersonDataName, string? Value, string? ValueLabel,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? SourceFieldId = null)
 {
     public override string ToString() => nameof(FormRecipientFilterResponse);
 }

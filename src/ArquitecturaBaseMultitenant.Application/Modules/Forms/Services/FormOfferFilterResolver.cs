@@ -57,7 +57,7 @@ internal sealed class FormOfferFilterReads
 /// </list>
 /// Sin destinatario es la vista oficial (176): solo los filtros fijos, sin los según quien lo recibe.
 /// </summary>
-internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IFormPersonDataReader personData)
+internal sealed partial class FormOfferFilterResolver(IFormCatalogReader catalogs, IFormPersonDataReader personData)
 {
     /// <summary>
     /// La persona de ejemplo de «Como si lo recibiera» (B9): un miembro sin cuenta que buscar, con sus valores ya leídos por su
@@ -70,14 +70,15 @@ internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IForm
     /// si no es a mano o ya no está), para <paramref name="recipient"/> o, sin él, para la vista oficial.
     /// </summary>
     public async Task<FormOfferFilterOutcome> ResolveAsync(StructuredFormQuestion question, Guid catalogId,
-        FormCatalogPresentationRow? presentation, StructuredRecipient? recipient, FormOfferFilterReads reads, CancellationToken ct)
+        FormCatalogPresentationRow? presentation, StructuredRecipient? recipient, FormOfferFilterReads reads, CancellationToken ct,
+        Guid? answer = null)
     {
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(reads);
         if (question.Filters is not { Count: > 0 } filters) return FormOfferFilterOutcome.Unfiltered;
         if (presentation is null) return FormOfferFilterOutcome.Unavailable;
 
-        var walked = await WalkAsync(filters, FilterFields(catalogId, presentation, reads), withRecipient: recipient is not null, reads, ct);
+        var walked = await WalkAsync(filters, FilterFields(catalogId, presentation, reads), withRecipient: recipient is not null, reads, ct, answer);
         if (walked.BrokenIndex is not null) return FormOfferFilterOutcome.Unavailable;
         var match = walked.Match;
         if (walked.ByRecipient.Count > 0)
@@ -118,7 +119,8 @@ internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IForm
     /// <paramref name="withRecipient"/>) quedan con su campo y su dato. Se corta en el primero que dejó de funcionar.
     /// </summary>
     private async Task<WalkedFilters> WalkAsync(IReadOnlyList<StructuredOptionFilter> filters,
-        IReadOnlyDictionary<Guid, FormCatalogField> fields, bool withRecipient, FormOfferFilterReads reads, CancellationToken ct)
+        IReadOnlyDictionary<Guid, FormCatalogField> fields, bool withRecipient, FormOfferFilterReads reads, CancellationToken ct,
+        Guid? answer = null)
     {
         var walked = new WalkedFilters(null, new Dictionary<string, JsonElement>(StringComparer.Ordinal), []);
         for (var index = 0; index < filters.Count; index++)
@@ -132,7 +134,7 @@ internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IForm
                 if (filter.Value is not null || RecipientData(field, dataId, reads.Data) is not { } data) return walked with { BrokenIndex = index };
                 walked.ByRecipient.Add((field, data));
             }
-            else if (FixedValue(field, filter.Value) is not { } value || !walked.Match.TryAdd(field.Key, value))
+            else if (LiteralValue(field, filter, answer) is not { } value || !walked.Match.TryAdd(field.Key, value))
             {
                 return walked with { BrokenIndex = index };
             }
@@ -143,6 +145,14 @@ internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IForm
 
     private sealed record WalkedFilters(int? BrokenIndex, Dictionary<string, JsonElement> Match,
         List<(FormCatalogField Field, FormPersonDataActiveRow Data)> ByRecipient);
+
+    private static JsonElement? LiteralValue(FormCatalogField field, StructuredOptionFilter filter, Guid? answer)
+    {
+        if (filter.SourceFieldId is null) return FixedValue(field, filter.Value);
+        return field.Type == FormCatalogFieldType.Catalog && answer is { } selected
+            ? JsonSerializer.SerializeToElement(selected.ToString("D"))
+            : null;
+    }
 
     /// <summary>Los campos activos con papel «Filtro» del catálogo, por su identidad, leídos una vez por armado.</summary>
     private static IReadOnlyDictionary<Guid, FormCatalogField> FilterFields(Guid catalogId, FormCatalogPresentationRow presentation,

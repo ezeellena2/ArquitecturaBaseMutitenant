@@ -67,6 +67,15 @@ public static class FormDraftErrors
     public static Error RecipientFilterForCustomers(int index) =>
         Field(RecipientFilterForCustomersCode, "A customers-only form can't filter by recipient.", $"questions.{index}", ErrorType.Validation);
 
+    public const string DependentListInvalidCode = "Forms.Draft.DependentListInvalid";
+    public static Error DependentListInvalid(int index, int filterIndex) =>
+        Field(DependentListInvalidCode, "Choose an earlier single-choice question from the source catalog.",
+            $"questions.{index}.recipientFilters.{filterIndex}", ErrorType.Validation);
+
+    public const string DependentListForCustomersCode = "Forms.Draft.DependentListForCustomers";
+    public static Error DependentListForCustomers(int index) =>
+        Field(DependentListForCustomersCode, "A customers-only form can't use a dependent list.", $"questions.{index}", ErrorType.Validation);
+
     private static ValidationError RecipientFilterFieldInvalid(string field) =>
         Field(RecipientFilterInvalidCode, "Check this filter: its field, value or data item no longer works.", field, ErrorType.Validation);
 

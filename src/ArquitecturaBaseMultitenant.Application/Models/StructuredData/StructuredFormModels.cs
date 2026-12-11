@@ -52,7 +52,7 @@ public sealed record StructuredQuestionChoice(Guid ChoiceId, string Label)
 /// <see cref="Value"/> (fijo) o, con <see cref="RecipientAttributeId"/>, al valor de ese atributo de quien lo recibe. Los filtros de
 /// una pregunta se unen con «y». Lo aplica quien arma las opciones; el canal no los usa.
 /// </summary>
-public sealed record StructuredOptionFilter(Guid FieldId, Guid? RecipientAttributeId, string? Value)
+public sealed record StructuredOptionFilter(Guid FieldId, Guid? RecipientAttributeId, string? Value, Guid? SourceFieldId = null)
 {
     public override string ToString() => nameof(StructuredOptionFilter);
 }

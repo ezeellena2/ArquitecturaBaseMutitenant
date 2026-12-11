@@ -210,11 +210,11 @@ internal sealed partial class FormOfferBuilder(
     /// catálogo a mano tiene campos que filtrar.
     /// </summary>
     private async Task<FormOfferFilterOutcome> ResolveFiltersAsync(StructuredFormQuestion question, FormCatalogStoredRow catalog,
-        StructuredRecipient? recipient, OfferScope scope, CancellationToken ct)
+        StructuredRecipient? recipient, OfferScope scope, CancellationToken ct, Guid? answer = null)
     {
         if (question.Filters is not { Count: > 0 }) return FormOfferFilterOutcome.Unfiltered;
         var presentation = catalog.Source == FormCatalogSource.Manual ? await PresentationAsync(catalog.Id, scope, ct) : null;
-        return await recipientFilters.ResolveAsync(question, catalog.Id, presentation, recipient, scope.Filters, ct);
+        return await recipientFilters.ResolveAsync(question, catalog.Id, presentation, recipient, scope.Filters, ct, answer);
     }
 
     /// <summary>

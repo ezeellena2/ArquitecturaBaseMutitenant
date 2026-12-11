@@ -46,8 +46,9 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
             var question = questions![index];
             if (question?.RecipientFilters is not { Count: > 0 } filters) continue;
             if (question.Type is not (FormQuestionType.Choice or FormQuestionType.MultiChoice) || question.CatalogId is null)
-                return FormDraftErrors.RecipientFilterInvalid(index, 0);
-            if (FirstMisshapen(filters) is { } filterIndex) return FormDraftErrors.RecipientFilterInvalid(index, filterIndex);
+                return DraftFilterError(index, 0, filters);
+            if (FirstMisshapen(filters, allowAnswer: question.RowsOf is null) is { } filterIndex)
+                return DraftFilterError(index, filterIndex, filters);
         }
 
         return null;
@@ -68,15 +69,18 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
         var reads = new DecisionReads();
         for (var index = 0; index < decided.Length; index++)
         {
+            if (index > 0) reads.RememberSource(questions![index - 1]);
             var question = questions![index];
             if (question?.RecipientFilters is not { Count: > 0 } filters) continue;
+            if (audience == FormAudience.Customers && filters.Any(filter => filter.Mode == FormRecipientFilterMode.Answer))
+                return FormDraftErrors.DependentListForCustomers(index);
             if (audience == FormAudience.Customers && filters.Any(filter => filter.Mode == FormRecipientFilterMode.Recipient))
                 return FormDraftErrors.RecipientFilterForCustomers(index);
 
             var previous = question.FieldId is { } fieldId && stored.TryGetValue(fieldId, out var found) ? found.RecipientFilters : null;
             var questionIndex = index;
             var built = await DecideQuestionAsync(question.CatalogId!.Value, filters, previous, reads,
-                filterIndex => FormDraftErrors.RecipientFilterInvalid(questionIndex, filterIndex), ct);
+                filterIndex => DraftFilterError(questionIndex, filterIndex, filters), ct);
             if (built.IsFailure) return built.Error;
             decided[index] = built.Value;
         }
@@ -98,7 +102,7 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
     /// <see cref="FormDraftErrors.RecipientFilterInvalid(int)"/> en <c>filters.{j}</c> del primero que no sirve.
     /// </summary>
     public static Error? CheckUnsavedShape(IReadOnlyList<FormRecipientFilterInput> filters) =>
-        FirstMisshapen(filters) is { } filterIndex ? FormDraftErrors.RecipientFilterInvalid(filterIndex) : null;
+        FirstMisshapen(filters, allowAnswer: false) is { } filterIndex ? FormDraftErrors.RecipientFilterInvalid(filterIndex) : null;
 
     /// <summary>
     /// Los filtros sin guardar de la vista previa y del máximo (B9) contra los campos del catálogo y los datos activos, como al guardar
@@ -151,7 +155,8 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
                 return new FormRecipientFilterResponse(filter.FieldId, field?.Name ?? string.Empty, filter.Mode, filter.PersonDataId,
                     filter.PersonDataId is { } dataId ? dataNames.GetValueOrDefault(dataId) : null, filter.Value,
                     field is null || filter.Value is null || culture is null ? null
-                        : values.TextOf(field, StoredElement(field, filter.Value), culture, optionTexts.GetValueOrDefault));
+                        : values.TextOf(field, StoredElement(field, filter.Value), culture, optionTexts.GetValueOrDefault),
+                    filter.SourceFieldId);
             })]);
     }
 
@@ -172,6 +177,14 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
         {
             var filter = filters[index];
             if (!fields.TryGetValue(filter.FieldId!.Value, out var field)) return invalid(index);
+            if (filter.Mode == FormRecipientFilterMode.Answer)
+            {
+                var earlierFieldId = filter.SourceFieldId!.Value;
+                if (field is not { Type: FormCatalogFieldType.Catalog, SourceCatalogId: { } sourceCatalog }
+                    || reads.EarlierCatalogs.GetValueOrDefault(earlierFieldId) != sourceCatalog) return invalid(index);
+                built.Add(FormRecipientFilter.Answer(field.Id, earlierFieldId));
+                continue;
+            }
             if (filter.Mode == FormRecipientFilterMode.Fixed)
             {
                 var culture = reads.Culture ??= await values.CultureAsync(ct);
@@ -201,7 +214,12 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
     }
 
     /// <summary>El primer filtro sin forma: sin campo o repetido, fijo sin valor o con uno largo, o según quien lo recibe sin dato.</summary>
-    private static int? FirstMisshapen(IReadOnlyList<FormRecipientFilterInput> filters)
+    private static Error DraftFilterError(int questionIndex, int index, IReadOnlyList<FormRecipientFilterInput> filters) =>
+        filters[index]?.Mode == FormRecipientFilterMode.Answer
+            ? FormDraftErrors.DependentListInvalid(questionIndex, index)
+            : FormDraftErrors.RecipientFilterInvalid(questionIndex, index);
+
+    private static int? FirstMisshapen(IReadOnlyList<FormRecipientFilterInput> filters, bool allowAnswer)
     {
         var fields = new HashSet<Guid>();
         for (var index = 0; index < filters.Count; index++)
@@ -211,8 +229,11 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
                 return index;
             var shaped = filter.Mode switch
             {
-                FormRecipientFilterMode.Fixed => !string.IsNullOrWhiteSpace(filter.Value) && filter.Value.Length <= FormsTextLimits.FieldTextLength,
-                FormRecipientFilterMode.Recipient => filter.PersonDataId is { } dataId && dataId != Guid.Empty,
+                FormRecipientFilterMode.Fixed => filter.SourceFieldId is null && !string.IsNullOrWhiteSpace(filter.Value)
+                    && filter.Value.Length <= FormsTextLimits.FieldTextLength,
+                FormRecipientFilterMode.Recipient => filter.SourceFieldId is null && filter.PersonDataId is { } dataId && dataId != Guid.Empty,
+                FormRecipientFilterMode.Answer => allowAnswer && filter.SourceFieldId is { } source && source != Guid.Empty
+                    && filter.Value is null && filter.PersonDataId is null,
                 _ => false,
             };
             if (!shaped) return index;
@@ -271,5 +292,13 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
         public IReadOnlyList<FormPersonDataActiveRow>? Data { get; set; }
         public DisplayFormatContext? Culture { get; set; }
         public List<(FormCatalogFieldOptionValue Value, Error Error)> Options { get; } = [];
+        public Dictionary<Guid, Guid> EarlierCatalogs { get; } = [];
+
+        public void RememberSource(FormQuestionInput? question)
+        {
+            if (question is { RowsOf: null, Type: FormQuestionType.Choice, CatalogId: { } catalog }
+                && (question.FieldId ?? question.ClientFieldId) is { } fieldId)
+                EarlierCatalogs.TryAdd(fieldId, catalog);
+        }
     }
 }
