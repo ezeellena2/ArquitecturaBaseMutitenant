@@ -137,7 +137,7 @@ internal sealed class OutboxDeliveryProcessor(IServiceScopeFactory scopes, IPayl
             receipt = OutboxDeliveryReceipt.Uncertain(TransportFailedCode);
         }
         if (receipt.IsAccepted)
-            await SettleAsync((service, token) => service.CompleteAcceptedAsync(claim, receipt, payload, token));
+            await SettleAsync((service, token) => service.CompleteAcceptedAsync(claim, receipt, payload, token), claim.TenantId);
         else
             await CompleteAsync(claim, receipt);
         return 1;
@@ -180,9 +180,16 @@ internal sealed class OutboxDeliveryProcessor(IServiceScopeFactory scopes, IPayl
         SettleAsync((service, token) => service.CompleteAsync(claim.MessageId, claim.LeaseId, receipt, token));
 
     /// <summary>Anotar el resultado tiene su propio plazo, independiente del apagado.</summary>
-    private async Task SettleAsync(Func<IOutboxDispatchService, CancellationToken, Task> settle)
+    private async Task SettleAsync(Func<IOutboxDispatchService, CancellationToken, Task> settle, Guid? tenantId = null)
     {
         using var completion = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.CompletionTimeoutSeconds), clock);
+        if (tenantId is { } organization && tenantRunner is not null)
+        {
+            await tenantRunner.RunForTenantAsync(organization, (services, token) =>
+                settle(services.GetRequiredService<IOutboxDispatchService>(), token), completion.Token);
+            return;
+        }
+
         await using var scope = scopes.CreateAsyncScope();
         await settle(scope.ServiceProvider.GetRequiredService<IOutboxDispatchService>(), completion.Token);
     }

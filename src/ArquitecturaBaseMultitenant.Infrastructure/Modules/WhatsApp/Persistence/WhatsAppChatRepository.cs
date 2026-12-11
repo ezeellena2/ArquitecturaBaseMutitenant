@@ -76,8 +76,20 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
     public Task<WhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct)
     {
         context.RequireTransaction();
+        return Outbound(outboxMessageId).SingleOrDefaultAsync(ct);
+    }
+
+    public Task<WhatsAppChatMessage?> GetAudioForCaptionAsync(Guid outboxMessageId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        return WhatsAppChatForUpdate.MessageByAuthorAsync(Outbound(outboxMessageId),
+            (author, token) => LockAssigneesAsync([author], token), ct);
+    }
+
+    private IQueryable<WhatsAppChatMessage> Outbound(Guid outboxMessageId)
+    {
         var tenantId = tenant.RequiredTenantId;
-        return context.Set<WhatsAppChatMessage>().SingleOrDefaultAsync(value => value.TenantId == tenantId && value.OutboxMessageId == outboxMessageId, ct);
+        return context.Set<WhatsAppChatMessage>().Where(message => message.TenantId == tenantId && message.OutboxMessageId == outboxMessageId);
     }
 
     public async Task<IReadOnlyList<WhatsAppChatMessage>> ListOutboundByOutboxIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds,

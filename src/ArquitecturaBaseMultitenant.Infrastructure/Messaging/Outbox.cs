@@ -43,10 +43,24 @@ internal sealed class Outbox(
         var orderingKey = options.Destination is null ? null : orderingKeys.Hash(channel, options.Destination);
         var encryptedPayload = protector.Protect(payload);
         var tenantId = options.TenantId ?? (tenantContext?.TenantId is { } active && active != Guid.Empty ? active : null);
-        var message = OutboxMessage.Enqueue(channel, encryptedPayload, timeProvider.GetUtcNow().UtcDateTime, userId,
-            orderingKey, options.Priority, discardAfterUtc, tenantId, options.NotBeforeUtc);
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var message = options.ContinuationOf is { } originalId
+            ? Continue(originalId, channel, orderingKey, tenantId, encryptedPayload, nowUtc, discardAfterUtc)
+            : OutboxMessage.Enqueue(channel, encryptedPayload, nowUtc, userId,
+                orderingKey, options.Priority, discardAfterUtc, tenantId, options.NotBeforeUtc);
         context.OutboxMessages.Add(message);
         return message.Id;
+    }
+
+    private OutboxMessage Continue(Guid originalId, string channel, string? orderingKey, Guid? tenantId, string encryptedPayload,
+        DateTime nowUtc, DateTime discardAfterUtc)
+    {
+        // CompleteAsync ya tiene la fila bloqueada y acaba de confirmar su lease en esta misma transacción.
+        var original = context.OutboxMessages.Local.SingleOrDefault(message => message.Id == originalId);
+        if (original is null || original.Channel != channel || original.OrderingKey != orderingKey || original.TenantId != tenantId)
+            throw new InvalidOperationException("A continuation must use the confirmed outbox destination.");
+
+        return original.ContinueWith(encryptedPayload, nowUtc, discardAfterUtc);
     }
 
     /// <summary>

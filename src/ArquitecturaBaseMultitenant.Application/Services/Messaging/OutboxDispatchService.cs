@@ -57,12 +57,12 @@ internal sealed class OutboxDispatchService(IUnitOfWork unitOfWork, IOutboxDispa
                     var nowUtc = clock.GetUtcNow().UtcDateTime;
                     if (receipt.IsAccepted)
                     {
-                        foreach (var observer in observers.Where(value => value.Key == channel))
-                            await observer.RecordAcceptedAsync(messageId, receipt, nowUtc, c);
                         if (claim is not null && originalPayload is not null)
                             foreach (var continuation in acceptanceContinuations ?? [])
                                 if (continuation.Key == channel)
                                     await continuation.EnqueueAsync(claim, originalPayload, receipt, nowUtc, c);
+                        foreach (var observer in observers.Where(value => value.Key == channel))
+                            await observer.RecordAcceptedAsync(messageId, receipt, nowUtc, c);
                     }
                     else if (receipt.Outcome == Domain.Messaging.OutboxAttemptOutcome.Rejected)
                         foreach (var observer in observers.Where(value => value.Key == channel))

@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
@@ -167,20 +168,21 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         };
     }
 
-    private static FormRecordChoiceResponse ToChoice(FormRecordSchema schema, FormRecordValueRow row) => new(
-        row.ChoiceId!.Value,
-        row.ChoiceLabel ?? string.Empty,
-        row.ChoiceCode,
-        row.ChoiceDetail,
-        row.ChoiceValue,
-        row.CatalogId is { } catalogId && schema.CatalogsById.TryGetValue(catalogId, out var catalog) ? catalog.Name : null,
-        [.. FormSealedChoiceField.ListFromJson(row.ChoiceFields).Select(field => new FormRecordChoiceFieldResponse(
-            field.Key,
-            field.Name,
-            field.Type,
-            field.Value,
-            field.Type == FormCatalogFieldType.Catalog && field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString() : null,
-            field.Role))]);
+    private static FormRecordChoiceResponse ToChoice(FormRecordSchema schema, FormRecordValueRow row)
+    {
+        var catalog = row.CatalogId is { } catalogId ? schema.CatalogsById.GetValueOrDefault(catalogId) : null;
+        var label = row.ChoiceLabel == string.Empty && catalog?.Source == FormCatalogSource.Members
+            ? FormsTexts.Get("RecordExport.Respondent.Unknown")
+            : row.ChoiceLabel ?? string.Empty;
+        return new FormRecordChoiceResponse(row.ChoiceId!.Value, label, row.ChoiceCode, row.ChoiceDetail, row.ChoiceValue, catalog?.Name,
+            [.. FormSealedChoiceField.ListFromJson(row.ChoiceFields).Select(field => new FormRecordChoiceFieldResponse(
+                field.Key,
+                field.Name,
+                field.Type,
+                field.Value,
+                field.Type == FormCatalogFieldType.Catalog && field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString() : null,
+                field.Role))]);
+    }
 
     private sealed record FormRecordPeople(FormRecordRespondentNames Names, IReadOnlyDictionary<Guid, string> Companies);
 }

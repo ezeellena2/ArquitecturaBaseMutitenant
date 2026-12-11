@@ -155,7 +155,8 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
             if (claimed == OutboxClaimResult.Claimed)
             {
                 fairness.Record(message.Priority, message.TenantId);
-                return new OutboxDispatchClaim(message.Id, message.LeaseId!.Value, message.Channel, message.EncryptedPayload, message.DiscardAfterUtc);
+                return new OutboxDispatchClaim(message.Id, message.LeaseId!.Value, message.Channel, message.EncryptedPayload,
+                    message.DiscardAfterUtc, message.TenantId);
             }
             if (claimed is OutboxClaimResult.Interrupted or OutboxClaimResult.Exhausted)
                 settlements?.Schedule(message);

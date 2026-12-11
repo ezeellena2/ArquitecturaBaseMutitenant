@@ -6,13 +6,18 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -248,6 +253,168 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
 
         Assert.False(await verifyDb.Set<FormDashboardSettings>().AnyAsync(s => s.UserId == leavingAccount.UserId, Ct));
         Assert.True(await verifyDb.Set<FormDashboardSettings>().AnyAsync(s => s.UserId == stayingAccount.UserId, Ct));
+    }
+
+    [Fact]
+    public async Task Sealed_member_choices_keep_their_ids_without_names_after_account_deletion()
+    {
+        const string leavingName = "Ana Ficticia";
+        const string stayingName = "Bruno Ficticio";
+        const string leavingDescription = "Turno de Ana Ficticia";
+        const string stayingDescription = "Turno de Bruno Ficticio";
+        const string anonymousLabel = "Persona sin información";
+        var (ownerClient, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Oferta sellada y baja");
+        using var owner = ownerClient;
+        using var leavingClient = FormsTestData.Client(factory);
+        var leaving = await AccountJourney.RegisterAsync(factory, leavingClient, Ct);
+        var leavingMemberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, leaving.UserId, Ct);
+        var recipient = StructuredRecipient.Member(ownerId);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var catalog = FormCatalog.CreateMembers("Integrantes", null, new FormCatalogFilters(1, [], false, null, null, null));
+        FormVersion version;
+        Guid stayingMemberId;
+        await using (var seed = factory.Services.CreateAsyncScope())
+        {
+            var services = seed.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var blockAlias = Guid.NewGuid();
+            var definition = FormDefinition.Create("Relevamiento", "REL", FormAudience.Employees, "Enviar",
+                [
+                    new(null, FormQuestionType.Rows, "Tareas", null, false, null, null, null, null, null, null, [])
+                        { ClientFieldId = blockAlias, Rows = new(2, 2) },
+                    new(null, FormQuestionType.Choice, "Responsable", null, true, null, null, null, null, catalog.Id, null, [])
+                        { RowsOf = blockAlias },
+                ], []).Value;
+            var state = FormDefinitionState.Create(definition.Id);
+            state.LockPrefix(nowUtc);
+            version = FormVersion.Seal(definition, 1, ownerId, nowUtc).Value;
+            var publication = FormPublication.Create(definition.Id, version.Id, ownerId, nowUtc);
+            Assert.True(publication.BeginPreparing().IsSuccess);
+            Assert.True(publication.PublishAndActivate(state, nowUtc).IsSuccess);
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            stayingMemberId = await db.Set<Member>().Where(member => member.UserId == ownerId).Select(member => member.Id).SingleAsync(Ct);
+            var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                db.AddRange(catalog, definition, state, version, publication);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(saved.IsSuccess);
+        }
+
+        var form = FormStructuredVersionBuilder.ToStructuredVersion(version, "REL");
+        var blockId = form.Questions[0].FieldId;
+        var choiceId = form.Questions[1].FieldId;
+        var flow = WhatsAppFlowBuilder.Build(form);
+        var offer = JsonSerializer.Serialize(new[]
+        {
+            new WhatsAppStoredFieldOffer(choiceId,
+                [new("o1", catalog.Id, leavingMemberId, leavingName, leavingDescription, null, null),
+                 new("o2", catalog.Id, stayingMemberId, stayingName, stayingDescription, null, null)]),
+        }, JsonSerializerOptions.Web);
+        var fieldKey = WhatsAppFlowBuilder.FieldKey(choiceId);
+        var answer = JsonSerializer.Serialize(new Dictionary<string, string> { [fieldKey + "_r1"] = "o1", [fieldKey + "_r2"] = "o2" });
+        var recordsUrl = $"{FormsRoot}/{version.DefinitionId}/records";
+        var historical = await CaptureAsync($"whatsapp:{Guid.NewGuid():D}");
+        await AssertChoicesAsync(historical.RecordId, leavingName, leavingDescription);
+
+        await using (var request = factory.Services.CreateAsyncScope())
+        {
+            var services = request.ServiceProvider;
+            var requested = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+                services.GetRequiredService<IUserRepository>().RequestDeletionAsync(leaving.UserId, "Baja ficticia KAN-478",
+                    nowUtc.AddDays(-31), 30, ct), CommitPolicy.OnSuccess, Ct);
+            Assert.True(requested.IsSuccess);
+        }
+
+        AccountDeletionWork work;
+        await using (var claim = factory.Services.CreateAsyncScope())
+        {
+            var claimed = await claim.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimNextAsync(Ct);
+            Assert.True(claimed.IsSuccess);
+            Assert.NotNull(claimed.Value);
+            work = claimed.Value;
+            Assert.Equal(leaving.UserId, work.UserId);
+        }
+
+        Assert.Contains(work.Tenants, tenant => tenant.TenantId == tenantId);
+        foreach (var tenant in work.Tenants)
+        {
+            await using var cleanup = factory.Services.CreateAsyncScope();
+            Assert.True((await cleanup.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>()
+                .ProcessTenantAsync(work, tenant, Ct)).IsSuccess);
+        }
+
+        await AssertChoicesAsync(historical.RecordId, anonymousLabel);
+        var duringDeletion = await CaptureAsync($"whatsapp:{Guid.NewGuid():D}");
+        await using (var complete = factory.Services.CreateAsyncScope())
+        {
+            Assert.True((await complete.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().CompleteAsync(work, Ct)).IsSuccess);
+        }
+
+        var pendingKey = $"whatsapp:{Guid.NewGuid():D}";
+        var afterDeletion = await CaptureAsync(pendingKey);
+        Assert.Equal(afterDeletion.RecordId, (await CaptureAsync(pendingKey)).RecordId);
+        Assert.Equal([1, 2, 3], new[] { historical.Number, duringDeletion.Number, afterDeletion.Number });
+        await AssertChoicesAsync(afterDeletion.RecordId, anonymousLabel);
+        await AssertChoicesAsync(duringDeletion.RecordId, anonymousLabel);
+
+        await using (var verify = factory.Services.CreateAsyncScope())
+        {
+            var services = verify.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            Guid[] recordIds = [historical.RecordId, duringDeletion.RecordId, afterDeletion.RecordId];
+            var values = await services.GetRequiredService<ApplicationDbContext>().Set<FormRecordRowValue>().AsNoTracking()
+                .Where(row => recordIds.Contains(row.RecordId) && row.ChoiceId == leavingMemberId)
+                .Select(row => new { row.ChoiceLabel, row.ChoiceDetail }).ToArrayAsync(Ct);
+            Assert.Equal(3, values.Length);
+            Assert.All(values, value =>
+            {
+                Assert.Equal(string.Empty, value.ChoiceLabel);
+                Assert.Null(value.ChoiceDetail);
+            });
+        }
+
+        using var export = await owner.PostAsJsonAsync($"{recordsUrl}/export", new { rowsPer = "item", sort = "number" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        using var workbook = new XLWorkbook(await export.Content.ReadAsStreamAsync(Ct));
+        var sheet = Assert.Single(workbook.Worksheets);
+        var responsibleColumn = Assert.Single(sheet.Row(1).CellsUsed(), cell => cell.GetString() == "Responsable").Address.ColumnNumber;
+        Assert.Equal(7, sheet.LastRowUsed()!.RowNumber());
+        var labels = Enumerable.Range(2, 6).Select(row => sheet.Cell(row, responsibleColumn).GetString()).ToArray();
+        Assert.Equal([anonymousLabel, stayingName, anonymousLabel, stayingName, anonymousLabel, stayingName], labels);
+        Assert.DoesNotContain(sheet.CellsUsed(), cell => cell.GetString().Contains(leavingName, StringComparison.Ordinal));
+
+        async Task<StructuredRecordReceipt> CaptureAsync(string sourceKey)
+        {
+            var verified = WhatsAppFlowReplyVerifier.Verify(answer, flow.Profile, flow.FieldMapJson, "es-AR", offer);
+            Assert.Equal(WhatsAppFlowReplyVerifyOutcome.Verified, verified.Outcome);
+            Assert.Equal(leavingName, Assert.Single(Assert.Single(verified.Rows!.Items[0]).Choices!).Label);
+            await using var capture = factory.Services.CreateAsyncScope();
+            var services = capture.ServiceProvider;
+            services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+            var captured = await services.GetRequiredService<IStructuredRecordSink>().CaptureAsync(
+                new StructuredRecordCapture(sourceKey, version.DefinitionId, version.Id, recipient, nowUtc, verified.Values!, "es-AR")
+                { Rows = verified.Rows, InvalidFieldIds = verified.InvalidFieldIds }, Ct);
+            Assert.True(captured.IsSuccess, captured.IsFailure ? captured.Error.Code : null);
+            return captured.Value;
+        }
+
+        async Task AssertChoicesAsync(Guid recordId, string expectedLeavingLabel, string? expectedLeavingDescription = null)
+        {
+            var detail = await owner.GetFromJsonAsync<JsonElement>($"{recordsUrl}/{recordId}", Ct);
+            var rows = detail.GetProperty("values").GetProperty(blockId.ToString("D")).GetProperty("rows");
+            Assert.Collection(rows.EnumerateArray(),
+                row => AssertChoice(row, leavingMemberId, expectedLeavingLabel, expectedLeavingDescription),
+                row => AssertChoice(row, stayingMemberId, stayingName, stayingDescription));
+        }
+
+        void AssertChoice(JsonElement row, Guid expectedMemberId, string expectedLabel, string? expectedDescription)
+        {
+            var choice = Assert.Single(row.GetProperty("values").GetProperty(choiceId.ToString("D")).GetProperty("choices").EnumerateArray());
+            Assert.Equal(expectedMemberId, choice.GetProperty("id").GetGuid());
+            Assert.Equal(expectedLabel, choice.GetProperty("label").GetString());
+            Assert.Equal(expectedDescription, choice.GetProperty("detail").GetString());
+        }
     }
 
     private static IAccountDeletionParticipant GetFormsParticipant(IServiceProvider services) =>

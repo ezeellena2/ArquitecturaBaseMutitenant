@@ -1,0 +1,206 @@
+# Bases externas de solo lectura por túnel (borrador para estudiar)
+
+**Estado:** insumo · se retira cuando el Spike `K0` (`KAN-477`) valide los cinco puntos bloqueantes de la revisión de arquitectura del 2026-12-08 y su contenido pase a la ADR definitiva y al plan ejecutable de `/plan-etapa`. Adapta al multitenant la idea de túneles de solo lectura sin abrir el puerto 1433 en el cliente.
+
+## 1. Qué se busca
+
+Cada organización conecta de 1 a N bases SQL Server **de solo lectura**: el ERP central o una por empresa o sucursal. Pueden estar en un servidor Windows detrás de NAT, en una LAN o en un VPS. Nunca se abre el 1433 a internet en el cliente, y una oficina sin internet no afecta a ninguna otra organización ni a las copias de la Api.
+
+## 2. Lo que decidió el usuario
+
+| | Decisión |
+|---|---|
+| D1 | **Hay dos modos de túnel, y los dos funcionan desde el principio** (2026-12-07): el **túnel propio** (la organización lo crea en su cuenta de Cloudflare y carga los datos) y el **túnel de la plataforma** (la plataforma lo crea por la API de Cloudflare en su cuenta y le da a la organización un comando para instalar). |
+| D2 | Los secretos (el login SQL y, en el túnel propio, la llave de Cloudflare) los escribe quien administra la conexión y **nadie los vuelve a ver**: ni el Dueño ni un operador. |
+| D3 | **Qué se lee:** consultas declaradas que carga Plataforma (un `SELECT` revisado, con parámetros y con su hash sellado). Se ofrecen como origen de catálogo y como lectura del asistente. El modelo nunca escribe SQL (0053, 0074). |
+| D4 | Quien tiene `externaldatabases.manage` (el Dueño, de entrada) administra sus conexiones en `/org/configuracion` › Bases externas. Plataforma puede hacer lo mismo a pedido, con motivo, 2FA reciente, `SecurityEvent` e `ITenantScope.Enter`, y además suspenderla. |
+
+## 3. La idea que hace que los dos modos anden igual
+
+**Los dos modos terminan en lo mismo:** un nombre de Cloudflare (`erp-xxxx.<dominio>`) protegido por Access con un service token (Client ID y Client Secret), y un `cloudflared` corriendo en el servidor del cliente. Cambia solo **quién crea** esas cuatro cosas.
+
+- En el túnel propio, las crea la organización y nos las carga.
+- En el túnel de la plataforma, las crea nuestra Api por la API de Cloudflare.
+
+**Desde ahí el camino es uno solo,** el mismo código para los dos: la Api se conecta a ese nombre con esa llave. Se prueba una vez y vale para los dos. Lo que se prueba aparte es solo el alta de cada modo.
+
+```
+Servidor del cliente                 Cloudflare                       Copia de la Api (ACA)
+SQL Server 127.0.0.1:1433  <-  cloudflared (saliente)  <=>  nombre + Access  <=>  cloudflared access tcp
+                                                          (Service Auth)          en 127.0.0.1:<puerto>
+                                                                                  <- SqlClient
+```
+
+## 4. El transporte: el `cloudflared` oficial, no código propio
+
+**Lección de los workers (ADR 0076):** lo que resuelve una pieza estándar no se programa a mano. Por eso el transporte es el binario oficial `cloudflared access tcp`, el mismo que recomienda Cloudflare. No se reimplementa su protocolo.
+
+- La imagen de la Api trae el binario `cloudflared` con una versión fija, como cualquier dependencia. Se actualiza con un PR, nunca solo.
+- **Una copia de la Api levanta un proceso por conexión en uso,** cuando hace falta: `cloudflared access tcp --hostname <nombre> --url 127.0.0.1:<puerto libre> --service-token-id … --service-token-secret …`. El ID y el secreto van por variables de entorno del proceso hijo (`TUNNEL_SERVICE_TOKEN_ID` y `TUNNEL_SERVICE_TOKEN_SECRET`), nunca en la línea de comandos, que se ve en la lista de procesos.
+- El proceso se apaga solo después de unos minutos sin uso, y al apagarse la copia.
+- **No hay sidecar por cliente ni gateway aparte,** y un alta nueva no necesita un despliegue.
+- El proceso pertenece a la clave (organización, conexión, revisión). Una revisión nueva (pausar, suspender o rotar) apaga el proceso viejo y limpia su pool.
+- **Por qué no un gateway compartido:** es un componente más que operar, y un mapa puerto↔organización mal armado cruza organizaciones.
+- **Por qué no WARP:** no corre en Azure Container Apps de consumo, porque necesita una interfaz de red con privilegios.
+- **Cuánto cuesta:** cada proceso ocupa unas decenas de MB. Lo mide el spike K0 (§9). Si con muchas organizaciones activas a la vez no entra, recién ahí se evalúa reemplazarlo por un puente propio, con su ADR.
+
+### ¿Sirve para cualquier túnel?
+
+**No, y no lo prometemos.** Sirve para **Cloudflare Tunnel, en cualquiera de las dos cuentas**. El transporte va detrás de un puerto, `IExternalDatabaseTransport`, cuyo contrato es «dame un puerto local para esta conexión». Cualquier túnel cuyo cliente pueda abrir un puerto local sin privilegios del sistema entra con un adaptador nuevo, que lleva su propio spike y su ADR.
+
+| Tipo | Estado |
+|---|---|
+| Cloudflare Tunnel, cuenta de la organización | En este plan |
+| Cloudflare Tunnel, cuenta de la plataforma | En este plan |
+| TLS directo a un VPS con lista de IP permitidas | Más adelante, otro adaptador. Necesita una IP de salida fija para ACA (workload profiles y NAT Gateway, unos US$ 30–40 por mes) y TDS 8 `Strict` con un certificado válido |
+| Tailscale, ngrok, VPN de sitio a sitio | Fuera. Una VPN de sitio a sitio choca con los rangos repetidos de las LAN de distintas organizaciones y cuesta un gateway de Azure |
+
+## 5. Los dos altas
+
+### Túnel propio (cuenta de Cloudflare de la organización)
+
+1. **Lo que necesita la organización:**
+   - una cuenta de Cloudflare (el plan gratis alcanza);
+   - **un dominio cargado en esa cuenta**, sin el cual no hay nombre público;
+   - alguien técnico.
+
+   La pantalla lo dice antes de empezar.
+2. **Lo que hace en su Cloudflare:** crea el túnel y lo instala en su servidor; publica el nombre con servicio `tcp://localhost:1433`; crea una aplicación de Access para ese nombre, con una política **Service Auth** y un service token.
+3. **Lo que carga en nuestra pantalla:** el nombre, el Client ID, el Client Secret, la base, y el usuario y la contraseña del login lector.
+4. **«Probar»** corre los controles de §6, incluido el que intenta entrar **sin** la llave. Si Cloudflare deja pasar sin llave, el nombre está abierto a internet: no se guarda y se explica por qué.
+
+### Túnel de la plataforma
+
+1. Plataforma configura una vez su cuenta de Cloudflare: el ID de la cuenta, la zona del dominio y un token de la API con los permisos de túnel, DNS y Access. Lo carga el usuario en la pantalla de configuración; ninguna clave pasa por un agente. **Desde el principio se admiten varias cuentas**, por el límite de §7.
+2. En `/org/configuracion` › Bases externas, «Crear túnel» hace en Cloudflare, en orden:
+   - crea el túnel administrado remotamente;
+   - le pone la ruta `tcp://localhost:1433`;
+   - crea el registro DNS;
+   - crea la aplicación de Access con su política Service Auth y **un service token de esa organización**.
+
+   Guarda los identificadores para poder deshacer cada paso.
+3. La organización recibe **un solo comando**, `cloudflared service install <token del túnel>`, que se ve una vez, y lo pega en su servidor. Después carga el login SQL lector.
+4. Si un paso falla a mitad, se deshacen los anteriores. Cada recurso lleva en su nombre el id de la conexión, así un reintento no duplica nada (idempotencia).
+5. **La baja de la conexión o de la organización** borra en Cloudflare lo que se creó. Va por un mensaje de Wolverine con reintentos (0076), porque Cloudflare puede no responder en ese momento.
+
+## 6. Seguridad (vale para los dos modos)
+
+- **Solo lectura, comprobado al probar:**
+  - rechaza `sysadmin` (`IS_SRVROLEMEMBER`), `db_owner`, `db_datawriter` y `db_ddladmin` (`IS_ROLEMEMBER`) y `CONTROL SERVER` (`HAS_PERMS_BY_NAME`);
+  - con `fn_my_permissions`, rechaza `INSERT`, `UPDATE`, `DELETE`, `ALTER`, `CONTROL` y **`EXECUTE`**, porque un procedimiento puede escribir por encadenamiento de propietarios;
+  - lo vuelve a comprobar cada copia en el primer uso de cada revisión;
+  - cada consulta corre dentro de una transacción que siempre termina en `ROLLBACK`.
+- **Cifrado:** `IPayloadProtector` con el propósito `ExternalDatabases.Credential.v1` y el subpropósito `{tenantId}:{connectionId}`, que ata el secreto a la organización y a la conexión. El token de la API de Cloudflare de la plataforma va en la configuración de Plataforma, cifrado igual, sin organización.
+- **Datos:**
+  - `tenant.ExternalDatabaseConnections`: `ITenantOwned`, `FORCE RLS`, `IVersioned`, `Revision` y el modo (`OwnTunnel` o `PlatformTunnel`);
+  - `tenant.ExternalDatabaseQueries`: las consultas declaradas, con su hash;
+  - lo que se creó en Cloudflare, para poder borrarlo.
+- **Pools aislados:** `Application Name=abmt-{connectionId}-r{revision}` le da a cada revisión su pool, con `Max Pool Size` chico (3) y `Connection Lifetime` de unos 5 minutos, así el pool renueva conexiones que Cloudflare pudo cortar. Al cambiar la revisión, su generación en caché ([cache](../rules/cache.md)) hace que cada copia apague su proceso y llame a `ClearPool`. Eso no necesita difusión ni polling.
+- **Plazos cortos:** `Connect Timeout=5`, `ConnectRetryCount=0`, 15 s por consulta, tope de filas y de bytes, y un cortacircuito por conexión. Una oficina caída responde en 5 s con «no responde» y no ocupa hilos de nadie más.
+- **Cifrado de SQL dentro del túnel:** `Encrypt=Mandatory`. El último tramo va por `localhost` en el servidor del cliente, y el resto viaja dentro del TLS de Cloudflare. Que se acepte el certificado propio del SQL (`TrustServerCertificate`) dentro del túnel queda **para revisar en la ADR**: es una excepción que hay que escribir.
+- **Cuotas:** no hay un perfil nuevo. `ExternalDatabases:QueriesPerOrganizationPerMinute` es una cuota de negocio compartida, como `Forms:MetaCalls`. Además hay un tope de consultas simultáneas por organización en cada copia, que cuida sus hilos y va como excepción escrita en [cuotas](../rules/cuotas.md), igual que los limitadores de subidas.
+- **Logs:** nunca el nombre completo, la llave ni la cadena de conexión.
+
+## 7. Límites de Cloudflare que cambian el diseño
+
+Los [límites de una cuenta](https://developers.cloudflare.com/cloudflare-one/account-limits/):
+- **50 service tokens;**
+- 500 aplicaciones de Access;
+- 1.000 túneles.
+
+- **Túnel propio:** no nos afecta, porque cada organización usa su cuenta.
+- **Túnel de la plataforma:** con un token por organización, una cuenta alcanza para **50 organizaciones**. No se comparte una llave entre organizaciones, porque se pierde la defensa de Access. Por eso el diseño admite varias cuentas de Cloudflare de la plataforma desde el principio: cada túnel guarda en qué cuenta vive, y al llegar a 45 la pantalla de Plataforma avisa. La otra salida es pedirle a Cloudflare que suba el límite.
+
+## 8. Cómo puede fallar y qué pasa
+
+Esta es la parte que faltó con los workers: cada falla con su respuesta, antes de programar.
+
+| Falla | Qué pasa | Cómo se nota |
+|---|---|---|
+| Se corta internet en la oficina | Conectar falla en 5 s y el cortacircuito abre esa conexión sola | Estado «No responde» con la última vez que anduvo; las demás organizaciones no se enteran |
+| Cloudflare corta un WebSocket (reinicio del borde) | Falla una consulta. Como es lectura, se reintenta una vez con otra conexión | Nada, salvo que falle dos veces |
+| El proceso `cloudflared` muere | Se vuelve a levantar en el próximo uso | Un log con la conexión, sin secretos |
+| Vence el service token | Cloudflare rechaza con 403 | Estado «La llave venció». En el modo plataforma, se rota por la API. En el propio, se avisa a quien la administra |
+| Alguien deja el nombre sin Access (túnel propio) | «Probar» lo detecta, porque entra sin llave | No se guarda |
+| El login tiene permisos de escritura | «Probar» lo rechaza y nombra el permiso | No se guarda |
+| Se cae la copia de la Api | Mueren sus procesos hijos con ella | Otra copia atiende |
+| Muchas organizaciones activas a la vez | Más procesos `cloudflared` | Lo mide K0; hay un tope de procesos por copia |
+| Una copia con una revisión vieja | La generación en caché la hace apagar su proceso y limpiar el pool | Nada |
+| La API de Cloudflare falla a mitad del alta | Se deshacen los pasos hechos; la baja reintenta por Wolverine | «No se pudo crear; probá de nuevo» |
+
+## 9. K0: el spike que da la seguridad de que anda
+
+Antes de la ADR definitiva, un spike de un día. Lo ideal es correrlo con una VM Windows con SQL Server Express, porque es lo que tienen los clientes, y con una cuenta de prueba de Cloudflare. **Pasa solo si cumple todo:**
+
+1. Los dos modos: con el túnel creado a mano y con el creado por la API, la misma conexión de SqlClient lee con el service token, sin navegador.
+2. Sin la llave, Cloudflare rechaza (`302`/`403`), y ese control «sin llave» también puede repetirse de forma liviana en conexiones `OwnTunnel` para detectar si alguien desactivó Access después del alta.
+3. Un resultado de 10.000 filas llega bien, y una conexión quieta más de 100 s (el corte ocioso de Cloudflare) y 10 minutos se recupera.
+4. Cortar internet del servidor: la Api responde en 5 s o menos, y otra conexión de otra «organización» sigue andando (tomando el semáforo de concurrencia antes de `SqlConnection.OpenAsync` para no abrir el cortacircuito por espera local de pool).
+5. **Comparar y medir transporte en contenedor Linux (bloqueante 4 de la revisión, `KAN-477`):** medir `ClientWebSocket` en proceso (`KeepAliveInterval = 30 s`, puente TCP local efímero o stream hacia `SqlClient`, consumo en KB y detección inmediata de códigos HTTP `302`/`403` en el handshake) contra levantar un subproceso Go `cloudflared access tcp` por conexión dentro de los límites de RAM/CPU de Azure Container Apps.
+6. **Aislamiento del pool PostgreSQL `App = 10` (bloqueante 1, `KAN-477`):** comprobar que toda lectura `SqlClient` corre **fuera** de `CapabilityReadOnlyScope` y sin retener ninguna conexión de `ApplicationDbContext` (`RequireNoTransaction`).
+7. **Sonda real de solo lectura y AST (bloqueante 2, `KAN-477`):** validar la sonda por esquema/objeto (`HAS_PERMS_BY_NAME`, bloqueando `db_owner`, `db_datawriter`, `ALTER`, `CONTROL` y `xp_cmdshell`), el parseo AST con `Microsoft.SqlServer.TransactSql.ScriptDom` (un único `QuerySpecification` sin `INTO`, `OPENROWSET`/`OPENDATASOURCE` ni procedimientos), `ApplicationIntent=ReadOnly` y `SET LOCK_TIMEOUT`.
+8. **Guardia anti-SSRF en `OwnTunnel` (bloqueante 3, `KAN-477`):** bloquear dominios propios o internos de ACA/plataforma y verificar las IP resueltas por DNS antes de abrir el WebSocket.
+9. **Orden seguro y cupo de 50 service tokens en la API de Cloudflare (bloqueante 5, `KAN-477`):** validar un service token por `(organización, cuenta Cloudflare)` con `duration = "forever"` o `/refresh`, el orden `Service Token → Access non_identity → Tunnel + http_status:404 → DNS CNAME` en dos UoW cortas, la limpieza de `/connections` antes de borrar el túnel, `ITenantClosureParticipant` al cerrar una organización y el cifrado con un protector propio de `IDataProtectionProvider`.
+
+Si algo no pasa, se frena y se vuelve a decidir con el usuario, antes de escribir código de la etapa.
+
+## 10. Trabajo de fondo (0076)
+
+- No hay workers que pregunten a la base.
+- La baja en Cloudflare va por un mensaje de Wolverine con reintentos.
+- Un recurrente diario de Hangfire avisa en la campana cuando un service token está por vencer, en el modo plataforma, que conoce la fecha.
+- La sincronización de los catálogos externos (más adelante, decisión 76) es un recurrente de Hangfire que encola un mensaje de Wolverine por catálogo, y cada uno lee el ERP con los plazos cortos.
+
+## 11. Tareas (gruesas; el plan ejecutable las detalla)
+
+| Tarea | Qué |
+|---|---|
+| K0 | El spike de §9 |
+| K1 | Contrato: rutas de la organización (`[FeatureGate("external-databases")]` y `externaldatabases.manage`) y de Plataforma (con motivo); permisos, textos y el módulo en el catálogo |
+| B1 | Entidades, tablas, RLS y migración; cifrado de secretos |
+| B2 | `IExternalDatabaseTransport` con `cloudflared` como proceso hijo; pools, plazos y cortacircuito |
+| B3 | «Probar»: conexión, privilegios y el control «sin llave» |
+| B4 | El alta del túnel de la plataforma por la API de Cloudflare, con varias cuentas, deshacer y la baja por Wolverine |
+| B5 | Consultas declaradas de Plataforma, con su hash, y su lectura con tope (puerto neutral `IExternalDatasetSource`) |
+| B6 | La lectura del asistente sobre las consultas, por el `CapabilityInvoker` |
+| F1 | `/org/configuracion` › Bases externas, con los dos modos |
+| F2 | La pestaña «Bases externas» en `/plataforma/organizaciones/:id`, y la configuración de las cuentas de Cloudflare de Plataforma |
+| F3 | La fila del módulo y el área del permiso en el editor de roles |
+
+Las tareas de datos, permisos, efectos fuera del sistema y aislamiento (B1 a B5) llevan revisión adversarial.
+
+## 12. Tableros para «Multitenant · Diseño»
+
+- `/org/configuracion` › Bases externas:
+  - lista vacía y con datos;
+  - elegir el modo, con lo que necesita cada uno;
+  - el alta del túnel propio;
+  - «Crear túnel», con el comando que se ve una vez;
+  - el login SQL;
+  - «Probar», con cada resultado (anda, no responde, sin Access, con permisos de escritura, llave vencida);
+  - pausar.
+- Plataforma: la pestaña «Bases externas» de la organización, con motivo; las consultas declaradas; las cuentas de Cloudflare con su uso (n de 50).
+- La fila del módulo y el área del permiso.
+
+## 13. ADR y enmiendas
+
+- La ADR nueva, «Bases externas de solo lectura por túnel». Toma este borrador, la §8 y el resultado de K0.
+- Enmiendas a [modulos-habilitados](../rules/modulos-habilitados.md) (la clave nueva), [cuotas](../rules/cuotas.md) y [multitenancy](../rules/multitenancy.md).
+- Una ficha nueva, `docs/rules/bases-externas.md`, y su feature, `docs/features/bases-externas.md`.
+
+## Para decidir (producto, para después del estudio)
+
+1. **Quién elige el modo.**
+   - **(Recomendada)** La organización, al dar de alta la conexión. El túnel de la plataforma aparece solo si Plataforma lo habilitó para esa organización, por el cupo de 50 por cuenta.
+   - Siempre lo elige Plataforma.
+2. **Una conexión por empresa.**
+   - **(Recomendada)** Una conexión puede quedar atada a una empresa de la organización, y entonces solo la usan los permisos de esa empresa.
+   - Todas las conexiones son de la organización entera.
+
+## Fuentes
+
+- [Arbitrary TCP con Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/non-http/cloudflared-authentication/arbitrary-tcp/)
+- [Service tokens](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)
+- [Crear un túnel por la API](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/)
+- [Límites de la cuenta](https://developers.cloudflare.com/cloudflare-one/account-limits/)
+- [cloudflared #1104](https://github.com/cloudflare/cloudflared/issues/1104): el service token en `access tcp` va en el handshake del WebSocket, y la política tiene que ser Service Auth.

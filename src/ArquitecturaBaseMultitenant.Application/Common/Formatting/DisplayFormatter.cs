@@ -218,8 +218,19 @@ public sealed class DisplayFormatter(
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(context);
-        var currency = await currencies.FindAsync(value.Currency.Value, cancellationToken)
-            ?? throw new ArgumentException("The currency is not in the reference catalog.", nameof(value));
+        var currency = await currencies.FindAsync(value.Currency.Value, cancellationToken);
+        return FormatMoney(value, context, currency);
+    }
+
+    internal MoneyBatch CreateMoneyBatch(DisplayFormatContext context) => new(currencies, context);
+
+    private static string FormatMoney(Money value, DisplayFormatContext context, CurrencyCatalogEntry? currency)
+    {
+        if (currency is null)
+        {
+            throw new ArgumentException("The currency is not in the reference catalog.", nameof(value));
+        }
+
         var minorUnits = currency.MinorUnits
             ?? throw new InvalidOperationException("The currency has no numeric minor unit count.");
         var translation = context.Profile.Translate(currency.Translations, item => item.Culture);
@@ -505,5 +516,24 @@ public sealed class DisplayFormatter(
             ? string.Empty
             : "." + new string('0', minimumDigits) + new string('#', maximumDigits - minimumDigits));
         return rounded.ToString(pattern, profile.Numbers);
+    }
+
+    /// <summary>Reutiliza el catálogo durante un lote secuencial en la misma cultura. Los lotes sin importes no lo leen.</summary>
+    internal sealed class MoneyBatch(ICurrencyCatalog catalog, DisplayFormatContext context)
+    {
+        private Dictionary<string, CurrencyCatalogEntry>? _byCode;
+
+        internal async ValueTask<string> FormatMoneyAsync(Money value, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_byCode is null)
+            {
+                var entries = await catalog.ListAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                _byCode = entries.ToDictionary(entry => entry.Code, StringComparer.Ordinal);
+            }
+
+            return FormatMoney(value, context, _byCode.GetValueOrDefault(value.Currency.Value));
+        }
     }
 }

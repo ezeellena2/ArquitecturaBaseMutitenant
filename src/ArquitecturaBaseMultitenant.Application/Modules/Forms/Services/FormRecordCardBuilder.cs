@@ -47,10 +47,11 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
             .ToArray();
         var catalogNames = await formReader.ListCatalogNamesAsync(catalogIds, ct);
 
+        var moneyBatch = formatter.CreateMoneyBatch(culture);
         var cards = new List<StructuredRecordCard>(snapshots.Count);
         foreach (var snapshot in snapshots)
         {
-            cards.Add(await BuildSingleCardAsync(snapshot, parsedQuestions[snapshot.RecordId], catalogNames, culture, ct));
+            cards.Add(await BuildSingleCardAsync(snapshot, parsedQuestions[snapshot.RecordId], catalogNames, culture, moneyBatch, ct));
         }
         return cards;
     }
@@ -60,6 +61,7 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
         IReadOnlyList<FormDraftQuestion> questions,
         IReadOnlyDictionary<Guid, string> catalogNames,
         DisplayFormatContext culture,
+        DisplayFormatter.MoneyBatch moneyBatch,
         CancellationToken ct)
     {
         var valuesByField = snapshot.Values
@@ -82,9 +84,9 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
             var cardValue = question.Type switch
             {
                 FormQuestionType.Rows => new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, Value: null,
-                    Values: await FormatItemsAsync(question, rows[0].NumberValue, snapshot.ItemValues, questions, catalogNames, culture, ct)),
+                    Values: await FormatItemsAsync(question, rows[0].NumberValue, snapshot.ItemValues, questions, catalogNames, culture, moneyBatch, ct)),
                 FormQuestionType.Calculation => new StructuredRecordCardValue(question.FieldId, question.Label, structuredType,
-                    await FormatCalculatedAsync(question, rows[0], culture, ct)),
+                    await FormatCalculatedAsync(question, rows[0], culture, moneyBatch, ct)),
                 _ => FormatQuestionValue(question, structuredType, rows, catalogNames, culture),
             };
             cardValues.Add(cardValue);
@@ -109,6 +111,7 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
         IReadOnlyList<FormDraftQuestion> questions,
         IReadOnlyDictionary<Guid, string> catalogNames,
         DisplayFormatContext culture,
+        DisplayFormatter.MoneyBatch moneyBatch,
         CancellationToken ct)
     {
         if (count is not { } quantity || quantity is < 1 or > FormDraftLogic.MaxRows || quantity != decimal.Truncate(quantity)) return [];
@@ -124,7 +127,7 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
                 if (!values.TryGetValue((position, question.FieldId), out var stored)) continue;
                 var text = question.Type switch
                 {
-                    FormQuestionType.Calculation => await FormatCalculatedAsync(question, stored, culture, ct),
+                    FormQuestionType.Calculation => await FormatCalculatedAsync(question, stored, culture, moneyBatch, ct),
                     FormQuestionType.Date when stored.DateValue is { } date => formatter.FormatDate(date, culture),
                     _ => FormatQuestionValue(question, MapType(question.Type), [stored], catalogNames, culture).Value,
                 };
@@ -137,11 +140,11 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
     }
 
     private async ValueTask<string?> FormatCalculatedAsync(FormDraftQuestion question, FormStoredRecordValueRow stored,
-        DisplayFormatContext culture, CancellationToken ct)
+        DisplayFormatContext culture, DisplayFormatter.MoneyBatch moneyBatch, CancellationToken ct)
     {
         if (stored.NumberValue is not { } number) return null;
         if (stored.Currency is { } code && CurrencyCode.Create(code) is { IsSuccess: true } currency)
-            return await formatter.FormatMoneyAsync(new Money(number, currency.Value), culture, ct);
+            return await moneyBatch.FormatMoneyAsync(new Money(number, currency.Value), ct);
         return formatter.FormatDecimal(number, question.Calculation?.Decimals ?? 0, culture);
     }
 

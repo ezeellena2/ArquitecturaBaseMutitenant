@@ -137,6 +137,17 @@ public abstract class WhatsAppChatMessageBase : Entity
     /// <summary>Borra el texto y el autor (retención y bajas); el mensaje queda como hecho sin contenido.</summary>
     public void ClearContent() { Text = null; AuthorName = null; }
 
+    /// <summary>Quita del audio el texto que ya tiene su propio mensaje y estado de entrega.</summary>
+    public string? TakeAudioCaption()
+    {
+        if (Direction != WhatsAppMessageDirection.Outbound || MediaKind != WhatsAppMediaKind.Audio || OutboxMessageId is null)
+            return null;
+
+        var caption = Text;
+        Text = null;
+        return caption;
+    }
+
     /// <summary>
     /// Marca como revisado un envío que quedó «Sin confirmar»: quien decide si lo manda de nuevo. Solo lo que salió (no una
     /// nota ni lo recibido); la primera revisión queda y otra no la cambia (devuelve false).

@@ -17,6 +17,8 @@ public interface IPlatformWhatsAppChatRepository
     /// <summary>Si en la consulta salió una plantilla de un operador después de esa hora (B11): la respuesta sigue con él.</summary>
     Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct);
     Task<PlatformWhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct);
+    /// <summary>Lee el audio para separar el epígrafe, bajo el mismo lock de cuenta que toma la baja del autor.</summary>
+    Task<PlatformWhatsAppChatMessage?> GetAudioForCaptionAsync(Guid outboxMessageId, CancellationToken ct);
     Task<IReadOnlyList<PlatformWhatsAppChat>> ListByTeamAsync(Guid teamId, CancellationToken ct);
     Task<IReadOnlyList<PlatformWhatsAppChat>> ListTakenByAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<PlatformWhatsAppChatMessage>> ListAuthoredByAsync(Guid userId, CancellationToken ct);

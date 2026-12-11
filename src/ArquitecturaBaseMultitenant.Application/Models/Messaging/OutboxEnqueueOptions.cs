@@ -12,12 +12,14 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Messaging;
 /// <param name="DiscardAfterUtc">Desde este instante (UTC) no se manda: se descarta, como un código que ya venció.</param>
 /// <param name="TenantId">Organización que origina el envío para repartir la cola con equidad; si falta, se toma del contexto activo.</param>
 /// <param name="NotBeforeUtc">Instante UTC antes del cual la cola no reclama ni envía el mensaje; si falta, sale apenas pueda.</param>
+/// <param name="ContinuationOf">Envío del mismo destino que acaba de confirmarse y cuyo turno conserva la continuación.</param>
 public sealed record OutboxEnqueueOptions(
     string? Destination = null,
     OutboxPriority Priority = OutboxPriority.Notice,
     DateTime? DiscardAfterUtc = null,
     Guid? TenantId = null,
-    DateTime? NotBeforeUtc = null)
+    DateTime? NotBeforeUtc = null,
+    Guid? ContinuationOf = null)
 {
     public override string ToString() => $"OutboxEnqueueOptions ({Priority})";
 }

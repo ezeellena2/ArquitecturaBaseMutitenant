@@ -84,7 +84,7 @@ internal static class FormRecordLogicPolicy
     }
 
     public static (List<FormRecordValue> Values, List<FormRecordRowValue> Rows) Materialize(
-        Guid recordId, FormRecordSealedCapture capture)
+        Guid recordId, FormRecordSealedCapture capture, IReadOnlySet<(Guid CatalogId, Guid MemberId)> redactedChoices)
     {
         var rows = new List<FormRecordRowValue>();
         var byRow = new List<Dictionary<Guid, FormRecordValue>>(capture.Rows.Count);
@@ -93,7 +93,9 @@ internal static class FormRecordLogicPolicy
             for (short position = 0; position < capture.Rows.Count; position++)
             {
                 var items = MaterializeGroup(recordId, capture.Rows[position], capture.Plan.RowQuestions);
-                rows.AddRange(items.Select(item => FormRecordRowValue.From(block.FieldId, position, item)));
+                rows.AddRange(items.Select(item => FormRecordRowValue.From(block.FieldId, position, item,
+                    redactChoicePresentation: item.CatalogId is { } catalogId && item.ChoiceId is { } choiceId
+                        && redactedChoices.Contains((catalogId, choiceId)))));
                 byRow.Add(items.Where(item => item.NumberValue is not null).ToDictionary(item => item.FieldId));
             }
         }

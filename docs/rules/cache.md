@@ -9,8 +9,8 @@
 4. **Escribir:** como siempre, con la unidad de trabajo ([guardado](guardado.md)). `CacheTagCollector` junta las etiquetas de lo que cambia; `CacheGenerationInterceptor` las avanza en la misma transacción, antes del commit, y las invalida en Redis después. Un rollback no avanza ni invalida nada. Sirve igual para seeds, workers e Identity.
 5. **Cambiar datos por SQL** (una migración de datos, por ejemplo) se saltea el guardado: hay que avanzar a mano la generación de sus etiquetas, `INSERT … ON CONFLICT ("Tag") DO UPDATE SET "Generation" = "Generation" + 1` sobre `platform."CacheTagVersions"`. En los tests, `CacheGenerations.AdvanceAsync`.
 - La clave física es `arquitecturabasemt:<ambiente>:v<esquema>:<clave lógica>:g<generaciones>`. Las generaciones empiezan por la identidad de la base, un número al azar que fija la migración, así una base nueva o recreada nunca lee lo que otra dejó en Redis.
-- Si las generaciones cambian mientras se carga, el valor se descarta y se vuelve a leer; con cambios continuos se entrega una lectura directa, sin llenar la caché.
-- Una caída de Redis nunca rompe un pedido: la lectura va a PostgreSQL y la escritura o la invalidación se pierden (`ResilientDistributedCache`), sin quitar corrección. Mientras Redis no responde, `/health` queda en Degraded, que responde 200, y la copia sigue en el tráfico ([ADR 0058](../decisions/0058-sin-redis-la-copia-sigue-en-el-trafico.md)); `/alive` no lo incluye.
+- Si las generaciones cambian mientras se carga, el valor se descarta y se vuelve a leer; con cambios continuos se entrega una lectura directa, sin llenar la caché. En un pedido HTTP, las etiquetas consultadas comparten una lectura de `CacheTagVersions` por pedido sin caché L1 de datos, y un `JsonException` al deserializar entre versiones se trata como miss borrando la clave (`KAN-470`, E18).
+- Una caída de Redis o un rechazo `OOM` (`noeviction`, `KAN-470`, E18) nunca rompe un pedido: la lectura va a PostgreSQL y la escritura o la invalidación se pierden (`ResilientDistributedCache`), sin quitar corrección. Mientras tanto, `/health` queda en Degraded, que responde 200, y la copia sigue en el tráfico ([ADR 0058](../decisions/0058-sin-redis-la-copia-sigue-en-el-trafico.md)); `/alive` no lo incluye. En `IExclusiveSlots`, si `RenewScript` devuelve `0` avisa pérdida de reserva (`KAN-470`, E18).
 - Varias réplicas comparten Redis y también las claves de Data Protection, que viven en PostgreSQL: la cookie que emite una vale en la otra.
 - El mismo Redis guarda los contadores de cuotas (`RedisRateLimitCounter`), con la etiqueta `{rl}` y sin pasar por `SharedCache`: son admisiones atómicas, no entradas de caché ([cuotas](cuotas.md)).
 - En desarrollo, el AppHost levanta el recurso `cache` con el parámetro `redis-password` (se genera una vez y queda en los user-secrets del AppHost) y un volumen propio. El recorrido aislado usa un Redis efímero, y los tests, uno compartido por la corrida (`SharedRedis`).
@@ -24,7 +24,8 @@
 | Permisos de los roles de empresa de una persona | `t:…:permissions:<persona>:companies` | 60 s | las anteriores y empresas |
 | Módulos y vencimientos | `t:…:features` | 5 min | módulos |
 | Preferencias de organización | `t:…:settings` | 5 min | preferencias |
-| Configuración no sensible de Plataforma | `p:settings` | 5 min | configuración de Plataforma |
+| Configuración no sensible y marca de Plataforma | `p:settings`, `p:branding` (E18) | 5 min | configuración de Plataforma |
+| Sitio público existente por subdominio (nunca `null`) | `s:<slug>` (E18) | 5 min | organización, sitio público |
 | Catálogos de referencia | `p:ref:<catálogo>` | 1 h | referencias |
 | Versiones de documentos legales | `p:legal:versions` | 5 min | documentos legales |
 | Aceptaciones legales de una persona | `u:…:legal:acceptances` | 5 min | aceptaciones legales de la cuenta |

@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -34,6 +35,108 @@ public sealed class WhatsAppChatUploadTests
     private const string Customers = "/api/organization/whatsapp/customers";
     private static readonly byte[] Png = CreatePng();
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_accepted_audio_and_its_rejected_caption_have_independent_history_and_only_the_caption_retries(bool platform)
+    {
+        const string caption = "Este es el horario";
+        const string nextText = "Atendemos mañana";
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var number = NewNumericNumberId();
+        var settings = new Dictionary<string, string>
+        {
+            ["Messaging:Outbox:Channels:whatsapp:MaxAttempts"] = "2",
+        };
+        if (platform)
+        {
+            settings["WhatsApp:PhoneNumberId"] = number;
+            settings["WhatsApp:AccessToken"] = "configured-token";
+            settings["WhatsApp:BusinessAccountId"] = "waba-" + number;
+        }
+        await using var fixture = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), settings: settings);
+        await using var host = WithMeta(fixture, new MetaReplies(), services => services.AddSingleton<TimeProvider>(clock));
+        using var attendant = WhatsAppAttentionJourney.Client(host);
+        var inboxPath = platform ? "/api/platform/whatsapp" : Customers;
+        if (platform)
+        {
+            var account = await AccountJourney.RegisterAsync(host, attendant, Ct);
+            await PlatformOperators.GrantAsync(host.Services, account.UserId,
+                [PlatformPermissions.WhatsApp.Manage, PlatformPermissions.WhatsApp.Attend], Ct);
+            await AccountJourney.AuthorizeAsync(attendant, "platform", Ct);
+            var numberSettings = await attendant.GetFromJsonAsync<JsonElement>($"{inboxPath}/number", Ct);
+            var version = numberSettings.GetProperty("number").GetProperty("version").GetUInt32();
+            using var enabled = await attendant.PutAsJsonAsync($"{inboxPath}/number", new { consultationsEnabled = true, version }, Ct);
+            Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
+        }
+        else
+        {
+            await WhatsAppAttentionJourney.OrganizationAsync(factory, host, attendant, Ct);
+            using var connected = await WhatsAppAttentionJourney.ConnectAsync(attendant, number, Ct);
+            Assert.True(connected.IsSuccessStatusCode, await connected.Content.ReadAsStringAsync(Ct));
+        }
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, customer, "Hola", Ct);
+        var list = await attendant.GetFromJsonAsync<JsonElement>($"{inboxPath}/conversations", Ct);
+        var path = $"{inboxPath}/conversations/{ChatId(list, customer)}";
+
+        var sender = new AudioCaptionSender(caption);
+        var drain = host.Services.GetRequiredService<IOutboxDrain>();
+        await drain.ProcessOnceAsync([sender], Ct); // Respuesta automática de la apertura.
+        sender.Calls.Clear();
+
+        var key = Guid.NewGuid();
+        byte[] audio = [.. "#!AMR\n"u8, 0x7c];
+        using var accepted = await UploadAsync(attendant, $"{path}/attachments", key, caption, audio,
+            mediaType: "audio/amr", fileName: "audio.amr");
+        Assert.True(accepted.StatusCode == HttpStatusCode.Accepted, await accepted.Content.ReadAsStringAsync(Ct));
+        var audioId = (await WhatsAppAttentionJourney.JsonAsync(accepted, Ct)).GetProperty("messageId").GetGuid();
+        clock.Advance(TimeSpan.FromSeconds(1));
+        using var next = await WhatsAppAttentionJourney.PostAsync(attendant, $"{path}/messages", new { text = nextText }, Ct);
+        Assert.True(next.IsSuccessStatusCode, await next.Content.ReadAsStringAsync(Ct));
+
+        Assert.Equal(1, await drain.ProcessOnceAsync([sender], Ct));
+        using var replay = await UploadAsync(attendant, $"{path}/attachments", key, caption, audio,
+            mediaType: "audio/amr", fileName: "audio.amr");
+        Assert.Equal(HttpStatusCode.Accepted, replay.StatusCode);
+        Assert.Equal("true", Assert.Single(replay.Headers.GetValues("Idempotent-Replayed")));
+        Assert.Equal(audioId, (await WhatsAppAttentionJourney.JsonAsync(replay, Ct)).GetProperty("messageId").GetGuid());
+
+        for (var delivery = 0; delivery < 3; delivery++)
+        {
+            clock.Advance(TimeSpan.FromMinutes(2));
+            Assert.Equal(1, await drain.ProcessOnceAsync([sender], Ct));
+        }
+        Assert.Equal(0, await drain.ProcessOnceAsync([sender], Ct));
+
+        var detail = await attendant.GetFromJsonAsync<JsonElement>(path, Ct);
+        var messages = detail.GetProperty("messages").GetProperty("items").EnumerateArray().ToArray();
+        var storedCaption = Assert.Single(messages, message => message.GetProperty("text").GetString() == caption);
+        Assert.Equal("Failed", storedCaption.GetProperty("status").GetString());
+        Assert.Equal("Text", storedCaption.GetProperty("kind").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(storedCaption.GetProperty("failureReason").GetString()));
+        var storedAudio = Assert.Single(messages, message => message.GetProperty("id").GetGuid() == audioId);
+        Assert.Equal("Sent", storedAudio.GetProperty("status").GetString());
+        Assert.Equal("Audio", storedAudio.GetProperty("mediaKind").GetString());
+        Assert.Null(storedAudio.GetProperty("text").GetString());
+        Assert.Equal([nameof(WhatsAppMediaKind.Audio), caption, caption, nextText], sender.Calls);
+
+        using var delivered = await WhatsAppAttentionJourney.WebhookAsync(anonymous, WhatsAppAttentionJourney.Statuses(number,
+            WhatsAppAttentionJourney.Status(AudioCaptionSender.AudioProviderId, "delivered")), Ct);
+        Assert.Equal(HttpStatusCode.OK, delivered.StatusCode);
+        await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
+
+        var afterCallback = await attendant.GetFromJsonAsync<JsonElement>(path, Ct);
+        var updated = afterCallback.GetProperty("messages").GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal("Delivered", Assert.Single(updated, message => message.GetProperty("id").GetGuid() == audioId)
+            .GetProperty("status").GetString());
+        Assert.Equal("Failed", Assert.Single(updated, message => message.GetProperty("text").GetString() == caption)
+            .GetProperty("status").GetString());
+    }
 
     [Fact]
     public async Task A_valid_file_returns_its_pending_message_and_the_key_replays_only_that_message()
@@ -432,6 +535,28 @@ public sealed class WhatsAppChatUploadTests
         public Func<Task>? AfterMedia { get; set; }
     }
 
+    private sealed class AudioCaptionSender(string caption) : IChannelReceiptSender
+    {
+        internal const string AudioProviderId = "wamid.fixture-audio";
+        public string Key => "whatsapp";
+        public List<string> Calls { get; } = [];
+
+        public Task SendAsync(string payload, CancellationToken ct) => SendWithReceiptAsync(payload, ct);
+
+        public Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, CancellationToken ct)
+        {
+            var message = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(payload)!;
+            message.Validate();
+            Calls.Add(message.FileKind?.ToString() ?? message.Body ?? message.TemplateName);
+            if (message.Body == caption)
+                return Task.FromResult(OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.RateLimited, retryable: true,
+                    providerScope: message.PhoneNumberId));
+
+            var providerId = message.FileKind == WhatsAppMediaKind.Audio ? AudioProviderId : $"wamid.fixture-{Guid.NewGuid():N}";
+            return Task.FromResult(OutboxDeliveryReceipt.Accepted(providerId, message.PhoneNumberId, message.Kind.ToString()));
+        }
+    }
+
     private sealed class MetaHandler(MetaReplies replies) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -491,13 +616,13 @@ public sealed class WhatsAppChatUploadTests
     }
 
     private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, string path, Guid key, string text,
-        byte[]? bytes = null, bool mustNotRead = false, string? mediaType = "image/png")
+        byte[]? bytes = null, bool mustNotRead = false, string? mediaType = "image/png", string fileName = "foto.png")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
         using var multipart = new MultipartFormDataContent();
         using var file = new ByteArrayContent(bytes ?? Png);
         if (mediaType is not null) file.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
-        multipart.Add(file, "file", "foto.png");
+        multipart.Add(file, "file", fileName);
         multipart.Add(new StringContent(text), "text");
         request.Content = multipart;
         request.Headers.Add("Idempotency-Key", key.ToString());

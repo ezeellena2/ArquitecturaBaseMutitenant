@@ -58,9 +58,11 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
             .Select(member => (Guid?)member.Id);
 
         await db.Set<FormRecordRowValue>()
-            .Where(value => value.TenantId == tenantId && value.ChoiceLabel != null && value.ChoiceLabel != ""
+            .Where(value => value.TenantId == tenantId && ((value.ChoiceLabel != null && value.ChoiceLabel != "") || value.ChoiceDetail != null)
                 && catalogIds.Contains(value.CatalogId) && memberIds.Contains(value.ChoiceId))
-            .ExecuteUpdateAsync(updates => updates.SetProperty(value => value.ChoiceLabel, string.Empty), ct);
+            .ExecuteUpdateAsync(updates => updates
+                .SetProperty(value => value.ChoiceLabel, string.Empty)
+                .SetProperty(value => value.ChoiceDetail, (string?)null), ct);
     }
 
     public void RemoveWorkLeases(IEnumerable<FormWorkLease> leases) => db.RemoveRange(leases);

@@ -6,8 +6,12 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 namespace ArquitecturaBaseMultitenant.Api.Uploads;
 
 /// <summary>Combina el lugar distribuido de una persona y el lugar local de esta copia.</summary>
-internal sealed class UploadLease(IExclusiveSlot person, IDisposable copy) : IAsyncDisposable
+internal sealed class UploadLease(IExclusiveSlot person, IDisposable copy, Error busy) : IAsyncDisposable
 {
+    internal bool IsLost => person.IsLeaseLost;
+    internal CancellationToken LeaseLost => person.LeaseLost;
+    internal Error Busy => busy;
+
     internal static async Task<Result<IAsyncDisposable>> TryTakeAsync(IServiceProvider services, string scope, UploadQueue queue,
         Error busy, Error queueFull, CancellationToken ct)
     {
@@ -22,7 +26,7 @@ internal sealed class UploadLease(IExclusiveSlot person, IDisposable copy) : IAs
             var tenant = services.GetRequiredService<ITenantContext>();
             var organizationId = tenant.TenantKind == TenantKind.Business ? tenant.RequiredTenantId : Guid.Empty;
             copy = await queue.TryAcquireAsync(organizationId, ct);
-            return copy is null ? queueFull : Result.Success<IAsyncDisposable>(new UploadLease(person, copy));
+            return copy is null ? queueFull : Result.Success<IAsyncDisposable>(new UploadLease(person, copy, busy));
         }
         finally
         {

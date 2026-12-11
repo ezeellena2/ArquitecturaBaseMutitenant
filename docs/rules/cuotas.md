@@ -3,13 +3,12 @@
 **Regla:** toda petición a `/api` y toda ruta que declare un perfil cuentan en las **cuotas compartidas** antes de llegar al negocio. Los trece perfiles son cerrados: las cuotas viven en la configuración de Plataforma, que las edita un operador con versión y motivo. Un rechazo es 429 `Security.RateLimit.Exceeded` con `retryAfter` y `Retry-After`.
 
 ## Cómo se hace
-1. **Perfiles generales.** `RateLimitMiddleware` corre después de autenticar y de resolver la organización, y aplica a la vez:
+1. **Perfiles generales.** `RateLimitMiddleware` corre después de autenticar (desde `KAN-470`, E18, en dos tramos: IP e identidad firmada antes de resolver organización o sitio público, y `tenant` después de validar la membresía para que un ex-miembro no gaste la cuota de su ex-organización):
    - la IP real (`ip`, o `publicIp` en una ruta `[PublicSite]`);
    - la identidad firmada (`identity`), si hay sesión;
    - la organización del claim (`tenant`), nunca la del subdominio.
 
-   Los dos `GET` de avisos en vivo (`/api/live-notices` y `/api/platform/live-notices`) cuentan la apertura y cada reconexión en esos perfiles. Persona y Empresa cuentan IP, identidad y organización validada. Plataforma cuenta IP e identidad de la sesión de operador.
-
+Los dos `GET` de avisos en vivo (`/api/live-notices` y `/api/platform/live-notices`) cuentan la apertura y cada reconexión en esos perfiles. Persona y Empresa cuentan IP, identidad y organización validada. Plataforma cuenta IP e identidad de la sesión de operador.
 2. **Perfil de una ruta.** Va en la acción, con `[RateLimit(RateLimitProfile.LoginCode)]`. Las rutas de ingreso, invitaciones y webhook cuentan por IP; las del Asistente, por persona. Un pedido sin sesión no cuenta en una cuota de persona: lo cuenta la IP y el acceso lo rechaza con 401. Un módulo declara los perfiles en sus rutas y se van con ellas:
    - `integrationCall` en `POST /mcp` (KAN-341): se parte por la credencial autenticada y cuenta junto con `tenant` e `ip` antes de entrar al transporte;
    - `assistantQuickQuery` en `quick`;
@@ -17,7 +16,7 @@
    - `assistantNewKey`, con un filtro del módulo, solo cuando llega una clave nueva;
    - `whatsAppWebhook` en el POST del webhook. El GET, que compara el token de verificación, cuenta en `loginVerify`, como verificar el segundo factor y reautenticarse en Plataforma.
 3. **Un error propio.** Una ruta que conserva su código implementa `IRateLimitRejection` en su metadata, como el webhook de un módulo.
-4. **La admisión.** `IRateLimitService.AdmitAsync` lee las cuotas guardadas desde la caché compartida; mientras no hay configuración, usa las de arranque. Un solo script de Redis admite el pedido y suma únicamente si todas sus cuotas tienen lugar, así un rechazo no gasta las demás.
+4. **La admisión.** `IRateLimitService.AdmitAsync` lee las cuotas guardadas desde la caché compartida (reutilizando la lectura de generaciones del pedido y la variante sin logs de `OperationLog` en el camino caliente, `KAN-470`, E18); mientras no hay configuración, usa las de arranque. Un solo script de Redis admite el pedido y suma únicamente si todas sus cuotas tienen lugar, así un rechazo no gasta las demás.
    - Las ventanas son fijas UTC.
    - La clave es `<prefijo>{rl}:<perfil>:<ventana>:<inicio>:<partición>`.
    - La IP entra como HMAC, nunca completa. Una IPv6 se agrupa por su /64 antes del HMAC (`IpAddressKey`, N20), y lo usan `RateLimitIpHasher`, `WhatsAppQuotaIpHasher` y `MessageQuotaKeyHasher` para que cambiar los últimos 64 bits no saltee la cuota.
@@ -42,7 +41,7 @@
 - `Api/RateLimiting/IRateLimitRejection.cs` para que una ruta conserve su error (E9).
 
 ## Lo verifica
-- `DistributedRateLimitTests` (E9)
+- `DistributedRateLimitTests` (E9), `BannedSymbols.txt` (E18)
 - `SecurityOptionsTests` (E9)
 - `PlatformRateLimitsTests` (E9)
 

@@ -50,7 +50,27 @@ internal abstract class UploadSlotAttribute : Attribute, IAsyncResourceFilter, I
                 && http.Features.Get<IHttpMinRequestBodyDataRateFeature>() is { } rate)
                 rate.MinDataRate = new MinDataRate(MinUploadBytesPerSecond, MinUploadGracePeriod);
 
-            switch (await ReadBodyAsync(http, services, BodyTimeout(services), MaxRequestBytes))
+            // Catálogos toma su reserva en la base. Solo los lugares de UploadLease tienen señal de pérdida.
+            var upload = lease as UploadLease;
+            var leaseLost = upload?.LeaseLost ?? default;
+            BodyReadStatus status;
+            try
+            {
+                status = await ReadBodyAsync(http, services, BodyTimeout(services), MaxRequestBytes, leaseLost);
+            }
+            catch (OperationCanceledException) when (leaseLost.IsCancellationRequested && !http.RequestAborted.IsCancellationRequested)
+            {
+                status = BodyReadStatus.LeaseLost;
+            }
+            http.RequestAborted.ThrowIfCancellationRequested();
+            if (upload is not null && (status == BodyReadStatus.LeaseLost || upload.IsLost))
+            {
+                // También cubre la pérdida al terminar de leer, antes de entrar a idempotencia y al guardado.
+                context.Result = FilterProblemResult.From(http, upload.Busy);
+                return;
+            }
+
+            switch (status)
             {
                 case BodyReadStatus.TooLarge:
                     context.Result = FilterProblemResult.From(http, TooLarge);
@@ -73,27 +93,31 @@ internal abstract class UploadSlotAttribute : Attribute, IAsyncResourceFilter, I
         http.Features.Get<IHttpRequestTimeoutFeature>()?.RequestTimeoutToken.IsCancellationRequested == true;
 
     /// <summary>
-    /// Lee el formulario con su plazo. El plazo corta cada lectura del cuerpo y no va en el token de <c>ReadFormAsync</c>: ese token,
-    /// al cancelarse, aborta la conexión (<c>FormFeature</c>), y la persona recibiría un corte en vez del 408.
+    /// Corta cada lectura del cuerpo por plazo, pérdida del lugar o cancelación HTTP. El token de <c>ReadFormAsync</c>
+    /// queda sin cancelar para que <c>FormFeature</c> permita devolver ProblemDetails por plazo o pérdida del lugar.
     /// </summary>
-    private static async Task<BodyReadStatus> ReadBodyAsync(HttpContext http, IServiceProvider services, TimeSpan timeout, long? maxRequestBytes)
+    private static async Task<BodyReadStatus> ReadBodyAsync(HttpContext http, IServiceProvider services, TimeSpan timeout,
+        long? maxRequestBytes, CancellationToken leaseLost)
     {
         if (http.Request.ContentLength > maxRequestBytes) return BodyReadStatus.TooLarge;
 
         using var deadline = new CancellationTokenSource(timeout, services.GetRequiredService<TimeProvider>());
+        using var stopReading = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, http.RequestAborted, leaseLost);
         // Con el cuerpo guardado desde el primer byte, la idempotencia vuelve al principio y su huella cubre el pedido entero,
         // también el de un multipart mal formado que esta lectura ya recorrió.
         if (maxRequestBytes is { } maximum)
             http.Request.EnableBuffering(bufferThreshold: 30 * 1024, bufferLimit: maximum);
         else
             http.Request.EnableBuffering();
-        var body = new DeadlineBody(http.Request.Body, deadline.Token, http.RequestAborted);
+        var body = new DeadlineBody(http.Request.Body, stopReading.Token);
         http.Request.Body = body;
         try
         {
+            stopReading.Token.ThrowIfCancellationRequested();
             await ReadFormOrBufferMalformedAsync(http.Request);
         }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !http.RequestAborted.IsCancellationRequested)
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !http.RequestAborted.IsCancellationRequested
+            && !leaseLost.IsCancellationRequested)
         {
             return BodyReadStatus.TimedOut;
         }
@@ -142,10 +166,11 @@ internal abstract class UploadSlotAttribute : Attribute, IAsyncResourceFilter, I
         Read,
         TooLarge,
         TimedOut,
+        LeaseLost,
     }
 
-    /// <summary>El cuerpo mientras se lee el formulario: cada lectura se corta al vencer el plazo o si quien subía cortó.</summary>
-    private sealed class DeadlineBody(Stream inner, CancellationToken deadline, CancellationToken aborted) : Stream
+    /// <summary>Aplica la cancelación de la barrera mientras se lee el formulario.</summary>
+    private sealed class DeadlineBody(Stream inner, CancellationToken stopReading) : Stream
     {
         private bool _armed = true;
 
@@ -173,7 +198,8 @@ internal abstract class UploadSlotAttribute : Attribute, IAsyncResourceFilter, I
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             if (!_armed) return await inner.ReadAsync(buffer, cancellationToken);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline, aborted);
+            if (!cancellationToken.CanBeCanceled) return await inner.ReadAsync(buffer, stopReading);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stopReading);
             return await inner.ReadAsync(buffer, linked.Token);
         }
     }

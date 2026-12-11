@@ -81,6 +81,19 @@ public sealed class OutboxMessage : Entity
         };
     }
 
+    /// <summary>Comparte el turno de un envío que acaba de salir y tiene su propio plazo e intentos.</summary>
+    public OutboxMessage ContinueWith(string encryptedPayload, DateTime nowUtc, DateTime discardAfterUtc)
+    {
+        if (Status != OutboxStatus.Sent || OrderingKey is null)
+            throw new InvalidOperationException("Only a sent message with an ordering key can be continued.");
+
+        var continuation = Enqueue(Channel, encryptedPayload, nowUtc, UserId, OrderingKey, Priority, discardAfterUtc, TenantId);
+        // El padre ya quedó confirmado. Un microsegundo (la resolución del índice en PostgreSQL) hace que el UUID
+        // de la continuación no la ponga detrás de otro envío que comparte el instante del original.
+        continuation.CreatedAtUtc = CreatedAtUtc.Add(-TimeSpan.FromMicroseconds(1));
+        return continuation;
+    }
+
     /// <summary>Lo que ya terminó (enviado o «Sin confirmar») no se cancela: no queda nada por mandar.</summary>
     public void Cancel()
     {

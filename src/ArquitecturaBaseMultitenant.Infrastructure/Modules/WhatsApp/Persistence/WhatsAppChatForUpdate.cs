@@ -11,6 +11,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 /// </summary>
 internal static class WhatsAppChatForUpdate
 {
+    internal static async Task<T?> MessageByAuthorAsync<T>(IQueryable<T> message, Func<Guid, CancellationToken, Task> lockAuthor,
+        CancellationToken ct) where T : WhatsAppChatMessageBase
+    {
+        // Todavía no se carga la entidad: después del lock hay que ver si la baja ya quitó el autor.
+        var author = await message.Select(row => row.AuthorUserId).SingleOrDefaultAsync(ct);
+        if (author is { } authorId) await lockAuthor(authorId, ct);
+        return await message.SingleOrDefaultAsync(ct);
+    }
+
     internal static async Task<T?> SingleAsync<T>(ApplicationDbContext context, IQueryable<T> lockedRows, uint? expectedVersion,
         CancellationToken ct) where T : WhatsAppChatBase
     {

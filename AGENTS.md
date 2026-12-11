@@ -21,7 +21,7 @@ Las decisiones están en [`docs/decisions/README.md`](docs/decisions/README.md) 
 | usar una fecha u hora | [fechas-y-zonas](docs/rules/fechas-y-zonas.md) |
 | usar una moneda, un país, una zona horaria, una cultura o un tipo de identificación fiscal | [datos-de-referencia](docs/rules/datos-de-referencia.md) (nunca una lista en el código) |
 | usar un monto, decimal o porcentaje | [numeros-y-moneda](docs/rules/numeros-y-moneda.md) |
-| hacer un listado | [paginado-y-busqueda](docs/rules/paginado-y-busqueda.md) |
+| hacer un listado o consulta sobre datos que crecen | [paginado-y-busqueda](docs/rules/paginado-y-busqueda.md), [rendimiento](docs/rules/rendimiento.md) |
 | guardar o validar un teléfono | [telefonos](docs/rules/telefonos.md) |
 | recibir un correo, un CUIT o DNI, o un texto libre | [emails](docs/rules/emails.md), [identificacion-fiscal](docs/rules/identificacion-fiscal.md), [textos-libres](docs/rules/textos-libres.md) |
 | hacer una pantalla que edita algo | [concurrencia](docs/rules/concurrencia.md) |

@@ -100,7 +100,7 @@ public sealed class FormRecordLogicPolicyTests
         var plan = new FormRecordCapturePlan([block, total], [], [], block, [product, subtotal], [[], []]);
         var sealedCapture = new FormRecordSealedCapture(plan, new FormRecordPreparedValues([], []), [item, item]);
 
-        var materialized = FormRecordLogicPolicy.Materialize(Guid.NewGuid(), sealedCapture);
+        var materialized = FormRecordLogicPolicy.Materialize(Guid.NewGuid(), sealedCapture, new HashSet<(Guid, Guid)>());
         var subtotals = materialized.Rows.Where(row => row.FieldId == subtotal.FieldId).ToArray();
         var choices = materialized.Rows.Where(row => row.FieldId == product.FieldId).ToArray();
         Assert.Equal(2, choices.Length);

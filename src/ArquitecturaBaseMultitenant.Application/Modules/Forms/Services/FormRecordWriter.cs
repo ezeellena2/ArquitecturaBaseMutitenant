@@ -86,12 +86,16 @@ internal sealed class FormRecordWriter(
             return FormDefinitionErrors.NotFound;
         }
 
-        var catalogContext = await LockAndLoadCatalogContextAsync(questions, plan.Value.ValuesByField(), ct);
+        var byField = plan.Value.ValuesByField();
+        var catalogContext = await LockAndLoadCatalogContextAsync(questions, byField, ct);
         var prepared = FormRecordLogicPolicy.Seal(plan.Value, catalogContext);
         if (prepared.IsFailure)
         {
             return prepared.Error;
         }
+
+        var redactedChoices = await LockMemberChoicePrivacyAsync(plan.Value.RowQuestions, byField, catalogContext.Catalogs, ct);
+        if (redactedChoices.IsFailure) return redactedChoices.Error;
 
         var numberResult = await numberIssuer.IssueNextAsync(definition.Id, ct);
         if (numberResult.IsFailure)
@@ -124,7 +128,7 @@ internal sealed class FormRecordWriter(
                 nowUtc);
 
         record.SetHiddenFields(plan.Value.HiddenFields);
-        var (entities, items) = FormRecordLogicPolicy.Materialize(record.Id, prepared.Value);
+        var (entities, items) = FormRecordLogicPolicy.Materialize(record.Id, prepared.Value, redactedChoices.Value);
         records.Add(record);
         records.AddValues(entities);
         records.AddRowValues(items);
@@ -297,6 +301,29 @@ internal sealed class FormRecordWriter(
         }
 
         return FormRecordErrors.NotAllowed;
+    }
+
+    private async Task<Result<HashSet<(Guid CatalogId, Guid MemberId)>>> LockMemberChoicePrivacyAsync(
+        IReadOnlyList<FormDraftQuestion> rowQuestions,
+        ILookup<Guid, StructuredCapturedValue> byField,
+        IReadOnlyDictionary<Guid, FormCatalog> loadedCatalogs,
+        CancellationToken ct)
+    {
+        var memberChoices = rowQuestions
+            .Where(question => question.CatalogId is { } id && loadedCatalogs.GetValueOrDefault(id)?.Source == FormCatalogSource.Members)
+            .SelectMany(question => byField[question.FieldId].SelectMany(value => value.Choices ?? [])
+                .Select(choice => (CatalogId: question.CatalogId!.Value, MemberId: choice.ChoiceId)))
+            .ToHashSet();
+        if (memberChoices.Count == 0) return new HashSet<(Guid, Guid)>();
+
+        var userIds = await members.ListUserIdsByMemberIdAsync([.. memberChoices.Select(choice => choice.MemberId).Distinct()], ct);
+        // Si la captura gana el lock, la baja limpiará su fila. Si la baja ya reclamó la cuenta, la captura sella la opción sin nombre.
+        var states = await users.LockDeletionStatesAsync([.. userIds.Values.Distinct()], ct);
+        if (states.IsFailure) return states.Error;
+
+        var visibleAccounts = states.Value.Where(state => !state.HasDeletionStarted).Select(state => state.UserId).ToHashSet();
+        memberChoices.RemoveWhere(choice => userIds.TryGetValue(choice.MemberId, out var userId) && visibleAccounts.Contains(userId));
+        return memberChoices;
     }
 
     private async Task<FormRecordCatalogContext> LockAndLoadCatalogContextAsync(

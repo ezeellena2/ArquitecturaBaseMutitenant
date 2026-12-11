@@ -42,8 +42,18 @@ internal sealed class PlatformWhatsAppChatRepository(ApplicationDbContext contex
     public Task<PlatformWhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct)
     {
         context.RequireTransaction();
-        return context.Set<PlatformWhatsAppChatMessage>().SingleOrDefaultAsync(value => value.OutboxMessageId == outboxMessageId, ct);
+        return Outbound(outboxMessageId).SingleOrDefaultAsync(ct);
     }
+
+    public Task<PlatformWhatsAppChatMessage?> GetAudioForCaptionAsync(Guid outboxMessageId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        return WhatsAppChatForUpdate.MessageByAuthorAsync(Outbound(outboxMessageId),
+            (author, token) => context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.Account(author)], token), ct);
+    }
+
+    private IQueryable<PlatformWhatsAppChatMessage> Outbound(Guid outboxMessageId) =>
+        context.Set<PlatformWhatsAppChatMessage>().Where(message => message.OutboxMessageId == outboxMessageId);
 
     public async Task<IReadOnlyList<PlatformWhatsAppChatMessage>> ListOutboundByOutboxIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds,
         CancellationToken ct)

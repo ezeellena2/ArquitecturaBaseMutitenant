@@ -370,6 +370,8 @@ public sealed class WhatsAppAttentionParityUnitTests
             throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct) =>
             throw new NotSupportedException();
+        public Task<WhatsAppChatMessage?> GetAudioForCaptionAsync(Guid outboxMessageId, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppChat>> ListByTeamAsync(Guid teamId, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppChat>> ListTakenByAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
@@ -412,6 +414,8 @@ public sealed class WhatsAppAttentionParityUnitTests
         public Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<PlatformWhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<PlatformWhatsAppChatMessage?> GetAudioForCaptionAsync(Guid outboxMessageId, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<IReadOnlyList<PlatformWhatsAppChat>> ListByTeamAsync(Guid teamId, CancellationToken ct) =>
             throw new NotSupportedException();

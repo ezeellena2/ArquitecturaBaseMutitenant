@@ -13,7 +13,8 @@ public sealed class FormRecordRowValue : FormRecordStoredValue, ITenantOwned
     public short RowPosition { get; private set; }
     public Guid FieldId { get; private set; }
 
-    public static FormRecordRowValue From(Guid blockFieldId, short rowPosition, FormRecordValue value)
+    public static FormRecordRowValue From(Guid blockFieldId, short rowPosition, FormRecordValue value,
+        bool redactChoicePresentation = false)
     {
         ArgumentNullException.ThrowIfNull(value);
         if (blockFieldId == Guid.Empty || blockFieldId == value.FieldId)
@@ -23,6 +24,7 @@ public sealed class FormRecordRowValue : FormRecordStoredValue, ITenantOwned
         if (value.Type is FormQuestionType.Rows or FormQuestionType.Photo or FormQuestionType.Document or FormQuestionType.MultiChoice)
             throw new ArgumentException("The question type does not belong in a row.", nameof(value));
 
+        var redact = redactChoicePresentation && value.ChoiceId is not null;
         return new FormRecordRowValue
         {
             RecordId = value.RecordId,
@@ -36,10 +38,10 @@ public sealed class FormRecordRowValue : FormRecordStoredValue, ITenantOwned
             DateValue = value.DateValue,
             BoolValue = value.BoolValue,
             ChoiceId = value.ChoiceId,
-            ChoiceLabel = value.ChoiceLabel,
+            ChoiceLabel = redact ? string.Empty : value.ChoiceLabel,
             CatalogId = value.CatalogId,
             ChoiceCode = value.ChoiceCode,
-            ChoiceDetail = value.ChoiceDetail,
+            ChoiceDetail = redact ? null : value.ChoiceDetail,
             ChoiceValue = value.ChoiceValue,
             ChoiceFields = value.ChoiceFields,
         };

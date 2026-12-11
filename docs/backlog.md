@@ -385,7 +385,7 @@ Corre sobre una copia del corte, mientras se programa la E18 (`verificar-etapa.j
 - [Parte 2 · Outbox, vigencia y despertadores](plans/formularios/outbox-vigencia-y-despertadores.md#verificación-operativa). **Verificada el 2026-12-09**.
 - [Parte 3 · Rendimiento y avisos SSE](plans/formularios/rendimiento-y-avisos-sse.md#verificación-operativa). **Verificada el 2026-12-09**.
 
-Quedan `KAN-460` en la E18, `KAN-461` antes de la E23 y el resto de `KAN-462` en la B6 de la E10.
+Quedan `KAN-460` y `KAN-469` en la E18, `KAN-461` antes de la E23, el resto de `KAN-462` en la B6 de la E10, y en paralelo con Diseño / post-`KAN-341`: `KAN-476` (`MCP-Cliente`, [ADR 0079](decisions/0079-conexiones-mcp-salientes-del-asistente.md)) y `KAN-477` (Spike `K0` de [Bases externas por túnel](plans/2026-12-07-bases-externas-por-tunel.md)).
 
 - **`KAN-461` · Unificar criterios y tablas de cuotas/contadores por ventana y hashers HMAC (para antes de sumar contadores en E23/E25):**
    - Hoy conviven 6 mecanismos/tablas de contadores (`platform.RateLimitCounters`, `WhatsAppBroadcastPacer`, `identity.MessageQuotaBuckets`, `identity.WhatsAppCodeQuotas`/`WhatsAppCodeQuotaIps`, `platform.FormMetaCallCounters` y `Assistant*DailyQuota`) más 3 hashers HMAC de IP casi idénticos (`RateLimitIpHasher`, `MessageQuotaKeyHasher`, `WhatsAppQuotaIpHasher`). Unificar en 1 o 2 piezas/tablas del núcleo (ventanas fijas en Redis + respaldo PostgreSQL y contadores diarios/horarios por sujeto y zona + un único `IPrivacyKeyHasher` con separación de propósito) para no seguir creando tablas por módulo como `WhatsAppAssistantCounters` (E23) y `FormDocumentCounters` (E25).

@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -189,15 +190,149 @@ public sealed class FormRecordSourceTests
             new(record, question.FieldId, 0, question.Type, input, amount, null, null, null, null, null, null, null, null);
     }
 
+    [Fact]
+    public async Task Twenty_monetary_calculations_on_each_of_ten_items_read_the_currency_catalog_once()
+    {
+        var calculations = Enumerable.Range(1, 20).Select(index => ((decimal?)(1234m + index), (string?)"ARS")).ToArray();
+        var snapshot = BuildCalculationRowsSnapshot(10, calculations);
+        var currencies = new CountingCurrencyCatalog();
+        var source = CreateSource(new CountingFormReader([snapshot]), canReadRecords: true, currencies: currencies);
+
+        var card = Assert.Single(await source.ReadAsync([snapshot.RecordId], "es-AR", Ct));
+        var lines = Assert.Single(card.Values!).Values!;
+        var culture = CultureInfo.GetCultureInfo("es-AR");
+        var expectedLines = Enumerable.Range(0, 10).Select(position => string.Join(" · ",
+            Enumerable.Range(1, 20).Select(index => "$ " + (1234m + index + position).ToString("N2", culture))));
+
+        Assert.Equal(expectedLines, lines);
+        Assert.Equal(1, currencies.Reads);
+    }
+
+    [Theory]
+    [InlineData("es-AR", "$ 1.234,50 · CLP 1.234 · -12,30 · 4,00")]
+    [InlineData("en-US", "ARS 1,234.50 · CLP 1,234 · -12.30 · 4.00")]
+    public async Task A_page_shares_one_lookup_and_preserves_historical_currencies_and_decimal_fallback(
+        string culture, string expected)
+    {
+        var first = BuildCalculationRowsSnapshot(1, (1234.5m, "ars"), (1234m, "CLP"), (-12.3m, null), (4m, "invalid"), (null, "QQQ"));
+        var second = BuildCalculationRowsSnapshot(1, (1234.5m, "ARS"), (1234m, "CLP"), (-12.3m, null), (4m, "invalid"));
+        var currencies = new CountingCurrencyCatalog();
+        var source = CreateSource(new CountingFormReader([first, second]), canReadRecords: true, currencies: currencies);
+
+        var cards = await source.ReadAsync([first.RecordId, second.RecordId], culture, Ct);
+
+        Assert.Equal([first.RecordId, second.RecordId], cards.Select(card => card.RecordId));
+        Assert.All(cards, card => Assert.Equal(expected, Assert.Single(Assert.Single(card.Values!).Values!)));
+        Assert.Equal(1, currencies.Reads);
+        await source.ReadAsync([first.RecordId], culture, Ct);
+        Assert.Equal(2, currencies.Reads);
+    }
+
+    [Fact]
+    public async Task Cards_without_visible_money_do_not_read_the_currency_catalog()
+    {
+        var decimals = BuildCalculationRowsSnapshot(1, (7.5m, null), (null, "ARS"));
+        var money = BuildCalculationRowsSnapshot(1, (8.5m, "ARS"));
+        var currencies = new CountingCurrencyCatalog();
+        var reader = new CountingFormReader([decimals, money]);
+        var source = CreateSource(reader, canReadRecords: true, currencies: currencies);
+        var unauthorized = CreateSource(reader, canReadRecords: false, currencies: currencies);
+
+        var card = Assert.Single(await source.ReadAsync([decimals.RecordId], "es-AR", Ct));
+        var publicCard = Assert.Single(await unauthorized.ReadAsync([money.RecordId], "es-AR", Ct));
+
+        Assert.Equal("7,50", Assert.Single(Assert.Single(card.Values!).Values!));
+        Assert.False(publicCard.CanReadValues);
+        Assert.Null(publicCard.Values);
+        Assert.Equal(0, currencies.Reads);
+    }
+
+    [Fact]
+    public async Task An_unknown_stored_currency_keeps_the_formatter_error()
+    {
+        var snapshot = BuildCalculationRowsSnapshot(1, (1m, "ARS"), (2m, "QQQ"));
+        var currencies = new CountingCurrencyCatalog();
+        var source = CreateSource(new CountingFormReader([snapshot]), canReadRecords: true, currencies: currencies);
+
+        var error = await Assert.ThrowsAsync<ArgumentException>("value",
+            () => source.ReadAsync([snapshot.RecordId], "es-AR", Ct));
+
+        Assert.Contains("The currency is not in the reference catalog.", error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, currencies.Reads);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failed_or_canceled_catalog_read_propagates_and_the_next_attempt_reads_again(bool cancel)
+    {
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var failure = new InvalidOperationException("Synthetic catalog failure");
+        var currencies = new CountingCurrencyCatalog(token =>
+        {
+            if (token != attempt.Token) return;
+            if (!cancel) throw failure;
+            attempt.Cancel();
+        });
+        var snapshot = BuildCalculationRowsSnapshot(1, (1m, "ARS"), (2m, "ARS"));
+        var source = CreateSource(new CountingFormReader([snapshot]), canReadRecords: true, currencies: currencies);
+
+        if (cancel)
+        {
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => source.ReadAsync([snapshot.RecordId], "es-AR", attempt.Token));
+            Assert.Equal(attempt.Token, error.CancellationToken);
+        }
+        else
+        {
+            Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(
+                () => source.ReadAsync([snapshot.RecordId], "es-AR", attempt.Token)));
+        }
+        Assert.Equal(1, currencies.Reads);
+
+        var card = Assert.Single(await source.ReadAsync([snapshot.RecordId], "es-AR", Ct));
+
+        Assert.Equal("$ 1,00 · $ 2,00", Assert.Single(Assert.Single(card.Values!).Values!));
+        Assert.Equal(2, currencies.Reads);
+    }
+
+    private static FormStoredRecordSnapshotRow BuildCalculationRowsSnapshot(
+        int itemCount, params (decimal? Amount, string? Currency)[] calculations)
+    {
+        var recordId = Guid.NewGuid();
+        var block = CardQuestion(FormQuestionType.Rows, "Productos") with { Rows = new(0, itemCount) };
+        var members = calculations.Select(_ => CardQuestion(FormQuestionType.Calculation, "Importe") with
+        {
+            RowsOf = block.FieldId,
+            Calculation = new([new(FormFormulaTokenKind.Number, Number: 1)], Currency: null, Decimals: 2),
+        }).ToArray();
+        FormDraftQuestion[] questions = [block, .. members];
+        return BuildRichSnapshot(recordId, number: 3, catalogId: Guid.NewGuid()) with
+        {
+            QuestionsJson = JsonSerializer.Serialize(questions, JsonOptions),
+            Values = [Value(block, itemCount, null)],
+            ItemValues = [.. Enumerable.Range(0, itemCount).Reverse().SelectMany(position =>
+                calculations.Select((calculation, index) => new FormStoredRecordItemValueRow(block.FieldId, (short)position,
+                    Value(members[index], calculation.Amount + position, calculation.Currency))).Reverse())],
+        };
+
+        FormStoredRecordValueRow Value(FormDraftQuestion question, decimal? amount, string? currency) =>
+            new(recordId, question.FieldId, 0, question.Type, null, amount, null, null, null, null, null, null, null, null)
+            {
+                Currency = currency,
+            };
+    }
+
     private static FormDraftQuestion CardQuestion(FormQuestionType type, string label) =>
         new(Guid.CreateVersion7(), type, label, null, false, null, null, null, null, null, null, []);
 
-    private static FormRecordSource CreateSource(CountingFormReader reader, bool canReadRecords, bool formsEnabled = true)
+    private static FormRecordSource CreateSource(
+        CountingFormReader reader, bool canReadRecords, bool formsEnabled = true, ICurrencyCatalog? currencies = null)
     {
         var catalog = new JsonReferenceDataCatalog();
         var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-03T15:00:00Z", CultureInfo.InvariantCulture));
         var formatter = new DisplayFormatter(
-            catalog,
+            currencies ?? catalog,
             catalog,
             catalog,
             catalog,
@@ -210,6 +345,24 @@ public sealed class FormRecordSourceTests
         var userId = Guid.NewGuid();
         return new FormRecordSource(reader, reader, cardBuilder, new StubUser(userId), new StubPermissions(userId, canReadRecords),
             new StubFeatures(formsEnabled));
+    }
+
+    private sealed class CountingCurrencyCatalog(Action<CancellationToken>? onRead = null) : ICurrencyCatalog
+    {
+        private readonly ICurrencyCatalog _catalog = new JsonReferenceDataCatalog();
+
+        public int Reads { get; private set; }
+
+        public Task<IReadOnlyList<CurrencyCatalogEntry>> ListAsync(CancellationToken cancellationToken)
+        {
+            Reads++;
+            onRead?.Invoke(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return _catalog.ListAsync(cancellationToken);
+        }
+
+        public async Task<CurrencyCatalogEntry?> FindAsync(string code, CancellationToken cancellationToken) =>
+            (await ListAsync(cancellationToken)).FirstOrDefault(entry => string.Equals(entry.Code, code, StringComparison.Ordinal));
     }
 
     private sealed class StubFeatures(bool formsEnabled) : IFeatureService

@@ -682,6 +682,9 @@ public sealed class FormRecordColumnsBuilderTests
     {
         public Task<Guid?> FindUserIdAsync(Guid memberId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<Guid, Guid>> ListUserIdsByMemberIdAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult<MemberRow?>(new MemberRow(Guid.NewGuid(), userId, MemberStatus.Active, UserStatus.Active, "Ana"));
 
