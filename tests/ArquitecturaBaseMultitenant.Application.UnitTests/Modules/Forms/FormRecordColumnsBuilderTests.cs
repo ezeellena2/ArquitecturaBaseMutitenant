@@ -450,7 +450,7 @@ public sealed class FormRecordColumnsBuilderTests
 
         // 1) Si una opción está dada de baja, falla antes de emitir número y no registra ningún FormRecordCatalogField.
         var failed = await writer.WriteAsync(
-            new StructuredRecordCapture(
+            new FormRecordWriteRequest(new StructuredRecordCapture(
                 "whatsapp:fail-1",
                 definition.Id,
                 version.Id,
@@ -461,7 +461,7 @@ public sealed class FormRecordColumnsBuilderTests
                         providerQuestionId,
                         Choices: [new StructuredChosenOption(withdrawnItem.Id, withdrawnItem.Text, catalog.Id, withdrawnItem.Code)]),
                 ],
-                "es-AR"),
+                "es-AR")),
             nowUtc,
             Ct);
         Assert.True(failed.IsFailure);
@@ -486,7 +486,7 @@ public sealed class FormRecordColumnsBuilderTests
             ],
             "es-AR");
 
-        var first = await writer.WriteAsync(capture1, nowUtc, Ct);
+        var first = await writer.WriteAsync(new FormRecordWriteRequest(capture1), nowUtc, Ct);
         Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Code : null);
         Assert.Equal(1, repo.CatalogFieldWriteCalls);
         Assert.Equal(2, repo.CatalogFields.Count);
@@ -502,12 +502,12 @@ public sealed class FormRecordColumnsBuilderTests
         });
 
         // 3) Reintento idempotente con el mismo SourceKey y una segunda captura distinta tampoco duplican filas.
-        var retry = await writer.WriteAsync(capture1, nowUtc, Ct);
+        var retry = await writer.WriteAsync(new FormRecordWriteRequest(capture1), nowUtc, Ct);
         Assert.True(retry.IsSuccess);
         Assert.Equal(1, repo.CatalogFieldWriteCalls);
         Assert.Equal(2, repo.CatalogFields.Count);
 
-        var second = await writer.WriteAsync(capture1 with { SourceKey = "whatsapp:ok-2" }, nowUtc.AddMinutes(1), Ct);
+        var second = await writer.WriteAsync(new FormRecordWriteRequest(capture1 with { SourceKey = "whatsapp:ok-2" }), nowUtc.AddMinutes(1), Ct);
         Assert.True(second.IsSuccess);
         Assert.Equal(2, repo.CatalogFieldWriteCalls);
         Assert.Equal(2, repo.CatalogFields.Count);

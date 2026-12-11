@@ -69,6 +69,22 @@ public sealed class FormRecordLogicPolicyTests
         Assert.Equal(FormRecordErrors.RowsInvalidCode, FormRecordLogicPolicy.Seal(required, FormRecordCatalogContext.Empty).Error.Code);
     }
 
+    [Fact]
+    public void Web_accepts_items_above_the_Flow_ceiling_up_to_the_forms_maximum()
+    {
+        var block = Question(FormQuestionType.Rows) with { Rows = new FormRowsRange(1, 20) };
+        var child = Question(FormQuestionType.Number) with { RowsOf = block.FieldId };
+        var items = Enumerable.Repeat<IReadOnlyList<StructuredCapturedValue>>([], 20).ToArray();
+        var capture = Capture() with { Rows = new(block.FieldId, items) };
+
+        Assert.Equal(20, FormRecordLogicPolicy.Prepare([block, child], capture, FormRecord.WebChannel).Value.Rows.Count);
+        Assert.Equal(FormRecordErrors.RowsInvalidCode,
+            FormRecordLogicPolicy.Prepare([block, child], capture, FormRecord.WhatsAppChannel).Error.Code);
+        Assert.Equal(FormRecordErrors.RowsInvalidCode,
+            FormRecordLogicPolicy.Prepare([block, child], capture with { Rows = new(block.FieldId, [.. items, []]) },
+                FormRecord.WebChannel).Error.Code);
+    }
+
     [Theory]
     [InlineData(FormCatalogFieldType.DecimalNumber, "2.205", 220)]
     [InlineData(FormCatalogFieldType.DecimalNumber, "\"2.205\"", 220)]

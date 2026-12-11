@@ -15,6 +15,9 @@ public enum FormRespondentKind
 /// </summary>
 public sealed class FormRecord : Entity, ITenantOwned
 {
+    public const string WhatsAppChannel = "whatsapp";
+    public const string WebChannel = "web";
+
     private const int DisplayDigits = 6;
 
     private FormRecord() { }

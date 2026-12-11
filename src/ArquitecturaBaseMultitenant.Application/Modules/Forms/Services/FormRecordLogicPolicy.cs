@@ -28,7 +28,8 @@ internal sealed record FormRecordSealedCapture(FormRecordCapturePlan Plan, FormR
 /// <summary>Reevalúa visibilidad y alcance contra la versión sellada antes de validar y sellar los valores.</summary>
 internal static class FormRecordLogicPolicy
 {
-    public static Result<FormRecordCapturePlan> Prepare(IReadOnlyList<FormDraftQuestion> questions, StructuredRecordCapture capture)
+    public static Result<FormRecordCapturePlan> Prepare(IReadOnlyList<FormDraftQuestion> questions, StructuredRecordCapture capture,
+        string channel = FormRecord.WhatsAppChannel)
     {
         var top = questions.Where(question => question.RowsOf is null).ToArray();
         var fields = top.Where(IsInput).Select(question => question.FieldId).ToHashSet();
@@ -59,7 +60,8 @@ internal static class FormRecordLogicPolicy
 
         var block = top.SingleOrDefault(question => question.Type == FormQuestionType.Rows);
         var children = questions.Where(question => question.RowsOf is not null && question.RowsOf == block?.FieldId).ToArray();
-        var rows = PrepareRows(capture.Rows, block, children);
+        var maxRows = channel == FormRecord.WebChannel ? FormDraftLogic.MaxRows : StructuredAnswerRules.MaxItemsPerFlow;
+        var rows = PrepareRows(capture.Rows, block, children, maxRows);
         return rows.IsSuccess
             ? new FormRecordCapturePlan(visible, received, hidden, block, children, rows.Value)
             : rows.Error;
@@ -135,7 +137,7 @@ internal static class FormRecordLogicPolicy
     }
 
     private static Result<IReadOnlyList<Dictionary<Guid, StructuredCapturedValue>>> PrepareRows(
-        StructuredCapturedRows? incoming, FormDraftQuestion? block, IReadOnlyList<FormDraftQuestion> children)
+        StructuredCapturedRows? incoming, FormDraftQuestion? block, IReadOnlyList<FormDraftQuestion> children, int maxRows)
     {
         if (block?.Rows is not { } range)
             return incoming is null
@@ -144,7 +146,7 @@ internal static class FormRecordLogicPolicy
 
         if (incoming is not null && (incoming.BlockFieldId != block.FieldId || incoming.Items is null)) return FormRecordErrors.RowsInvalid;
         var items = incoming?.Items ?? [];
-        if (items.Count < range.MinRows || items.Count > Math.Min(range.MaxRows, StructuredAnswerRules.MaxItemsPerFlow))
+        if (items.Count < range.MinRows || items.Count > Math.Min(range.MaxRows, maxRows))
             return FormRecordErrors.RowsInvalid;
 
         var fieldIds = children.Where(IsInput).Select(question => question.FieldId).ToHashSet();

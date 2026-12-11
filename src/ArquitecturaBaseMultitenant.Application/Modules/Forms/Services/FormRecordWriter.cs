@@ -28,13 +28,20 @@ internal sealed class FormRecordWriter(
     IMemberReader members,
     ICompanyMembershipReader companyMemberships)
 {
-    private const string WhatsAppChannel = "whatsapp";
-
     public async Task<Result<FormRecordWriteOutcome>> WriteAsync(
-        StructuredRecordCapture capture,
+        FormRecordWriteRequest request,
         DateTime nowUtc,
         CancellationToken ct)
     {
+        var capture = request.Capture;
+        var isWeb = request.Channel == FormRecord.WebChannel;
+        if (request.WebKey is { } key)
+        {
+            var scoped = ScopeWebCapture(capture, key, nowUtc);
+            if (scoped.IsFailure) return scoped.Error;
+            capture = scoped.Value;
+        }
+
         if (string.IsNullOrWhiteSpace(capture.SourceKey) || capture.VersionId == Guid.Empty)
         {
             return FormRecordErrors.InvalidResponse;
@@ -42,7 +49,7 @@ internal sealed class FormRecordWriter(
 
         if (await records.GetBySourceKeyAsync(capture.SourceKey, ct) is { } existing)
         {
-            return await ReadExistingRecordAsync(existing, ct);
+            return await ReadExistingRecordAsync(existing, isWeb ? capture : null, ct);
         }
 
         var version = await records.GetVersionAsync(capture.VersionId, ct);
@@ -63,19 +70,19 @@ internal sealed class FormRecordWriter(
             return FormDefinitionErrors.NotFound;
         }
 
-        var respondentCheck = await RevalidateRespondentAsync(capture.Respondent, version.Audience, ct);
+        var respondentCheck = await RevalidateRespondentAsync(capture.Respondent, isWeb ? FormAudience.Employees : version.Audience, ct);
         if (respondentCheck.IsFailure)
         {
             return respondentCheck.Error;
         }
 
         var questions = version.ReadQuestions();
-        var plan = FormRecordLogicPolicy.Prepare(questions, capture);
+        var plan = FormRecordLogicPolicy.Prepare(questions, capture, request.Channel);
         if (plan.IsFailure) return plan.Error;
 
         // El estado del formulario antes que los catálogos, en el mismo orden que publicar y guardar el borrador: si no, una
         // respuesta y una publicación nueva que usan el mismo catálogo se traban entre sí.
-        if (await records.LockStateAsync(definition.Id, ct) is null)
+        if (await records.LockStateAsync(definition.Id, ct) is not { } state)
         {
             return FormRecordErrors.InvalidResponse;
         }
@@ -85,6 +92,8 @@ internal sealed class FormRecordWriter(
         {
             return FormDefinitionErrors.NotFound;
         }
+
+        if (isWeb && CheckWebVersion(state, version) is { } unavailable) return unavailable;
 
         var byField = plan.Value.ValuesByField();
         var catalogContext = await LockAndLoadCatalogContextAsync(questions, byField, ct);
@@ -112,7 +121,7 @@ internal sealed class FormRecordWriter(
                 version.Id,
                 numberResult.Value,
                 capture.SourceKey,
-                WhatsAppChannel,
+                request.Channel,
                 capture.Respondent.UserId!.Value,
                 respondentCheck.Value,
                 submittedAtUtc,
@@ -122,7 +131,7 @@ internal sealed class FormRecordWriter(
                 version.Id,
                 numberResult.Value,
                 capture.SourceKey,
-                WhatsAppChannel,
+                request.Channel,
                 capture.Respondent.ContactId!.Value,
                 submittedAtUtc,
                 nowUtc);
@@ -151,6 +160,24 @@ internal sealed class FormRecordWriter(
 
         return new FormRecordWriteOutcome(FormStoredRecordSnapshotRow.From(record, definition, version, entities, items),
             plan.Value.Questions, version.ReadMaxFileBytes());
+    }
+
+    private static Result<StructuredRecordCapture> ScopeWebCapture(StructuredRecordCapture capture, Guid key, DateTime nowUtc)
+    {
+        if (key == Guid.Empty || capture.DefinitionId == Guid.Empty) return FormRecordErrors.InvalidResponse;
+        if (capture.Respondent.Kind != StructuredRecipientKind.Member || capture.Respondent.UserId is not { } userId || userId == Guid.Empty)
+            return FormRecordErrors.NotAllowed;
+
+        // La reserva durable tiene alcance por persona. La clave histórica es única por organización.
+        return capture with { SourceKey = $"{FormRecord.WebChannel}:{userId:N}:{key:N}", SubmittedAtUtc = nowUtc };
+    }
+
+    private static Error? CheckWebVersion(FormDefinitionState state, FormVersion version)
+    {
+        if (!FormAvailabilityPolicy.IsAvailable(state))
+            return state.IsDeactivated ? FormEntryErrors.Deactivated : FormDefinitionErrors.NotPublished;
+        if (state.ActiveVersionId != version.Id) return FormEntryErrors.VersionChanged;
+        return version.Audience == FormAudience.Customers ? FormEntryErrors.NotForEmployees : null;
     }
 
     internal static bool MatchesExistingSnapshot(FormStoredRecordSnapshotRow snapshot, StructuredRecordCapture capture)
@@ -237,8 +264,19 @@ internal sealed class FormRecordWriter(
 
     private async Task<Result<FormRecordWriteOutcome>> ReadExistingRecordAsync(
         FormRecord existing,
+        StructuredRecordCapture? webCapture,
         CancellationToken ct)
     {
+        if (webCapture is not null)
+        {
+            if (existing.Channel != FormRecord.WebChannel || existing.RespondentUserId != webCapture.Respondent.UserId
+                || existing.DefinitionId != webCapture.DefinitionId || existing.VersionId != webCapture.VersionId)
+                return FormRecordErrors.ReplayConflict;
+
+            var respondent = await RevalidateRespondentAsync(webCapture.Respondent, FormAudience.Employees, ct);
+            if (respondent.IsFailure) return respondent.Error;
+        }
+
         var version = await records.GetVersionAsync(existing.VersionId, ct);
         var definition = await records.GetDefinitionAsync(existing.DefinitionId, ct);
         if (version is null || definition is null) return FormRecordErrors.InvalidResponse;
@@ -247,6 +285,8 @@ internal sealed class FormRecordWriter(
         var items = values.Any(value => value.Type == FormQuestionType.Rows)
             ? await records.ListRowValuesByRecordIdAsync(existing.Id, ct) : [];
         var snapshot = FormStoredRecordSnapshotRow.From(existing, definition, version, values, items);
+
+        if (webCapture is not null && !MatchesExistingSnapshot(snapshot, webCapture)) return FormRecordErrors.ReplayConflict;
 
         return new FormRecordWriteOutcome(snapshot);
     }

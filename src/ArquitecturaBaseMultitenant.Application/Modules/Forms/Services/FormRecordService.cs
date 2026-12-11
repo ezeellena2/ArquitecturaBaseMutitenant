@@ -51,7 +51,7 @@ internal sealed class FormRecordService(
                     var nowUtc = clock.GetUtcNow().UtcDateTime;
                     written = await unitOfWork.ExecuteInTransactionAsync<Result<FormStoredRecordSnapshotRow>>(async innerCt =>
                     {
-                        var result = await writer.WriteAsync(capture, nowUtc, innerCt);
+                        var result = await writer.WriteAsync(new FormRecordWriteRequest(capture), nowUtc, innerCt);
                         if (result.IsFailure) return result.Error;
                         var outcome = result.Value;
                         if (outcome.NewQuestions is not { } questions)
