@@ -56,6 +56,10 @@ internal sealed partial class FormSubmissionDatasetSource
         ? FormsTexts.ResourceManager.GetString("RecordExport.Respondent.Unknown", CultureInfo.CurrentUICulture)
         : null;
 
+    protected override string? TextLabel(string dimension, string value) => dimension == ChannelKey
+        ? FormsTexts.ResourceManager.GetString("RecordExport.Channel." + value, CultureInfo.CurrentUICulture)
+        : null;
+
     protected override async Task<IReadOnlyList<Guid>> SubjectsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken) =>
         await TenantRecords().Where(record => record.RespondentUserId.HasValue && ids.Contains(record.RespondentUserId.Value))
             .Select(record => record.RespondentUserId!.Value).Distinct().ToListAsync(cancellationToken);

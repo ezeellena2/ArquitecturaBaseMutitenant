@@ -145,6 +145,7 @@
   <data name="RecordExport.Respondent.Unknown" xml:space="preserve"><value>Person without information</value></data>
   <data name="RecordExport.Respondent.Customer" xml:space="preserve"><value>Customer</value></data>
   <data name="RecordExport.Channel.whatsapp" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="RecordExport.Channel.web" xml:space="preserve"><value>App</value></data>
   <data name="Copy.Name" xml:space="preserve"><value>{0} (copy)</value></data>
   <data name="RecordExport.NotAsked" xml:space="preserve"><value>—</value></data>
   <data name="Action.catalogoptions.edit@1.Name" xml:space="preserve"><value>Change a catalog&#x27;s options</value></data>
@@ -184,6 +185,7 @@
   <data name="Report.form_submissions@1.Column.company" xml:space="preserve"><value>Company</value></data>
   <data name="Report.form_submissions@1.Column.respondent" xml:space="preserve"><value>Respondent</value></data>
   <data name="Report.form_submissions@1.Column.isCustomer" xml:space="preserve"><value>Is a customer</value></data>
+  <data name="Report.form_submissions@1.Column.channel" xml:space="preserve"><value>Channel</value></data>
   <data name="Report.form_submissions@1.Column.count" xml:space="preserve"><value>Responses</value></data>
   <data name="Report.form_submissions@1.Column.respondents" xml:space="preserve"><value>Distinct respondents</value></data>
   <data name="Report.form_submissions@1.Column.items" xml:space="preserve"><value>Items</value></data>

@@ -30,6 +30,9 @@ internal sealed class FormRecordFiltersValidator : AbstractValidator<FormRecordF
         RuleFor(filters => filters.Versions)
             .Must(versions => versions is null || (versions.Count <= FormLimits.MaxRecordFilterValues && versions.All(number => number > 0)))
             .WithMessage(_ => ValidationTexts.FilterInvalid);
+        RuleFor(filters => filters.Channel)
+            .Must(channels => channels is null || (channels.Count <= FormRecord.Channels.Count && channels.All(FormRecord.Channels.Contains)))
+            .WithMessage(_ => ValidationTexts.FilterInvalid);
         RuleFor(filters => filters.Received!.Preset)
             .IsInEnum().WithMessage(_ => ValidationTexts.FilterInvalid)
             .When(filters => filters.Received is not null);

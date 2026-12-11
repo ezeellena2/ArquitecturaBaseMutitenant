@@ -33,6 +33,7 @@ internal sealed partial class FormSubmissionDatasetSource(
     internal const string RespondentKey = "respondent";
     private const string ReceivedKey = "received";
     private const string IsCustomerKey = "isCustomer";
+    private const string ChannelKey = FormRecordFacetKeys.Channel;
     private const string ItemsKey = "items";
 
     internal static readonly ReportDatasetDefinition Submissions = new()
@@ -54,6 +55,7 @@ internal sealed partial class FormSubmissionDatasetSource(
             IdDimension(CompanyKey),
             IdDimension(RespondentKey),
             ReportDimension.YesNo(IsCustomerKey),
+            ReportDimension.Choice(ChannelKey, ReportDimensionType.Enum),
         ],
         Metrics =
         [
@@ -76,6 +78,7 @@ internal sealed partial class FormSubmissionDatasetSource(
             [RespondentKey] = Field(row => row.Record.RespondentUserId ?? row.Record.RespondentContactId),
             [ReceivedKey] = Field(row => row.Record.SubmittedAtUtc),
             [IsCustomerKey] = Field(row => row.Record.RespondentKind == FormRespondentKind.Contact),
+            [ChannelKey] = Field(row => row.Record.Channel),
         };
 
     protected override IQueryable<Row> Query() => RowsOf(TenantRecords());
@@ -125,6 +128,10 @@ internal sealed partial class FormSubmissionDatasetSource(
             {
                 records = FormRecordQueryFilters.ByCompanyIds(records, Selection(filter).Select(ParseId).ToArray());
                 applied.Add(CompanyKey);
+            }
+            else if (filter.Dimension == ChannelKey && Selection(filter).Any(channel => !FormRecord.Channels.Contains(channel)))
+            {
+                return InvalidFilter();
             }
             else if (byKey.TryGetValue(filter.Dimension, out var field) && field.Subcolumn is { } column && field.Expands)
             {

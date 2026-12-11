@@ -51,7 +51,10 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
             received.Value.FromUtc,
             received.Value.ToUtc,
             conditions.Value,
-            order.Value);
+            order.Value)
+        {
+            Channels = filters?.Channel ?? [],
+        };
     }
 
     /// <summary>
@@ -93,6 +96,8 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
             return new FormRecordFacetDimension(FormRecordFacetKeys.Version, FormRecordFacetKind.Version);
         if (string.Equals(name, FormRecordFacetKeys.Received, StringComparison.OrdinalIgnoreCase))
             return new FormRecordFacetDimension(FormRecordFacetKeys.Received, FormRecordFacetKind.Received);
+        if (string.Equals(name, FormRecordFacetKeys.Channel, StringComparison.OrdinalIgnoreCase))
+            return new FormRecordFacetDimension(FormRecordFacetKeys.Channel, FormRecordFacetKind.Channel);
         if (name is null || !name.StartsWith(FormRecordFacetKeys.FieldPrefix, StringComparison.OrdinalIgnoreCase)
             || !FormConditionOperators.TryParseId(name[FormRecordFacetKeys.FieldPrefix.Length..], out var fieldId)
             || !schema.QuestionsById.TryGetValue(fieldId, out var question)

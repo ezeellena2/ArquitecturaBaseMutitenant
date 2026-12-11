@@ -128,6 +128,7 @@ public sealed class SortIndexTests(ApiFactory factory)
             new("FormEntryReader.Sort", "lastOwnAtUtc", null),
             new("FormReader.Sort", "questionCount", null),
             new("FormReader.Sort", "status", null),
+            new("FormReader.Sort", "appOnly", null),
             new("FormReader.Sort", "updatedAtUtc", new("tenant", "FormDefinitions", "ModifiedAtUtc")),
             // Respuestas en la lista (E15, B10, precisión 3): la cantidad y la última respuesta salen del estado y de FormRecords, y el
             // nombre de overview, de la versión activa; una organización tiene pocos formularios, y se ordenan sin índice.
@@ -135,6 +136,7 @@ public sealed class SortIndexTests(ApiFactory factory)
             new("FormReader.Sort", "lastRecordNumber", null),
             new("FormReader.Sort", "lastRecordAtUtc", null),
             new("FormReader.OverviewSort", "name", null),
+            new("FormReader.OverviewSort", "appOnly", null),
             new("FormReader.OverviewSort", "recordCount", null),
             new("FormReader.OverviewSort", "lastRecordNumber", null),
             new("FormReader.OverviewSort", "lastRecordAtUtc", null),

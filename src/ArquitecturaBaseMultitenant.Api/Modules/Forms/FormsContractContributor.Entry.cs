@@ -29,7 +29,7 @@ internal sealed partial class FormsContractContributor
             AddEntryProperty(schemas, name, "canLoad", EntryBoolean("La persona puede cargar una respuesta desde la app."));
             AddEntryProperty(schemas, name, "appOnly", EntryBoolean("Se completa solo en la app (versión activa o borrador sin versión)."));
         }
-        foreach (var name in new[] { "FormOverviewResponse", "FormDetailResponse", "FormDraftUpdatedResponse" })
+        foreach (var name in new[] { "FormSummaryResponse", "FormOverviewResponse", "FormDetailResponse", "FormDraftUpdatedResponse" })
             AddEntryProperty(schemas, name, "whatsAppConnected", EntryBoolean("Hay un número de WhatsApp conectado."));
         foreach (var name in new[] { "FormDetailResponse", "FormDraftUpdatedResponse" })
             AddEntryProperty(schemas, name, "appOnly", EntryBoolean("El borrador se completa solo en la app. Se omite para false."));
@@ -65,12 +65,13 @@ internal sealed partial class FormsContractContributor
             dimension.Description += " channel selecciona las opciones de canal.";
         if (Property(schemas, "FormPublicationIssueResponse", "code") is { } issueCode)
             issueCode.Description += " WhatsApp.Flow.DependentListNotSupported y WhatsApp.Flow.TooManyLocations indican problemas del canal.";
-        AddEntryProperty(schemas, "FormRecordDetailResponse", "enteredBy", LogicObject(
-            new Dictionary<string, IOpenApiSchema>
-            {
-                ["name"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["atUtc"] = EntryUtc(),
-            }, "name", "atUtc"));
+        if (LogicSchema(schemas, nameof(FormRecordEnteredByResponse)) is { } enteredBy)
+        {
+            enteredBy.Required ??= new HashSet<string>(StringComparer.Ordinal);
+            enteredBy.Required.Add("name");
+            AddEntryProperty(schemas, "FormRecordDetailResponse", "enteredBy",
+                new OpenApiSchemaReference(nameof(FormRecordEnteredByResponse), document));
+        }
         foreach (var name in new[] { "locationRequested", "locationReceived", "locationSkipped" })
             AddEntryProperty(schemas, "FormRecordDetailResponse", name, EntryUtc());
 

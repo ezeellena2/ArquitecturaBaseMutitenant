@@ -32,6 +32,7 @@ public static class FormRecordFacetKeys
     public const string Respondent = "respondent";
     public const string Version = "version";
     public const string Received = "received";
+    public const string Channel = FormRecordSortFields.Channel;
     public const string FieldPrefix = "field:";
 }
 
@@ -42,6 +43,7 @@ public enum FormRecordFacetKind
     Respondent,
     Version,
     Received,
+    Channel,
     Field,
 }
 
@@ -94,7 +96,7 @@ public sealed record FormRecordFacetIdRow(Guid Id, bool IsContact)
 }
 
 /// <summary>Cuántas respuestas tiene cada versión, opción propia o valor de sí o no, sin el filtro de su dimensión (E15, B6).</summary>
-public sealed record FormRecordFacetCountRow(Guid? Id, bool? Bool, int Count)
+public sealed record FormRecordFacetCountRow(Guid? Id, bool? Bool, int Count, string? Channel = null)
 {
     public override string ToString() => nameof(FormRecordFacetCountRow);
 }

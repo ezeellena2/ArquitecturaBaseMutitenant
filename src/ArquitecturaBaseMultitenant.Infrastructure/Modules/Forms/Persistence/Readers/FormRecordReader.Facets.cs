@@ -81,10 +81,16 @@ internal sealed partial class FormRecordReader
 
         var tenantId = tenantContext.RequiredTenantId;
         var matching = FormRecordQueryFilters.Filter(context, tenantId, query, dimension);
+        if (dimension.Kind == FormRecordFacetKind.Channel)
+        {
+            return await matching.GroupBy(record => record.Channel)
+                .Select(group => new FormRecordFacetCountRow(null, null, group.Count(), group.Key)).ToListAsync(ct);
+        }
+
         if (dimension.Kind == FormRecordFacetKind.Version)
         {
             return await matching.GroupBy(record => record.VersionId)
-                .Select(group => new FormRecordFacetCountRow(group.Key, null, group.Count()))
+                .Select(group => new FormRecordFacetCountRow(group.Key, null, group.Count(), null))
                 .ToListAsync(ct);
         }
 
@@ -94,7 +100,7 @@ internal sealed partial class FormRecordReader
                       select value)
             .GroupBy(value => new { value.ChoiceId, value.BoolValue })
             .Select(group => new FormRecordFacetCountRow(group.Key.ChoiceId, group.Key.BoolValue,
-                group.Select(value => value.RecordId).Distinct().Count()))
+                group.Select(value => value.RecordId).Distinct().Count(), null))
             .ToListAsync(ct);
     }
 

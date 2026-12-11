@@ -78,6 +78,11 @@ internal static class FormRecordQueryFilters
 
         if (skipped != FormRecordFacetKind.Company) records = ByCompanies(records, query);
         if (skipped != FormRecordFacetKind.Respondent) records = ByRespondents(records, query);
+        if (skipped != FormRecordFacetKind.Channel && query.Channels.Count > 0)
+        {
+            string[] channels = [.. query.Channels];
+            records = records.Where(record => channels.Contains(record.Channel));
+        }
         if (skipped != FormRecordFacetKind.Received)
         {
             if (query.FromUtc is { } fromUtc) records = records.Where(record => record.SubmittedAtUtc >= fromUtc);

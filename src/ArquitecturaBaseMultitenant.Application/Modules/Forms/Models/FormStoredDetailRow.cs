@@ -17,7 +17,10 @@ public sealed record FormStoredDetailRow(Guid Id, string Name, string Prefix, bo
 }
 
 /// <summary>La versión activa persistida de un formulario.</summary>
-public sealed record FormStoredActiveVersionRow(Guid Id, int Number, DateTime PublishedAtUtc, bool AppOnly = false);
+public sealed record FormStoredActiveVersionRow(Guid Id, int Number, DateTime PublishedAtUtc, bool AppOnly = false)
+{
+    public FormAudience Audience { get; init; }
+}
 
 /// <summary>La última publicación persistida de un formulario.</summary>
 public sealed record FormStoredPublicationRow(Guid Id, FormPublicationState State, int VersionNumber, string? FlowName,

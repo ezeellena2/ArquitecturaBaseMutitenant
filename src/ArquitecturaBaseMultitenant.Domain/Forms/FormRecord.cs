@@ -18,6 +18,8 @@ public sealed class FormRecord : Entity, ITenantOwned
     public const string WhatsAppChannel = "whatsapp";
     public const string WebChannel = "web";
 
+    public static IReadOnlyList<string> Channels { get; } = Array.AsReadOnly<string>([WhatsAppChannel, WebChannel]);
+
     private const int DisplayDigits = 6;
 
     private FormRecord() { }

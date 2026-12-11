@@ -57,6 +57,9 @@ internal abstract class ReportDatasetQuery<TRow> : IReportDatasetQuery where TRo
     /// <summary>El texto para una identidad ausente de esta dimensión, cuando el reporte lo está leyendo una persona.</summary>
     protected virtual string? EmptyLabel(string dimension) => null;
 
+    /// <summary>La etiqueta de un valor de texto que tiene un nombre para la persona que lee el reporte.</summary>
+    protected virtual string? TextLabel(string dimension, string value) => null;
+
     /// <summary>Separa las cuentas de las otras identidades cuando la dimensión de personas contiene ambas.</summary>
     protected virtual Task<IReadOnlyList<Guid>> SubjectsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken) => Task.FromResult(ids);
 
@@ -94,6 +97,7 @@ internal abstract class ReportDatasetQuery<TRow> : IReportDatasetQuery where TRo
             foreach (var row in rows)
             {
                 if (row[index] is Guid id && names is not null) row[index] = names.GetValueOrDefault(id) ?? empty;
+                if (row[index] is string text) row[index] = TextLabel(dimension, text) ?? text;
                 if (row[index] is null) row[index] = empty;
             }
         }

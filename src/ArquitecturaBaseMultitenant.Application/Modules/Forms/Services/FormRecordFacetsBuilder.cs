@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -57,6 +58,7 @@ internal sealed class FormRecordFacetsBuilder(IFormRecordReader reader, FormReco
             { Kind: FormRecordFacetKind.Respondent } => RespondentsAsync(scope, dimension, text, page, ct),
             { Kind: FormRecordFacetKind.Version } => VersionsAsync(scope, dimension, text, page, ct),
             { Kind: FormRecordFacetKind.Received } => ReceivedAsync(scope, text, page, ct),
+            { Kind: FormRecordFacetKind.Channel } => ChannelsAsync(scope, dimension, text, page, ct),
             { Question: { Type: FormQuestionType.YesNo } } => YesNoAsync(scope, dimension, text, page, ct),
             { Question: { Type: FormQuestionType.Choice or FormQuestionType.MultiChoice, CatalogId: { } catalogId } } =>
                 CatalogOptionsAsync(scope, dimension, catalogId, text, page, ct),
@@ -151,6 +153,15 @@ internal sealed class FormRecordFacetsBuilder(IFormRecordReader reader, FormReco
         var rows = await reader.ListValueCountsAsync(scope.Query, dimension, ct);
         int Count(bool value) => rows.Where(row => row.Bool == value).Sum(row => row.Count);
         return Slice([Constant(YesValue, Count(true)), Constant(NoValue, Count(false))], search, page);
+    }
+
+    private async Task<PagedResult<FormRecordFacetOptionResponse>> ChannelsAsync(FormRecordFacetScope scope,
+        FormRecordFacetDimension dimension, string? search, PagedRequest page, CancellationToken ct)
+    {
+        var rows = await reader.ListValueCountsAsync(scope.Query, dimension, ct);
+        return Slice(FormRecord.Channels.Select(channel => new FormRecordFacetOptionResponse(channel,
+            FormsTexts.Get("RecordExport.Channel." + channel), rows.SingleOrDefault(row => row.Channel == channel)?.Count ?? 0, Retired: false)),
+            search, page);
     }
 
     // Las opciones propias de todas las versiones: las de la activa en su orden y después las retiradas, cada una con la etiqueta de

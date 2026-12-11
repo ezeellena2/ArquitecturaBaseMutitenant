@@ -45,5 +45,8 @@ internal static class FormRecordRequestMapping
             filters.Versions,
             filters.Received is { } received ? new FormRecordReceivedInput(received.Preset, received.FromUtc, received.ToUtc) : null,
             filters.Conditions?.Select(item => item is null ? null : new FormRecordConditionInput(item.FieldId, item.Operator, item.Values))
-                .ToArray());
+                .ToArray())
+        {
+            Channel = filters.Channel,
+        };
 }

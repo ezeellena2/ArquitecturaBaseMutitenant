@@ -13,6 +13,10 @@ public sealed record FormSummaryResponse(Guid Id, string Name, string Prefix, Fo
     FormSummaryPublicationResponse? Publication, int? RecordCount, FormLastRecordSummaryResponse? LastRecord,
     DateTime? DeactivatedAtUtc, bool HasRecords, int? OpenSends, FormRetirementResponse? Retirement)
 {
+    public bool CanLoad { get; init; }
+    public bool AppOnly { get; init; }
+    public bool WhatsAppConnected { get; init; }
+
     public override string ToString() => nameof(FormSummaryResponse);
 }
 
@@ -29,6 +33,10 @@ public sealed record FormLastRecordSummaryResponse(Guid Id, string DisplayNumber
 public sealed record FormOverviewResponse(Guid Id, string Name, string Prefix, int RecordCount,
     FormLastRecordSummaryResponse? LastRecord, DateTime? DeactivatedAtUtc = null)
 {
+    public bool CanLoad { get; init; }
+    public bool AppOnly { get; init; }
+    public bool WhatsAppConnected { get; init; }
+
     public override string ToString() => nameof(FormOverviewResponse);
 }
 

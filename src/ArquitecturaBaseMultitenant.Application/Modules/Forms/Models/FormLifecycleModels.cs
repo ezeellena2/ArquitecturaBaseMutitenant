@@ -33,6 +33,9 @@ public sealed record FormLifecycleResponse(int OpenSends, DateTime? LastExpiresA
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? HasFiles { get; init; }
 
+    public bool AppOnly { get; init; }
+    public bool LoadsInApp { get; init; }
+
     public override string ToString() => nameof(FormLifecycleResponse);
 }
 

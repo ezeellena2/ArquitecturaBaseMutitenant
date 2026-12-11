@@ -183,6 +183,19 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var detail = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
         Assert.Equal("Published", detail.GetProperty("publication").GetProperty("state").GetString());
         Assert.Equal(1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+        var summary = await owner.GetFromJsonAsync<JsonElement>($"{Root}?sort=-appOnly", Ct);
+        var overview = await owner.GetFromJsonAsync<JsonElement>($"{Root}/overview?sort=appOnly", Ct);
+        foreach (var listing in new[] { summary, overview })
+        {
+            var row = Assert.Single(listing.GetProperty("items").EnumerateArray());
+            Assert.True(row.GetProperty("canLoad").GetBoolean());
+            Assert.True(row.GetProperty("appOnly").GetBoolean());
+            Assert.False(row.GetProperty("whatsAppConnected").GetBoolean());
+        }
+
+        var lifecycle = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/lifecycle", Ct);
+        Assert.True(lifecycle.GetProperty("appOnly").GetBoolean());
+        Assert.True(lifecycle.GetProperty("loadsInApp").GetBoolean());
         await RunWorkerIterationAsync(host.Services);
         Assert.Empty(channel.PublishCalls);
 

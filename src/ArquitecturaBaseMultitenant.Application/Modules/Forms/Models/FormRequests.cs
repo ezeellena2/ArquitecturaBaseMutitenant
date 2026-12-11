@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 public sealed record ListFormsRequest : PagedRequest
 {
     public static readonly IReadOnlyCollection<string> SortableFields =
-        ["name", "questionCount", "status", "updatedAtUtc", .. FormListSortFields.Records];
+        ["name", "questionCount", "status", "updatedAtUtc", FormListSortFields.AppOnly, .. FormListSortFields.Records];
 
     public FormStatusFilter? Status { get; init; }
 }
@@ -21,7 +21,7 @@ public sealed record ListFormsRequest : PagedRequest
 /// </summary>
 public sealed record ListFormOverviewRequest : PagedRequest
 {
-    public static readonly IReadOnlyCollection<string> SortableFields = ["name", .. FormListSortFields.Records];
+    public static readonly IReadOnlyCollection<string> SortableFields = ["name", FormListSortFields.AppOnly, .. FormListSortFields.Records];
 
     /// <summary>Los activos (<c>null</c> o <see cref="FormOverviewStatusFilter.Active"/>) o los dados de baja (E17).</summary>
     public FormOverviewStatusFilter? Status { get; init; }
@@ -36,6 +36,7 @@ public static class FormListSortFields
     public const string RecordCount = "recordCount";
     public const string LastRecordNumber = "lastRecordNumber";
     public const string LastRecordAtUtc = "lastRecordAtUtc";
+    public const string AppOnly = "appOnly";
 
     public static readonly IReadOnlyCollection<string> Records = [RecordCount, LastRecordNumber, LastRecordAtUtc];
 

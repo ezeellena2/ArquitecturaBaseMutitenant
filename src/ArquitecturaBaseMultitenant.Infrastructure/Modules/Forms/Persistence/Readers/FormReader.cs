@@ -22,6 +22,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         ["questionCount"] = form => form.QuestionCount,
         ["status"] = form => form.StatusRank,
         ["updatedAtUtc"] = form => form.UpdatedAtUtc,
+        [FormListSortFields.AppOnly] = form => form.AppOnly,
         [FormListSortFields.RecordCount] = form => form.LastRecordNumber,
         [FormListSortFields.LastRecordNumber] = form => form.LastRecordNumber,
         [FormListSortFields.LastRecordAtUtc] = form => form.LastRecordAtUtc,
@@ -31,6 +32,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     private static readonly SortMap<FormSortRow> OverviewSort = new()
     {
         ["name"] = form => form.ActiveName,
+        [FormListSortFields.AppOnly] = form => form.AppOnly,
         [FormListSortFields.RecordCount] = form => form.LastRecordNumber,
         [FormListSortFields.LastRecordNumber] = form => form.LastRecordNumber,
         [FormListSortFields.LastRecordAtUtc] = form => form.LastRecordAtUtc,
@@ -99,7 +101,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 AsUtc(row.DeactivatedAtUtc),
                 HasRecords: row.LastRecordNumber is not null,
                 OpenSends: null,
-                Retirement: null);
+                Retirement: null)
+            {
+                AppOnly = row.AppOnly,
+                CanLoad = row.CanLoad,
+            };
         });
     }
 
@@ -112,7 +118,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             .ApplySort(SortDescriptor.Parse(request.Sort), OverviewSort, DefaultSort, row => row.Id)
             .ToPagedResultAsync(request, ct);
         return page.Map(row => new FormOverviewResponse(row.Id, row.ActiveName!, row.Prefix, row.LastRecordNumber ?? 0,
-            LastRecordOf(row), AsUtc(row.DeactivatedAtUtc)));
+            LastRecordOf(row), AsUtc(row.DeactivatedAtUtc))
+        {
+            AppOnly = row.AppOnly,
+            CanLoad = row.CanLoad,
+        });
     }
 
     // Los activos y los dados de baja (E17), en una sola consulta agrupada por la baja de la fila de estado; lo borrado no cuenta.
@@ -578,6 +588,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                        ActiveName = version != null ? version.Name : null,
                        Prefix = form.Prefix,
                        Audience = form.Audience,
+                       AppOnly = version != null ? version.AppOnly : form.AppOnly,
+                       CanLoad = version != null && state.DeactivatedAtUtc == null
+                           && (version.Audience == FormAudience.Employees || version.Audience == FormAudience.Both),
                        Status = state != null && state.ActiveVersionId != null ? FormStatus.Published : FormStatus.Draft,
                        StatusRank = state != null && state.DeactivatedAtUtc != null ? 2
                            : state != null && state.ActiveVersionId != null ? 0 : 1,
@@ -633,12 +646,14 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                               version.Id,
                               version.Number,
                               version.AppOnly,
+                              version.Audience,
                               PublishedAtUtc = publication != null && publication.CompletedAtUtc != null
                                   ? publication.CompletedAtUtc.Value
                                   : version.CreatedAtUtc,
                           }).ToListAsync(ct);
 
-        return rows.ToDictionary(row => row.Id, row => new FormStoredActiveVersionRow(row.Id, row.Number, AsUtc(row.PublishedAtUtc), row.AppOnly));
+        return rows.ToDictionary(row => row.Id,
+            row => new FormStoredActiveVersionRow(row.Id, row.Number, AsUtc(row.PublishedAtUtc), row.AppOnly) { Audience = row.Audience });
     }
 
     private async Task<Dictionary<Guid, FormSummaryPublicationResponse>> LoadLatestSummaryPublicationsAsync(Guid tenantId,
@@ -835,6 +850,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         public string? ActiveName { get; init; }
         public string Prefix { get; init; } = string.Empty;
         public FormAudience Audience { get; init; }
+        public bool AppOnly { get; init; }
+        public bool CanLoad { get; init; }
         public FormStatus Status { get; init; }
         public int StatusRank { get; init; }
         public DateTime? DeactivatedAtUtc { get; init; }

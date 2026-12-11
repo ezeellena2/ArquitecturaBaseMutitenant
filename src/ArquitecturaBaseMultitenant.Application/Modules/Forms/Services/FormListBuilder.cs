@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// para el motivo de «Borrar», y el retiro de WhatsApp de una dada de baja, con una sola pregunta al canal por página.
 /// </summary>
 internal sealed class FormListBuilder(IFormReader reader, IPermissionService permissions, ICurrentUser user,
-    FormRetirementBuilder retirement)
+    FormRetirementBuilder retirement, IStructuredFormChannel formChannel)
 {
     public async Task<PagedResult<FormSummaryResponse>> BuildAsync(ListFormsRequest request, CancellationToken ct)
     {
@@ -27,22 +28,34 @@ internal sealed class FormListBuilder(IFormReader reader, IPermissionService per
         return await WithChannelAsync(page.Map(form => form with { RecordCount = null, LastRecord = null }), ct);
     }
 
+    public async Task<PagedResult<FormOverviewResponse>> BuildOverviewAsync(ListFormOverviewRequest request, CancellationToken ct)
+    {
+        var page = await reader.ListOverviewAsync(request, ct);
+        var connected = await HasConnectedNumberAsync(ct);
+        return page.Map(form => form with { WhatsAppConnected = connected });
+    }
+
     // Un borrador nunca se mandó: openSends queda null. El retiro, solo en una dada de baja; sin un Flow, null.
     private async Task<PagedResult<FormSummaryResponse>> WithChannelAsync(PagedResult<FormSummaryResponse> page, CancellationToken ct)
     {
         Guid[] published = [.. page.Items.Where(form => form.ActiveVersionNumber is not null).Select(form => form.Id)];
         var channel = await retirement.DescribeAsync(published, ct);
+        var connected = await HasConnectedNumberAsync(ct);
         return page.Map(form =>
         {
-            if (form.ActiveVersionNumber is null) return form;
+            if (form.ActiveVersionNumber is null) return form with { WhatsAppConnected = connected };
             var state = channel.GetValueOrDefault(form.Id);
             return form with
             {
                 OpenSends = state?.OpenSends ?? 0,
                 Retirement = form.DeactivatedAtUtc is null ? null : state?.Retirement,
+                WhatsAppConnected = connected,
             };
         });
     }
+
+    private async Task<bool> HasConnectedNumberAsync(CancellationToken ct) =>
+        formChannel.IsAvailable && await formChannel.HasConnectedNumberAsync(ct);
 
     private Task<bool> CanReadRecordsAsync(CancellationToken ct) => user.UserId is { } me
         ? permissions.HasPermissionAsync(me, Permissions.Forms.RecordsRead, ct)

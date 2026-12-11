@@ -142604,23 +142604,7 @@
             ]
           },
           "enteredBy": {
-            "required": [
-              "name",
-              "atUtc"
-            ],
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": [
-                  "null",
-                  "string"
-                ]
-              },
-              "atUtc": {
-                "type": "string",
-                "format": "date-time"
-              }
-            }
+            "$ref": "#/components/schemas/FormRecordEnteredByResponse"
           },
           "locationRequested": {
             "type": "string",
@@ -142636,6 +142620,26 @@
           }
         },
         "description": "Detalle completo de una respuesta en la forma de la versión con que se cargó (E15, decisión 266 y precisiones 5 y 10).\nGuid? FormRecordDetailResponse.ConversationId y string? FormRecordDetailResponse.ConversationInbox (`customers` o `internal`) vienen solo si quien consulta\ntiene permiso sobre esa bandeja."
+      },
+      "FormRecordEnteredByResponse": {
+        "required": [
+          "name",
+          "atUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "atUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Quién cargó la respuesta en la app y cuándo."
       },
       "FormRecordExportColumns": {
         "enum": [
@@ -143750,6 +143754,10 @@
           "appOnly": {
             "type": "boolean",
             "description": "Se completa solo en la app (versión activa o borrador sin versión)."
+          },
+          "whatsAppConnected": {
+            "type": "boolean",
+            "description": "Hay un número de WhatsApp conectado."
           }
         },
         "description": "Una fila del listado «Formularios» (E14 y E15, decisión 79), con las preguntas del borrador, el último cambio, la versión activa,\nel resumen de la última publicación y, con `formrecords.read`, la cantidad de respuestas y la última recibida. El ciclo de vida\n(E17): DateTime? FormSummaryResponse.DeactivatedAtUtc si está dado de baja, bool FormSummaryResponse.HasRecords (`LastRecordNumber &gt; 0`), los envíos\nabiertos de uno publicado o dado de baja (`null` en un borrador) y el retiro de WhatsApp de uno dado de baja."

@@ -94,6 +94,8 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.DeactivatedAtUtc is null ? null : state?.Retirement)
         {
             HasFiles = canReadRecords ? await records.HasFilesAsync(row.Id, ct) : null,
+            AppOnly = row.ActiveVersion?.AppOnly == true,
+            LoadsInApp = row.ActiveVersion is { Audience: FormAudience.Employees or FormAudience.Both },
         };
     }
 

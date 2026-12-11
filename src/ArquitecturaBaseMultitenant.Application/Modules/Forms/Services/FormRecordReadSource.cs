@@ -27,6 +27,7 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         CapabilityParameter.Array("respondents", CapabilityParameter.WithFields("respondent",
             [new("kind", "string", true, Enum.GetNames<FormRespondentKind>()), new("id", "uuid", true)]), FormLimits.MaxRecordFilterValues),
         CapabilityParameter.Array("versions", new("version", "integer") { IntegerLimit = int.MaxValue }, FormLimits.MaxRecordFilterValues),
+        CapabilityParameter.Array("channel", new("channel", "string", Values: [.. FormRecord.Channels]), FormRecord.Channels.Count),
         CapabilityParameter.WithFields("received",
             [new("preset", "string", Values: Enum.GetNames<FormRecordReceivedPreset>()), new("fromUtc", "utc"), new("toUtc", "utc")]),
         CapabilityParameter.Array("conditions", CapabilityParameter.WithFields("condition",
@@ -90,7 +91,7 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
     private static Result<CapabilityData> Project(FormRecordDetailResponse row) => CapabilityValue.Of(new
     {
         row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.Respondent, row.Companies,
-        row.FormName, row.Questions, row.Titles, Values = Values(row.Values), row.SentBy, row.ConversationId, row.ConversationInbox,
+        row.FormName, row.Questions, row.Titles, Values = Values(row.Values), row.SentBy, row.EnteredBy, row.ConversationId, row.ConversationInbox,
     }, new(new
     {
         row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.FormName, row.Questions,
@@ -141,7 +142,10 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
                 filters?.Items("versions", value => value.GetInt32()),
                 received is not null ? new FormRecordReceivedInput(received.EnumValue<FormRecordReceivedPreset>("preset"),
                     received.Instant("fromUtc"), received.Instant("toUtc")) : LegacyReceived(fromUtc, toUtc),
-                filters?.Items<FormRecordConditionInput?>("conditions", value => ConditionOf(new CapabilityArguments(value)))),
+                filters?.Items<FormRecordConditionInput?>("conditions", value => ConditionOf(new CapabilityArguments(value))))
+            {
+                Channel = filters?.Items("channel", value => value.GetString()!),
+            },
         };
     }
 

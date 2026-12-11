@@ -243,6 +243,9 @@ public sealed record FormRecordDetailResponse(
     Guid? ConversationId,
     string? ConversationInbox)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormRecordEnteredByResponse? EnteredBy { get; init; }
+
     public override string ToString() => nameof(FormRecordDetailResponse);
 }
 
@@ -268,6 +271,12 @@ public sealed record FormRecordVersionQuestionResponse(
 public sealed record FormRecordSentByResponse(string? Name, DateTime AtUtc)
 {
     public override string ToString() => nameof(FormRecordSentByResponse);
+}
+
+/// <summary>Quién cargó la respuesta en la app y cuándo.</summary>
+public sealed record FormRecordEnteredByResponse(string? Name, DateTime AtUtc)
+{
+    public override string ToString() => nameof(FormRecordEnteredByResponse);
 }
 
 /// <summary>Vecinos anterior y siguiente y posición de una respuesta bajo los filtros y el orden activos (E15, precisión 4).</summary>

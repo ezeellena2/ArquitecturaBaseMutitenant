@@ -49,7 +49,7 @@ internal sealed partial class FormDefinitionService(
         return OperationLog.RunAsync<PagedResult<FormOverviewResponse>>(logger, clock, "ListFormOverview", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            return await reader.ListOverviewAsync(request, cancellationToken);
+            return await lists.BuildOverviewAsync(request, cancellationToken);
         });
     }
 

@@ -22,7 +22,8 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(detail);
-        var origin = await origins.FindAsync(detail.SourceKey, ct);
+        var isWeb = detail.Record.Channel == FormRecord.WebChannel;
+        var origin = isWeb ? null : await origins.FindAsync(detail.SourceKey, ct);
         var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, detail.Files, origin?.SentByUserId,
             detail.ItemValues, ct);
         var version = schema.VersionsById[detail.Record.VersionId];
@@ -45,7 +46,10 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
                 StructuredConversationInbox.Customers => Customers,
                 StructuredConversationInbox.Internal => Internal,
                 _ => null,
-            });
+            })
+        {
+            EnteredBy = isWeb ? new FormRecordEnteredByResponse(row.Respondent.Name, row.SubmittedAtUtc) : null,
+        };
     }
 
     private static string? Name(FormRecordRespondentNames names, Guid? userId) =>

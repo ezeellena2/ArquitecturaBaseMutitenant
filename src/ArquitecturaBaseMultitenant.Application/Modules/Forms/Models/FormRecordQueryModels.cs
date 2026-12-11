@@ -19,6 +19,8 @@ public sealed record FormRecordFiltersInput(
 {
     public const string WithoutCompany = "none";
 
+    public IReadOnlyList<string>? Channel { get; init; }
+
     public override string ToString() => nameof(FormRecordFiltersInput);
 }
 
@@ -143,6 +145,8 @@ public sealed record FormRecordQuery(
     FormRecordSort Sort)
 {
     public Guid? OwnRespondentUserId { get; init; }
+
+    public IReadOnlyList<string> Channels { get; init; } = [];
 
     public bool FiltersCompanies => CompanyIds.Count > 0 || WithoutCompany;
 
