@@ -23,7 +23,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | [Meta] Archivo precargado | `PhotoPicker` y `DocumentPicker` no se inicializan con `init-values` ni entran en `If` o `Switch`, y admiten `visible` con `${data…}` ([media_upload](https://developers.facebook.com/docs/whatsapp/flows/reference/media_upload), [components](https://developers.facebook.com/docs/whatsapp/flows/reference/components)) | B6, sin «Cambiar documento» (cuarta pantalla de `M-WA-Flow-Prellenado`); la prueba, en K0, y lo que Meta no devuelve (O38), en B6 |
 | [Meta] Botones y listas | 3 botones de 20 caracteres; 10 filas de 24, con descripción de 72 ([botones](https://developers.facebook.com/docs/whatsapp/cloud-api/messages/interactive-reply-buttons-messages), [listas](https://developers.facebook.com/docs/whatsapp/cloud-api/messages/interactive-list-messages)) | Más de 24 en una fila: «…», y entero en la descripción (11) |
 | ADR | La 0022 y la 0024 de allá (`origin/main`, `ae60b950`) | La 0056 y la 0057, que precisa la D14 de la 0048 |
-| Asistente | `AssistantMessageResponse` sin `proposal` ni `audio`; `done` con `AssistantTurnResultResponse`; clip de imágenes y PDF, 10 MiB, hasta 5; 5 llamadas, 2048 de salida y 51200 de entrada | El turno que arma usa `AuthoringMaxOutputTokens` (8192) y reserva con él (0051) |
+| Asistente | `AssistantMessageResponse` ya ofrece `proposal?` y `report?`; `done` usa `AssistantTurnResultResponse`; clip de imágenes y PDF, 10 MiB, hasta 5; 5 llamadas, 2048 de salida y 51200 de entrada | El turno que arma usa `AuthoringMaxOutputTokens` (8192) y reserva con él (0051) |
 | Bibliotecas | ClosedXML 0.105.1 (con `DocumentFormat.OpenXml`) y PDFsharp-MigraDoc 6.2.4 | Ninguna nueva (B3) |
 
 ## Contrato

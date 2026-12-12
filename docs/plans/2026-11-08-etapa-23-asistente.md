@@ -25,7 +25,8 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | El motor y la sesión de una persona | `AssistantTurnWorks` y `AssistantFinancialOperations` exigen una persona | el canal va sin cuenta (B4) |
 | Transcripción | Anthropic no transcribe; allá, OpenAI | [ADR 0055](../decisions/0055-transcripcion-de-audios.md) |
 | Workers | `SetFromAccess`, `ITenantFeatureCache` y `TenantScopeUsageTests.WhatsApp.cs` existen | se copian (B5) |
-| [E14] a [E22] | todavía no existen | K0 |
+| [E14] a [E21] | la captura, el origen, las condiciones de disponibilidad y las reglas ya están en los repositorios; el perfil vigente de Forms es `r12` | K0 inicia con esas piezas |
+| [E22] y KAN-461 | editor de plantilla y contador por ventana en carriles de desarrollo | integrar las dependencias antes de F6 y B5 |
 
 ## Contrato
 
@@ -37,7 +38,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 - **E14:** `IStructuredFormSource` (`ListSendableAsync` filtra por tipo de destinatario, 50), `IStructuredRecordSink`, `StructuredRecipient`, `StructuredRecordCapture`, `StructuredRecordReceipt`, `FormStructuredSource.cs`, `FormOfferBuilder.cs` con `offerProblems`, `WhatsAppFlowBuilder.cs`, `WhatsAppFlowBinding.Profile`, `WhatsAppFormSendService.cs`, `WhatsAppFlowSessions` (`SentByUserId`, `ProtectedOffer`, `FormName`), la captura (T5), `GET /{id}` y `PUT /{id}/draft`, `OrganizationWhatsAppConversationsControllerBase`, `FormEditorPage.tsx` y «Enviar formulario».
 - **E15:** `IStructuredRecordOriginSource`, `StructuredRecordOrigin`, `WhatsAppStructuredRecordOriginSource.cs`, `FormRecordReader.cs`, `GET /{id}/records/{recordId}` con `sentBy?`, `QuickView.tsx` y `RecordFullPage.tsx`.
 - **E16:** las opciones filtradas por destinatario en `FormOfferBuilder`, con `RecipientDataMissing`, `FilterUnavailable` y `NotForCustomers`.
-- **Acciones del asistente:** el alcance de solo lectura (`IAssistantReadOnlyScope`, B2) y sus entradas, `CurrentEngineVersion` 2 (B4), `IAssistantActionSource`, `AssistantActionDeclarationTests`, la batería con `TestFeatures/AssistantActions/` y `useAssistantProposal`.
+- **Acciones del asistente:** el alcance de solo lectura del núcleo (`ICapabilityReadOnlyScope`) y sus entradas, `CurrentEngineVersion` 2, `IAssistantActionSource`, `AssistantActionDeclarationTests`, la batería con `TestFeatures/AssistantActions/` y `useAssistantProposal`.
 - **E17:** `FormAvailabilityPolicy`, en memoria, y `FormAvailabilityQueryFilters`, privado del reader, `FormDefinitionCopyCreator`, `DeactivatedAtUtc`, el editor dado de baja y `LifecycleDialogs.tsx`, con la fila «App · No se carga más» de la E20.
 - **E18:** `WhatsAppChatFileService.cs` y los medios del chat, que siguen el plazo de los chats (272).
 - **E19:** el bloque en la versión sellada y en el Flow (`rows`, `rowsOf`).
@@ -62,7 +63,7 @@ Lo publica el chat del contrato, con los ejemplos exportados de cada respuesta, 
 | POST `…/conversations/{id}/pin` | atender | `{pinned, version}` | 404; 409 |
 | POST `…/conversations/{id}/resolve` | atender | `{version}` | 404; 409 |
 | GET `…/conversations/{id}/actions/{actionId}` | atender | `{caseName, kind, why, used[], text?, createdAtUtc}` | 404 `WhatsApp.AssistantAction.NotFound` |
-| POST `…/suggestions/{suggestionId}/send` y `dismiss` | atender | `send` con `[Idempotent]`, 202; `dismiss`, 204 | 404; 409 `WhatsApp.Suggestion.AlreadyHandled` y los de la ventana de la E11 |
+| POST `…/conversations/{id}/suggestions/{suggestionId}/send` y `dismiss` | atender | `send` con `[Idempotent]`, 202; `dismiss`, 204 | 404; 409 `WhatsApp.Suggestion.AlreadyHandled` y los de la ventana de la E11 |
 
 En Forms (`/api/organization/forms`, `[Access(Business)]`, `[FeatureGate("forms")]`):
 
@@ -71,6 +72,7 @@ En Forms (`/api/organization/forms`, `[Access(Business)]`, `[FeatureGate("forms"
 | GET `missing` y `…/filter-counts`; POST `…/{id}/dismiss` y `…/{id}/review` | `forms.manage` | feature `assistant`; como la anterior | 404 `Forms.MissingTopic.NotFound`; 409 |
 | GET y PUT `{id}/suggestions` | `formsuggestions.manage` | `revision`, 409 | 400 `Forms.Suggestions.Invalid` |
 | GET `{id}/suggestions/revisions` y `…/{revision}` | `formsuggestions.manage` | paginado | 404 `Forms.Suggestions.RevisionNotFound` |
+| GET `{id}/suggestions/options/forms` y GET `{id}/suggestions/options/forms/{destinationId}/questions` | `formsuggestions.manage` | formularios compatibles paginados y preguntas de un destino compatible | 400 y 404 |
 | POST `{id}/rules/proposals` | `formrules.manage` | `assistantConversation`; feature `assistant`; no guarda | 400; 503 `Assistant.Agent.Unavailable` |
 
 Las revisiones de sugerencias son del historial de `FRM-Editor-Sugerencias` (140). `pin` suma `pinned`, para desfijar.
@@ -163,6 +165,9 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
+- La lectura de `offerWhen` usa el detalle `GET /api/organization/forms/{id}`. El guardado sigue en `PUT …/{id}/draft`.
+- El selector de sugerencias lee candidatos por página y las preguntas del destino elegido con `formsuggestions.manage`. Los datos visibles se limitan a identificadores, nombres, etiquetas y tipos necesarios para configurarlas.
+- «Probar» y «Armar desde un texto» leen el cupo de quien opera en esta organización desde sus contratos de lectura, sin agregar el permiso `assistant.use` del Asistente general.
 
 ## Para decidir
 
