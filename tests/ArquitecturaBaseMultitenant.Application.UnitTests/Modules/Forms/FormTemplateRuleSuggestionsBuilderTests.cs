@@ -42,6 +42,37 @@ public sealed class FormTemplateRuleSuggestionsBuilderTests
         Assert.Equal(changed ? 0 : 1, result.SelectedOptions.QuestionOptions.Count);
     }
 
+    [Fact]
+    public async Task Without_the_catalog_map_the_copied_question_resolves_its_catalog()
+    {
+        var field = Guid.CreateVersion7();
+        var catalogRef = Guid.CreateVersion7();
+        var catalog = Guid.CreateVersion7();
+        var option = Guid.CreateVersion7();
+        var question = new FormDraftQuestion(field, FormQuestionType.Choice, "Visita", null, false, null, null, null, null,
+            catalog, null, []);
+        var template = new FormTemplateDraft("Visita", null, "VIS", "Enviar", FormAudience.Employees,
+            [new(field, FormQuestionType.Choice, "Visita", false, CatalogRef: catalogRef)], [], [],
+            [new(FormRuleEvent.Received, [new(field, "in", ["Inicial"], catalogRef)], [new(FormRuleActionKind.RequestApproval, "Supervisión")])]);
+        var reader = new CatalogReader(template.ToPackage().Json,
+            new FormSuggestedOptionRow(catalog, FormCatalogItem.NormalizeCode("Inicial"), option, "Inicial", true));
+        // Un borrador que guardó la versión anterior durante el despliegue perdió el mapa de catálogos.
+        var form = new FormStoredDetailRow(Guid.CreateVersion7(), "Visita", "VIS", false, FormAudience.Employees, FormDraft.Empty().ToJson(),
+            null, null, new DateTime(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc), null, 1, null, null, 0)
+        {
+            SourceTemplateId = Guid.CreateVersion7(),
+            SourceTemplateVersion = 1,
+        };
+        var empty = new FormRulesResponse("Visita", 0, [], [], new([], [], [], []), false);
+
+        var result = await new FormTemplateRuleSuggestionsBuilder(reader).ApplyAsync(form, [question], empty,
+            TestContext.Current.CancellationToken);
+
+        var condition = Assert.Single(Assert.Single(result.SuggestedRules!).Conditions);
+        Assert.False(condition.Unavailable);
+        Assert.Equal(option.ToString("D"), Assert.Single(condition.Values));
+    }
+
     private sealed class CatalogReader(string snapshot, FormSuggestedOptionRow option) : IFormTemplateSuggestionReader
     {
         public Task<string?> FindSnapshotAsync(Guid templateId, int version, CancellationToken ct) => Task.FromResult<string?>(snapshot);

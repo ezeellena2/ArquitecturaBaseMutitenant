@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 
@@ -93,6 +94,8 @@ public sealed class PlatformFormTemplatesController(IFormTemplateService templat
         }, ct)).ToActionResult(this);
 
     [HttpPut("templates/{id:guid}/draft")]
+    // Un formulario y hasta un catálogo por pregunta, cada uno con el tope de su propio guardado (E12 y E14).
+    [RequestSizeLimit(FormLimits.MaxSaveRequestBytes + FormTemplateLimits.Catalogs * FormCatalogLimits.MaxSaveRequestBytes)]
     [ResponseVersion("Version")]
     [ProducesResponseType<VersionResponse>(200)]
     [ProducesProblem(400)]

@@ -27,7 +27,10 @@ internal sealed class FormTemplateCopyCreator(IFormTemplateRepository templates,
         if (source.Catalogs.Count > 0 && !canCopyCatalogs) return FormTemplateErrors.CatalogPermissionRequired;
 
         await definitions.LockPrefixAsync(ct);
-        var prefix = await prefixes.ResolveForCreateAsync(request.Name, request.Prefix, ct);
+        // Sin prefijo pedido, el mismo que propone la pantalla de uso: el sugerido por la plantilla, o el primero libre desde él.
+        var requested = request.Prefix ?? (source.SuggestedPrefix is { Length: > 0 } suggested && FormDefinition.IsValidPrefix(suggested)
+            ? await prefixes.ProposeTemplateAsync(suggested, ct) : null);
+        var prefix = await prefixes.ResolveForCreateAsync(request.Name, requested, ct);
         if (prefix.IsFailure) return prefix.Error;
         var builtCatalogs = FormTemplateCatalogPolicy.BuildCopies(source);
         if (builtCatalogs.IsFailure) return builtCatalogs.Error;

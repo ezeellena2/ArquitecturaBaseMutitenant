@@ -28,14 +28,21 @@ internal static class FormTemplateCatalogPolicy
         return Result.Success();
     }
 
+    /// <summary>
+    /// La forma y los largos máximos, que se comprueban ya al guardar el borrador para que no se acumule texto que la publicación
+    /// rechazaría; las reglas de contenido (vacíos, repetidos, referencias) quedan para la publicación.
+    /// </summary>
     private static bool HasCatalogShape(FormTemplateCatalog catalog) =>
-        catalog.Name is not null
+        catalog.Name is { Length: <= TextLimits.ShortName }
         && catalog.Fields is { Count: <= FormCatalogField.MaxActive }
         && catalog.Items is { Count: <= FormTemplateLimits.ManualItems }
-        && catalog.Fields.All(field => field is { Key: not null, Name: not null })
-        && catalog.Items.All(item => item is { Code: not null, Text: not null } &&
+        && catalog.Fields.All(field => field is { Key.Length: <= FormsTextLimits.FieldKey, Name.Length: <= FormsTextLimits.FieldName }
+            && !(field.Min?.Length > FormsTextLimits.ChoiceValue) && !(field.Max?.Length > FormsTextLimits.ChoiceValue))
+        && catalog.Items.All(item => item is { Code.Length: <= FormsTextLimits.OptionCode, Text.Length: <= FormsTextLimits.OptionText }
+            && !(item.Detail?.Length > FormsTextLimits.OptionDetail) && !(item.Value?.Length > FormsTextLimits.ChoiceValue) &&
             (item.Fields is null || item.Fields.Count <= FormCatalogField.MaxStored &&
-                item.Fields.Values.All(value => value is null or { ValueKind: JsonValueKind.String or JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null })))
+                item.Fields.Values.All(value => value is null or { ValueKind: JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null }
+                    || value is { ValueKind: JsonValueKind.String } text && text.GetString()!.Length <= FormsTextLimits.FieldTextLength)))
         && (catalog.Presentation is null || catalog.Presentation is
             { Title.Count: <= FormDraft.MaxPresentationPlaces, Description.Count: <= FormDraft.MaxPresentationPlaces });
 

@@ -333,6 +333,14 @@
   <data name="Forms.TemplateCategory.InUse" xml:space="preserve"><value>La categoría tiene plantillas y no se puede borrar.</value></data>
   <data name="Forms.TemplateCategory.MoveOutOfRange" xml:space="preserve"><value>La categoría ya está en ese extremo.</value></data>
   <data name="Forms.Template.ChangeRule" xml:space="preserve"><value>Regla {0}</value></data>
+  <data name="Forms.Template.ChangeSetting.name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Forms.Template.ChangeSetting.category" xml:space="preserve"><value>Categoría</value></data>
+  <data name="Forms.Template.ChangeSetting.description" xml:space="preserve"><value>Descripción</value></data>
+  <data name="Forms.Template.ChangeSetting.suggestedPrefix" xml:space="preserve"><value>Prefijo sugerido</value></data>
+  <data name="Forms.Template.ChangeSetting.submitLabel" xml:space="preserve"><value>Texto del botón de envío</value></data>
+  <data name="Forms.Template.ChangeSetting.audience" xml:space="preserve"><value>Para quién es</value></data>
+  <data name="Forms.Template.ChangeSetting.titles" xml:space="preserve"><value>Secciones</value></data>
+  <data name="Forms.Template.ChangeSetting.pdfDesign" xml:space="preserve"><value>Diseño del PDF</value></data>
   <data name="Forms.MissingTopic.NotFound" xml:space="preserve"><value>No encontramos ese tema.</value></data>
   <data name="Forms.Suggestions.Invalid" xml:space="preserve"><value>Revisá esta sugerencia.</value></data>
   <data name="Forms.Suggestions.RevisionNotFound" xml:space="preserve"><value>No encontramos esa revisión.</value></data>

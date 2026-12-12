@@ -198714,7 +198714,8 @@
         "enum": [
           "question",
           "catalog",
-          "rule"
+          "rule",
+          "setting"
         ],
         "type": "string"
       },

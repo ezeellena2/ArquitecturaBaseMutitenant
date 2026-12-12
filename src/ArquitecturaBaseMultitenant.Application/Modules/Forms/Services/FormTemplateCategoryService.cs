@@ -39,7 +39,7 @@ internal sealed class FormTemplateCategoryService(IFormTemplateRepository reposi
                 repository.Add(category.Value);
                 var changes = new SecurityEventChanges();
                 changes.AddCount("forms.templateCategoryPosition", null, category.Value.Position);
-                audit.Record(reason.Value, changes);
+                audit.RecordCategory(category.Value.Id, reason.Value, changes);
                 return category;
             }, CommitPolicy.OnSuccess, ct);
             if (result.IsFailure) return result.Error;
@@ -99,7 +99,7 @@ internal sealed class FormTemplateCategoryService(IFormTemplateRepository reposi
             if (changed.IsFailure) return changed.Error;
             var changes = new SecurityEventChanges();
             changes.AddCount("forms.templateCategoryPosition", position, category.Position);
-            audit.Record(reason.Value, changes);
+            audit.RecordCategory(category.Id, reason.Value, changes);
             return category;
         }, CommitPolicy.OnSuccess, ct);
     }

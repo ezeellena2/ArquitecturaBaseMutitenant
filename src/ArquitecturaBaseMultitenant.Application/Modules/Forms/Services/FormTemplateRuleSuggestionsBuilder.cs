@@ -72,8 +72,13 @@ internal sealed class FormTemplateRuleSuggestionsBuilder(IFormTemplateSuggestion
         return condition with { Values = values, Unavailable = unavailable };
     }
 
+    /// <summary>
+    /// Sin el mapa (un borrador que guardó la versión anterior durante un despliegue lo pierde, ADR 0060), la pregunta copiada,
+    /// que conserva su <c>FieldId</c>, dice qué catálogo de la organización corresponde al de la plantilla.
+    /// </summary>
     private static Guid? OriginalCatalog(FormTemplateRuleCondition condition, FormDraftQuestion? question,
         IReadOnlyDictionary<Guid, Guid>? catalogs) =>
-        condition.CatalogRef is { } source && catalogs is not null && catalogs.TryGetValue(source, out var original) && question?.CatalogId == original
-            ? original : null;
+        condition.CatalogRef is null || question?.CatalogId is not { } current ? null
+        : catalogs is null ? current
+        : catalogs.TryGetValue(condition.CatalogRef.Value, out var original) && current == original ? original : null;
 }

@@ -36,7 +36,10 @@ public sealed class FormTemplateUseTests(ApiFactory factory)
         var key = Guid.NewGuid();
         using var created = await UseAsync(owner, template, null, key);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var originalId = (await ReadAsync(created)).GetProperty("id").GetGuid();
+        var original = await ReadAsync(created);
+        var originalId = original.GetProperty("id").GetGuid();
+        // Sin prefijo pedido, el sugerido por la plantilla, como lo propone la pantalla, y no uno armado con el nombre.
+        Assert.Equal("LBR", original.GetProperty("prefix").GetString());
 
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;

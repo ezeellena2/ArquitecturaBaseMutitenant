@@ -333,6 +333,14 @@
   <data name="Forms.TemplateCategory.InUse" xml:space="preserve"><value>The category has templates and can't be deleted.</value></data>
   <data name="Forms.TemplateCategory.MoveOutOfRange" xml:space="preserve"><value>The category is already at that end.</value></data>
   <data name="Forms.Template.ChangeRule" xml:space="preserve"><value>Rule {0}</value></data>
+  <data name="Forms.Template.ChangeSetting.name" xml:space="preserve"><value>Name</value></data>
+  <data name="Forms.Template.ChangeSetting.category" xml:space="preserve"><value>Category</value></data>
+  <data name="Forms.Template.ChangeSetting.description" xml:space="preserve"><value>Description</value></data>
+  <data name="Forms.Template.ChangeSetting.suggestedPrefix" xml:space="preserve"><value>Suggested prefix</value></data>
+  <data name="Forms.Template.ChangeSetting.submitLabel" xml:space="preserve"><value>Submit button text</value></data>
+  <data name="Forms.Template.ChangeSetting.audience" xml:space="preserve"><value>Who it is for</value></data>
+  <data name="Forms.Template.ChangeSetting.titles" xml:space="preserve"><value>Sections</value></data>
+  <data name="Forms.Template.ChangeSetting.pdfDesign" xml:space="preserve"><value>PDF design</value></data>
   <data name="Forms.MissingTopic.NotFound" xml:space="preserve"><value>We couldn't find that topic.</value></data>
   <data name="Forms.Suggestions.Invalid" xml:space="preserve"><value>Check this suggestion.</value></data>
   <data name="Forms.Suggestions.RevisionNotFound" xml:space="preserve"><value>We couldn't find that revision.</value></data>

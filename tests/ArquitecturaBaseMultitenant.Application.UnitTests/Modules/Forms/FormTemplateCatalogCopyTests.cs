@@ -59,6 +59,47 @@ public sealed class FormTemplateCatalogCopyTests
         Assert.Contains("catalogs.1.fields", error.Errors.Keys);
     }
 
+    [Theory]
+    [InlineData("detail")]
+    [InlineData("text")]
+    [InlineData("field")]
+    [InlineData("name")]
+    public void A_text_longer_than_its_limit_is_rejected_when_saving_the_draft(string where)
+    {
+        var draft = Template("frio", out _, out _, out var fieldId);
+        var source = draft.Catalogs[0];
+        var dependent = draft.Catalogs[1];
+        var item = dependent.Items[0];
+        dependent = where switch
+        {
+            "detail" => dependent with { Items = [item with { Detail = new string('d', FormsTextLimits.OptionDetail + 1) }] },
+            "text" => dependent with { Items = [item with { Text = new string('t', FormsTextLimits.OptionText + 1) }] },
+            "field" => dependent with { Items = [item with { Fields = new Dictionary<Guid, JsonElement?>
+                { [fieldId] = JsonSerializer.SerializeToElement(new string('f', FormsTextLimits.FieldTextLength + 1)) } }] },
+            _ => dependent with { Name = new string('n', 61) },
+        };
+
+        var checkedShape = FormTemplateCatalogPolicy.CheckShape(draft with { Catalogs = [source, dependent] });
+
+        Assert.True(checkedShape.IsFailure);
+        var error = Assert.IsType<ArquitecturaBaseMultitenant.Domain.Results.ValidationError>(checkedShape.Error);
+        Assert.Contains("catalogs.1", error.Errors.Keys);
+    }
+
+    [Fact]
+    public void The_publication_lists_what_changed_outside_questions_catalogs_and_rules()
+    {
+        var previous = new FormTemplateDraft("Visita", null, "VIS", "Enviar", FormAudience.Employees, [], [], [], []);
+        var latest = previous with { Name = "Visita técnica", Description = "Para el equipo", Audience = FormAudience.Customers };
+
+        var changes = FormTemplateChangeBuilder.Build(latest, previous, categoryChanged: true);
+
+        Assert.Equal(["name", "category", "description", "audience"], changes.Select(change => change.Ref));
+        Assert.All(changes, change => Assert.Equal(FormTemplateChangeTarget.Setting, change.Target));
+        Assert.All(changes, change => Assert.False(string.IsNullOrWhiteSpace(change.Label)));
+        Assert.Empty(FormTemplateChangeBuilder.Build(previous, previous));
+    }
+
     [Fact]
     public void Draft_texts_are_cleaned_at_any_depth()
     {

@@ -21,6 +21,14 @@ public sealed class SecurityEventChanges
         Add(key, before, after);
     }
 
+    /// <summary>El registro técnico sobre el que se actuó, cuando el evento no tiene una columna para él (por ejemplo, una plantilla).</summary>
+    public void AddSubject(string key, Guid id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (id == Guid.Empty) throw new ArgumentException("The subject id cannot be empty.", nameof(id));
+        changes.Add(key, new { id });
+    }
+
     public string ToJson() => JsonSerializer.Serialize(changes);
 
     private void Add<T>(string key, T before, T after)

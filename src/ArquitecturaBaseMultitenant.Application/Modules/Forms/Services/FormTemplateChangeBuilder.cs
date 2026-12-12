@@ -9,9 +9,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal static class FormTemplateChangeBuilder
 {
-    public static IReadOnlyList<FormTemplateChange> Build(FormTemplateDraft latest, FormTemplateDraft? previous)
+    public static IReadOnlyList<FormTemplateChange> Build(FormTemplateDraft latest, FormTemplateDraft? previous, bool categoryChanged = false)
     {
         var changes = new List<FormTemplateChange>();
+        if (previous is not null) AddSettings(changes, latest, previous, categoryChanged);
         Add(changes, FormTemplateChangeTarget.Question, latest.Questions, previous?.Questions ?? [],
             question => question.FieldId.ToString("D"), question => question.Label ?? "");
         Add(changes, FormTemplateChangeTarget.Catalog, latest.Catalogs, previous?.Catalogs ?? [],
@@ -42,6 +43,25 @@ internal static class FormTemplateChangeBuilder
 
         foreach (var item in previous.Where(item => !current.Contains(key(item))))
             changes.Add(new(FormTemplateChangeKind.Removed, target, key(item), label(item)));
+    }
+
+    /// <summary>Lo que no es una pregunta, un catálogo ni una regla también se publica: cada dato cambiado es una línea.</summary>
+    private static void AddSettings(List<FormTemplateChange> changes, FormTemplateDraft latest, FormTemplateDraft previous, bool categoryChanged)
+    {
+        void Setting(string key, bool changed)
+        {
+            if (changed) changes.Add(new(FormTemplateChangeKind.Changed, FormTemplateChangeTarget.Setting, key,
+                FormsTexts.Get("Forms.Template.ChangeSetting." + key)));
+        }
+
+        Setting("name", !string.Equals(latest.Name?.Trim(), previous.Name?.Trim(), StringComparison.Ordinal));
+        Setting("category", categoryChanged);
+        Setting("description", !string.Equals(latest.Description, previous.Description, StringComparison.Ordinal));
+        Setting("suggestedPrefix", !string.Equals(latest.SuggestedPrefix, previous.SuggestedPrefix, StringComparison.Ordinal));
+        Setting("submitLabel", !string.Equals(latest.SubmitLabel, previous.SubmitLabel, StringComparison.Ordinal));
+        Setting("audience", latest.Audience != previous.Audience);
+        Setting("titles", !Same(latest.Titles, previous.Titles));
+        Setting("pdfDesign", !Same(latest.PdfDesign, previous.PdfDesign));
     }
 
     private static bool Same<T>(T previous, T current) =>

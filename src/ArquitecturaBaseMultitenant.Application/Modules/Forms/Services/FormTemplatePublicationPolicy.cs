@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -21,7 +22,7 @@ internal sealed class FormTemplatePublicationPolicy(FormTemplateDraftBuilder bui
         if (draft.Titles is null || draft.Titles.Any(title => title?.Text is null)) return Invalid("titles");
         if (draft.Catalogs is null || draft.Catalogs.Count > FormTemplateLimits.Catalogs) return Invalid("catalogs");
         if (draft.Rules is null || !HasRuleShape(draft.Rules)) return Invalid("rules");
-        if (draft.PdfDesign is { } design && !HasPdfShape(design)) return Invalid("pdfDesign");
+        if (draft.PdfDesign is { } design && (!HasPdfShape(design) || Normalize(design).IsFailure)) return Invalid("pdfDesign");
         var catalogShape = FormTemplateCatalogPolicy.CheckShape(draft);
         if (catalogShape.IsFailure) return catalogShape.Error;
         var built = await builder.BuildAsync(draft, null, ct);
@@ -46,7 +47,8 @@ internal sealed class FormTemplatePublicationPolicy(FormTemplateDraftBuilder bui
             failure = CheckContent(draft, checkedDraft.Value, issues);
             var channelFailure = CheckChannel(template.Id, expectedNumber, draft, checkedDraft.Value, issues);
             failure ??= channelFailure;
-            changes = FormTemplateChangeBuilder.Build(draft, previous);
+            changes = FormTemplateChangeBuilder.Build(draft, previous,
+                current is not null && template.PublishedCategoryId is { } published && published != template.CategoryId);
         }
 
         if (failure is null && template.State == FormTemplateState.Published && !template.HasUnpublishedChanges)
@@ -118,8 +120,10 @@ internal sealed class FormTemplatePublicationPolicy(FormTemplateDraftBuilder bui
     private static bool HasRuleShape(IReadOnlyList<FormTemplateRule> rules) =>
         rules.Count <= FormRuleSet.MaxRules && rules.All(rule =>
             rule is { Conditions.Count: <= FormRuleSet.MaxSteps, Actions.Count: <= FormRuleSet.MaxSteps } &&
-            rule.Conditions.All(condition => condition is { Operator: not null, Values.Count: <= FormRecordCondition.MaxValues }) &&
-            rule.Actions.All(action => action is not null));
+            rule.Conditions.All(condition => condition is { Operator: not null, Values.Count: <= FormRecordCondition.MaxValues } &&
+                condition.Values.All(value => value is null or { Length: <= FormsTextLimits.RecordTextValue })) &&
+            rule.Actions.All(action => action is not null && !(action.Text?.Length > TextLimits.LongText)
+                && !(action.RoleHint?.Length > TextLimits.ShortName)));
 
     private static bool HasPdfShape(FormTemplatePdfDesign pdf) =>
         pdf is { Name: not null, Sections.Count: <= FormDraft.MaxTitles, Signatures.Count: <= FormPdfDesignPolicy.MaxSignatures }
@@ -127,10 +131,13 @@ internal sealed class FormTemplatePublicationPolicy(FormTemplateDraftBuilder bui
 
     private static bool ValidPdf(FormTemplatePdfDesign pdf, FormDraft form)
     {
-        var normalized = FormPdfDesignPolicy.Normalize(new FormPdfDesign(pdf.Name, pdf.Style, null,
-            pdf.IncludeOrganizationHeader, pdf.Sections, pdf.IncludePhotos, pdf.IncludeApprover, pdf.Signatures, pdf.Footer));
+        var normalized = Normalize(pdf);
         return normalized.IsSuccess && FormPdfDesignPolicy.HasKnownFields(normalized.Value, form.Questions);
     }
+
+    private static Result<FormPdfDesign> Normalize(FormTemplatePdfDesign pdf) =>
+        FormPdfDesignPolicy.Normalize(new FormPdfDesign(pdf.Name, pdf.Style, null,
+            pdf.IncludeOrganizationHeader, pdf.Sections, pdf.IncludePhotos, pdf.IncludeApprover, pdf.Signatures, pdf.Footer));
 
     private static Error AddIssues(List<FormPublicationIssueResponse> issues, Error error, string fallback, Error? first = null)
     {

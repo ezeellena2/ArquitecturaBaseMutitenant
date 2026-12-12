@@ -46,7 +46,7 @@ internal sealed class FormTemplateService(IFormTemplateRepository repository, IF
                 repository.Add(template.Value);
                 var changes = new SecurityEventChanges();
                 changes.AddEnum<FormTemplateState>("forms.templateState", null, FormTemplateState.Draft);
-                audit.Record("Plantilla creada", changes);
+                audit.RecordTemplate(template.Value.Id, "Plantilla creada", changes);
                 return category;
             }, CommitPolicy.OnSuccess, ct);
             if (result.IsFailure) return result.Error;
@@ -93,7 +93,7 @@ internal sealed class FormTemplateService(IFormTemplateRepository repository, IF
                 repository.MarkUpdated(template);
                 var changes = new SecurityEventChanges();
                 changes.AddBoolean("forms.templateHasUnpublishedChanges", previous, template.HasUnpublishedChanges);
-                audit.Record("Borrador guardado", changes);
+                audit.RecordTemplate(template.Id, "Borrador guardado", changes);
                 return template;
             }, CommitPolicy.OnSuccess, ct);
             return VersionResponse.Of(saved);
@@ -130,7 +130,7 @@ internal sealed class FormTemplateService(IFormTemplateRepository repository, IF
                 var changes = new SecurityEventChanges();
                 changes.AddEnum("forms.templateState", previous, template.State);
                 changes.AddCount("forms.templateVersion", current?.Number, result.Value.Number);
-                audit.Record(reason.Value, changes);
+                audit.RecordTemplate(template.Id, reason.Value, changes);
                 return (template, result.Value.Number);
             }, CommitPolicy.OnSuccess, ct);
             return saved.IsFailure ? saved.Error : new FormTemplatePublishResponse(saved.Value.Number, saved.Value.Template.Version);
@@ -152,7 +152,7 @@ internal sealed class FormTemplateService(IFormTemplateRepository repository, IF
                 if (retired.IsFailure) return retired.Error;
                 var changes = new SecurityEventChanges();
                 changes.AddEnum("forms.templateState", previous, template.State);
-                audit.Record(reason.Value, changes);
+                audit.RecordTemplate(template.Id, reason.Value, changes);
                 return template;
             }, CommitPolicy.OnSuccess, ct);
             return VersionResponse.Of(saved);

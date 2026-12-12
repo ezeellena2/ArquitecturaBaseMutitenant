@@ -105,6 +105,25 @@ public sealed partial class PlatformFormTemplatesTests(ApiFactory factory) : ICl
         Assert.Contains(stored, item => item is { TargetTenantId: null, Reason: "Borrador guardado" });
         Assert.Contains(stored, item => item is { TargetTenantId: null, Reason: "Publicar visita" });
         Assert.DoesNotContain(stored, item => item.Reason == "Nombre actualizado");
+        // Cada evento dice qué plantilla o qué categoría cambió.
+        Assert.All(stored, item => Assert.True(item.Changes!.Contains("\"forms.template\"", StringComparison.Ordinal)
+            || item.Changes.Contains("\"forms.templateCategory\"", StringComparison.Ordinal), item.Changes));
+    }
+
+    [Fact]
+    public async Task An_operator_without_the_templates_permission_is_forbidden()
+    {
+        using var client = FormsTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Tenants.Read], Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+
+        using var list = await client.GetAsync(Templates, Ct);
+        using var categories = await client.GetAsync(Categories, Ct);
+        using var created = await PlatformJourney.PostAsync(client, Templates, new { name = "Sin permiso", categoryId = Guid.NewGuid() }, Ct);
+        using var draft = await client.PutAsJsonAsync($"{Templates}/{Guid.NewGuid()}/draft", new { categoryId = Guid.NewGuid(), version = 1 }, Ct);
+
+        Assert.All([list, categories, created, draft], response => Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode));
     }
 
     private static async Task<PlatformFormTemplateCategoryResponse> CreateCategoryAsync(HttpClient client,
