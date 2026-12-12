@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -64,6 +65,9 @@ public static class AssistantModule
         services.AddScoped<AssistantNoticePolicy>();
         services.AddScoped<AssistantNoticeWriter>();
         services.AddScoped<IAssistantSettingsService, AssistantSettingsService>();
+        services.AddScoped<AssistantAgentService>();
+        services.AddScoped<IConversationAgentSettings>(provider => provider.GetRequiredService<AssistantAgentService>());
+        services.AddScoped<IConversationAgentReader>(provider => provider.GetRequiredService<AssistantAgentService>());
         services.AddScoped<IAiKeyRingControlService, AiKeyRingControlService>();
         services.AddScoped<IAssistantUsageService, AssistantUsageService>();
         services.AddScoped<AssistantUsagePolicy>();

@@ -21,6 +21,9 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
     public Guid[] AllowedModelIds { get; private set; } = [];
     public string Effort { get; private set; } = "Medium";
     public int DailyMessageLimit { get; private set; } = AssistantFeature.DefaultDailyMessageLimit;
+    public int MaxReplyLength { get; private set; } = AssistantAgentLimits.PlatformReplyLength;
+    public int MaxRepliesPerDay { get; private set; } = AssistantAgentLimits.PlatformRepliesPerDay;
+    public int MaxFormOffersPerDay { get; private set; } = AssistantAgentLimits.MaxCount;
     public int RetentionDays { get; private set; } = AssistantFeature.DefaultRetentionDays;
     public Money MonthlyOrganizationBudget { get; private set; } = null!;
     public Money? MonthlyPersonalBudget { get; private set; }
@@ -47,6 +50,13 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
         MonthlyPersonalBudget = new Money(monthlyPersonalBudget.Amount, monthlyPersonalBudget.Currency);
         PersonalEnabled = personalEnabled;
         RetentionDays = retentionDays;
+    }
+
+    public void UpdateAgentMaximums(int? length, int? replies, int? offers)
+    {
+        MaxReplyLength = length ?? MaxReplyLength;
+        MaxRepliesPerDay = replies ?? MaxRepliesPerDay;
+        MaxFormOffersPerDay = offers ?? MaxFormOffersPerDay;
     }
 
     public void ReplaceKey(byte[]? encryptedKey, string? suffix)

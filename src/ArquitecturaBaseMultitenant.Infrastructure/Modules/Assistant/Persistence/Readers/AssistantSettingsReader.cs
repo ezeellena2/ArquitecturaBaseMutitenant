@@ -30,6 +30,9 @@ internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITen
                 value.MaskedKeySuffix,
                 value.Version,
                 value.HasKeyOverride,
+                value.MaxReplyLength,
+                value.MaxRepliesPerDay,
+                value.MaxFormOffersPerDay,
             }).SingleOrDefaultAsync(ct);
         // B13: la falla del proveedor va en su propia fila, así anotarla no cambia la versión de la configuración.
         var issue = await context.Set<AssistantPlatformProviderIssue>().AsNoTracking().Select(value => value.Code).SingleOrDefaultAsync(ct);
@@ -39,7 +42,13 @@ internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITen
                 new Money(100m, billingCurrency), personalBudget, false, AssistantFeature.DefaultRetentionDays, false, null, 0)
             : new PlatformAssistantSettingsResponse(stored.DefaultModelId, stored.AllowedModelIds, Enum.Parse<AssistantEffort>(stored.Effort), stored.DailyMessageLimit,
                 stored.MonthlyOrganizationBudget, personalBudget, stored.PersonalEnabled, stored.RetentionDays, stored.HasKey, stored.MaskedKeySuffix, stored.Version);
-        row = row with { ProviderIssue = issue };
+        row = row with
+        {
+            ProviderIssue = issue,
+            MaxReplyLength = stored?.MaxReplyLength ?? AssistantAgentLimits.PlatformReplyLength,
+            MaxRepliesPerDay = stored?.MaxRepliesPerDay ?? AssistantAgentLimits.PlatformRepliesPerDay,
+            MaxFormOffersPerDay = stored?.MaxFormOffersPerDay ?? AssistantAgentLimits.MaxCount,
+        };
         var overridden = stored?.HasKeyOverride ?? false;
         var fallback = !overridden && !row.HasKey && !string.IsNullOrWhiteSpace(options.Value.Platform.ApiKey);
         return row with { HasKey = row.HasKey || fallback, MaskedKeySuffix = fallback ? Suffix(options.Value.Platform.ApiKey!) : row.MaskedKeySuffix };

@@ -5,6 +5,7 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Conversations;
 public sealed record ConversationAgentConfig(ConversationAgentProfile? Profile, IReadOnlyList<ConversationAgentCase> Cases,
     ConversationAgentLimits Limits, uint Version, ConversationAgentKnowledge? Knowledge, uint? KnowledgeVersion)
 {
+    public ConversationAgentMaximums? Maximums { get; init; }
     public override string ToString() => nameof(ConversationAgentConfig);
 }
 

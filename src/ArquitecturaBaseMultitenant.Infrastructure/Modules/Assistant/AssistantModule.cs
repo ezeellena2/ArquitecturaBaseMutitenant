@@ -51,6 +51,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantAccountDeletionCleanupRepository, AssistantAccountDeletionCleanupRepository>();
         services.AddScoped<IPlatformAssistantConversationRepository, PlatformAssistantConversationRepository>();
         services.AddScoped<IAssistantSettingsRepository, AssistantSettingsRepository>();
+        services.AddScoped<IAssistantAgentRepository, AssistantAgentRepository>();
         services.AddScoped<IAssistantModelRepository, AssistantModelRepository>();
         services.AddScoped<IAssistantModelReader, AssistantModelReader>();
         services.AddScoped<IAssistantFinanceRepository, AssistantFinanceRepository>();

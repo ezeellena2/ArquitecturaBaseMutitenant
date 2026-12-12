@@ -13,6 +13,9 @@ internal sealed class AssistantPlatformSettingsConfiguration : IEntityTypeConfig
     {
         builder.ToTable("AssistantPlatformSettings", Schemas.Platform);
         builder.HasKey(value => value.Id);
+        builder.Property(value => value.MaxReplyLength).HasDefaultValue(AssistantAgentLimits.PlatformReplyLength);
+        builder.Property(value => value.MaxRepliesPerDay).HasDefaultValue(AssistantAgentLimits.PlatformRepliesPerDay);
+        builder.Property(value => value.MaxFormOffersPerDay).HasDefaultValue(AssistantAgentLimits.MaxCount);
         builder.Property(value => value.Effort).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.MaskedKeySuffix).HasMaxLength(TextLimits.ShortName);
         builder.OwnsOne(value => value.MonthlyOrganizationBudget, money =>

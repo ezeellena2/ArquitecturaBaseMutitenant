@@ -38,6 +38,12 @@ public sealed class ModuleLimitArchitectureTests
             Assistant + ".Services.AssistantModuleLimitContributor", new Dictionary<string, string>()),
         new("assistant.monthlyBudget", AssistantPlatformSettings, "get_MonthlyOrganizationBudget",
             Assistant + ".Services.AssistantModuleLimitContributor", new Dictionary<string, string>()),
+        new("assistant.maxReplyLength", AssistantPlatformSettings, "get_MaxReplyLength",
+            Assistant + ".Services.AssistantModuleLimitContributor", new Dictionary<string, string>()),
+        new("assistant.repliesPerDay", AssistantPlatformSettings, "get_MaxRepliesPerDay",
+            Assistant + ".Services.AssistantModuleLimitContributor", new Dictionary<string, string>()),
+        new("assistant.formOffersPerDay", AssistantPlatformSettings, "get_MaxFormOffersPerDay",
+            Assistant + ".Services.AssistantModuleLimitContributor", new Dictionary<string, string>()),
         new("whatsapp.chatRetentionDays", WhatsAppPlatformSettings, "get_MaxOrganizationChatRetentionDays",
             WhatsApp + ".Services.WhatsAppModuleLimitContributor", new Dictionary<string, string>
             {

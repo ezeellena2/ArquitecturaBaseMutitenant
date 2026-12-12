@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
@@ -13,20 +14,30 @@ internal sealed class AssistantModuleLimitContributor(IAssistantSettingsReader s
 {
     internal const string DailyMessagesKey = "assistant.dailyMessages";
     internal const string MonthlyBudgetKey = "assistant.monthlyBudget";
+    internal const string ReplyLengthKey = "assistant.maxReplyLength";
+    internal const string RepliesPerDayKey = "assistant.repliesPerDay";
+    internal const string FormOffersPerDayKey = "assistant.formOffersPerDay";
 
     public IReadOnlyList<ModuleLimitDefinition> Limits { get; } =
     [
         new(DailyMessagesKey, ModuleLimitKind.Count, null, 1),
         new(MonthlyBudgetKey, ModuleLimitKind.Amount, null, null),
+        new(ReplyLengthKey, ModuleLimitKind.Count, AssistantAgentLimits.ReplyLength, AssistantAgentLimits.MinReplyLength),
+        new(RepliesPerDayKey, ModuleLimitKind.Count, AssistantAgentLimits.RepliesPerDay, AssistantAgentLimits.MinCount),
+        new(FormOffersPerDayKey, ModuleLimitKind.Count, AssistantAgentLimits.FormOffersPerDay, AssistantAgentLimits.MinCount),
     ];
 
     public async Task<ModuleLimitValue> ReadPlatformMaximumAsync(string key, CancellationToken cancellationToken)
     {
-        if (key is not (DailyMessagesKey or MonthlyBudgetKey))
-            throw new ArgumentException($"Module limit key '{key}' is not declared by the assistant.", nameof(key));
         var platform = await settings.FindPlatformAsync(cancellationToken);
-        return key == DailyMessagesKey
-            ? new ModuleLimitValue(platform.DailyMessageLimit, null)
-            : new ModuleLimitValue(null, platform.MonthlyOrganizationBudget);
+        return key switch
+        {
+            DailyMessagesKey => new(platform.DailyMessageLimit, null),
+            MonthlyBudgetKey => new(null, platform.MonthlyOrganizationBudget),
+            ReplyLengthKey => new(platform.MaxReplyLength ?? AssistantAgentLimits.PlatformReplyLength, null),
+            RepliesPerDayKey => new(platform.MaxRepliesPerDay ?? AssistantAgentLimits.PlatformRepliesPerDay, null),
+            FormOffersPerDayKey => new(platform.MaxFormOffersPerDay ?? AssistantAgentLimits.MaxCount, null),
+            _ => throw new ArgumentException($"Module limit key '{key}' is not declared by the assistant.", nameof(key)),
+        };
     }
 }

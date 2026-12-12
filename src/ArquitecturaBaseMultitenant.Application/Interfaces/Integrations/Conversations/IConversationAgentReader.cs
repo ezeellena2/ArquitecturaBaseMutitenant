@@ -6,4 +6,6 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conver
 public interface IConversationAgentReader
 {
     Task<Result<ConversationAgentConfig>> GetAsync(CancellationToken ct);
+
+    Task<Result<ConversationAgentConfig>> GetRuntimeAsync(CancellationToken ct) => GetAsync(ct);
 }

@@ -121,4 +121,5 @@
   <data name="Assistant.Agent.Invalid" xml:space="preserve"><value>Check this assistant setting.</value></data>
   <data name="Assistant.Knowledge.Invalid" xml:space="preserve"><value>Check this business information field.</value></data>
   <data name="Assistant.Agent.Unavailable" xml:space="preserve"><value>The assistant isn't available: the monthly AI limit was reached or no model is enabled.</value></data>
+  <data name="Assistant.Agent.Fallback" xml:space="preserve"><value>Anything else</value></data>
 </root>
