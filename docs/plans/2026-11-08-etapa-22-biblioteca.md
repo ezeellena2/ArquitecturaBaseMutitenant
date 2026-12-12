@@ -1,6 +1,6 @@
 # E22 · Biblioteca de plantillas y formularios estándar · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/22-biblioteca.md` y `22-parte-datos-y-contrato.md`. Tableros aprobados: lienzo v175, salvo los que la spec da como «Se redibujan» por el traspaso 18 (261 a 264), que se aprueban antes de F2. No hay decisión de producto pendiente.
+**Estado:** pendiente · Spec: `docs/plans/formularios/22-biblioteca.md` y `22-parte-datos-y-contrato.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192. No hay decisión de producto pendiente.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ Leé AGENTS.md, este plan (docs/plans/2026-11-08-etapa-22-biblioteca.md), la spe
 
 ## Front
 
-Siguen los tableros v175 y las fichas de UI, formularios, listados, accesibilidad y tema; i18n, tipos generados y axe en cada pantalla. La lectura usa las piezas de la base de la 12 (`PageLoading`, `ReasonDialog`, el estado una vez). Las páginas y los diálogos, con sus rutas, son los de la §7 de la parte de datos y contrato.
+Siguen los tableros aprobados de v189 (vigentes en v192) y las fichas de UI, formularios, listados, accesibilidad y tema; i18n, tipos generados y axe en cada pantalla. La lectura usa las piezas de la base de la 12 (`PageLoading`, `ReasonDialog`, el estado una vez). Las páginas y los diálogos, con sus rutas, son los de la §7 de la parte de datos y contrato.
 
 1. **F1 · Tipos y llamadas.** `F/src/modules/forms/api/templates.ts` y `platformTemplates.ts`, contra K1, con los ejemplos exportados validados con zod estricto. Copiá la API de catálogos [E12].
 2. **F2 · Plataforma: navegación, biblioteca y categorías.** En `registration.ts`, el grupo «Formularios» de Administración con Biblioteca (`/plataforma/formularios`) y Categorías (`/plataforma/formularios/categorias`), con el permiso. Páginas de `Plat-FRM-Biblioteca` (y su teléfono, solo para ver), `Plat-FRM-Plantilla-Nueva` y `Plat-FRM-Categorias`. Copiá `F/src/modules/assistant/registration.ts` y la lista de catálogos [E12]. Tests: filtros Estado y Categoría en la pieza y sin cantidades (143, 144 y 262); ordenar desde el encabezado y desde «Ordenar por», que vuelve a la página 1 (264); en el teléfono, sin datos juntos (263); los estados de cada tablero y axe.
@@ -150,7 +150,7 @@ Siguen los tableros v175 y las fichas de UI, formularios, listados, accesibilida
 **Texto para el chat del Front**
 
 ```text
-Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-22-biblioteca.md y la spec de la E22. Esperá K1, corré npm run contracts y hacé F1 a F7 contra los tipos generados, copiando los tableros aprobados y, los que la spec da como «Se redibujan», su redibujo aprobado, y los componentes de cada tarea, con MSW y axe. No toques el lienzo, las specs, el back ni la tabla de estado del plan. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
+Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-22-biblioteca.md y la spec de la E22. Esperá K1, corré npm run contracts y hacé F1 a F7 contra los tipos generados, copiando los tableros aprobados de v189 (vigentes en v192), y los componentes de cada tarea, con MSW y axe. No toques el lienzo, las specs, el back ni la tabla de estado del plan. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
 ```
 
 ## Revisión y cierre
@@ -186,4 +186,4 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Para decidir
 
-Nada: los tableros v175 y las decisiones 2, 13 a 16, 30 a 33, 35, 40, 43, 45, 50, 59, 61, 62, 64, 79, 82, 138, 149, 175, 177, 198, 229, 230, 260 a 264 y 269 resuelven el producto.
+Nada: los tableros aprobados de v189 y las decisiones 2, 13 a 16, 30 a 33, 35, 40, 43, 45, 50, 59, 61, 62, 64, 79, 82, 138, 149, 175, 177, 198, 229, 230, 260 a 264 y 269 resuelven el producto.

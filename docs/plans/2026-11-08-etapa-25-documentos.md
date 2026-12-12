@@ -1,6 +1,6 @@
 # E25 · Documentos por WhatsApp · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/25-documentos.md`, con `25-parte-datos-y-contrato.md` y `25-parte-pasos.md`. Tableros: los 24 de la 25, aprobados en el lienzo v175, salvo los que la spec da como «Se redibujan» y los tres nuevos de la configuración, que se aprueban antes de F2. ADR [0056](../decisions/0056-lectura-de-documentos-con-ia.md), [0057](../decisions/0057-la-ia-propone-y-una-persona-crea.md), [0064](../decisions/0064-reglas-de-toda-la-ia.md), [0068](../decisions/0068-acciones-del-asistente.md) y [0070](../decisions/0070-motor-que-contesta-whatsapp.md), y las decisiones 215 a 223 del traspaso 15 y 261 a 264, 266 a 272 y 275 a 278 de los traspasos 16 a 18. Antes de programar: la E24 cerrada y la prueba con Meta de K0.
+**Estado:** pendiente · Spec: `docs/plans/formularios/25-documentos.md`, con `25-parte-datos-y-contrato.md` y `25-parte-pasos.md`. Tableros de la etapa y sus redibujos aprobados en v189 (287), vigentes en v192. ADR [0056](../decisions/0056-lectura-de-documentos-con-ia.md), [0057](../decisions/0057-la-ia-propone-y-una-persona-crea.md), [0064](../decisions/0064-reglas-de-toda-la-ia.md), [0068](../decisions/0068-acciones-del-asistente.md) y [0070](../decisions/0070-motor-que-contesta-whatsapp.md), y las decisiones 215 a 223 del traspaso 15 y 261 a 264, 266 a 272 y 275 a 278 de los traspasos 16 a 18. Antes de programar: la E24 cerrada y la prueba con Meta de K0.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ Cada pantalla copia su tablero y sus textos, con i18n, tipos generados, `shared/
 **Texto para el chat del Front**
 
 ```text
-Leé AGENTS.md del front, este plan (../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-25-documentos.md) y la spec de la E25, con las decisiones 261 a 264, 266 a 272 y 275 a 278 de la hoja de ruta. Después de K1 y npm run contracts, hacé F1 a F8 contra los tipos generados, copiando los tableros de la v175 y, los que la spec da como «Se redibujan», su redibujo aprobado; assistant no importa forms. No toques el lienzo, las specs, el back ni la tabla de estado. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
+Leé AGENTS.md del front, este plan (../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-25-documentos.md) y la spec de la E25, con las decisiones 261 a 264, 266 a 272 y 275 a 278 de la hoja de ruta. Después de K1 y npm run contracts, hacé F1 a F8 contra los tipos generados, copiando los tableros aprobados de v189 (vigentes en v192); assistant no importa forms. No toques el lienzo, las specs, el back ni la tabla de estado. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
 ```
 
 ## Revisión y cierre

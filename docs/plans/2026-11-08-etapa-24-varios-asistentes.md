@@ -1,6 +1,6 @@
 # E24 · Varios asistentes, uno por equipo · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/24-varios-asistentes.md`. Tableros aprobados: lienzo v169, salvo los que la spec da como «Se redibujan» (206 y 262 a 264), que se aprueban antes de F2. No hay decisión de producto pendiente.
+**Estado:** pendiente · Spec: `docs/plans/formularios/24-varios-asistentes.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192. No hay decisión de producto pendiente.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Leé AGENTS.md, este plan (docs/plans/2026-11-08-etapa-24-varios-asistentes.md),
 
 ## Front
 
-Siguen los tableros v169 y las fichas de UI y de toda la app (160 a 164, 173 a 175, 180 y 261 a 264); i18n, tipos generados y axe en cada pantalla.
+Siguen los tableros aprobados de v189 (vigentes en v192) y las fichas de UI y de toda la app (160 a 164, 173 a 175, 180 y 261 a 264); i18n, tipos generados y axe en cada pantalla.
 
 1. **F1 · Tipos y llamadas.** Suma a `F/src/modules/whatsapp/assistant/api/` y a la API de equipos, con zod estricto contra los ejemplos.
 2. **F2 · La lista.** `whatsapp/assistant/pages/AssistantsPage.tsx` en `/org/whatsapp/asistentes` (`WA-Asistentes` y su teléfono), con `components/NewAssistantDialog.tsx` y su adaptador de `assistants.create@1`, el de `assistant.agent.edit@2` en `AssistantPage.tsx`, que reemplaza al de la `@1`, y el de `assistants.remove@1` en la confirmación de dar de baja: si es el principal, en su columna (206), sus equipos y su estado; la banda con «3 asistentes» o «4 asistentes · 1 de baja» y «Nuevo asistente»; el ⋮ con Editar y Dar de baja o Reactivar, con «Dar de baja» grisado en el principal y su motivo. Cada uno abre `AssistantPage.tsx` de la E23 en `/org/whatsapp/asistentes/:assistantId`, con su «Probar». La entrada «Asistente» del panel pasa a «Asistentes», y `/org/whatsapp/asistente` lleva a la lista. Copiá `TeamsPage.tsx`. El encabezado y «Ordenar por», como la spec (264). Tests: nuevo asistente, falta el nombre, nombre repetido, dar de baja, reactivar, ordenar, un solo asistente, sin equipos, cargando y error.
@@ -113,7 +113,7 @@ Siguen los tableros v169 y las fichas de UI y de toda la app (160 a 164, 173 a 1
 **Texto para el chat del Front**
 
 ```text
-Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-24-varios-asistentes.md y la spec de la E24. Esperá K1, corré npm run contracts y hacé F1 a F3 contra los tipos generados, copiando los tableros aprobados y, los que la spec da como «Se redibujan», su redibujo aprobado, con MSW y axe. No toques el lienzo, las specs, el back ni la tabla de estado del plan. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
+Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-24-varios-asistentes.md y la spec de la E24. Esperá K1, corré npm run contracts y hacé F1 a F3 contra los tipos generados, copiando los tableros aprobados de v189 (vigentes en v192), con MSW y axe. No toques el lienzo, las specs, el back ni la tabla de estado del plan. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
 ```
 
 ## Revisión y cierre
@@ -147,4 +147,4 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Para decidir
 
-Nada: los tableros v158 a v169 y las decisiones 28, 35, 43, 46, 52, 68, 69, 77, 78, 206, 261 a 264, 270 y 278 resuelven el producto.
+Nada: los tableros aprobados de v189 y las decisiones 28, 35, 43, 46, 52, 68, 69, 77, 78, 206, 261 a 264, 270 y 278 resuelven el producto.

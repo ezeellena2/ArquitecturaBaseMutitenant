@@ -1,6 +1,6 @@
 # E23 · El asistente, con Casos · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/23-asistente.md`, con `23-parte-datos-y-contrato.md` y `23-parte-pagado-y-verificar.md`. Tableros aprobados: lienzo v175, salvo los que la spec da como «Se redibujan» (261 a 264, 270, 271 y 278), que se aprueban antes de F2. ADR de la etapa: 0054, 0055 y 0070.
+**Estado:** pendiente · Spec: `docs/plans/formularios/23-asistente.md`, con `23-parte-datos-y-contrato.md` y `23-parte-pagado-y-verificar.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192. ADR de la etapa: 0054, 0055 y 0070.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ Leé AGENTS.md, este plan, la spec de la E23 con sus partes, las ADR 0048, 0051,
 
 ## Front
 
-Siguen los tableros v175 y las reglas de toda la app (160 a 164, 173 a 175, 180 y 261 a 264), con i18n, tipos generados y axe.
+Siguen los tableros aprobados de v189 (vigentes en v192) y las reglas de toda la app (160 a 164, 173 a 175, 180 y 261 a 264), con i18n, tipos generados y axe.
 
 1. **F1 · Tipos y llamadas.** Suma a `F/src/modules/whatsapp/assistant/api/`, `whatsapp/chats/api/`, `forms/api/` y `assistant/api/`, con zod estricto contra los ejemplos.
 2. **F2 · La pantalla «Asistente».** `/org/whatsapp/asistente`, en `F/src/modules/whatsapp/assistant/pages/AssistantPage.tsx` y en el panel de WhatsApp, con `whatsapp.manage`: `WA-Asistente` y su teléfono, `WA-Asistente-Casos`, `WA-Asistente-Probar`, `WA-Asistente-Limites` y `WA-Modo-Atencion`. Un solo Guardar manda el agente y la atención que cambiaron, y «Probar» va como la spec. Límites suma el tope de ofrecimientos y «Volver a ofrecer un formulario rechazado» (270 y 278); la bandeja y lo que se elige, en la pieza (262), y los casos, un dato por columna (263). Con `useAssistantProposal`, los adaptadores de `assistant.agent.edit@1` (la pantalla) y de `whatsappattention.edit@1` (Atención). Probar sin cupo del día se apaga con `Button.disabledReason` y el texto en una organización de `assistant/components/LimitReached.tsx` (F13 de la base 2), sin importar el módulo Assistant. Tests: los de su fila en la spec, y Probar con cinco mensajes, sin «Ver respuestas» y con el cupo del día agotado (271).
@@ -136,7 +136,7 @@ Siguen los tableros v175 y las reglas de toda la app (160 a 164, 173 a 175, 180 
 **Texto para el chat del Front**
 
 ```text
-Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-23-asistente.md y la spec de la E23. Esperá K1, corré npm run contracts y hacé F1 a F9 contra los tipos generados, copiando los tableros aprobados y, los que la spec da como «Se redibujan», su redibujo aprobado, con MSW y axe. No toques el lienzo, las specs, el back ni la tabla de estado del plan. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
+Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-23-asistente.md y la spec de la E23. Esperá K1, corré npm run contracts y hacé F1 a F9 contra los tipos generados, copiando los tableros aprobados de v189 (vigentes en v192), con MSW y axe. No toques el lienzo, las specs, el back ni la tabla de estado del plan. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
 ```
 
 ## Revisión y cierre
