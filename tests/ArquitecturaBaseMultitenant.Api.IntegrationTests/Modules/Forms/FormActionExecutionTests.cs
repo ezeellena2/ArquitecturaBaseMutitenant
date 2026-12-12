@@ -8,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
@@ -19,7 +18,6 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
-using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -91,6 +89,13 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         Assert.Equal(JsonValueKind.Null, detail.GetProperty("respondent").ValueKind);
         var recordId = detail.GetProperty("recordId").GetGuid();
         var version = detail.GetProperty("version").GetUInt32();
+        var workflowPath = $"{FormsTestData.Forms}/{formId:D}/records/{recordId:D}/workflow";
+        var workflow = await GetAsync(author, workflowPath);
+        Assert.Equal(1, workflow.GetProperty("ruleRevision").GetInt32());
+        Assert.Equal("Supervisor", workflow.GetProperty("approval").GetProperty("roleName").GetString());
+        Assert.False(workflow.GetProperty("approval").GetProperty("canDecide").GetBoolean());
+        using (var privateData = await approver.GetAsync(workflowPath, Ct))
+            Assert.Equal(HttpStatusCode.Forbidden, privateData.StatusCode);
         using (var wrongRole = await DecideAsync(author))
         {
             Assert.Equal(HttpStatusCode.Forbidden, wrongRole.StatusCode);
@@ -111,6 +116,10 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         using var approval = await DecideAsync(approver);
         Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
         Assert.Single((await GetAsync(approver, path)).GetProperty("items").EnumerateArray());
+        var decided = await GetAsync(author, workflowPath);
+        Assert.Equal("Approved", decided.GetProperty("approval").GetProperty("state").GetString());
+        var decision = Assert.Single(decided.GetProperty("activity").EnumerateArray(), row => row.GetProperty("kind").GetString() == "Decision");
+        Assert.False(string.IsNullOrWhiteSpace(decision.GetProperty("actor").GetString()));
 
         static async Task<JsonElement> GetAsync(HttpClient client, string url)
         {
@@ -294,6 +303,20 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
         Assert.Equal(FormActionExecutionState.InProgress, (await ActionsAsync(host.Services, tenantId, result.Value.RecordId))[0].State);
 
+        await InTenantAsync(host.Services, tenantId, async services =>
+        {
+            await services.GetRequiredService<IFormActionService>().GiveUpAsync(new ReconcileFormAction(tenantId, actions[0].Id), Ct);
+            return true;
+        });
+        var uncertain = (await ActionsAsync(host.Services, tenantId, result.Value.RecordId))[0];
+        Assert.Equal(FormActionExecutionState.Uncertain, uncertain.State);
+        var path = $"{FormsTestData.Forms}/{capture.DefinitionId:D}/records/{result.Value.RecordId:D}/executions/{uncertain.Id:D}/retry";
+        using var retry = await FormsTestData.PostIdempotentAsync(http, path, new { version = uncertain.Version });
+        Assert.True(retry.IsSuccessStatusCode, await retry.Content.ReadAsStringAsync(Ct));
+        using var stale = await FormsTestData.PostIdempotentAsync(http, path, new { version = uncertain.Version });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
+
         var reconciled = await InTenantAsync(host.Services, tenantId,
             services => services.GetRequiredService<IFormActionService>().ConsumeAsync(new ReconcileFormAction(tenantId, actions[0].Id), Ct));
         Assert.True(reconciled.IsSuccess);
@@ -368,6 +391,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         {
             services.RemoveAll<IFormActionRecipientRetryChannel>();
             services.AddSingleton<IFormActionRecipientRetryChannel>(channel);
+            services.AddSingleton<IStructuredRecordActionChannel>(new ProbeRecipientDeliveryChannel(channel));
         }));
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Reintento de aviso");
         using var http = client;
@@ -378,7 +402,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         var actions = await ActionsAsync(host.Services, tenantId, captured.Value.RecordId);
         var recipient = FormActionRecipient.Create(actions[1].Id, FormActionRecipientKind.Member, FormActionRecipientChannel.WhatsApp,
             ownerId, contactId: null);
-        recipient.UpdateDelivery(FormActionRecipientState.Unconfirmed);
+        recipient.SetOutboxMessage(channel.MessageId);
         await InTenantAsync(host.Services, tenantId, provider => provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
             var action = await provider.GetRequiredService<IFormActionRepository>().LockAsync(actions[1].Id, ct);
@@ -387,26 +411,35 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct));
 
-        await using var scope = host.Services.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        var actor = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(
-            new ExecutionActor(ownerId, Access.Business, tenantId, "es-AR", "America/Argentina/Buenos_Aires") { TenantKind = TenantKind.Business }, Ct);
-        Assert.True(actor.IsSuccess, actor.IsFailure ? actor.Error.Code : null);
-        using var ownerScope = services.GetRequiredService<IExecutionActorScope>().Enter(actor.Value);
-        var service = services.GetRequiredService<IFormActionService>();
-        var beforeReview = await service.RetryRecipientAsync(capture.DefinitionId, captured.Value.RecordId, actions[1].Id,
-            recipient.Id, recipient.Version, Ct);
-        Assert.Equal(FormActionExecutionErrors.NotRetryable.Code, beforeReview.Error.Code);
+        var path = $"{FormsTestData.Forms}/{capture.DefinitionId:D}/records/{captured.Value.RecordId:D}";
+        var actionPath = $"{path}/executions/{actions[1].Id:D}/recipients/{recipient.Id:D}/retry";
+        var pending = await ReadRecipientAsync();
+        Assert.Equal("Unconfirmed", pending.GetProperty("state").GetString());
+        Assert.False(pending.GetProperty("canRetry").GetBoolean());
+        var version = recipient.Version;
+        using (var tooSoon = await FormsTestData.PostIdempotentAsync(http, actionPath, new { version }))
+            Assert.Equal(HttpStatusCode.Conflict, tooSoon.StatusCode);
 
+        channel.ReviewedBy = ownerId;
         channel.ReviewedAtUtc = DateTime.UnixEpoch;
-        var retried = await service.RetryRecipientAsync(capture.DefinitionId, captured.Value.RecordId, actions[1].Id,
-            recipient.Id, recipient.Version, Ct);
-        Assert.True(retried.IsSuccess, retried.IsFailure ? retried.Error.Code : null);
-        Assert.NotEqual(recipient.Version, retried.Value.Version);
+        var reviewed = await ReadRecipientAsync();
+        Assert.True(reviewed.GetProperty("canRetry").GetBoolean());
+        Assert.False(string.IsNullOrWhiteSpace(reviewed.GetProperty("review").GetProperty("by").GetString()));
+        using var retried = await FormsTestData.PostIdempotentAsync(http, actionPath, new { version });
+        Assert.True(retried.IsSuccessStatusCode, await retried.Content.ReadAsStringAsync(Ct));
+        Assert.NotEqual(version, (await retried.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("version").GetUInt32());
         Assert.Equal(1, channel.RetryCount);
         var current = (await ActionsAsync(host.Services, tenantId, captured.Value.RecordId))[1];
         Assert.Equal(FormActionExecutionState.Done, current.State);
         Assert.Equal(FormExecutionLastRequestKind.RetryRecipient, current.LastRequestKind);
+
+        async Task<JsonElement> ReadRecipientAsync()
+        {
+            var workflow = await http.GetFromJsonAsync<JsonElement>($"{path}/workflow", Ct);
+            var notice = Assert.Single(workflow.GetProperty("activity").EnumerateArray(), item =>
+                item.GetProperty("executionId").GetGuid() == actions[1].Id);
+            return Assert.Single(notice.GetProperty("recipients").EnumerateArray());
+        }
     }
 
     [Theory]
@@ -565,17 +598,39 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
     private sealed class ProbeRecipientChannel : IFormActionRecipientRetryChannel
     {
         public FormActionRecipientChannel Channel => FormActionRecipientChannel.WhatsApp;
+        public Guid MessageId { get; } = Guid.NewGuid();
+        public Guid? ReviewedBy { get; set; }
         public DateTime? ReviewedAtUtc { get; set; }
         public int RetryCount { get; private set; }
 
         public Task<FormActionRecipientDeliveryRow> ReadDeliveryAsync(FormActionRecipient recipient, CancellationToken ct) =>
-            Task.FromResult(new FormActionRecipientDeliveryRow(recipient.State, recipient.FailureCode, ReviewedAtUtc));
+            Task.FromResult(new FormActionRecipientDeliveryRow(FormActionRecipientState.Unconfirmed, null, ReviewedAtUtc));
 
         public Task<Result<Guid>> EnqueueRetryAsync(FormActionContext context, FormActionRecipient recipient, CancellationToken ct)
         {
             RetryCount++;
             return Task.FromResult(Result.Success(Guid.NewGuid()));
         }
+    }
+
+    private sealed class ProbeRecipientDeliveryChannel(ProbeRecipientChannel retry) : IStructuredRecordActionChannel
+    {
+        public Task<StructuredActionReach> GetReachAsync(StructuredRecipient recipient, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<Result<StructuredActionReceipt>> SendAsync(StructuredActionMessage message, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<PagedResult<StructuredActionTemplate>> ListTemplatesAsync(PagedRequest page, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<StructuredActionTemplate>> ListTemplatesByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<StructuredActionState>> ReadStatesAsync(IReadOnlyCollection<Guid> keys, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StructuredActionState>>(keys.Contains(retry.MessageId)
+                ? [new StructuredActionState(retry.MessageId, StructuredActionDeliveryState.Unconfirmed, null, retry.ReviewedBy, retry.ReviewedAtUtc)]
+                : []);
     }
 
     private sealed class ProbeNoticeChannel(ConcurrentQueue<StructuredActionMessage> notices, bool openWindow,

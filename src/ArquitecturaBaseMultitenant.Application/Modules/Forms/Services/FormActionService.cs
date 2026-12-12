@@ -1,18 +1,13 @@
 using System.Diagnostics;
-using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
-using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -24,22 +19,15 @@ internal sealed class FormActionService(
     FormActionDefinitionResolver definitions,
     FormActionModuleGuard module,
     IEnumerable<IFormActionEffect> effects,
-    IEnumerable<IFormActionRecipientRetryChannel> recipientChannels,
     FormActionPlanBuilder plan,
-    FormActionRoleGuard roles,
     IUnitOfWork unitOfWork,
-    IMessageQueue queue,
     ITenantContext tenant,
-    ICurrentUser currentUser,
-    IPermissionService permissions,
     TimeProvider clock,
     ILogger<FormActionService> logger) : IFormActionService
 {
     private static readonly ActivitySource Trace = new(FormActionTracing.SourceName);
     private static readonly TimeSpan ReconciliationDeferredFor = TimeSpan.FromMinutes(15);
     private readonly Dictionary<FormRuleActionKind, IFormActionEffect> _effects = effects.ToDictionary(effect => effect.Kind);
-    private readonly Dictionary<FormActionRecipientChannel, IFormActionRecipientRetryChannel> _recipientChannels =
-        recipientChannels.ToDictionary(channel => channel.Channel);
 
     public Task<Result> ConsumeAsync(ExecuteFormAction message, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, nameof(ExecuteFormAction),
@@ -56,100 +44,6 @@ internal sealed class FormActionService(
     public Task GiveUpAsync(ReconcileFormAction message, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "HoldFormAction",
             () => GiveUpAsync(message.TenantId, message.ExecutionId, reconcile: true, ct));
-
-    public Task<Result<VersionResponse>> RetryAsync(Guid definitionId, Guid recordId, Guid executionId, uint version, CancellationToken ct) =>
-        OperationLog.RunAsync<VersionResponse>(logger, clock, "RetryFormAction", async () =>
-        {
-            if (await RetryActorAsync(ct) is not { } userId)
-                return Error.Forbidden("Http.Forbidden", "You do not have permission to retry a form action.");
-
-            var result = await unitOfWork.ExecuteInTransactionAsync<Result<FormActionExecution>>(async token =>
-            {
-                var record = await records.LockAsync(recordId, token);
-                if (record is null || record.DefinitionId != definitionId
-                    || await executions.LockAsync(executionId, token) is not { } action || action.RecordId != recordId)
-                    return FormRecordErrors.NotFound;
-                if (action.Version != version)
-                    throw new ConcurrencyConflictException("The action changed since it was read.");
-                if (!IsCurrent(record) || !await CanRetryAsync(record, action, token))
-                    return FormActionExecutionErrors.NotRetryable;
-
-                var reconcile = action.State == FormActionExecutionState.Uncertain;
-                action.RequestRetry(FormExecutionLastRequestKind.Retry, userId, clock.GetUtcNow().UtcDateTime);
-                if (reconcile) action.Start();
-                await plan.EnqueueAsync(new FormActionReadyRow(action.Id, action.State), token);
-                return action;
-            }, CommitPolicy.OnSuccess, ct);
-            return VersionResponse.Of(result);
-        });
-
-    public Task<Result<VersionResponse>> RetryRecipientAsync(Guid definitionId, Guid recordId, Guid executionId, Guid recipientId,
-        uint version, CancellationToken ct) =>
-        OperationLog.RunAsync<VersionResponse>(logger, clock, "RetryFormActionRecipient", async () =>
-        {
-            if (await RetryActorAsync(ct) is not { } userId)
-                return Error.Forbidden("Http.Forbidden", "You do not have permission to retry a form action.");
-            var saved = await unitOfWork.ExecuteInTransactionAsync<Result<FormActionRecipient>>(async token =>
-            {
-                var candidate = await records.FindAsync(recordId, token);
-                if (candidate is null || candidate.DefinitionId != definitionId)
-                    return FormRecordErrors.NotFound;
-                if (!await LockRecipientRetryAsync(candidate, token)) return FormActionExecutionErrors.NotRetryable;
-                var record = await records.LockAsync(recordId, token);
-                if (record is null || record.DefinitionId != definitionId
-                    || await executions.LockAsync(executionId, token) is not { } action || action.RecordId != recordId
-                    || await executions.LockRecipientAsync(action.Id, recipientId, token) is not { } recipient)
-                    return FormRecordErrors.NotFound;
-                if (recipient.Version != version)
-                    throw new ConcurrencyConflictException("The recipient changed since it was read.");
-                if (!IsCurrent(record) || record.LocationAccountId != candidate.LocationAccountId || !HasDestination(recipient)
-                    || !await module.IsEnabledAsync(token)
-                    || !_recipientChannels.TryGetValue(recipient.Channel, out var channel))
-                    return FormActionExecutionErrors.NotRetryable;
-                var delivery = await channel.ReadDeliveryAsync(recipient, token);
-                if (!CanRetryRecipient(recipient.Channel, delivery))
-                    return FormActionExecutionErrors.NotRetryable;
-
-                var (_, definition) = await definitions.ResolveAsync(action, record, token);
-                var queued = await channel.EnqueueRetryAsync(new FormActionContext(action, record, definition), recipient, token);
-                if (queued.IsFailure) return FormActionExecutionErrors.NotRetryable;
-                recipient.SetOutboxMessage(queued.Value);
-                recipient.UpdateDelivery(FormActionRecipientState.Pending);
-                action.RecordRecipientRetry(userId, clock.GetUtcNow().UtcDateTime);
-                return recipient;
-            }, CommitPolicy.OnSuccess, ct);
-            return VersionResponse.Of(saved);
-        });
-
-    private async Task<Guid?> RetryActorAsync(CancellationToken ct) =>
-        currentUser is { UserId: { } userId, Access: Access.Business }
-        && await permissions.HasPermissionAsync(userId, Domain.Authorization.Permissions.Forms.RulesManage, ct) ? userId : null;
-
-    private async Task<bool> LockRecipientRetryAsync(FormRecord record, CancellationToken ct)
-    {
-        if (record.LocationAccountId is null) return true;
-        foreach (var channel in _recipientChannels.Values)
-            if (!await channel.LockRetryAsync(record, ct)) return false;
-        return true;
-    }
-
-    private static bool CanRetryRecipient(FormActionRecipientChannel channel, FormActionRecipientDeliveryRow delivery) =>
-        delivery.State switch
-        {
-            FormActionRecipientState.Failed =>
-                delivery.FailureCode is "WindowClosed" or "TemplateUnavailable" or "NoConversation" or "SendFailed"
-                || (channel == FormActionRecipientChannel.Email && FormActionEmailDelivery.IsRetryableFailure(delivery.FailureCode)),
-            FormActionRecipientState.Unconfirmed => channel == FormActionRecipientChannel.Email || delivery.ReviewedAtUtc.HasValue,
-            _ => false,
-        };
-
-    private static bool HasDestination(FormActionRecipient recipient) => recipient.Kind switch
-    {
-        FormActionRecipientKind.Member => recipient.UserId.HasValue,
-        FormActionRecipientKind.Contact => recipient.ContactId.HasValue,
-        FormActionRecipientKind.Address => recipient.Address is not null,
-        _ => false,
-    };
 
     public Task<Result> EnqueueRescueAsync(DateTime createdBeforeUtc, int limit, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "RescueFormActions", async () =>
@@ -181,33 +75,13 @@ internal sealed class FormActionService(
 
         using var activity = OpenActivity(execution);
         IFormPreparedAction? prepared = null;
-        if (IsCurrent(record) && await LoadActionAsync(execution, record, ct) is { } action)
+        if (IsCurrent(record) && await definitions.ResolveMatchingAsync(execution, record, ct) is { } action)
         {
             var context = new FormActionContext(execution, record, action);
             prepared = reconcile ? await effect.ReconcileAsync(context, ct) : await effect.PrepareAsync(context, ct);
         }
 
         return await CommitAsync(execution, record.Version, prepared, reconcile, ct);
-    }
-
-    private async Task<FormRuleAction?> LoadActionAsync(FormActionExecution execution, FormRecord record, CancellationToken ct)
-    {
-        var (rule, action) = await definitions.ResolveAsync(execution, record, ct);
-        var version = await records.GetVersionAsync(record.VersionId, ct)
-            ?? throw new InvalidOperationException("The execution refers to a missing sealed form.");
-        var conditions = FormActionConditionsPolicy.Prepare(rule, version);
-        return conditions is not null && await executions.MatchesAsync(record.Id, conditions, ct) ? action : null;
-    }
-
-    private async Task<bool> CanRetryAsync(FormRecord record, FormActionExecution action, CancellationToken ct)
-    {
-        if (!_effects.ContainsKey(action.Kind) || !await module.IsEnabledAsync(ct))
-            return false;
-        if (action.State == FormActionExecutionState.Uncertain) return true;
-        if (action.State != FormActionExecutionState.Failed || action.FailureCode != "RoleWithoutMembers"
-            || await LoadActionAsync(action, record, ct) is not { Kind: FormRuleActionKind.RequestApproval, RoleId: { } roleId } rule)
-            return false;
-        return await roles.ApprovalFailureAsync(roleId, record, rule.SubmitterMayDecide == true, ct) is null;
     }
 
     private async Task<Result> CommitAsync(FormActionExecution candidate, uint recordVersion, IFormPreparedAction? prepared, bool reconcile,
@@ -273,7 +147,7 @@ internal sealed class FormActionService(
                 throw new FormActionReconciliationPendingException();
             case FormActionExecutionState.Uncertain:
                 action.Start();
-                await queue.SendAsync(new ReconcileFormAction(tenant.RequiredTenantId, action.Id),
+                await plan.EnqueueReconciliationAsync(action.Id,
                     FormsQueuedMessageContributor.FormActionFirstReconciliationDelay, ct);
                 return;
             default:
@@ -329,7 +203,7 @@ internal sealed class FormActionService(
         }, CommitPolicy.OnSuccess, ct);
 
     private Task EnqueueDeferredReconciliationAsync(Guid executionId, CancellationToken ct) =>
-        queue.SendAsync(new ReconcileFormAction(tenant.RequiredTenantId, executionId), ReconciliationDeferredFor, ct);
+        plan.EnqueueReconciliationAsync(executionId, ReconciliationDeferredFor, ct);
 
     private static bool IsCurrent(FormRecord record) => record.SupersededAtUtc is null && record.VoidedAtUtc is null;
 

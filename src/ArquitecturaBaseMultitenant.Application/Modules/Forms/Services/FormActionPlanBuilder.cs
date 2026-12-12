@@ -47,4 +47,7 @@ internal sealed class FormActionPlanBuilder(IFormRuleRepository rules, IFormActi
             _ => queue.SendAsync(new ExecuteFormAction(tenantId, action.Id), ct),
         };
     }
+
+    internal Task EnqueueReconciliationAsync(Guid executionId, TimeSpan delay, CancellationToken ct) =>
+        queue.SendAsync(new ReconcileFormAction(tenant.RequiredTenantId, executionId), delay, ct);
 }

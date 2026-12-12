@@ -30,7 +30,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 public sealed partial class BusinessFormRecordsController(IFormRecordQueryService records, IFormRecordExportService exports,
-    IFormDashboardService dashboards, IStoredFileService files, IFormRecordPdfService pdf, IFormRecordHistoryService history) : ControllerBase
+    IFormDashboardService dashboards, IStoredFileService files, IFormRecordPdfService pdf,
+    IFormRecordHistoryService history, IFormRecordWorkflowService workflow) : ControllerBase
 {
     private const string Spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 

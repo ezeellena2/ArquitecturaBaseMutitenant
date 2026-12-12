@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -143,8 +144,6 @@ public sealed partial class RouteIsolationMatrixTests
             "GET /api/organization/forms/{id:guid}/pdf-design",
             "PUT /api/organization/forms/{id:guid}/pdf-design",
             "POST /api/organization/forms/{id:guid}/pdf-design/preview",
-            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/executions/{executionid:guid}/retry",
-            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/executions/{executionid:guid}/recipients/{recipientid:guid}/retry",
             "GET /api/organization/forms/{id:guid}/approvals",
             "GET /api/organization/forms/{id:guid}/approvals/{taskid:guid}",
             "GET /api/organization/forms/{id:guid}/approvals/{taskid:guid}/continuation",
@@ -153,7 +152,6 @@ public sealed partial class RouteIsolationMatrixTests
             "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/correction/questions/{fieldid:guid}/options",
             "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/corrections",
             "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/void",
-            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/workflow",
             "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/pdf",
             "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/history",
             "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/pdf",
@@ -164,6 +162,17 @@ public sealed partial class RouteIsolationMatrixTests
             "POST /api/organization/forms/{id:guid}/own-records/{recordid:guid}/void",
         })
             cases[route] = Shared("E21 K1 publica un 501 sin leer identificadores. B15 prueba los datos ajenos al conectar los servicios.");
+
+        static string OwnRecord(World w) => $"{DefinitionsRoot}/{w.A("forms.definition")}/records/{w.A("forms.record")}";
+        static string ForeignRecord(World w) => $"{DefinitionsRoot}/{w.B("forms.definition")}/records/{w.B("forms.record")}";
+        static Probe Retry(string path) => new(Caller.Business, path, new { version = 1 });
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}/records/{{recordid:guid}}/workflow"] = Foreign(
+            w => new Probe(Caller.Business, ForeignRecord(w) + "/workflow"),
+            w => new Probe(Caller.Business, $"{DefinitionsRoot}/{w.A("forms.definition")}/records/{w.B("forms.record")}/workflow"));
+        const string execution = DefinitionsRoot + "/{id:guid}/records/{recordid:guid}/executions/{executionid:guid}";
+        cases[$"POST {execution}/retry"] = Foreign(w => Retry($"{OwnRecord(w)}/executions/{w.B("forms.execution")}/retry"));
+        cases[$"POST {execution}/recipients/{{recipientid:guid}}/retry"] = Foreign(
+            w => Retry($"{OwnRecord(w)}/executions/{w.A("forms.execution")}/recipients/{w.B("forms.recipient")}/retry"));
     }
 
     private static void AddOwnRecordCases(Dictionary<string, RouteCase> cases)
@@ -211,6 +220,10 @@ public sealed partial class RouteIsolationMatrixTests
             world.OrganizationMark, "AJE", records: 1, FormsRecordsStartUtc, text: world.OrganizationMark);
         (world.Own["forms.definition"], world.Own["forms.record"]) = (own.FormId, own.RecordIds[0]);
         (world.Foreign["forms.definition"], world.Foreign["forms.record"]) = (foreign.FormId, foreign.RecordIds[0]);
+        (world.Own["forms.execution"], world.Own["forms.recipient"]) = await SeedWorkflowAsync(world, world.OrganizationA,
+            world.OwnerA.UserId, own.FormId, own.RecordIds[0]);
+        (world.Foreign["forms.execution"], world.Foreign["forms.recipient"]) = await SeedWorkflowAsync(world, world.OrganizationB,
+            world.OwnerB.UserId, foreign.FormId, foreign.RecordIds[0]);
         world.Foreign["forms.entry-field"] = foreign.FieldId;
         var ownFile = await SeedFormRecordFileAsync(world, world.OrganizationA, own.RecordIds[0], own.FieldId);
         world.Foreign["forms.record-file"] = await SeedFormRecordFileAsync(world, world.OrganizationB, foreign.RecordIds[0], foreign.FieldId);
@@ -227,9 +240,11 @@ public sealed partial class RouteIsolationMatrixTests
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/columns"),
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/{own.RecordIds[0]}"),
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/{own.RecordIds[0]}/files/{ownFile}/content"),
+            (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/{own.RecordIds[0]}/workflow"),
         ]);
         world.SeededTables.AddRange(["tenant.FormDefinitions", "tenant.FormDefinitionStates", "tenant.FormVersions",
-            "tenant.FormPublications", "tenant.FormRecords", "tenant.FormRecordValues", "tenant.FormRecordFiles"]);
+            "tenant.FormPublications", "tenant.FormRecords", "tenant.FormRecordValues", "tenant.FormRecordFiles",
+            "tenant.FormRuleSets", "tenant.FormActionExecutions", "tenant.FormActionRecipients"]);
 
         // Un dato de catálogo en cada lado, y en B, los valores de su persona con la marca.
         world.Own["forms.person-data"] = await PersonDataAsync(world, world.OrganizationA, world.OwnerA.UserId, world.A("forms.catalog"),
@@ -241,6 +256,31 @@ public sealed partial class RouteIsolationMatrixTests
             (Caller.Business, $"{PersonDataRoot}/members/{world.A("member")}"),
         ]);
         world.SeededTables.AddRange(["tenant.FormPersonDataDefinitions", "tenant.FormPersonDataValues"]);
+    }
+
+    private static async Task<(Guid Execution, Guid Recipient)> SeedWorkflowAsync(World world, Guid tenantId, Guid userId,
+        Guid formId, Guid recordId)
+    {
+        await using var scope = world.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var revision = FormRuleSet.Seal(formId, 1, [new FormRule(FormRuleEvent.Received, [],
+            [new FormRuleAction(FormRuleActionKind.NotifySubmitter)])], userId, FormsRecordsStartUtc);
+        var rule = Assert.Single(revision.ReadRules());
+        var execution = FormActionExecution.Create(formId, recordId, revision.Id, rule, Assert.Single(rule.Actions), 0, FormsRecordsStartUtc, null);
+        var recipient = FormActionRecipient.Create(execution.Id, FormActionRecipientKind.Member, FormActionRecipientChannel.WhatsApp, userId, null);
+        execution.Complete();
+        recipient.UpdateDelivery(FormActionRecipientState.Failed, "SendFailed");
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var record = await db.Set<FormRecord>().SingleAsync(row => row.Id == recordId, ct);
+            record.SealRules(revision.Id);
+            db.AddRange(revision, execution, recipient);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        return (execution.Id, recipient.Id);
     }
 
     private static async Task<Guid> SeedFormRecordFileAsync(World world, Guid tenantId, Guid recordId, Guid fieldId)

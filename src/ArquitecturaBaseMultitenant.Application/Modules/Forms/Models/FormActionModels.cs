@@ -3,7 +3,8 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 public sealed record FormActionReadyRow(Guid Id, FormActionExecutionState State);
-public sealed record FormActionRecipientDeliveryRow(FormActionRecipientState State, string? FailureCode, DateTime? ReviewedAtUtc);
+public sealed record FormActionRecipientDeliveryRow(FormActionRecipientState State, string? FailureCode, DateTime? ReviewedAtUtc,
+    Guid? ReviewedBy = null);
 
 public sealed record FormActionContext(FormActionExecution Execution, FormRecord Record, FormRuleAction Action)
 {

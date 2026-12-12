@@ -21,17 +21,23 @@ internal sealed class FormActionRecipientRepository(ApplicationDbContext context
 
     public async Task<FormActionRecipientDeliveryRow> ReadEmailDeliveryAsync(FormActionRecipient recipient, CancellationToken ct)
     {
-        var tenantId = tenant.RequiredTenantId;
-        if (recipient.Channel == FormActionRecipientChannel.Email && recipient.OutboxMessageId is { } id)
-        {
-            var delivery = await context.OutboxMessages.AsNoTracking()
-                .Where(row => row.Id == id && row.TenantId == tenantId && row.Channel == OutboxChannel.Email)
-                .Select(row => new { row.Status, row.LastErrorCode, row.NextAttemptAtUtc })
-                .SingleOrDefaultAsync(ct);
-            if (delivery is not null)
-                return FormActionEmailDelivery.Read(delivery.Status, delivery.LastErrorCode, delivery.NextAttemptAtUtc is not null);
-        }
+        if (recipient.Channel == FormActionRecipientChannel.Email && recipient.OutboxMessageId is { } id
+            && (await ReadEmailDeliveriesAsync([id], ct)).GetValueOrDefault(id) is { } delivery)
+            return delivery;
         return new FormActionRecipientDeliveryRow(recipient.State, recipient.FailureCode, null);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow>> ReadEmailDeliveriesAsync(
+        IReadOnlyCollection<Guid> messageIds, CancellationToken ct)
+    {
+        if (messageIds.Count == 0) return new Dictionary<Guid, FormActionRecipientDeliveryRow>();
+        var tenantId = tenant.RequiredTenantId;
+        Guid[] ids = [.. messageIds];
+        var rows = await context.OutboxMessages.AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.Channel == OutboxChannel.Email && ids.Contains(row.Id))
+            .Select(row => new { row.Id, row.Status, row.LastErrorCode, row.NextAttemptAtUtc }).ToArrayAsync(ct);
+        return rows.ToDictionary(row => row.Id,
+            row => FormActionEmailDelivery.Read(row.Status, row.LastErrorCode, row.NextAttemptAtUtc is not null));
     }
 
     public async Task<IReadOnlyList<FormActionRecipient>> ListDeliveriesAsync(FormActionRecipientChannel channel,

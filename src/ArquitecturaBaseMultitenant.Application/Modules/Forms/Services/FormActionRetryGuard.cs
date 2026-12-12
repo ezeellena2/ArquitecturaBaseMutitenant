@@ -1,0 +1,62 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+internal sealed class FormActionRetryGuard(FormActionModuleGuard module, FormActionRoleGuard roles,
+    IEnumerable<IFormActionEffect> effects, IEnumerable<IFormActionRecipientRetryChannel> channels,
+    ICurrentUser currentUser, IPermissionService permissions)
+{
+    private readonly HashSet<FormRuleActionKind> _effectKinds = effects.Select(effect => effect.Kind).ToHashSet();
+    private readonly Dictionary<FormActionRecipientChannel, IFormActionRecipientRetryChannel> _channels =
+        channels.ToDictionary(channel => channel.Channel);
+
+    internal async Task<Guid?> FindActorAsync(CancellationToken ct) =>
+        currentUser is { UserId: { } userId, Access: Access.Business }
+        && await permissions.HasPermissionAsync(userId, Permissions.Forms.RulesManage, ct) ? userId : null;
+
+    internal Task<bool> IsModuleEnabledAsync(CancellationToken ct) => module.IsEnabledAsync(ct);
+    internal bool HasEffect(FormRuleActionKind kind) => _effectKinds.Contains(kind);
+    internal IFormActionRecipientRetryChannel? FindChannel(FormActionRecipientChannel channel) => _channels.GetValueOrDefault(channel);
+
+    internal async Task<bool> LockRecipientsAsync(FormRecord record, CancellationToken ct)
+    {
+        if (record.LocationAccountId is null) return true;
+        foreach (var channel in _channels.Values)
+            if (!await channel.LockRetryAsync(record, ct)) return false;
+        return true;
+    }
+
+    internal static bool IsCurrent(FormRecord record) => record.SupersededAtUtc is null && record.VoidedAtUtc is null;
+
+    internal static bool IsFailedApproval(FormActionExecution execution) => execution is
+        { Kind: FormRuleActionKind.RequestApproval, State: FormActionExecutionState.Failed, FailureCode: "RoleWithoutMembers" };
+
+    internal async Task<bool> HasApprovalDecidersAsync(FormRecord record, FormRuleAction? definition, CancellationToken ct) =>
+        definition is { Kind: FormRuleActionKind.RequestApproval, RoleId: { } roleId }
+        && await roles.ApprovalFailureAsync(roleId, record, definition.SubmitterMayDecide == true, ct) is null;
+
+    internal bool CanRetryRecipient(FormActionRecipient recipient, FormActionRecipientDeliveryRow delivery) =>
+        HasDestination(recipient) && _channels.ContainsKey(recipient.Channel) && CanRetryDelivery(recipient.Channel, delivery);
+
+    private static bool CanRetryDelivery(FormActionRecipientChannel channel, FormActionRecipientDeliveryRow delivery) => delivery.State switch
+    {
+        FormActionRecipientState.Failed => delivery.FailureCode is "WindowClosed" or "TemplateUnavailable" or "NoConversation" or "SendFailed"
+            || (channel == FormActionRecipientChannel.Email && FormActionEmailDelivery.IsRetryableFailure(delivery.FailureCode)),
+        FormActionRecipientState.Unconfirmed => channel == FormActionRecipientChannel.Email || delivery.ReviewedAtUtc.HasValue,
+        _ => false,
+    };
+
+    private static bool HasDestination(FormActionRecipient recipient) => recipient.Kind switch
+    {
+        FormActionRecipientKind.Member => recipient.UserId.HasValue,
+        FormActionRecipientKind.Contact => recipient.ContactId.HasValue,
+        FormActionRecipientKind.Address => recipient.Address is not null,
+        _ => false,
+    };
+}

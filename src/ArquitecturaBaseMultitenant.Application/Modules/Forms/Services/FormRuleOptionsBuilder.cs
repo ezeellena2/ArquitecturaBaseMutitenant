@@ -14,8 +14,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IFormCatalogRepository catalogLocks,
-    IFormPersonDataRepository dataLocks, IRoleReader roles, IMemberDirectoryReader members, IMemberReader memberIds,
+internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IRoleReader roles, IMemberDirectoryReader members, IMemberReader memberIds,
     IStructuredRecordActionChannel templates, FormOfferBuilder offers)
 {
     public async Task<PagedResult<FormRuleRoleOptionResponse>> ListRolesAsync(FormRulePageRequest page, CancellationToken ct)
@@ -66,13 +65,9 @@ internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IFormC
     }
 
     public async Task<Result<IReadOnlyList<FormRuleOptionLabel>>> CheckReferencesAsync(IReadOnlyList<FormRule> rules,
-        IReadOnlyList<FormDraftQuestion> questions, IReadOnlyList<FormSealedRule> previous, CancellationToken ct)
+        IReadOnlyList<FormDraftQuestion> questions, IReadOnlyList<FormDraftQuestion> catalogQuestions,
+        IReadOnlyList<FormSealedRule> previous, CancellationToken ct)
     {
-        var referenced = rules.SelectMany(rule => rule.Conditions.Select(condition => condition.FieldId)
-            .Concat(rule.Actions.Select(action => action.FieldId).OfType<Guid>())).ToHashSet();
-        var catalogQuestions = questions.Where(question => question.CatalogId is not null && referenced.Contains(question.FieldId)).ToArray();
-        await dataLocks.LockForDefinitionAsync(null, null, ct);
-        await catalogLocks.LockAsync([.. catalogQuestions.Select(question => question.CatalogId!.Value).Distinct()], ct);
         var catalogRows = await LoadCatalogsAsync(catalogQuestions, ct);
         var selected = await ReadSelectionsAsync(rules, questions, catalogRows, previous, ct);
         var invalid = CheckSelectedOptions(rules, selected.QuestionOptions)

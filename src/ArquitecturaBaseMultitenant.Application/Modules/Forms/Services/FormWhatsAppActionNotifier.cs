@@ -41,7 +41,7 @@ internal sealed class FormWhatsAppActionNotifier(FormWhatsAppRecipientBuilder ta
     public async Task<FormActionRecipientDeliveryRow> ReadDeliveryAsync(FormActionRecipient recipient, CancellationToken ct)
     {
         if (recipient.OutboxMessageId is { } id && (await channel.ReadStatesAsync([id], ct)).SingleOrDefault() is { } current)
-            return Delivery(current);
+            return FormActionDeliveryPolicy.ReadWhatsApp(current);
         return new(recipient.State, recipient.FailureCode, null);
     }
 
@@ -93,29 +93,11 @@ internal sealed class FormWhatsAppActionNotifier(FormWhatsAppRecipientBuilder ta
             row.SetLocationAccount(result.Value.LocationAccountId);
             return;
         }
-        var code = result.IsSuccess ? "SendFailed" : FailureCode(result.Error.Code);
+        var code = result.IsSuccess ? "SendFailed" : FormActionDeliveryPolicy.FailureCode(result.Error.Code);
         var state = context.Action.Kind == FormRuleActionKind.NotifySubmitter && code == "NoConversation"
             ? FormActionRecipientState.NotApplicable : FormActionRecipientState.Failed;
         row.UpdateDelivery(state, code);
     }
-
-    internal static FormActionRecipientDeliveryRow Delivery(StructuredActionState state) => new(state.State switch
-    {
-        StructuredActionDeliveryState.Sent => FormActionRecipientState.Sent,
-        StructuredActionDeliveryState.Delivered => FormActionRecipientState.Delivered,
-        StructuredActionDeliveryState.Read => FormActionRecipientState.Read,
-        StructuredActionDeliveryState.Failed => FormActionRecipientState.Failed,
-        StructuredActionDeliveryState.Unconfirmed => FormActionRecipientState.Unconfirmed,
-        _ => FormActionRecipientState.Pending,
-    }, state.FailureCode is { } code ? FailureCode(code) : null, state.ReviewedAtUtc);
-
-    private static string FailureCode(string code) => code switch
-    {
-        StructuredActionErrors.NoConversationCode => "NoConversation",
-        StructuredActionErrors.WindowClosedCode or "WhatsApp.Send.WindowClosed" => "WindowClosed",
-        StructuredActionErrors.TemplateUnavailableCode => "TemplateUnavailable",
-        _ => "SendFailed",
-    };
 
     private static Guid NoticeKey(Guid execution, StructuredRecipient target) => new(SHA256.HashData(Encoding.UTF8.GetBytes(
         $"form-whatsapp:{execution:N}:{target.Kind}:{target.UserId ?? target.ContactId:N}")).AsSpan(0, 16));

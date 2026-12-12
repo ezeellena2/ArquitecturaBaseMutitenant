@@ -86,7 +86,7 @@ public static class FormsModule
         services.AddScoped<FormActionDefinitionResolver>();
         services.AddScoped<FormActionModuleGuard>();
         services.AddScoped<FormActionRoleGuard>();
-        services.AddScoped<IFormActionEffect, FormApprovalEffect>();
+        services.AddScoped<IFormActionEffect, FormApprovalWriter>();
         services.AddScoped<IFormApprovalService, FormApprovalService>();
         services.AddScoped<FormRecordMutationGuard>();
         services.AddFormRecordCorrections();
@@ -97,6 +97,7 @@ public static class FormsModule
         services.AddScoped<IPendingItemSource, FormApprovalPendingItems>();
         services.AddScoped<FormActionStallNotifier>();
         services.AddScoped<IFormActionService, FormActionService>();
+        services.AddFormRecordWorkflow();
         services.AddScoped<IFormActionStallService, FormActionStallService>();
         services.AddScoped<IQueuedMessageConsumer<ExecuteFormAction>>(provider => provider.GetRequiredService<IFormActionService>());
         services.AddScoped<IQueuedMessageConsumer<ReconcileFormAction>>(provider => provider.GetRequiredService<IFormActionService>());

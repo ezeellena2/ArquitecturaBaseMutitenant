@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -75,9 +76,19 @@ public sealed class FormEmailActionTests(ApiFactory factory)
 
             var reader = services.GetRequiredService<IFormActionRecipientRepository>();
             Assert.Equal(FormActionRecipientState.Pending, (await reader.ReadEmailDeliveryAsync(row, Ct)).State);
-            var copied = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            var uow = services.GetRequiredService<IUnitOfWork>();
+            var delivered = await uow.ExecuteInTransactionAsync(_ =>
             {
                 message.MarkSent(utc.AddMinutes(1));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(delivered.IsSuccess);
+            Assert.Equal(FormActionRecipientState.Pending, row.State);
+            var deliveries = await reader.ReadEmailDeliveriesAsync([message.Id, Guid.NewGuid()], Ct);
+            Assert.Equal(FormActionRecipientState.Sent, Assert.Single(deliveries).Value.State);
+
+            var copied = await uow.ExecuteInTransactionAsync(async ct =>
+            {
                 var participant = services.GetServices<IOutboxRetentionParticipant>()
                     .Single(item => item.GetType().Name == "FormEmailRetentionParticipant");
                 await participant.ConsolidateOrganizationAsync(tenantId,
@@ -89,6 +100,15 @@ public sealed class FormEmailActionTests(ApiFactory factory)
             Assert.Equal(FormActionRecipientState.Sent, row.State);
             return true;
         });
+
+        var path = $"{FormsTestData.Forms}/{formId:D}/records/{recordId:D}/workflow";
+        var workflow = await owner.GetFromJsonAsync<JsonElement>(path, Ct);
+        var notice = Assert.Single(workflow.GetProperty("activity").EnumerateArray());
+        var delivery = Assert.Single(notice.GetProperty("recipients").EnumerateArray());
+        Assert.Equal("Email", delivery.GetProperty("channel").GetString());
+        Assert.Equal("destino@example.test", delivery.GetProperty("address").GetString());
+        Assert.Equal(attach ? "Failed" : "Sent", delivery.GetProperty("state").GetString());
+        Assert.False(delivery.GetProperty("canRetry").GetBoolean());
 
         Task<Result> RunAsync() => InTenantAsync(tenantId, services =>
             services.GetRequiredService<IFormActionService>().ConsumeAsync(new ExecuteFormAction(tenantId, execution.Id), Ct));

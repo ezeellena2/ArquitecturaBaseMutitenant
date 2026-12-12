@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Abre una aprobación dentro de la UoW del motor, con las condiciones de la revisión sellada.</summary>
-internal sealed class FormApprovalEffect(IFormApprovalRepository approvals, FormActionRoleGuard roles,
+internal sealed class FormApprovalWriter(IFormApprovalRepository approvals, FormActionRoleGuard roles,
     FormApprovalNoticeIssuer notices, TimeProvider clock) : IFormActionEffect
 {
     public FormRuleActionKind Kind => FormRuleActionKind.RequestApproval;

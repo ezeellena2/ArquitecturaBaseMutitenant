@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
@@ -20,9 +19,8 @@ public sealed partial class BusinessFormRecordsController
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetWorkflow([FromRoute] Guid id, [FromRoute] Guid recordId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetWorkflow([FromRoute] Guid id, [FromRoute] Guid recordId, CancellationToken ct) =>
+        (await workflow.GetAsync(id, recordId, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/records/{recordId:guid}/pdf")]
     [HasPermission(Permissions.Forms.RecordsRead)]

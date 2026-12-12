@@ -10,7 +10,6 @@ using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -24,7 +23,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RulesManage)]
-public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdfDesignService pdf) : ControllerBase
+public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdfDesignService pdf, IFormActionRetryService retry) : ControllerBase
 {
     [HttpGet("{id:guid}/rules")]
     [ProducesResponseType<FormRulesResponse>(200)]
@@ -154,12 +153,11 @@ public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdf
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult RetryExecution([FromRoute] Guid id,
+    public async Task<IActionResult> RetryExecution([FromRoute] Guid id,
         [FromRoute] Guid recordId,
         [FromRoute] Guid executionId,
-        [FromBody] FormActionRetryHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromBody] FormActionRetryHttpRequest request, CancellationToken ct) =>
+        (await retry.RetryAsync(id, recordId, executionId, request.Version, ct)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/{recordId:guid}/executions/{executionId:guid}/recipients/{recipientId:guid}/retry")]
     [Idempotent]
@@ -171,11 +169,10 @@ public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdf
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult RetryRecipient([FromRoute] Guid id,
+    public async Task<IActionResult> RetryRecipient([FromRoute] Guid id,
         [FromRoute] Guid recordId,
         [FromRoute] Guid executionId,
         [FromRoute] Guid recipientId,
-        [FromBody] FormActionRetryHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromBody] FormActionRetryHttpRequest request, CancellationToken ct) =>
+        (await retry.RetryRecipientAsync(id, recordId, executionId, recipientId, request.Version, ct)).ToActionResult(this);
 }

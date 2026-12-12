@@ -11,7 +11,7 @@ internal sealed class FormWhatsAppSettlementWriter(IFormActionRecipientRepositor
 {
     public async Task ObserveAsync(StructuredActionState state, CancellationToken ct)
     {
-        var incoming = FormWhatsAppActionNotifier.Delivery(state);
+        var incoming = FormActionDeliveryPolicy.ReadWhatsApp(state);
         foreach (var recipient in await recipients.ListDeliveriesAsync(FormActionRecipientChannel.WhatsApp, [state.Key], ct))
         {
             var reviewed = incoming.State == FormActionRecipientState.Unconfirmed && incoming.ReviewedAtUtc is not null;

@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Recupera solo el contenido sellado por la ejecución, aun si se guardó una revisión posterior.</summary>
-internal sealed class FormActionDefinitionResolver(IFormRuleRepository rules)
+internal sealed class FormActionDefinitionResolver(IFormRuleRepository rules, IFormActionRepository executions, IFormRecordRepository records)
 {
     internal async Task<(FormSealedRule Rule, FormRuleAction Action)> ResolveAsync(FormActionExecution execution, FormRecord record,
         CancellationToken ct)
@@ -19,5 +19,14 @@ internal sealed class FormActionDefinitionResolver(IFormRuleRepository rules)
             throw new InvalidOperationException("The execution refers to a missing sealed action.");
 
         return (rule, action.Definition);
+    }
+
+    internal async Task<FormRuleAction?> ResolveMatchingAsync(FormActionExecution execution, FormRecord record, CancellationToken ct)
+    {
+        var (rule, action) = await ResolveAsync(execution, record, ct);
+        var version = await records.GetVersionAsync(record.VersionId, ct)
+            ?? throw new InvalidOperationException("The execution refers to a missing sealed form.");
+        var conditions = FormActionConditionsPolicy.Prepare(rule, version);
+        return conditions is not null && await executions.MatchesAsync(record.Id, conditions, ct) ? action : null;
     }
 }

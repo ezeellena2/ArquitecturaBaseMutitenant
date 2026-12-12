@@ -14,7 +14,8 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormRuleService(IFormRuleRepository revisions, IFormPublicationRepository publications, IFormReader forms,
-    FormRuleOptionsBuilder options, FormRuleAccessGuard access, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<FormRuleService> logger)
+    FormRuleOptionsBuilder options, FormRuleAccessGuard access, FormRuleReferenceGuard references, IUnitOfWork unitOfWork,
+    TimeProvider clock, ILogger<FormRuleService> logger)
     : IFormRuleService
 {
     public Task<Result<FormRulesResponse>> GetAsync(Guid formId, CancellationToken ct) =>
@@ -91,7 +92,8 @@ internal sealed class FormRuleService(IFormRuleRepository revisions, IFormPublic
         var normalized = FormRulesPolicy.Normalize(rules!);
         if (FormRulesPolicy.RequiresRecordRead(normalized) && !await access.CanReadRecordsAsync(actor.Value, ct))
             return FormRuleErrors.RecordsReadRequired;
-        var checkedOptions = await options.CheckReferencesAsync(normalized, questions, current?.ReadRules() ?? [], ct);
+        var catalogQuestions = await references.LockCatalogsAsync(normalized, questions, ct);
+        var checkedOptions = await options.CheckReferencesAsync(normalized, questions, catalogQuestions, current?.ReadRules() ?? [], ct);
         if (checkedOptions.IsFailure) return checkedOptions.Error;
         if (current?.HasSameRules(normalized) == true || (current is null && normalized.Count == 0))
             return new FormRuleRevisionUpdatedResponse(expectedRevision);
