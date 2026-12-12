@@ -1,10 +1,11 @@
 # E24 · Varios asistentes, uno por equipo · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/24-varios-asistentes.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192. No hay decisión de producto pendiente.
+**Estado:** en curso · Spec: `docs/plans/formularios/24-varios-asistentes.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0–K1 | Pendiente |
+| Contrato | K0 | Verificado contra E23 en `main` |
+| Contrato | K1 | En verificación |
 | Back | B1–B6 | Pendiente |
 | Front | F1–F3 | Pendiente |
 
@@ -25,7 +26,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | `MaxMemberPreview` | `WhatsAppFeature.MaxMemberPreview = 3`, acotado en `WhatsAppAttentionContractContributor` | `teams[]` de la lista usa ese tope, en el mismo contribuidor |
 | Front de equipos | `whatsapp/teams/components/TeamDialog.tsx` y `teams/pages/TeamsPage.tsx` | F2 copia la lista; F3 suma al diálogo |
 | Lista de asistentes | el tablero `WA-Asistentes` dice «4 asistentes · 1 de baja» en la banda | suma `filter-counts` (K1) |
-| [E23] agentes, rutas e historial | todavía no existen | K0 |
+| [E23] agentes, rutas e historial | `IConversationAgentReader`, `IConversationAgentSettings`, `IConversationAgentActionReader`, el historial por conversación y las rutas de atención están en `main` | La selección queda en WhatsApp y los puertos del agente reciben su id |
 
 ## Contrato
 
@@ -145,7 +146,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 ## Cambios al contrato
 
 - El detalle por id incluye nombre, condición de principal y estado. La ficha directa puede abrirse sin pedir el listado de asistentes.
-- Al preparar el contrato se verificaron los nombres de equipos y permisos en E11 y la procedencia de respuestas en E15. La publicación de K1 espera el contrato y los puertos de E23 en `main`. Los nueve endpoints nuevos deben conservar el cupo de su conversación aunque cambie el equipo.
+- K0 verificó los equipos y permisos de E11, la procedencia de E15 y los puertos de E23 en `main`. La selección de formularios `GET assistant/agent/form-options` sigue disponible porque es común a todos los asistentes. El cupo pertenece a la conversación aunque cambie el equipo.
 
 ## Para decidir
 
