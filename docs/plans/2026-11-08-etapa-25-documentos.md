@@ -10,11 +10,9 @@
 
 ## Forma de trabajo
 
-Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](../decisions/0071-conductor-en-carriles.md)): contrato primero; después los carriles del back y el front a la vez; la revisión en paralelo, con los tests enteros y los detectores; los arreglos; la última revisión de código y el cierre. No hay puerta por etapa: el E2E real, la galería y el recorrido van en la verificación de la etapa (abajo), sobre una copia de su corte, mientras se programa la siguiente. Un arreglo corre solo lo que toca.
+Aplicá [etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](../decisions/0071-conductor-en-carriles.md). El conductor publica el contrato, integra ambos carriles y coordina las suites de revisión. La verificación usa una copia del corte.
 
-**Reglas de cada chat:** todo en main, sin ramas, worktrees, stash, reset ni push; commits propios con `git commit -- <rutas>`, en español y conventional, con la línea `Tarea: 25-documentos/<id>`; con la app levantada, nadie edita el `src` del front; TDD donde hay lógica. Cada tarea corre su test dirigido y el build (en el front, `tsc -b` y el lint de lo que tocó), con `node scripts/arneses/verificar.mjs` en el back y `node scripts/verificar.mjs` en el front; los tests enteros, los de integración y los de seguridad corren una vez, en la revisión de la etapa. El contrato no cambia sin anotarlo en «Cambios al contrato»; ninguna clave real pasa por vos y nunca manejás la PC del usuario; al usuario, solo lo de producto, por la Guía.
-
-**Revisión adversarial** ([AGENTS.md](../../AGENTS.md)): una vez, en la revisión de la etapa, un revisor por cada tema de riesgo de las tareas **(R)**.
+Cada carril sigue [AGENTS.md](../../AGENTS.md), trabaja en `main` y entrega con TDD, build y commits por rutas `Tarea: 25-documentos/<id>`. Los cambios de contrato se anotan acá y las tareas **(R)** llevan revisión adversarial.
 
 ## Qué se verificó al arrancar
 
@@ -30,9 +28,9 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 
 ### K0 · Lo que dejó la etapa anterior
 
-El chat del contrato confirma en el código «Usa de las anteriores», `AssistantProposals` y `Message.proposal?` de «Acciones del asistente», el alcance de solo lectura con la entrada de canal de la E23, que `r13` (E23) es el último perfil y que OpenAI (0055) acepta WebM y MP4; lo que difiera va a «Cambios al contrato» antes de programar.
+Confirmá las dependencias, `r13`, los puertos de propuestas, el alcance de solo lectura del canal y WebM/MP4 según ADR 0055.
 
-**Prueba del archivo precargado.** Prepará el Flow JSON de `r13` y una fixture de Meta que devuelve la respuesta omitiendo ese archivo (O38). La copia se resuelve por el documento ya vinculado a la sesión. Verificá además una sesión sin archivo o sin permiso de leer el documento. Antes del uso real queda la [prueba con Meta](formularios/25-parte-pantallas-y-verificar.md#qué-verificar-al-arrancar), en I1 de la E10.
+**O38.** Prepará un Flow y una respuesta simulada de Meta que omita el archivo ya vinculado. Probá también sesión sin archivo y falta de permiso. [Verificación con Meta en I1 de E10](formularios/25-parte-pantallas-y-verificar.md#qué-verificar-al-arrancar).
 
 ### K1 · Publicar antes de programar las pantallas (R: permisos)
 
@@ -63,15 +61,11 @@ Van en `BusinessFormDocumentsController`, `BusinessFormAuthoringController` (`as
 
 **Rutas que cambian, puertos (con su apagado), campana y textos de error** (es / en): los de la [parte de datos y contrato](formularios/25-parte-datos-y-contrato.md#contrato).
 
-**Texto para el chat de Contrato**
-
-```text
-Leé AGENTS.md de los dos repos, este plan y la spec de la E25, con las decisiones 261 a 264, 266 a 272 y 275 a 278 de la hoja de ruta. Hacé K0, con el Flow JSON y los pasos para el usuario, y K1, con openapi.json y el aviso para npm run contracts. Reglas: las de «Forma de trabajo» de este plan.
-```
+**Chat de Contrato.** Leé las reglas de ambos repos, el plan y la spec. Hacé K0 con el Flow de prueba, exportá K1 y coordiná `npm run contracts`.
 
 ## Back
 
-Cada tarea lleva los tests de su fila en la spec y los que nombra. Cada tarea que cambia el modelo trae su migración, con su nombre, los CHECK en una línea, un `Down` que se niega con datos y la excepción de la 0060 de la spec. Cada tabla con datos de personas (`FormDocuments` y `FormDocumentCorrections`) entra en `FormsPersonalDataPurgeTests` [E12] en la tarea que la crea, con la purga que programa la B14. Topes con `ValidateOnStart`: `Forms:DocumentReadsPerPersonPerDay` y `Forms:DocumentReadsPerOrganizationPerDay` (50, 217); los seis valores de la configuración, en B14 (270 y 272). Todo contador diario corta a la medianoche de la organización (271).
+Corré las pruebas de la spec. Las migraciones documentan la excepción a ADR 0060, con `CHECK` en una línea y `Down` que rechaza pérdida de datos. La purga B14 cubre ambas tablas en `FormsPersonalDataPurgeTests`. `ValidateOnStart` valida los cupos de lectura por persona y organización (50 por organización). El día corta a medianoche de la organización (271).
 
 1. **B1 · Validaciones fijas y BCRA (R: datos).** `D/Forms/FormFixedValidation.cs`, cerrado (`CbuCvu`, `TaxId`, `BankFromAccount`, `Amount` y `Date`), y `FormFixedValidationPolicy.cs`, con los textos de campo del tablero; `platform.BankEntities`, con `<fecha>_FormBankEntities.cs`, sembrada desde `I/Modules/Forms/ReferenceData/bcra-entidades-<fecha>.json`, que cita al BCRA, e `IFormBankEntityReader`. Copiá `ArgentineCuitValidator.cs`, `meta-rates-2026-10-01.json` e `IWhatsAppRateReader`. Cada validación sabe su forma: lo leído que no la tiene queda sin leer, y lo que la tiene y no pasa, marcado (277). Tests: CBU y CVU; la entidad del prefijo; CUIT; una cuenta de débito queda sin leer; `ReferenceDataHardcodeTests`.
 2. **B2 · La lectura (R: datos).** Suma a `FormDraft.cs`, `FormDraftEditor.cs`, `FormVersionCreator.cs` (sella `FormVersions.Reading`), `FormTemplateDraft` (`reading?`, mismo `format`), `FormTemplateCopyCreator` y `FormDefinitionCopyCreator`, con `<fecha>_FormReading.cs` (`FormVersions.Reading` y `FormDefinitions.AutoLoad`). `FormReadingPolicy.cs` valida también la plantilla al guardarla (`FormTemplateService`) y al publicarla (`FormTemplatePublicationPolicy`, con `issues[].path` y `changes[]`). `FormDefinitions.AutoLoad` no se sella, como `OfferWhen`, y los ejemplos suman, sin sellar, las correcciones de 30 días. Copiá `FormLogicPolicy.cs`. Tests: la plantilla; el candado; copiar lleva la lectura.
@@ -90,11 +84,7 @@ Cada tarea lleva los tests de su fila en la spec y los que nombra. Cada tarea qu
 15. **B15 · Rutas y cierre (R: permisos y aislamiento).** Los controllers de K1, sus contratos (un archivo por pedido) y `FormsContractContributor.cs`; suma a `TenantScopeUsageTests`, `ExplicitRouteInventoryTests` y `ModuleIsolationTests`, y los artículos de ayuda (D25 de la 0048). Suma los casos ficticios de la calificación de leer y de armar («Cómo se cierra» de la spec) en `Modules/Assistant/Evaluation/` de `Api.IntegrationTests`, como la B13 de la E23. Tests: 401, 403, feature apagada (404) y 409 en cada ruta; aislamiento; ejemplos exportados.
 16. **B16 · Acciones del asistente (R: permisos y efectos fuera del sistema).** Las de la spec, con la receta y los archivos de su fila B16. Copiá `RoleActionSource.cs`. Tests: `AssistantActionDeclarationTests` y la batería genérica.
 
-**Texto para el chat del Back**
-
-```text
-Leé AGENTS.md, este plan y la spec de la E25 con sus fichas, con las decisiones 261 a 264, 266 a 272 y 275 a 278 de la hoja de ruta. Después de K1, hacé B1 a B16 en orden, copiando los moldes; la revisión adversarial de las tareas (R) va después, en la revisión de la etapa. No toques el front ni la tabla de estado. Reglas: las de «Forma de trabajo» de este plan.
-```
+**Chat de Back.** Después de K1, hacé B1–B16 con los moldes, los tests de la spec y la revisión de riesgos del conductor.
 
 ## Front
 
@@ -109,15 +99,11 @@ Cada pantalla copia su tablero y sus textos, con i18n, tipos generados, `shared/
 7. **F7 · El chat, el detalle y la baja.** Suma a `MessageThread.tsx` («Por qué lo propuso» y «Por qué preguntó»), `RecordValues.tsx`, `QuickView.tsx` y `RecordFullPage.tsx`, con el renglón «La pasó desde un documento» en `RecordActivity.tsx` (266 y 267). `LifecycleDialogs.tsx` (E17) conserva la fila «App · No se carga más» de la E20. Tableros: `WA-Chats-Documento` y `FRM-Respuesta-25`, con sus teléfonos.
 8. **F8 · Los Casos, la campana y la configuración.** La pantalla «Asistente» (E23 y E24) suma el tipo «Documento» y el bloque fijo «Armar formularios y catálogos». Las dos páginas de la Configuración de Formularios (E18) suman la zona «Documentos recibidos», con su máximo y la (i) de los plazos (270 y 272), y sus adaptadores pasan a `@2`; tableros `FRM-Config-Org-25`, su teléfono y `FRM-Config-Plat-25`. Los dos avisos van con `notifications` en `registration.ts`. Tableros: `WA-Asistente-Casos-25` y `Campana-25`, con su teléfono. Tests: el bloque no se edita; los avisos, con y sin `formrecords.read`.
 
-**Texto para el chat del Front**
-
-```text
-Leé AGENTS.md del front, este plan (../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-25-documentos.md) y la spec de la E25, con las decisiones 261 a 264, 266 a 272 y 275 a 278 de la hoja de ruta. Después de K1 y npm run contracts, hacé F1 a F8 contra los tipos generados, copiando los tableros aprobados de v189 (vigentes en v192); assistant no importa forms. No toques el lienzo, las specs, el back ni la tabla de estado. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
-```
+**Chat de Front.** Generá tipos con K1 y hacé F1–F8 según v192. Conservá los límites entre módulos y corré `npm run build`.
 
 ## Revisión y cierre
 
-Sin tareas: los hace el conductor ([conducir una etapa](../guides/conducir-una-etapa.md)). La lista de control de la revisión suma los riesgos de la [prueba integral de ArquitecturaBase](../backlog.md#lo-que-vio-la-prueba-integral-de-arquitecturabase): los puntos 13 a 15 de «Lo que ya se pagó allá» de la spec (O38, O34 y O24), el repetido (O37 y O46), el banco que se ve solo en el logo (O45) y el monto negativo de un débito (O47). Al cerrar nacen la documentación de la parte de pasos y los `AGENTS.md` nuevos.
+El [conductor](../guides/conducir-una-etapa.md) revisa O24, O34, O37, O38, O45, O46 y O47 de la spec. Al cerrar actualiza las features y los `AGENTS.md` nuevos.
 
 **Pendiente para la I1 de la 10:** la prueba real con la IA y Meta de la spec, con `M-WA-Flow-Prellenado` y `M-WA-Armar-Con-IA` en un celular, que confirma que la respuesta llega sin el archivo (O38); la nube y el antivirus.
 
@@ -155,9 +141,10 @@ Después de esta verificación van la revisión de arquitectura de Formularios (
 
 ## Cambios al contrato
 
-- `POST …/documents/{id}/record` admite JSON y multipart en la misma operación. Solo multipart reserva el cupo de subida y usa las partes `file.<fieldId>` de E20.
+- `POST …/documents/{id}/record` admite JSON y multipart. Multipart reserva el cupo y usa `file.<fieldId>` de E20.
+- `POST …/documents/options/senders` recibe búsqueda paginada en el cuerpo y responde `no-store`.
 - El detalle de un documento devuelve `canReview` por fila. Los vínculos y duplicados usan el identificador, el formulario, el número y la fecha de la respuesta, con el permiso vigente.
-- K0 confirmó `flow-static-7.3-r12` en el código de base. Las pruebas de O38 esperan r13 de E23. La [documentación de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/media_upload) permite controlar `visible` con datos dinámicos y reserva la elección de un archivo al selector de medios. I1 comprueba una respuesta real que omite el archivo ya vinculado.
+- E23 dejó `flow-static-7.3-r13`. E25 usa `r14` con `visible` dinámico y el archivo sellado por sesión. I1 confirma O38. [Medios en WhatsApp Flows](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/media_upload).
 - La grabación se habilita en los documentos HTML de Organización, también para la navegación interna hacia Inicio. La prueba de cabeceras comprueba que Persona, Plataforma y la API conservan su política de micrófono.
 
 ## Para decidir

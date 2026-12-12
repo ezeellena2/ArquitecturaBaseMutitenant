@@ -8,8 +8,9 @@
 
 | Ruta | Permiso | Pide | Devuelve |
 | --- | --- | --- | --- |
-| `POST /documents/search` | `formrecords.read` | `{form?, senders?, received?, states?, companies?, search?, page, pageSize, sort}` | `PagedResult<{id, fileName, mediaType, formName?, sender, receivedAtUtc, state, summary, record?{id, displayNumber}, deleteAtUtc?}>` |
+| `POST /documents/search` | `formrecords.read` | `{form?, senders?, senderKind?, received?, states?, companies?, search?, page, pageSize, sort}` | `PagedResult<{id, fileName, mediaType, formName?, sender, receivedAtUtc, state, summary, record?{id, displayNumber}, deleteAtUtc?}>` |
 | `POST /documents/facets` | `formrecords.read` | los filtros | conteos por estado, formulario y empresa |
+| `POST /documents/options/senders` | `formrecords.read` | `{search?, page, pageSize}` en el cuerpo | `PagedResult<{id, kind, label}>`, `no-store` |
 | `GET /documents/{id}` y `…/content` | `formrecords.read` | — | los datos con su seguridad, las validaciones, el porqué y el original, `no-store` |
 | `PUT /documents/{id}` | `formrecords.read` y atender esa bandeja | `{values, version}` | 200 `{version}` |
 | `POST /documents/{id}/reading` | `formrecords.read` y atender esa bandeja | `{formId, version}` | 200 `{version}`; la extracción sigue por su trabajo, con lo ya leído (`Read`), sin mandar otra vez el documento |
@@ -21,6 +22,8 @@
 | `GET /{id}/reading/examples` | `forms.read` y `formrecords.read` | `page`, `pageSize` | `PagedResult<{documentId, fieldId, proposed, confirmed, correctedBy, correctedAtUtc}>`: «Ver los ejemplos», las últimas correcciones; nunca van a la IA (216) |
 
 Atender esa bandeja se revisa en el servicio, con `IStructuredInboxAccess`, porque depende de dónde llegó el documento, y Forms no puede nombrar un permiso de WhatsApp: retirar ese módulo lo saca del catálogo. `search` ordena por sus columnas con `sort`, con lo vacío al final y el estado por el circuito (264); no ordenan las de varios valores.
+
+El detalle agrega `attachmentFieldId?` y `attachmentBytes?` cuando la pregunta sellada conserva el original. El formulario agrega `readingTemplate?` con `{id, version, name?}` para indicar su origen. El nombre se omite si ya no es visible para quien consulta.
 
 **La Configuración de Formularios** (270 y 272) es la de la E18, que suma la zona «Documentos recibidos». Cada valor tiene su valor por defecto, su mínimo y su máximo; la organización lo elige dentro de su tope, que da el resolvedor de topes ([0069](../../decisions/0069-modulos-y-suscripciones.md)): Formularios declara cada valor con el máximo que fija la plataforma en la suya y lo lee por él, y en cada uso vale el menor de los dos:
 
