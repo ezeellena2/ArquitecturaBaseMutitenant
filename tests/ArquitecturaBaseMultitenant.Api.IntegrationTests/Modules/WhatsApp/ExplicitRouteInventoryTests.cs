@@ -9,10 +9,7 @@ public sealed partial class ExplicitRouteInventoryTests
             "GET /webhooks/whatsapp",
             "POST /webhooks/whatsapp",
             "GET /api/organization/whatsapp/numbers",
-            "GET /api/organization/whatsapp/assistant/agent",
-            "PUT /api/organization/whatsapp/assistant/agent",
             "GET /api/organization/whatsapp/assistant/agent/form-options",
-            "POST /api/organization/whatsapp/assistant/agent/test",
             "GET /api/organization/whatsapp/attention",
             "PUT /api/organization/whatsapp/attention",
             "GET /api/organization/whatsapp/unanswered-topics",
@@ -72,6 +69,15 @@ public sealed partial class ExplicitRouteInventoryTests
             "DELETE /api/me/whatsapp/conversations/{id:guid}/link",
             "GET /api/organization/whatsapp/untaken",
             "GET /api/platform/whatsapp/untaken",
+            "GET /api/organization/whatsapp/assistant/agents",
+            "GET /api/organization/whatsapp/assistant/agents/filter-counts",
+            "POST /api/organization/whatsapp/assistant/agents",
+            "GET /api/organization/whatsapp/assistant/agents/{id:guid}",
+            "PUT /api/organization/whatsapp/assistant/agents/{id:guid}",
+            "POST /api/organization/whatsapp/assistant/agents/{id:guid}/deactivation",
+            "POST /api/organization/whatsapp/assistant/agents/{id:guid}/reactivation",
+            "POST /api/organization/whatsapp/assistant/agents/{id:guid}/test",
+            "PUT /api/organization/whatsapp/teams/{id:guid}/assistant",
         ]);
         foreach (var prefix in new[] { "/api/organization/whatsapp/teams", "/api/platform/whatsapp/teams" })
             routes.AddRange(

@@ -27,6 +27,7 @@ public static class WhatsAppApiModule
         services.AddScoped<IMcpActionWriter, WhatsAppUnansweredTopicMcpWriter>();
         // E9: el SDK y los marcos de Meta para el alta embebida entran a la CSP sólo con el módulo.
         services.AddSingleton<ArquitecturaBaseMultitenant.Api.Hosting.IContentSecurityPolicySource, Hosting.MetaContentSecurityPolicySource>();
+        services.AddScoped<IMcpActionWriter, WhatsAppConfigurationMcpWriter>();
         return services;
     }
 

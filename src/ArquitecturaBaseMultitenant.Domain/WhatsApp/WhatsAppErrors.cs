@@ -38,6 +38,7 @@ public static class WhatsAppErrors
     public const string ConversationReadOnlyCode = "WhatsApp.Conversation.ReadOnly";
     public const string BotTooManyOptionsCode = "WhatsApp.Bot.TooManyOptions";
     public const string TeamNotFoundCode = "WhatsApp.Team.NotFound";
+    public const string TeamAssistantUnavailableCode = "WhatsApp.Team.AssistantUnavailable";
     public const string TeamNameTakenCode = "WhatsApp.Team.NameTaken";
     public const string ContactNotFoundCode = "WhatsApp.Contact.NotFound";
     public const string TemplateNotFoundCode = "WhatsApp.Template.NotFound";
@@ -132,6 +133,8 @@ public static class WhatsAppErrors
     public static readonly Error ConversationReadOnly = Error.Conflict(ConversationReadOnlyCode, "The number of this conversation is disconnected.");
     public static readonly Error BotTooManyOptions = Field(BotTooManyOptionsCode, "The menu allows up to 10 options.", "menu", ErrorType.Validation);
     public static readonly Error TeamNotFound = Error.NotFound(TeamNotFoundCode, "Team not found.");
+    public static readonly Error TeamAssistantUnavailable = Error.Validation(TeamAssistantUnavailableCode,
+        "That assistant is deactivated or doesn't exist.");
     public static readonly Error TeamNameTaken = Field(TeamNameTakenCode, "There is already a team with that name.", "name", ErrorType.Conflict);
     public static readonly Error ContactNotFound = Error.NotFound(ContactNotFoundCode, "Contact not found.");
     public static readonly Error TemplateNotFound = Error.NotFound(TemplateNotFoundCode, "Template not found.");

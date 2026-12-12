@@ -19,6 +19,9 @@ public sealed record ConversationTurn(
     /// <summary>Contexto W3C de la entrada que abrió la ráfaga, aportado por el canal.</summary>
     public string? TraceParent { get; init; }
 
+    /// <summary>Asistente que resolvió el canal. Si falta, el módulo Assistant usa el principal.</summary>
+    public Guid? AgentId { get; init; }
+
     public override string ToString() => nameof(ConversationTurn);
 }
 

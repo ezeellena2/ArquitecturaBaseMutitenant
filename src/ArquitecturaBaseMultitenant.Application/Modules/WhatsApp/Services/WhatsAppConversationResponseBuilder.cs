@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationReader reader, IUserDisplayNameReader names, ICurrentUser user,
     IPermissionService permissions, IPlatformPermissionService platformPermissions, IUserLookup accounts, WhatsAppTemplateResponseBuilder templates,
-    WhatsAppFormCardBuilder formCards, TimeProvider clock)
+    WhatsAppConversationContentBuilder content, TimeProvider clock)
 {
     internal async Task<WhatsAppConversationListResponse> ListAsync(WhatsAppInbox? inbox, WhatsAppConversationListRequest request, CancellationToken ct)
     {
@@ -39,7 +39,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     internal async Task<WhatsAppConversationResponse?> ConversationAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct)
     {
         if (await RowAsync(inbox, id, ct) is not { } row) return null;
-        var messages = await formCards.EnrichPageAsync(WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct)), ct);
+        var messages = await content.PageAsync(WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct)), ct);
         return new(row, messages);
     }
 
@@ -49,7 +49,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     /// <summary>Un mensaje de la conversación como lo muestra la bandeja, con el texto de su motivo; null si es de otra.</summary>
     internal async Task<WhatsAppChatMessageResponse?> MessageAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
         await reader.FindMessageAsync(inbox, id, messageId, ct) is { } message
-            ? await formCards.EnrichMessageAsync(message with { FailureReason = FailureText(message.FailureReason) }, ct)
+            ? await content.MessageAsync(message with { FailureReason = FailureText(message.FailureReason) }, ct)
             : null;
 
     internal async Task<Result<WhatsAppChatMessageResponse>> MessageOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
@@ -130,6 +130,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
         var owners = showAccounts
             ? await accounts.FindVerifiedUserIdsAsync(LoginMethodType.Phone, [.. rows.Select(row => row.WaId)], ct)
             : null;
+        var labels = rows.Any(row => row.Inbox is not null) ? await content.CurrentAsync(rows, ct) : null;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var result = new List<WhatsAppConversationRowResponse>(rows.Count);
         foreach (var row in rows)
@@ -148,6 +149,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
                 row.AssigneeUserId == Me)
             {
                 LastForm = row.LastForm,
+                AssistantName = labels?.GetValueOrDefault(row.Id),
                 AttentionMode = row.AttentionMode,
                 Pinned = row.Pinned,
                 NeedsPerson = row.NeedsPersonAtUtc is { } atUtc && row.NeedsPersonReason is { } reason

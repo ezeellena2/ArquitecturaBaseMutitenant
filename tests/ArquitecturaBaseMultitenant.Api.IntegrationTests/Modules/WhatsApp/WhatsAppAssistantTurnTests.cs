@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -137,7 +138,7 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
             WhatsAppChatMessage.Inbound(chatId, "wamid.tie." + Guid.NewGuid().ToString("N"), body, null, atUtc);
     }
 
-    private static async Task EnableAssistantAsync(IServiceProvider root, Guid tenantId)
+    internal static async Task EnableAssistantAsync(IServiceProvider root, Guid tenantId)
     {
         await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -167,10 +168,21 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         public Task<Result<string>> SuggestReplyAsync(ConversationTurn turn, CancellationToken ct) =>
             Task.FromResult<Result<string>>("Te puedo ayudar.");
 
-        public Task<Result<ConversationAgentConfig>> GetAsync(CancellationToken ct) => Task.FromResult<Result<ConversationAgentConfig>>(
+        public Task<Result<ConversationAgentConfig>> GetAsync(Guid? agentId, CancellationToken ct) => Task.FromResult<Result<ConversationAgentConfig>>(
             new ConversationAgentConfig(new("Asistente", "", "", "", "", "", "Te paso con una persona."),
                 [new(_caseId, "Consulta", "Respondé una consulta", ConversationCaseAudience.Both, ConversationInputKind.Any,
                     new(ConversationActionKind.ExactReply, null, "Respuesta configurada", null), 0, true)],
                 new(new(200, 2, 1, null), new(200, 2, 1, null)), 1, null, null));
+
+        public Task<bool> HasMultipleActiveAsync(CancellationToken ct) => Task.FromResult(false);
+
+        public Task<Result<PagedResult<ConversationAgentIdentity>>> ListAsync(ConversationAgentListRequest request, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<Result<ConversationAgentFilterCounts>> CountAsync(string? search, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<ConversationAgentIdentity>> ReadIdentitiesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ConversationAgentIdentity>>([]);
     }
 }

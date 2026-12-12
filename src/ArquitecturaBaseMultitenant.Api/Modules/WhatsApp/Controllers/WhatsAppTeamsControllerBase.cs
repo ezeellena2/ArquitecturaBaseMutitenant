@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -104,7 +105,21 @@ public abstract class WhatsAppTeamsControllerBase(IWhatsAppTeamService service) 
 [Access(Access.Business)]
 [FeatureGate(WhatsAppFeature.Key)]
 [HasPermission(Permissions.WhatsApp.Manage)]
-public sealed class OrganizationWhatsAppTeamsController(IWhatsAppTeamService service) : WhatsAppTeamsControllerBase(service);
+public sealed class OrganizationWhatsAppTeamsController(IOrganizationWhatsAppTeamService service) : WhatsAppTeamsControllerBase(service)
+{
+    [HttpPut("{id:guid}/assistant")]
+    [FeatureGate("assistant")]
+    [ProducesResponseType<VersionResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ResponseVersion(nameof(VersionResponse.Version))]
+    public async Task<IActionResult> AssignAssistant([FromRoute] Guid id, [FromBody] SetWhatsAppTeamAgentHttpRequest request, CancellationToken ct) =>
+        (await service.AssignAssistantAsync(id, request.AssistantId, request.Version, ct)).ToActionResult(this);
+}
 
 [Route("api/platform/whatsapp/teams")]
 [Tags("WhatsApp Platform management")]

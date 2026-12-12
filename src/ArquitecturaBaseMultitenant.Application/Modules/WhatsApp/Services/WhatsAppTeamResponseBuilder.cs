@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -14,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// que dejó de estar activo no se muestra. Las cuentas se leen por los puertos del núcleo, nunca de las tablas de identidad.
 /// </summary>
 internal sealed class WhatsAppTeamResponseBuilder(IWhatsAppTeamReader teams, IUserDisplayNameReader names,
-    IPlatformOperatorDisplayReader operators)
+    IPlatformOperatorDisplayReader operators, IConversationAgentReader agents)
 {
     internal async Task<PagedResult<WhatsAppTeamResponse>> ListAsync(bool platform, WhatsAppTeamListRequest request, CancellationToken ct)
     {
@@ -37,16 +38,35 @@ internal sealed class WhatsAppTeamResponseBuilder(IWhatsAppTeamReader teams, IUs
     internal async Task<IReadOnlyList<WhatsAppTeamResponse>> RowsAsync(IReadOnlyList<WhatsAppTeamRow> rows, bool platform, CancellationToken ct)
     {
         var people = await PeopleAsync(rows.SelectMany(row => row.MemberIds), platform, ct);
+        var assistantNames = await AssistantNamesAsync(rows, platform, ct);
         return [.. rows.Select(row =>
         {
             var members = Members(row, people);
             return new WhatsAppTeamResponse(row.Id, row.Name, row.Inbox, members.Count,
-                [.. members.Take(WhatsAppFeature.MaxMemberPreview).Select(member => member.Name)], row.NotifyAfterMinutes, row.Version);
+                [.. members.Take(WhatsAppFeature.MaxMemberPreview).Select(member => member.Name)], row.NotifyAfterMinutes, row.Version)
+            {
+                AssistantId = platform ? null : row.AssistantId,
+                AssistantName = row.AssistantId is { } id ? assistantNames.GetValueOrDefault(id) : null,
+            };
         })];
     }
 
-    internal async Task<WhatsAppTeamDetailResponse> DetailAsync(WhatsAppTeamRow row, bool platform, CancellationToken ct) =>
-        new(row.Id, row.Name, row.Inbox, Members(row, await PeopleAsync(row.MemberIds, platform, ct)), row.NotifyAfterMinutes, row.Version);
+    internal async Task<WhatsAppTeamDetailResponse> DetailAsync(WhatsAppTeamRow row, bool platform, CancellationToken ct)
+    {
+        var assistantNames = await AssistantNamesAsync([row], platform, ct);
+        return new(row.Id, row.Name, row.Inbox, Members(row, await PeopleAsync(row.MemberIds, platform, ct)), row.NotifyAfterMinutes, row.Version)
+        {
+            AssistantId = platform ? null : row.AssistantId,
+            AssistantName = row.AssistantId is { } id ? assistantNames.GetValueOrDefault(id) : null,
+        };
+    }
+
+    private async Task<Dictionary<Guid, string>> AssistantNamesAsync(IReadOnlyList<WhatsAppTeamRow> rows, bool platform, CancellationToken ct)
+    {
+        if (platform) return [];
+        var ids = rows.Where(row => row.AssistantId.HasValue).Select(row => row.AssistantId!.Value).Distinct().ToArray();
+        return ids.Length == 0 ? [] : (await agents.ReadIdentitiesAsync(ids, ct)).ToDictionary(agent => agent.Id, agent => agent.Name);
+    }
 
     /// <summary>Integrante → cuenta y nombre; en la organización, solo los miembros activos.</summary>
     internal async Task<IReadOnlyDictionary<Guid, TeamPerson>> PeopleAsync(IEnumerable<Guid> ids, bool platform, CancellationToken ct)

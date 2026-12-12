@@ -2,9 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -27,6 +29,77 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Automatic_customers_wait_for_the_menu_only_with_multiple_agents_and_employees_skip_it()
+    {
+        await using var graph = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = graph.WithFakeCloud();
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await WhatsAppAssistantTurnTests.EnableAssistantAsync(host.Services, tenant);
+        var number = await ConnectAsync(owner);
+        var numberId = await PhoneNumberIdAsync(host, number);
+        var (sales, staff) = await TeamsAsync(host, tenant);
+        using var bot = await owner.PutAsJsonAsync($"/api/organization/whatsapp/numbers/{number}/bot",
+            Bot([Team("Ventas", sales), Reply("Horarios")], 0, staff), Ct);
+        Assert.Equal(HttpStatusCode.OK, bot.StatusCode);
+        var options = (await WhatsAppAttentionJourney.JsonAsync(bot, Ct)).GetProperty("menu");
+        var salesChoice = BotButtons.Option(options[0].GetProperty("id").GetGuid());
+        var hoursChoice = BotButtons.Option(options[1].GetProperty("id").GetGuid());
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(tenant);
+        var attention = services.GetRequiredService<IWhatsAppAttentionService>();
+        var current = (await attention.GetAsync(Ct)).Value;
+        Assert.True((await attention.SaveAsync(current with
+        {
+            Customers = new(WhatsAppAttentionMode.Assistant, WhatsAppAttentionReturnRule.Never, null, current.Customers.Version),
+            Internal = new(WhatsAppAttentionMode.Assistant, WhatsAppAttentionReturnRule.Never, null, current.Internal.Version),
+        }, Ct)).IsSuccess);
+        var agents = services.GetRequiredService<IConversationAgentSettings>();
+        var reader = services.GetRequiredService<IConversationAgentReader>();
+        var second = (await agents.CreateAsync("Ventas", Ct)).Value;
+        Assert.True(await reader.HasMultipleActiveAsync(Ct));
+
+        using var visitor = WhatsAppAttentionJourney.Client(host);
+        var customer = NewPhone();
+        await InboundAsync(host, visitor, numberId, customer, Text("Hola"));
+        var (started, _, initialMessages) = await CustomerChatAsync(host, tenant, customer);
+        var menuId = Assert.IsType<Guid>(started.AssistantTeamMenuOutboxId);
+        Assert.Contains(initialMessages, message => message.OutboxMessageId == menuId);
+        await InboundAsync(host, visitor, numberId, customer, Text("Quiero consultar"));
+        Assert.Equal(menuId, (await CustomerChatAsync(host, tenant, customer)).Chat.AssistantTeamMenuOutboxId);
+        await InboundAsync(host, visitor, numberId, customer, Choice("list_reply", salesChoice, "Ventas"));
+        var (routed, _, _) = await CustomerChatAsync(host, tenant, customer);
+        Assert.Equal(sales, routed.TeamId);
+        Assert.Null(routed.AssistantTeamMenuOutboxId);
+
+        var general = NewPhone();
+        await InboundAsync(host, visitor, numberId, general, Text("Hola"));
+        await InboundAsync(host, visitor, numberId, general, Choice("list_reply", hoursChoice, "Horarios"));
+        var (unrouted, _, _) = await CustomerChatAsync(host, tenant, general);
+        Assert.Null(unrouted.TeamId);
+        Assert.Null(unrouted.AssistantTeamMenuOutboxId);
+
+        var employee = NewPhone();
+        await OrganizationJourney.AddActiveMemberAsync(factory, tenant, await VerifiedPhoneAccountAsync(employee), Ct);
+        await InboundAsync(host, visitor, numberId, employee, Text("Soy del equipo"));
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var internalChat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(chat => chat.WaId == employee, Ct);
+        Assert.Equal((WhatsAppInbox.Internal, (Guid?)staff), (internalChat.Inbox, internalChat.TeamId));
+        Assert.Null(internalChat.AssistantTeamMenuOutboxId);
+
+        var agent = (await reader.GetAsync(second.Id, Ct)).Value;
+        Assert.True((await agents.SetActiveAsync(second.Id, false, agent.Version, Ct)).IsSuccess);
+        Assert.False(await reader.HasMultipleActiveAsync(Ct));
+        var oneAgent = NewPhone();
+        await InboundAsync(host, visitor, numberId, oneAgent, Text("Hola"));
+        var (withoutMenu, _, messages) = await CustomerChatAsync(host, tenant, oneAgent);
+        Assert.Null(withoutMenu.AssistantTeamMenuOutboxId);
+        Assert.DoesNotContain(messages, message => message.Direction == WhatsAppMessageDirection.Outbound);
+    }
 
     [Fact]
     public async Task The_bot_starts_with_defaults_keeps_teams_of_each_inbox_and_is_not_visible_to_another_organization()

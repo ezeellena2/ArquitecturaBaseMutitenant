@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
@@ -59,6 +60,16 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppChatMessage>().SingleOrDefaultAsync(value => value.TenantId == tenantId && value.Wamid == wamid, ct);
+    }
+
+    public Task<bool> HasAvailableAssistantMenuAsync(Guid outboxId, DateTime nowUtc, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var oldestUtc = nowUtc - WhatsAppChatBase.Window;
+        return context.OutboxMessages.AsNoTracking().AnyAsync(message =>
+            message.Id == outboxId && message.TenantId == tenantId && message.Channel == "whatsapp" &&
+            (message.Status == OutboxStatus.Sent && message.CreatedAtUtc > oldestUtc ||
+             message.Status == OutboxStatus.Pending && message.DiscardAfterUtc > nowUtc), ct);
     }
 
     public Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct)

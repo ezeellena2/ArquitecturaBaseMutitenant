@@ -47,6 +47,8 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
                 await recipients.RecordInboundAsync(entry.Customer, isUnsubscribe, entry.OccurredAtUtc, ct);
             await attention.RespondAsync(context, chat, entry.Customer, entry.StartsWithBot, entry.OccurredAtUtc,
                 isUnsubscribe, entry.EnablesMenu, ct);
+            if (entry.AssistantInput is { } received)
+                await attention.ScheduleAssistantAsync(channel.OrganizationId.Value, chat, received, message.ReplyId, nowUtc, ct);
         }
         context.WaitingChange = (chat, previousTeamId, previousWaitingSinceUtc);
         message.ClearPersonalData();
@@ -83,7 +85,7 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         chats.Add(received);
         await content.RecordAttachmentAsync(message, received, channel.OrganizationId, ct);
         if (location is null && !answeredFromPhone && chat.LastInboundAtUtc == entry.OccurredAtUtc)
-            await attention.ScheduleAssistantAsync(channel.OrganizationId.Value, chat, received, message.ReplyId, nowUtc, ct);
+            entry.AssistantInput = received;
         return location is not null;
     }
 
@@ -137,6 +139,7 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         public WhatsAppMediaKind? Media { get; } = media;
         public bool StartsWithBot { get; set; }
         public bool EnablesMenu { get; set; }
+        public WhatsAppChatMessage? AssistantInput { get; set; }
 
         public override string ToString() => nameof(Entry);
     }

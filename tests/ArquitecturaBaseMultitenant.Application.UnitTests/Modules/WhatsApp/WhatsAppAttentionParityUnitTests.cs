@@ -74,9 +74,10 @@ public sealed class WhatsAppAttentionParityUnitTests
         var reader = new RecordingTeamReader(unitOfWork, new WhatsAppTeamMemberRow(memberId, userId));
         var chats = new RecordingChatRepository(unitOfWork) { DeactivateAfterLock = () => reader.ActiveMembers.Clear() };
         var teams = new RecordingTeamRepository(unitOfWork);
-        var responses = new WhatsAppTeamResponseBuilder(reader, new EmptyDisplayNames(), new EmptyOperatorsDisplay());
+        var responses = new WhatsAppTeamResponseBuilder(reader, new EmptyDisplayNames(), new EmptyOperatorsDisplay(), null!);
         var writer = new WhatsAppTeamWriter(teams, null!, reader, null!, null!, chats, null!, null!);
-        var service = new WhatsAppTeamService(writer, responses, null!, unitOfWork, fixture.Validator, fixture.TimeProvider, fixture.Logger);
+        var service = new WhatsAppTeamService(writer, responses, null!, unitOfWork, fixture.Validator, fixture.TimeProvider, fixture.Logger,
+            teams, null!);
 
         var created = await service.CreateAsync(new("Ventas", WhatsAppInbox.Customers, [memberId], null), Ct);
 
@@ -110,7 +111,7 @@ public sealed class WhatsAppAttentionParityUnitTests
         };
         var platformTeams = new RecordingPlatformTeamRepository(unitOfWork);
         var reader = new RecordingTeamReader(unitOfWork);
-        var responses = new WhatsAppTeamResponseBuilder(reader, new EmptyDisplayNames(), new EmptyOperatorsDisplay());
+        var responses = new WhatsAppTeamResponseBuilder(reader, new EmptyDisplayNames(), new EmptyOperatorsDisplay(), null!);
         var operators = new PlatformWhatsAppOperatorResolver(null!, new LoginMethodAvailabilityPolicy([], new DisabledGoogle(), null!),
             operatorAccounts, fixture.TimeProvider);
         var events = new RecordingSecurityEvents();
@@ -282,6 +283,8 @@ public sealed class WhatsAppAttentionParityUnitTests
         public Task<PagedResult<WhatsAppTeamRow>> ListPlatformAsync(PagedRequest request, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<WhatsAppTeamRow?> FindPlatformAsync(Guid id, CancellationToken ct) => Task.FromResult<WhatsAppTeamRow?>(null);
+        public Task<IReadOnlyList<WhatsAppAssistantTeamAssignmentsRow>> ListAssistantAssignmentsAsync(IReadOnlyCollection<Guid> assistantIds,
+            CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppTeamRow>> ListNotifyingAsync(bool platform, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListTransferMembersAsync(WhatsAppInbox? inbox, Guid? teamId, CancellationToken ct) =>
@@ -363,6 +366,8 @@ public sealed class WhatsAppAttentionParityUnitTests
         public Task<WhatsAppChat?> GetForUpdateAsync(Guid id, WhatsAppInbox inbox, uint? expectedVersion, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<WhatsAppChat?> GetByIdForUpdateAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> HasAvailableAssistantMenuAsync(Guid outboxId, DateTime nowUtc, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<WhatsAppChat?> FindForAssistantTurnAsync(Guid chatId, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
             throw new NotSupportedException();

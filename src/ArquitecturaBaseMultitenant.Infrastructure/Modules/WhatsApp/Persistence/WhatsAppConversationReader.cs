@@ -232,6 +232,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                    ChannelWabaId = channel.WabaId,
                    ContactConsent = customer == null ? null : customer.Consent,
                    AttentionMode = chat.AttentionMode,
+                   AssignedAssistantId = team == null ? null : team.AssistantId,
+                   BotMenuPending = chat.AssistantTeamMenuOutboxId != null,
                    Pinned = chat.Pinned,
                    NeedsPersonAtUtc = chat.NeedsPersonAtUtc,
                    NeedsPersonReason = chat.NeedsPersonReason,
@@ -405,6 +407,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             row.ChannelRestrictedUntilUtc, row.ChannelIsPermanentlyRestricted, lastForm)
         {
             AttentionMode = row.AttentionMode,
+            AssignedAssistantId = row.AssignedAssistantId,
+            BotMenuPending = row.BotMenuPending,
             Pinned = row.Pinned,
             NeedsPersonAtUtc = row.NeedsPersonAtUtc,
             NeedsPersonReason = row.NeedsPersonReason,
@@ -514,6 +518,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         public WhatsAppConsent? ContactConsent { get; init; }
         public string? ChannelWabaId { get; init; }
         public WhatsAppAttentionMode? AttentionMode { get; init; }
+        public Guid? AssignedAssistantId { get; init; }
+        public bool BotMenuPending { get; init; }
         public bool? Pinned { get; init; }
         public DateTime? NeedsPersonAtUtc { get; init; }
         public WhatsAppNeedsPersonReason? NeedsPersonReason { get; init; }

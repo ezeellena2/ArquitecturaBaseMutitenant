@@ -1,0 +1,720 @@
+{
+  "examples": [
+    {
+      "name": "Asistentes con el principal primero y un equipo asignado",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/assistant/agents",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000002401",
+            "name": "Delta",
+            "isPrimary": true,
+            "isActive": true,
+            "teamCount": 0,
+            "teams": []
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000002402",
+            "name": "Delta Ventas",
+            "isPrimary": false,
+            "isActive": true,
+            "teamCount": 1,
+            "teams": [
+              {
+                "id": "00000000-0000-4000-8000-000000002404",
+                "name": "Ventas"
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000002403",
+            "name": "Delta Obras",
+            "isPrimary": false,
+            "isActive": false,
+            "teamCount": 0,
+            "teams": []
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "totalCount": 3,
+        "totalPages": 1,
+        "hasNext": false,
+        "hasPrevious": false
+      }
+    },
+    {
+      "name": "Búsqueda de asistentes sin resultados",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/assistant/agents",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasNext": false,
+        "hasPrevious": false
+      }
+    },
+    {
+      "name": "Asistentes activos y de baja",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/assistant/agents/filter-counts",
+      "status": 200,
+      "body": {
+        "all": 3,
+        "active": 2,
+        "inactive": 1
+      }
+    },
+    {
+      "name": "Conteo vacío de asistentes",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/assistant/agents/filter-counts",
+      "status": 200,
+      "body": {
+        "all": 0,
+        "active": 0,
+        "inactive": 0
+      }
+    },
+    {
+      "name": "Asistente creado copiando el principal",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agents",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000002402",
+        "name": "Delta Ventas",
+        "isPrimary": false,
+        "isActive": true,
+        "profile": {
+          "name": "Delta Ventas",
+          "presentation": "",
+          "tone": "",
+          "scope": "",
+          "boundaries": "",
+          "unknownResponse": "",
+          "handoffMessage": ""
+        },
+        "cases": [],
+        "limits": {
+          "customers": {
+            "maxReplyLength": 500,
+            "repliesPerDay": 10,
+            "formOffersPerDay": 2,
+            "reofferDeclinedAfterDays": null
+          },
+          "internal": {
+            "maxReplyLength": 500,
+            "repliesPerDay": 10,
+            "formOffersPerDay": 2,
+            "reofferDeclinedAfterDays": null
+          }
+        },
+        "version": 7,
+        "knowledge": null,
+        "knowledgeVersion": null,
+        "conversationQuota": null,
+        "maximums": {
+          "maxReplyLength": 600,
+          "maxRepliesPerDay": 30,
+          "maxFormOffersPerDay": 50
+        }
+      }
+    },
+    {
+      "name": "Ficha del asistente seleccionado por su id",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000002402",
+        "name": "Delta Ventas",
+        "isPrimary": false,
+        "isActive": true,
+        "profile": {
+          "name": "Delta Ventas",
+          "presentation": "",
+          "tone": "",
+          "scope": "",
+          "boundaries": "",
+          "unknownResponse": "",
+          "handoffMessage": ""
+        },
+        "cases": [],
+        "limits": {
+          "customers": {
+            "maxReplyLength": 500,
+            "repliesPerDay": 10,
+            "formOffersPerDay": 2,
+            "reofferDeclinedAfterDays": null
+          },
+          "internal": {
+            "maxReplyLength": 500,
+            "repliesPerDay": 10,
+            "formOffersPerDay": 2,
+            "reofferDeclinedAfterDays": null
+          }
+        },
+        "version": 7,
+        "knowledge": null,
+        "knowledgeVersion": null,
+        "conversationQuota": null,
+        "maximums": {
+          "maxReplyLength": 600,
+          "maxRepliesPerDay": 30,
+          "maxFormOffersPerDay": 50
+        }
+      }
+    },
+    {
+      "name": "Versión del asistente y del conocimiento compartido",
+      "method": "PUT",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}",
+      "status": 200,
+      "body": {
+        "version": 7,
+        "knowledgeVersion": 5
+      }
+    },
+    {
+      "name": "Baja de un asistente con versión",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/deactivation",
+      "status": 200,
+      "body": {
+        "version": 7
+      }
+    },
+    {
+      "name": "Reactivación con sus asignaciones preservadas",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/reactivation",
+      "status": 200,
+      "body": {
+        "version": 7
+      }
+    },
+    {
+      "name": "Prueba sin exponer el porqué ni los campos",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/test",
+      "status": 200,
+      "body": {
+        "actions": [
+          {
+            "caseId": null,
+            "why": null,
+            "used": null,
+            "preview": {
+              "kind": "ExactReply",
+              "form": null,
+              "text": "Te acerco el comprobante.",
+              "buttons": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Asignación de asistente al equipo",
+      "method": "PUT",
+      "path": "/api/organization/whatsapp/teams/{id}/assistant",
+      "status": 200,
+      "body": {
+        "version": 7
+      }
+    },
+    {
+      "name": "Equipos con asistente de la organización",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/teams",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000002404",
+            "name": "Ventas",
+            "inbox": "Customers",
+            "notifyAfterMinutes": null,
+            "version": 7,
+            "assistantId": "00000000-0000-4000-8000-000000002402",
+            "assistantName": "Delta Ventas",
+            "memberCount": 0,
+            "memberPreview": []
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasNext": false,
+        "hasPrevious": false
+      }
+    },
+    {
+      "name": "Equipo con el asistente que eligió la organización",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/teams/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000002404",
+        "name": "Ventas",
+        "inbox": "Customers",
+        "notifyAfterMinutes": null,
+        "version": 7,
+        "assistantId": "00000000-0000-4000-8000-000000002402",
+        "assistantName": "Delta Ventas",
+        "members": []
+      }
+    },
+    {
+      "name": "Por qué respondió el asistente de Ventas",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/actions/{actionId}",
+      "status": 200,
+      "body": {
+        "caseName": "Seguimiento",
+        "kind": "ExactReply",
+        "why": "Pidió un comprobante.",
+        "used": [],
+        "text": "Te acerco el comprobante.",
+        "createdAtUtc": "2026-12-12T12:00:00Z",
+        "assistantName": "Delta Ventas"
+      }
+    },
+    {
+      "name": "Nombre del asistente en la lista de chats",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations",
+      "status": 200,
+      "body": {
+        "conversations": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000009",
+              "inbox": "Customers",
+              "contactId": "00000000-0000-4000-8000-000000000010",
+              "contactName": "Cliente Flow",
+              "displayNumber": "+5491155550101",
+              "tags": [],
+              "lastMessagePreview": null,
+              "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+              "unread": true,
+              "team": null,
+              "assignee": {
+                "id": "00000000-0000-4000-8000-000000000011",
+                "name": ""
+              },
+              "linkedToAccount": true,
+              "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+              "readOnly": false,
+              "accountId": null,
+              "version": 1,
+              "channel": {
+                "id": "00000000-0000-4000-8000-000000000012",
+                "displayNumber": "+5491155550100",
+                "status": "Connected"
+              },
+              "assignedToMe": true,
+              "lastForm": {
+                "formName": "Pedido de prueba",
+                "state": "Saved"
+              },
+              "assistantName": "Delta Ventas"
+            }
+          ],
+          "page": 1,
+          "pageSize": 20,
+          "totalCount": 1,
+          "totalPages": 1,
+          "hasNext": false,
+          "hasPrevious": false
+        },
+        "counts": {
+          "customers": 1,
+          "internal": 0,
+          "untaken": 0
+        }
+      }
+    },
+    {
+      "name": "Nombre del asistente en la cabecera y el mensaje de su chat",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000010",
+          "contactName": "Cliente Flow",
+          "displayNumber": "+5491155550101",
+          "tags": [],
+          "lastMessagePreview": null,
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": true,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": ""
+          },
+          "linkedToAccount": true,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 1,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "displayNumber": "+5491155550100",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": {
+            "formName": "Pedido de prueba",
+            "state": "Saved"
+          },
+          "assistantName": "Delta Ventas"
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000002405",
+              "direction": "Outbound",
+              "kind": "Text",
+              "author": null,
+              "text": "Te acerco el comprobante.",
+              "mediaKind": null,
+              "status": "Delivered",
+              "failureReason": null,
+              "createdAtUtc": "2026-12-12T12:00:00Z",
+              "sentFromPhone": false,
+              "assistantName": "Delta Ventas"
+            }
+          ],
+          "page": 1,
+          "pageSize": 20,
+          "totalCount": 1,
+          "totalPages": 1,
+          "hasNext": false,
+          "hasPrevious": false
+        }
+      }
+    },
+    {
+      "name": "Asistente que mandó el formulario respondido",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000040",
+        "displayNumber": "VIS-000001",
+        "versionNumber": 4,
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "channel": "whatsapp",
+        "respondent": {
+          "kind": "Member",
+          "id": "00000000-0000-4000-8000-000000000037",
+          "name": "Laura Ríos"
+        },
+        "companies": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Sucursal Norte"
+          }
+        ],
+        "formName": "Visita a cliente",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000022",
+            "type": "ShortText",
+            "label": "Cliente",
+            "maxLength": 80,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000029",
+            "type": "Date",
+            "label": "Fecha de la visita",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000023",
+            "type": "MultiChoice",
+            "label": "Fallas",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "type": "Choice",
+            "label": "Proveedor",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": [
+              {
+                "id": "00000000-0000-4000-8000-000000000016",
+                "key": "cuit",
+                "name": "CUIT",
+                "role": "Data"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000017",
+                "key": "plazo_de_pago",
+                "name": "Plazo de pago",
+                "role": "Data"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000020",
+                "key": "zona",
+                "name": "Zona",
+                "role": "Data"
+              }
+            ]
+          }
+        ],
+        "titles": [
+          {
+            "titleId": "00000000-0000-4000-8000-000000000027",
+            "text": "Resultado de la visita",
+            "start": 2
+          }
+        ],
+        "values": {
+          "00000000-0000-4000-8000-000000000022": {
+            "kind": "text",
+            "text": "Almacén Don Pepe"
+          },
+          "00000000-0000-4000-8000-000000000029": {
+            "kind": "date",
+            "date": "2026-11-02"
+          },
+          "00000000-0000-4000-8000-000000000023": {
+            "kind": "choices",
+            "choices": [
+              {
+                "id": "00000000-0000-4000-8000-000000000024",
+                "label": "Frío",
+                "code": null,
+                "detail": null,
+                "value": null,
+                "catalogName": null,
+                "fields": []
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000030",
+                "label": "Luz",
+                "code": null,
+                "detail": null,
+                "value": null,
+                "catalogName": null,
+                "fields": []
+              }
+            ]
+          },
+          "00000000-0000-4000-8000-000000000031": {
+            "kind": "choices",
+            "choices": [
+              {
+                "id": "00000000-0000-4000-8000-000000000018",
+                "label": "Acme",
+                "code": "P1",
+                "detail": null,
+                "value": null,
+                "catalogName": "Proveedores",
+                "fields": [
+                  {
+                    "key": "cuit",
+                    "name": "CUIT",
+                    "type": "Text",
+                    "value": "20-12345678-6",
+                    "text": null,
+                    "role": "Data"
+                  },
+                  {
+                    "key": "plazo_de_pago",
+                    "name": "Plazo de pago",
+                    "type": "WholeNumber",
+                    "value": "30",
+                    "text": null,
+                    "role": "Data"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "sentBy": {
+          "name": null,
+          "atUtc": "2026-12-12T12:00:00Z",
+          "assistantName": "Delta Ventas"
+        },
+        "conversationId": null,
+        "conversationInbox": null,
+        "state": "Received",
+        "canCorrect": true,
+        "canVoid": true,
+        "version": 16
+      }
+    },
+    {
+      "name": "Nombre del asistente ya usado",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agents",
+      "status": 400,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 400,
+        "code": "Assistant.Agent.NameDuplicate",
+        "detail": "Ya hay un asistente con ese nombre.",
+        "traceId": "00000000000000000000000000002400",
+        "errors": {
+          "name": [
+            "Ya hay un asistente con ese nombre."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Nombre editado que ya está en uso",
+      "method": "PUT",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}",
+      "status": 400,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 400,
+        "code": "Assistant.Agent.NameDuplicate",
+        "detail": "Ya hay un asistente con ese nombre.",
+        "traceId": "00000000000000000000000000002400",
+        "errors": {
+          "profile.name": [
+            "Ya hay un asistente con ese nombre."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Estado de filtro desconocido",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/assistant/agents",
+      "status": 400,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 400,
+        "code": "Validation.Failed",
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00000000000000000000000000002400",
+        "errors": {
+          "status": [
+            "Revisá los campos marcados."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Asistente ajeno o inexistente",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}",
+      "status": 404,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 404,
+        "code": "Assistant.Agent.NotFound",
+        "detail": "No encontramos el asistente.",
+        "traceId": "00000000000000000000000000002400"
+      }
+    },
+    {
+      "name": "No se puede dar de baja el asistente principal",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/deactivation",
+      "status": 409,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 409,
+        "code": "Assistant.Agent.PrimaryRequired",
+        "detail": "El principal no se da de baja.",
+        "traceId": "00000000000000000000000000002400"
+      }
+    },
+    {
+      "name": "Edición con una versión anterior",
+      "method": "PUT",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}",
+      "status": 409,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 409,
+        "code": "General.ConcurrencyConflict",
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00000000000000000000000000002400"
+      }
+    },
+    {
+      "name": "El asistente asignado está dado de baja o es ajeno",
+      "method": "PUT",
+      "path": "/api/organization/whatsapp/teams/{id}/assistant",
+      "status": 400,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 400,
+        "code": "WhatsApp.Team.AssistantUnavailable",
+        "detail": "Ese asistente está dado de baja o no existe.",
+        "traceId": "00000000000000000000000000002400",
+        "errors": {
+          "assistantId": [
+            "Ese asistente está dado de baja o no existe."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Equipo ajeno o inexistente",
+      "method": "PUT",
+      "path": "/api/organization/whatsapp/teams/{id}/assistant",
+      "status": 404,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 404,
+        "code": "WhatsApp.Team.NotFound",
+        "detail": "No encontramos ese equipo.",
+        "traceId": "00000000000000000000000000002400"
+      }
+    },
+    {
+      "name": "La asignación del equipo cambió",
+      "method": "PUT",
+      "path": "/api/organization/whatsapp/teams/{id}/assistant",
+      "status": 409,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 409,
+        "code": "General.ConcurrencyConflict",
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00000000000000000000000000002400"
+      }
+    },
+    {
+      "name": "Prueba del asistente sin disponibilidad",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/test",
+      "status": 503,
+      "body": {
+        "title": "No se pudo completar la operación.",
+        "status": 503,
+        "code": "Assistant.Agent.Unavailable",
+        "detail": "El asistente no está disponible.",
+        "traceId": "00000000000000000000000000002400"
+      }
+    }
+  ]
+}

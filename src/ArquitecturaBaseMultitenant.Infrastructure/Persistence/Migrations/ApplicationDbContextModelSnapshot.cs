@@ -59,6 +59,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("IsPrimary")
                         .HasColumnType("boolean");
 
@@ -77,6 +82,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("NormalizedName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("Profile")
                         .HasColumnType("jsonb");
 
@@ -91,6 +100,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId")
                         .IsUnique()
                         .HasFilter("\"IsPrimary\"");
+
+                    b.HasIndex("TenantId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AssistantAgents_TenantId_NormalizedName");
+
+                    b.HasIndex("TenantId", "IsActive", "Id");
+
+                    b.HasIndex("TenantId", "IsPrimary", "Id");
+
+                    b.HasIndex("TenantId", "Name", "Id");
 
                     b.ToTable("AssistantAgents", "tenant");
                 });
@@ -6716,6 +6735,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AgentId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("CaseId")
                         .HasColumnType("uuid");
 
@@ -7203,6 +7225,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(55)");
 
                     b.Property<Guid?>("AssistantDraftActionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssistantTeamMenuOutboxId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("AttentionMode")
@@ -7981,6 +8006,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("SentAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("SentByAgentId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("SentByAssistant")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -8434,6 +8462,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AssistantId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -8479,6 +8510,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("MemberIds");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("MemberIds"), "gin");
+
+                    b.HasIndex("TenantId", "AssistantId");
 
                     b.HasIndex("TenantId", "NormalizedName")
                         .IsUnique()

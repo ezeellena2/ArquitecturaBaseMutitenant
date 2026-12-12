@@ -13,7 +13,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
 
@@ -63,21 +62,6 @@ internal sealed class WhatsAppAttentionService(IWhatsAppAttentionRepository sett
     public Task<Result<PagedResult<StructuredOfferFormOption>>> ListAgentFormOptionsAsync(ConversationAgentFormOptionsRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<PagedResult<StructuredOfferFormOption>>(logger, clock, "WhatsAppAgentFormOptions",
             () => agentSettings.ListOfferFormOptionsAsync(request, ct));
-
-    public Task<Result<ConversationAgentTestResult>> TestAgentAsync(WhatsAppInbox inbox, IReadOnlyList<string> messages, CancellationToken ct) =>
-        OperationLog.RunAsync<ConversationAgentTestResult>(logger, clock, "WhatsAppAttentionTestAgent", async () =>
-        {
-            if (user.UserId is not { } member || Enum.IsDefined(inbox) && !await attendance.CanAttendAsync(member, inbox, ct))
-                return AccessErrors.Wrong;
-            var simulated = await agentSettings.TestAsync(new ConversationAgentTest(messages, (StructuredConversationInbox)inbox), ct);
-            if (simulated.IsFailure || await permissions.HasPermissionAsync(member, Permissions.Forms.RecordsRead, ct)) return simulated;
-            return new ConversationAgentTestResult([.. simulated.Value.Actions.Select(action => action with
-            {
-                Why = null,
-                Used = null,
-                Preview = action.Preview with { Form = action.Preview.Form is { } form ? form with { Prefill = null } : null },
-            })]);
-        });
 
     public Task<Result<VersionResponse>> PinAsync(WhatsAppInbox inbox, Guid id, bool pinned, uint version, CancellationToken ct) =>
         OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAttentionPin", async () =>

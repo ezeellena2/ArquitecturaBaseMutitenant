@@ -100,6 +100,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IPlatformWhatsAppTeamRepository, PlatformWhatsAppTeamRepository>();
         services.AddScoped<IWhatsAppTeamReader, WhatsAppTeamReader>();
         services.AddScoped<IWhatsAppConversationReader, WhatsAppConversationReader>();
+        services.AddScoped<IWhatsAppAssistantLabelReader, WhatsAppAssistantLabelReader>();
         services.AddScoped<IWhatsAppChatFileReader, WhatsAppChatFileReader>();
         services.AddScoped<IWhatsAppTeamNoticeRepository, WhatsAppTeamNoticeRepository>();
         services.AddScoped<IWhatsAppContactReader, WhatsAppContactReader>();

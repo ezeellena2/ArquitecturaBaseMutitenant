@@ -193,6 +193,7 @@ public static class DependencyInjection
         services.TryAddScoped<IConversationAgent, DisabledConversationAgent>();
         services.TryAddScoped<IConversationAgentReader, DisabledConversationAgent>();
         services.TryAddScoped<IConversationAgentSettings, DisabledConversationAgent>();
+        services.TryAddScoped<IConversationAgentCreationService, DisabledConversationAgent>();
         services.TryAddScoped<ISpeechTranscriber, DisabledSpeechTranscriber>();
         return services;
     }

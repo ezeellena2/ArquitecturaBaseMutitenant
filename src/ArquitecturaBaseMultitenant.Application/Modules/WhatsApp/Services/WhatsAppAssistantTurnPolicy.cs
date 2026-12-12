@@ -9,5 +9,5 @@ internal sealed class WhatsAppAssistantTurnPolicy(WhatsAppModulePolicy modules)
         await modules.IsCurrentEnabledAsync(ct) && await modules.IsAssistantCurrentEnabledAsync(ct);
 
     internal static bool IsCurrent(WhatsAppChat chat, RunWhatsAppAssistantTurn message) =>
-        chat.IsAssistantBurstCurrent(message.MessageId, message.DueAtUtc, message.Manual);
+        chat.AssistantTeamMenuOutboxId is null && chat.IsAssistantBurstCurrent(message.MessageId, message.DueAtUtc, message.Manual);
 }

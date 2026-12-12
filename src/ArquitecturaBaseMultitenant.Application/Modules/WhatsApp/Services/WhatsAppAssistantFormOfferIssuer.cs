@@ -18,11 +18,11 @@ internal sealed class WhatsAppAssistantFormOfferIssuer(
     WhatsAppRecipientCultureResolver cultures) : IWhatsAppAssistantFormOfferIssuer
 {
     public Task<Result<WhatsAppAssistantFormOfferReceipt>> IssueAsync(WhatsAppChat lockedChat, Guid definitionId, Guid versionId,
-        IReadOnlyList<StructuredCapturedValue> prefill, CancellationToken ct) =>
-        IssueAssistantAsync(lockedChat, definitionId, versionId, prefill, suggestedByRecordId: null, ct);
+        IReadOnlyList<StructuredCapturedValue> prefill, Guid? agentId, CancellationToken ct) =>
+        IssueAssistantAsync(lockedChat, definitionId, versionId, prefill, suggestedByRecordId: null, agentId, ct);
 
     internal async Task<Result<WhatsAppAssistantFormOfferReceipt>> IssueAssistantAsync(WhatsAppChat lockedChat, Guid definitionId, Guid versionId,
-        IReadOnlyList<StructuredCapturedValue> prefill, Guid? suggestedByRecordId, CancellationToken ct)
+        IReadOnlyList<StructuredCapturedValue> prefill, Guid? suggestedByRecordId, Guid? agentId, CancellationToken ct)
     {
         var verified = await policy.VerifyAssistantOfferAsync(lockedChat, ct);
         if (verified.IsFailure) return verified.Error;
@@ -30,7 +30,7 @@ internal sealed class WhatsAppAssistantFormOfferIssuer(
         var offer = await ResolveAsync(lockedChat, verified.Value, definitionId, versionId, suggestedByRecordId is null, ct);
         if (offer.IsFailure) return offer.Error;
         return await issuer.OfferByAssistantAsync(lockedChat, verified.Value, offer.Value.Form, offer.Value.Binding,
-            offer.Value.Culture, offer.Value.Body, prefill, suggestedByRecordId, ct);
+            offer.Value.Culture, offer.Value.Body, prefill, suggestedByRecordId, agentId, ct);
     }
 
     internal async Task<Result<SendWhatsAppFormResponse>> IssueOperatorSuggestionAsync(WhatsAppLockedFormSend locked, Guid definitionId, Guid versionId,

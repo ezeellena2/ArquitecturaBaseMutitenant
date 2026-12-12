@@ -69,6 +69,7 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
             DescribePersonalMessagesWithoutFiles(document, schemas);
             DescribeLocationMessages(document, schemas);
             DescribeConversationAgentSchemas(schemas);
+            DescribeAgentManagement(document, schemas);
         }
 
         foreach (var (path, item) in document.Paths.Where(pair => IsOwnPath(pair.Key)))
@@ -125,7 +126,7 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
 
     private static bool IsCreation(string path) => !path.EndsWith("/take", StringComparison.Ordinal) && !path.EndsWith("/transfer", StringComparison.Ordinal)
         && !path.EndsWith("/check", StringComparison.Ordinal) && !path.EndsWith("/cancel", StringComparison.Ordinal) && !path.EndsWith("/preview", StringComparison.Ordinal)
-        && !path.EndsWith("/review", StringComparison.Ordinal);
+        && !path.EndsWith("/review", StringComparison.Ordinal) && (!IsAgentManagementPath(path) || path == AgentsPath);
 
     private static string? Permission(string path, HttpMethod method) => path switch
     {
@@ -163,7 +164,8 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
         if (path.Contains("/teams", StringComparison.Ordinal))
         {
             if (path.Contains("{id}", StringComparison.Ordinal)) Add(404, WhatsAppErrors.TeamNotFoundCode);
-            if (method == HttpMethod.Post || method == HttpMethod.Put) Add(409, WhatsAppErrors.TeamNameTakenCode, "name");
+            if (path != AgentAssignmentPath && (method == HttpMethod.Post || method == HttpMethod.Put))
+                Add(409, WhatsAppErrors.TeamNameTakenCode, "name");
         }
         AddConversationErrors(path, Add);
         AddChatFileErrors(path, errors, Add);

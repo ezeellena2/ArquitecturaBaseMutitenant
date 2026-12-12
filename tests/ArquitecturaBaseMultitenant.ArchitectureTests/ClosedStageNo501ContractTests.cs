@@ -36,10 +36,7 @@ public sealed class ClosedStageNo501ContractTests
         ["GET /api/organization/forms/{id}/suggestions/options/forms"] = 23,
         ["GET /api/organization/forms/{id}/suggestions/options/forms/{destinationId}/questions"] = 23,
         ["POST /api/organization/forms/{id}/rules/proposals"] = 23,
-        ["GET /api/organization/whatsapp/assistant/agent"] = 23,
         ["GET /api/organization/whatsapp/assistant/agent/form-options"] = 23,
-        ["PUT /api/organization/whatsapp/assistant/agent"] = 23,
-        ["POST /api/organization/whatsapp/assistant/agent/test"] = 23,
         ["GET /api/organization/whatsapp/attention"] = 23,
         ["PUT /api/organization/whatsapp/attention"] = 23,
         ["GET /api/organization/whatsapp/unanswered-topics"] = 23,
@@ -58,6 +55,7 @@ public sealed class ClosedStageNo501ContractTests
         ["GET /api/organization/whatsapp/internal/conversations/{id}/actions/{actionId}"] = 23,
         ["POST /api/organization/whatsapp/internal/conversations/{id}/suggestions/{suggestionId}/send"] = 23,
         ["POST /api/organization/whatsapp/internal/conversations/{id}/suggestions/{suggestionId}/dismiss"] = 23,
+
     };
 
     private static readonly Lazy<HashSet<string>> TemporaryPlaceholderKeys = new(() =>

@@ -24,20 +24,22 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
     WhatsAppConversationLinkWriter links, TimeProvider clock)
 {
     internal async Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer, bool newConversation,
-        DateTime occurredAtUtc, bool isUnsubscribe, CancellationToken ct, bool enablesMenu = true)
+        DateTime occurredAtUtc, bool isUnsubscribe, CancellationToken ct, bool enablesMenu = true, bool assistantMenu = false)
     {
+        if (customer is null)
+        {
+            if (newConversation && (enablesMenu || !chat.IsAttended) && context.Channel is { } internalChannel &&
+                (await ReadBotAsync(internalChannel.Id, ct)).EmployeesTeamId is { } team)
+                await RouteAsync(chat, team, ct);
+            return;
+        }
+
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (await WhatsAppServiceReplyPolicy.BotWindowAsync(context.Channel, chat.WindowOpenUntilUtc, nowUtc, channels, zones, ct)
             is not { } window) return;
         var channel = context.Channel!;
         var replyId = context.Message.ReplyId;
-        var bot = await bots.GetAsync(channel.Id, null, ct) ?? await resolver.OrganizationAsync(channel.Id, ct);
-        if (customer is null)
-        {
-            if (enablesMenu && newConversation && bot.EmployeesTeamId is { } team && await teamGuard.LockAndExistsAsync(platform: false, team, ct))
-                chat.RouteToTeam(team);
-            return;
-        }
+        var bot = await ReadBotAsync(channel.Id, ct);
         var turn = new Turn(channel, chat, await resolver.OrganizationCultureAsync(ct), window, nowUtc);
         if (replyId is BotButtons.PromotionsYes or BotButtons.PromotionsNo)
         {
@@ -59,23 +61,38 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
             return;
         }
         // Una persona ya la atiende o la espera un equipo: el bot no se mete.
-        if (!enablesMenu || chat.IsAttended) return;
-        if (BotButtons.ParseOption(replyId) is { } optionId && bot.FindOption(optionId) is { } option)
+        if ((!enablesMenu && !assistantMenu) || chat.IsAttended) return;
+        if ((!assistantMenu || !newConversation) &&
+            BotButtons.ParseOption(replyId) is { } optionId && bot.FindOption(optionId) is { } option)
         {
             if (option.Action == WhatsAppBotAction.Team && option.TeamId is { } teamId)
-            {
-                if (await teamGuard.LockAndExistsAsync(platform: false, teamId, ct))
-                    chat.RouteToTeam(teamId);
-            }
+                await RouteAsync(chat, teamId, ct);
             else await SendAsync(turn, option.Reply!, ct);
+            chat.CompleteAssistantTeamMenu();
             await FinishAsync(turn, bot, customer, context, ct);
             return;
         }
         if (!newConversation) return;
         var body = bot.IsOpenAt(zones.ConvertToLocal(nowUtc, bot.TimeZoneId)) ? bot.Welcome : bot.OutOfHours;
-        if (bot.Options.Count > 0) { await SendAsync(turn, body, ct, rows: [.. WhatsAppBotReplyBuilder.Rows(bot.Options)]); return; }
+        if (bot.Options.Count > 0)
+        {
+            var outboxId = await SendAsync(turn, body, ct, rows: [.. WhatsAppBotReplyBuilder.Rows(bot.Options)]);
+            if (assistantMenu && outboxId is { } menuId) chat.AwaitAssistantTeamMenu(menuId);
+            return;
+        }
+
+        if (assistantMenu) return;
         await SendAsync(turn, body, ct);
         await FinishAsync(turn, bot, customer, context, ct);
+    }
+
+    private async Task<WhatsAppBot> ReadBotAsync(Guid channelId, CancellationToken ct) =>
+        await bots.GetAsync(channelId, null, ct) ?? await resolver.OrganizationAsync(channelId, ct);
+
+    private async Task RouteAsync(WhatsAppChat chat, Guid teamId, CancellationToken ct)
+    {
+        await teamGuard.LockAsync(chat.Inbox, teamId, ct);
+        if (await teamGuard.ExistsInScopeAsync(chat.Inbox, teamId, ct)) chat.RouteToTeam(teamId);
     }
 
     /// <summary>
@@ -103,10 +120,10 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
     }
 
     /// <summary>Lo que dice el bot: a la cola, a la conversación y a la copia vinculada. Sin poder mandar, nada de eso.</summary>
-    private async Task SendAsync(Turn turn, string body, CancellationToken ct, IReadOnlyList<WhatsAppReplyButton>? rows = null,
+    private async Task<Guid?> SendAsync(Turn turn, string body, CancellationToken ct, IReadOnlyList<WhatsAppReplyButton>? rows = null,
         IReadOnlyList<WhatsAppReplyButton>? buttons = null)
     {
-        if (!turn.Window.CanSend) return;
+        if (!turn.Window.CanSend) return null;
         var message = WhatsAppBotReplyBuilder.Attention(turn.Channel, turn.Chat.WaId, body, turn.Window.ExpiresAtUtc, turn.Profile,
             rows, buttons);
         var discardAfterUtc = await resolver.ReplyDeadlineUtcAsync(turn.NowUtc, turn.Window.ExpiresAtUtc, ct);
@@ -114,6 +131,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         chats.Add(WhatsAppChatMessage.Outbound(turn.Chat.Id, WhatsAppChatMessageKind.Text, null, null, body, outboxId, null, turn.NowUtc));
         turn.Chat.RecordBotReply(turn.NowUtc, body);
         await links.CopyAsync(turn.Chat.Id, WhatsAppMessageDirection.Outbound, body, null, turn.NowUtc, null, ct);
+        return outboxId;
     }
 
     private sealed record Turn(WhatsAppInboundChannel Channel, WhatsAppChat Chat, CultureProfile Profile, WhatsAppBotReplyWindow Window,

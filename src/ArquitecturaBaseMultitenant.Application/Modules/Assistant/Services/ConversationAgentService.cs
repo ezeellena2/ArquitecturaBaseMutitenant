@@ -43,7 +43,7 @@ internal sealed class ConversationAgentService(AssistantChannelContextResolver c
         var place = await context.ReadAsync(ct);
         if (place is null) return ConversationAgentErrors.Unavailable;
         var agent = await readOnly.RunForChannelAsync<IConversationAgentReader, Result<ConversationAgentConfig>>(
-            (reader, token) => reader.GetRuntimeAsync(token), ct);
+            (reader, token) => reader.GetRuntimeAsync(turn.AgentId, token), ct);
         if (agent.IsFailure) return agent.Error;
         if (agent.Value.Profile is null) return AssistantChannelProposalPolicy.Ignore;
         var allowed = turn.AllowedActions.Where(action => ConversationCasePolicy.Allows(agent.Value, turn.Inbox, action.Kind)).ToArray();

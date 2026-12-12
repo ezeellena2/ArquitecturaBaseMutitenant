@@ -22,7 +22,7 @@ internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, I
 
         if (await chats.GetByIdForUpdateAsync(action.ChatId, ct) is not { AttentionMode: WhatsAppAttentionMode.Assistant } chat ||
             chat.LastInboundAtUtc > action.DecidedAtUtc) return;
-        var config = await settings.GetRuntimeAsync(ct);
+        var config = await settings.GetRuntimeAsync(action.AgentId, ct);
         await handoff.WriteAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed,
             config.IsSuccess ? config.Value.Profile?.HandoffMessage : null, nowUtc, ct);
     }

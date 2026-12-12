@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantActionReadService(IWhatsAppAssistantActionRepository actions, WhatsAppAttendancePolicy attendance,
-    ICurrentUser user, TimeProvider clock, ILogger<WhatsAppAssistantActionReadService> logger) : IWhatsAppAssistantActionReadService
+    ICurrentUser user, WhatsAppAssistantLabelResolver names, TimeProvider clock, ILogger<WhatsAppAssistantActionReadService> logger) : IWhatsAppAssistantActionReadService
 {
     public Task<Result<WhatsAppAssistantActionResponse>> GetAsync(WhatsAppInbox inbox, Guid chatId, Guid actionId, CancellationToken ct) =>
         OperationLog.RunAsync<WhatsAppAssistantActionResponse>(logger, clock, "WhatsAppAssistantActionRead", async () =>
@@ -24,6 +24,9 @@ internal sealed class WhatsAppAssistantActionReadService(IWhatsAppAssistantActio
 
             var content = WhatsAppAssistantActionDetails.Read(action.Details);
             return new WhatsAppAssistantActionResponse(content?.CaseName, kind, content?.Why, content?.Used ?? [], content?.Text,
-                action.DecidedAtUtc);
+                action.DecidedAtUtc)
+            {
+                AssistantName = await names.HistoricalAsync(action.AgentId, ct),
+            };
         });
 }

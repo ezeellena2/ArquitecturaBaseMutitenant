@@ -27,6 +27,7 @@ public sealed record WhatsAppFlowOpenSessionsRow(Guid BindingId, DateTime LastEx
 public sealed record WhatsAppFlowSessionOriginRow(Guid ConversationId, WhatsAppInbox Inbox, Guid? SentByUserId, DateTime SentAtUtc)
 {
     public bool SentByAssistant { get; init; }
+    public Guid? SentByAgentId { get; init; }
     public string? ProtectedPrefill { get; init; }
     public WhatsAppFlowLocationState? LocationState { get; init; }
     public DateTime? LocationResolvedAtUtc { get; init; }

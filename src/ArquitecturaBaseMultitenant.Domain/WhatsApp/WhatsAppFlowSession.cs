@@ -31,6 +31,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public Guid? RecipientContactId { get; private set; }
     public Guid? SentByUserId { get; private set; }
     public bool SentByAssistant { get; private set; }
+    public Guid? SentByAgentId { get; private set; }
     public Guid? SuggestedByRecordId { get; private set; }
     public Guid VersionId { get; private set; }
     public int VersionNumber { get; private set; }
@@ -236,6 +237,13 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     }
 
     public override string ToString() => nameof(WhatsAppFlowSession);
+
+    public void AttributeToAssistant(Guid agentId)
+    {
+        if (!SentByAssistant || SentByAgentId is not null || agentId == Guid.Empty)
+            throw new InvalidOperationException("Only an unattributed assistant session can be attributed.");
+        SentByAgentId = agentId;
+    }
 
     private static string NormalizeErrorCode(string errorCode)
     {

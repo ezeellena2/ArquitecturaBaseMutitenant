@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -8,8 +9,12 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conver
 
 public interface IConversationAgentSettings
 {
-    Task<Result<ConversationAgentVersions>> SaveAsync(ConversationAgentConfig config, CancellationToken ct);
-    Task<Result<ConversationAgentTestResult>> TestAsync(ConversationAgentTest test, CancellationToken ct);
+    Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, CancellationToken ct);
+    Task<Result<VersionResponse>> SetActiveAsync(Guid id, bool active, uint version, CancellationToken ct);
+    Task<Result<ConversationAgentVersions>> SaveAsync(Guid? agentId, ConversationAgentConfig config, CancellationToken ct);
+    Task<Result<ConversationAgentVersions>> SaveAsync(ConversationAgentConfig config, CancellationToken ct) => SaveAsync(null, config, ct);
+    Task<Result<ConversationAgentTestResult>> TestAsync(Guid? agentId, ConversationAgentTest test, CancellationToken ct);
+    Task<Result<ConversationAgentTestResult>> TestAsync(ConversationAgentTest test, CancellationToken ct) => TestAsync(null, test, ct);
 
     Task<Result<PagedResult<StructuredOfferFormOption>>> ListOfferFormOptionsAsync(ConversationAgentFormOptionsRequest request, CancellationToken ct)
     {

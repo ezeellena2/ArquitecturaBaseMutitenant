@@ -356,6 +356,9 @@ public sealed record FormRecordSentByResponse(string? Name, DateTime AtUtc)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ByAssistant { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AssistantName { get; init; }
+
     public override string ToString() => nameof(FormRecordSentByResponse);
 }
 

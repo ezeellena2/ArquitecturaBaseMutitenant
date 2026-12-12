@@ -39,6 +39,8 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppAssistantCounterGuard>();
         services.AddScoped<WhatsAppAssistantTurnIssuer>();
         services.AddScoped<WhatsAppAssistantTurnPolicy>();
+        services.AddScoped<WhatsAppAgentResolver>();
+        services.AddScoped<WhatsAppAssistantMenuGuard>();
         services.AddScoped<WhatsAppAssistantButtonWriter>();
         services.AddScoped<WhatsAppAssistantTurnWriter>();
         services.AddScoped<WhatsAppConversationTurnBuilder>();
@@ -77,6 +79,12 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppAttentionService, WhatsAppAttentionService>();
         services.AddScoped<IAssistantActionSource, WhatsAppAttentionActionSource>();
         services.AddScoped<IAssistantActionSource, WhatsAppAgentActionSource>();
+        services.AddScoped<WhatsAppAgentDetailReader>();
+        services.AddScoped<WhatsAppAssistantLabelResolver>();
+        services.AddScoped<WhatsAppConversationContentBuilder>();
+        services.AddScoped<IWhatsAppAgentDirectoryService, WhatsAppAgentDirectoryService>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency.IDurableIdempotencyContributor,
+            WhatsAppAgentCreationIdempotencyContributor>();
         services.AddScoped<IWhatsAppUnansweredTopicService, WhatsAppUnansweredTopicService>();
         services.AddScoped<IAssistantActionSource, WhatsAppUnansweredTopicActionSource>();
         services.AddScoped<ConversationTopicWriter<WhatsAppUnansweredTopic>>();
@@ -147,7 +155,8 @@ public static class WhatsAppModule
         services.AddScoped<IPlatformWhatsAppNumberService, PlatformWhatsAppNumberService>();
         services.AddScoped<IWhatsAppBotService, WhatsAppBotService>();
         services.AddScoped<IPlatformWhatsAppBotService, PlatformWhatsAppBotService>();
-        services.AddScoped<IWhatsAppTeamService, WhatsAppTeamService>();
+        services.AddScoped<IOrganizationWhatsAppTeamService, WhatsAppTeamService>();
+        services.AddScoped<IWhatsAppTeamService>(provider => provider.GetRequiredService<IOrganizationWhatsAppTeamService>());
         services.AddScoped<IPlatformWhatsAppTeamService, PlatformWhatsAppTeamService>();
         services.AddScoped<WhatsAppTeamWriter>();
         services.AddScoped<WhatsAppTeamGuard>();

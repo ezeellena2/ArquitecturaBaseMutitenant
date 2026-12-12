@@ -1,5 +1,6 @@
-using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Conversations;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
@@ -7,16 +8,20 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabiliti
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.Logging;
+using AssistantUniqueKeys = ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence.UniqueKeys;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
@@ -28,18 +33,18 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public Task<Result<ConversationAgentConfig>> GetAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync<ConversationAgentConfig>(logger, clock, "AssistantAgentGet", () => ReadAsync(false, cancellationToken));
+    public Task<Result<ConversationAgentConfig>> GetAsync(Guid? agentId, CancellationToken ct) =>
+        OperationLog.RunAsync<ConversationAgentConfig>(logger, clock, "AssistantAgentGet", () => ReadAsync(agentId, false, ct));
 
-    public Task<Result<ConversationAgentConfig>> GetRuntimeAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync<ConversationAgentConfig>(logger, clock, "AssistantAgentGetRuntime", () => ReadAsync(true, cancellationToken));
+    public Task<Result<ConversationAgentConfig>> GetRuntimeAsync(Guid? agentId, CancellationToken ct) =>
+        OperationLog.RunQuietAsync<ConversationAgentConfig>(logger, clock, "AssistantAgentGetRuntime", () => ReadAsync(agentId, true, ct));
 
     public Task<Result> CheckCanTakeChatAsync(StructuredConversationInbox inbox, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantAgentCheckChat", async () =>
         {
             if (availability is null || tenant.TenantKind != TenantKind.Business || tenant.TenantId is null || !Enum.IsDefined(inbox))
                 return AssistantErrors.ChannelUnavailable;
-            var config = await ReadAsync(true, ct);
+            var config = await ReadAsync(null, true, ct);
             return config.IsFailure ? config.Error : await availability.CheckAsync(config.Value, inbox, ct);
         });
 
@@ -56,45 +61,122 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
                 (source, token) => source.ListOfferFormOptionsAsync(request, token), ct);
         });
 
-    public Task<Result<ConversationAgentVersions>> SaveAsync(ConversationAgentConfig request, CancellationToken cancellationToken) =>
+    public Task<Result<PagedResult<ConversationAgentIdentity>>> ListAsync(ConversationAgentListRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<PagedResult<ConversationAgentIdentity>>(logger, clock, "AssistantAgentList", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            return (await repository.ListAsync(request, ct)).Map(DisplayIdentity);
+        });
+
+    public Task<Result<ConversationAgentFilterCounts>> CountAsync(string? search, CancellationToken ct) =>
+        OperationLog.RunAsync<ConversationAgentFilterCounts>(logger, clock, "AssistantAgentCount", async () =>
+        {
+            if (await validator.ValidateAsync(new ConversationAgentListRequest { Search = search }, ct) is { } invalid) return invalid;
+            return await repository.CountAsync(search, ct);
+        });
+
+    public Task<IReadOnlyList<ConversationAgentIdentity>> ReadIdentitiesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        OperationLog.RunQuietValueAsync<IReadOnlyList<ConversationAgentIdentity>>(logger, clock, "AssistantAgentReadIdentities", async () =>
+            ids.Count == 0 ? [] : [.. (await repository.ReadIdentitiesAsync(ids, ct)).Select(DisplayIdentity)]);
+
+    public Task<bool> HasMultipleActiveAsync(CancellationToken ct) =>
+        OperationLog.RunQuietValueAsync<bool>(logger, clock, "AssistantAgentHasMultipleActive", () => repository.HasMultipleActiveAsync(ct));
+
+    public Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, CancellationToken ct) => CreateAsync(name, null, ct);
+
+    internal Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, Action<Guid>? bind, CancellationToken ct) =>
+        OperationLog.RunAsync<ConversationAgentIdentity>(logger, clock, "AssistantAgentCreate", async () =>
+        {
+            if (string.IsNullOrWhiteSpace(name)) return FieldErrors.Validation("name", ValidationTexts.Required);
+            var label = name.Trim();
+            if (label.Length > TextLimits.ShortName) return FieldErrors.Validation("name", ValidationTexts.MaxLength);
+            try
+            {
+                var saved = await unitOfWork.ExecuteInTransactionAsync<Result<AssistantAgent>>(async token =>
+                {
+                    await repository.LockAsync(token);
+                    var primary = await EnsurePrimaryAsync(token);
+                    var profile = primary.Profile is { } stored ? JsonSerializer.Deserialize<ConversationAgentProfile>(stored, Json) : null;
+                    var copy = AssistantAgent.CopyFrom(primary, label,
+                        profile is null ? null : JsonSerializer.Serialize(profile with { Name = label }, Json));
+                    repository.Add(copy);
+                    bind?.Invoke(copy.Id);
+                    return copy;
+                }, CommitPolicy.OnSuccess, ct);
+                return saved.IsFailure ? saved.Error : Identity(saved.Value);
+            }
+            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == AssistantUniqueKeys.AgentName)
+            { return FieldErrors.On(ConversationAgentErrors.NameDuplicate, "name"); }
+        });
+
+    public Task<Result<VersionResponse>> SetActiveAsync(Guid id, bool active, uint version, CancellationToken ct) =>
+        OperationLog.RunAsync<VersionResponse>(logger, clock, "AssistantAgentSetActive", async () =>
+        {
+            var saved = await unitOfWork.ExecuteInTransactionAsync<Result<AssistantAgent>>(async token =>
+            {
+                await repository.LockAsync(token);
+                var agent = await repository.FindAsync(id, true, token);
+                if (agent is null) return ConversationAgentErrors.NotFound;
+                if (agent.Version != version) return RequestErrors.ConcurrencyConflict;
+                if (active) agent.Reactivate();
+                else if (agent.Deactivate() is { IsFailure: true } refused) return refused.Error;
+                return agent;
+            }, CommitPolicy.OnSuccess, ct);
+            return VersionResponse.Of(saved);
+        });
+
+    public Task<Result<ConversationAgentVersions>> SaveAsync(Guid? agentId, ConversationAgentConfig request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<ConversationAgentVersions>(logger, clock, "AssistantAgentSave", async () =>
         {
             var maximums = (await ReadLimitCeilingsAsync(cancellationToken)).Maximums;
             if (AssistantAgentPolicy.Validate(request, maximums) is { } error) return error;
+            if (request.Profile is { } profile) request = request with { Profile = profile with { Name = profile.Name.Trim() } };
             var draft = Seal(request);
-            var saved = await unitOfWork.ExecuteInTransactionAsync(ct => SaveLockedAsync(request, draft, ct),
-                CommitPolicy.OnSuccess, cancellationToken);
-            return saved.IsFailure ? saved.Error : new ConversationAgentVersions(saved.Value.Agent.Version, saved.Value.Knowledge?.Version ?? 0);
+            try
+            {
+                var saved = await unitOfWork.ExecuteInTransactionAsync(ct => SaveLockedAsync(agentId, request, draft, ct),
+                    CommitPolicy.OnSuccess, cancellationToken);
+                return saved.IsFailure ? saved.Error : new ConversationAgentVersions(saved.Value.Agent.Version, saved.Value.Knowledge?.Version ?? 0);
+            }
+            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == AssistantUniqueKeys.AgentName)
+            { return FieldErrors.On(ConversationAgentErrors.NameDuplicate, "profile.name"); }
         });
 
-    public Task<Result<ConversationAgentTestResult>> TestAsync(ConversationAgentTest request, CancellationToken cancellationToken) =>
+    public Task<Result<ConversationAgentTestResult>> TestAsync(Guid? agentId, ConversationAgentTest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<ConversationAgentTestResult>(logger, clock, "AssistantAgentTest", async () =>
         {
             if (request.Messages is not { Count: >= 1 and <= 5 }
                 || request.Messages.Any(message => string.IsNullOrWhiteSpace(message) || message.Length > TextLimits.AssistantMessage))
                 return FieldErrors.On(AssistantAgentErrors.Invalid, "messages");
             if (!Enum.IsDefined(request.Inbox)) return FieldErrors.On(AssistantAgentErrors.Invalid, "inbox");
-            if (simulation is null) return AssistantErrors.ChannelUnavailable;
-            var config = await ReadAsync(true, cancellationToken);
-            return config.IsFailure ? config.Error : await simulation.SimulateAsync(config.Value, request, cancellationToken);
+            var config = await ReadAsync(agentId, true, cancellationToken);
+            if (config.IsFailure) return config.Error;
+            return simulation is null ? ConversationAgentErrors.Unavailable
+                : await simulation.SimulateAsync(config.Value, request, cancellationToken);
         });
 
-    private async Task<Result<ConversationAgentConfig>> ReadAsync(bool runtime, CancellationToken ct)
+    private async Task<Result<ConversationAgentConfig>> ReadAsync(Guid? agentId, bool runtime, CancellationToken ct)
     {
-        var agent = await repository.FindPrimaryAsync(false, ct);
+        var agent = await repository.FindAsync(agentId, false, ct);
+        if ((agentId is not null && agent is null) || (runtime && agent is { IsActive: false }))
+            return ConversationAgentErrors.NotFound;
         var knowledge = await repository.FindKnowledgeAsync(false, ct);
         var ceilings = await ReadLimitCeilingsAsync(ct);
-        var config = AssistantAgentDefinitionBuilder.Build(agent, knowledge, ceilings, runtime);
+        var config = AssistantAgentDefinitionBuilder.Build(agent, knowledge, ceilings, runtime) with
+        {
+            Identity = agent is null ? null : Identity(agent),
+        };
         return runtime ? config : config with { ConversationQuota = await ReadQuotaCoreAsync(ct) };
     }
 
     private Task<ConversationQuotaResponse?> ReadQuotaCoreAsync(CancellationToken ct) =>
         availability?.ReadQuotaAsync(ct) ?? Task.FromResult<ConversationQuotaResponse?>(null);
 
-    private async Task<Result<SavedAgent>> SaveLockedAsync(ConversationAgentConfig request, SealedAgent draft, CancellationToken ct)
+    private async Task<Result<SavedAgent>> SaveLockedAsync(Guid? agentId, ConversationAgentConfig request, SealedAgent draft, CancellationToken ct)
     {
         await repository.LockAsync(ct);
-        var agent = await repository.FindPrimaryAsync(true, ct);
+        var agent = await repository.FindAsync(agentId, true, ct);
+        if (agentId is not null && agent is null) return ConversationAgentErrors.NotFound;
         if ((agent?.Version ?? 0) != request.Version) return RequestErrors.ConcurrencyConflict;
         var knowledge = await repository.FindKnowledgeAsync(true, ct);
         if (draft.Knowledge is not null && (knowledge?.Version ?? 0) != (request.KnowledgeVersion ?? 0))
@@ -106,7 +188,9 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
         if (!await ConversationAgentFormAudiencePolicy.ChangedTargetsAreOfferedAsync(offerForms, cases, previousCases, ct))
             return FieldErrors.On(AssistantAgentErrors.Invalid, "cases");
         if (agent is null) repository.Add(agent = AssistantAgent.CreatePrimary());
-        agent.Update(request.Profile?.Name.Trim() ?? string.Empty, draft.Profile, JsonSerializer.Serialize(cases, Json), draft.Limits);
+        else if (!agent.IsPrimary) await EnsurePrimaryAsync(ct);
+        var name = request.Profile?.Name ?? (agent.Name.Length == 0 ? DefaultName : agent.Name);
+        agent.Update(name, draft.Profile, JsonSerializer.Serialize(cases, Json), draft.Limits);
         if (draft.Knowledge is not null)
         {
             if (knowledge is null) repository.Add(knowledge = AssistantKnowledge.Create(draft.Knowledge));
@@ -114,6 +198,22 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
         }
         return new SavedAgent(agent, knowledge);
     }
+
+    private async Task<AssistantAgent> EnsurePrimaryAsync(CancellationToken ct)
+    {
+        var primary = await repository.FindAsync(null, true, ct);
+        if (primary is null) repository.Add(primary = AssistantAgent.CreatePrimary());
+        if (primary.NormalizedName is null) primary.SetName(primary.Name.Length == 0 ? DefaultName : primary.Name);
+        return primary;
+    }
+
+    private static string DefaultName => AssistantTexts.Get("Assistant.Agent.DefaultName");
+
+    private static ConversationAgentIdentity Identity(AssistantAgent agent) =>
+        DisplayIdentity(new(agent.Id, agent.Name, agent.IsPrimary, agent.IsActive));
+
+    private static ConversationAgentIdentity DisplayIdentity(ConversationAgentIdentity agent) =>
+        agent.Name.Length == 0 ? agent with { Name = DefaultName } : agent;
 
     private async Task<AssistantAgentDefinitionBuilder.LimitCeilings> ReadLimitCeilingsAsync(CancellationToken ct) =>
         new(await limits.ResolveAsync(AssistantModuleLimitContributor.ReplyLengthKey, tenant.TenantId, ct),

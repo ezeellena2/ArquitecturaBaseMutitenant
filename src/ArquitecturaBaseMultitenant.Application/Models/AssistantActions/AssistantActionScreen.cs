@@ -32,4 +32,8 @@ public enum AssistantActionScreen
     WhatsAppUnansweredTopics,
     /// <summary>La confirmación de descartar en Formularios que faltan.</summary>
     MissingForms,
+    WhatsAppAgentCreate,
+    WhatsAppAgentDetails,
+    WhatsAppAgents,
+    WhatsAppTeamAssistant,
 }

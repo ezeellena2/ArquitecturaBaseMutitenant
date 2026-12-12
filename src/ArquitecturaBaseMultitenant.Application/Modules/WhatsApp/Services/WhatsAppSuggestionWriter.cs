@@ -44,13 +44,14 @@ internal sealed class WhatsAppSuggestionWriter(IWhatsAppAssistantActionRepositor
     }
 
     internal async Task<Result<WhatsAppAssistantFormOfferReceipt>> IssueAssistantAsync(WhatsAppChat chat, Guid suggestionId,
-        Guid definitionId, Guid versionId, DateTime nowUtc, CancellationToken ct)
+        Guid definitionId, Guid versionId, DateTime nowUtc, Guid? agentId, CancellationToken ct)
     {
         var locked = await LockAsync(chat.Id, suggestionId, StructuredSuggestionMode.Assistant, nowUtc, ct);
         if (locked.IsFailure) return locked.Error;
         var available = locked.Value;
         if (available.DefinitionId != definitionId || available.Payload.VersionId != versionId) return WhatsAppErrors.ChatFormUnavailable;
-        var issued = await offers.IssueAssistantAsync(chat, definitionId, versionId, available.Payload.Prefill, available.Action.TurnId, ct);
+        var issued = await offers.IssueAssistantAsync(chat, definitionId, versionId, available.Payload.Prefill, available.Action.TurnId,
+            agentId, ct);
         if (issued.IsSuccess) available.Action.TryConsolidate(nowUtc);
         return issued;
     }

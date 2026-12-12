@@ -41,7 +41,7 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
 
     private static readonly IAssistantActionScenarioSource[] Scenarios = [new OrganizationUserActionScenarios(), new RoleActionScenarios(), new FormCatalogActionScenarios(),
         new FormPersonDataActionScenarios(), new FormDefinitionActionScenarios(), new FormSettingsActionScenarios(), new FormRecordActionScenarios(),
-        new WhatsAppConfigurationActionScenarios(), new ConversationTopicActionScenarios()];
+        new WhatsAppConfigurationActionScenarios(), new WhatsAppAgentManagementActionScenarios(), new ConversationTopicActionScenarios()];
 
     public static TheoryData<string> Actions() => [.. Scenarios.SelectMany(source => source.Actions)];
 
@@ -129,15 +129,20 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
         var audits = await AuditsAsync(scenario.TenantId);
         if (definition.Kind == AssistantActionKind.Create)
         {
-            // Un 422 con otro cuerpo no se toma como guardado: la clave terminó en 4xx y va otra.
             var first = await AttemptAsync(client, path);
             using (var invalid = await AssistantActionRequests.PostAsync(client, RouteOf(definition), new { }, Guid.Parse(first), Ct))
                 Assert.True((int)invalid.StatusCode is >= 400 and < 500, $"{(int)invalid.StatusCode}");
-            using (var reused = await scenario.SaveAsync(client, review, Guid.Parse(first), Ct))
+            var durable = UsesDurableReference(definition);
+            if (!durable)
+            {
+                // BufferedJson conserva el 4xx. El cambio de cuerpo necesita otra clave.
+                using var reused = await scenario.SaveAsync(client, review, Guid.Parse(first), Ct);
                 Assert.True(reused.StatusCode == HttpStatusCode.UnprocessableEntity, $"{(int)reused.StatusCode}: {await reused.Content.ReadAsStringAsync(Ct)}");
+            }
             await AssertStateAsync(client, path, "new", null);
-            var key = await AttemptAsync(client, path);
-            Assert.NotEqual(first, key);
+            // DurableReference libera antes de confirmar un efecto. El guardado válido puede usar la misma clave.
+            var key = durable ? first : await AttemptAsync(client, path);
+            if (!durable) Assert.NotEqual(first, key);
             using (var saved = await scenario.SaveAsync(client, review, Guid.Parse(key), Ct))
                 Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
             await AssertSavedAsync(scenario, definition, outbox, audits);
@@ -146,6 +151,11 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
             using (var again = await scenario.SaveAsync(client, review, Guid.Parse(key), Ct))
                 Assert.True(again.IsSuccessStatusCode, await again.Content.ReadAsStringAsync(Ct));
             Assert.Equal(audits, await AuditsAsync(scenario.TenantId));
+            if (durable)
+            {
+                using var changed = await AssistantActionRequests.PostAsync(client, RouteOf(definition), new { }, Guid.Parse(key), Ct);
+                Assert.Equal(HttpStatusCode.UnprocessableEntity, changed.StatusCode);
+            }
         }
         else
         {
@@ -243,6 +253,13 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
     {
         using var scope = factory.Services.CreateScope();
         return scope.ServiceProvider.GetServices<IAssistantActionSource>().SelectMany(source => source.Definitions).Single(definition => definition.Key == action);
+    }
+
+    private static bool UsesDurableReference(AssistantActionDefinition definition)
+    {
+        using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "contracts", "openapi.json")));
+        var operation = contract.RootElement.GetProperty("paths").GetProperty(RouteOf(definition)).GetProperty("post");
+        return operation.TryGetProperty("x-idempotency-mode", out var mode) && mode.GetString() == "DurableReference";
     }
 
     private static string RouteOf(AssistantActionDefinition definition) => "/" + definition.SaveRoute[(definition.SaveRoute.IndexOf(' ', StringComparison.Ordinal) + 1)..];

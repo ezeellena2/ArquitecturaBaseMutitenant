@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats,
-    IConversationAgentReader settings, IConversationAgent agent, WhatsAppAssistantTurnPolicy policy, WhatsAppConversationTurnBuilder turns,
+    WhatsAppAgentResolver resolver, IConversationAgent agent, WhatsAppAssistantTurnPolicy policy, WhatsAppConversationTurnBuilder turns,
     WhatsAppAssistantTurnWriter writer, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantTurnService> logger)
     : IWhatsAppAssistantTurnService
 {
@@ -24,7 +24,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
                 !await policy.CanRunAsync(ct)) return Result.Success();
 
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            var config = await settings.GetRuntimeAsync(ct);
+            var config = await resolver.ReadStartedAsync(message.AgentId, ct);
             if (config.IsFailure || config.Value.Profile is null || !chat.IsWindowOpen(nowUtc) ||
                 await turns.BuildAsync(chat, message, config.Value, nowUtc, ct) is not { } turn)
                 return await FinishWithoutProposalAsync(message, ct);
@@ -34,7 +34,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
                 var suggested = await agent.SuggestReplyAsync(turn.Turn, ct);
                 if (suggested.IsFailure && suggested.Error.Code == ConversationAgentErrors.RetryableCode)
                     throw new InvalidOperationException("The assistant draft is still being processed.");
-                return await StoreDraftAsync(message, suggested.IsSuccess ? suggested.Value : null, ct);
+                return await StoreDraftAsync(message, suggested.IsSuccess ? suggested.Value : null, turn.Turn.AgentId, ct);
             }
 
             var proposed = await agent.ProposeAsync(turn.Turn, ct);
@@ -43,7 +43,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
                 throw new InvalidOperationException("The assistant turn is still being processed.");
             var reason = proposed.Error.Code == ConversationAgentErrors.MonthlyLimitReachedCode
                 ? WhatsAppNeedsPersonReason.MonthlyLimit : WhatsAppNeedsPersonReason.AssistantFailed;
-            return await StoreAsync(message, null, null, reason, ct);
+            return await StoreAsync(message, turn, null, reason, ct);
         });
 
     public async Task GiveUpAsync(RunWhatsAppAssistantTurn message, CancellationToken ct) =>
@@ -51,16 +51,16 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
             FinishWithoutProposalAsync(message, ct));
 
     private Task<Result> FinishWithoutProposalAsync(RunWhatsAppAssistantTurn message, CancellationToken ct) => message.Manual
-        ? StoreDraftAsync(message, null, ct) : StoreAsync(message, null, null, WhatsAppNeedsPersonReason.AssistantFailed, ct);
+        ? StoreDraftAsync(message, null, null, ct) : StoreAsync(message, null, null, WhatsAppNeedsPersonReason.AssistantFailed, ct);
 
-    private Task<Result> StoreDraftAsync(RunWhatsAppAssistantTurn message, string? draft, CancellationToken ct) =>
+    private Task<Result> StoreDraftAsync(RunWhatsAppAssistantTurn message, string? draft, Guid? agentId, CancellationToken ct) =>
         unitOfWork.ExecuteInTransactionAsync(async token =>
         {
             if (await chats.GetByIdForUpdateAsync(message.ChatId, token) is not { } chat || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message))
                 return Result.Success();
             if (draft is not null && await policy.CanRunAsync(token) && chat.IsWindowOpen(clock.GetUtcNow().UtcDateTime))
             {
-                var config = await settings.GetRuntimeAsync(token);
+                var config = await resolver.ReadStartedAsync(agentId, token);
                 if (config.IsSuccess && config.Value.Profile is not null)
                     writer.SaveDraft(chat, message.MessageId, config.Value, draft, clock.GetUtcNow().UtcDateTime);
             }
@@ -75,11 +75,12 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
             if (await chats.GetByIdForUpdateAsync(message.ChatId, token) is not { } chat || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message) ||
                 !await policy.CanRunAsync(token)) return Result.Success();
 
-            var config = await settings.GetRuntimeAsync(token);
+            var config = await resolver.ReadStartedAsync(prepared?.Turn.AgentId ?? message.AgentId, token);
             var nowUtc = clock.GetUtcNow().UtcDateTime;
             if (reason is not null || config.IsFailure || prepared is null || proposal is null || !chat.IsWindowOpen(nowUtc))
                 return await writer.HandoffAsync(chat, reason ?? WhatsAppNeedsPersonReason.AssistantFailed,
-                    config.IsSuccess ? config.Value.Profile?.HandoffMessage : null, nowUtc, token);
+                    config.IsSuccess ? config.Value.Profile?.HandoffMessage : null, nowUtc, token,
+                    agentId: config.IsSuccess ? config.Value.Identity?.Id : null);
 
             var saved = await writer.ApplyAsync(chat, prepared, proposal, config.Value, nowUtc, token);
             if (saved.IsSuccess) chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc);

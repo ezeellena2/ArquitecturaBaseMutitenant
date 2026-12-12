@@ -17,7 +17,7 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
     {
         var limits = chat.Inbox == WhatsAppInbox.Internal ? config.Limits.Internal : config.Limits.Customers;
         if (WhatsAppReplyPolicy.Check(text, limits.MaxReplyLength) is { IsSuccess: true } valid)
-            actions.SaveDraft(chat, turnId, valid.Value, nowUtc);
+            actions.SaveDraft(chat, turnId, valid.Value, nowUtc, config.Identity?.Id);
     }
 
     internal async Task<Result> ApplyAsync(WhatsAppChat chat, WhatsAppPreparedConversationTurn prepared,
@@ -28,27 +28,29 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
         var plan = catalog.Plan(turn, prepared.Menu, config, proposal, limits);
         if (plan.IsFailure)
             return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct,
-                reasonCode: plan.Error.Code);
+                reasonCode: plan.Error.Code, agentId: turn.AgentId);
 
         WhatsAppAssistantReplyWindow? window = null;
         if (plan.Value.Any(action => action.Candidate is null && action.Text is not null && action.Kind != ConversationActionKind.Handoff))
         {
             var preparedReply = await replies.PrepareAssistantAsync(chat, ct);
             if (preparedReply.IsFailure)
-                return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct);
+                return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct,
+                    agentId: turn.AgentId);
             window = preparedReply.Value;
         }
 
         var admitted = await counter.TryReserveAsync(chat.Id, prepared.TimeZoneId, plan.Value, limits, ct);
         if (admitted.LimitReached is { } reason)
-            return await HandoffAsync(chat, reason, config.Profile?.HandoffMessage, nowUtc, ct, admitted.RejectedLimit);
+            return await HandoffAsync(chat, reason, config.Profile?.HandoffMessage, nowUtc, ct, admitted.RejectedLimit,
+                agentId: turn.AgentId);
 
-        var saved = await actions.WriteAsync(chat, turn.TurnId, plan.Value, window, admitted.Reservations, nowUtc, ct, prepared.SuggestedActions);
+        var saved = await actions.WriteAsync(chat, turn, plan.Value, window, admitted.Reservations, nowUtc, ct, prepared.SuggestedActions);
         if (saved.IsFailure)
         {
             foreach (var reservation in admitted.Reservations.Values) await counter.ReleaseAsync(reservation, ct);
             return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct,
-                reasonCode: saved.Error.Code);
+                reasonCode: saved.Error.Code, agentId: turn.AgentId);
         }
         var askedAtUtc = turn.Messages.Last(item => item.Id == turn.TurnId).AtUtc;
         var reporter = turn.Recipient.UserId ?? turn.Recipient.ContactId ?? chat.Id;
@@ -68,9 +70,9 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
     }
 
     internal async Task<Result> HandoffAsync(WhatsAppChat chat, WhatsAppNeedsPersonReason reason, string? text, DateTime nowUtc,
-        CancellationToken ct, int? replyLimit = null, string? reasonCode = null)
+        CancellationToken ct, int? replyLimit = null, string? reasonCode = null, Guid? agentId = null)
     {
-        await actions.WriteHandoffAsync(chat, reason, text, nowUtc, ct, replyLimit, reasonCode);
+        await actions.WriteHandoffAsync(chat, reason, text, nowUtc, ct, replyLimit, reasonCode, agentId);
         return Result.Success();
     }
 

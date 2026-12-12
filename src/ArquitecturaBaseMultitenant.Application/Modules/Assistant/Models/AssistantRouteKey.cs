@@ -28,6 +28,9 @@ public enum AssistantRouteKey
     [JsonStringEnumMemberName("business.whatsapp.attention")] BusinessWhatsAppAttention,
     [JsonStringEnumMemberName("business.whatsapp.unanswered")] BusinessWhatsAppUnanswered,
     [JsonStringEnumMemberName("business.forms.missing")] BusinessFormMissing,
+    [JsonStringEnumMemberName("business.whatsapp.agents")] BusinessWhatsAppAgents,
+    [JsonStringEnumMemberName("business.whatsapp.agentDetails")] BusinessWhatsAppAgentDetails,
+    [JsonStringEnumMemberName("business.whatsapp.teams")] BusinessWhatsAppTeams,
 }
 
 /// <summary>
@@ -49,6 +52,10 @@ public static class AssistantActionScreenRoutes
         AssistantActionScreen.FormSettings => AssistantRouteKey.BusinessFormSettings,
         AssistantActionScreen.FormRecord => AssistantRouteKey.BusinessFormRecords,
         AssistantActionScreen.WhatsAppAgent => AssistantRouteKey.BusinessWhatsAppAgent,
+        AssistantActionScreen.WhatsAppAgentCreate => AssistantRouteKey.BusinessHome,
+        AssistantActionScreen.WhatsAppAgentDetails => AssistantRouteKey.BusinessWhatsAppAgentDetails,
+        AssistantActionScreen.WhatsAppAgents => AssistantRouteKey.BusinessWhatsAppAgents,
+        AssistantActionScreen.WhatsAppTeamAssistant => AssistantRouteKey.BusinessWhatsAppTeams,
         AssistantActionScreen.WhatsAppAttention => AssistantRouteKey.BusinessWhatsAppAttention,
         AssistantActionScreen.WhatsAppUnansweredTopics => AssistantRouteKey.BusinessWhatsAppUnanswered,
         AssistantActionScreen.MissingForms => AssistantRouteKey.BusinessFormMissing,

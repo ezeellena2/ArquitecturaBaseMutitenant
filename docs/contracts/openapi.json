@@ -5,55 +5,132 @@
     "version": "1.0.0"
   },
   "paths": {
-    "/api/organization/whatsapp/assistant/agent": {
+    "/api/organization/whatsapp/assistant/agents": {
       "get": {
         "tags": [
           "WhatsApp Organization"
         ],
-        "description": "Configura el perfil, los casos, la información y los topes del asistente.",
+        "description": "Sin orden elegido: primero el principal, y después nombre e id. «Equipos» es una vista previa; el total está en teamCount. Lista los asistentes y crea uno a partir de la configuración del principal.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "enum": [
+                10,
+                20,
+                50,
+                100
+              ],
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "all",
+                "active",
+                "inactive"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "name",
+                "-name",
+                "isPrimary",
+                "-isPrimary",
+                "status",
+                "-status"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentResponse"
+                  "$ref": "#/components/schemas/PagedResultOfWhatsAppAgentListItemResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentResponse"
+                  "$ref": "#/components/schemas/PagedResultOfWhatsAppAgentListItemResponse"
                 },
                 "examples": {
-                  "e23.contract": {
+                  "e24.contract": {
                     "value": {
-                      "profile": null,
-                      "cases": [ ],
-                      "limits": {
-                        "customers": {
-                          "maxReplyLength": 400,
-                          "repliesPerDay": 20,
-                          "formOffersPerDay": 2,
-                          "reofferDeclinedAfterDays": null
-                        },
-                        "internal": {
-                          "maxReplyLength": 400,
-                          "repliesPerDay": 20,
-                          "formOffersPerDay": 2,
-                          "reofferDeclinedAfterDays": null
-                        }
-                      },
-                      "version": 1,
-                      "knowledge": null,
-                      "knowledgeVersion": null,
-                      "conversationQuota": null
+                      "items": [ ],
+                      "page": 1,
+                      "pageSize": 20,
+                      "totalCount": 0,
+                      "totalPages": 0,
+                      "hasPrevious": false,
+                      "hasNext": false
                     }
                   }
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentResponse"
+                  "$ref": "#/components/schemas/PagedResultOfWhatsAppAgentListItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
                 }
               }
             }
@@ -264,6 +341,13 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
             "status": 429,
             "code": "Security.RateLimit.Exceeded",
             "field": null,
@@ -277,87 +361,116 @@
         ],
         "x-module-gate": "feature:whatsapp+assistant"
       },
-      "put": {
+      "post": {
         "tags": [
           "WhatsApp Organization"
         ],
-        "description": "Configura el perfil, los casos, la información y los topes del asistente.",
+        "description": "Lista los asistentes y crea uno a partir de la configuración del principal.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID por operación. Reusar la misma key y cuerpo para reintentar; otra key representa otra operación.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveWhatsAppAgentHttpRequest"
+                "$ref": "#/components/schemas/CreateWhatsAppAgentHttpRequest"
               },
               "examples": {
-                "e23.contract": {
+                "e24.contract": {
                   "value": {
-                    "profile": null,
-                    "cases": [ ],
-                    "limits": {
-                      "customers": {
-                        "maxReplyLength": 400,
-                        "repliesPerDay": 20,
-                        "formOffersPerDay": 2,
-                        "reofferDeclinedAfterDays": null
-                      },
-                      "internal": {
-                        "maxReplyLength": 400,
-                        "repliesPerDay": 20,
-                        "formOffersPerDay": 2,
-                        "reofferDeclinedAfterDays": null
-                      }
-                    },
-                    "version": 1,
-                    "knowledge": null,
-                    "knowledgeVersion": null
+                    "name": "Delta Ventas"
                   }
                 }
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveWhatsAppAgentHttpRequest"
+                "$ref": "#/components/schemas/CreateWhatsAppAgentHttpRequest"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveWhatsAppAgentHttpRequest"
+                "$ref": "#/components/schemas/CreateWhatsAppAgentHttpRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "description": "Ruta de la ficha del asistente creado.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentSavedResponse"
+                  "$ref": "#/components/schemas/WhatsAppAgentDetailResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentSavedResponse"
+                  "$ref": "#/components/schemas/WhatsAppAgentDetailResponse"
                 },
                 "examples": {
-                  "e23.contract": {
+                  "e24.contract": {
                     "value": {
-                      "version": 2,
-                      "knowledgeVersion": 1
+                      "id": "00000000-0000-4000-8000-000000002401",
+                      "name": "Delta Ventas",
+                      "isPrimary": false,
+                      "isActive": true,
+                      "profile": null,
+                      "cases": [ ],
+                      "limits": {
+                        "customers": {
+                          "maxReplyLength": 400,
+                          "repliesPerDay": 20,
+                          "formOffersPerDay": 2,
+                          "reofferDeclinedAfterDays": null
+                        },
+                        "internal": {
+                          "maxReplyLength": 400,
+                          "repliesPerDay": 20,
+                          "formOffersPerDay": 2,
+                          "reofferDeclinedAfterDays": null
+                        }
+                      },
+                      "version": 1,
+                      "knowledge": null,
+                      "knowledgeVersion": null,
+                      "conversationQuota": null,
+                      "maximums": {
+                        "maxReplyLength": 600,
+                        "maxRepliesPerDay": 30,
+                        "maxFormOffersPerDay": 50
+                      }
                     }
                   }
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentSavedResponse"
+                  "$ref": "#/components/schemas/WhatsAppAgentDetailResponse"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Assistant.Agent.Invalid; Assistant.Knowledge.Invalid",
+            "description": "Bad Request; Validation.Failed; Assistant.Agent.NameDuplicate",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -384,62 +497,32 @@
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Assistant.Agent.Invalid.es": {
+                  "Assistant.Agent.NameDuplicate.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá este dato del asistente.",
-                      "code": "Assistant.Agent.Invalid",
+                      "detail": "Ya hay un asistente con ese nombre.",
+                      "code": "Assistant.Agent.NameDuplicate",
                       "traceId": "example-trace-id",
                       "errors": {
-                        "cases.{i}": [
-                          "Revisá este dato del asistente."
+                        "name": [
+                          "Ya hay un asistente con ese nombre."
                         ]
                       }
                     }
                   },
-                  "Assistant.Agent.Invalid.en": {
+                  "Assistant.Agent.NameDuplicate.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check this assistant setting.",
-                      "code": "Assistant.Agent.Invalid",
+                      "detail": "There's already an assistant with that name.",
+                      "code": "Assistant.Agent.NameDuplicate",
                       "traceId": "example-trace-id",
                       "errors": {
-                        "cases.{i}": [
-                          "Check this assistant setting."
-                        ]
-                      }
-                    }
-                  },
-                  "Assistant.Knowledge.Invalid.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 400,
-                      "detail": "Revisá este dato de la información del negocio.",
-                      "code": "Assistant.Knowledge.Invalid",
-                      "traceId": "example-trace-id",
-                      "errors": {
-                        "knowledge": [
-                          "Revisá este dato de la información del negocio."
-                        ]
-                      }
-                    }
-                  },
-                  "Assistant.Knowledge.Invalid.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 400,
-                      "detail": "Check this business information field.",
-                      "code": "Assistant.Knowledge.Invalid",
-                      "traceId": "example-trace-id",
-                      "errors": {
-                        "knowledge": [
-                          "Check this business information field."
+                        "name": [
+                          "There's already an assistant with that name."
                         ]
                       }
                     }
@@ -537,6 +620,1155 @@
                       "status": 404,
                       "detail": "We couldn't find what you're looking for.",
                       "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Otra persona cambió esto. Revisá la versión más reciente antes de guardar."
+                        ]
+                      }
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Someone else changed this. Review the latest version before saving."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": "version",
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 400,
+            "code": "Assistant.Agent.NameDuplicate",
+            "field": "name",
+            "es": "Ya hay un asistente con ese nombre.",
+            "en": "There's already an assistant with that name."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "whatsapp.manage"
+        ],
+        "x-module-gate": "feature:whatsapp+assistant",
+        "x-idempotency-mode": "DurableReference"
+      }
+    },
+    "/api/organization/whatsapp/assistant/agents/filter-counts": {
+      "get": {
+        "tags": [
+          "WhatsApp Organization"
+        ],
+        "description": "Devuelve los conteos por estado para la búsqueda actual.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppAgentFilterCountsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppAgentFilterCountsResponse"
+                },
+                "examples": {
+                  "e24.contract": {
+                    "value": {
+                      "all": 3,
+                      "active": 2,
+                      "inactive": 1
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppAgentFilterCountsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "whatsapp.manage"
+        ],
+        "x-module-gate": "feature:whatsapp+assistant"
+      }
+    },
+    "/api/organization/whatsapp/assistant/agents/{id}": {
+      "get": {
+        "tags": [
+          "WhatsApp Organization"
+        ],
+        "description": "Configura el perfil, los casos, la información y los topes del asistente elegido.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppAgentDetailResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppAgentDetailResponse"
+                },
+                "examples": {
+                  "e24.contract": {
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000002401",
+                      "name": "Delta",
+                      "isPrimary": true,
+                      "isActive": true,
+                      "profile": null,
+                      "cases": [ ],
+                      "limits": {
+                        "customers": {
+                          "maxReplyLength": 400,
+                          "repliesPerDay": 20,
+                          "formOffersPerDay": 2,
+                          "reofferDeclinedAfterDays": null
+                        },
+                        "internal": {
+                          "maxReplyLength": 400,
+                          "repliesPerDay": 20,
+                          "formOffersPerDay": 2,
+                          "reofferDeclinedAfterDays": null
+                        }
+                      },
+                      "version": 1,
+                      "knowledge": null,
+                      "knowledgeVersion": null,
+                      "conversationQuota": null,
+                      "maximums": {
+                        "maxReplyLength": 600,
+                        "maxRepliesPerDay": 30,
+                        "maxFormOffersPerDay": 50
+                      }
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppAgentDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Assistant.Agent.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el asistente.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the assistant.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 404,
+            "code": "Assistant.Agent.NotFound",
+            "field": null,
+            "es": "No encontramos el asistente.",
+            "en": "We couldn't find the assistant."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "whatsapp.manage"
+        ],
+        "x-module-gate": "feature:whatsapp+assistant"
+      },
+      "put": {
+        "tags": [
+          "WhatsApp Organization"
+        ],
+        "description": "Configura el perfil, los casos, la información y los topes del asistente elegido.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWhatsAppAgentHttpRequest"
+              },
+              "examples": {
+                "e24.contract": {
+                  "value": {
+                    "profile": null,
+                    "cases": [ ],
+                    "limits": {
+                      "customers": {
+                        "maxReplyLength": 400,
+                        "repliesPerDay": 20,
+                        "formOffersPerDay": 2,
+                        "reofferDeclinedAfterDays": null
+                      },
+                      "internal": {
+                        "maxReplyLength": 400,
+                        "repliesPerDay": 20,
+                        "formOffersPerDay": 2,
+                        "reofferDeclinedAfterDays": null
+                      }
+                    },
+                    "version": 1,
+                    "knowledge": null,
+                    "knowledgeVersion": null
+                  }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWhatsAppAgentHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWhatsAppAgentHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationAgentSavedResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationAgentSavedResponse"
+                },
+                "examples": {
+                  "e24.contract": {
+                    "value": {
+                      "version": 2,
+                      "knowledgeVersion": 1
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationAgentSavedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed; Assistant.Agent.Invalid; Assistant.Knowledge.Invalid; Assistant.Agent.NameDuplicate",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá este dato del asistente.",
+                      "code": "Assistant.Agent.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "cases.{i}": [
+                          "Revisá este dato del asistente."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Agent.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check this assistant setting.",
+                      "code": "Assistant.Agent.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "cases.{i}": [
+                          "Check this assistant setting."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Knowledge.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá este dato de la información del negocio.",
+                      "code": "Assistant.Knowledge.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "knowledge": [
+                          "Revisá este dato de la información del negocio."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Knowledge.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check this business information field.",
+                      "code": "Assistant.Knowledge.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "knowledge": [
+                          "Check this business information field."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Agent.NameDuplicate.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Ya hay un asistente con ese nombre.",
+                      "code": "Assistant.Agent.NameDuplicate",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "profile.name": [
+                          "Ya hay un asistente con ese nombre."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Agent.NameDuplicate.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "There's already an assistant with that name.",
+                      "code": "Assistant.Agent.NameDuplicate",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "profile.name": [
+                          "There's already an assistant with that name."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Assistant.Agent.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el asistente.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the assistant.",
+                      "code": "Assistant.Agent.NotFound",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -724,6 +1956,20 @@
             "en": "Check this business information field."
           },
           {
+            "status": 404,
+            "code": "Assistant.Agent.NotFound",
+            "field": null,
+            "es": "No encontramos el asistente.",
+            "en": "We couldn't find the assistant."
+          },
+          {
+            "status": 400,
+            "code": "Assistant.Agent.NameDuplicate",
+            "field": "profile.name",
+            "es": "Ya hay un asistente con ese nombre.",
+            "en": "There's already an assistant with that name."
+          },
+          {
             "status": 429,
             "code": "Security.RateLimit.Exceeded",
             "field": null,
@@ -736,6 +1982,1409 @@
           "whatsapp.manage"
         ],
         "x-module-gate": "feature:whatsapp+assistant"
+      }
+    },
+    "/api/organization/whatsapp/assistant/agents/{id}/deactivation": {
+      "post": {
+        "tags": [
+          "WhatsApp Organization"
+        ],
+        "description": "Da de baja el asistente y conserva las asignaciones de sus equipos.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationVersionHttpRequest"
+              },
+              "examples": {
+                "e24.contract": {
+                  "value": {
+                    "version": 1
+                  }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationVersionHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationVersionHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                },
+                "examples": {
+                  "e24.contract": {
+                    "value": {
+                      "version": 2
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Assistant.Agent.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el asistente.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the assistant.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict; Assistant.Agent.PrimaryRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Otra persona cambió esto. Revisá la versión más reciente antes de guardar."
+                        ]
+                      }
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Someone else changed this. Review the latest version before saving."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Agent.PrimaryRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El principal no se da de baja.",
+                      "code": "Assistant.Agent.PrimaryRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.PrimaryRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The main assistant can't be deactivated.",
+                      "code": "Assistant.Agent.PrimaryRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": "version",
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 404,
+            "code": "Assistant.Agent.NotFound",
+            "field": null,
+            "es": "No encontramos el asistente.",
+            "en": "We couldn't find the assistant."
+          },
+          {
+            "status": 409,
+            "code": "Assistant.Agent.PrimaryRequired",
+            "field": null,
+            "es": "El principal no se da de baja.",
+            "en": "The main assistant can't be deactivated."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "whatsapp.manage"
+        ],
+        "x-module-gate": "feature:whatsapp+assistant"
+      }
+    },
+    "/api/organization/whatsapp/assistant/agents/{id}/reactivation": {
+      "post": {
+        "tags": [
+          "WhatsApp Organization"
+        ],
+        "description": "Reactiva el asistente para sus siguientes conversaciones.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationVersionHttpRequest"
+              },
+              "examples": {
+                "e24.contract": {
+                  "value": {
+                    "version": 1
+                  }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationVersionHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationVersionHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                },
+                "examples": {
+                  "e24.contract": {
+                    "value": {
+                      "version": 2
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Assistant.Agent.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el asistente.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the assistant.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Otra persona cambió esto. Revisá la versión más reciente antes de guardar."
+                        ]
+                      }
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Someone else changed this. Review the latest version before saving."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": "version",
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 404,
+            "code": "Assistant.Agent.NotFound",
+            "field": null,
+            "es": "No encontramos el asistente.",
+            "en": "We couldn't find the assistant."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "whatsapp.manage"
+        ],
+        "x-module-gate": "feature:whatsapp+assistant"
+      }
+    },
+    "/api/organization/whatsapp/assistant/agents/{id}/test": {
+      "post": {
+        "tags": [
+          "WhatsApp Organization"
+        ],
+        "description": "Requiere atender la bandeja del pedido. Sin Ver respuestas, el resultado omite la explicación y los datos usados. Prueba una ráfaga sin enviar mensajes. Además del permiso de gestión, pide poder atender la bandeja elegida.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestWhatsAppAgentHttpRequest"
+              },
+              "examples": {
+                "e24.contract": {
+                  "value": {
+                    "messages": [
+                      "¿Cuándo abren hoy?"
+                    ],
+                    "inbox": "Customers"
+                  }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestWhatsAppAgentHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestWhatsAppAgentHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationAgentTestResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationAgentTestResponse"
+                },
+                "examples": {
+                  "e24.contract": {
+                    "value": {
+                      "actions": [
+                        {
+                          "caseId": null,
+                          "why": null,
+                          "used": null,
+                          "preview": {
+                            "kind": "ExactReply",
+                            "text": "De lunes a viernes.",
+                            "buttons": null,
+                            "form": null
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationAgentTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed; Assistant.Agent.Invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá este dato del asistente.",
+                      "code": "Assistant.Agent.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "messages": [
+                          "Revisá este dato del asistente."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Agent.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check this assistant setting.",
+                      "code": "Assistant.Agent.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "messages": [
+                          "Check this assistant setting."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Tenancy.Access.Wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Tenancy.Access.Wrong.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Este acceso no permite realizar la acción.",
+                      "code": "Tenancy.Access.Wrong",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Tenancy.Access.Wrong.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "This access cannot perform the action.",
+                      "code": "Tenancy.Access.Wrong",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Assistant.Agent.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el asistente.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the assistant.",
+                      "code": "Assistant.Agent.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests; Assistant.Limit.DailyReached; Assistant.Limit.MonthlyReached; Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Assistant.Limit.DailyReached.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Ya usaste tus consultas de hoy en esta organización.",
+                      "code": "Assistant.Limit.DailyReached",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Assistant.Limit.DailyReached.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You've used today's queries in this organization.",
+                      "code": "Assistant.Limit.DailyReached",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Assistant.Limit.MonthlyReached.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "La organización llegó al tope de uso del asistente de este mes.",
+                      "code": "Assistant.Limit.MonthlyReached",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Assistant.Limit.MonthlyReached.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "The organization reached its assistant usage limit this month.",
+                      "code": "Assistant.Limit.MonthlyReached",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable; Assistant.Agent.Unavailable; Assistant.Provider.Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Assistant.Agent.Unavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.",
+                      "code": "Assistant.Agent.Unavailable",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Agent.Unavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The assistant isn't available: the monthly AI limit was reached or no model is enabled.",
+                      "code": "Assistant.Agent.Unavailable",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Provider.Unavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "El asistente no está disponible en este momento.",
+                      "code": "Assistant.Provider.Unavailable",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Provider.Unavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The assistant is currently unavailable.",
+                      "code": "Assistant.Provider.Unavailable",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 503,
+            "code": "Assistant.Agent.Unavailable",
+            "field": null,
+            "es": "El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.",
+            "en": "The assistant isn't available: the monthly AI limit was reached or no model is enabled."
+          },
+          {
+            "status": 403,
+            "code": "Tenancy.Access.Wrong",
+            "field": null,
+            "es": "Este acceso no permite realizar la acción.",
+            "en": "This access cannot perform the action."
+          },
+          {
+            "status": 400,
+            "code": "Assistant.Agent.Invalid",
+            "field": "messages",
+            "es": "Revisá este dato del asistente.",
+            "en": "Check this assistant setting."
+          },
+          {
+            "status": 429,
+            "code": "Assistant.Limit.DailyReached",
+            "field": null,
+            "es": "Ya usaste tus consultas de hoy en esta organización.",
+            "en": "You've used today's queries in this organization."
+          },
+          {
+            "status": 429,
+            "code": "Assistant.Limit.MonthlyReached",
+            "field": null,
+            "es": "La organización llegó al tope de uso del asistente de este mes.",
+            "en": "The organization reached its assistant usage limit this month."
+          },
+          {
+            "status": 503,
+            "code": "Assistant.Provider.Unavailable",
+            "field": null,
+            "es": "El asistente no está disponible en este momento.",
+            "en": "The assistant is currently unavailable."
+          },
+          {
+            "status": 404,
+            "code": "Assistant.Agent.NotFound",
+            "field": null,
+            "es": "No encontramos el asistente.",
+            "en": "We couldn't find the assistant."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "whatsapp.manage"
+        ],
+        "x-module-gate": "feature:whatsapp+assistant",
+        "x-inbox-permission": "body.inbox"
       }
     },
     "/api/organization/whatsapp/assistant/agent/form-options": {
@@ -1077,530 +3726,6 @@
           "whatsapp.manage"
         ],
         "x-module-gate": "feature:whatsapp+assistant"
-      }
-    },
-    "/api/organization/whatsapp/assistant/agent/test": {
-      "post": {
-        "tags": [
-          "WhatsApp Organization"
-        ],
-        "description": "Prueba una ráfaga sin enviar mensajes. Además del permiso de gestión, pide poder atender la bandeja elegida.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TestWhatsAppAgentHttpRequest"
-              },
-              "examples": {
-                "e23.contract": {
-                  "value": {
-                    "messages": [
-                      "¿Cuándo abren hoy?"
-                    ],
-                    "inbox": "Customers"
-                  }
-                }
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TestWhatsAppAgentHttpRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/TestWhatsAppAgentHttpRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentTestResponse"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentTestResponse"
-                },
-                "examples": {
-                  "e23.contract": {
-                    "value": {
-                      "actions": [
-                        {
-                          "caseId": null,
-                          "why": null,
-                          "used": null,
-                          "preview": {
-                            "kind": "ExactReply",
-                            "text": "De lunes a viernes.",
-                            "buttons": null,
-                            "form": null
-                          }
-                        }
-                      ]
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConversationAgentTestResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request; Validation.Failed; Assistant.Agent.Invalid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Validation.Failed.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Validation.Failed.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Assistant.Agent.Invalid.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 400,
-                      "detail": "Revisá este dato del asistente.",
-                      "code": "Assistant.Agent.Invalid",
-                      "traceId": "example-trace-id",
-                      "errors": {
-                        "messages": [
-                          "Revisá este dato del asistente."
-                        ]
-                      }
-                    }
-                  },
-                  "Assistant.Agent.Invalid.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 400,
-                      "detail": "Check this assistant setting.",
-                      "code": "Assistant.Agent.Invalid",
-                      "traceId": "example-trace-id",
-                      "errors": {
-                        "messages": [
-                          "Check this assistant setting."
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized; Http.Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden; Http.Forbidden; Tenancy.Access.Wrong",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Tenancy.Access.Wrong.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Este acceso no permite realizar la acción.",
-                      "code": "Tenancy.Access.Wrong",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Tenancy.Access.Wrong.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "This access cannot perform the action.",
-                      "code": "Tenancy.Access.Wrong",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found; Http.NotFound",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests; Assistant.Limit.DailyReached; Assistant.Limit.MonthlyReached; Security.RateLimit.Exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Assistant.Limit.DailyReached.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "Ya usaste tus consultas de hoy en esta organización.",
-                      "code": "Assistant.Limit.DailyReached",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Assistant.Limit.DailyReached.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "You've used today's queries in this organization.",
-                      "code": "Assistant.Limit.DailyReached",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Assistant.Limit.MonthlyReached.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "La organización llegó al tope de uso del asistente de este mes.",
-                      "code": "Assistant.Limit.MonthlyReached",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Assistant.Limit.MonthlyReached.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "The organization reached its assistant usage limit this month.",
-                      "code": "Assistant.Limit.MonthlyReached",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Security.RateLimit.Exceeded.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Security.RateLimit.Exceeded.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "You made too many requests in a row. Wait a moment and try again.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error; General.Unexpected",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable; Assistant.Agent.Unavailable; Assistant.Provider.Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Assistant.Agent.Unavailable.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 503,
-                      "detail": "El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.",
-                      "code": "Assistant.Agent.Unavailable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Assistant.Agent.Unavailable.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 503,
-                      "detail": "The assistant isn't available: the monthly AI limit was reached or no model is enabled.",
-                      "code": "Assistant.Agent.Unavailable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Assistant.Provider.Unavailable.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 503,
-                      "detail": "El asistente no está disponible en este momento.",
-                      "code": "Assistant.Provider.Unavailable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Assistant.Provider.Unavailable.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 503,
-                      "detail": "The assistant is currently unavailable.",
-                      "code": "Assistant.Provider.Unavailable",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ],
-        "x-error-codes": [
-          {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 400,
-            "code": "Validation.Failed",
-            "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
-          },
-          {
-            "status": 503,
-            "code": "Assistant.Agent.Unavailable",
-            "field": null,
-            "es": "El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.",
-            "en": "The assistant isn't available: the monthly AI limit was reached or no model is enabled."
-          },
-          {
-            "status": 403,
-            "code": "Tenancy.Access.Wrong",
-            "field": null,
-            "es": "Este acceso no permite realizar la acción.",
-            "en": "This access cannot perform the action."
-          },
-          {
-            "status": 400,
-            "code": "Assistant.Agent.Invalid",
-            "field": "messages",
-            "es": "Revisá este dato del asistente.",
-            "en": "Check this assistant setting."
-          },
-          {
-            "status": 429,
-            "code": "Assistant.Limit.DailyReached",
-            "field": null,
-            "es": "Ya usaste tus consultas de hoy en esta organización.",
-            "en": "You've used today's queries in this organization."
-          },
-          {
-            "status": 429,
-            "code": "Assistant.Limit.MonthlyReached",
-            "field": null,
-            "es": "La organización llegó al tope de uso del asistente de este mes.",
-            "en": "The organization reached its assistant usage limit this month."
-          },
-          {
-            "status": 503,
-            "code": "Assistant.Provider.Unavailable",
-            "field": null,
-            "es": "El asistente no está disponible en este momento.",
-            "en": "The assistant is currently unavailable."
-          },
-          {
-            "status": 429,
-            "code": "Security.RateLimit.Exceeded",
-            "field": null,
-            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-            "en": "You made too many requests in a row. Wait a moment and try again."
-          }
-        ],
-        "x-access": "business",
-        "x-permissions": [
-          "whatsapp.manage"
-        ],
-        "x-module-gate": "feature:whatsapp+assistant",
-        "x-inbox-permission": "body.inbox"
       }
     },
     "/api/organization/whatsapp/attention": {
@@ -34940,6 +37065,451 @@
         ],
         "x-module-gate": "installed-management",
         "x-recent-authentication": true
+      }
+    },
+    "/api/organization/whatsapp/teams/{id}/assistant": {
+      "put": {
+        "tags": [
+          "WhatsApp Business management"
+        ],
+        "description": "La asignación requiere Asistente habilitado. AssistantId nulo desvincula al asistente; el equipo usa el principal. Asigna un asistente de la organización a un equipo.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWhatsAppTeamAgentHttpRequest"
+              },
+              "examples": {
+                "e24.contract": {
+                  "value": {
+                    "assistantId": null,
+                    "version": 1
+                  }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWhatsAppTeamAgentHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWhatsAppTeamAgentHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                },
+                "examples": {
+                  "e24.contract": {
+                    "value": {
+                      "version": 2
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed; WhatsApp.Team.AssistantUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Team.AssistantUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Ese asistente está dado de baja o no existe.",
+                      "code": "WhatsApp.Team.AssistantUnavailable",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "assistantId": [
+                          "Ese asistente está dado de baja o no existe."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Team.AssistantUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "That assistant is deactivated or doesn't exist.",
+                      "code": "WhatsApp.Team.AssistantUnavailable",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "assistantId": [
+                          "That assistant is deactivated or doesn't exist."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; WhatsApp.Team.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Team.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos ese equipo.",
+                      "code": "WhatsApp.Team.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Team.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find that team.",
+                      "code": "WhatsApp.Team.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Otra persona cambió esto. Revisá la versión más reciente antes de guardar."
+                        ]
+                      }
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Someone else changed this. Review the latest version before saving."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": "version",
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 404,
+            "code": "WhatsApp.Team.NotFound",
+            "field": null,
+            "es": "No encontramos ese equipo.",
+            "en": "We couldn't find that team."
+          },
+          {
+            "status": 400,
+            "code": "WhatsApp.Team.AssistantUnavailable",
+            "field": "assistantId",
+            "es": "Ese asistente está dado de baja o no existe.",
+            "en": "That assistant is deactivated or doesn't exist."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "whatsapp.manage"
+        ],
+        "x-module-gate": "feature:whatsapp+assistant"
       }
     },
     "/api/organization/whatsapp/teams": {
@@ -172848,7 +175418,10 @@
           "business.whatsapp.agent",
           "business.whatsapp.attention",
           "business.whatsapp.unanswered",
-          "business.forms.missing"
+          "business.forms.missing",
+          "business.whatsapp.agents",
+          "business.whatsapp.agentDetails",
+          "business.whatsapp.teams"
         ],
         "type": "string"
       },
@@ -174505,77 +177078,6 @@
           }
         }
       },
-      "ConversationAgentResponse": {
-        "required": [
-          "cases",
-          "limits",
-          "version"
-        ],
-        "type": "object",
-        "properties": {
-          "profile": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ConversationAgentProfile"
-              }
-            ]
-          },
-          "cases": {
-            "maxItems": 51,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ConversationAgentCase"
-            }
-          },
-          "limits": {
-            "$ref": "#/components/schemas/ConversationAgentLimits"
-          },
-          "version": {
-            "type": "integer",
-            "format": "uint32"
-          },
-          "knowledge": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ConversationAgentKnowledge"
-              }
-            ]
-          },
-          "knowledgeVersion": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "uint32"
-          },
-          "conversationQuota": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ConversationQuotaResponse"
-              }
-            ]
-          },
-          "maximums": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ConversationAgentMaximums"
-              }
-            ]
-          }
-        }
-      },
       "ConversationAgentSavedResponse": {
         "required": [
           "version",
@@ -175580,6 +178082,18 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "CreateWhatsAppAgentHttpRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -182605,6 +185119,12 @@
           },
           "byAssistant": {
             "type": "boolean"
+          },
+          "assistantName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "Quién envió el formulario en la conversación de origen y cuándo (E15, 267)."
@@ -189822,6 +192342,46 @@
         },
         "description": "Representa una página y el total de resultados para que el consumidor pueda mostrar navegación anterior y siguiente."
       },
+      "PagedResultOfWhatsAppAgentListItemResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhatsAppAgentListItemResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasPrevious": {
+            "type": "boolean"
+          },
+          "hasNext": {
+            "type": "boolean"
+          }
+        },
+        "description": "Representa una página y el total de resultados para que el consumidor pueda mostrar navegación anterior y siguiente."
+      },
       "PagedResultOfWhatsAppBroadcastResponse": {
         "required": [
           "items",
@@ -190863,6 +193423,12 @@
               {
                 "$ref": "#/components/schemas/PersonalWhatsAppChatMessageFormResponse"
               }
+            ]
+          },
+          "assistantName": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
@@ -194336,6 +196902,25 @@
           }
         }
       },
+      "SetWhatsAppTeamAgentHttpRequest": {
+        "type": "object",
+        "properties": {
+          "assistantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          }
+        }
+      },
       "SignupHttpRequest": {
         "required": [
           "acceptedTerms"
@@ -196941,6 +199526,153 @@
         },
         "description": "La versión que quedó después de un guardado: el xmin que EF trae del mismo UPDATE (o INSERT) que escribió la fila o,\nen «Tus datos», la versión propia del perfil. El front la toma como base del próximo guardado, nunca la de una\nrelectura (docs/rules/concurrencia.md)."
       },
+      "WhatsAppAgentDetailResponse": {
+        "required": [
+          "id",
+          "name",
+          "isPrimary",
+          "isActive",
+          "cases",
+          "limits",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConversationAgentProfile"
+              }
+            ]
+          },
+          "cases": {
+            "maxItems": 51,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationAgentCase"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ConversationAgentLimits"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "knowledge": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConversationAgentKnowledge"
+              }
+            ]
+          },
+          "knowledgeVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          },
+          "conversationQuota": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConversationQuotaResponse"
+              }
+            ]
+          },
+          "maximums": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConversationAgentMaximums"
+              }
+            ]
+          }
+        }
+      },
+      "WhatsAppAgentFilterCountsResponse": {
+        "required": [
+          "all",
+          "active",
+          "inactive"
+        ],
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "active": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inactive": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WhatsAppAgentListItemResponse": {
+        "required": [
+          "id",
+          "name",
+          "isPrimary",
+          "isActive",
+          "teamCount",
+          "teams"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "teamCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teams": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhatsAppReferenceResponse"
+            }
+          }
+        }
+      },
       "WhatsAppAppOnlyFormResponse": {
         "required": [
           "definitionId",
@@ -197009,6 +199741,12 @@
           "createdAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "assistantName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -197905,6 +200643,12 @@
               }
             ]
           },
+          "assistantName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "formNotice": {
             "oneOf": [
               {
@@ -198422,6 +201166,12 @@
                 "description": "El resumen del último mensaje de formulario en la fila de la bandeja (E14, K1), con string? WhatsAppConversationRowResponse.LastMessagePreview en `null`.",
                 "$ref": "#/components/schemas/WhatsAppConversationLastFormResponse"
               }
+            ]
+          },
+          "assistantName": {
+            "type": [
+              "null",
+              "string"
             ]
           },
           "attentionMode": {
@@ -199519,6 +202269,19 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "assistantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "assistantName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "El equipo con todos sus integrantes, sin paginar (hasta 200): el PUT reemplaza la lista entera. En la organización cada\nintegrante es un miembro (memberId); en Plataforma, un operador (accountId)."
@@ -199565,6 +202328,19 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "assistantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "assistantName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "Un equipo: a quiénes les llegan los chats de una bandeja y cuándo se avisa por correo (null: no avisa). La vista previa\ntrae hasta tres nombres de integrantes."

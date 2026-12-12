@@ -7,6 +7,21 @@ public sealed class WhatsAppAssistantActionTests
     private static readonly DateTime DecidedAtUtc = new(2026, 12, 12, 14, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public void A_decision_and_a_draft_keep_the_assistant_that_made_them()
+    {
+        var chat = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        var appliedBy = Guid.NewGuid();
+        var suggestedBy = Guid.NewGuid();
+
+        var applied = WhatsAppAssistantAction.Decide(chat, turn, 0, "OfferForm", null, Guid.NewGuid(), null, DecidedAtUtc, appliedBy);
+        var draft = WhatsAppAssistantAction.Suggest(chat, turn, "AnswerFromKnowledge", "borrador", DecidedAtUtc, suggestedBy);
+
+        Assert.Equal(appliedBy, applied.AgentId);
+        Assert.Equal(suggestedBy, draft.AgentId);
+    }
+
+    [Fact]
     public void An_expired_outbox_refunds_once_and_excludes_a_late_provider_attempt()
     {
         var action = Charged();

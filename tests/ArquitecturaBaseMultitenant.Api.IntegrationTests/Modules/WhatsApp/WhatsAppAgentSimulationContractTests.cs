@@ -18,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppAgentSimulationContractTests(ApiFactory factory)
 {
-    private const string Route = "/api/organization/whatsapp/assistant/agent/test";
+    private const string Agents = "/api/organization/whatsapp/assistant/agents";
+    private const string Route = Agents + "/{id}/test";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -29,18 +30,22 @@ public sealed class WhatsAppAgentSimulationContractTests(ApiFactory factory)
         using var owner = WhatsAppAttentionJourney.Client(host);
         var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         await AssistantTestData.EnableAsync(factory, tenant);
+        using var created = await AccountJourney.PostAsync(owner, Agents, new { name = "Simulación de revisión" }, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var configuration = await created.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var url = $"{Agents}/{configuration.GetProperty("id").GetGuid():D}/test";
         using var restricted = WhatsAppAttentionJourney.Client(host);
         var account = await AccountJourney.RegisterAsync(host, restricted, Ct);
         await GrantAttendanceAsync(account.UserId, tenant);
         await AccountJourney.AuthorizeAsync(restricted, "business", Ct, tenant);
-        var recorder = new ContractExampleRecorder("e23-agent-test.json");
+        var recorder = new ContractExampleRecorder("e24-agent-test.json");
         var messages = new[] { "Hola", "Quiero pedir una revisión", "Es para el taller", "Está urgente", "Gracias" };
-        using (var result = await restricted.PostAsJsonAsync(Route, new { inbox = "Internal", messages }, Ct))
+        using (var result = await restricted.PostAsJsonAsync(url, new { inbox = "Internal", messages }, Ct))
         {
             Assert.Equal(HttpStatusCode.Forbidden, result.StatusCode);
             await recorder.RecordAsync("La prueba pide atender la bandeja elegida", "POST", Route, result, Ct);
         }
-        using (var result = await restricted.PostAsJsonAsync(Route, new { inbox = "Customers", messages }, Ct))
+        using (var result = await restricted.PostAsJsonAsync(url, new { inbox = "Customers", messages }, Ct))
         {
             Assert.Equal(HttpStatusCode.OK, result.StatusCode);
             var body = await recorder.RecordAsync("Prueba sin el permiso de leer respuestas", "POST", Route, result, Ct);
@@ -51,7 +56,7 @@ public sealed class WhatsAppAgentSimulationContractTests(ApiFactory factory)
             Assert.Equal("Revisión de servicio", form.GetProperty("name").GetString());
             Assert.Equal(JsonValueKind.Null, form.GetProperty("prefill").ValueKind);
         }
-        using (var result = await owner.PostAsJsonAsync(Route, new { inbox = "Customers", messages }, Ct))
+        using (var result = await owner.PostAsJsonAsync(url, new { inbox = "Customers", messages }, Ct))
         {
             Assert.Equal(HttpStatusCode.OK, result.StatusCode);
             var body = await recorder.RecordAsync("Prueba de cinco mensajes con acceso a respuestas", "POST", Route, result, Ct);
@@ -60,7 +65,7 @@ public sealed class WhatsAppAgentSimulationContractTests(ApiFactory factory)
             Assert.Single(action.GetProperty("used").EnumerateArray());
             Assert.Single(action.GetProperty("preview").GetProperty("form").GetProperty("prefill").EnumerateArray());
         }
-        using (var result = await owner.PostAsJsonAsync(Route, new { inbox = "Customers", messages = messages.Append("Un sexto mensaje") }, Ct))
+        using (var result = await owner.PostAsJsonAsync(url, new { inbox = "Customers", messages = messages.Append("Un sexto mensaje") }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
             await recorder.RecordAsync("La prueba admite hasta cinco mensajes", "POST", Route, result, Ct);

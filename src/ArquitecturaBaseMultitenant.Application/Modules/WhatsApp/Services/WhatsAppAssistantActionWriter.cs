@@ -11,15 +11,15 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
     IWhatsAppAssistantFormOfferIssuer forms, WhatsAppReplyIssuer replies, WhatsAppConversationMessageWriter messages,
     WhatsAppHandoffWriter handoff, WhatsAppSuggestionWriter? suggestions = null)
 {
-    internal void SaveDraft(WhatsAppChat chat, Guid turnId, string text, DateTime nowUtc)
+    internal void SaveDraft(WhatsAppChat chat, Guid turnId, string text, DateTime nowUtc, Guid? agentId)
     {
         var action = WhatsAppAssistantAction.Suggest(chat.Id, turnId, nameof(ConversationActionKind.AnswerFromKnowledge),
-            new WhatsAppAssistantActionDetails(text, null, null).Write(), nowUtc);
+            new WhatsAppAssistantActionDetails(text, null, null).Write(), nowUtc, agentId);
         actions.Add(action);
         chat.SetAssistantDraft(action.Id);
     }
 
-    internal async Task<Result> WriteAsync(WhatsAppChat chat, Guid turnId, IReadOnlyList<WhatsAppPlannedAction> plan,
+    internal async Task<Result> WriteAsync(WhatsAppChat chat, ConversationTurn turn, IReadOnlyList<WhatsAppPlannedAction> plan,
         WhatsAppAssistantReplyWindow? window, IReadOnlyDictionary<WhatsAppConversationCharge, WhatsAppAssistantReservation> reservations,
         DateTime nowUtc, CancellationToken ct, IReadOnlyDictionary<Guid, Guid>? suggestedActions = null)
     {
@@ -27,8 +27,8 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
         {
             var step = plan[position];
             var details = new WhatsAppAssistantActionDetails(step.Text, step.Proposal.Why, step.Proposal.Used, step.Buttons, step.CaseName).Write();
-            var action = WhatsAppAssistantAction.Decide(chat.Id, turnId, position, step.Kind.ToString(), step.Proposal.CaseId,
-                step.Candidate?.DefinitionId, details, nowUtc);
+            var action = WhatsAppAssistantAction.Decide(chat.Id, turn.TurnId, position, step.Kind.ToString(), step.Proposal.CaseId,
+                step.Candidate?.DefinitionId, details, nowUtc, turn.AgentId);
             var issued = await IssueAsync(chat, action, step, window, nowUtc, suggestedActions, ct);
             if (issued.IsFailure) return issued;
             if (reservations.TryGetValue(step.Charge, out var reservation))
@@ -40,14 +40,15 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
     }
 
     internal async Task WriteHandoffAsync(WhatsAppChat chat, WhatsAppNeedsPersonReason reason, string? text, DateTime nowUtc,
-        CancellationToken ct, int? replyLimit = null, string? reasonCode = null)
+        CancellationToken ct, int? replyLimit = null, string? reasonCode = null, Guid? agentId = null)
     {
         var turnId = chat.AssistantBurstMessageId;
         var sent = await handoff.WriteAsync(chat, reason, text, nowUtc, ct, replyLimit);
         if (turnId is not { } currentTurn) return;
 
         var details = new WhatsAppAssistantActionDetails(text, null, null, ReasonCode: reasonCode ?? reason.ToString()).Write();
-        var action = WhatsAppAssistantAction.Decide(chat.Id, currentTurn, 0, nameof(ConversationActionKind.Handoff), null, null, details, nowUtc);
+        var action = WhatsAppAssistantAction.Decide(chat.Id, currentTurn, 0, nameof(ConversationActionKind.Handoff), null, null, details, nowUtc,
+            agentId);
         if (sent is { } receipt) action.SealDelivery(receipt.MessageId, receipt.OutboxMessageId);
         actions.Add(action);
     }
@@ -58,8 +59,8 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
         if (step.Candidate is { } candidate)
         {
             var offer = suggestions is not null && suggestedActions?.GetValueOrDefault(candidate.DefinitionId) is { } source && source != Guid.Empty
-                ? await suggestions.IssueAssistantAsync(chat, source, candidate.DefinitionId, candidate.VersionId, nowUtc, ct)
-                : await forms.IssueAsync(chat, candidate.DefinitionId, candidate.VersionId, step.Proposal.Prefill, ct);
+                ? await suggestions.IssueAssistantAsync(chat, source, candidate.DefinitionId, candidate.VersionId, nowUtc, action.AgentId, ct)
+                : await forms.IssueAsync(chat, candidate.DefinitionId, candidate.VersionId, step.Proposal.Prefill, action.AgentId, ct);
             if (offer.IsFailure) return offer.Error;
             action.SealDelivery(offer.Value.MessageId, offer.Value.OutboxMessageId);
         }

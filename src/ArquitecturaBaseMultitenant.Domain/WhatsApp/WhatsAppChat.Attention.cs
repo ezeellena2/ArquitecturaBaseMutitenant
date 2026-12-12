@@ -9,6 +9,7 @@ public sealed partial class WhatsAppChat
     public int? NeedsPersonReplyLimit { get; private set; }
     public DateTime? ResolvedAtUtc { get; private set; }
     public DateTime? TurnDueAtUtc { get; private set; }
+    public Guid? AssistantTeamMenuOutboxId { get; private set; }
 
     public void SetInitialAttention(WhatsAppAttentionMode mode)
     {
@@ -30,6 +31,7 @@ public sealed partial class WhatsAppChat
 
         var change = WhatsAppChatModeChange.Create(Id, AttentionMode, mode, reason, changedBy, nowUtc);
         AttentionMode = mode;
+        CompleteAssistantTeamMenu();
         TurnDueAtUtc = null;
         AssistantDraftActionId = null;
         ClearAssistantBurst();
@@ -74,6 +76,17 @@ public sealed partial class WhatsAppChat
     }
 
     public void PinAttention(bool pinned) => Pinned = pinned;
+
+    public void AwaitAssistantTeamMenu(Guid outboxId)
+    {
+        if (outboxId == Guid.Empty || AttentionMode != WhatsAppAttentionMode.Assistant || Inbox != WhatsAppInbox.Customers || IsAttended)
+            throw new InvalidOperationException("Only an unattended assistant conversation can wait for a team menu.");
+        AssistantTeamMenuOutboxId = outboxId;
+        TurnDueAtUtc = null;
+        ClearAssistantBurst();
+    }
+
+    public void CompleteAssistantTeamMenu() => AssistantTeamMenuOutboxId = null;
 
     public void ResolveAttention(DateTime nowUtc)
     {

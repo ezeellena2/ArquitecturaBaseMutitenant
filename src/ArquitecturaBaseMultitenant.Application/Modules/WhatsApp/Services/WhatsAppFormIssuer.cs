@@ -11,7 +11,10 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Conversación bloqueada y verificada dentro de la transacción de envío antes de construir la sesión (E14, §6.6).</summary>
-internal sealed record WhatsAppLockedFormSend(WhatsAppChat Chat, WhatsAppVerifiedFormSend Verified, Guid? SenderUserId);
+internal sealed record WhatsAppLockedFormSend(WhatsAppChat Chat, WhatsAppVerifiedFormSend Verified, Guid? SenderUserId)
+{
+    internal Guid? AssistantId { get; init; }
+}
 
 /// <summary>
 /// Ejecuta bajo el lock de quien atiende y de la conversación la toma del chat, la creación de <see cref="WhatsAppFlowSession"/> con el
@@ -76,8 +79,8 @@ internal sealed class WhatsAppFormIssuer(
 
     internal Task<Result<WhatsAppAssistantFormOfferReceipt>> OfferByAssistantAsync(
         WhatsAppChat chat, WhatsAppVerifiedFormSend verified, StructuredSendableForm sendable, WhatsAppFlowBindingRow binding,
-        string culture, string body, IReadOnlyList<StructuredCapturedValue> prefill, Guid? suggestedByRecordId, CancellationToken ct) =>
-        CommitAsync(new WhatsAppLockedFormSend(chat, verified, SenderUserId: null), sendable, binding,
+        string culture, string body, IReadOnlyList<StructuredCapturedValue> prefill, Guid? suggestedByRecordId, Guid? agentId, CancellationToken ct) =>
+        CommitAsync(new WhatsAppLockedFormSend(chat, verified, SenderUserId: null) { AssistantId = agentId }, sendable, binding,
             culture, body, replacementOf: null, prefill, suggestedByRecordId, ct);
 
     internal async Task<Result<SendWhatsAppFormResponse>> OfferByOperatorAsync(WhatsAppLockedFormSend locked, StructuredSendableForm sendable,
@@ -132,6 +135,7 @@ internal sealed class WhatsAppFormIssuer(
             if (locked.Chat.BeginManualAttention(userId, nowUtc) is { } change) chats.Add(change);
         }
 
+        if (locked.AssistantId is { } assistantId) built.Session.AttributeToAssistant(assistantId);
         if (suggestedByRecordId is { } source) built.Session.SealSuggestionSource(source);
         sessions.Add(built.Session);
         Guid? author = replacementOf is null ? locked.SenderUserId : null;

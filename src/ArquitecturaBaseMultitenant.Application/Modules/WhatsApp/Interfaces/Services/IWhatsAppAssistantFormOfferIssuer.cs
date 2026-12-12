@@ -9,7 +9,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 internal interface IWhatsAppAssistantFormOfferIssuer
 {
     Task<Result<WhatsAppAssistantFormOfferReceipt>> IssueAsync(WhatsAppChat lockedChat, Guid definitionId, Guid versionId,
-        IReadOnlyList<StructuredCapturedValue> prefill, CancellationToken ct);
+        IReadOnlyList<StructuredCapturedValue> prefill, Guid? agentId, CancellationToken ct);
+
+    Task<Result<WhatsAppAssistantFormOfferReceipt>> IssueAsync(WhatsAppChat lockedChat, Guid definitionId, Guid versionId,
+        IReadOnlyList<StructuredCapturedValue> prefill, CancellationToken ct) =>
+        IssueAsync(lockedChat, definitionId, versionId, prefill, agentId: null, ct);
 }
 
 internal sealed record WhatsAppAssistantFormOfferReceipt(Guid SessionId, Guid MessageId, Guid OutboxMessageId);

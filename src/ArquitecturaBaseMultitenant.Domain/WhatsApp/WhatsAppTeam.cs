@@ -9,6 +9,9 @@ public sealed class WhatsAppTeam : WhatsAppTeamBase, ITenantOwned
 
     public Guid TenantId { get; private set; }
     public WhatsAppInbox Inbox { get; private set; }
+    public Guid? AssistantId { get; private set; }
+
+    public void AssignAssistant(Guid? assistantId) => AssistantId = assistantId;
 
     public static WhatsAppTeam Create(string name, WhatsAppInbox inbox, int? notifyAfterMinutes, IEnumerable<Guid> memberIds)
     {

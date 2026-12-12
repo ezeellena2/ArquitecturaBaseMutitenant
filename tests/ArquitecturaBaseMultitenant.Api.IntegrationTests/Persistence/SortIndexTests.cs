@@ -76,6 +76,14 @@ public sealed class SortIndexTests(ApiFactory factory)
     // Los SortMap de proyección de cada módulo quitable: se esperan solo con el módulo instalado, así su retiro no toca esta lista.
     private static readonly Dictionary<string, ProjectedSortField[]> ModuleProjected = new(StringComparer.Ordinal)
     {
+        ["Assistant"] =
+        [
+            new("AssistantAgentRepository.Sort", "name", new("tenant", "AssistantAgents", "Name")),
+            new("AssistantAgentRepository.Sort", "isPrimary", new("tenant", "AssistantAgents", "IsPrimary")),
+            new("AssistantAgentRepository.Sort", "status", new("tenant", "AssistantAgents", "IsActive")),
+            // Principal primero y después nombre. Las tres columnas que se pueden pedir tienen su índice y desempate.
+            new("AssistantAgentRepository.Sort", "default", null),
+        ],
         ["WhatsApp"] =
         [
             // WhatsApp: un equipo cuenta sus integrantes; una plantilla resume su categoría, su estado y su fecha con lo que dijo Meta;

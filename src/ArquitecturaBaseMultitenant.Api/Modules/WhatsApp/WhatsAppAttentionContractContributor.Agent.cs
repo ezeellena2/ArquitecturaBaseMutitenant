@@ -50,7 +50,8 @@ internal sealed partial class WhatsAppAttentionContractContributor
     {
         if (!path.StartsWith(AgentPrefix, StringComparison.Ordinal)) return false;
         var route = path[AgentPrefix.Length..];
-        var settings = route is "assistant/agent" or "assistant/agent/test" or "assistant/agent/form-options" or "attention";
+        var management = IsAgentManagementPath(path) || path == AgentAssignmentPath;
+        var settings = management || route is "assistant/agent/form-options" or "attention";
         var topics = route == "unanswered-topics" || route.StartsWith("unanswered-topics/", StringComparison.Ordinal);
         var assistants = route.EndsWith("/assistant-mode", StringComparison.Ordinal);
         var actions = route.EndsWith("/actions/{actionId}", StringComparison.Ordinal);
@@ -76,14 +77,14 @@ internal sealed partial class WhatsAppAttentionContractContributor
             errors.Add(new HttpContractError(503, AgentUnavailable, null,
                 "El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.",
                 "The assistant isn't available: the monthly AI limit was reached or no model is enabled."));
-        if (route == "assistant/agent" && method == HttpMethod.Put)
+        if (path == AgentsPath + "/{id}" && method == HttpMethod.Put)
         {
             errors.Add(new HttpContractError(400, "Assistant.Agent.Invalid", "cases.{i}",
                 "Revisá este dato del asistente.", "Check this assistant setting."));
             errors.Add(new HttpContractError(400, "Assistant.Knowledge.Invalid", "knowledge",
                 "Revisá este dato de la información del negocio.", "Check this business information field."));
         }
-        if (route == "assistant/agent/test")
+        if (path == AgentsPath + "/{id}/test")
         {
             errors.Add(HttpContractDocumentation.CoreError(403, AccessErrors.WrongCode));
             errors.Add(new HttpContractError(400, "Assistant.Agent.Invalid", "messages",
@@ -104,25 +105,29 @@ internal sealed partial class WhatsAppAttentionContractContributor
             Add(409, WhatsAppErrors.SuggestionVersionChangedCode);
         }
 
+        if (management) AddAgentManagementErrors(path, method, errors, Add);
+
         var send = suggestions && route.EndsWith("/send", StringComparison.Ordinal);
         if (send) Add(400, WhatsAppErrors.SuggestionInvalidSelectionCode);
-        HttpContractDocumentation.Describe(document, path, method, AgentDescription(route), errors, idempotent: send,
+        var createsAgent = path == AgentsPath && method == HttpMethod.Post;
+        HttpContractDocumentation.Describe(document, path, method, AgentDescription(route), errors, idempotent: send || createsAgent,
             authenticated: true, examples: WhatsAppAgentContractExamples.Request(route, method));
-        if (topics && method == HttpMethod.Get) HttpContractDocumentation.CamelCaseQueryParameters(operation);
+        if ((topics || management) && method == HttpMethod.Get) HttpContractDocumentation.CamelCaseQueryParameters(operation);
         if (route == "assistant/agent/form-options") DescribeFormOptionsPagination(operation);
         operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
         operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create("business")!);
         operation.Extensions["x-permissions"] = new JsonNodeExtension(required);
         operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(managed
             ? "feature:whatsapp+assistant" : "feature:" + WhatsAppFeature.Key)!);
-        if (route == "assistant/agent/test")
+        if (path == AgentsPath + "/{id}/test")
             operation.Extensions["x-inbox-permission"] = new JsonNodeExtension(JsonValue.Create("body.inbox")!);
-        if (send)
-            operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create("BufferedJson")!);
+        if (send || createsAgent)
+            operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(
+                JsonValue.Create(createsAgent ? "DurableReference" : "BufferedJson")!);
         WhatsAppAgentContractExamples.Response(route, method, operation);
         return true;
 
-        void Add(int status, string code) => errors.Add(new HttpContractError(status, code, null,
+        void Add(int status, string code, string? field = null) => errors.Add(new HttpContractError(status, code, field,
             Resources.GetString(code, CultureInfo.GetCultureInfo("es")) ?? code,
             Resources.GetString(code, CultureInfo.GetCultureInfo("en")) ?? code));
     }
@@ -152,8 +157,13 @@ internal sealed partial class WhatsAppAttentionContractContributor
 
     private static string AgentDescription(string route) => route switch
     {
-        "assistant/agent" => "Configura el perfil, los casos, la información y los topes del asistente.",
-        "assistant/agent/test" => "Prueba una ráfaga sin enviar mensajes. Además del permiso de gestión, pide poder atender la bandeja elegida.",
+        "assistant/agents" => "Lista los asistentes y crea uno a partir de la configuración del principal.",
+        "assistant/agents/filter-counts" => "Devuelve los conteos por estado para la búsqueda actual.",
+        "assistant/agents/{id}" => "Configura el perfil, los casos, la información y los topes del asistente elegido.",
+        "assistant/agents/{id}/test" => "Prueba una ráfaga sin enviar mensajes. Además del permiso de gestión, pide poder atender la bandeja elegida.",
+        "assistant/agents/{id}/deactivation" => "Da de baja el asistente y conserva las asignaciones de sus equipos.",
+        "assistant/agents/{id}/reactivation" => "Reactiva el asistente para sus siguientes conversaciones.",
+        "teams/{id}/assistant" => "Asigna un asistente de la organización a un equipo.",
         "assistant/agent/form-options" => "Lista las opciones de formularios publicados y ofrecibles que se pueden elegir al editar un caso.",
         "attention" => "Configura cómo atienden y cuándo vuelven al modo inicial las bandejas de la organización.",
         _ when route.StartsWith("unanswered-topics", StringComparison.Ordinal) => "Revisa o descarta temas de preguntas que quedaron sin respuesta.",

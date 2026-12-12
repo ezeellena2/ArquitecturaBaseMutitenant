@@ -14,14 +14,28 @@ public enum WhatsAppConversationFilter { Untaken, Mine, All, NeedsPerson }
 /// trae hasta tres nombres de integrantes.
 /// </summary>
 public sealed record WhatsAppTeamResponse(Guid Id, string Name, WhatsAppInbox Inbox, int MemberCount, IReadOnlyList<string> MemberPreview,
-    int? NotifyAfterMinutes, uint Version);
+    int? NotifyAfterMinutes, uint Version)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? AssistantId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AssistantName { get; init; }
+}
 
 /// <summary>
 /// El equipo con todos sus integrantes, sin paginar (hasta 200): el PUT reemplaza la lista entera. En la organización cada
 /// integrante es un miembro (memberId); en Plataforma, un operador (accountId).
 /// </summary>
 public sealed record WhatsAppTeamDetailResponse(Guid Id, string Name, WhatsAppInbox Inbox, IReadOnlyList<WhatsAppReferenceResponse> Members,
-    int? NotifyAfterMinutes, uint Version);
+    int? NotifyAfterMinutes, uint Version)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? AssistantId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AssistantName { get; init; }
+}
 
 public sealed record WhatsAppTeamListRequest : PagedRequest
 {
@@ -50,6 +64,9 @@ public sealed record WhatsAppConversationRowResponse(Guid Id, WhatsAppInbox? Inb
 {
     /// <summary>El resumen del último mensaje de formulario en la fila de la bandeja (E14, K1), con <see cref="LastMessagePreview"/> en <c>null</c>.</summary>
     public WhatsAppConversationLastFormResponse? LastForm { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AssistantName { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WhatsAppAttentionMode? AttentionMode { get; init; }
@@ -108,6 +125,9 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
 
     /// <summary>La tarjeta de un formulario enviado o recibido en la conversación (E14, K1); <c>null</c> en los demás mensajes.</summary>
     public WhatsAppChatMessageFormResponse? Form { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AssistantName { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WhatsAppFormNoticeResponse? FormNotice { get; init; }

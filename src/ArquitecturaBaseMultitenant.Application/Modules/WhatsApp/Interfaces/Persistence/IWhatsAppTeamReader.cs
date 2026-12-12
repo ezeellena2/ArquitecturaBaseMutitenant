@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -14,6 +15,7 @@ public interface IWhatsAppTeamReader
     Task<WhatsAppTeamRow?> FindOrganizationAsync(Guid id, CancellationToken ct);
     Task<PagedResult<WhatsAppTeamRow>> ListPlatformAsync(PagedRequest request, CancellationToken ct);
     Task<WhatsAppTeamRow?> FindPlatformAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppAssistantTeamAssignmentsRow>> ListAssistantAssignmentsAsync(IReadOnlyCollection<Guid> assistantIds, CancellationToken ct);
     /// <summary>Los equipos que avisan por correo (D6): de la organización del claim o de Plataforma.</summary>
     Task<IReadOnlyList<WhatsAppTeamRow>> ListNotifyingAsync(bool platform, CancellationToken ct);
     /// <summary>
@@ -28,6 +30,11 @@ public interface IWhatsAppTeamReader
 }
 
 /// <summary>Un equipo; en Plataforma la bandeja es Customers (sus consultas) y los integrantes son cuentas de operadores.</summary>
-public sealed record WhatsAppTeamRow(Guid Id, string Name, WhatsAppInbox Inbox, IReadOnlyList<Guid> MemberIds, int? NotifyAfterMinutes, uint Version);
+public sealed record WhatsAppTeamRow(Guid Id, string Name, WhatsAppInbox Inbox, IReadOnlyList<Guid> MemberIds, int? NotifyAfterMinutes, uint Version)
+{
+    public Guid? AssistantId { get; init; }
+}
+
+public sealed record WhatsAppAssistantTeamAssignmentsRow(Guid AssistantId, int Count, IReadOnlyList<WhatsAppReferenceResponse> Teams);
 
 public sealed record WhatsAppTeamMemberRow(Guid MemberId, Guid UserId);

@@ -19,6 +19,7 @@ public interface IWhatsAppChatRepository
     /// <summary>El agregado sin tracking, para evaluar la admisión del turno antes de abrir una transacción.</summary>
     Task<WhatsAppChat?> FindForAssistantTurnAsync(Guid chatId, CancellationToken ct);
     Task<bool> HasInboundAsync(string wamid, CancellationToken ct);
+    Task<bool> HasAvailableAssistantMenuAsync(Guid outboxId, DateTime nowUtc, CancellationToken ct);
     Task<WhatsAppChatMessage?> GetByWamidAsync(string wamid, CancellationToken ct);
     /// <summary>Si en el chat salió una plantilla de un operador después de esa hora (B11): la respuesta sigue con él.</summary>
     Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct);

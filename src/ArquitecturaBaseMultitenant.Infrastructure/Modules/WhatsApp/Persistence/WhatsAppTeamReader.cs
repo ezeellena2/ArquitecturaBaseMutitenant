@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -38,6 +39,7 @@ internal sealed class WhatsAppTeamReader(ApplicationDbContext context, ITenantCo
                 MemberCount = team.MemberIds.Count,
                 NotifyAfterMinutes = team.NotifyAfterMinutes,
                 Version = team.Version,
+                AssistantId = team.AssistantId,
             })
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, team => team.Id)
             .ToPagedResultAsync(request, ct));
@@ -47,8 +49,31 @@ internal sealed class WhatsAppTeamReader(ApplicationDbContext context, ITenantCo
     {
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppTeam>().AsNoTracking().Where(team => team.TenantId == tenantId && team.Id == id)
-            .Select(team => new WhatsAppTeamRow(team.Id, team.Name, team.Inbox, team.MemberIds, team.NotifyAfterMinutes, team.Version))
+            .Select(team => new WhatsAppTeamRow(team.Id, team.Name, team.Inbox, team.MemberIds, team.NotifyAfterMinutes, team.Version)
+            { AssistantId = team.AssistantId })
             .SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppAssistantTeamAssignmentsRow>> ListAssistantAssignmentsAsync(
+        IReadOnlyCollection<Guid> assistantIds, CancellationToken ct)
+    {
+        if (assistantIds.Count == 0) return [];
+        var tenantId = tenant.RequiredTenantId;
+        var ids = assistantIds.ToArray();
+        // La cantidad es de toda la asignación, pero solo se materializan los equipos que entran en la vista previa.
+        var rows = await context.Database.SqlQuery<AssistantTeamPreviewRow>($"""
+            SELECT ranked."AssistantId", ranked."Id", ranked."Name", ranked."Total"
+            FROM (
+                SELECT "AssistantId", "Id", "Name", (count(*) OVER (PARTITION BY "AssistantId"))::integer AS "Total",
+                    row_number() OVER (PARTITION BY "AssistantId" ORDER BY "Name", "Id") AS "Position"
+                FROM tenant."WhatsAppTeams"
+                WHERE "TenantId" = {tenantId} AND "AssistantId" = ANY({ids})
+            ) ranked
+            WHERE ranked."Position" <= {WhatsAppFeature.MaxMemberPreview}
+            ORDER BY ranked."AssistantId", ranked."Position"
+            """).ToArrayAsync(ct);
+        return [.. rows.GroupBy(team => team.AssistantId).Select(group => new WhatsAppAssistantTeamAssignmentsRow(group.Key,
+            group.First().Total, [.. group.Select(team => new WhatsAppReferenceResponse(team.Id, team.Name))]))];
     }
 
     public async Task<PagedResult<WhatsAppTeamRow>> ListPlatformAsync(PagedRequest request, CancellationToken ct) =>
@@ -119,7 +144,8 @@ internal sealed class WhatsAppTeamReader(ApplicationDbContext context, ITenantCo
     }
 
     private static PagedResult<WhatsAppTeamRow> Page(PagedResult<TeamProjection> page) => page.Map(team =>
-        new WhatsAppTeamRow(team.Id, team.Name, team.Inbox, team.MemberIds, team.NotifyAfterMinutes, team.Version));
+        new WhatsAppTeamRow(team.Id, team.Name, team.Inbox, team.MemberIds, team.NotifyAfterMinutes, team.Version)
+        { AssistantId = team.AssistantId });
 
     private sealed class TeamProjection
     {
@@ -130,5 +156,8 @@ internal sealed class WhatsAppTeamReader(ApplicationDbContext context, ITenantCo
         public int MemberCount { get; init; }
         public int? NotifyAfterMinutes { get; init; }
         public uint Version { get; init; }
+        public Guid? AssistantId { get; init; }
     }
+
+    private sealed record AssistantTeamPreviewRow(Guid AssistantId, Guid Id, string Name, int Total);
 }

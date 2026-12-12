@@ -208,12 +208,6 @@ Cambia el tamaño máximo por archivo de Formularios de la organización de la c
 
 Llamada `{"name":"forms_settings_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"maxFileMiB":12}}`. Respuesta `{"version":1}`.
 
-### `assistant_agent_edit_v1`
-
-Configura el perfil, el conocimiento, los casos o los límites con `whatsapp.manage` y ambos módulos habilitados. En `target` va el `activeTenantId` de la organización de la credencial. Leé `version` y `knowledgeVersion` en `GET /api/organization/whatsapp/assistant/agent` y enviá la más reciente de las dos. Antes del primer guardado es 0. Los casos y las preguntas frecuentes usan operaciones de fila. Para cambiar o quitar una fila, usá su identificador exacto como `key`.
-
-Llamada `{"name":"assistant_agent_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"name":"Atención comercial"}}`. Respuesta `{"version":108,"knowledgeVersion":0}`.
-
 ### `whatsappattention_edit_v1`
 
 Configura la atención de Clientes e Internos con `whatsapp.manage` y ambos módulos habilitados. Usá el `activeTenantId` de la organización como `target`. Enviá la versión más reciente de las dos bandejas consultadas en `GET /api/organization/whatsapp/attention`, o 0 antes del primer guardado. Los campos `customersMode` e `internalMode` usan `Person` o `Assistant`. La vuelta usa `Idle`, `Resolved` o `Never`. Los minutos corresponden a `Idle`.

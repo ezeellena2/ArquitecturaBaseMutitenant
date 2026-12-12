@@ -47,6 +47,8 @@ public sealed record WhatsAppConversationRow(Guid Id, WhatsAppInbox? Inbox, Guid
     DateTime? ChannelRestrictedUntilUtc = null, bool ChannelIsPermanentlyRestricted = false, WhatsAppConversationLastFormResponse? LastForm = null)
 {
     public WhatsAppAttentionMode? AttentionMode { get; init; }
+    public Guid? AssignedAssistantId { get; init; }
+    public bool BotMenuPending { get; init; }
     public bool? Pinned { get; init; }
     public DateTime? NeedsPersonAtUtc { get; init; }
     public WhatsAppNeedsPersonReason? NeedsPersonReason { get; init; }

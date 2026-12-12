@@ -42,6 +42,7 @@ internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnRead
             [.. history.Reverse()], candidates, [.. prior.Reverse()], menu.Actions)
         {
             TraceParent = chat.AssistantBurstTraceParent,
+            AgentId = config.Identity?.Id,
             ReviewedTopics = [.. reviewedTopics],
         };
         var exposed = candidates.Select(item => (item.DefinitionId, item.VersionId)).ToHashSet();

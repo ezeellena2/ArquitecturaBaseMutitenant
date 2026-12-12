@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Dentro de la entrada, decide el modo efectivo antes de agregar el mensaje y conserva sus transiciones.</summary>
 internal sealed class WhatsAppAttentionWriter(IWhatsAppAttentionRepository settings, IWhatsAppChatRepository chats,
     WhatsAppModulePolicy modules, WhatsAppAttentionBotWriter bot, WhatsAppAssistantTurnIssuer assistantTurns,
-    WhatsAppAssistantButtonWriter assistantButtons)
+    WhatsAppAssistantButtonWriter assistantButtons, WhatsAppAssistantMenuGuard menu)
 {
     internal async Task<bool> ApplyInboundAsync(WhatsAppChat chat, bool created, bool startsWithBot,
         DateTime occurredAtUtc, CancellationToken ct)
@@ -18,21 +18,27 @@ internal sealed class WhatsAppAttentionWriter(IWhatsAppAttentionRepository setti
         else if (chat.ReturnAttention(policy, occurredAtUtc) is { } change) chats.Add(change);
         chat.ObserveAttentionInbound(occurredAtUtc);
 
-        // Conserva la reapertura previa para una organización sin configuración de atención.
-        if (!created && startsWithBot && policy is null && !chat.Pinned && chat.AttentionMode == WhatsAppAttentionMode.Person)
+        // Una nueva conversación automática vuelve al bot, salvo que la continúe quien ya la sigue.
+        // Conserva también la reapertura previa si la organización no configuró la atención.
+        if (!created && startsWithBot && !chat.Pinned && (policy is null || chat.AttentionMode == WhatsAppAttentionMode.Assistant))
             chat.RestartWithBot();
 
-        return !enabled || chat.AttentionMode == WhatsAppAttentionMode.Person;
+        var manual = !enabled || chat.AttentionMode == WhatsAppAttentionMode.Person;
+        if (manual) chat.CompleteAssistantTeamMenu();
+        return manual;
     }
 
-    internal Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer,
-        bool startsWithBot, DateTime occurredAtUtc, bool unsubscribe, bool enablesMenu, CancellationToken ct) =>
-        bot.RespondAsync(context, chat, customer, startsWithBot, occurredAtUtc, unsubscribe, ct, enablesMenu);
+    internal async Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer,
+        bool startsWithBot, DateTime occurredAtUtc, bool unsubscribe, bool enablesMenu, CancellationToken ct)
+    {
+        var assistantMenu = !enablesMenu && await menu.CanRouteAsync(chat, startsWithBot, occurredAtUtc, ct);
+        await bot.RespondAsync(context, chat, customer, startsWithBot, occurredAtUtc, unsubscribe, ct, enablesMenu, assistantMenu);
+    }
 
     internal async Task ScheduleAssistantAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage received,
         string? replyId, DateTime nowUtc, CancellationToken ct)
     {
-        if (!WhatsAppOptOutPolicy.IsOptOut(received.Text, replyId) &&
+        if (chat.AssistantTeamMenuOutboxId is null && !WhatsAppOptOutPolicy.IsOptOut(received.Text, replyId) &&
             await assistantButtons.ShouldScheduleAsync(chat, received.Id, replyId, nowUtc, ct))
             await assistantTurns.ScheduleAsync(organizationId, chat, received, nowUtc, ct);
     }

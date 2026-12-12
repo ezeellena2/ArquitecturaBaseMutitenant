@@ -44,7 +44,7 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
             [.. version.Questions.Select(question => ToQuestion(schema, question))],
             FormDraftEditor.ToTitleResponses(FormDraft.TitlesFromJson(detail.TitlesJson)),
             row.Values,
-            origin is null ? null : new FormRecordSentByResponse(Name(names, origin.SentByUserId), origin.SentAtUtc) { ByAssistant = origin.ByAssistant },
+            origin is null ? null : new FormRecordSentByResponse(Name(names, origin.SentByUserId), origin.SentAtUtc) { ByAssistant = origin.ByAssistant, AssistantName = origin.AssistantName },
             origin?.ConversationId,
             origin?.ConversationInbox switch
             {

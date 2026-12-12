@@ -49,6 +49,8 @@
   "/org/usuarios/:memberId",
   "/org/usuarios/cargar-telefonos",
   "/org/whatsapp/asistente",
+  "/org/whatsapp/asistentes",
+  "/org/whatsapp/asistentes/:assistantId",
   "/org/whatsapp/bot",
   "/org/whatsapp/chats",
   "/org/whatsapp/chats/:conversationId",

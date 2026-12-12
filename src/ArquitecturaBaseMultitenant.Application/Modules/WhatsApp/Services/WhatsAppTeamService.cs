@@ -2,11 +2,15 @@ using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
@@ -20,7 +24,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppTeamService(WhatsAppTeamWriter writer, WhatsAppTeamResponseBuilder responses,
     IOrganizationUserReader users, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
-    ILogger<WhatsAppTeamService> logger, WhatsAppWaitingNoticeTriggerIssuer? waitingNoticeTriggers = null) : IWhatsAppTeamService
+    ILogger<WhatsAppTeamService> logger, IWhatsAppTeamRepository teams, IConversationAgentReader agents,
+    WhatsAppWaitingNoticeTriggerIssuer? waitingNoticeTriggers = null) : IOrganizationWhatsAppTeamService
 {
     public Task<Result<PagedResult<WhatsAppTeamResponse>>> ListAsync(WhatsAppTeamListRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<PagedResult<WhatsAppTeamResponse>>(logger, clock, "WhatsAppTeamList", async () =>
@@ -32,6 +37,24 @@ internal sealed class WhatsAppTeamService(WhatsAppTeamWriter writer, WhatsAppTea
     public Task<Result<WhatsAppTeamDetailResponse>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<WhatsAppTeamDetailResponse>(logger, clock, "WhatsAppTeamGet", () =>
             responses.DetailAsync(platform: false, id, cancellationToken));
+
+    public Task<Result<VersionResponse>> AssignAssistantAsync(Guid teamId, Guid? assistantId, uint? version, CancellationToken ct) =>
+        OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppTeamAssignAssistant", async () =>
+        {
+            if (version is null) return FieldErrors.Validation("version", ValidationTexts.Required);
+            var saved = await unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppTeam>>(async token =>
+            {
+                await teams.LockAsync([teamId], token);
+                var team = await teams.GetAsync(teamId, version, token);
+                if (team is null) return WhatsAppErrors.TeamNotFound;
+                if (assistantId is { } id && !(await agents.ReadIdentitiesAsync([id], token)).Any(agent => agent.Id == id && agent.IsActive))
+                    return FieldErrors.On(WhatsAppErrors.TeamAssistantUnavailable, "assistantId",
+                        WhatsAppTexts.Get(WhatsAppErrors.TeamAssistantUnavailableCode));
+                team.AssignAssistant(assistantId);
+                return team;
+            }, CommitPolicy.OnSuccess, ct);
+            return VersionResponse.Of(saved);
+        });
 
     public Task<Result<WhatsAppTeamResponse>> CreateAsync(CreateWhatsAppTeamRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<WhatsAppTeamResponse>(logger, clock, "WhatsAppTeamCreate", async () =>

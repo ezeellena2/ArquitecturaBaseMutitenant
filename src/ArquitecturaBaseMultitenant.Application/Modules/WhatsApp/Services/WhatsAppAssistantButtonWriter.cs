@@ -19,17 +19,19 @@ internal sealed class WhatsAppAssistantButtonWriter(IWhatsAppAssistantActionRepo
             !question.TrySelectButton(position)) return false;
 
         if (buttons[position] is not { DefinitionId: { } definitionId, VersionId: { } versionId }) return true;
-        var issued = await forms.IssueAsync(chat, definitionId, versionId, [], ct);
+        if (question.AgentId is { } agentId &&
+            await settings.ReadIdentitiesAsync([agentId], ct) is not [{ IsActive: true }]) return true;
+        var issued = await forms.IssueAsync(chat, definitionId, versionId, [], question.AgentId, ct);
         if (issued.IsFailure)
         {
-            var config = await settings.GetRuntimeAsync(ct);
+            var config = await settings.GetRuntimeAsync(question.AgentId, ct);
             await handoff.WriteAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed,
                 config.IsSuccess ? config.Value.Profile?.HandoffMessage : null, nowUtc, ct);
             return false;
         }
 
         var action = WhatsAppAssistantAction.Decide(chat.Id, sourceMessageId, 0, nameof(ConversationActionKind.OfferForm),
-            question.CaseId, definitionId, null, nowUtc);
+            question.CaseId, definitionId, null, nowUtc, question.AgentId);
         action.SealDelivery(issued.Value.MessageId, issued.Value.OutboxMessageId);
         // La pregunta ya pagó la oferta, con su ventana y límite originales. Elegir no reserva otro lugar.
         actions.Add(action);

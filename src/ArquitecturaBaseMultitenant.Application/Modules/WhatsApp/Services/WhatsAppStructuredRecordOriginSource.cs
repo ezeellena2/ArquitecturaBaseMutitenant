@@ -18,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// para la organización no hay origen: lo dice <see cref="IFeatureService"/>, como en los contactos.
 /// </summary>
 internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService features, IWhatsAppFlowSessionReader sessions,
-    IPermissionService permissions, ICurrentUser user, IPayloadProtector protector, ITenantContext tenant) : IStructuredRecordOriginSource
+    IPermissionService permissions, ICurrentUser user, IPayloadProtector protector, ITenantContext tenant,
+    WhatsAppAssistantLabelResolver names) : IStructuredRecordOriginSource
 {
     // La clave con que la captura guarda una respuesta de un formulario mandado por WhatsApp (E14, B9).
     private const string SourceKeyPrefix = "whatsapp:";
@@ -39,6 +40,7 @@ internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService featu
         return new StructuredRecordOrigin(session.SentByUserId, session.SentAtUtc, inbox is null ? null : session.ConversationId, inbox)
         {
             ByAssistant = session.SentByAssistant,
+            AssistantName = session.SentByAssistant ? await names.HistoricalAsync(session.SentByAgentId, ct) : null,
             Proposed = ReadProposed(session.ProtectedPrefill),
             LocationRequested = session.LocationState is null ? null : session.SentAtUtc,
             LocationReceived = session.LocationState == WhatsAppFlowLocationState.Received ? session.LocationResolvedAtUtc : null,

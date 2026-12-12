@@ -12,6 +12,7 @@ public sealed class WhatsAppAssistantAction : Entity, ITenantOwned
     public Guid TenantId { get; private set; }
     public Guid ChatId { get; private set; }
     public Guid TurnId { get; private set; }
+    public Guid? AgentId { get; private set; }
     public int Position { get; private set; }
     public string Kind { get; private set; } = null!;
     public WhatsAppAssistantActionState State { get; private set; }
@@ -31,10 +32,11 @@ public sealed class WhatsAppAssistantAction : Entity, ITenantOwned
     public int? SelectedButtonPosition { get; private set; }
 
     public static WhatsAppAssistantAction Decide(Guid chatId, Guid turnId, int position, string kind,
-        Guid? caseId, Guid? definitionId, string? details, DateTime nowUtc) => new()
+        Guid? caseId, Guid? definitionId, string? details, DateTime nowUtc, Guid? agentId = null) => new()
     {
         ChatId = chatId,
         TurnId = turnId,
+        AgentId = agentId,
         Position = position,
         Kind = kind,
         CaseId = caseId,
@@ -43,9 +45,9 @@ public sealed class WhatsAppAssistantAction : Entity, ITenantOwned
         DecidedAtUtc = nowUtc,
     };
 
-    public static WhatsAppAssistantAction Suggest(Guid chatId, Guid turnId, string kind, string details, DateTime nowUtc)
+    public static WhatsAppAssistantAction Suggest(Guid chatId, Guid turnId, string kind, string details, DateTime nowUtc, Guid? agentId = null)
     {
-        var action = Decide(chatId, turnId, 0, kind, null, null, details, nowUtc);
+        var action = Decide(chatId, turnId, 0, kind, null, null, details, nowUtc, agentId);
         action.State = WhatsAppAssistantActionState.Suggested;
         return action;
     }

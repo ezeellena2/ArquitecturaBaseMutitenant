@@ -156,7 +156,8 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
             AssistantRouteKey.BusinessForms => (Access.Business, Permissions.Forms.Read),
             AssistantRouteKey.BusinessFormSettings => (Access.Business, Permissions.Forms.Read),
             AssistantRouteKey.BusinessFormRecords => (Access.Business, Permissions.Forms.RecordsRead),
-            AssistantRouteKey.BusinessWhatsAppAgent or AssistantRouteKey.BusinessWhatsAppAttention => (Access.Business, Permissions.WhatsApp.Manage),
+            AssistantRouteKey.BusinessWhatsAppAgent or AssistantRouteKey.BusinessWhatsAppAttention
+                or AssistantRouteKey.BusinessWhatsAppAgents or AssistantRouteKey.BusinessWhatsAppAgentDetails or AssistantRouteKey.BusinessWhatsAppTeams => (Access.Business, Permissions.WhatsApp.Manage),
             AssistantRouteKey.BusinessWhatsAppUnanswered => (Access.Business, Permissions.WhatsApp.Manage),
             AssistantRouteKey.BusinessFormMissing => (Access.Business, Permissions.Forms.Manage),
             AssistantRouteKey.PlatformOrganizations => (Access.Platform, PlatformPermissions.Tenants.Read),
@@ -170,7 +171,8 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
         var module = link.RouteKey switch
         {
             AssistantRouteKey.BusinessFormSettings or AssistantRouteKey.BusinessFormRecords => "forms",
-            AssistantRouteKey.BusinessWhatsAppAgent or AssistantRouteKey.BusinessWhatsAppAttention => "whatsapp",
+            AssistantRouteKey.BusinessWhatsAppAgent or AssistantRouteKey.BusinessWhatsAppAttention
+                or AssistantRouteKey.BusinessWhatsAppAgents or AssistantRouteKey.BusinessWhatsAppAgentDetails or AssistantRouteKey.BusinessWhatsAppTeams => "whatsapp",
             AssistantRouteKey.BusinessWhatsAppUnanswered => "whatsapp",
             AssistantRouteKey.BusinessFormMissing => "forms",
             _ => null,

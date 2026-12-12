@@ -32,7 +32,7 @@ public sealed class ConversationAgentContractTests
         Assert.Equal(1, messages.GetProperty("minItems").GetInt32());
         Assert.Equal(5, messages.GetProperty("maxItems").GetInt32());
         var paths = contract.RootElement.GetProperty("paths");
-        var test = paths.GetProperty(Org + "/whatsapp/assistant/agent/test").GetProperty("post");
+        var test = paths.GetProperty(Org + "/whatsapp/assistant/agents/{id}/test").GetProperty("post");
         Assert.Equal("body.inbox", test.GetProperty("x-inbox-permission").GetString());
         Assert.Equal(Permissions.WhatsApp.Manage, Assert.Single(test.GetProperty("x-permissions").EnumerateArray()).GetString());
 
@@ -47,6 +47,35 @@ public sealed class ConversationAgentContractTests
             Assert.True(send.GetProperty("responses").TryGetProperty("202", out _));
         }
         Assert.False(paths.TryGetProperty("/api/platform/whatsapp/conversations/{id}/assistant-mode", out _));
+    }
+
+    [Fact]
+    public void Team_assistant_management_keeps_organization_scope_and_the_existing_editor_maximums()
+    {
+        using var contract = ReadContract();
+        var root = contract.RootElement;
+        var paths = root.GetProperty("paths");
+        const string agent = Org + "/whatsapp/assistant/agent";
+        Assert.False(paths.TryGetProperty(agent, out _));
+        Assert.False(paths.TryGetProperty(agent + "/test", out _));
+        Assert.True(paths.TryGetProperty(agent + "/form-options", out _));
+
+        var list = paths.GetProperty(agent + "s");
+        var creation = list.GetProperty("post");
+        Assert.Equal("DurableReference", creation.GetProperty("x-idempotency-mode").GetString());
+        Assert.True(creation.GetProperty("responses").GetProperty("201").GetProperty("headers").TryGetProperty("Location", out _));
+        var assignment = paths.GetProperty(Org + "/whatsapp/teams/{id}/assistant").GetProperty("put");
+        Assert.Equal("feature:whatsapp+assistant", assignment.GetProperty("x-module-gate").GetString());
+        Assert.Equal(Permissions.WhatsApp.Manage, Assert.Single(assignment.GetProperty("x-permissions").EnumerateArray()).GetString());
+        Assert.False(paths.TryGetProperty("/api/platform/whatsapp/teams/{id}/assistant", out _));
+
+        var schemas = root.GetProperty("components").GetProperty("schemas");
+        var detail = schemas.GetProperty("WhatsAppAgentDetailResponse").GetProperty("properties");
+        Assert.True(detail.TryGetProperty("maximums", out _));
+        Assert.True(detail.TryGetProperty("knowledgeVersion", out _));
+        var recordOrigin = schemas.GetProperty("FormRecordSentByResponse").GetProperty("properties");
+        Assert.True(recordOrigin.TryGetProperty("byAssistant", out _));
+        Assert.True(recordOrigin.TryGetProperty("assistantName", out _));
     }
 
     [Fact]

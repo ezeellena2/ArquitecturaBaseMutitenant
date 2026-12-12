@@ -22,5 +22,6 @@ internal sealed class WhatsAppTeamConfiguration : IEntityTypeConfiguration<Whats
         builder.HasIndex(value => new { value.TenantId, value.Name, value.Id });
         builder.HasIndex(value => new { value.TenantId, value.Inbox, value.Id });
         builder.HasIndex(value => new { value.TenantId, value.NotifyAfterMinutes, value.Id });
+        builder.HasIndex(value => new { value.TenantId, value.AssistantId });
     }
 }

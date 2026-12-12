@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -18,7 +19,17 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 internal static class AssistantTestData
 {
+    internal static JsonSerializerOptions HttpJson { get; } = CreateHttpJson();
+
     internal static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static JsonSerializerOptions CreateHttpJson()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        JsonConfiguration.ConfigureJson(options);
+        return options;
+    }
+
     internal static HttpClient Client(ApiFactory factory) => factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
     internal static async Task<Guid> ActiveTenantAsync(HttpClient client)
     {
@@ -29,13 +40,16 @@ internal static class AssistantTestData
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
-        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        var source = expiry is null ? TenantFeatureSource.Manual : TenantFeatureSource.Trial;
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
-            services.GetRequiredService<ITenantFeatureRepository>().Add(TenantFeature.Create(tenantId, AssistantFeature.Key, true,
-                expiry is null ? TenantFeatureSource.Manual : TenantFeatureSource.Trial, expiry).Value);
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            if (await db.Set<TenantFeature>().AnyAsync(row => row.TenantId == tenantId && row.FeatureKey == AssistantFeature.Key
+                && row.Source == source && row.Enabled && row.ExpiresAtUtc == expiry, ct)) return Result.Success();
+            services.GetRequiredService<ITenantFeatureRepository>().Add(TenantFeature.Create(tenantId, AssistantFeature.Key, true, source, expiry).Value);
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty,
                 tenantId, "Assistant fixture grant", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
-            return Task.FromResult(Result.Success());
+            return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
     }
     internal static async Task PersonalAsync(ApiFactory factory, bool enabled)

@@ -42,8 +42,11 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider
         var end = prompt.IndexOf('\n');
         using var json = JsonDocument.Parse(end >= 0 ? prompt[..end] : prompt);
         var turn = json.RootElement;
-        var last = turn.GetProperty("messages").EnumerateArray().Last(item => item.GetProperty("isIncoming").GetBoolean())
-            .GetProperty("text").GetString() ?? string.Empty;
+        var incoming = turn.GetProperty("messages").EnumerateArray().Where(item => item.GetProperty("isIncoming").GetBoolean())
+            .Select(item => item.GetProperty("text").GetString() ?? string.Empty).ToArray();
+        var last = incoming.Last();
+        if (ReplyToE24(last, incoming) is { } reply)
+            return JsonSerializer.Serialize(new { actions = new[] { new { kind = "AnswerFromKnowledge", reply } } });
         if (last.Contains("E23:servicio", StringComparison.Ordinal))
         {
             var target = turn.GetProperty("candidates").EnumerateArray()
@@ -57,6 +60,19 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider
             return """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Sí, hacemos envíos a Córdoba."},{"kind":"AnswerFromKnowledge","reply":"Podés consultar por tu pedido."},{"kind":"AnswerFromKnowledge","reply":"Gracias por escribir a Grupo Delta."}]}""";
         return """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Sí, hacemos envíos a Córdoba."}]}""";
     }
+
+    private static string? ReplyToE24(string last, IReadOnlyList<string> history) => last switch
+    {
+        "Consultar un pedido" when HasE24Reference(history) => "Soporte registró la referencia FICHA24.",
+        _ when last.StartsWith("E24:ventas.", StringComparison.Ordinal) => HasE24Reference(history)
+            ? "Ventas retomó la referencia FICHA24." : "Falta la referencia del intercambio anterior.",
+        _ when last.StartsWith("E24:principal.", StringComparison.Ordinal) => "El asistente principal recibió la consulta.",
+        _ when last.StartsWith("E24:baja.", StringComparison.Ordinal) => "El asistente principal sigue atendiendo al equipo.",
+        _ => null,
+    };
+
+    private static bool HasE24Reference(IReadOnlyList<string> history) =>
+        history.Contains("Hola, mi referencia de prueba es FICHA24.", StringComparer.Ordinal);
 
     private sealed class StubClient : IChatClient
     {

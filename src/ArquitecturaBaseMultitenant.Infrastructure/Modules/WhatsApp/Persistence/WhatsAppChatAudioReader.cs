@@ -14,7 +14,8 @@ internal sealed class WhatsAppChatAudioReader(ApplicationDbContext db, ITenantCo
         return (from chat in db.Set<WhatsAppChat>().AsNoTracking()
                 from message in db.Set<WhatsAppChatMessage>().AsNoTracking()
                 from link in db.Set<WhatsAppChatFile>().AsNoTracking()
-                where chat.TenantId == tenantId && chat.Id == chatId && message.TenantId == tenantId && message.ChatId == chatId
+                where chat.TenantId == tenantId && chat.Id == chatId && chat.AssistantTeamMenuOutboxId == null &&
+                    message.TenantId == tenantId && message.ChatId == chatId
                     && message.Id == messageId && message.Direction == WhatsAppMessageDirection.Inbound
                     && message.MediaKind == WhatsAppMediaKind.Audio && message.CreatedAtUtc > beforeUtc
                     && message.Transcript == null && message.TranscriptionFailed == null

@@ -3,7 +3,7 @@
     {
       "name": "La prueba pide atender la bandeja elegida",
       "method": "POST",
-      "path": "/api/organization/whatsapp/assistant/agent/test",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/test",
       "status": 403,
       "body": {
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
@@ -17,7 +17,7 @@
     {
       "name": "Prueba sin el permiso de leer respuestas",
       "method": "POST",
-      "path": "/api/organization/whatsapp/assistant/agent/test",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/test",
       "status": 200,
       "body": {
         "actions": [
@@ -42,7 +42,7 @@
     {
       "name": "Prueba de cinco mensajes con acceso a respuestas",
       "method": "POST",
-      "path": "/api/organization/whatsapp/assistant/agent/test",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/test",
       "status": 200,
       "body": {
         "actions": [
@@ -79,7 +79,7 @@
     {
       "name": "La prueba admite hasta cinco mensajes",
       "method": "POST",
-      "path": "/api/organization/whatsapp/assistant/agent/test",
+      "path": "/api/organization/whatsapp/assistant/agents/{id}/test",
       "status": 400,
       "body": {
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",

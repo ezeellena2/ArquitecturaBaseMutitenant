@@ -7,6 +7,7 @@ public sealed record ConversationAgentConfig(ConversationAgentProfile? Profile, 
 {
     public ConversationAgentMaximums? Maximums { get; init; }
     public ConversationQuotaResponse? ConversationQuota { get; init; }
+    public ConversationAgentIdentity? Identity { get; init; }
     public override string ToString() => nameof(ConversationAgentConfig);
 }
 

@@ -21,6 +21,7 @@ public sealed record StructuredRecordOrigin(
     public DateTime? LocationReceived { get; init; }
     public DateTime? LocationSkipped { get; init; }
     public bool ByAssistant { get; init; }
+    public string? AssistantName { get; init; }
     public IReadOnlyList<StructuredProposedValue> Proposed { get; init; } = [];
 
     public override string ToString() => nameof(StructuredRecordOrigin);

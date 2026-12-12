@@ -91,7 +91,8 @@ public sealed class CapabilityCoverageTests
 
     private static IEnumerable<string> AssistantChannelRoutes()
     {
-        yield return "POST api/organization/whatsapp/assistant/agent/test";
+        yield return "POST api/organization/whatsapp/assistant/agents/{id}/test";
+        yield return "POST api/organization/whatsapp/assistant/agents/{id}/reactivation";
         yield return "POST api/organization/whatsapp/unanswered-topics/{id}/review";
         yield return "POST api/organization/forms/missing/{id}/review";
         yield return "POST api/organization/forms/{id}/rules/proposals";

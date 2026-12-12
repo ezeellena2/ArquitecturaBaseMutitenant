@@ -56,6 +56,7 @@ public sealed class SearchIndexTests(ApiFactory factory)
     // búsquedas de un módulo (y las de SqlSearches que dicen su módulo) se esperan solo con el módulo instalado.
     private static readonly ModuleSearch[] ModuleSearches =
     [
+        new("Assistant", Path.Combine("Persistence", "Repositories"), [new("tenant", "AssistantAgents", "Name")]),
         new("Forms", Path.Combine("Persistence", "Readers"),
         [
             new("platform", "FormTemplateCategories", "Name"),
