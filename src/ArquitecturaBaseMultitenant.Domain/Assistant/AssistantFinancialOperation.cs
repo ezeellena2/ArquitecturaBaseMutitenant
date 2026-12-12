@@ -9,7 +9,9 @@ public sealed class AssistantFinancialOperation : Entity
 {
     private AssistantFinancialOperation() { }
     private AssistantFinancialOperation(Guid id) : base(id) { }
-    public Guid UserId { get; private set; }
+    public Guid? UserId { get; private set; }
+    public Guid? ChannelId { get; private set; }
+    public Guid? ChannelConversationId { get; private set; }
     public Access Access { get; private set; }
     public Guid? ScopeTenantId { get; private set; }
     public AssistantKeyFunding Funding { get; private set; }
@@ -31,7 +33,8 @@ public sealed class AssistantFinancialOperation : Entity
         binding.Validate();
         ArgumentNullException.ThrowIfNull(price);
         ArgumentNullException.ThrowIfNull(reservation);
-        if (dailyLimit < 1 || !Enum.IsDefined(funding) || nowUtc.Kind != DateTimeKind.Utc
+        if ((binding.IsChannel ? dailyLimit != 0 || titlePrice is not null : dailyLimit < 1)
+            || !Enum.IsDefined(funding) || nowUtc.Kind != DateTimeKind.Utc
             || funding == AssistantKeyFunding.OwnKey && binding.Access != Access.Business
             || binding.Access == Access.Platform && (budget is not null || budgetMonthId is not null)
             || (budget is null) != (budgetMonthId is null) || reservation.Amount < 0
@@ -40,6 +43,8 @@ public sealed class AssistantFinancialOperation : Entity
         return new(id)
         {
             UserId = binding.UserId,
+            ChannelId = binding.ChannelId,
+            ChannelConversationId = binding.ChannelConversationId,
             Access = binding.Access,
             ScopeTenantId = binding.ScopeTenantId,
             Funding = funding,
@@ -54,7 +59,8 @@ public sealed class AssistantFinancialOperation : Entity
             State = AssistantFinancialState.Reserved
         };
     }
-    public bool IsBoundTo(AssistantFinancialBinding binding) => UserId == binding.UserId && Access == binding.Access && ScopeTenantId == binding.ScopeTenantId;
+    public bool IsBoundTo(AssistantFinancialBinding binding) => UserId == binding.UserId && Access == binding.Access
+        && ScopeTenantId == binding.ScopeTenantId && ChannelId == binding.ChannelId && ChannelConversationId == binding.ChannelConversationId;
     public void MarkInvoked()
     {
         if (State != AssistantFinancialState.Reserved) throw new InvalidOperationException("A released or completed reservation cannot invoke a provider.");

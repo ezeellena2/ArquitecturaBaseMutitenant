@@ -1,0 +1,21 @@
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Results;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+
+internal interface IAssistantChannelLedgerService : IAssistantChannelExpiryService
+{
+    Task<Result<AssistantTurnWork>> AdmitAsync(ConversationTurn turn, AssistantFinancialBinding binding,
+        AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct);
+    Task<Result> BeginAsync(ConversationTurn turn, AssistantFinancialBinding binding, CancellationToken ct);
+    Task<Result> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
+        bool validProposal, CancellationToken ct);
+    Task<Result<AssistantTurnWork>> BeginPreviewAsync(Guid id, ExecutionActor actor, AssistantChannelModel model, AssistantRequestPlace place,
+        int dailyLimit, CancellationToken ct);
+    Task<Result> FinishPreviewAsync(AssistantTurnWork work, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
+        bool succeeded, CancellationToken ct);
+}

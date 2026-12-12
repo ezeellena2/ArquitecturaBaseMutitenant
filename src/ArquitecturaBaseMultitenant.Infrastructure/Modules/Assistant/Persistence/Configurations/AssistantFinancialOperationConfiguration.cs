@@ -10,7 +10,8 @@ internal sealed class AssistantFinancialOperationConfiguration : IEntityTypeConf
 {
     public void Configure(EntityTypeBuilder<AssistantFinancialOperation> builder)
     {
-        builder.ToTable("AssistantFinancialOperations", Schemas.Platform);
+        builder.ToTable("AssistantFinancialOperations", Schemas.Platform,
+            table => table.HasCheckConstraint("CK_AssistantFinancialOperations_ChannelBinding", AssistantChannelBindingConstraints.For("UserId")));
         builder.HasKey(value => value.Id);
         builder.Property(value => value.Access).HasConversion<string>().HasMaxLength(TextLimits.ShortCode);
         builder.Property(value => value.Funding).HasConversion<string>().HasMaxLength(TextLimits.ShortCode);

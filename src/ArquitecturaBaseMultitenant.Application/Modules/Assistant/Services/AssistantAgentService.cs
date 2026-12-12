@@ -2,24 +2,30 @@ using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantAgentService(IAssistantAgentRepository repository, ModuleLimitResolver limits,
     ITenantContext tenant, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantAgentService> logger,
-    IAssistantAgentSimulation? simulation = null) : IAssistantAgentService
+    IRequestValidator validator, ICapabilityReadOnlyScope readOnly,
+    IAssistantAgentSimulation? simulation = null, AssistantChannelAvailabilityGuard? availability = null) : IAssistantAgentService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -28,6 +34,28 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
 
     public Task<Result<ConversationAgentConfig>> GetRuntimeAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync<ConversationAgentConfig>(logger, clock, "AssistantAgentGetRuntime", () => ReadAsync(true, cancellationToken));
+
+    public Task<Result> CheckCanTakeChatAsync(StructuredConversationInbox inbox, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "AssistantAgentCheckChat", async () =>
+        {
+            if (availability is null || tenant.TenantKind != TenantKind.Business || tenant.TenantId is null || !Enum.IsDefined(inbox))
+                return AssistantErrors.ChannelUnavailable;
+            var config = await ReadAsync(true, ct);
+            return config.IsFailure ? config.Error : await availability.CheckAsync(config.Value, inbox, ct);
+        });
+
+    public Task<ConversationQuotaResponse?> ReadQuotaAsync(CancellationToken ct) =>
+        OperationLog.RunValueAsync(logger, clock, "AssistantAgentReadQuota", () => ReadQuotaCoreAsync(ct));
+
+    public Task<Result<PagedResult<StructuredOfferFormOption>>> ListOfferFormOptionsAsync(
+        ConversationAgentFormOptionsRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<PagedResult<StructuredOfferFormOption>>(logger, clock, "AssistantAgentListForms", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            if (tenant.TenantKind != TenantKind.Business || tenant.TenantId is null) return AssistantErrors.ChannelUnavailable;
+            return await readOnly.RunAsync<IStructuredFormSource, PagedResult<StructuredOfferFormOption>>(
+                (source, token) => source.ListOfferFormOptionsAsync(request, token), ct);
+        });
 
     public Task<Result<ConversationAgentVersions>> SaveAsync(ConversationAgentConfig request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<ConversationAgentVersions>(logger, clock, "AssistantAgentSave", async () =>
@@ -68,8 +96,12 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
             knowledge is null ? null : JsonSerializer.Deserialize<ConversationAgentKnowledge>(knowledge.Sections, Json), knowledge?.Version)
         {
             Maximums = new(ceilings.Maximums.MaxReplyLength, ceilings.Maximums.RepliesPerDay, ceilings.Maximums.FormOffersPerDay),
+            ConversationQuota = runtime ? null : await ReadQuotaCoreAsync(ct),
         };
     }
+
+    private Task<ConversationQuotaResponse?> ReadQuotaCoreAsync(CancellationToken ct) =>
+        availability?.ReadQuotaAsync(ct) ?? Task.FromResult<ConversationQuotaResponse?>(null);
 
     private async Task<Result<SavedAgent>> SaveLockedAsync(ConversationAgentConfig request, SealedAgent draft, CancellationToken ct)
     {

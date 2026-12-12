@@ -197,6 +197,31 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_conversation_channel_has_no_account_and_a_writing_source_is_rejected()
+    {
+        using var client = AssistantTestData.Client(factory);
+        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Conversation capabilities", Ct);
+        var name = "Channel write " + Guid.NewGuid().ToString("N");
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        Assert.Null(services.GetRequiredService<ITenantContext>().TenantKind);
+        var channel = services.GetRequiredService<IChannelCapabilityReadOnlyScope>();
+        var rejected = await Assert.ThrowsAnyAsync<Exception>(() => channel.RunForChannelAsync<IServiceProvider, bool>(async (inner, ct) =>
+        {
+            Assert.Null(inner.GetRequiredService<ICurrentUser>().UserId);
+            Assert.Null(inner.GetRequiredService<IExecutionActorContext>().Actor);
+            var channelTenant = inner.GetRequiredService<ITenantContext>();
+            Assert.Equal(tenantId, channelTenant.TenantId);
+            Assert.Equal(TenantKind.Business, channelTenant.TenantKind);
+            return await ActivatorUtilities.CreateInstance<WritingSource>(inner).WriteAsync(name, "saveChanges", ct);
+        }, Ct));
+        Assert.Contains(Chain(rejected), exception => exception is PostgresException { SqlState: PostgresErrorCodes.ReadOnlySqlTransaction });
+        Assert.False(await services.GetRequiredService<ApplicationDbContext>().Roles.AnyAsync(role => role.Name == name, Ct));
+    }
+
+    [Fact]
     public async Task A_technical_tenant_scope_is_never_inherited()
     {
         using var client = AssistantTestData.Client(factory);

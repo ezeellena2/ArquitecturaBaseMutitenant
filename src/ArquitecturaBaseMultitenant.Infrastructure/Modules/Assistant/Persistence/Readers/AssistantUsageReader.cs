@@ -43,7 +43,7 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
                      };
         var summary = await SummaryAsync(source, operations, false, cancellationToken);
         var person = grouping == AssistantUsageGrouping.Person;
-        var grouped = source.GroupBy(value => new
+        var grouped = source.Where(value => !person || value.UserId != null).GroupBy(value => new
         {
             PersonId = person ? (Guid?)value.UserId : null,
             Day = person ? null : (DateOnly?)value.Day
@@ -54,7 +54,7 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
                 Day = rows.Key.Day,
                 CanShowPersonName = !rows.Any(value => value.ContentDeleted),
                 Queries = rows.Select(value => value.OperationId).Distinct().Count(),
-                People = rows.Select(value => value.UserId).Distinct().Count(),
+                People = rows.Where(value => value.UserId != null).Select(value => value.UserId).Distinct().Count(),
                 Input = rows.Sum(value => value.Input),
                 Output = rows.Sum(value => value.Output),
                 Read = rows.Sum(value => value.Read),
@@ -164,7 +164,7 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
         source.GroupBy(value => 1).Select(rows => new UsageSummary
         {
             Queries = rows.Select(value => value.OperationId).Distinct().Count(),
-            People = rows.Select(value => value.UserId).Distinct().Count(),
+            People = rows.Where(value => value.UserId != null).Select(value => value.UserId).Distinct().Count(),
             Organizations = rows.Where(value => value.OrganizationId != null).Select(value => value.OrganizationId).Distinct().Count(),
             FundingCount = rows.Select(value => value.Funding).Distinct().Count(),
             PlatformCount = rows.Count(value => value.Funding == AssistantKeyFunding.PlatformKey),
@@ -181,7 +181,7 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
     private sealed class UsageSource
     {
         public Guid OperationId { get; init; }
-        public Guid UserId { get; init; }
+        public Guid? UserId { get; init; }
         public Access Access { get; init; }
         public Guid? OrganizationId { get; init; }
         public AssistantKeyFunding Funding { get; init; }

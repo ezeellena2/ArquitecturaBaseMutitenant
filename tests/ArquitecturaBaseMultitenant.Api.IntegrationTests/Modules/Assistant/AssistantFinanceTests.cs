@@ -206,7 +206,7 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         {
             var participant = services.GetRequiredService<IEnumerable<IAccountDeletionParticipant>>()
                 .Single(row => row.GetType().Name == "AssistantAccountDeletionParticipant");
-            await participant.ExecuteAsync(new AccountDeletionContext(binding.UserId, NowUtc, binding.ScopeTenantId), Ct);
+            await participant.ExecuteAsync(new AccountDeletionContext(binding.UserId!.Value, NowUtc, binding.ScopeTenantId), Ct);
             return Result.Success();
         });
         // Deletion completes accounting before anonymizing its identity; a retry must not rebind the old account.
@@ -216,7 +216,7 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         {
             var participant = services.GetRequiredService<IEnumerable<IAccountDeletionParticipant>>()
                 .Single(row => row.GetType().Name == "AssistantAccountDeletionParticipant");
-            await participant.ExecuteAsync(new AccountDeletionContext(binding.UserId, NowUtc, binding.ScopeTenantId), Ct);
+            await participant.ExecuteAsync(new AccountDeletionContext(binding.UserId!.Value, NowUtc, binding.ScopeTenantId), Ct);
             return Result.Success();
         });
         using var scope = factory.Services.CreateScope();

@@ -22,6 +22,9 @@ internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOpt
     public Task ScheduleGuardAsync(Guid turnId, CancellationToken ct) =>
         messageQueue.SendAsync(new ExecuteAssistantTurn(turnId), LeaseDuration, ct);
 
+    internal Task ScheduleChannelExpiryAsync(Guid turnId, CancellationToken ct) =>
+        messageQueue.SendAsync(new ExecuteAssistantTurn(turnId), options.Value.TurnTimeout, ct);
+
     public void StageNotice(Guid userId, Guid turnId) =>
         liveNotices.Add(LiveNoticeAddress.User(userId), new LiveNotice(LiveNoticeKind.Assistant, turnId));
 }

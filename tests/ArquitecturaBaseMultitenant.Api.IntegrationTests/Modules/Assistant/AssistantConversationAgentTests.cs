@@ -1,0 +1,216 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
+
+public sealed class AssistantConversationAgentTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Three_channel_conversations_keep_their_context_and_only_charge_the_organizations_month()
+    {
+        var probe = new ProviderProbe();
+        await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IAssistantChannelProvider>();
+                services.AddSingleton(probe);
+                services.AddScoped<IAssistantChannelProvider, FakeChannelProvider>();
+            }));
+        var tenantId = session.TenantId!.Value;
+        var providerModel = await ScheduledModelAsync(session.Host.Services);
+        session.Host.Services.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = providerModel;
+        Assert.Equal(AssistantErrors.ChannelUnavailable.Code, (await CheckChatAsync(session.Host.Services, tenantId)).Error.Code);
+        await ConfigureAgentAsync(session.Host.Services, tenantId);
+        Assert.True((await CheckChatAsync(session.Host.Services, tenantId)).IsSuccess);
+        Assert.Empty(probe.Contexts);
+        var channelId = Guid.CreateVersion7();
+        await ExpireBeforeProviderAsync(session.Host.Services, tenantId, CreateTurn(session.Host.Services, channelId, "Entrada vencida"));
+        var turns = Enumerable.Range(1, 3).Select(i => CreateTurn(session.Host.Services, channelId, $"Contexto de conversación {i}")).ToArray();
+        var pending = turns.Select(turn => ProposeAsync(session.Host.Services, tenantId, turn)).ToArray();
+        try
+        {
+            await probe.AllStarted.Task.WaitAsync(TimeSpan.FromSeconds(20), Ct);
+            var activeReplay = await ProposeAsync(session.Host.Services, tenantId, turns[0]);
+            Assert.Equal(ConversationAgentErrors.RetryableCode, activeReplay.Error.Code);
+        }
+        finally { probe.Release.TrySetResult(); }
+        var proposals = await Task.WhenAll(pending);
+        Assert.All(proposals, proposal =>
+            Assert.Equal(ConversationActionKind.AnswerFromKnowledge, Assert.Single(proposal.Value.Actions).Kind));
+
+        Assert.Equal(3, probe.Contexts.Count);
+        foreach (var turn in turns)
+        {
+            var marker = Assert.Single(turn.Messages).Text;
+            var context = Assert.Single(probe.Contexts, item => item.Messages.Contains(marker, StringComparer.Ordinal));
+            Assert.Equal([marker], context.Messages);
+            Assert.Contains("Hora del pedido:", context.Time, StringComparison.Ordinal);
+        }
+
+        var finishedReplay = await ProposeAsync(session.Host.Services, tenantId, turns[0]);
+        Assert.Equal(ConversationAgentErrors.UncertainCode, finishedReplay.Error.Code);
+        Assert.Equal(3, probe.Contexts.Count);
+        using var scope = session.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(3, await db.Set<AssistantFinancialOperation>().CountAsync(row => row.ScopeTenantId == tenantId
+            && row.ChannelId == channelId && row.UserId == null && row.BudgetMonthId != null
+            && row.State == AssistantFinancialState.Completed, Ct));
+        Assert.False(await db.Set<AssistantPlatformKeyDailyQuota>().AnyAsync(row => row.OrganizationId == tenantId, Ct));
+    }
+
+    private static async Task ExpireBeforeProviderAsync(IServiceProvider provider, Guid tenantId, ConversationTurn turn)
+    {
+        using (var scope = provider.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+            var configured = await services.GetRequiredService<AssistantChannelModelPolicy>().ResolveAsync(Ct);
+            Assert.True(configured.IsSuccess, configured.Error.Code);
+            var place = await services.GetRequiredService<AssistantChannelContextResolver>().ReadAsync(Ct);
+            Assert.NotNull(place);
+            var binding = new AssistantFinancialBinding(null, Access.Business, tenantId, turn.ChannelId, turn.ChannelConversationId);
+            var admitted = await services.GetRequiredService<IAssistantChannelLedgerService>().AdmitAsync(turn, binding, configured.Value, place, Ct);
+            Assert.True(admitted.IsSuccess, admitted.Error.Code);
+            var forced = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var row = await db.Set<AssistantTurnWork>().SingleAsync(item => item.Id == turn.TurnId, token);
+                var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+                db.Entry(row).Property(item => item.CreatedAtUtc).CurrentValue = now.AddMinutes(-5);
+                db.Entry(row).Property(item => item.DeadlineAtUtc).CurrentValue = now.AddMinutes(-2);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(forced.IsSuccess);
+        }
+
+        await provider.GetRequiredService<IAssistantTurnRunner>().RunAsync(turn.TurnId, Ct);
+        using var check = provider.CreateScope();
+        var database = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(AssistantFinancialState.Released, (await database.Set<AssistantFinancialOperation>()
+            .SingleAsync(item => item.Id == turn.TurnId, Ct)).State);
+        Assert.False(await database.Set<AssistantFinancialCall>().AnyAsync(item => item.OperationId == turn.TurnId, Ct));
+    }
+
+    private static async Task<string> ScheduledModelAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var reader = scope.ServiceProvider.GetRequiredService<IAssistantSettingsReader>();
+        var platform = await reader.FindPlatformAsync(Ct);
+        var models = await scope.ServiceProvider.GetRequiredService<IAssistantModelReader>().ListAllAsync(Ct);
+        return models.Single(row => row.Id == platform.DefaultModelId).ProviderModelId;
+    }
+
+    private static async Task ConfigureAgentAsync(IServiceProvider provider, Guid tenantId)
+    {
+        using var scope = provider.CreateScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        var settings = services.GetRequiredService<IConversationAgentSettings>();
+        var defaults = new ConversationAgentInboxLimits(400, 20, 2, null);
+        var config = new ConversationAgentConfig(new("Agente", "Perfil", "Breve", "Pruebas", "", "", ""), [], new(defaults, defaults), 0, null, null);
+        var invalidOptions = await settings.ListOfferFormOptionsAsync(new ConversationAgentFormOptionsRequest { PageSize = 11 }, Ct);
+        Assert.Equal("Validation.Failed", invalidOptions.Error.Code);
+        var stored = await settings.SaveAsync(config, Ct);
+        Assert.True(stored.IsSuccess, stored.Error.Code);
+        Assert.Equal(RequestErrors.ConcurrencyConflict.Code, (await settings.SaveAsync(config, Ct)).Error.Code);
+    }
+
+    private static ConversationTurn CreateTurn(IServiceProvider services, Guid channelId, string text) =>
+        new(Guid.CreateVersion7(), channelId, Guid.CreateVersion7(), new(StructuredRecipientKind.Contact, null, Guid.CreateVersion7()),
+            StructuredConversationInbox.Customers,
+            [new(Guid.CreateVersion7(), services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, true, ConversationInputKind.Text, text)],
+            [], [], [new(ConversationActionKind.AnswerFromKnowledge, "")]);
+
+    private static async Task<Result> CheckChatAsync(IServiceProvider provider, Guid tenantId)
+    {
+        using var scope = provider.CreateScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        return await services.GetRequiredService<IConversationAgentReader>().CheckCanTakeChatAsync(StructuredConversationInbox.Customers, Ct);
+    }
+
+    private static async Task<Result<ConversationProposal>> ProposeAsync(IServiceProvider provider, Guid tenantId, ConversationTurn turn)
+    {
+        using var scope = provider.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        Assert.Null(services.GetRequiredService<ITenantContext>().TenantKind);
+        return await services.GetRequiredService<IConversationAgent>().ProposeAsync(turn, Ct);
+    }
+
+    private sealed record RecordedContext(string[] Messages, string Time);
+
+    private sealed class ProviderProbe
+    {
+        internal ConcurrentQueue<RecordedContext> Contexts { get; } = new();
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource AllStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal void Add(string text)
+        {
+            var timeStart = text.IndexOf('\n', StringComparison.Ordinal);
+            using var document = JsonDocument.Parse(text.AsMemory(0, timeStart));
+            var messages = document.RootElement.GetProperty("messages").EnumerateArray()
+                .Select(message => message.GetProperty("text").GetString()!).ToArray();
+            Contexts.Enqueue(new(messages, text[(timeStart + 1)..]));
+            if (Contexts.Count >= 3) AllStarted.TrySetResult();
+        }
+    }
+
+    private sealed class FakeChannelProvider(ProviderProbe probe, ICurrentUser user, IExecutionActorContext actor, ApplicationDbContext db)
+        : IAssistantChannelProvider
+    {
+        public bool Fits(AssistantChatBinding binding, IReadOnlyList<ChatMessage> messages) => true;
+
+        public Task<Result<IChatClient>> OpenAsync(AssistantChatBinding binding, CancellationToken ct) =>
+            Task.FromResult(Result.Success<IChatClient>(new StubClient()));
+
+        public async Task<AssistantChannelProviderResponse> InvokeAsync(IChatClient client, IReadOnlyList<ChatMessage> messages, CancellationToken ct)
+        {
+            Assert.Null(user.UserId);
+            Assert.Null(actor.Actor);
+            Assert.Null(db.Database.CurrentTransaction);
+            probe.Add(Assert.Single(messages, message => message.Role == ChatRole.User).Text);
+            await probe.Release.Task.WaitAsync(ct);
+            return new("""
+                {"actions":[{"kind":"AnswerFromKnowledge","reply":"Respuesta corta","used":[],"prefill":[]}]}
+                """, new(10, 2, 0, 0, 0, 0, 0, true), null);
+        }
+    }
+
+    private sealed class StubClient : IChatClient
+    {
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+        public void Dispose() { }
+    }
+}

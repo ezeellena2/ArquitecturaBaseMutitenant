@@ -25,10 +25,17 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
         // A durable released operation remains a replay, and never admits another provider effect.
         if (await repository.GetOperationAsync(input.Binding, input.OperationId, ct) is { } previous) return previous;
         var own = input.Mode == AssistantMode.OwnKey;
-        var (platformQuota, ownQuota) = await QuotasAsync(day, input.Binding.UserId, own, ct);
-        if (!(own ? ownQuota!.CanReserve(input.DailyLimit) : platformQuota!.CanReserve(input.DailyLimit)))
-            return DailyReached(input.DailyLimit, nowUtc, day);
-        var reserved = AssistantCostPolicy.ReserveTurn(input.Price, input.EligibleTitlePrice);
+        AssistantPlatformKeyDailyQuota? platformQuota = null;
+        AssistantOwnKeyDailyQuota? ownQuota = null;
+        if (input.Binding.UserId is { } userId)
+        {
+            (platformQuota, ownQuota) = await QuotasAsync(day, userId, own, ct);
+            if (!(own ? ownQuota!.CanReserve(input.DailyLimit) : platformQuota!.CanReserve(input.DailyLimit)))
+                return DailyReached(input.DailyLimit, nowUtc, day);
+        }
+        var reserved = input.Binding.IsChannel
+            ? AssistantCostPolicy.ReserveCall(input.Price, false)
+            : AssistantCostPolicy.ReserveTurn(input.Price, input.EligibleTitlePrice);
         // ResolveAsync carries the platform budget for Business and Consumer actors. Binding selects scope.
         var budget = HasMonthlyBudget(input.Binding.Access) ? input.ConfigurationBudget : null;
         AssistantBudgetMonth? month = null;
@@ -41,14 +48,14 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
             if (MonthlyRefusal(input.Binding.Access, used, reserved, budget!, nowUtc, month.EndUtc) is { } refused) return refused;
         }
         foreach (var newMonth in newMonths) repository.Add(newMonth);
-        if (own)
+        if (ownQuota is not null)
         {
-            ownQuota!.Reserve();
+            ownQuota.Reserve();
             repository.Add(ownQuota);
         }
-        else
+        if (platformQuota is not null)
         {
-            platformQuota!.Reserve();
+            platformQuota.Reserve();
             repository.Add(platformQuota);
         }
         var operation = AssistantFinancialOperation.Create(input.OperationId, input.Binding,
@@ -69,31 +76,47 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
         Validate(input);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var day = DayOf(input, nowUtc);
-        var usage = await reader.FindDailyQuotaAsync(input.Binding.UserId, day.OrganizationId, input.Mode, day.Day, ct);
-        if (!AssistantDailyQuotaRule.CanReserve(usage.ReservedQueries, usage.ConsumedQueries, input.DailyLimit))
-            return DailyReached(input.DailyLimit, nowUtc, day);
+        if (input.Binding.UserId is { } userId)
+        {
+            var usage = await reader.FindDailyQuotaAsync(userId, day.OrganizationId, input.Mode, day.Day, ct);
+            if (!AssistantDailyQuotaRule.CanReserve(usage.ReservedQueries, usage.ConsumedQueries, input.DailyLimit))
+                return DailyReached(input.DailyLimit, nowUtc, day);
+        }
         var budget = HasMonthlyBudget(input.Binding.Access) ? input.ConfigurationBudget : null;
         if (!AssistantContractPolicy.IsValidBudget(budget)) return Result.Success();
-        var reserved = AssistantCostPolicy.ReserveTurn(input.Price, input.EligibleTitlePrice);
-        var personal = input.Binding.Access == Access.Consumer;
+        var reserved = input.Binding.IsChannel
+            ? AssistantCostPolicy.ReserveCall(input.Price, false)
+            : AssistantCostPolicy.ReserveTurn(input.Price, input.EligibleTitlePrice);
+        return await CheckMonthAsync(input.Binding.Access, input.Mode, reserved, budget!, nowUtc, input.OrganizationTimeZoneId, ct);
+    }
+
+    internal Task<Result> CheckChannelMonthAsync(AssistantChannelModel model, string timeZoneId, bool preview, CancellationToken ct) =>
+        CheckMonthAsync(Access.Business, model.Binding.Mode,
+            preview ? AssistantCostPolicy.ReserveTurn(model.Price, null) : AssistantCostPolicy.ReserveCall(model.Price, false),
+            model.Budget, clock.GetUtcNow().UtcDateTime, timeZoneId, ct);
+
+    private async Task<Result> CheckMonthAsync(Access access, AssistantMode mode, Money reserved, Money budget,
+        DateTime nowUtc, string organizationTimeZoneId, CancellationToken ct)
+    {
+        var personal = access == Access.Consumer;
         // El período en curso ya abierto; si no lo hay, el que abriría el turno, que todavía no tiene nada reservado ni gastado.
         var latest = personal ? await reader.FindLatestPersonalMonthAsync(nowUtc, ct) : await reader.FindLatestMonthAsync(nowUtc, ct);
         if (latest is not null && nowUtc < latest.EndUtc)
         {
             var used = personal
                 ? await reader.FindPersonalCommittedAndReservedAmountAsync(latest.Id, ct)
-                : await reader.FindCommittedAndReservedAmountAsync(latest.Id, Funding(input.Mode == AssistantMode.OwnKey), ct);
-            return MonthlyRefusal(input.Binding.Access, used, reserved, budget!, nowUtc, latest.EndUtc) is { } refused ? refused : Result.Success();
+                : await reader.FindCommittedAndReservedAmountAsync(latest.Id, Funding(mode == AssistantMode.OwnKey), ct);
+            return MonthlyRefusal(access, used, reserved, budget, nowUtc, latest.EndUtc) is { } refused ? refused : Result.Success();
         }
-        var zone = personal ? TimeZoneInfo.Utc.Id : input.OrganizationTimeZoneId;
+        var zone = personal ? TimeZoneInfo.Utc.Id : organizationTimeZoneId;
         var opened = PeriodsToOpen(zone, latest?.Month, latest?.EndUtc, nowUtc)[^1];
-        return MonthlyRefusal(input.Binding.Access, 0m, reserved, budget!, nowUtc, opened.EndUtc) is { } first ? first : Result.Success();
+        return MonthlyRefusal(access, 0m, reserved, budget, nowUtc, opened.EndUtc) is { } first ? first : Result.Success();
     }
 
     private static void Validate(AssistantFinanceAdmission input)
     {
         input.Binding.Validate();
-        if (input.DailyLimit < 1 || !Enum.IsDefined(input.Mode) || input.Mode == AssistantMode.OwnKey && input.Binding.Access != Access.Business)
+        if ((input.Binding.IsChannel ? input.DailyLimit != 0 : input.DailyLimit < 1) || !Enum.IsDefined(input.Mode) || input.Mode == AssistantMode.OwnKey && input.Binding.Access != Access.Business)
             throw new ArgumentException("Admission requires a valid server configuration.", nameof(input));
     }
 

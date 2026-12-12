@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Infrastructure.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence;
@@ -52,6 +54,9 @@ public static class AssistantModule
         services.AddScoped<IPlatformAssistantConversationRepository, PlatformAssistantConversationRepository>();
         services.AddScoped<IAssistantSettingsRepository, AssistantSettingsRepository>();
         services.AddScoped<IAssistantAgentRepository, AssistantAgentRepository>();
+        services.AddScoped<IAssistantChannelWorkRepository, AssistantChannelWorkRepository>();
+        services.AddScoped<IAssistantChannelProvider, AnthropicAssistantChannelProvider>();
+        services.AddScoped<IChannelCapabilityReadOnlyScope, CapabilityReadOnlyScope>();
         services.AddScoped<IAssistantModelRepository, AssistantModelRepository>();
         services.AddScoped<IAssistantModelReader, AssistantModelReader>();
         services.AddScoped<IAssistantFinanceRepository, AssistantFinanceRepository>();
@@ -61,7 +66,8 @@ public static class AssistantModule
         services.AddScoped<IAssistantFinanceReader, AssistantFinanceReader>();
         services.AddScoped<IAssistantUsageReader, AssistantUsageReader>();
         services.AddSingleton<IAssistantProviderCatalog, AssistantProviderCatalog>();
-        services.AddScoped<IAssistantKeyProtector, AssistantKeyProtector>();
+        services.AddScoped<AssistantKeyProtector>();
+        services.AddScoped<IAssistantKeyProtector>(provider => provider.GetRequiredService<AssistantKeyProtector>());
         // 0064 §11: el anillo y su control; una copia que no coincide no queda lista («ai-keyring») ni toma turnos, y con
         // IKeyRingReadiness tampoco toma nada de la cola de salida ni de las de los canales.
         services.AddScoped<IAiKeyRingControlRepository, AiKeyRingControlRepository>();

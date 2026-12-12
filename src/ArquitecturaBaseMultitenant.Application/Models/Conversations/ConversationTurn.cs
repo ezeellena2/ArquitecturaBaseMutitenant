@@ -14,6 +14,11 @@ public sealed record ConversationTurn(
     IReadOnlyList<ConversationPriorAction> PriorActions,
     IReadOnlyList<ConversationAllowedAction> AllowedActions)
 {
+    /// <summary>Temas revisados de la organización que todavía no tienen una respuesta confirmada.</summary>
+    public IReadOnlyList<string> ReviewedTopics { get; init; } = [];
+    /// <summary>Contexto W3C de la entrada que abrió la ráfaga, aportado por el canal.</summary>
+    public string? TraceParent { get; init; }
+
     public override string ToString() => nameof(ConversationTurn);
 }
 

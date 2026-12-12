@@ -47,6 +47,41 @@ public sealed class AssistantProviderAdapterTests
         first.SelectedAccess = Access.Platform;
         Assert.Throws<CryptographicException>(() => protector.UnprotectPlatform(cipher));
     }
+    [Fact]
+    public void A_channel_can_open_both_fundings_without_an_account_and_cannot_open_another_organizations_key()
+    {
+        var keys = new EphemeralDataProtectionProvider();
+        var owner = new ExecutionContextStub();
+        var ownCipher = new AssistantKeyProtector(keys, owner, owner).ProtectOrganization("test-own");
+        var platformCipher = keys.CreateProtector(AssistantKeyProtector.PlatformPurpose).Protect(Encoding.UTF8.GetBytes("test-platform"));
+
+        var channel = new ExecutionContextStub { UserId = null, SelectedAccess = null, TenantId = owner.TenantId };
+        var allowed = new AssistantKeyProtector(keys, channel, channel);
+        Assert.Equal("test-own", allowed.UnprotectForChannel(ownCipher, AssistantMode.OwnKey));
+        Assert.Equal("test-platform", allowed.UnprotectForChannel(platformCipher, AssistantMode.PlatformKey));
+        Assert.Throws<InvalidOperationException>(() => allowed.UnprotectPlatform(platformCipher));
+
+        var foreign = new ExecutionContextStub { UserId = null, SelectedAccess = null };
+        Assert.Throws<CryptographicException>(() => new AssistantKeyProtector(keys, foreign, foreign).UnprotectForChannel(ownCipher, AssistantMode.OwnKey));
+    }
+
+    [Theory]
+    [InlineData(400, AssistantErrors.ProviderModelRejectedCode)]
+    [InlineData(401, AssistantErrors.ProviderCredentialRejectedCode)]
+    [InlineData(403, AssistantErrors.ProviderCredentialRejectedCode)]
+    [InlineData(404, AssistantErrors.ProviderModelRejectedCode)]
+    [InlineData(429, AssistantErrors.ProviderLimitedCode)]
+    [InlineData(503, AssistantErrors.ProviderUncertainCode)]
+    public async Task The_channel_classifier_preserves_the_provider_failure_code_without_its_body(int status, string code)
+    {
+        using var client = AnthropicChatClientBuilder.Build("test-channel-provider", "claude-sonnet-5-5",
+            AssistantEffort.Low, 2048, new HttpClient(new RecordingHandler(status)));
+        var provider = new AnthropicAssistantChannelProvider(null!, null!, null!, Options.Create(new AssistantOptions()));
+        var response = await provider.InvokeAsync(client, [new ChatMessage(ChatRole.User, "test")], TestContext.Current.CancellationToken);
+        Assert.Equal(code, response.FailureCode);
+        Assert.Null(response.Text);
+    }
+
     [Theory]
     [InlineData(200, null)]
     [InlineData(400, AssistantErrors.ProviderModelRejectedCode)]
@@ -158,10 +193,10 @@ public sealed class AssistantProviderAdapterTests
     }
     private sealed class ExecutionContextStub : ITenantContext, ICurrentUser
     {
-        public Guid? UserId { get; } = Guid.CreateVersion7();
-        public Access SelectedAccess { get; set; } = Domain.Users.Access.Business;
+        public Guid? UserId { get; init; } = Guid.CreateVersion7();
+        public Access? SelectedAccess { get; set; } = Domain.Users.Access.Business;
         public Access? Access => SelectedAccess;
-        public Guid? TenantId { get; } = Guid.CreateVersion7();
+        public Guid? TenantId { get; init; } = Guid.CreateVersion7();
         public TenantKind? TenantKind => Domain.Tenancy.TenantKind.Business;
         public Guid RequiredTenantId => TenantId!.Value;
     }

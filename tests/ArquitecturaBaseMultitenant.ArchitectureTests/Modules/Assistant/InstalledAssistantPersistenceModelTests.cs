@@ -93,13 +93,17 @@ public sealed class InstalledAssistantPersistenceModelTests
         Assert.Equal("platform", work.GetSchema());
         var expected = new[]
         {
-            "Access", "CallSequence", "CallStarted", "CreatedAtUtc", "Culture", "DeadlineAtUtc", "Effort", "EngineVersion", "Funding",
+            "Access", "CallSequence", "CallStarted", "ChannelId", "ChannelConversationId", "CreatedAtUtc", "Culture", "DeadlineAtUtc",
+            "Effort", "EngineVersion", "Funding",
             "Id", "LeaseExpiresAtUtc", "LeaseId", "ModelId", "OwnerUserId", "ProviderModelId", "ScopeTenantId",
             "SessionStartedAtUtc", "Status", "StopRequested", "TenantKind", "TimeZoneId",
             // 0064 §11: el traceparent W3C de quien pidió el turno, ids de traza y nada del chat.
             "TraceParent",
         };
         Assert.Equal(expected.Order(), work.GetProperties().Select(value => value.Name).Order());
+        Assert.True(work.FindProperty("OwnerUserId")!.IsNullable);
+        Assert.Contains(work.GetIndexes(), value => value.IsUnique && value.Properties.Select(property => property.Name)
+            .SequenceEqual(["ScopeTenantId", "OwnerUserId", "ChannelId", "ChannelConversationId"]));
         Assert.Contains(work.GetIndexes(), value => value.Properties.Select(property => property.Name)
             .SequenceEqual(["Status", "LeaseExpiresAtUtc", "CreatedAtUtc", "Id"]));
     }

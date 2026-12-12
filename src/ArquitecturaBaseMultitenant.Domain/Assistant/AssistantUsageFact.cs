@@ -27,11 +27,11 @@ public sealed class AssistantUsageFact : Entity, ITenantOwned
     public Money Cost { get; private set; } = null!;
     public static AssistantUsageFact Create(AssistantFinancialOperation operation, AssistantFinancialCall call)
     {
-        if (operation.Access == Access.Platform || call.OperationId != operation.Id || !call.IsFinal)
+        if (operation.Access == Access.Platform || operation.UserId is not { } user || call.OperationId != operation.Id || !call.IsFinal)
             throw new ArgumentException("A completed private financial call is required.");
         return new()
         {
-            UserId = operation.UserId,
+            UserId = user,
             Access = operation.Access,
             OperationId = operation.Id,
             CallId = call.Id,

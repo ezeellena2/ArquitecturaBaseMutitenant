@@ -121,7 +121,7 @@ internal sealed class AssistantFinanceReader(ApplicationDbContext db, ITenantCon
                                    rows.Key.BudgetMonthId,
                                    rows.Key.Currency,
                                    Queries = rows.Select(row => row.operation.Id).Distinct().LongCount(),
-                                   People = rows.Select(row => row.operation.UserId).Distinct().LongCount(),
+                                   People = rows.Where(row => row.operation.UserId != null).Select(row => row.operation.UserId).Distinct().LongCount(),
                                    Input = rows.Sum(row => row.call.InputTokens),
                                    Output = rows.Sum(row => row.call.OutputTokens),
                                    Read = rows.Sum(row => row.call.CacheReadTokens),

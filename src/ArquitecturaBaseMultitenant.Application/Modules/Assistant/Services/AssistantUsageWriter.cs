@@ -28,13 +28,16 @@ internal sealed class AssistantUsageWriter(IAssistantFinanceRepository repositor
             return AssistantErrors.TurnInProgress;
         if (operation.State == AssistantFinancialState.Reserved)
         {
-            if (operation.Funding == AssistantKeyFunding.PlatformKey)
-                (await repository.GetPlatformQuotaAsync(operation.UserId,
-                    AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct)
-                    ?? throw new InvalidOperationException("The reservation lost its quota.")).Consume();
-            else
-                (await repository.GetOwnQuotaAsync(operation.UserId, operation.DayUtc, ct)
-                    ?? throw new InvalidOperationException("The reservation lost its quota.")).Consume();
+            if (operation.UserId is { } userId)
+            {
+                if (operation.Funding == AssistantKeyFunding.PlatformKey)
+                    (await repository.GetPlatformQuotaAsync(userId,
+                        AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct)
+                        ?? throw new InvalidOperationException("The reservation lost its quota.")).Consume();
+                else
+                    (await repository.GetOwnQuotaAsync(userId, operation.DayUtc, ct)
+                        ?? throw new InvalidOperationException("The reservation lost its quota.")).Consume();
+            }
             operation.MarkInvoked();
         }
         var price = AssistantPriceSnapshotBuilder.Copy(title ? operation.TitlePrice! : operation.Price);
@@ -67,18 +70,21 @@ internal sealed class AssistantUsageWriter(IAssistantFinanceRepository repositor
         if (operation.State is AssistantFinancialState.Completed or AssistantFinancialState.Released) return Result.Success();
         if (operation.State == AssistantFinancialState.Reserved)
         {
-            if (operation.Funding == AssistantKeyFunding.PlatformKey)
-                (await repository.GetPlatformQuotaAsync(operation.UserId,
-                    AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct)
-                    ?? throw new InvalidOperationException("The reservation lost its quota.")).Release();
-            else
-                (await repository.GetOwnQuotaAsync(operation.UserId, operation.DayUtc, ct)
-                    ?? throw new InvalidOperationException("The reservation lost its quota.")).Release();
+            if (operation.UserId is { } userId)
+            {
+                if (operation.Funding == AssistantKeyFunding.PlatformKey)
+                    (await repository.GetPlatformQuotaAsync(userId,
+                        AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct)
+                        ?? throw new InvalidOperationException("The reservation lost its quota.")).Release();
+                else
+                    (await repository.GetOwnQuotaAsync(userId, operation.DayUtc, ct)
+                        ?? throw new InvalidOperationException("The reservation lost its quota.")).Release();
+            }
         }
         else foreach (var call in await repository.ListCallsAsync(operationId, ct))
         {
             call.FinalizeUsage();
-            if (operation.Access != Access.Platform && !operation.ContentDeleted) repository.Add(AssistantUsageFact.Create(operation, call));
+            if (operation.Access != Access.Platform && operation.UserId is not null && !operation.ContentDeleted) repository.Add(AssistantUsageFact.Create(operation, call));
         }
         operation.Complete(clock.GetUtcNow().UtcDateTime);
         if (budget is not null) await budget.StageAsync(operation, ct);

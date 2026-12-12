@@ -9,7 +9,9 @@ public sealed class AssistantTurnWork : Entity
 {
     private AssistantTurnWork() { }
     private AssistantTurnWork(Guid id) : base(id) { }
-    public Guid OwnerUserId { get; private set; }
+    public Guid? OwnerUserId { get; private set; }
+    public Guid? ChannelId { get; private set; }
+    public Guid? ChannelConversationId { get; private set; }
     public Access Access { get; private set; }
     public Guid? ScopeTenantId { get; private set; }
     public TenantKind? TenantKind { get; private set; }
@@ -33,7 +35,8 @@ public sealed class AssistantTurnWork : Entity
     /// esperan a la copia que los conoce y, si nadie los toma antes de su plazo, vencen y devuelven el cupo. La 2 es la de un
     /// turno que ofrece acciones (0068 §6): una copia anterior no sabe ofrecerlas, así que no lo toma.
     /// </summary>
-    public const int CurrentEngineVersion = 2;
+    public const int CurrentEngineVersion = 3;
+    public const int WithActionsEngineVersion = 2;
     /// <summary>La versión de un turno sin acciones: la sigue tomando la copia anterior (0060).</summary>
     public const int WithoutActionsEngineVersion = 1;
     public int EngineVersion { get; private set; }
@@ -78,11 +81,42 @@ public sealed class AssistantTurnWork : Entity
             ProviderModelId = providerModelId,
             Effort = effort,
             Funding = funding,
-            EngineVersion = offersActions ? CurrentEngineVersion : WithoutActionsEngineVersion,
+            EngineVersion = offersActions ? WithActionsEngineVersion : WithoutActionsEngineVersion,
             CreatedAtUtc = nowUtc,
             DeadlineAtUtc = deadlineAtUtc,
         };
     }
+    public static AssistantTurnWork CreateChannel(Guid turnId, AssistantFinancialBinding channel,
+        string culture, string timeZoneId, Guid modelId, string providerModelId, string effort, AssistantKeyFunding funding,
+        DateTime nowUtc, DateTime deadlineAtUtc)
+    {
+        channel.Validate();
+        if (!channel.IsChannel || turnId == Guid.Empty || modelId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc
+            || deadlineAtUtc.Kind != DateTimeKind.Utc || deadlineAtUtc <= nowUtc || !Enum.IsDefined(funding))
+            throw new ArgumentException("A complete channel work binding is required.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(culture);
+        ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerModelId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(effort);
+        return new(turnId)
+        {
+            Access = Access.Business,
+            TenantKind = Domain.Tenancy.TenantKind.Business,
+            ScopeTenantId = channel.ScopeTenantId,
+            ChannelId = channel.ChannelId,
+            ChannelConversationId = channel.ChannelConversationId,
+            Culture = culture,
+            TimeZoneId = timeZoneId,
+            ModelId = modelId,
+            ProviderModelId = providerModelId,
+            Effort = effort,
+            Funding = funding,
+            EngineVersion = CurrentEngineVersion,
+            CreatedAtUtc = nowUtc,
+            DeadlineAtUtc = deadlineAtUtc,
+        };
+    }
+
     public bool IsTerminal => Status is AssistantTurnStatus.Complete or AssistantTurnStatus.Stopped or AssistantTurnStatus.Failed;
     public bool Claim(Guid lease, DateTime nowUtc, TimeSpan leaseDuration)
     {

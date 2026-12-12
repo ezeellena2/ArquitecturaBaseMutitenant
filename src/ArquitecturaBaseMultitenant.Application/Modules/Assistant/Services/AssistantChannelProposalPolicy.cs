@@ -1,0 +1,82 @@
+using ArquitecturaBaseMultitenant.Application.Common.Conversations;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Domain.Common;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+
+internal static class AssistantChannelProposalPolicy
+{
+    private static readonly ConversationProposedAction IgnoreAction = new(null, ConversationActionKind.Ignore, null, null, null, [], []);
+    internal static readonly ConversationProposal Ignore = new([IgnoreAction]);
+
+    internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Length > TextLimits.LegalDocument) return null;
+        ConversationProposal? supplied;
+        try { supplied = JsonSerializer.Deserialize<ConversationProposal>(text, AssistantChannelTurnBuilder.Json); }
+        catch (JsonException) { return null; }
+
+        if (supplied?.Actions is not { Count: >= 1 and <= 3 } actions) return null;
+        var message = AssistantChannelTurnBuilder.StableMessages(turn.Messages).LastOrDefault(item => item.IsIncoming);
+        var cases = ConversationCasePolicy.WithOfferedForms(
+            ConversationCasePolicy.ActiveCases(config, turn.Inbox, message?.Kind), turn.Candidates).ToDictionary(item => item.Id);
+        var available = turn.AllowedActions.Where(item => ConversationCasePolicy.Allows(config, turn.Inbox, item.Kind))
+            .Select(item => item.Kind).ToHashSet();
+        var candidates = turn.Candidates.DistinctBy(item => item.DefinitionId).ToDictionary(item => item.DefinitionId);
+        var output = new List<ConversationProposedAction>(actions.Count);
+        foreach (var item in actions)
+        {
+            if (item is null || !available.Contains(item.Kind)) return null;
+            if (item.CaseId is { } caseId && (!cases.TryGetValue(caseId, out var currentCase) || currentCase.Action.Kind != item.Kind))
+                return null;
+            if (item.Kind is ConversationActionKind.ExactReply or ConversationActionKind.AskButtons && item.CaseId is null) return null;
+            if (item.Kind is ConversationActionKind.OfferForm)
+            {
+                if (actions.Count != 1 || item.DefinitionId is not { } definition || !candidates.ContainsKey(definition)) return null;
+                if (item.CaseId is { } declared && cases[declared].Action.FormId != definition) return null;
+            }
+            else if (item.DefinitionId is not null) return null;
+
+            var used = item.Used?.Where(field => field is not null && candidates.TryGetValue(field.FormId, out var form)
+                && (field.FieldId is null || form.Questions.Any(question => question.FieldId == field.FieldId)))
+                .DistinctBy(field => (field.FormId, field.FieldId)).Select(field => CanonicalLabel(field, candidates[field.FormId])).ToArray() ?? [];
+            IReadOnlyList<StructuredCapturedValue> prefill = [];
+            if (item.DefinitionId is { } target)
+            {
+                var questions = candidates[target].Questions.ToDictionary(question => question.FieldId);
+                prefill = item.Prefill?.Where(value => value is not null && questions.ContainsKey(value.FieldId))
+                    .DistinctBy(value => value.FieldId).Select(value => CleanPrefill(value, questions[value.FieldId].Type))
+                    .OfType<StructuredCapturedValue>().ToArray() ?? [];
+            }
+            var reply = item.Kind == ConversationActionKind.ExactReply && item.CaseId is { } exact
+                ? cases[exact].Action.Text : item.Reply;
+            output.Add(item with { Reply = reply, Used = used, Prefill = prefill });
+        }
+
+        var topic = supplied.MissingForm is { } missing && TopicFits(missing)
+            ? missing with { TurnId = turn.TurnId, ChannelConversationId = turn.ChannelConversationId } : null;
+        return new ConversationProposal(output, topic);
+    }
+
+    private static StructuredCapturedValue? CleanPrefill(StructuredCapturedValue value, StructuredQuestionType type) =>
+        type switch
+        {
+            StructuredQuestionType.ShortText or StructuredQuestionType.LongText when !string.IsNullOrWhiteSpace(value.Text)
+                && value.Text.Length <= TextLimits.LongText => new(value.FieldId, Text: value.Text),
+            StructuredQuestionType.Number when value.Number is not null => new(value.FieldId, Number: value.Number),
+            StructuredQuestionType.Date when value.Date is not null => new(value.FieldId, Date: value.Date),
+            StructuredQuestionType.YesNo when value.Bool is not null => new(value.FieldId, Bool: value.Bool),
+            StructuredQuestionType.Choice when value.Choices is [ { } chosen ] && chosen.ChoiceId != Guid.Empty =>
+                new(value.FieldId, Choices: [new(chosen.ChoiceId, string.Empty, chosen.CatalogId)]),
+            _ => null,
+        };
+
+    private static ConversationAgentUsedField CanonicalLabel(ConversationAgentUsedField used, StructuredFormOfferCandidate form) =>
+        used with { Label = used.FieldId is { } id ? form.Questions.First(question => question.FieldId == id).Label : form.Name };
+
+    private static bool TopicFits(StructuredMissingForm missing) => !string.IsNullOrWhiteSpace(missing.Topic)
+        && missing.Topic.Length <= TextLimits.OrganizationName && !string.IsNullOrWhiteSpace(missing.Description)
+        && missing.Description.Length <= TextLimits.Description;
+}

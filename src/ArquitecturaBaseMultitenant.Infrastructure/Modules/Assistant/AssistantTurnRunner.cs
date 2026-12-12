@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -39,15 +40,30 @@ internal sealed partial class AssistantTurnRunner(
         if (!await keyRing.MatchesAsync(cancellationToken)) return;
 
         AssistantTurnDiscovery? candidate;
+        AssistantChannelExpiryRow? expired = null;
         await using (var discovery = scopes.CreateAsyncScope())
         {
             var reserved = await discovery.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>()
                 .ReserveAsync(turnId, cancellationToken);
-            if (reserved.IsFailure || reserved.Value is null) return;
+            if (reserved.IsFailure) return;
             candidate = reserved.Value;
+            if (candidate is null)
+                expired = await discovery.ServiceProvider.GetRequiredService<IAssistantChannelWorkRepository>()
+                    .FindExpiredAsync(turnId, clock.GetUtcNow().UtcDateTime, cancellationToken);
         }
 
-        await ProcessCandidateAsync(candidate, cancellationToken);
+        if (candidate is not null) await ProcessCandidateAsync(candidate, cancellationToken);
+        else if (expired is not null) await RecoverExpiredChannelAsync(expired, cancellationToken);
+    }
+
+    private async Task RecoverExpiredChannelAsync(AssistantChannelExpiryRow expired, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<TenantJobRunner>().RunAsync([expired.TenantId], async (services, token) =>
+        {
+            var result = await services.GetRequiredService<IAssistantChannelExpiryService>().ExpireAsync(expired, token);
+            if (result.IsFailure) LogFailure(logger, result.Error.Code);
+        }, ct);
     }
 
     internal async Task ProcessCandidateAsync(AssistantTurnDiscovery candidate, CancellationToken hostToken)

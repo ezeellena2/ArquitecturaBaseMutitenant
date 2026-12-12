@@ -28,6 +28,10 @@ public interface IStructuredFormSource
         return Task.FromResult<IReadOnlyList<StructuredFormOfferCandidate>>([]);
     }
 
+    /// <summary>Versiones ofrecibles en una prueba de esa bandeja, sin perfil del destinatario ni datos de respuestas.</summary>
+    Task<IReadOnlyList<StructuredFormOfferCandidate>> ListPreviewOfferCandidatesAsync(StructuredConversationInbox inbox, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<StructuredFormOfferCandidate>>([]);
+
     Task<StructuredSendableForm?> FindSendableAsync(StructuredRecipient recipient, Guid definitionId, Guid versionId, CancellationToken ct);
 
     /// <summary>Resuelve una versión todavía activa desde un trabajo de la organización, sin acceso de usuario.</summary>

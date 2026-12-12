@@ -1,0 +1,93 @@
+using ArquitecturaBaseMultitenant.Application.Common.Conversations;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+
+namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
+
+public sealed class AssistantChannelProposalTests
+{
+    private static readonly DateTime Now = new(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly ConversationAgentInboxLimits Limits = new(400, 20, 2, null);
+
+    [Fact]
+    public void Keeps_the_latest_ten_messages_in_stable_order()
+    {
+        var messages = Enumerable.Range(0, 12).Reverse().Select(index =>
+            new ConversationTurnMessage(Guid.NewGuid(), Now.AddSeconds(index), true, ConversationInputKind.Text, index.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToArray();
+
+        var kept = AssistantChannelTurnBuilder.StableMessages(messages);
+
+        Assert.Equal(messages.Reverse().Skip(2).Select(message => message.Id), kept.Select(message => message.Id));
+    }
+
+    [Fact]
+    public void Discards_a_case_proposed_for_the_other_inbox()
+    {
+        var item = new ConversationAgentCase(Guid.NewGuid(), "Test", "Some condition", ConversationCaseAudience.Internal,
+            ConversationInputKind.Any, new(ConversationActionKind.ExactReply, null, "Confirmed", null), 0, true);
+        var proposal = new ConversationProposal([new(item.Id, ConversationActionKind.ExactReply, null, null, null, [], [])]);
+        var test = Turn(ConversationActionKind.ExactReply);
+
+        Assert.Null(AssistantChannelProposalPolicy.Parse(JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json),
+            test, new(null, [item], new(Limits, Limits), 0, null, null)));
+    }
+
+    [Fact]
+    public void An_exact_reply_uses_the_configured_text_instead_of_the_models_text()
+    {
+        var active = new ConversationAgentCase(Guid.NewGuid(), "Test", "When it applies", ConversationCaseAudience.Customers,
+            ConversationInputKind.Text, new(ConversationActionKind.ExactReply, null, "Texto exacto", null), 0, true);
+        var proposal = new ConversationProposal([new(active.Id, ConversationActionKind.ExactReply, null, "Texto inventado", null, [], [])]);
+        var parsed = AssistantChannelProposalPolicy.Parse(JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json),
+            Turn(ConversationActionKind.ExactReply), new(null, [active], new(Limits, Limits), 0, null, null));
+
+        Assert.Equal(active.Action.Text, Assert.Single(parsed!.Actions).Reply);
+    }
+
+    [Fact]
+    public void Rejects_a_form_combined_with_a_second_action()
+    {
+        var candidate = new StructuredFormOfferCandidate(Guid.NewGuid(), Guid.NewGuid(), "Test", "On request", []);
+        var test = Turn(ConversationActionKind.OfferForm, ConversationActionKind.Ignore) with { Candidates = [candidate] };
+        var proposal = new ConversationProposal([new(null, ConversationActionKind.OfferForm, candidate.DefinitionId, null, null, [], []),
+            new(null, ConversationActionKind.Ignore, null, null, null, [], [])]);
+
+        Assert.Null(AssistantChannelProposalPolicy.Parse(JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json),
+            test, new(null, [], new(Limits, Limits), 0, null, null)));
+    }
+
+    [Fact]
+    public void A_question_only_exposes_buttons_with_a_current_candidate_or_no_form_target()
+    {
+        var available = new StructuredFormOfferCandidate(Guid.NewGuid(), Guid.NewGuid(), "Public", "On request", []);
+        var valid = new ConversationCaseButton("valid", "Vigente") { FormId = available.DefinitionId };
+        var removed = new ConversationCaseButton("removed", "Retirado") { FormId = Guid.NewGuid() };
+        var item = new ConversationAgentCase(Guid.NewGuid(), "Options", "Form request", ConversationCaseAudience.Customers,
+            ConversationInputKind.Any, new(ConversationActionKind.AskButtons, null, "¿Qué necesitás?", [valid, removed]), 0, true);
+
+        var option = Assert.Single(ConversationCasePolicy.WithOfferedForms([item], [available]));
+
+        Assert.Equal("¿Qué necesitás?", option.Action.Text);
+        Assert.Equal(valid, Assert.Single(option.Action.Buttons!));
+    }
+
+    [Fact]
+    public void Ties_a_missing_topic_to_the_actual_turn_and_conversation()
+    {
+        var test = Turn(ConversationActionKind.Handoff);
+        var proposal = new ConversationProposal([new(null, ConversationActionKind.Handoff, null, null, null, [], [])],
+            new(Guid.NewGuid(), Guid.NewGuid(), "Equipment loan", "A client asked about borrowing equipment."));
+        var parsed = AssistantChannelProposalPolicy.Parse(JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json), test,
+            new(null, [], new(Limits, Limits), 0, null, null));
+
+        Assert.Equal(test.TurnId, parsed?.MissingForm?.TurnId);
+        Assert.Equal(test.ChannelConversationId, parsed?.MissingForm?.ChannelConversationId);
+    }
+
+    private static ConversationTurn Turn(params ConversationActionKind[] actions) =>
+        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new(StructuredRecipientKind.Contact, null, Guid.NewGuid()),
+            StructuredConversationInbox.Customers, [new(Guid.NewGuid(), Now, true, ConversationInputKind.Text, "A question")],
+            [], [], actions.Select(kind => new ConversationAllowedAction(kind, "")).ToArray());
+}

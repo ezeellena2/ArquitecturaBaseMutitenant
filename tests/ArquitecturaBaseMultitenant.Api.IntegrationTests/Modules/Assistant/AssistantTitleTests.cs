@@ -60,7 +60,8 @@ public sealed class AssistantTitleTests
         using var lateScope = session.Host.Services.CreateScope();
         var late = lateScope.ServiceProvider;
         var work = await late.GetRequiredService<ApplicationDbContext>().Set<AssistantTurnWork>().AsNoTracking().SingleAsync(row => row.Id == operation.Id, Ct);
-        var actor = await late.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(new ExecutionActor(work.OwnerUserId, work.Access,
+        Assert.Equal(session.Account.UserId, work.OwnerUserId);
+        var actor = await late.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(new ExecutionActor(session.Account.UserId, work.Access,
             work.ScopeTenantId, work.Culture, work.TimeZoneId)
         { TenantKind = work.TenantKind, SessionStartedAtUtc = work.SessionStartedAtUtc }, Ct);
         Assert.True(actor.IsSuccess, actor.Error.Code);

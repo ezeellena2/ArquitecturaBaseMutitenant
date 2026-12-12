@@ -1,0 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+
+internal interface IAssistantConversationChannelService : IConversationAgent;

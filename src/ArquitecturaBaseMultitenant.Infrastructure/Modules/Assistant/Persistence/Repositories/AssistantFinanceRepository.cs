@@ -16,8 +16,8 @@ internal sealed class AssistantFinanceRepository(ApplicationDbContext db, ITenan
         binding.Validate();
         if (tenant.TenantId != binding.ScopeTenantId) throw new InvalidOperationException("Financial accounting requires the original server scope.");
         // Callers acquire Account → Legal before finance. This whole batch is always acquired together.
-        var keys = new List<string> { AssistantLockKeys.AccountFinance(binding.UserId),
-            AssistantLockKeys.FinancialOperation(operationId) };
+        var keys = new List<string> { AssistantLockKeys.FinancialOperation(operationId) };
+        if (binding.UserId is { } userId) keys.Add(AssistantLockKeys.AccountFinance(userId));
         if (binding.ScopeTenantId is { } id) keys.Add(AssistantLockKeys.Budget(id));
         if (binding.Access == Access.Consumer) keys.Add(AssistantLockKeys.PersonalBudget);
         return db.AcquireAdvisoryLocksAsync(keys, ct);

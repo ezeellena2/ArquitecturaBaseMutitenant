@@ -19,7 +19,24 @@ public sealed class AssistantTurnOfferedActionsTests
             "Low", AssistantKeyFunding.PlatformKey, Now, Now.AddMinutes(5), offersActions);
 
         Assert.Equal(version, work.EngineVersion);
-        Assert.Equal(2, AssistantTurnWork.CurrentEngineVersion);
+        Assert.Equal(2, AssistantTurnWork.WithActionsEngineVersion);
+        Assert.Equal(3, AssistantTurnWork.CurrentEngineVersion);
+    }
+
+    [Fact]
+    public void A_channel_turn_has_its_own_binding_and_no_person()
+    {
+        var organizationId = Guid.CreateVersion7();
+        var channel = new AssistantFinancialBinding(null, Access.Business, organizationId, Guid.CreateVersion7(), Guid.CreateVersion7());
+        var work = AssistantTurnWork.CreateChannel(Guid.CreateVersion7(), channel, "es-AR", "America/Argentina/Buenos_Aires",
+            Guid.CreateVersion7(), "fake-chat-model", "Low", AssistantKeyFunding.PlatformKey, Now, Now.AddMinutes(5));
+
+        Assert.Null(work.OwnerUserId);
+        Assert.Equal(organizationId, work.ScopeTenantId);
+        Assert.Equal(channel.ChannelId, work.ChannelId);
+        Assert.Equal(channel.ChannelConversationId, work.ChannelConversationId);
+        Assert.Equal(3, work.EngineVersion);
+        Assert.Throws<ArgumentException>(() => (channel with { ChannelConversationId = null }).Validate());
     }
 
     [Fact]

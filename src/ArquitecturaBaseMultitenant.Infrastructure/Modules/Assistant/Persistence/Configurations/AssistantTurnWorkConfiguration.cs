@@ -10,7 +10,8 @@ internal sealed class AssistantTurnWorkConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<AssistantTurnWork> builder)
     {
-        builder.ToTable("AssistantTurnWorks", Schemas.Platform);
+        builder.ToTable("AssistantTurnWorks", Schemas.Platform,
+            table => table.HasCheckConstraint("CK_AssistantTurnWorks_ChannelBinding", AssistantChannelBindingConstraints.For("OwnerUserId")));
         builder.HasKey(row => row.Id);
         builder.Ignore(row => row.IsTerminal);
         builder.Property(row => row.Access).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
@@ -28,5 +29,8 @@ internal sealed class AssistantTurnWorkConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(row => new { row.CreatedAtUtc, row.Id }).HasDatabaseName("IX_AssistantTurnWorks_Open")
             .HasFilter("\"Status\" = 'Pending' OR \"Status\" = 'Running'");
         builder.HasIndex(row => new { row.OwnerUserId, row.ScopeTenantId, row.Id });
+        builder.HasIndex(row => new { row.ScopeTenantId, row.OwnerUserId, row.ChannelId, row.ChannelConversationId })
+            .HasDatabaseName("IX_AssistantTurnWorks_ActiveChannel").IsUnique().AreNullsDistinct(false)
+            .HasFilter(""" "ChannelId" IS NOT NULL AND ("Status" = 'Pending' OR "Status" = 'Running') """);
     }
 }

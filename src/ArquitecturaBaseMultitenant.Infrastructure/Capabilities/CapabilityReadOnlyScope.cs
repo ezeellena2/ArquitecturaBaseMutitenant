@@ -3,7 +3,10 @@ using System.Data.Common;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -19,7 +22,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Capabilities;
 /// muere con ella, y siempre se deshace: lo que quede en memoria se descarta con el alcance.
 /// </summary>
 internal sealed partial class CapabilityReadOnlyScope(IServiceScopeFactory scopes, IExecutionActorContext actors,
-    TenantContext tenant, ILogger<CapabilityReadOnlyScope> logger) : ICapabilityReadOnlyScope
+    TenantContext tenant, ICurrentUser user, ITenantReader tenants, ILogger<CapabilityReadOnlyScope> logger) : ICapabilityReadOnlyScope, IChannelCapabilityReadOnlyScope
 {
     private static readonly int StatementTimeoutMilliseconds = (int)CapabilityLimits.StatementTimeout.TotalMilliseconds;
 
@@ -31,6 +34,27 @@ internal sealed partial class CapabilityReadOnlyScope(IServiceScopeFactory scope
         if (actor is null && tenant.HasTechnicalScope)
             throw new InvalidOperationException("The capability read-only scope never inherits a technical tenant scope.");
         var access = actor is null ? tenant.AccessBinding : null;
+        return await RunCoreAsync(work, actor, access, cancellationToken);
+    }
+
+    public async Task<TResult> RunForChannelAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,
+        CancellationToken ct) where TService : notnull
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        if (actors.Actor is not null || user.UserId is not null || user.Access is not null)
+            throw new InvalidOperationException("A channel capability requires its validated business binding without an account.");
+        if (tenant.AccessBinding is { Kind: TenantKind.Business } access)
+            return await RunCoreAsync(work, null, access, ct);
+
+        if (!tenant.HasTechnicalScope || tenant.TenantKind == TenantKind.Personal || tenant.TenantId is not { } tenantId
+            || await tenants.FindByIdAsync(tenantId, ct) is not { Kind: TenantKind.Business, Status: TenantStatus.Active })
+            throw new InvalidOperationException("A queued channel capability requires an active business tenant.");
+        return await RunCoreAsync(work, null, (tenantId, TenantKind.Business), ct);
+    }
+
+    private async Task<TResult> RunCoreAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,
+        ExecutionActor? actor, (Guid TenantId, TenantKind Kind)? access, CancellationToken cancellationToken) where TService : notnull
+    {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var entered = actor is null ? null : services.GetRequiredService<IExecutionActorScope>().Enter(actor);

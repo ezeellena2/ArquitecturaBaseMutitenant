@@ -19,12 +19,13 @@ internal static class AssistantQuotaFixture
     internal static async Task<Staged> StageAsync(IServiceProvider services, AssistantFinancialBinding binding,
         JsonElement args, Guid previousFixtureId, CancellationToken ct)
     {
+        var userId = binding.UserId ?? throw new InvalidOperationException("The person quota fixture requires a person.");
         var db = services.GetRequiredService<ApplicationDbContext>();
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         // 271: el día que corta el cupo es el de la zona de la organización en ella, y el de la del perfil fuera de una.
         var organizationId = binding.Access == Access.Business ? binding.ScopeTenantId : null;
         var zone = organizationId is null
-            ? await db.Set<ApplicationUser>().Where(row => row.Id == binding.UserId).Select(row => row.TimeZoneId).SingleAsync(ct)
+            ? await db.Set<ApplicationUser>().Where(row => row.Id == userId).Select(row => row.TimeZoneId).SingleAsync(ct)
             : (await services.GetRequiredService<ITenantSettingsReader>().FindCurrentAsync(ct))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
         var day = services.GetRequiredService<AssistantQuotaDayResolver>().Of(organizationId, nowUtc, zone).Day;
         var remaining = args.GetProperty("remainingMessages").GetInt32();
@@ -41,16 +42,16 @@ internal static class AssistantQuotaFixture
             if (remaining > limit) throw new InvalidOperationException("Fixture remaining exceeds current configured quota.");
             if (ownKey)
             {
-                var quota = await db.Set<AssistantOwnKeyDailyQuota>().SingleOrDefaultAsync(row => row.UserId == binding.UserId && row.DayUtc == day, token);
-                if (quota is null) { quota = AssistantOwnKeyDailyQuota.Create(binding.UserId, day); db.Add(quota); }
+                var quota = await db.Set<AssistantOwnKeyDailyQuota>().SingleOrDefaultAsync(row => row.UserId == userId && row.DayUtc == day, token);
+                if (quota is null) { quota = AssistantOwnKeyDailyQuota.Create(userId, day); db.Add(quota); }
                 if (quota.ReservedQueries != 0) throw new InvalidOperationException("Fixture cannot overwrite active reservations.");
                 db.Entry(quota).Property(row => row.ConsumedQueries).CurrentValue = limit - remaining;
             }
             else
             {
-                var quota = await db.Set<AssistantPlatformKeyDailyQuota>().SingleOrDefaultAsync(row => row.UserId == binding.UserId
+                var quota = await db.Set<AssistantPlatformKeyDailyQuota>().SingleOrDefaultAsync(row => row.UserId == userId
                     && row.OrganizationId == organizationId && row.DayUtc == day, token);
-                if (quota is null) { quota = AssistantPlatformKeyDailyQuota.Create(binding.UserId, organizationId, day); db.Add(quota); }
+                if (quota is null) { quota = AssistantPlatformKeyDailyQuota.Create(userId, organizationId, day); db.Add(quota); }
                 if (quota.ReservedQueries != 0) throw new InvalidOperationException("Fixture cannot overwrite active reservations.");
                 db.Entry(quota).Property(row => row.ConsumedQueries).CurrentValue = limit - remaining;
             }

@@ -233,4 +233,8 @@
   <data name="Reports.Query.TooComplex" xml:space="preserve"><value>The report asks for too much at once. Simplify it.</value></data>
   <data name="Reports.Query.Timeout" xml:space="preserve"><value>The query took too long. Try a narrower filter.</value></data>
   <data name="Title.UnprocessableEntity" xml:space="preserve"><value>The request cannot be processed</value></data>
+  <data name="Conversation.Agent.MonthlyLimitReached" xml:space="preserve"><value>The conversation reached the monthly usage limit.</value></data>
+  <data name="Conversation.Agent.Retryable" xml:space="preserve"><value>The reply is still being prepared.</value></data>
+  <data name="Conversation.Agent.Uncertain" xml:space="preserve"><value>The reply could not be confirmed.</value></data>
+  <data name="Conversation.Agent.ProviderFailed" xml:space="preserve"><value>A reply could not be prepared.</value></data>
 </root>

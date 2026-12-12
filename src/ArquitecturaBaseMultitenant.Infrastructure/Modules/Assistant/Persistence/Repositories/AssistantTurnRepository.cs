@@ -29,8 +29,11 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
     /// porque bloquea la fila con <c>FOR UPDATE SKIP LOCKED</c>.
     /// </summary>
     private static Expression<Func<AssistantTurnWork, bool>> Ready(DateTime nowUtc) => row =>
-        (row.Status == AssistantTurnStatus.Pending || (row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc))
-        && (row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc);
+        row.ChannelId == null
+            ? (row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc)
+                && (row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc)
+            : row.EngineVersion == AssistantTurnWork.CurrentEngineVersion && row.DeadlineAtUtc <= nowUtc
+                && (row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running);
 
     public async Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct)
     {
@@ -58,6 +61,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         var row = await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
             SELECT * FROM platform."AssistantTurnWorks"
             WHERE "Id" = {turnId}
+              AND "ChannelId" IS NULL
               AND ("Status" = 'Pending' OR ("Status" = 'Running' AND "LeaseExpiresAtUtc" <= {nowUtc}))
               AND ("EngineVersion" <= {AssistantTurnWork.CurrentEngineVersion} OR "DeadlineAtUtc" <= {nowUtc})
             FOR UPDATE SKIP LOCKED
@@ -68,7 +72,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
     }
 
     private static AssistantTurnDiscovery ToDiscovery(AssistantTurnWork row, Guid? leaseId = null) =>
-        new(row.Id, new ExecutionActor(row.OwnerUserId, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
+        new(row.Id, new ExecutionActor(row.OwnerUserId!.Value, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
         { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc },
             row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent, leaseId);
 

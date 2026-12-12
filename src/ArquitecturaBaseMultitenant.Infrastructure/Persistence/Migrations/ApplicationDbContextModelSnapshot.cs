@@ -503,6 +503,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("BudgetMonthId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ChannelConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ChannelId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -544,7 +550,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -559,7 +565,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Access", "ScopeTenantId", "CreatedAtUtc", "Funding");
 
-                    b.ToTable("AssistantFinancialOperations", "platform");
+                    b.ToTable("AssistantFinancialOperations", "platform", t =>
+                        {
+                            t.HasCheckConstraint("CK_AssistantFinancialOperations_ChannelBinding", " (\"UserId\" IS NOT NULL AND \"ChannelId\" IS NULL AND \"ChannelConversationId\" IS NULL) OR (\"UserId\" IS NULL AND \"ChannelId\" IS NOT NULL AND \"ChannelConversationId\" IS NOT NULL AND \"ScopeTenantId\" IS NOT NULL AND \"Access\" = 'Business') ");
+                        });
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantKnowledge", b =>
@@ -1251,6 +1260,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<bool>("CallStarted")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("ChannelConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ChannelId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1286,7 +1301,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ModelId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("OwnerUserId")
+                    b.Property<Guid?>("OwnerUserId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ProviderModelId")
@@ -1329,9 +1344,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerUserId", "ScopeTenantId", "Id");
 
+                    b.HasIndex("ScopeTenantId", "OwnerUserId", "ChannelId", "ChannelConversationId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AssistantTurnWorks_ActiveChannel")
+                        .HasFilter(" \"ChannelId\" IS NOT NULL AND (\"Status\" = 'Pending' OR \"Status\" = 'Running') ");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ScopeTenantId", "OwnerUserId", "ChannelId", "ChannelConversationId"), false);
+
                     b.HasIndex("Status", "LeaseExpiresAtUtc", "CreatedAtUtc", "Id");
 
-                    b.ToTable("AssistantTurnWorks", "platform");
+                    b.ToTable("AssistantTurnWorks", "platform", t =>
+                        {
+                            t.HasCheckConstraint("CK_AssistantTurnWorks_ChannelBinding", " (\"OwnerUserId\" IS NOT NULL AND \"ChannelId\" IS NULL AND \"ChannelConversationId\" IS NULL) OR (\"OwnerUserId\" IS NULL AND \"ChannelId\" IS NOT NULL AND \"ChannelConversationId\" IS NOT NULL AND \"ScopeTenantId\" IS NOT NULL AND \"Access\" = 'Business') ");
+                        });
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantUsageDaily", b =>

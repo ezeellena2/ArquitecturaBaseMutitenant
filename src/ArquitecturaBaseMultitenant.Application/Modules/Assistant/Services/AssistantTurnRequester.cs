@@ -83,7 +83,7 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         {
             work.RequestStop();
             admission.NotifyStopAfterCommit(turnId);
-            signals.StageNotice(work.OwnerUserId, turnId);
+            signals.StageNotice(actor.OwnerUserId, turnId);
         }
         return Result.Success();
     }

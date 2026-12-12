@@ -37,7 +37,7 @@ internal sealed partial class AssistantTurnWriter
         var completed = await usage.CompleteAsync(Binding, id, ct);
         if (completed.IsFailure) return completed;
         work.Finish(status);
-        signals.StageNotice(work.OwnerUserId, id);
+        signals.StageNotice(Owner, id);
         // Deletion can race a provider callback; no deleted content is reconstructed.
         if (!mayWriteContent) return Result.Success();
         var safe = await privacy.CheckAsync(Owner, [], ct);
@@ -91,20 +91,21 @@ internal sealed partial class AssistantTurnWriter
     internal async Task<Result> RecoverAsync(Guid id, Guid lease, CancellationToken ct)
     {
         var work = await turns.GetWorkAsync(id, true, ct);
-        if (work is null || work.ScopeTenantId != identity.TenantId) return AssistantErrors.TurnNotFound;
+        if (work is null || work.OwnerUserId is not { } owner || work.ScopeTenantId != identity.TenantId)
+            return AssistantErrors.TurnNotFound;
         if (work.IsTerminal) return Result.Success();
         if (work.LeaseId != lease && work.LeaseExpiresAtUtc > clock.GetUtcNow().UtcDateTime) return AssistantErrors.TurnInProgress;
-        var binding = new AssistantFinancialBinding(work.OwnerUserId, work.Access, work.ScopeTenantId);
+        var binding = new AssistantFinancialBinding(owner, work.Access, work.ScopeTenantId);
         var completed = await usage.CompleteAsync(binding, id, ct);
         if (completed.IsFailure) return completed;
         work.Finish("Failed");
-        signals.StageNotice(work.OwnerUserId, id);
-        var turn = await turns.GetAsync(work.OwnerUserId, work.Access, id, true, ct);
+        signals.StageNotice(owner, id);
+        var turn = await turns.GetAsync(owner, work.Access, id, true, ct);
         if (turn is not null)
         {
             turn.Finish("Failed");
-            await turns.FinishMessageStatusAsync(work.OwnerUserId, work.Access, turn, "Failed", ct);
-            await turns.SetSnapshotAsync(work.OwnerUserId, work.Access, turn.BindingId, null, ct);
+            await turns.FinishMessageStatusAsync(owner, work.Access, turn, "Failed", ct);
+            await turns.SetSnapshotAsync(owner, work.Access, turn.BindingId, null, ct);
         }
         return Result.Success();
     }

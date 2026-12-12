@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.DataProtection;
 
@@ -29,6 +31,18 @@ internal sealed class AssistantKeyProtector(IDataProtectionProvider provider, IT
     public bool CanUnprotectOrganization(byte[] ciphertext) => CanUnprotect(ciphertext, Organization());
     public byte[] ProtectOrganization(string key) => Protect(key, Organization());
     public string UnprotectOrganization(byte[] ciphertext) => Unprotect(ciphertext, Organization());
+    internal string UnprotectForChannel(byte[] ciphertext, AssistantMode mode)
+    {
+        if (tenant.TenantKind != TenantKind.Business || tenant.TenantId is not { } id
+            || (user.UserId is null ? user.Access is not null : user.Access != Access.Business))
+            throw new InvalidOperationException("Channel keys require a verified business binding.");
+
+        var purpose = mode == AssistantMode.OwnKey
+            ? provider.CreateProtector(OrganizationPurpose, id.ToString("N"))
+            : provider.CreateProtector(PlatformPurpose);
+        return Unprotect(ciphertext, purpose);
+    }
+
     private IDataProtector Organization()
     {
         if (user.Access != Access.Business || user.UserId is null) throw new InvalidOperationException("Own keys require a business execution identity.");
