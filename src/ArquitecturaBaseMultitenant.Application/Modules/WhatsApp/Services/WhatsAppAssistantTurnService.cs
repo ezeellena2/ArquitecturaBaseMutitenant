@@ -24,27 +24,47 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
                 !await policy.CanRunAsync(ct)) return Result.Success();
 
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            var config = await resolver.ReadStartedAsync(message.AgentId, ct);
+            var config = await resolver.ReadForBurstAsync(message.AgentId, ct);
             if (config.IsFailure || config.Value.Profile is null || !chat.IsWindowOpen(nowUtc) ||
                 await turns.BuildAsync(chat, message, config.Value, nowUtc, ct) is not { } turn)
                 return await FinishWithoutProposalAsync(message, ct);
 
             if (message.Manual)
             {
-                var suggested = await agent.SuggestReplyAsync(turn.Turn, ct);
-                if (suggested.IsFailure && suggested.Error.Code == ConversationAgentErrors.RetryableCode)
+                var (preparedDraft, suggested) = await ExecuteWithFallbackAsync(chat, message, turn, agent.SuggestReplyAsync, ct);
+                if (IsRetryable(suggested))
                     throw new InvalidOperationException("The assistant draft is still being processed.");
-                return await StoreDraftAsync(message, suggested.IsSuccess ? suggested.Value : null, turn.Turn.AgentId, ct);
+                return await StoreDraftAsync(message, suggested.IsSuccess ? suggested.Value : null, preparedDraft.Turn.AgentId, ct);
             }
 
-            var proposed = await agent.ProposeAsync(turn.Turn, ct);
-            if (proposed.IsSuccess) return await StoreAsync(message, turn, proposed.Value, null, ct);
-            if (proposed.Error.Code == ConversationAgentErrors.RetryableCode)
+            var (prepared, proposed) = await ExecuteWithFallbackAsync(chat, message, turn, agent.ProposeAsync, ct);
+            if (proposed.IsSuccess) return await StoreAsync(message, prepared, proposed.Value, null, ct);
+            if (IsRetryable(proposed))
                 throw new InvalidOperationException("The assistant turn is still being processed.");
             var reason = proposed.Error.Code == ConversationAgentErrors.MonthlyLimitReachedCode
                 ? WhatsAppNeedsPersonReason.MonthlyLimit : WhatsAppNeedsPersonReason.AssistantFailed;
-            return await StoreAsync(message, turn, null, reason, ct);
+            return await StoreAsync(message, prepared, null, reason, ct);
         });
+
+    private async Task<(WhatsAppPreparedConversationTurn Prepared, Result<T> Outcome)> ExecuteWithFallbackAsync<T>(
+        WhatsAppChat chat, RunWhatsAppAssistantTurn message, WhatsAppPreparedConversationTurn prepared,
+        Func<ConversationTurn, CancellationToken, Task<Result<T>>> execute, CancellationToken ct)
+    {
+        var outcome = await execute(prepared.Turn, ct);
+        if (prepared.Turn.AgentId is not { } selected || outcome.IsSuccess || outcome.Error.Code != ConversationAgentErrors.NotFoundCode)
+            return (prepared, outcome);
+
+        // El canal puede confirmar la baja al releer el agente antes de admitir la llamada. El turno conserva su ID y su ledger.
+        var primary = await resolver.ReadStartedAsync(null, ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (primary.IsFailure || primary.Value.Profile is null || primary.Value.Identity?.Id == selected || !chat.IsWindowOpen(nowUtc)
+            || !await policy.CanRunAsync(ct) || await turns.BuildAsync(chat, message, primary.Value, nowUtc, ct) is not { } fallback)
+            return (prepared, outcome);
+
+        return (fallback, await execute(fallback.Turn, ct));
+    }
+
+    private static bool IsRetryable<T>(Result<T> result) => result.IsFailure && result.Error.Code == ConversationAgentErrors.RetryableCode;
 
     public async Task GiveUpAsync(RunWhatsAppAssistantTurn message, CancellationToken ct) =>
         await OperationLog.RunAsync(logger, clock, "GiveUpWhatsAppAssistantTurn", () =>
@@ -58,7 +78,8 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         {
             if (await chats.GetByIdForUpdateAsync(message.ChatId, token) is not { } chat || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message))
                 return Result.Success();
-            if (draft is not null && await policy.CanRunAsync(token) && chat.IsWindowOpen(clock.GetUtcNow().UtcDateTime))
+            if (draft is not null && await policy.CanRunAsync(token) && chat.IsWindowOpen(clock.GetUtcNow().UtcDateTime)
+                && (agentId is not { } selected || await resolver.LockActiveAsync(selected, token)))
             {
                 var config = await resolver.ReadStartedAsync(agentId, token);
                 if (config.IsSuccess && config.Value.Profile is not null)
@@ -75,7 +96,14 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
             if (await chats.GetByIdForUpdateAsync(message.ChatId, token) is not { } chat || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message) ||
                 !await policy.CanRunAsync(token)) return Result.Success();
 
-            var config = await resolver.ReadStartedAsync(prepared?.Turn.AgentId ?? message.AgentId, token);
+            var agentId = prepared is null ? message.AgentId : prepared.Turn.AgentId;
+            if (agentId is { } selected && !await resolver.LockActiveAsync(selected, token))
+            {
+                // La baja llegó durante la llamada. Se cierra esta ráfaga y el mensaje siguiente vuelve a resolver su asistente.
+                chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc);
+                return Result.Success();
+            }
+            var config = await resolver.ReadStartedAsync(agentId, token);
             var nowUtc = clock.GetUtcNow().UtcDateTime;
             if (reason is not null || config.IsFailure || prepared is null || proposal is null || !chat.IsWindowOpen(nowUtc))
                 return await writer.HandoffAsync(chat, reason ?? WhatsAppNeedsPersonReason.AssistantFailed,

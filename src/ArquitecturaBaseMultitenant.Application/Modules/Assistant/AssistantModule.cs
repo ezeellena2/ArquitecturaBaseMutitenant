@@ -68,7 +68,7 @@ public static class AssistantModule
         services.AddScoped<AssistantNoticePolicy>();
         services.AddScoped<AssistantNoticeWriter>();
         services.AddScoped<IAssistantSettingsService, AssistantSettingsService>();
-        services.AddScoped<AssistantAgentService>();
+        services.AddScoped<IAssistantAgentService, AssistantAgentService>();
         services.AddScoped<AssistantAgentActionResolver>();
         services.AddScoped<IConversationAgentActionReader>(provider => provider.GetRequiredService<AssistantAgentActionResolver>());
         services.AddScoped<IConversationAgentConfigurationPolicy>(provider => provider.GetRequiredService<AssistantAgentActionResolver>());
@@ -90,8 +90,8 @@ public static class AssistantModule
         services.AddScoped<IAssistantSpeechLedgerService>(provider => provider.GetRequiredService<AssistantChannelLedgerService>());
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Speech.ISpeechTranscriber, AssistantSpeechTranscriber>();
         services.AddScoped<IAssistantChannelExpiryService>(provider => provider.GetRequiredService<AssistantChannelLedgerService>());
-        services.AddScoped<IConversationAgentSettings>(provider => provider.GetRequiredService<AssistantAgentService>());
-        services.AddScoped<IConversationAgentReader>(provider => provider.GetRequiredService<AssistantAgentService>());
+        services.AddScoped<IConversationAgentSettings>(provider => provider.GetRequiredService<IAssistantAgentService>());
+        services.AddScoped<IConversationAgentReader>(provider => provider.GetRequiredService<IAssistantAgentService>());
         services.AddScoped<IConversationAgentCreationService, AssistantAgentCreator>();
         services.AddScoped<IAiKeyRingControlService, AiKeyRingControlService>();
         services.AddScoped<IAssistantUsageService, AssistantUsageService>();

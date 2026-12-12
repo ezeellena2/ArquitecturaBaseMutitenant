@@ -50,6 +50,12 @@ internal sealed class DisabledConversationAgent : IConversationAgent, IConversat
         return Task.FromResult(false);
     }
 
+    public Task<bool> LockActiveAsync(Guid agentId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(false);
+    }
+
     private static Task<Result<T>> UnavailableAsync<T>(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

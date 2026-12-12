@@ -107,6 +107,76 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         var messageRow = detail.GetProperty("messages").GetProperty("items").EnumerateArray()
             .Single(row => row.GetProperty("id").GetGuid() == action.MessageId);
         Assert.Equal(action.Id, messageRow.GetProperty("assistantActionId").GetGuid());
+        Assert.Equal("Asistente", messageRow.GetProperty("assistantName").GetString());
+    }
+
+    public enum RetirementMoment { Queued, BeforeProvider, DuringProvider }
+
+    [Theory]
+    [InlineData(RetirementMoment.Queued)]
+    [InlineData(RetirementMoment.BeforeProvider)]
+    [InlineData(RetirementMoment.DuringProvider)]
+    public async Task Retiring_a_secondary_keeps_automatic_attention_and_never_copies_its_reply_to_the_primary(RetirementMoment moment)
+    {
+        var model = new FakeAgent { Retirement = moment };
+        await using var graphHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var cloudHost = graphHost.WithFakeCloud();
+        await using var host = cloudHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IConversationAgent>(model);
+            services.AddSingleton<IConversationAgentReader>(model);
+        }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await EnableAssistantAsync(host.Services, tenantId);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        await using var organization = host.Services.CreateAsyncScope();
+        var services = organization.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var attention = services.GetRequiredService<IWhatsAppAttentionService>();
+        var settings = (await attention.GetAsync(Ct)).Value;
+        Assert.True((await attention.SaveAsync(settings with
+        {
+            Customers = new(WhatsAppAttentionMode.Assistant, WhatsAppAttentionReturnRule.Never, null, settings.Customers.Version),
+        }, Ct)).IsSuccess);
+
+        using var visitor = WhatsAppAttentionJourney.Client(host);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Consulta inicial", Ct);
+        var chat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.WaId == phone, Ct);
+        var queued = Burst(tenantId, chat) with { AgentId = model.SecondaryId };
+        var worker = services.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>();
+
+        Assert.True((await worker.ConsumeAsync(queued, Ct)).IsSuccess);
+        Assert.True((await worker.ConsumeAsync(queued, Ct)).IsSuccess);
+        Assert.Equal(1, model.Proposals);
+        var stored = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+        Assert.Equal(WhatsAppAttentionMode.Assistant, stored.AttentionMode);
+        Assert.Null(stored.AssistantBurstMessageId);
+        Assert.Null(stored.NeedsPersonAtUtc);
+
+        var expectedMessageId = queued.MessageId;
+        if (moment == RetirementMoment.DuringProvider)
+        {
+            Assert.Equal(model.SecondaryId, model.LastTurn!.AgentId);
+            Assert.False(await db.Set<WhatsAppAssistantAction>().AnyAsync(row => row.ChatId == chat.Id, Ct));
+            await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Consulta siguiente", Ct);
+            stored = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+            var next = Burst(tenantId, stored);
+            Assert.True((await worker.ConsumeAsync(next, Ct)).IsSuccess);
+            Assert.Equal(2, model.Proposals);
+            expectedMessageId = next.MessageId;
+        }
+
+        Assert.Equal(model.PrimaryId, model.LastTurn!.AgentId);
+        var action = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.ChatId == chat.Id, Ct);
+        Assert.Equal(model.PrimaryId, action.AgentId);
+        Assert.Equal(expectedMessageId, action.TurnId);
+        Assert.NotNull(action.OutboxMessageId);
     }
 
     private static RunWhatsAppAssistantTurn Burst(Guid tenantId, WhatsAppChat chat, bool manual = false) =>
@@ -154,13 +224,24 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
     private sealed class FakeAgent : IConversationAgent, IConversationAgentReader
     {
         private readonly Guid _caseId = Guid.NewGuid();
+        private bool _secondaryRetired;
+
+        internal Guid PrimaryId { get; } = Guid.NewGuid();
+        internal Guid SecondaryId { get; } = Guid.NewGuid();
+        internal RetirementMoment? Retirement { get; init; }
         internal int Proposals { get; private set; }
         internal ConversationTurn? LastTurn { get; private set; }
 
         public Task<Result<ConversationProposal>> ProposeAsync(ConversationTurn turn, CancellationToken ct)
         {
+            if (turn.AgentId == SecondaryId && Retirement == RetirementMoment.BeforeProvider)
+            {
+                _secondaryRetired = true;
+                return Task.FromResult<Result<ConversationProposal>>(ConversationAgentErrors.NotFound);
+            }
             Proposals++;
             LastTurn = turn;
+            if (turn.AgentId == SecondaryId && Retirement == RetirementMoment.DuringProvider) _secondaryRetired = true;
             return Task.FromResult<Result<ConversationProposal>>(new ConversationProposal(
                 [new(_caseId, ConversationActionKind.ExactReply, null, "Otro texto", null, [], [])]));
         }
@@ -168,16 +249,25 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         public Task<Result<string>> SuggestReplyAsync(ConversationTurn turn, CancellationToken ct) =>
             Task.FromResult<Result<string>>("Te puedo ayudar.");
 
-        public Task<Result<ConversationAgentConfig>> GetAsync(Guid? agentId, CancellationToken ct) => Task.FromResult<Result<ConversationAgentConfig>>(
-            new ConversationAgentConfig(new("Asistente", "", "", "", "", "", "Te paso con una persona."),
+        public Task<Result<ConversationAgentConfig>> GetAsync(Guid? agentId, CancellationToken ct)
+        {
+            if (agentId == SecondaryId && (Retirement == RetirementMoment.Queued || _secondaryRetired))
+                return Task.FromResult<Result<ConversationAgentConfig>>(ConversationAgentErrors.NotFound);
+            return Task.FromResult<Result<ConversationAgentConfig>>(new ConversationAgentConfig(new("Asistente", "", "", "", "", "", "Te paso con una persona."),
                 [new(_caseId, "Consulta", "Respondé una consulta", ConversationCaseAudience.Both, ConversationInputKind.Any,
                     new(ConversationActionKind.ExactReply, null, "Respuesta configurada", null), 0, true)],
-                new(new(200, 2, 1, null), new(200, 2, 1, null)), 1, null, null));
+                new(new(200, 2, 1, null), new(200, 2, 1, null)), 1, null, null)
+            { Identity = Retirement is null ? null : new(agentId ?? PrimaryId, "Asistente", agentId != SecondaryId, IsActive: true) });
+        }
 
         public Task<bool> HasMultipleActiveAsync(CancellationToken ct) => Task.FromResult(false);
 
+        public Task<bool> LockActiveAsync(Guid agentId, CancellationToken ct) =>
+            Task.FromResult(agentId == PrimaryId || agentId == SecondaryId && Retirement != RetirementMoment.Queued && !_secondaryRetired);
+
         public Task<Result<PagedResult<ConversationAgentIdentity>>> ListAsync(ConversationAgentListRequest request, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.FromResult<Result<PagedResult<ConversationAgentIdentity>>>(
+                new PagedResult<ConversationAgentIdentity>([new(PrimaryId, "Asistente", IsPrimary: true, IsActive: true)], request.Page, request.PageSize, 1));
 
         public Task<Result<ConversationAgentFilterCounts>> CountAsync(string? search, CancellationToken ct) =>
             throw new NotSupportedException();

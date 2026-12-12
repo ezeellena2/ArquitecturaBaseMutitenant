@@ -23,6 +23,9 @@ public interface IConversationAgentReader
     Task<Result<ConversationAgentFilterCounts>> CountAsync(string? search, CancellationToken ct);
     Task<bool> HasMultipleActiveAsync(CancellationToken ct);
 
+    /// <summary>Comprueba que el asistente propio sigue activo y lo bloquea para el efecto de la transacción abierta.</summary>
+    Task<bool> LockActiveAsync(Guid agentId, CancellationToken ct);
+
     /// <summary>Identidad de los agentes propios, incluso si se dieron de baja. No carga el perfil ni el conocimiento.</summary>
     Task<IReadOnlyList<ConversationAgentIdentity>> ReadIdentitiesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 }

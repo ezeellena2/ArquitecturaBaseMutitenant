@@ -7,6 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.P
 public interface IAssistantAgentRepository
 {
     Task LockAsync(CancellationToken ct);
+    Task<bool> LockActiveAsync(Guid agentId, CancellationToken ct);
     Task<AssistantAgent?> FindAsync(Guid? agentId, bool track, CancellationToken ct);
     Task<PagedResult<ConversationAgentIdentity>> ListAsync(ConversationAgentListRequest request, CancellationToken ct);
     Task<ConversationAgentFilterCounts> CountAsync(string? search, CancellationToken ct);

@@ -47,7 +47,7 @@ internal sealed class WhatsAppTeamService(WhatsAppTeamWriter writer, WhatsAppTea
                 await teams.LockAsync([teamId], token);
                 var team = await teams.GetAsync(teamId, version, token);
                 if (team is null) return WhatsAppErrors.TeamNotFound;
-                if (assistantId is { } id && !(await agents.ReadIdentitiesAsync([id], token)).Any(agent => agent.Id == id && agent.IsActive))
+                if (assistantId is { } id && !await agents.LockActiveAsync(id, token))
                     return FieldErrors.On(WhatsAppErrors.TeamAssistantUnavailable, "assistantId",
                         WhatsAppTexts.Get(WhatsAppErrors.TeamAssistantUnavailableCode));
                 team.AssignAssistant(assistantId);

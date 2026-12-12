@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -23,4 +24,13 @@ internal sealed class WhatsAppAgentResolver(IWhatsAppTeamReader teams, IConversa
 
     internal Task<Result<ConversationAgentConfig>> ReadStartedAsync(Guid? agentId, CancellationToken ct) =>
         agents.GetRuntimeAsync(agentId, ct);
+
+    internal async Task<Result<ConversationAgentConfig>> ReadForBurstAsync(Guid? agentId, CancellationToken ct)
+    {
+        var selected = await ReadStartedAsync(agentId, ct);
+        return agentId is not null && selected.IsFailure && selected.Error.Code == ConversationAgentErrors.NotFoundCode
+            ? await ReadStartedAsync(null, ct) : selected;
+    }
+
+    internal Task<bool> LockActiveAsync(Guid agentId, CancellationToken ct) => agents.LockActiveAsync(agentId, ct);
 }

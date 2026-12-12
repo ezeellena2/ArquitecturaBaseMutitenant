@@ -37,6 +37,17 @@ internal sealed class AssistantAgentRepository(ApplicationDbContext context, ITe
         return context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenant.RequiredTenantId, "assistant", "agents")], ct);
     }
 
+    public Task<bool> LockActiveAsync(Guid agentId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        // Los efectos del canal pueden compartir la lectura. La baja toma el lock exclusivo de esta misma fila.
+        return context.Database.SqlQuery<bool>($"""
+            SELECT "IsActive" AS "Value" FROM tenant."AssistantAgents"
+            WHERE "TenantId" = {tenant.RequiredTenantId} AND "Id" = {agentId}
+            FOR SHARE
+            """).SingleOrDefaultAsync(ct);
+    }
+
     public Task<AssistantAgent?> FindAsync(Guid? agentId, bool track, CancellationToken ct)
     {
         if (track && agentId is { } selectedId)

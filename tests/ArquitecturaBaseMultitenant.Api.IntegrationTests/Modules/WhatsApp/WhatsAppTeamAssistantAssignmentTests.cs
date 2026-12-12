@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversati
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -51,6 +52,32 @@ public sealed class WhatsAppTeamAssistantAssignmentTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Assignment_concurrent_with_deactivation_waits_for_the_agent_and_rejects_the_inactive_selection()
+    {
+        var tenantId = await OrganizationAsync("Baja concurrente del asistente");
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<AssistantAgent>()
+            .Any(entry => !entry.Entity.IsActive));
+        await using var host = factory.WithWebHostBuilder(hold.Install);
+        using var retiring = Enter(tenantId, host.Services);
+        using var assigning = Enter(tenantId, host.Services);
+        var settings = retiring.ServiceProvider.GetRequiredService<IConversationAgentSettings>();
+        var agents = retiring.ServiceProvider.GetRequiredService<IConversationAgentReader>();
+        var teams = assigning.ServiceProvider.GetRequiredService<IOrganizationWhatsAppTeamService>();
+        var agent = (await settings.CreateAsync("Equipo comercial", Ct)).Value;
+        var team = (await teams.CreateAsync(new("Ventas", WhatsAppInbox.Customers, [], null), Ct)).Value;
+        var version = (await agents.GetAsync(agent.Id, Ct)).Value.Version;
+
+        var (deactivated, assigned) = await hold.RaceAsync(host.Services,
+            () => settings.SetActiveAsync(agent.Id, false, version, Ct),
+            () => teams.AssignAssistantAsync(team.Id, agent.Id, team.Version, Ct), Ct);
+
+        Assert.True(hold.SecondWaited);
+        Assert.True((await deactivated).IsSuccess);
+        Assert.Equal(WhatsAppErrors.TeamAssistantUnavailableCode, (await assigned).Error.Code);
+        Assert.Null((await teams.GetAsync(team.Id, Ct)).Value.AssistantId);
+    }
+
+    [Fact]
     public async Task Assigned_teams_have_a_bounded_preview_and_an_exact_count_for_only_the_requested_agents()
     {
         var tenant = await OrganizationAsync("Previa de equipos");
@@ -81,9 +108,9 @@ public sealed class WhatsAppTeamAssistantAssignmentTests(ApiFactory factory)
         return await OrganizationJourney.StageAsync(factory, owner, name, Ct);
     }
 
-    private IServiceScope Enter(Guid tenantId)
+    private IServiceScope Enter(Guid tenantId, IServiceProvider? services = null)
     {
-        var scope = factory.Services.CreateScope();
+        var scope = (services ?? factory.Services).CreateScope();
         scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         return scope;
     }

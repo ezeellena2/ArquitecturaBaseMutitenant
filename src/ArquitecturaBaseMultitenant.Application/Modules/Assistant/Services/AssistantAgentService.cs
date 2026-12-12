@@ -82,6 +82,9 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
     public Task<bool> HasMultipleActiveAsync(CancellationToken ct) =>
         OperationLog.RunQuietValueAsync<bool>(logger, clock, "AssistantAgentHasMultipleActive", () => repository.HasMultipleActiveAsync(ct));
 
+    public Task<bool> LockActiveAsync(Guid agentId, CancellationToken ct) =>
+        OperationLog.RunQuietValueAsync<bool>(logger, clock, "AssistantAgentLockActive", () => repository.LockActiveAsync(agentId, ct));
+
     public Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, CancellationToken ct) => CreateAsync(name, null, ct);
 
     public Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, Action<Guid>? bind, CancellationToken ct) =>
