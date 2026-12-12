@@ -25,6 +25,8 @@ internal sealed class WhatsAppAgentDirectoryService(IConversationAgentReader age
     public Task<Result<PagedResult<WhatsAppAgentListItemResponse>>> ListAsync(ConversationAgentListRequest query, CancellationToken ct) =>
         OperationLog.RunAsync<PagedResult<WhatsAppAgentListItemResponse>>(logger, clock, "WhatsAppAgentList", async () =>
         {
+            var primary = await settings.EnsurePrimaryAsync(ct);
+            if (primary.IsFailure) return primary.Error;
             var page = await agents.ListAsync(query, ct);
             if (page.IsFailure) return page.Error;
             var assignments = page.Value.Items.Count == 0 ? [] :

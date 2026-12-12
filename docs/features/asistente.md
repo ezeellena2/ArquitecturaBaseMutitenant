@@ -283,7 +283,7 @@ Con el mismo modelo, «Armar desde un texto» prepara un borrador de regla. La p
 
 ## Asistentes por equipo (E24)
 
-En **WhatsApp › Asistentes**, una persona con `whatsapp.manage` puede dar de alta, probar, editar, dar de baja y reactivar asistentes secundarios. El alta copia el perfil, los casos y los límites del principal. El conocimiento confirmado se comparte en la organización. El principal siempre queda activo.
+En **WhatsApp › Asistentes**, una persona con `whatsapp.manage` puede dar de alta, probar, editar, dar de baja y reactivar asistentes secundarios. El alta copia el perfil, los casos y los límites del principal. El conocimiento confirmado se comparte en la organización. El principal siempre queda activo y siempre existe: si una organización todavía no lo tiene, abrir la lista lo crea con el nombre de la organización y sin perfil, para configurarlo ahí. Uno que ya existe no se toca al listar.
 
 El chat muestra el asistente que responde. «Por qué respondió esto» conserva el nombre asociado a esa respuesta. [Asignación por equipo y continuidad](whatsapp.md#asistentes-por-equipo-e24) · [Spec de E24](../plans/formularios/24-varios-asistentes.md).
 

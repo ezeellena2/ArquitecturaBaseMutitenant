@@ -27,7 +27,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantAgentService(IAssistantAgentRepository repository, ModuleLimitResolver limits,
     ITenantContext tenant, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantAgentService> logger,
-    IRequestValidator validator, ICapabilityReadOnlyScope readOnly,
+    IRequestValidator validator, ICapabilityReadOnlyScope readOnly, ITenantReader organizations,
     IAssistantAgentSimulation? simulation = null, AssistantChannelAvailabilityGuard? availability = null,
     IConversationAgentFormReader? offerForms = null) : IAssistantAgentService
 {
@@ -87,6 +87,19 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
 
     public Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, CancellationToken ct) => CreateAsync(name, null, ct);
 
+    public Task<Result> EnsurePrimaryAsync(CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "AssistantAgentEnsurePrimary", async () =>
+        {
+            // Un principal que ya existe no se toca: escribirlo le cambiaría la versión a quien lo tiene abierto.
+            if (await repository.FindAsync(null, false, ct) is not null) return Result.Success();
+            return await unitOfWork.ExecuteInTransactionAsync(async token =>
+            {
+                await repository.LockAsync(token);
+                await EnsurePrimaryLockedAsync(token);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct);
+        });
+
     public Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, Action<Guid>? bind, CancellationToken ct) =>
         OperationLog.RunAsync<ConversationAgentIdentity>(logger, clock, "AssistantAgentCreate", async () =>
         {
@@ -98,7 +111,7 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
                 var saved = await unitOfWork.ExecuteInTransactionAsync<Result<AssistantAgent>>(async token =>
                 {
                     await repository.LockAsync(token);
-                    var primary = await EnsurePrimaryAsync(token);
+                    var primary = await EnsurePrimaryLockedAsync(token);
                     var profile = primary.Profile is { } stored ? JsonSerializer.Deserialize<ConversationAgentProfile>(stored, Json) : null;
                     var copy = AssistantAgent.CopyFrom(primary, label,
                         profile is null ? null : JsonSerializer.Serialize(profile with { Name = label }, Json));
@@ -191,7 +204,7 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
         if (!await ConversationAgentFormAudiencePolicy.ChangedTargetsAreOfferedAsync(offerForms, cases, previousCases, ct))
             return FieldErrors.On(AssistantAgentErrors.Invalid, "cases");
         if (agent is null) repository.Add(agent = AssistantAgent.CreatePrimary());
-        else if (!agent.IsPrimary) await EnsurePrimaryAsync(ct);
+        else if (!agent.IsPrimary) await EnsurePrimaryLockedAsync(ct);
         var name = request.Profile?.Name ?? (agent.Name.Length == 0 ? DefaultName : agent.Name);
         agent.Update(name, draft.Profile, JsonSerializer.Serialize(cases, Json), draft.Limits);
         if (draft.Knowledge is not null)
@@ -202,13 +215,17 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
         return new SavedAgent(agent, knowledge);
     }
 
-    private async Task<AssistantAgent> EnsurePrimaryAsync(CancellationToken ct)
+    private async Task<AssistantAgent> EnsurePrimaryLockedAsync(CancellationToken ct)
     {
         var primary = await repository.FindAsync(null, true, ct);
         if (primary is null) repository.Add(primary = AssistantAgent.CreatePrimary());
-        if (primary.NormalizedName is null) primary.SetName(primary.Name.Length == 0 ? DefaultName : primary.Name);
+        if (primary.NormalizedName is null) primary.SetName(primary.Name.Length == 0 ? await PrimaryNameAsync(ct) : primary.Name);
         return primary;
     }
+
+    /// <summary>El principal lleva el nombre de la organización; sin él, el texto por defecto.</summary>
+    private async Task<string> PrimaryNameAsync(CancellationToken ct) =>
+        await organizations.FindByIdAsync(tenant.RequiredTenantId, ct) is { Name: { Length: > 0 } name } ? name : DefaultName;
 
     private static string DefaultName => AssistantTexts.Get("Assistant.Agent.DefaultName");
 

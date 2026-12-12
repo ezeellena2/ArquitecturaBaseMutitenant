@@ -23,6 +23,30 @@ public sealed class WhatsAppAgentManagementHttpTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task A_new_organization_lists_its_primary_named_after_it_and_the_first_new_assistant_is_a_secondary()
+    {
+        using var browser = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, browser, Ct);
+        var organization = await OrganizationJourney.StageAsync(factory, account, "Delta Principal HTTP", Ct);
+        await AccountJourney.AuthorizeAsync(browser, "business", Ct, organization);
+        await EnableAsync(organization);
+
+        var listed = (await browser.GetFromJsonAsync<PagedResult<WhatsAppAgentListItemResponse>>(Agents, Ct))!;
+        var primary = Assert.Single(listed.Items);
+        Assert.True(primary.IsPrimary);
+        Assert.True(primary.IsActive);
+        Assert.Equal("Delta Principal HTTP", primary.Name);
+        using var detail = await browser.GetAsync($"{Agents}/{primary.Id:D}", Ct);
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+
+        using var created = await CreateAsync(browser, Guid.NewGuid(), "Delta Ventas");
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var after = (await browser.GetFromJsonAsync<PagedResult<WhatsAppAgentListItemResponse>>(Agents, Ct))!;
+        Assert.Equal(2, after.TotalCount);
+        Assert.Equal(primary.Id, Assert.Single(after.Items, item => item.IsPrimary).Id);
+    }
+
+    [Fact]
     public async Task Create_replays_by_reference_and_the_directory_and_detail_remain_tenant_scoped()
     {
         using var browser = AssistantTestData.Client(factory);

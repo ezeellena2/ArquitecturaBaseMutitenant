@@ -10,6 +10,14 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conver
 public interface IConversationAgentSettings
 {
     Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, CancellationToken ct);
+
+    /// <summary>La organización siempre tiene su principal: si falta, se crea con el nombre de la organización. Si existe, no lo toca.</summary>
+    Task<Result> EnsurePrimaryAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Result.Success());
+    }
+
     Task<Result<VersionResponse>> SetActiveAsync(Guid id, bool active, uint version, CancellationToken ct);
     Task<Result<ConversationAgentVersions>> SaveAsync(Guid? agentId, ConversationAgentConfig config, CancellationToken ct);
     Task<Result<ConversationAgentVersions>> SaveAsync(ConversationAgentConfig config, CancellationToken ct) => SaveAsync(null, config, ct);
