@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -7,31 +6,27 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
-/// <summary>Arma volumen en dos organizaciones y captura el SQL de las rutas de listado, con sus parámetros.</summary>
+/// <summary>Arma volumen en dos organizaciones y graba el SQL de las rutas de listado con <see cref="RequestSqlRecorder"/>.</summary>
 internal sealed class FormListQueryFixture : IAsyncDisposable
 {
     private static readonly DateTime StartUtc = new(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc);
     private const int LocalRows = 120;
     private const int OtherRows = 2_400;
     private readonly WebApplicationFactory<Program> host;
-    private readonly SqlCapture capture = new();
     private HttpClient? client;
 
     internal FormListQueryFixture(ApiFactory factory)
     {
-        host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        host = Recorder.Attach(factory);
     }
+
+    internal RequestSqlRecorder Recorder { get; } = new();
 
     internal IReadOnlyList<ListQuery> Lists { get; private set; } = [];
     internal Guid TenantId { get; private set; }
@@ -69,8 +64,6 @@ internal sealed class FormListQueryFixture : IAsyncDisposable
         Assert.Equal(query.TotalCount, result.RootElement.GetProperty("totalCount").GetInt32());
         Assert.Equal(pageSize, result.RootElement.GetProperty("items").GetArrayLength());
     }
-
-    internal Read[] TakeReads() => capture.Take();
 
     internal async Task<(Guid Small, Guid Large)> SeedEntryFormsAsync(ApiFactory factory, CancellationToken ct)
     {
@@ -183,46 +176,4 @@ internal sealed class FormListQueryFixture : IAsyncDisposable
     }
 
     internal sealed record ListQuery(HttpMethod Method, string Path, string Table, int TotalCount);
-    internal sealed record Read(string Sql, NpgsqlParameter[] Parameters);
-
-    private sealed class SqlCapture : DbCommandInterceptor
-    {
-        private readonly List<Read> reads = [];
-        private readonly HttpContextAccessor http = new();
-
-        internal Read[] Take()
-        {
-            lock (reads)
-            {
-                Read[] result = [.. reads];
-                reads.Clear();
-                return result;
-            }
-        }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
-            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
-        {
-            Record(command);
-            return ValueTask.FromResult(result);
-        }
-
-        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(DbCommand command,
-            CommandEventData eventData, InterceptionResult<object> result, CancellationToken cancellationToken = default)
-        {
-            Record(command);
-            return ValueTask.FromResult(result);
-        }
-
-        private void Record(DbCommand command)
-        {
-            if (http.HttpContext?.Request.Path.StartsWithSegments(FormsTestData.Forms) != true
-                || !command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
-                return;
-
-            lock (reads)
-                reads.Add(new(command.CommandText,
-                    [.. command.Parameters.Cast<NpgsqlParameter>().Select(parameter => parameter.Clone())]));
-        }
-    }
 }

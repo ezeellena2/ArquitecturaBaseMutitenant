@@ -6,6 +6,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 public sealed class ConstantQueryCountTests(ApiFactory factory)
 {
     [Fact]
+    [ConstantQueryRoute("GET /api/organization/forms/catalogs")]
+    [ConstantQueryRoute("GET /api/organization/forms")]
+    [ConstantQueryRoute("POST /api/organization/forms/{id}/records/search")]
     public async Task Catalog_form_and_record_lists_make_the_same_queries_for_ten_or_one_hundred_rows()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -14,21 +17,12 @@ public sealed class ConstantQueryCountTests(ApiFactory factory)
 
         foreach (var list in fixture.Lists)
         {
-            // Calienta las lecturas de permisos y módulos antes de medir la página.
-            await fixture.AssertPageAsync(list, 10, ct);
-            fixture.TakeReads();
-
-            await fixture.AssertPageAsync(list, 10, ct);
-            var small = fixture.TakeReads();
-            await fixture.AssertPageAsync(list, 100, ct);
-            var large = fixture.TakeReads();
-
-            Assert.True(small.Length > 0 && small.Length == large.Length,
-                $"{list.Path}: 10 filas hicieron {small.Length} lecturas y 100 hicieron {large.Length}.");
+            var (small, large) = await ConstantQueryCount.AssertAsync(fixture.Recorder, list.Path,
+                pageSize => fixture.AssertPageAsync(list, pageSize, ct));
             if (list.Table == "FormRecords")
             {
-                AssertOneFileRead(small, 10);
-                AssertOneFileRead(large, 100);
+                AssertOneFileRead(small, ConstantQueryCount.Rows);
+                AssertOneFileRead(large, ConstantQueryCount.Rows * 10);
             }
         }
     }
@@ -39,22 +33,16 @@ public sealed class ConstantQueryCountTests(ApiFactory factory)
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = new FormListQueryFixture(factory);
         var (small, large) = await fixture.SeedEntryFormsAsync(factory, ct);
-        await fixture.AssertEntryAsync(small, 1, ct);
-        fixture.TakeReads();
 
-        await fixture.AssertEntryAsync(small, 1, ct);
-        var smallReads = fixture.TakeReads();
-        await fixture.AssertEntryAsync(large, 12, ct);
-        var largeReads = fixture.TakeReads();
+        var (_, largeReads) = await ConstantQueryCount.AssertAsync(fixture.Recorder, "GET /api/organization/forms/{id}/entry",
+            () => fixture.AssertEntryAsync(small, 1, ct), () => fixture.AssertEntryAsync(large, 12, ct));
 
-        Assert.True(smallReads.Length > 0 && smallReads.Length == largeReads.Length,
-            $"Un catálogo hizo {smallReads.Length} lecturas y 12 hicieron {largeReads.Length}.");
         Assert.Single(largeReads, read => read.Sql.Contains("jsonb_to_recordset", StringComparison.Ordinal));
         Assert.Single(largeReads, read => read.Sql.Contains("\"FormCatalogItems\"", StringComparison.Ordinal)
             && !read.Sql.Contains("jsonb_to_recordset", StringComparison.Ordinal));
     }
 
-    private static void AssertOneFileRead(FormListQueryFixture.Read[] reads, int pageSize)
+    private static void AssertOneFileRead(RequestSqlRecorder.Command[] reads, int pageSize)
     {
         var files = Assert.Single(reads, read => read.Sql.Contains("\"FormRecordFiles\"", StringComparison.Ordinal));
         var ids = Assert.Single(files.Parameters.Select(parameter => parameter.Value).OfType<Guid[]>());

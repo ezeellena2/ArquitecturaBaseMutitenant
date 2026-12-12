@@ -27,7 +27,7 @@ public sealed class QueryIndexPlanTests(ApiFactory factory)
         foreach (var list in fixture.Lists)
         {
             await fixture.AssertPageAsync(list, 10, ct);
-            var reads = fixture.TakeReads().Where(read => read.Sql.Contains($"tenant.\"{list.Table}\"", StringComparison.Ordinal)).ToArray();
+            var reads = fixture.Recorder.Take().Where(read => read.Sql.Contains($"tenant.\"{list.Table}\"", StringComparison.Ordinal)).ToArray();
             Assert.NotEmpty(reads);
 
             foreach (var read in reads)
