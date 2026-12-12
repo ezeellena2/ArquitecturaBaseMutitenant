@@ -96,6 +96,19 @@ public sealed class WhatsAppFlowLogicTests
         Assert.Equal("complete", (string?)Children(screens[3]!)[^1]!["on-click-action"]!["name"]);
     }
 
+    [Fact]
+    public void Optional_block_names_itself_on_the_screen_that_asks_for_the_first_item()
+    {
+        const string label = "Productos";
+        var block = Question(StructuredQuestionType.Rows, label) with { Rows = new(0, 2) };
+        var item = Question(StructuredQuestionType.ShortText, "Producto") with { RowsOf = block.FieldId };
+        var screens = JsonNode.Parse(WhatsAppFlowBuilder.Build(Version(block, item)).FlowJson)!["screens"]!.AsArray();
+
+        var heading = Children(screens[0]!)[0]!;
+        Assert.Equal(("TextSubheading", label), ((string?)heading["type"], (string?)heading["text"]));
+        Assert.DoesNotContain(Children(screens[1]!), control => (string?)control?["text"] == label);
+    }
+
     [Theory]
     [InlineData(StructuredQuestionType.Number, "equals", "number")]
     [InlineData(StructuredQuestionType.Date, "gte", "date")]

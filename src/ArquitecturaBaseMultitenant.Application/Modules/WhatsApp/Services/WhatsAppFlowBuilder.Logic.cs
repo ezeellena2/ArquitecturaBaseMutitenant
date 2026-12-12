@@ -222,7 +222,17 @@ internal static partial class WhatsAppFlowBuilder
         {
             if (screen.Row == 0 || screen.Row == 1 && form.Questions[plan.BlockIndex].Rows!.MinRows > 0)
                 AddLogicTitles(children, plan.BlockIndex, at);
+            if (screen.Row == 0) AddBlockName(children, at);
             if (screen.Row > 0) AddSystemText(children, at, RowTitleKey(screen.Row.Value), "TextSubheading");
+        }
+
+        // «¿Agregás un ítem?» abre el bloque, así que su pantalla lo nombra. Es texto fijo, no un dato: un Flow ya publicado
+        // no declara un dato nuevo. Entra en un subtítulo, porque el chequeo frena el título más largo de sus ítems.
+        private void AddBlockName(JsonArray children, int at)
+        {
+            var block = form.Questions[plan.BlockIndex];
+            children.Add(new JsonObject { ["type"] = "TextSubheading", ["text"] = block.Label });
+            childTargets.Add(new WhatsAppFlowChildTarget(WhatsAppFlowChildKind.Question, plan.BlockIndex, block.FieldId, null, at));
         }
 
         private void AddSystemText(JsonArray children, int at, string key, string type = "TextBody")
