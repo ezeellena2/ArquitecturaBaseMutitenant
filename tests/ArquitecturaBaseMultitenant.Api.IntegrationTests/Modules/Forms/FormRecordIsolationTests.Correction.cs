@@ -107,6 +107,18 @@ public sealed partial class FormRecordIsolationTests
             Guid.CreateVersion7(), note, keepFileId: null);
         Assert.Equal(HttpStatusCode.OK, success.StatusCode);
         var replacementId = (await success.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("recordId").GetGuid();
+        // Como la anulación, la corrección queda en la auditoría de la organización.
+        using (var audit = new HttpRequestMessage(HttpMethod.Get, "/api/organization/audit?period=all"))
+        {
+            audit.Headers.AcceptLanguage.ParseAdd("es-AR");
+            using var audited = await owner.SendAsync(audit, Ct);
+            audited.EnsureSuccessStatusCode();
+            var entries = await audited.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            var entry = Assert.Single(entries.GetProperty("items").EnumerateArray(),
+                row => row.GetProperty("entityType").GetString() == nameof(FormRecord));
+            Assert.Equal("Corrigió una respuesta", entry.GetProperty("actionText").GetString());
+            Assert.Equal("una respuesta", entry.GetProperty("entityText").GetString());
+        }
         var rows = await db.Set<FormRecord>().AsNoTracking().Where(row => row.DefinitionId == formId).ToArrayAsync(Ct);
         var replacement = Assert.Single(rows, row => row.Id == replacementId);
         var previous = Assert.Single(rows, row => row.Id == originalId);

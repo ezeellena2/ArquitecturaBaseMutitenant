@@ -1,15 +1,19 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormRecordCorrectionWriter(IFormRecordRepository records, IFormRecordCardFileReader details, FormRecordWriter writer,
-    FormRecordMutationGuard access, IFormApprovalRepository approvals, FormApprovalNoticeIssuer notices)
+    FormRecordMutationGuard access, IFormApprovalRepository approvals, FormApprovalNoticeIssuer notices, IAuditLog audit)
 {
+    private const string Corrected = "Corrected";
+
     internal async Task<Result<FormRecordCorrectionOutcome>> WriteAsync(FormRecordCorrectionWrite request, DateTime nowUtc, CancellationToken ct)
     {
         var target = request.Target;
@@ -37,6 +41,9 @@ internal sealed class FormRecordCorrectionWriter(IFormRecordRepository records, 
             task.Close();
         var replacement = locked.CreateCorrection(version.Id, request.SourceKey, request.Reason, actor.Value, nowUtc);
         await records.SupersedeAsync(locked, nowUtc, ct);
+        // Como la anulación: la auditoría nombra la respuesta que se corrigió.
+        audit.Record(AuditAction.Updated, nameof(FormRecord), locked.Id,
+            new Dictionary<string, object?>(StringComparer.Ordinal) { [Corrected] = true });
         var written = await writer.PersistAsync(replacement, definition, version, state, prepared.Value, nowUtc, ct);
         notices.Add();
         return new FormRecordCorrectionOutcome(replacement, written, retained.Value);

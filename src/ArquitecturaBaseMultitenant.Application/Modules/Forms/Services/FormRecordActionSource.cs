@@ -52,14 +52,25 @@ internal sealed class FormRecordActionSource(IFormReader forms, IFormRecordActio
     {
         if (request.Field != FormField) return AssistantActionInputs.Invalid(request.Field, ValidationError.ErrorCode);
         if (!await CanReadRecordsAsync(ct)) return FormRecordErrors.NotAllowed;
-        var page = await forms.ListAsync(new ListFormsRequest
+        // Se anula también en un formulario dado de baja (93), como acepta FindFormAsync: primero los activos y, en las páginas
+        // que siguen, los dados de baja. El total cuenta la última página de activos entera, así la siguiente no se saltea.
+        var size = AssistantActionLimits.ChoicesPerPage;
+        var page = Math.Max(PagedRequest.DefaultPage, request.Page);
+        var search = new ListFormsRequest
         {
             Search = AssistantActionInputs.IsWritten(request.Search) ? AssistantActionInputs.SearchOf(request.Search) : null,
-            Page = Math.Max(PagedRequest.DefaultPage, request.Page),
-            PageSize = AssistantActionLimits.ChoicesPerPage,
-            Status = FormStatusFilter.All,
+            PageSize = size,
+        };
+        var active = await forms.ListAsync(search with { Page = page, Status = FormStatusFilter.All }, ct);
+        var activePages = (active.TotalCount + size - 1) / size;
+        var deactivated = await forms.ListAsync(search with
+        {
+            Page = Math.Max(PagedRequest.DefaultPage, page - activePages),
+            Status = FormStatusFilter.Deactivated,
         }, ct);
-        return page.Map(form => new AssistantActionChoiceRow(form.Id.ToString("D"), form.Name));
+        var items = page <= activePages ? active.Items : deactivated.Items;
+        return new PagedResult<AssistantActionChoiceRow>([.. items.Select(form => new AssistantActionChoiceRow(form.Id.ToString("D"), form.Name))],
+            page, size, activePages * size + deactivated.TotalCount);
     }
 
     public async Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken ct)
