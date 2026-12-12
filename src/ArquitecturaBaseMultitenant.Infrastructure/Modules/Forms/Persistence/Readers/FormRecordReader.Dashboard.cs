@@ -205,14 +205,21 @@ internal sealed partial class FormRecordReader
     private static async Task<IEnumerable<FormDashboardSumRow>> RespondentSumsAsync(IQueryable<FormRecord> matching,
         IQueryable<FormRecordValue> numberValues, IReadOnlyList<FormDashboardRowKey> people, CancellationToken ct)
     {
-        Guid?[] userIds = [.. people.Where(person => person.UserId is not null).Select(person => person.UserId)];
-        Guid?[] contactIds = [.. people.Where(person => person.ContactId is not null).Select(person => person.ContactId)];
+        Guid[] userIds = [.. people.Where(person => person.UserId is not null).Select(person => person.UserId!.Value)];
+        Guid[] contactIds = [.. people.Where(person => person.ContactId is not null).Select(person => person.ContactId!.Value)];
         var withoutAccount = people.Any(person => person is { Kind: FormRespondentKind.Member, UserId: null });
         var withoutContact = people.Any(person => person is { Kind: FormRespondentKind.Contact, ContactId: null });
-        var records = matching.Where(record => userIds.Contains(record.RespondentUserId)
-            || contactIds.Contains(record.RespondentContactId)
-            || (withoutAccount && record.RespondentKind == FormRespondentKind.Member && record.RespondentUserId == null)
-            || (withoutContact && record.RespondentKind == FormRespondentKind.Contact && record.RespondentContactId == null));
+        // Cada tipo usa el índice de su identificador. Una lista vacía no necesita recorrer un índice.
+        var empty = matching.Where(_ => false);
+        var accounts = userIds.Length == 0 ? empty
+            : matching.Where(record => record.RespondentUserId != null && userIds.Contains(record.RespondentUserId.Value));
+        var contacts = contactIds.Length == 0 ? empty
+            : matching.Where(record => record.RespondentContactId != null && contactIds.Contains(record.RespondentContactId.Value));
+        var records = accounts.Concat(contacts);
+        if (withoutAccount)
+            records = records.Concat(matching.Where(record => record.RespondentKind == FormRespondentKind.Member && record.RespondentUserId == null));
+        if (withoutContact)
+            records = records.Concat(matching.Where(record => record.RespondentKind == FormRespondentKind.Contact && record.RespondentContactId == null));
         var personSummed = from record in records
                            join value in numberValues on record.Id equals value.RecordId
                            group value by new { record.RespondentKind, record.RespondentUserId, record.RespondentContactId, NumberFieldId = value.FieldId }

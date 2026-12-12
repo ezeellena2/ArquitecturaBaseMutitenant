@@ -580,6 +580,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
 
         var current = context.Set<FormRecord>().AsNoTracking().Where(record => record.TenantId == tenantId
             && record.SupersededAtUtc == null && record.VoidedAtUtc == null);
+        var latestFirst = current.OrderByDescending(record => record.Number);
         var approvalRows = viewer is null ? context.Set<FormApprovalTask>().Where(_ => false)
             : FormApprovalQueryFilters.Pending(context, tenantId, viewer);
         var rows = from form in definitions
@@ -588,8 +589,6 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                    from state in stateGroup.DefaultIfEmpty()
                    join version in versions on state.ActiveVersionId equals version.Id into versionGroup
                    from version in versionGroup.DefaultIfEmpty()
-                   from last in current.Where(record => record.DefinitionId == form.Id)
-                       .OrderByDescending(record => record.Number).Take(1).DefaultIfEmpty()
                    join counts in QuestionCounts(tenantId) on form.Id equals counts.Id
                    select new FormSortRow
                    {
@@ -609,10 +608,15 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                        UpdatedAtUtc = form.ModifiedAtUtc ?? form.CreatedAtUtc,
                        ActiveVersionId = state != null ? state.ActiveVersionId : null,
                        HasRecords = state != null && state.LastRecordNumber > 0,
-                       RecordCount = current.Count(record => record.DefinitionId == form.Id),
-                       LastRecordNumber = (int?)last.Number,
-                       LastRecordId = (Guid?)last.Id,
-                       LastRecordAtUtc = (DateTime?)last.SubmittedAtUtc,
+                       RecordCount = current.Any(record => record.DefinitionId == form.Id)
+                           ? current.Count(record => record.DefinitionId == form.Id) : null,
+                       // Subconsultas por formulario: COUNT de la página no necesita leer respuestas ni ordenar toda la organización.
+                       LastRecordNumber = latestFirst.Where(record => record.DefinitionId == form.Id)
+                           .Select(record => (int?)record.Number).FirstOrDefault(),
+                       LastRecordId = latestFirst.Where(record => record.DefinitionId == form.Id)
+                           .Select(record => (Guid?)record.Id).FirstOrDefault(),
+                       LastRecordAtUtc = latestFirst.Where(record => record.DefinitionId == form.Id)
+                           .Select(record => (DateTime?)record.SubmittedAtUtc).FirstOrDefault(),
                        Pending = viewer != null ? approvalRows.Count(task => task.DefinitionId == form.Id) : null,
                    };
 
