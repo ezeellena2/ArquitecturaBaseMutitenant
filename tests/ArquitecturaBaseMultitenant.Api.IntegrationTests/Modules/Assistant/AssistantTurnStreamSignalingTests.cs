@@ -19,16 +19,28 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 public sealed class AssistantTurnStreamSignalingTests
 {
     private const string DeadRedis = "127.0.0.1:1";
+    // Menos que el latido del stream (15 s), así la espera del lector la corta la señal o este respaldo.
+    private static readonly TimeSpan PollFallback = TimeSpan.FromSeconds(10);
+    // Con la señal, el despertar tarda decenas de milisegundos; el margen absorbe un CI cargado y sigue lejos del respaldo.
+    private static readonly TimeSpan SignalWakeup = TimeSpan.FromSeconds(3);
+
+    // Los respaldos por sondeo, lejos: un despertar a tiempo solo se explica por la señal de Redis, aunque el CI vaya cargado.
+    private static void SlowFallbacks(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+    {
+        builder.UseSetting("Assistant:StreamPollInterval", PollFallback.ToString("c"));
+        builder.UseSetting("Assistant:ExecutionCheckInterval", PollFallback.ToString("c"));
+    }
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Cross_replica_turn_stream_wakes_under_200_ms_via_Redis_without_idle_SQL_polling_PII_or_info_logs()
+    public async Task Cross_replica_turn_stream_wakes_via_Redis_long_before_the_poll_fallback_without_idle_SQL_polling_PII_or_info_logs()
     {
         var sqlObserver = new TurnReadSqlCounter();
         await using var session = await AssistantTurnTestSession.CreateAsync(
             access: "business",
             workerEnabled: false,
-            databaseObserver: sqlObserver);
+            databaseObserver: sqlObserver,
+            configure: SlowFallbacks);
         await using var workerReplica = session.Replica();
         using var _ = workerReplica.CreateClient();
 
@@ -58,7 +70,7 @@ public sealed class AssistantTurnStreamSignalingTests
             Assert.Equal("delta", firstDelta.Event);
             Assert.Equal(AssistantTurnTestProvider.Prefix, firstDelta.Data.GetProperty("text").GetString());
 
-            // Deja que el lector entre en WaitAsync(2 s) y verifica que durante 1 s de espera quieta no hay sondeo SQL de 100/200 ms.
+            // Deja que el lector entre en WaitAsync(PollFallback) y verifica que durante 1 s de espera quieta no hay sondeo SQL.
             await Task.Delay(150, Ct);
             var sqlBeforeIdle = sqlObserver.TurnReadQueries;
             await Task.Delay(1_000, Ct);
@@ -71,8 +83,8 @@ public sealed class AssistantTurnStreamSignalingTests
             wakeupWatch.Stop();
 
             Assert.True(
-                wakeupWatch.Elapsed < TimeSpan.FromMilliseconds(200),
-                $"Expected cross-replica signal wakeup under 200 ms (with ~850 ms left on 2 s fallback), actual: {wakeupWatch.Elapsed.TotalMilliseconds:F1} ms (frame: {nextFrame.Event}).");
+                wakeupWatch.Elapsed < SignalWakeup,
+                $"Expected cross-replica signal wakeup under {SignalWakeup.TotalMilliseconds:F0} ms (the poll fallback is {PollFallback.TotalSeconds:F0} s), actual: {wakeupWatch.Elapsed.TotalMilliseconds:F1} ms (frame: {nextFrame.Event}).");
 
             var terminal = nextFrame.Event is "done" or "error" ? nextFrame : await stream.TerminalAsync(Ct);
             Assert.Equal("done", terminal.Event);
@@ -103,8 +115,9 @@ public sealed class AssistantTurnStreamSignalingTests
     {
         await using var session = await AssistantTurnTestSession.CreateAsync(
             access: "consumer",
-            workerEnabled: false);
-        await using var workerReplica = session.Replica();
+            workerEnabled: false,
+            configure: SlowFallbacks);
+        await using var workerReplica = session.Replica(SlowFallbacks);
         using var _ = workerReplica.CreateClient();
 
         using var redis = await ConnectionMultiplexer.ConnectAsync(await SharedRedis.ConnectionStringAsync());
@@ -132,7 +145,7 @@ public sealed class AssistantTurnStreamSignalingTests
             var firstDelta = await stream.NextAsync(Ct);
             Assert.Equal("delta", firstDelta.Event);
 
-            // El monitor en workerReplica queda dormido dentro de su espera espaciada de 2 s (~1.7 s restantes).
+            // El monitor en workerReplica queda dormido dentro de su espera espaciada (PollFallback).
             await Task.Delay(300, Ct);
 
             using var stopRequest = AssistantTurnTestSession.Request(
@@ -151,8 +164,8 @@ public sealed class AssistantTurnStreamSignalingTests
             Assert.Equal("Stopped", terminal.Data.GetProperty("message").GetProperty("status").GetString());
             Assert.Contains("s", stopSignals);
             Assert.True(
-                stopWatch.Elapsed < TimeSpan.FromMilliseconds(800),
-                $"Expected cross-replica stop + terminal delivery well below the remaining 1.7 s monitor fallback, actual: {stopWatch.Elapsed.TotalMilliseconds:F1} ms.");
+                stopWatch.Elapsed < SignalWakeup,
+                $"Expected cross-replica stop + terminal delivery under {SignalWakeup.TotalMilliseconds:F0} ms (the monitor fallback is {PollFallback.TotalSeconds:F0} s), actual: {stopWatch.Elapsed.TotalMilliseconds:F1} ms.");
         }
         finally
         {

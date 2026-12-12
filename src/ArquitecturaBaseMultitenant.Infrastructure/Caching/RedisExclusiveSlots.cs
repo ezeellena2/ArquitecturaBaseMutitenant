@@ -117,9 +117,17 @@ internal sealed partial class RedisExclusiveSlots(
                             [_token, (long)Expiry.TotalMilliseconds]);
                         if ((long)renewed == 0)
                         {
-                            Volatile.Write(ref _leaseLost, 1);
+                            // La marca va al final: quien la ve en true encuentra el aviso escrito y LeaseLost cancelado.
                             LogLeaseLost(_logger);
-                            await _lost.CancelAsync();
+                            try
+                            {
+                                await _lost.CancelAsync();
+                            }
+                            finally
+                            {
+                                Volatile.Write(ref _leaseLost, 1);
+                            }
+
                             return;
                         }
                     }

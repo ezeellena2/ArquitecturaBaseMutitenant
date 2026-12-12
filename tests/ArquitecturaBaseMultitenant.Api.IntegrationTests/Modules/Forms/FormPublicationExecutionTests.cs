@@ -185,9 +185,13 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
     [Fact]
     public async Task Rescue_job_does_not_enqueue_when_forms_module_is_off_and_publishes_after_turning_it_back_on()
     {
+        // El rescate recorre todas las organizaciones y el consumidor publica lo que encuentre: en la base compartida, las
+        // publicaciones pendientes que dejaron otros casos ya vencieron y saldrían por este canal. La base propia las excluye.
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
         var channel = new FormPublicationsTests.FakeFormChannel();
-        await using var producer = CreateHost(channel, workerEnabled: false);
-        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, producer, "Rescate Formularios");
+        await using var producer = CreateHost(channel, workerEnabled: false, isolated);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(isolated, producer, "Rescate Formularios");
         using var http = client;
 
         var publicationId = await CreateAndStartPublicationAsync(http, "Formulario rescatado");
@@ -211,7 +215,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             Assert.True(updated.IsSuccess, updated.Error.Code);
         }
 
-        await using var consumer = CreateHost(channel, workerEnabled: true);
+        await using var consumer = CreateHost(channel, workerEnabled: true, isolated);
         using var _ = consumer.CreateClient();
 
         // Con forms apagado para la organización, la red de seguridad no encola nada.
@@ -234,7 +238,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             BaseAddress = new Uri("https://localhost"),
             AllowAutoRedirect = false,
         });
-        var op = await AccountJourney.RegisterAsync(factory, platform, Ct);
+        var op = await AccountJourney.RegisterAsync(isolated, platform, Ct);
         await PlatformOperators.GrantAsync(producer.Services, op.UserId, PlatformOperators.All, Ct);
         await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
 
