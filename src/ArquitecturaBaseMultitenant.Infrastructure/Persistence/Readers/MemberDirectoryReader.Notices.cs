@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
@@ -90,7 +91,8 @@ internal sealed partial class MemberDirectoryReader
         select assignment.MemberId;
 
     private static IQueryable<MemberNoticeRow> NoticeRecipients(IQueryable<NoticeMemberRow> members) =>
-        members.Select(member => new MemberNoticeRow(member.UserId, member.Name, member.Email, member.Culture, member.TimeZoneId));
+        members.Select(member => new MemberNoticeRow(member.UserId, member.Name,
+            member.Email == null ? null : Email.Create(member.Email).Value, member.Culture, member.TimeZoneId));
 
     private sealed class NoticeMemberRow
     {

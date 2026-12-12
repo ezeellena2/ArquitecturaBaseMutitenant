@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets, IFormActionRecipientRepository recipients,
     FormRuleMessageBuilder messages, FormEmailBrandingBuilder branding, FormEmailNoticeIssuer issuer,
-    DisplayFormatter formatting, IPayloadProtector protector, FormPdfPrivacyGuard privacy, FormActionRoleGuard roles)
+    DisplayFormatter formatting, IPayloadProtector protector, FormPdfPrivacyGuard privacy)
     : IFormActionEffect, IFormActionRecipientRetryChannel
 {
     public FormRuleActionKind Kind => FormRuleActionKind.SendEmail;
@@ -69,7 +69,7 @@ internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets,
     {
         var roleId = context.Action.EmailRecipient?.RoleId;
         var memberIds = planned.Select(item => item.Target.UserId).OfType<Guid>().ToArray();
-        var available = (await roles.CurrentRecipientsAsync(memberIds, roleId, ct)).ToDictionary(member => member.UserId);
+        var available = await targets.RefreshMembersAsync(memberIds, roleId, ct);
         var unresolved = false;
         var anyApplicable = false;
         foreach (var item in planned)
@@ -77,7 +77,7 @@ internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets,
             var target = item.Target;
             var member = target.UserId is { } id ? available.GetValueOrDefault(id) : null;
             var canSend = target.UserId is null || member is not null;
-            var address = target.UserId is null ? target.Address : member?.VerifiedEmail;
+            var address = target.UserId is null ? target.Address : member?.Address;
             var protectedAddress = address is null ? null : protector.Protect(address);
             var recipient = FormActionRecipient.Create(context.Execution.Id, target.Kind, FormActionRecipientChannel.Email,
                 target.UserId, target.ContactId, protectedAddress);

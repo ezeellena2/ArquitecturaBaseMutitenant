@@ -339,7 +339,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
             var notices = services.GetRequiredService<IMemberNoticeReader>();
             var member = Assert.Single(await notices.ListNoticeRecipientsAsync([ownerId, Guid.NewGuid()], Ct));
             Assert.Equal(ownerId, member.UserId);
-            Assert.False(string.IsNullOrWhiteSpace(member.VerifiedEmail));
+            Assert.NotNull(member.VerifiedEmail);
             Assert.Equal(ownerId, Assert.Single(await notices.ListRoleNoticeRecipientsAsync(role, null, 10, Ct)).UserId);
             Assert.Empty(await notices.ListRoleNoticeRecipientsAsync(role, ownerId, 10, Ct));
             Assert.False(await notices.HasActiveRoleHolderWithPermissionAsync(role, Permissions.Forms.ApprovalsDecide, [ownerId], Ct));

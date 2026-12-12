@@ -36,6 +36,10 @@ internal sealed class FormEmailRecipientBuilder(IMemberNoticeReader members, For
             preferences.DefaultCulture, preferences.DefaultTimeZoneId, failure)], null);
     }
 
+    internal async Task<IReadOnlyDictionary<Guid, FormEmailTarget>> RefreshMembersAsync(IReadOnlyCollection<Guid> userIds,
+        Guid? roleId, CancellationToken ct) =>
+        (await roles.CurrentRecipientsAsync(userIds, roleId, ct)).ToDictionary(member => member.UserId, FromMember);
+
     private async Task<(IReadOnlyList<FormEmailTarget>, string?)> MemberAsync(Guid userId, CancellationToken ct)
     {
         var member = (await members.ListNoticeRecipientsAsync([userId], ct)).SingleOrDefault();
@@ -43,7 +47,7 @@ internal sealed class FormEmailRecipientBuilder(IMemberNoticeReader members, For
     }
 
     private static FormEmailTarget FromMember(MemberNoticeRow member) =>
-        new(FormActionRecipientKind.Member, member.UserId, null, member.VerifiedEmail, member.Culture, member.TimeZoneId,
+        new(FormActionRecipientKind.Member, member.UserId, null, member.VerifiedEmail?.Value, member.Culture, member.TimeZoneId,
             member.VerifiedEmail is null ? "NoEmail" : null);
 }
 
