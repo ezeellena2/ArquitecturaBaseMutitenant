@@ -94,12 +94,20 @@ internal sealed partial class FormOfferBuilder(
     /// Las ofertas de varias versiones para el mismo destinatario, en el mismo orden, como la página de «Mandar formulario» (§6.6):
     /// cada catálogo se lee una vez, y cada lista de opciones se arma una vez por tope y presentación, aunque la usen muchos formularios.
     /// </summary>
-    public async Task<IReadOnlyList<FormOfferBuildResult>> BuildManyAsync(IReadOnlyList<StructuredFormVersion> versions,
+    public Task<IReadOnlyList<FormOfferBuildResult>> BuildManyAsync(IReadOnlyList<StructuredFormVersion> versions,
         StructuredRecipient recipient, string? cultureName = null, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(recipient);
+        return BuildBatchAsync(versions, recipient, cultureName, ct);
+    }
 
+    internal Task<IReadOnlyList<FormOfferBuildResult>> BuildAnonymousBatchAsync(IReadOnlyList<StructuredFormVersion> versions,
+        CancellationToken ct) => BuildBatchAsync(versions, recipient: null, cultureName: null, ct);
+
+    private async Task<IReadOnlyList<FormOfferBuildResult>> BuildBatchAsync(IReadOnlyList<StructuredFormVersion> versions,
+        StructuredRecipient? recipient, string? cultureName, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(versions);
         var catalogQuestions = versions.SelectMany(version => version.Questions).Where(question => question.CatalogId is not null).ToList();
         if (catalogQuestions.Count == 0) return [.. versions.Select(_ => FormOfferBuildResult.Empty)];
 
@@ -117,7 +125,7 @@ internal sealed partial class FormOfferBuilder(
 
     private async Task<FormOfferBuildResult> BuildForVersionAsync(
         StructuredFormVersion version,
-        StructuredRecipient recipient,
+        StructuredRecipient? recipient,
         Dictionary<Guid, FormCatalogStoredRow> catalogsById,
         IReadOnlyDictionary<Guid, FormCatalogFilterState> states,
         OfferScope scope,
@@ -150,7 +158,10 @@ internal sealed partial class FormOfferBuilder(
                 continue;
             }
 
-            await BuildFilteredOfferAsync(question, catalog, maxOptions, recipient, scope, built, ct);
+            if (recipient is null)
+                built.Problem(question, 0, FormOfferErrors.FilterUnavailableCode, null);
+            else
+                await BuildFilteredOfferAsync(question, catalog, maxOptions, recipient, scope, built, ct);
         }
 
         return new FormOfferBuildResult(built.Offers, built.OptionCounts, built.Problems);

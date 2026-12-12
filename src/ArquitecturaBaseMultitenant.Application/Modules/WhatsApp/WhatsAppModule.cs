@@ -158,6 +158,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppFormSendPolicy>();
         services.AddScoped<WhatsAppFlowSessionBuilder>();
         services.AddScoped<WhatsAppFormIssuer>();
+        services.AddScoped<IWhatsAppAssistantFormOfferIssuer, WhatsAppAssistantFormOfferIssuer>();
         services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
         services.AddScoped<WhatsAppFlowReplyClaimWriter>();
         services.AddScoped<WhatsAppFlowReplyRetryWriter>();

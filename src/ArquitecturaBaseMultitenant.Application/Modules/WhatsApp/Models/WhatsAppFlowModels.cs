@@ -33,7 +33,11 @@ public sealed record WhatsAppFlowFieldEntry(
 
 /// <summary>Mapa sellado completo de un Flow publicado.</summary>
 public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields, int? MaxFileBytes = null,
-    WhatsAppFlowRowsMap? Rows = null, IReadOnlyList<WhatsAppFlowChildTarget>? ChildTargets = null);
+    WhatsAppFlowRowsMap? Rows = null, IReadOnlyList<WhatsAppFlowChildTarget>? ChildTargets = null)
+{
+    public IReadOnlyDictionary<string, IReadOnlyList<Guid>>? PrefillScreens { get; init; }
+    public bool? HasLogic { get; init; }
+}
 
 /// <summary>El bloque y los límites que quedaron disponibles en el Flow de una versión.</summary>
 public sealed record WhatsAppFlowRowsMap(Guid FieldId, int MinRows, int MaxRows);

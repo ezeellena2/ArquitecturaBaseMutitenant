@@ -21,6 +21,7 @@ internal sealed class FormDefinitionConfiguration : IEntityTypeConfiguration<For
         builder.HasOne<Domain.Tenancy.Tenant>().WithMany().HasForeignKey(form => form.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.Property(form => form.Name).HasMaxLength(FormsTextLimits.FormName).IsRequired();
+        builder.Property(form => form.OfferWhen).HasMaxLength(TextLimits.Description);
         builder.Property(form => form.Prefix).HasMaxLength(FormsTextLimits.FormPrefix).IsRequired();
         builder.Property(form => form.Audience).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(form => form.AppOnly).HasDefaultValue(false);

@@ -33,7 +33,7 @@ internal sealed partial class WhatsAppFlowPublicationService(
         ArgumentNullException.ThrowIfNull(wabaIds);
         return OperationLog.RunAsync<IReadOnlyList<WhatsAppFlowBindingRow>>(logger, clock, "PrepareWhatsAppFlowBindings", async () =>
         {
-            var built = WhatsAppFlowBuilder.Build(version);
+            var built = WhatsAppFlowBuilder.BuildPublishedProfile(version);
             var flowName = WhatsAppFlowBuilder.BuildFlowName(version.Name, version.Number, publicationId);
             var distinctWabas = wabaIds.Where(id => !string.IsNullOrWhiteSpace(id))
                 .Select(id => id.Trim())

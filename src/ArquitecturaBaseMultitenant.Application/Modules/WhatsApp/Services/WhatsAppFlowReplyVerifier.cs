@@ -118,8 +118,8 @@ internal static partial class WhatsAppFlowReplyVerifier
         string culture,
         string? offerJson)
     {
-        var logic = WhatsAppFlowLimits.IsLogicProfile(bindingProfile);
-        if (!logic && bindingProfile is not (WhatsAppFlowLimits.PreviousProfile or WhatsAppFlowLimits.Profile))
+        if (!WhatsAppFlowLimits.IsLogicProfile(bindingProfile)
+            && bindingProfile is not (WhatsAppFlowLimits.PreviousProfile or WhatsAppFlowLimits.Profile))
         {
             return WhatsAppFlowReplyVerification.Unknown();
         }
@@ -128,6 +128,10 @@ internal static partial class WhatsAppFlowReplyVerifier
         {
             return WhatsAppFlowReplyVerification.Unknown();
         }
+
+        var logic = bindingProfile == WhatsAppFlowLimits.PrefillProfile
+            ? fieldMap.HasLogic == true
+            : WhatsAppFlowLimits.IsLogicProfile(bindingProfile);
 
         if (string.IsNullOrWhiteSpace(rawJson))
         {
@@ -526,7 +530,7 @@ internal static partial class WhatsAppFlowReplyVerifier
     private static WhatsAppFlowReplyVerification FailField(string errorCode, WhatsAppFlowFieldEntry entry) =>
         WhatsAppFlowReplyVerification.Rejected(errorCode, entry.FieldId, entry.Label);
 
-    private static (char DecimalSeparator, char GroupSeparator) ResolveSeparators(string? culture)
+    internal static (char DecimalSeparator, char GroupSeparator) ResolveSeparators(string? culture)
     {
         if (!string.IsNullOrWhiteSpace(culture))
         {
@@ -569,7 +573,8 @@ internal static partial class WhatsAppFlowReplyVerifier
                     || string.IsNullOrWhiteSpace(field.Key)
                     || field.FieldId == Guid.Empty
                     || !Enum.IsDefined(field.Type)
-                    || field.Type == StructuredQuestionType.Email && bindingProfile != WhatsAppFlowLimits.EmailProfile)
+                    || field.Type == StructuredQuestionType.Email
+                        && bindingProfile is not (WhatsAppFlowLimits.EmailProfile or WhatsAppFlowLimits.PrefillProfile))
                 {
                     return false;
                 }

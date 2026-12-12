@@ -48,6 +48,8 @@ internal sealed class WhatsAppFlowSessionConfiguration : IEntityTypeConfiguratio
         builder.Property(row => row.ErrorCode).HasMaxLength(WhatsAppFlowLimits.ErrorCode);
         builder.Property(row => row.ErrorFieldLabel).HasMaxLength(TextLimits.PersonName);
         builder.Property(row => row.ProtectedOffer);
+        builder.Property(row => row.ProtectedPrefill);
+        builder.Property(row => row.SentByAssistant).HasDefaultValue(false);
         builder.Property(row => row.ProtectedLocation);
         builder.Property(row => row.LocationState).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(row => row.OfferHash).HasMaxLength(WhatsAppFlowLimits.ContentHashLength);
@@ -81,5 +83,7 @@ internal sealed class WhatsAppFlowSessionConfiguration : IEntityTypeConfiguratio
 
         builder.HasIndex(row => new { row.TenantId, row.ExpiresAtUtc, row.Id }, "IX_WhatsAppFlowSessions_ActivePayload")
             .HasFilter("\"ProtectedOffer\" IS NOT NULL OR \"ProtectedLocation\" IS NOT NULL");
+        builder.HasIndex(row => new { row.TenantId, row.SentAtUtc, row.Id }, "IX_WhatsAppFlowSessions_RetainedPrefill")
+            .HasFilter("\"ProtectedPrefill\" IS NOT NULL");
     }
 }

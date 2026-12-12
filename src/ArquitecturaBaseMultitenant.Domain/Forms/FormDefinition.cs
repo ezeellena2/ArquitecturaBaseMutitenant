@@ -30,6 +30,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     public string Prefix { get; private set; } = string.Empty;
     public FormAudience Audience { get; private set; }
     public bool AppOnly { get; private set; }
+    public string? OfferWhen { get; private set; }
     public Guid? SourceTemplateId { get; private set; }
     public int? SourceTemplateVersion { get; private set; }
     /// <summary>El borrador como jsonb (<see cref="FormDraft"/>).</summary>
@@ -58,7 +59,9 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     public static Result<FormDefinition> CreateCopy(string? name, string prefix, FormDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        return CreateDraftCopy(name, prefix, draft with { SourceTemplateCatalogs = null });
+        var cleanName = CleanName(name);
+        if (!IsValidPrefix(prefix)) return FormDefinitionErrors.PrefixInvalid;
+        return New(cleanName, prefix, draft.Audience, draft);
     }
 
     public static Result<FormDefinition> CreateFromTemplate(string? name, string prefix, FormDraft draft,
@@ -67,17 +70,11 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         ArgumentNullException.ThrowIfNull(draft);
         if (templateId == Guid.Empty) throw new ArgumentException("A template is required.", nameof(templateId));
         ArgumentOutOfRangeException.ThrowIfLessThan(templateVersion, 1);
-        var created = CreateDraftCopy(name, prefix, draft with { AppOnly = false });
+        var created = CreateCopy(name, prefix, draft with { AppOnly = false });
         if (created.IsFailure) return created.Error;
         created.Value.SourceTemplateId = templateId;
         created.Value.SourceTemplateVersion = templateVersion;
         return created;
-    }
-
-    private static Result<FormDefinition> CreateDraftCopy(string? name, string prefix, FormDraft draft)
-    {
-        var cleanName = CleanName(name);
-        return IsValidPrefix(prefix) ? New(cleanName, prefix, draft.Audience, draft) : FormDefinitionErrors.PrefixInvalid;
     }
 
     private static FormDefinition New(string name, string prefix, FormAudience audience, FormDraft draft)
@@ -148,6 +145,15 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         if (check.IsFailure) return check;
         if (!string.Equals(Prefix, prefix, StringComparison.Ordinal)) Prefix = prefix;
         return Result.Success();
+    }
+
+    public Result<bool> SetOfferWhen(string? text)
+    {
+        var value = string.IsNullOrWhiteSpace(text) ? null : text.Trim().Normalize(NormalizationForm.FormC);
+        if (value?.Length > TextLimits.Description) return FormDefinitionErrors.OfferWhenTooLong;
+        if (string.Equals(OfferWhen, value, StringComparison.Ordinal)) return false;
+        OfferWhen = value;
+        return true;
     }
 
     public FormDraft ReadDraft()

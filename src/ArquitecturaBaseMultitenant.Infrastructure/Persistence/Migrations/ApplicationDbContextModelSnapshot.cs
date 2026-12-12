@@ -3201,6 +3201,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<string>("OfferWhen")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Prefix")
                         .IsRequired()
                         .HasMaxLength(12)
@@ -7749,6 +7753,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<string>("ProtectedOffer")
                         .HasColumnType("text");
 
+                    b.Property<string>("ProtectedPrefill")
+                        .HasColumnType("text");
+
                     b.Property<Guid?>("RecipientContactId")
                         .HasColumnType("uuid");
 
@@ -7770,6 +7777,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("SentAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("SentByAssistant")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<Guid?>("SentByUserId")
                         .HasColumnType("uuid");
@@ -7823,6 +7835,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "TenantId", "BindingId" }, "IX_WhatsAppFlowSessions_OpenBinding")
                         .HasFilter("\"State\" IN ('Pending', 'Receiving')");
+
+                    b.HasIndex(new[] { "TenantId", "SentAtUtc", "Id" }, "IX_WhatsAppFlowSessions_RetainedPrefill")
+                        .HasFilter("\"ProtectedPrefill\" IS NOT NULL");
 
                     b.ToTable("WhatsAppFlowSessions", "tenant", t =>
                         {

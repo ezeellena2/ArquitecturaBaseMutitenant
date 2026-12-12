@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// disponibilidad (E17, B2, <see cref="FormAvailabilityPolicy"/>), que el reader aplica en SQL: un dado de baja o un borrado no se
 /// ofrecen ni se mandan, y un envío abierto se sigue respondiendo.
 /// </summary>
-internal sealed class FormStructuredSource(
+internal sealed partial class FormStructuredSource(
     IFeatureService features,
     IFormReader forms,
     FormOfferBuilder offers,
@@ -101,11 +101,12 @@ internal sealed class FormStructuredSource(
 
         var version = FormStructuredVersionBuilder.ToStructuredVersion(row);
         if (row.AppOnly)
-            return new StructuredSendableForm(version, new Dictionary<Guid, IReadOnlyList<StructuredOfferedOption>>(), []);
+            return new StructuredSendableForm(version, new Dictionary<Guid, IReadOnlyList<StructuredOfferedOption>>(), [])
+            { OfferWhen = row.OfferWhen };
 
         var cultureName = recipient.UserId is { } userId ? await cultures.FindByUserIdAsync(userId, ct) : null;
         var built = await offers.BuildAsync(version, recipient, cultureName, ct);
-        return built.ToSendableForm(version);
+        return built.ToSendableForm(version) with { OfferWhen = row.OfferWhen };
     }
 
     /// <summary>

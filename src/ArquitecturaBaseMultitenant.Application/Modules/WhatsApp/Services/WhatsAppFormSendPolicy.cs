@@ -122,8 +122,13 @@ internal sealed class WhatsAppFormSendPolicy(
     internal Task<Result<WhatsAppVerifiedFormSend>> VerifyResendAsync(WhatsAppChat chat, Guid originalSender, CancellationToken ct) =>
         VerifyAsync(chat, originalSender, automatic: true, ct);
 
+    internal Task<Result<WhatsAppVerifiedFormSend>> VerifyAssistantOfferAsync(WhatsAppChat chat, CancellationToken ct) =>
+        chat.AttentionMode == WhatsAppAttentionMode.Assistant
+            ? VerifyAsync(chat, sender: null, automatic: false, ct)
+            : Task.FromResult(Result.Failure<WhatsAppVerifiedFormSend>(WhatsAppAttentionErrors.NotAssistantMode));
+
     private async Task<Result<WhatsAppVerifiedFormSend>> VerifyAsync(
-        WhatsAppChat chat, Guid sender, bool automatic, CancellationToken ct)
+        WhatsAppChat chat, Guid? sender, bool automatic, CancellationToken ct)
     {
         var nowUtc = NowUtc;
         if (chat.AssigneeUserId is { } taker && taker != sender)
@@ -167,7 +172,9 @@ internal sealed class WhatsAppFormSendPolicy(
             return allowed.Error;
         }
 
-        var authorName = automatic ? null : (await names.FindAsync([sender], ct)).GetValueOrDefault(sender);
+        var authorName = !automatic && sender is { } author
+            ? (await names.FindAsync([author], ct)).GetValueOrDefault(author)
+            : null;
         return new WhatsAppVerifiedFormSend(channel!, allowed.Value, recipient, authorName);
     }
 

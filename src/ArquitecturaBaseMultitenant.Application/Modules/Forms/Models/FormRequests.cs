@@ -61,6 +61,8 @@ public sealed record CreateFormRequest(string? Name, string? Prefix, FormAudienc
 public sealed record UpdateFormDraftRequest(Guid FormId, string? Name, string? Prefix, FormAudience? Audience, string? SubmitLabel,
     IReadOnlyList<FormQuestionInput>? Questions, IReadOnlyList<FormSectionTitleInput>? Titles, uint? Version, bool? AppOnly = null)
 {
+    public string? OfferWhen { get; init; }
+
     public override string ToString() => nameof(UpdateFormDraftRequest);
 }
 

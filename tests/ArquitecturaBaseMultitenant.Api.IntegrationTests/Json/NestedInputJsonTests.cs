@@ -10,6 +10,21 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Json;
 /// </summary>
 public sealed class NestedInputJsonTests
 {
+    [Theory]
+    [InlineData("{}", null)]
+    [InlineData("{\"offerWhen\":null}", null)]
+    [InlineData("{\"offerWhen\":\"\"}", "")]
+    [InlineData("{\"offerWhen\":\"  Cafe\\u0301\\u200B  \"}", "Café")]
+    public void An_explicit_empty_offer_description_is_distinct_from_omission_and_null(string json, string? value)
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        JsonConfiguration.ConfigureJson(options);
+
+        var request = JsonSerializer.Deserialize<UpdateFormDraftHttpRequest>(json, options);
+        Assert.NotNull(request);
+        Assert.Equal(value, request.OfferWhen);
+    }
+
     [Fact]
     public void The_parts_of_a_request_clean_their_texts_like_the_request()
     {

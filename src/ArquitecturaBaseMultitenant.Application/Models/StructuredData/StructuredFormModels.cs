@@ -8,6 +8,7 @@ public enum StructuredFormAudience
     Both,
 }
 
+/// <summary>Metadatos de una opción de formulario ofrecible en la configuración del asistente.</summary>
 public sealed record StructuredOfferFormOption(Guid Id, string Name, StructuredFormAudience Audience);
 
 /// <summary>El tipo de respuesta que espera una pregunta estructurada.</summary>
@@ -207,5 +208,7 @@ public sealed record StructuredSendableForm(
     IReadOnlyDictionary<Guid, IReadOnlyList<StructuredOfferedOption>> Offers,
     IReadOnlyList<StructuredOfferProblem> Problems)
 {
+    public string? OfferWhen { get; init; }
+
     public override string ToString() => nameof(StructuredSendableForm);
 }

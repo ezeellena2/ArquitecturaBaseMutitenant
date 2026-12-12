@@ -30,6 +30,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public Guid? RecipientUserId { get; private set; }
     public Guid? RecipientContactId { get; private set; }
     public Guid? SentByUserId { get; private set; }
+    public bool SentByAssistant { get; private set; }
     public Guid VersionId { get; private set; }
     public int VersionNumber { get; private set; }
     public Guid BindingId { get; private set; }
@@ -47,6 +48,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public Guid? ReplacedBySessionId { get; private set; }
     public int? ExpectedFileCount { get; private set; }
     public string? ProtectedOffer { get; private set; }
+    public string? ProtectedPrefill { get; private set; }
     public string? OfferHash { get; private set; }
     public WhatsAppFlowLocationState? LocationState { get; private set; }
     public string? ProtectedLocation { get; private set; }
@@ -56,7 +58,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public static WhatsAppFlowSession CreateForMember(
         Guid conversationId,
         Guid recipientUserId,
-        Guid sentByUserId,
+        Guid? sentByUserId,
         Guid versionId,
         int versionNumber,
         Guid bindingId,
@@ -76,7 +78,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public static WhatsAppFlowSession CreateForCustomer(
         Guid conversationId,
         Guid recipientContactId,
-        Guid sentByUserId,
+        Guid? sentByUserId,
         Guid versionId,
         int versionNumber,
         Guid bindingId,
@@ -106,6 +108,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     /// <summary>La cuenta se eliminó (B11): olvida su usuario en quién envió y en quién recibió, sin perder la sesión.</summary>
     public void ForgetUser(Guid userId)
     {
+        if (LocationAccountId == userId || RecipientUserId == userId) ProtectedPrefill = null;
         if (LocationAccountId == userId || (LocationAccountId is null && RecipientUserId == userId))
         {
             ProtectedLocation = null;
@@ -121,7 +124,15 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     {
         ProtectedOffer = null;
         ProtectedLocation = null;
-        LocationAccountId = null;
+        // Si la ubicación identificó a la persona, se conserva el vínculo para su baja mientras quede prellenado cifrado.
+        if (ProtectedPrefill is null) LocationAccountId = null;
+    }
+
+    public void SetProtectedPrefill(string protectedPrefill)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(protectedPrefill);
+        if (ProtectedPrefill is not null) throw new InvalidOperationException("The prefill is already sealed.");
+        ProtectedPrefill = protectedPrefill;
     }
 
     public void RequestLocation(string protectedPendingFlow)
@@ -236,7 +247,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         Guid conversationId,
         Guid? recipientUserId,
         Guid? recipientContactId,
-        Guid sentByUserId,
+        Guid? sentByUserId,
         Guid versionId,
         int versionNumber,
         Guid bindingId,
@@ -281,6 +292,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
             RecipientUserId = recipientUserId,
             RecipientContactId = recipientContactId,
             SentByUserId = sentByUserId,
+            SentByAssistant = sentByUserId is null,
             VersionId = versionId,
             VersionNumber = versionNumber,
             BindingId = bindingId,

@@ -49,7 +49,7 @@ internal sealed class WhatsAppStructuredFormChannel(
 
     public StructuredFormCheck Check(StructuredFormVersion version)
     {
-        var check = WhatsAppFlowBuilder.Check(version);
+        var check = WhatsAppFlowBuilder.CheckPublishedProfile(version);
         var dependentLists = version.Questions.Select((question, index) => (question, index))
             .Where(item => item.question.Filters?.Any(filter => filter.SourceFieldId is not null) == true)
             .Select(item => new StructuredFormIssue(item.question.FieldId, null, null, $"questions.{item.index}",
@@ -78,7 +78,7 @@ internal sealed class WhatsAppStructuredFormChannel(
         }
 
         var distinctAccounts = accounts.DistinctBy(row => row.WabaId, StringComparer.Ordinal).ToDictionary(row => row.WabaId, StringComparer.Ordinal);
-        var built = WhatsAppFlowBuilder.Build(request.Version);
+        var built = WhatsAppFlowBuilder.BuildPublishedProfile(request.Version);
         var flowName = WhatsAppFlowBuilder.BuildFlowName(request.Version.Name, request.Version.Number, request.PublicationId);
 
         var prepared = await publicationService.PrepareAsync(request.PublicationId, request.Version, [.. distinctAccounts.Keys], ct);
@@ -88,6 +88,7 @@ internal sealed class WhatsAppStructuredFormChannel(
         }
 
         var outcomes = new List<BindingExecutionOutcome>(prepared.Value.Count);
+        WhatsAppBuiltFlow? earlierProfile = null;
         foreach (var binding in prepared.Value)
         {
             if (!distinctAccounts.TryGetValue(binding.WabaId, out var account)
@@ -99,7 +100,10 @@ internal sealed class WhatsAppStructuredFormChannel(
                 continue;
             }
 
-            outcomes.Add(await ExecuteBindingAsync(binding, token, built, ct));
+            var wireFlow = binding.Profile == WhatsAppFlowLimits.PrefillProfile
+                ? built
+                : earlierProfile ??= WhatsAppFlowBuilder.Build(request.Version);
+            outcomes.Add(await ExecuteBindingAsync(binding, token, wireFlow, ct));
         }
 
         return AggregateOutcomes(flowName, outcomes);

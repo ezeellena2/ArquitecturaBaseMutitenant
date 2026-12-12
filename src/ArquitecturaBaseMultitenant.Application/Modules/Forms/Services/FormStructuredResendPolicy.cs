@@ -15,10 +15,12 @@ internal sealed class FormStructuredResendPolicy(
     IUserStatusReader users,
     IRoleReader roles)
 {
+    internal Task<bool> IsAvailableAsync(CancellationToken ct) =>
+        tenant.TenantId is { } tenantId ? features.IsBusinessModuleEnabledAsync(tenantId, "forms", ct) : Task.FromResult(false);
+
     internal async Task<bool> CanRecipientAnswerAsync(StructuredRecipient recipient, CancellationToken ct)
     {
-        if (tenant.TenantId is not { } tenantId || !await features.IsBusinessModuleEnabledAsync(tenantId, "forms", ct))
-            return false;
+        if (!await IsAvailableAsync(ct)) return false;
 
         if (recipient.Kind == StructuredRecipientKind.Contact)
             return recipient.ContactId is { } contactId && contactId != Guid.Empty;

@@ -17,6 +17,10 @@ public static class FormDefinitionErrors
     public const string PrefixInvalidCode = "Forms.Definition.PrefixInvalid";
     public static readonly Error PrefixInvalid = Field(PrefixInvalidCode, "1 to 12 capital letters or digits, a letter first.", "prefix", ErrorType.Validation);
 
+    public const string OfferWhenTooLongCode = "Forms.Definition.OfferWhenTooLong";
+    public static readonly Error OfferWhenTooLong =
+        Field(OfferWhenTooLongCode, "The offer description is too long.", "offerWhen", ErrorType.Validation);
+
     // El ciclo de vida (E17): dar de baja y borrar.
     public const string AlreadyDeactivatedCode = "Forms.Definition.AlreadyDeactivated";
     public static readonly Error AlreadyDeactivated = Error.Conflict(AlreadyDeactivatedCode, "This form is already deactivated.");

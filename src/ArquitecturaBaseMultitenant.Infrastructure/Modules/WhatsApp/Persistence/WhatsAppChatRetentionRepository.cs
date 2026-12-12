@@ -61,6 +61,23 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
             """, ct);
     }
 
+    public Task<int> ClearExpiredPrefillsAsync(DateTime beforeUtc, int limit, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        return context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE tenant."WhatsAppFlowSessions" AS session
+            SET "ProtectedPrefill" = NULL,
+                "LocationAccountId" = CASE WHEN session."ProtectedLocation" IS NULL THEN NULL ELSE session."LocationAccountId" END
+            FROM (
+                SELECT "Id" FROM tenant."WhatsAppFlowSessions"
+                WHERE "TenantId" = {tenantId} AND "ProtectedPrefill" IS NOT NULL AND "SentAtUtc" <= {beforeUtc}
+                ORDER BY "SentAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
+            ) AS expired
+            WHERE session."TenantId" = {tenantId} AND session."Id" = expired."Id"
+            """, ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppAssistantAction>> ListExpiredAssistantContentAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
         context.RequireTransaction();

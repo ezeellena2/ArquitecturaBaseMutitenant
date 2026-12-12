@@ -286,8 +286,53 @@ public sealed class FormStructuredSourceTests
             new FormStructuredResendPolicy(tenant, availability, users, roles));
     }
 
+    [Fact]
+    public async Task The_offer_list_backfills_after_catalog_problems_and_preview_resolves_no_person()
+    {
+        var tenant = new FakeTenantContext { TenantId = Guid.NewGuid() };
+        var availability = InterfaceStub.Of<IPlatformTenantFeatureAvailability>(new()
+        {
+            [nameof(IPlatformTenantFeatureAvailability.IsBusinessModuleEnabledAsync)] = _ => Task.FromResult(true),
+        });
+        var brokenCatalog = Guid.NewGuid();
+        var brokenQuestions = JsonSerializer.Serialize<IReadOnlyList<FormDraftQuestion>>(
+        [
+            new(Guid.NewGuid(), FormQuestionType.Choice, "Catálogo inactivo", null, true, null, null, null, null, brokenCatalog, null, []),
+        ], JsonOptions);
+
+        static FormStoredPublishedVersionRow Row(string name, FormAudience audience, string questions) =>
+            new(Guid.NewGuid(), Guid.NewGuid(), 1, "FRM", name, audience, "Enviar", questions, null, new string('a', 64))
+            { OfferWhen = "Si coincide con la consulta" };
+
+        var eligible = Row("B Cliente", FormAudience.Customers, "[]");
+        var employee = Row("B Interno", FormAudience.Employees, "[]");
+        var reader = new FakeFormReader([
+            .. Enumerable.Range(0, 100).Select(index => Row($"A {index:D3}", FormAudience.Customers, brokenQuestions)),
+            eligible, employee,
+            Row("Aplicación", FormAudience.Customers, "[]") with { AppOnly = true },
+            Row("Retirado", FormAudience.Customers, "[]") with { DeactivatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+        ]);
+        var source = new FormStructuredSource(new FakeFeatureService(), reader, new FormOfferBuilderTests.OfferTestHarness().Builder,
+            new FakePermissions(), new FakeUsers(), new FakeCultures(),
+            new FormStructuredResendPolicy(tenant, availability, new FakeUsers(), InterfaceStub.Of<IRoleReader>([])));
+
+        var real = Assert.Single(await source.ListOfferCandidatesAsync(StructuredRecipient.Contact(Guid.NewGuid()), Ct));
+        Assert.Equal(eligible.DefinitionId, real.DefinitionId);
+        Assert.Equal(eligible.OfferWhen, real.OfferWhen);
+        var preview = Assert.Single(await source.ListPreviewOfferCandidatesAsync(StructuredConversationInbox.Internal, Ct));
+        Assert.Equal(employee.DefinitionId, preview.DefinitionId);
+    }
+
     private sealed class FakeFormReader(params FormStoredPublishedVersionRow[] rows) : IFormReader
     {
+        public Task<IReadOnlyList<FormStoredPublishedVersionRow>> ListOfferCandidateVersionsAsync(
+            IReadOnlyCollection<FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FormStoredPublishedVersionRow>>(
+                [.. rows.Where(row => audiences.Contains(row.Audience) && !row.AppOnly && !row.PublishedWithoutNumber && row.OfferWhen is not null
+                        && (after is null || string.CompareOrdinal(row.Name, after.Name) > 0
+                            || row.Name == after.Name && row.DefinitionId.CompareTo(after.DefinitionId) > 0))
+                    .OrderBy(row => row.Name, StringComparer.Ordinal).ThenBy(row => row.DefinitionId).Take(take)]);
+
         public Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
             IReadOnlyCollection<FormAudience> audiences, PagedRequest page, CancellationToken ct)
         {

@@ -75,6 +75,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         {
             MaxFileMiB = await fileSettings.EffectiveMaxFileMiBAsync(ct),
             AppOnly = draft.AppOnly,
+            OfferWhen = row.OfferWhen,
         };
     }
 
@@ -119,8 +120,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
     internal Task<IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>>> DescribeRecipientFiltersAsync(
         IReadOnlyList<FormDraftQuestion> questions, CancellationToken ct) => recipientFilters.DescribeAsync(questions, ct);
 
-    internal async Task<CreatedDetailContext> PrepareCreatedContextAsync(FormDefinition definition, CancellationToken ct,
-        IReadOnlyDictionary<Guid, FormCatalog>? newCatalogs = null)
+    internal async Task<CreatedDetailContext> PrepareCreatedContextAsync(FormDefinition definition, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(definition);
         var granted = user.UserId is { } me ? await permissions.GetOrganizationPermissionsAsync(me, ct) : [];
@@ -134,7 +134,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             creatorName = resolved.GetValueOrDefault(actorId);
         }
 
-        var filters = await recipientFilters.DescribeAsync(definition.ReadDraft().Questions, ct, newCatalogs);
+        var filters = await recipientFilters.DescribeAsync(definition.ReadDraft().Questions, ct);
         return new CreatedDetailContext(canManage, canPublish, hasConnectedNumber, creatorName, filters,
             await fileSettings.EffectiveMaxFileMiBAsync(ct));
     }

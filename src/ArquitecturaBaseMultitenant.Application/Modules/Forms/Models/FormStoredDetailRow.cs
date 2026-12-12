@@ -12,6 +12,7 @@ public sealed record FormStoredDetailRow(Guid Id, string Name, string Prefix, bo
 {
     public Guid? SourceTemplateId { get; init; }
     public int? SourceTemplateVersion { get; init; }
+    public string? OfferWhen { get; init; }
 
     /// <summary>Si tiene respuestas (<c>LastRecordNumber &gt; 0</c>): las respuestas no se borran.</summary>
     public bool HasRecords => LastRecordNumber > 0;
@@ -85,5 +86,11 @@ public sealed record FormStoredPublishedVersionRow(
     bool AppOnly = false,
     bool PublishedWithoutNumber = false)
 {
+    public string? OfferWhen { get; init; }
+    public DateTime? DeactivatedAtUtc { get; init; }
     public override string ToString() => nameof(FormStoredPublishedVersionRow);
 }
+
+public sealed record FormOfferCandidateCursor(string Name, Guid DefinitionId);
+
+public sealed record FormOfferOptionRow(Guid Id, string Name, FormAudience Audience);

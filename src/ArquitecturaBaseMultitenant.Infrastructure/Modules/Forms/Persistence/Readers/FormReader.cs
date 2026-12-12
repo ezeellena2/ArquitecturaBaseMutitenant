@@ -59,7 +59,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             row.Version.ContentHash,
             row.Version.MaxFileBytes,
             row.Version.AppOnly,
-            row.Version.PublishedWithoutNumber);
+            row.Version.PublishedWithoutNumber)
+        {
+            OfferWhen = row.Form.OfferWhen,
+            DeactivatedAtUtc = row.DeactivatedAtUtc,
+        };
 
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
 
@@ -181,6 +185,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         {
             SourceTemplateId = row.SourceTemplateId,
             SourceTemplateVersion = row.SourceTemplateVersion,
+            OfferWhen = row.OfferWhen,
         };
     }
 
@@ -565,6 +570,28 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             .SingleOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormStoredPublishedVersionRow>> ListOfferCandidateVersionsAsync(
+        IReadOnlyCollection<FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct)
+    {
+        var allowed = audiences.ToArray();
+        var rows = OfferCandidateRows().Where(row => allowed.Contains(row.Version.Audience));
+        if (after is not null)
+            rows = rows.Where(row => row.Version.Name.CompareTo(after.Name) > 0
+                || row.Version.Name == after.Name && row.Form.Id.CompareTo(after.DefinitionId) > 0);
+        return await rows.OrderBy(row => row.Version.Name).ThenBy(row => row.Form.Id).Take(take)
+            .Select(AvailableVersionRow).ToArrayAsync(ct);
+    }
+
+    public Task<PagedResult<FormOfferOptionRow>> ListOfferFormOptionsAsync(PagedRequest page, CancellationToken ct) =>
+        OfferCandidateRows().ApplySearch(page.Search, row => row.Version.Name)
+            .OrderBy(row => row.Version.Name).ThenBy(row => row.Form.Id)
+            .Select(row => new FormOfferOptionRow(row.Form.Id, row.Version.Name, row.Version.Audience))
+            .ToPagedResultAsync(page, ct);
+
+    private IQueryable<FormAvailabilityQueryFilters.FormAvailableRow> OfferCandidateRows() =>
+        FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
+            .Where(row => row.Form.OfferWhen != null && !row.Version.AppOnly && !row.Version.PublishedWithoutNumber);
+
     private IQueryable<Guid> FormsUsingCatalog(Guid tenantId, Guid catalogId) =>
         context.Set<FormCatalogUsageReference>().AsNoTracking()
             .Where(reference => reference.TenantId == tenantId && reference.CatalogId == catalogId)
@@ -720,7 +747,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
              state != null && state.LastRecordNumber > 0,
              state != null ? state.LastRecordNumber : 0,
              form.SourceTemplateId,
-             form.SourceTemplateVersion)).SingleOrDefaultAsync(ct);
+             form.SourceTemplateVersion,
+             form.OfferWhen)).SingleOrDefaultAsync(ct);
 
     private IQueryable<FormStoredPublicationRow> QueryPublications(Guid tenantId, Guid formId, Guid? publicationId) =>
         from publication in context.Set<FormPublication>().AsNoTracking()
@@ -865,7 +893,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
 
     private sealed record FormHeaderAndStateProjection(Guid Id, string Name, string Prefix, FormAudience Audience, string Draft,
         DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId, DateTime? DeactivatedAtUtc,
-        Guid? DeactivatedByUserId, bool HasRecords, int LastRecordNumber, Guid? SourceTemplateId, int? SourceTemplateVersion);
+        Guid? DeactivatedByUserId, bool HasRecords, int LastRecordNumber, Guid? SourceTemplateId, int? SourceTemplateVersion,
+        string? OfferWhen);
 
     private sealed class FormSortRow
     {

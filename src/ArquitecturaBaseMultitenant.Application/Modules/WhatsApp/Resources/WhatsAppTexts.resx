@@ -756,4 +756,5 @@
   <data name="WhatsApp.Assistant.ReplyTooLong" xml:space="preserve"><value>La respuesta supera el largo máximo de esta bandeja.</value></data>
   <data name="WhatsApp.Assistant.Button" xml:space="preserve"><value>No se pudieron enviar los botones configurados.</value></data>
   <data name="Assistant.ButtonQuestion" xml:space="preserve"><value>Elegí una opción.</value></data>
+  <data name="Flow.AssistantOffer" xml:space="preserve"><value>Te preparé el formulario «{0}» para que lo completes.</value></data>
 </root>

@@ -399,6 +399,7 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
                     protectedOffer: null,
                     offerHash: null);
                 s1.Complete(Guid.NewGuid(), Guid.NewGuid(), "REL-000001");
+                s1.SetProtectedPrefill("enc:prefill-member");
                 senderToRecipientId = s1.Id;
 
                 var s2 = WhatsAppFlowSession.CreateForMember(
@@ -434,6 +435,7 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
                 senderToCustomerId = s3.Id;
                 s3.RequestLocation("enc:pending");
                 s3.ResolveLocation("enc:point", customerAccountId);
+                s3.SetProtectedPrefill("enc:prefill-customer");
 
                 var memberLocation = WhatsAppChatMessage.InboundLocation(internalChat.Id, "wamid." + Guid.NewGuid(), s1.Id, point, nowUtc);
                 var customerLocation = WhatsAppChatMessage.InboundLocation(customerChat.Id, "wamid." + Guid.NewGuid(), s3.Id, point, nowUtc,
@@ -472,6 +474,7 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
 
         Assert.Null(sessions[senderToRecipientId].SentByUserId);
         Assert.Null(sessions[senderToRecipientId].RecipientUserId);
+        Assert.Null(sessions[senderToRecipientId].ProtectedPrefill);
         Assert.Equal("REL-000001", sessions[senderToRecipientId].RecordNumber);
         Assert.Equal(colleagueId, sessions[colleagueToRecipientId].SentByUserId);
         Assert.Null(sessions[colleagueToRecipientId].RecipientUserId);
@@ -491,6 +494,7 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
         var customerSession = await verifyDb.Set<WhatsAppFlowSession>().AsNoTracking().SingleAsync(row => row.Id == senderToCustomerId, Ct);
         Assert.Equal(customerId, customerSession.RecipientContactId);
         Assert.Null(customerSession.ProtectedLocation);
+        Assert.Null(customerSession.ProtectedPrefill);
         Assert.Null(customerSession.LocationAccountId);
         var remaining = await verifyDb.Set<WhatsAppChatMessage>().AsNoTracking()
             .Where(row => row.Id == customerLocationId || row.Id == otherLocationId)

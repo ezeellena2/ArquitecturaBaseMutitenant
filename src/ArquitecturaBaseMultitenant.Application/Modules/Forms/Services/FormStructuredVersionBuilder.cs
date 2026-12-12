@@ -67,7 +67,7 @@ internal static class FormStructuredVersionBuilder
             contentHash,
             maxFileBytes, appOnly, publishedWithoutNumber);
 
-    private static StructuredFormAudience MapAudience(FormAudience audience) => audience switch
+    internal static StructuredFormAudience MapAudience(FormAudience audience) => audience switch
     {
         FormAudience.Employees => StructuredFormAudience.Employees,
         FormAudience.Customers => StructuredFormAudience.Customers,

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -38,7 +39,7 @@ internal sealed class WhatsAppFlowSessionBuilder(
     internal WhatsAppBuiltFlowSession Build(
         WhatsAppChat chat,
         StructuredRecipient recipient,
-        Guid sentByUserId,
+        Guid? sentByUserId,
         StructuredSendableForm sendable,
         WhatsAppFlowBindingRow binding,
         WhatsAppChannel channel,
@@ -46,7 +47,8 @@ internal sealed class WhatsAppFlowSessionBuilder(
         string? customText,
         DateTime nowUtc,
         int effectiveSessionHours,
-        DateTime replyExpiresAtUtc)
+        DateTime replyExpiresAtUtc,
+        IReadOnlyList<StructuredCapturedValue>? prefill = null)
     {
         var runtimeOptions = new Dictionary<Guid, IReadOnlyList<WhatsAppFlowRuntimeOption>>();
         var storedOffers = new List<WhatsAppStoredFieldOffer>();
@@ -87,8 +89,11 @@ internal sealed class WhatsAppFlowSessionBuilder(
             protectedOffer = protector.Protect(offerJson, tenantContext.RequiredTenantId);
         }
 
-        var runtimeData = WhatsAppFlowBuilder.BuildRuntimeData(sendable.Version, culture, runtimeOptions);
-        var dataJson = runtimeData?.ToJsonString(OfferJson);
+        var runtimeData = WhatsAppFlowBuilder.BuildRuntimeData(sendable.Version, culture, runtimeOptions) ?? new JsonObject();
+        var acceptedPrefill = prefill is { Count: > 0 }
+            ? WhatsAppFlowPrefillPolicy.Append(binding, sendable.Version, runtimeOptions, prefill, culture, runtimeData)
+            : [];
+        var dataJson = runtimeData.Count == 0 ? null : runtimeData.ToJsonString(OfferJson);
 
         var rawToken = tokens.Generate();
         var tokenHash = tokens.Hash(rawToken);
@@ -123,6 +128,9 @@ internal sealed class WhatsAppFlowSessionBuilder(
                 expiresAtUtc,
                 protectedOffer,
                 offerHash);
+
+        if (acceptedPrefill.Count != 0)
+            session.SetProtectedPrefill(protector.Protect(JsonSerializer.Serialize(acceptedPrefill, OfferJson), tenantContext.RequiredTenantId));
 
         var bodyText = string.IsNullOrWhiteSpace(customText)
             ? WhatsAppTexts.Get("Flow.DefaultMessage", culture).Replace("{0}", sendable.Version.Name, StringComparison.Ordinal)

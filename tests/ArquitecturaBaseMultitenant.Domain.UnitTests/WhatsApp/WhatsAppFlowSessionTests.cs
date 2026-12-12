@@ -122,4 +122,26 @@ public sealed class WhatsAppFlowSessionTests
         Assert.Equal(customerSession.Id, message.FlowSessionId);
         Assert.Equal(outboxId, message.OutboxMessageId);
     }
+
+    [Fact]
+    public void A_captured_customer_prefill_can_be_forgotten_after_the_location_is_cleared()
+    {
+        var account = Guid.NewGuid();
+        var session = WhatsAppFlowSession.CreateForCustomer(Guid.NewGuid(), Guid.NewGuid(), null,
+            Guid.NewGuid(), 1, Guid.NewGuid(), "Relevamiento", "es-AR", new string('b', 64),
+            NowUtc, NowUtc.AddHours(24), protectedOffer: null, offerHash: null);
+        session.SetProtectedPrefill("enc:prefill");
+        session.RequestLocation("enc:deferred");
+        session.ResolveLocation("enc:point", account);
+        session.Complete(Guid.NewGuid(), Guid.NewGuid(), "REL-000001");
+
+        session.ClearOffer();
+        Assert.Null(session.ProtectedLocation);
+        Assert.Equal(account, session.LocationAccountId);
+        Assert.Equal("enc:prefill", session.ProtectedPrefill);
+
+        session.ForgetUser(account);
+        Assert.Null(session.LocationAccountId);
+        Assert.Null(session.ProtectedPrefill);
+    }
 }

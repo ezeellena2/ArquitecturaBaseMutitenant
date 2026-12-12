@@ -90,6 +90,13 @@ public interface IFormReader
     Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
         IReadOnlyCollection<Domain.Forms.FormAudience> audiences, PagedRequest page, CancellationToken ct);
 
+    Task<IReadOnlyList<FormStoredPublishedVersionRow>> ListOfferCandidateVersionsAsync(
+        IReadOnlyCollection<Domain.Forms.FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<FormStoredPublishedVersionRow>>([]);
+
+    Task<PagedResult<FormOfferOptionRow>> ListOfferFormOptionsAsync(PagedRequest page, CancellationToken ct) =>
+        Task.FromResult(PagedResult.Empty<FormOfferOptionRow>(page));
+
     /// <summary>
     /// La versión <paramref name="versionId"/> de <paramref name="formId"/> si sigue siendo la activa, admite
     /// <paramref name="audiences"/> y el formulario pasa el filtro de disponibilidad (E14, B8, y E17, B2).

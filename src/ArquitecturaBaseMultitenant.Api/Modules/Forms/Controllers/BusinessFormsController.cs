@@ -118,7 +118,10 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     public async Task<IActionResult> UpdateDraft([FromRoute] Guid id, [FromBody] UpdateFormDraftHttpRequest request,
         CancellationToken cancellationToken) =>
         (await forms.UpdateDraftAsync(new UpdateFormDraftRequest(id, request.Name, request.Prefix, request.Audience,
-            request.SubmitLabel, ToQuestions(request.Questions), ToTitles(request.Titles), request.Version, request.AppOnly),
+            request.SubmitLabel, ToQuestions(request.Questions), ToTitles(request.Titles), request.Version, request.AppOnly)
+        {
+            OfferWhen = request.OfferWhen,
+        },
             cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/publication-checks")]

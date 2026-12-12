@@ -193,7 +193,9 @@ internal sealed class FormDraftEditor(
         var invalid = await logic.CheckCatalogReferencesAsync(saved.Value.Draft, previous, CanReadCatalogsAsync, ct);
         if (invalid is not null) return invalid;
 
-        if (saved.Value.Changed) repository.MarkUpdated(definition);
+        var offerChanged = request.OfferWhen is { } offer ? definition.SetOfferWhen(offer) : Result.Success(false);
+        if (offerChanged.IsFailure) return offerChanged.Error;
+        if (saved.Value.Changed || offerChanged.Value) repository.MarkUpdated(definition);
         else repository.Touch(definition);
 
         return saved.Value.Draft;

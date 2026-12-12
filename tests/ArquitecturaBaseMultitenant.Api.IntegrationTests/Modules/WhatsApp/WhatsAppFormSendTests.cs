@@ -37,7 +37,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// a la organización, tiempo para contestar (<c>FlowSessionHours</c> / <c>MaxFlowSessionHours</c>), aislamiento RLS y migración.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppFormSendTests(ApiFactory factory)
+public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
 {
     private const string FormsRoot = FormsTestData.Forms;
     private const string CustomersInbox = "/api/organization/whatsapp/customers";
@@ -1155,7 +1155,7 @@ public sealed class WhatsAppFormSendTests(ApiFactory factory)
 
     private sealed class PublishingFakeFlowClient : IWhatsAppFlowClient
     {
-        private int _nextId = 990_000;
+        private static int _nextId = 990_000;
         private readonly Dictionary<string, string> _hashes = new(StringComparer.Ordinal);
 
         public Task<WhatsAppFlowAccountCheckResult> CheckWabaPhonesAsync(string wabaId, string token, CancellationToken ct) =>

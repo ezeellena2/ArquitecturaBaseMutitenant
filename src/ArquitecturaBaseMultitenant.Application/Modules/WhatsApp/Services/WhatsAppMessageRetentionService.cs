@@ -93,7 +93,8 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
             foreach (var copy in copies) copy.ClearText();
             var removedFiles = await attachments.PurgeExpiredAsync(beforeUtc, BatchSize, c);
             var removedModeChanges = await chats.PurgeExpiredModeChangesAsync(beforeUtc, BatchSize, c);
-            return Result.Success(expired.Count + actions.Count + previews.Count + links.Count + copies.Count + removedFiles + removedModeChanges);
+            var clearedPrefills = await chats.ClearExpiredPrefillsAsync(beforeUtc, BatchSize, c);
+            return Result.Success(expired.Count + actions.Count + previews.Count + links.Count + copies.Count + removedFiles + removedModeChanges + clearedPrefills);
         }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result<int>> ClearExpiredPlatformChatsAsync(CancellationToken ct) =>
