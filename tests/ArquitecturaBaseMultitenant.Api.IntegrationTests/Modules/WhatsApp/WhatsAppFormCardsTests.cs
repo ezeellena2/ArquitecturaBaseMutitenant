@@ -557,7 +557,8 @@ public sealed class WhatsAppFormCardsTests
         await using var factory = new ApiFactory();
         await factory.InitializeAsync();
         var cloud = new CapturingCloudHandler();
-        await using var host = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), cloud);
+        var clock = new MonotonicTimeProvider(TimeProvider.System.GetUtcNow().AddMinutes(-2));
+        await using var host = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), cloud, clock: clock);
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         using var owner = WhatsAppAttentionJourney.Client(host);
         var (ownerAccount, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
@@ -593,15 +594,17 @@ public sealed class WhatsAppFormCardsTests
         await AccountJourney.RegisterAsync(host, otherPerson, Ct);
         var phone = WhatsAppAttentionJourney.NewPhone();
         await VerifyPhoneAsync(factory.Services, account.UserId, phone);
-        await ReceiveTextAndDrainAsync(host, anonymous, phoneNumber, phone, "Quiero vincular");
-        await ClickLinkAccountButtonAsync(host, anonymous, phoneNumber, phone);
-        await ReceiveTextAndDrainAsync(host, anonymous, phoneNumber, phone, "Mensaje común");
+        await ReceiveTextAndDrainAsync(host, anonymous, phoneNumber, phone, "Quiero vincular", clock.NextWebhookSecond());
+        await ClickLinkAccountButtonAsync(host, anonymous, phoneNumber, phone, clock.NextWebhookSecond());
+        await ReceiveTextAndDrainAsync(host, anonymous, phoneNumber, phone, "Mensaje común", clock.NextWebhookSecond());
         var chatId = await FindChatIdAsync(owner, CustomersInbox, phone);
 
+        clock.AdvanceSeconds(2);
         var (_, _, token) = await SendFormAndExtractTokenAsync(owner, host.Services, cloud, CustomersInbox, chatId, formId, versionId);
         const string privateItem = "Un ítem del pedido E19";
         var payload = JsonSerializer.Serialize(new Dictionary<string, object?> { ["flow_token"] = token, [firstItem.Key] = privateItem });
-        await SendNfmReplyWebhookAsync(host, anonymous, phoneNumber, phone, "wamid.e19.card." + Guid.NewGuid().ToString("N"), payload);
+        await SendNfmReplyWebhookAsync(host, anonymous, phoneNumber, phone, "wamid.e19.card." + Guid.NewGuid().ToString("N"), payload,
+            clock.NextWebhookSecond());
 
         var customerList = await person.GetFromJsonAsync<JsonElement>(PersonalListTemplate, Ct);
         var linkId = Assert.Single(customerList.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
