@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Net.Http.Headers;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Pdf;
@@ -22,7 +22,7 @@ internal static class WhatsAppTemplateDocumentUpload
 
         var bytes = Sample.Value;
         var path = Uri.EscapeDataString(options.AppId) + "/uploads?file_name=sample.pdf&file_type=" + Uri.EscapeDataString(MediaType)
-            + "&file_length=" + bytes.Length.ToString(CultureInfo.InvariantCulture);
+            + "&file_length=" + VersionWireFormatter.Format(bytes.LongLength);
         var session = await WhatsAppMetaGraphClient.SendAsync(client, options.GraphApiVersion, HttpMethod.Post, path, token, null, null, ct);
         if (session.IsFailure) return session.Error;
         using var opened = session.Value;
@@ -58,9 +58,7 @@ internal static class WhatsAppTemplateDocumentUpload
 
     private static byte[] CreateSample()
     {
-        var (document, section) = PdfRenderer.CreateA4Document("Sample document");
-        section.AddParagraph("PDF");
-        using var rendered = PdfRenderer.Render(document);
+        using var rendered = PdfRenderer.RenderText("Sample document", "PDF");
         return rendered.ToArray();
     }
 }

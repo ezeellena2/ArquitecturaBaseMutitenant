@@ -45,6 +45,13 @@ internal static class PdfRenderer
         }
     }
 
+    public static MemoryStream RenderText(string title, string paragraph)
+    {
+        var (document, section) = CreateA4Document(title);
+        section.AddParagraph(paragraph);
+        return Render(document);
+    }
+
     private sealed class EmbeddedFontResolver : IFontResolver
     {
         public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic) => new(FontFamily, bold, italic);
