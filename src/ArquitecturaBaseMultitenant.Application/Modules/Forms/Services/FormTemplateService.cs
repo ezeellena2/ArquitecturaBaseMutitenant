@@ -88,7 +88,7 @@ internal sealed class FormTemplateService(IFormTemplateRepository repository, IF
                 if (await repository.FindCategoryAsync(request.CategoryId, token) is null) return FormTemplateCategoryErrors.NotFound;
                 var current = await CurrentVersionAsync(template, token);
                 var previous = template.HasUnpublishedChanges;
-                var edited = template.SaveDraft(package, request.CategoryId, current);
+                var edited = template.SaveDraft(package, request.CategoryId, current, clock.GetUtcNow().UtcDateTime);
                 if (edited.IsFailure) return edited.Error;
                 repository.MarkUpdated(template);
                 var changes = new SecurityEventChanges();

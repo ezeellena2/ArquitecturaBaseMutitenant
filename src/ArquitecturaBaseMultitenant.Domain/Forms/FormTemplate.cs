@@ -26,6 +26,8 @@ public sealed class FormTemplate : Entity, IGlobalSecurityAudited, IVersioned
     public Guid? PublishedCategoryId { get; private set; }
     public DateTime? LastPublishedAtUtc { get; private set; }
     public bool HasUnpublishedChanges { get; private set; }
+    /// <summary>Cuándo se guardó el borrador por última vez; publicar y retirar no lo cambian. Nulo en las anteriores a la columna.</summary>
+    public DateTime? DraftSavedAtUtc { get; private set; }
     public DateTime? RetiredAtUtc { get; private set; }
     public Guid? RetiredByUserId { get; private set; }
     public string? RetirementReason { get; private set; }
@@ -45,9 +47,10 @@ public sealed class FormTemplate : Entity, IGlobalSecurityAudited, IVersioned
         };
     }
 
-    public Result SaveDraft(FormTemplatePackage draft, Guid categoryId, FormTemplateVersion? current)
+    public Result SaveDraft(FormTemplatePackage draft, Guid categoryId, FormTemplateVersion? current, DateTime savedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(draft);
+        if (savedAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("The save instant must be UTC.", nameof(savedAtUtc));
         if (categoryId == Guid.Empty) throw new ArgumentException("A category is required.", nameof(categoryId));
         RequireCurrentVersion(current);
         if (draft.Name.Length > FormsTextLimits.FormName) return FormTemplateErrors.Invalid;
@@ -57,6 +60,7 @@ public sealed class FormTemplate : Entity, IGlobalSecurityAudited, IVersioned
         if (current is not null) PublishedCategoryId ??= CategoryId;
         CategoryId = categoryId;
         HasUnpublishedChanges = draft.ContentHash != current?.ContentHash || CategoryId != PublishedCategoryId;
+        DraftSavedAtUtc = savedAtUtc;
         return Result.Success();
     }
 

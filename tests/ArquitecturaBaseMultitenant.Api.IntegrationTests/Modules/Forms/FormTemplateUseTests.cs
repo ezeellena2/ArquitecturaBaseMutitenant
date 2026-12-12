@@ -191,8 +191,8 @@ public sealed class FormTemplateUseTests(ApiFactory factory)
             [new(catalog, "Tipos de visita", FormCatalogSource.Manual, FormCatalogValueType.Text, [], [new("UNO", "Primera opción")])],
             [new(FormRuleEvent.Received, [new(field, "in", ["UNO"], catalog)], [new(FormRuleActionKind.RequestApproval, "Supervisor")])],
             new("Comprobante de visita", FormPdfStyle.Classic, true, [], false, false, [], null));
-        Assert.True(template.SaveDraft(draft.ToPackage(), category.Id, null).IsSuccess);
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        Assert.True(template.SaveDraft(draft.ToPackage(), category.Id, null, now).IsSuccess);
         var version = template.Publish(null, "Publicar caso de copia", Guid.CreateVersion7(), now).Value.VersionToAdd!;
         Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {

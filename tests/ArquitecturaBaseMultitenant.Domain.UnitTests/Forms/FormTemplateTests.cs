@@ -58,12 +58,12 @@ public sealed class FormTemplateTests
         var draft = FormTemplatePackage.Read("""
             {"format":1,"name":"Visita","catalogs":[{"name":"Precio","items":[{"value":12.0,"code":"A"}]}]}
             """);
-        Assert.True(template.SaveDraft(draft, category, null).IsSuccess);
+        Assert.True(template.SaveDraft(draft, category, null, FirstPublicationUtc).IsSuccess);
         var published = Assert.IsType<FormTemplateVersion>(template.Publish(null, "Primera versión", operatorId, FirstPublicationUtc)
             .Value.VersionToAdd);
 
         var changed = FormTemplatePackage.Read("""{"format":1,"name":"Visita anual"}""");
-        Assert.True(template.SaveDraft(changed, category, published).IsSuccess);
+        Assert.True(template.SaveDraft(changed, category, published, FirstPublicationUtc).IsSuccess);
         Assert.True(template.HasUnpublishedChanges);
         Assert.Equal(2, template.NextVersionNumber(published));
         Assert.Equal("Visita", published.Name);
@@ -72,11 +72,11 @@ public sealed class FormTemplateTests
             {"catalogs":[{"items":[{"code":"A","value":12}],"name":"Precio"}],"name":"Visita","format":1}
             """);
         Assert.Equal(draft.ContentHash, reordered.ContentHash);
-        Assert.True(template.SaveDraft(reordered, category, published).IsSuccess);
+        Assert.True(template.SaveDraft(reordered, category, published, FirstPublicationUtc).IsSuccess);
         Assert.False(template.HasUnpublishedChanges);
         Assert.Equal(1, template.NextVersionNumber(published));
 
-        Assert.True(template.SaveDraft(changed, category, published).IsSuccess);
+        Assert.True(template.SaveDraft(changed, category, published, FirstPublicationUtc).IsSuccess);
         Assert.True(template.Retire("Cambió el contenido", operatorId, FirstPublicationUtc.AddDays(1)).IsSuccess);
         var next = Assert.IsType<FormTemplateVersion>(template.Republish(published, "Nuevo contenido", operatorId,
             FirstPublicationUtc.AddDays(2)).Value.VersionToAdd);
@@ -84,6 +84,21 @@ public sealed class FormTemplateTests
         Assert.Equal("Visita anual", next.Name);
         Assert.NotEqual(published.Id, next.Id);
         Assert.NotEqual(published.ContentHash, next.ContentHash);
+    }
+
+    [Fact]
+    public void Publishing_and_retiring_keep_the_moment_the_draft_was_saved()
+    {
+        var category = Guid.CreateVersion7();
+        var operatorId = Guid.CreateVersion7();
+        var template = FormTemplate.Create("Visita", category).Value;
+        Assert.Null(template.DraftSavedAtUtc);
+        var saved = FirstPublicationUtc.AddHours(-1);
+        Assert.True(template.SaveDraft(FormTemplatePackage.Read(template.Draft), category, null, saved).IsSuccess);
+        Assert.True(template.Publish(null, "Primera versión", operatorId, FirstPublicationUtc).IsSuccess);
+        Assert.True(template.Retire("Pausa", operatorId, FirstPublicationUtc.AddDays(1)).IsSuccess);
+
+        Assert.Equal(saved, template.DraftSavedAtUtc);
     }
 
     [Fact]
@@ -97,16 +112,16 @@ public sealed class FormTemplateTests
         var published = Assert.IsType<FormTemplateVersion>(template.Publish(null, "Primera versión", operatorId, FirstPublicationUtc)
             .Value.VersionToAdd);
 
-        Assert.True(template.SaveDraft(draft, alternative, published).IsSuccess);
+        Assert.True(template.SaveDraft(draft, alternative, published, FirstPublicationUtc).IsSuccess);
         Assert.Equal(original, template.PublishedCategoryId);
         Assert.True(template.HasUnpublishedChanges);
         Assert.Equal(2, template.NextVersionNumber(published));
 
-        Assert.True(template.SaveDraft(draft, original, published).IsSuccess);
+        Assert.True(template.SaveDraft(draft, original, published, FirstPublicationUtc).IsSuccess);
         Assert.False(template.HasUnpublishedChanges);
         Assert.Equal(1, template.NextVersionNumber(published));
 
-        Assert.True(template.SaveDraft(draft, alternative, published).IsSuccess);
+        Assert.True(template.SaveDraft(draft, alternative, published, FirstPublicationUtc).IsSuccess);
         Assert.Equal(2, template.Publish(published, "Nueva categoría", operatorId, FirstPublicationUtc.AddDays(1)).Value.Number);
         Assert.Equal(alternative, template.PublishedCategoryId);
         Assert.False(template.HasUnpublishedChanges);

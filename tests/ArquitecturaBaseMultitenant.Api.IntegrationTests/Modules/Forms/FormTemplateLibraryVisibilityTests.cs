@@ -78,9 +78,9 @@ public sealed class FormTemplateLibraryVisibilityTests(ApiFactory factory)
         var retired = FormTemplate.Create("Plantilla retirada", hiddenCategory.Id).Value;
         var package = new FormTemplateDraft(PublishedName, "Relevamiento de prueba", "VIS", "Enviar", FormAudience.Employees,
             [new(Guid.CreateVersion7(), FormQuestionType.ShortText, "Hallazgo", false)], [], [], []);
-        Assert.True(published.SaveDraft(package.ToPackage(), visibleCategory.Id, null).IsSuccess);
+        Assert.True(published.SaveDraft(package.ToPackage(), visibleCategory.Id, null, createdAt).IsSuccess);
         var version = published.Publish(null, "Publicación inicial", actorId, createdAt).Value.VersionToAdd!;
-        Assert.True(published.SaveDraft((package with { Name = UpdatedDraftName }).ToPackage(), visibleCategory.Id, version).IsSuccess);
+        Assert.True(published.SaveDraft((package with { Name = UpdatedDraftName }).ToPackage(), visibleCategory.Id, version, createdAt).IsSuccess);
         var retiredVersion = retired.Publish(null, "Publicación anterior", actorId, createdAt).Value.VersionToAdd!;
         Assert.True(retired.Retire("Ya no se ofrece", actorId, createdAt).IsSuccess);
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>

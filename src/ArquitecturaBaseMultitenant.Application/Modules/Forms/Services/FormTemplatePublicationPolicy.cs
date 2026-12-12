@@ -54,7 +54,8 @@ internal sealed class FormTemplatePublicationPolicy(FormTemplateDraftBuilder bui
         if (failure is null && template.State == FormTemplateState.Published && !template.HasUnpublishedChanges)
             failure = FormTemplateErrors.NothingToPublish;
         return new FormTemplatePublicationCheck(new(failure is null, expectedNumber,
-            template.ModifiedAtUtc ?? template.CreatedAtUtc, [.. issues.Take(FormLimits.MaxPublicationIssues)], changes), failure);
+            // Las que se guardaron antes de que existiera la columna toman su última modificación.
+            template.DraftSavedAtUtc ?? template.ModifiedAtUtc ?? template.CreatedAtUtc, [.. issues.Take(FormLimits.MaxPublicationIssues)], changes), failure);
     }
 
     private static Error? CheckContent(FormTemplateDraft draft, FormDraft form, List<FormPublicationIssueResponse> issues)

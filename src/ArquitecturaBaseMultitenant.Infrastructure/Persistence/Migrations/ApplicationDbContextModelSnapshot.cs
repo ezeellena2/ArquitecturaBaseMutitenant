@@ -4343,6 +4343,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<DateTime?>("DraftSavedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("HasUnpublishedChanges")
                         .HasColumnType("boolean");
 
