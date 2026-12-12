@@ -9,6 +9,7 @@ public interface IMemberNoticeReader
     Task<MemberDocumentPreferencesRow?> FindDocumentPreferencesAsync(Guid userId, CancellationToken ct);
 
     Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+    Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, Guid? organizationRoleId, CancellationToken ct);
     Task<IReadOnlyList<MemberNoticeRow>> ListRoleNoticeRecipientsAsync(Guid roleId, Guid? afterUserId, int limit, CancellationToken ct);
     Task<bool> HasActiveRoleHolderWithPermissionAsync(Guid roleId, string permission, IReadOnlyCollection<Guid> excludedUsers,
         CancellationToken ct);

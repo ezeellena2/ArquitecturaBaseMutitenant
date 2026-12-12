@@ -75,15 +75,19 @@ internal sealed partial class WhatsAppCloudClient
             || !await services.GetRequiredService<IPlatformTenantFeatureAvailability>().IsBusinessModuleEnabledAsync(organization, "forms", ct))
             return OutboxDeliveryReceipt.Deferred(FormNoticesModuleOffCode);
 
+        var guard = services.GetService<IStructuredNoticeDeliveryGuard>();
+        if (notice.OrganizationRoleId is { } roleId && (guard is null || !await guard.CanDeliverToRoleMemberAsync(roleId, notice.RecipientId, ct)))
+            return Definitive(StructuredActionErrors.NoLongerInRoleCode);
+
         var chat = await services.GetRequiredService<IWhatsAppFormActionReader>().FindChatAsync(notice.ChatId, ct);
-        if (chat is null || chat.ChannelId != row.Id || chat.WaId != message.To) return Definitive(WhatsAppSendFailures.NotAllowed);
+        if (chat is null || chat.ChannelId != row.Id || chat.WaId != message.To
+            || notice.OrganizationRoleId.HasValue && chat.Inbox != WhatsAppInbox.Internal) return Definitive(WhatsAppSendFailures.NotAllowed);
         var recipient = chat.Inbox == WhatsAppInbox.Internal ? StructuredRecipient.Member(notice.RecipientId) : StructuredRecipient.Contact(notice.RecipientId);
         var targets = services.GetRequiredService<WhatsAppFormActionTargetResolver>();
         if (!await targets.MatchesAsync(chat, recipient, ct)
             || (notice.VerifiedCustomerAccountId is { } verifiedOwner && await targets.VerifiedAccountAsync(chat.WaId, ct) != verifiedOwner))
             return Definitive(WhatsAppSendFailures.NotAllowed);
-        if (notice.Location is { } location && (services.GetService<IStructuredNoticeDeliveryGuard>() is not { } guard
-            || !await guard.CanDeliverLocationAsync(location.RecordId, location.AccountId, ct)))
+        if (notice.Location is { } location && (guard is null || !await guard.CanDeliverLocationAsync(location.RecordId, location.AccountId, ct)))
             return Definitive(WhatsAppSendFailures.NotAllowed);
 
         if (notice.TemplateId is not { } templateId)

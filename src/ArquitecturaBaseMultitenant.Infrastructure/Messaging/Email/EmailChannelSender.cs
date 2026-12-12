@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -48,23 +49,24 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
                 return OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true);
             }
         }
-        if (message.Attachments is not { Count: > 0 } && message.NoticeLocation is null)
+        if (message.Attachments is not { Count: > 0 } && message.NoticeLocation is null && message.NoticeRole is null)
             return Receipt(await transport.SendAsync(message, cancellationToken));
         if (tenantRunner is null || organizationId is not { } tenant)
-            return OutboxDeliveryReceipt.Rejected(AttachmentUnavailableCode, retryable: false);
+            return OutboxDeliveryReceipt.Rejected(message.NoticeRole is null ? AttachmentUnavailableCode : StructuredActionErrors.NoLongerInRoleCode,
+                retryable: false);
 
         var prepared = new List<EmailAttachment>(message.Attachments?.Count ?? 0);
         try
         {
             try
             {
-                if (!await tenantRunner.RunInScopeAsync(tenant, (services, ct) => PrepareAsync(services, message, prepared, ct),
-                    cancellationToken))
-                    return OutboxDeliveryReceipt.Rejected(AttachmentUnavailableCode, retryable: false);
+                var issue = await tenantRunner.RunInScopeAsync(tenant, (services, ct) => PrepareAsync(services, message, prepared, ct),
+                    cancellationToken);
+                if (issue is not null) return OutboxDeliveryReceipt.Rejected(issue, retryable: false);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                // La lectura o la copia del adjunto falló antes de entregar el correo al transporte.
+                // Una lectura de despacho o la copia del adjunto falló antes de entregar el correo al transporte.
                 return OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true);
             }
 
@@ -76,13 +78,15 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
         }
     }
 
-    private static async Task<bool> PrepareAsync(IServiceProvider services, EmailMessage message, List<EmailAttachment> prepared, CancellationToken ct)
+    private static async Task<string?> PrepareAsync(IServiceProvider services, EmailMessage message, List<EmailAttachment> prepared, CancellationToken ct)
     {
-        if (message.Attachments is { Count: > 0 } attachments && !await OpenAttachmentsAsync(services, attachments, prepared, ct))
-            return false;
-        return message.NoticeLocation is not { } point
-            || services.GetService<IStructuredNoticeDeliveryGuard>() is { } guard
-            && await guard.CanDeliverLocationAsync(point.RecordId, point.LocationAccountId, ct);
+        var guard = services.GetService<IStructuredNoticeDeliveryGuard>();
+        var attachmentsReady = message.Attachments is not { Count: > 0 } attachments || await OpenAttachmentsAsync(services, attachments, prepared, ct);
+        var locationReady = message.NoticeLocation is not { } point
+            || guard is not null && await guard.CanDeliverLocationAsync(point.RecordId, point.LocationAccountId, ct);
+        if (message.NoticeRole is { } role && (guard is null || !await guard.CanDeliverToRoleMemberAsync(role.RoleId, role.UserId, ct)))
+            return StructuredActionErrors.NoLongerInRoleCode;
+        return attachmentsReady && locationReady ? null : AttachmentUnavailableCode;
     }
 
     private static async Task<bool> OpenAttachmentsAsync(IServiceProvider services, IReadOnlyList<EmailAttachment> documents,

@@ -30,7 +30,7 @@ internal sealed class FormWhatsAppActionNotifier(FormWhatsAppRecipientBuilder ta
             foreach (var target in group)
             {
                 var key = NoticeKey(context.Execution.Id, target.Recipient);
-                items.Add(new PreparedNotice(target, message.Address(key, target.Recipient), message.Failure));
+                items.Add(new PreparedNotice(target, message.Address(key, target.Recipient, context.Action.RoleId), message.Failure));
             }
         }
         return new Prepared(this, context, items, failure);
@@ -54,7 +54,7 @@ internal sealed class FormWhatsAppActionNotifier(FormWhatsAppRecipientBuilder ta
             && candidate.Recipient.ContactId == recipient.ContactId);
         if (target is null || await content.BuildAsync(context, target.Culture, target.TimeZoneId, ct) is not { Failure: null } message)
             return FormActionExecutionErrors.NotRetryable;
-        var sent = await channel.SendAsync(message.Address(Guid.CreateVersion7(), target.Recipient), ct);
+        var sent = await channel.SendAsync(message.Address(Guid.CreateVersion7(), target.Recipient, context.Action.RoleId), ct);
         if (sent.IsFailure || sent.Value.OutboxMessageId is not { } outbox) return FormActionExecutionErrors.NotRetryable;
         recipient.SetLocationAccount(sent.Value.LocationAccountId);
         return outbox;
@@ -64,13 +64,16 @@ internal sealed class FormWhatsAppActionNotifier(FormWhatsAppRecipientBuilder ta
     {
         var needsNotice = false;
         var anyApplicable = false;
+        var roleId = context.Action.RoleId;
+        var memberIds = plan.Select(item => item.Target.Recipient.UserId).OfType<Guid>().ToArray();
+        var available = (await roles.CurrentRecipientsAsync(memberIds, roleId, ct)).Select(member => member.UserId).ToHashSet();
         foreach (var item in plan)
         {
             var target = item.Target.Recipient;
             var row = FormActionRecipient.Create(context.Execution.Id, target.UserId is null ? FormActionRecipientKind.Contact : FormActionRecipientKind.Member,
                 Channel, target.UserId, target.ContactId);
-            if (target.UserId is { } user && await roles.RecipientFailureAsync(user, context.Action.RoleId, ct) is { } membership)
-                row.UpdateDelivery(FormActionRecipientState.NotApplicable, membership);
+            if (target.UserId is { } user && !available.Contains(user))
+                row.UpdateDelivery(FormActionRecipientState.NotApplicable, FormActionRoleGuard.RecipientFailure(roleId));
             else if (item.Failure is { } failure)
                 row.UpdateDelivery(FormActionRecipientState.Failed, failure);
             else

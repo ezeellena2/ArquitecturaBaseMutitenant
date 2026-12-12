@@ -48,6 +48,8 @@ Las acciones que mandan un mensaje o un correo llevan esa casilla, y «Mandar el
 
 El despacho abre el adjunto por `FileId` en la organización de la fila de salida y revalida la vigencia de la respuesta antes de entregar un mapa. Si falta el adjunto o la ubicación quedó fuera de alcance, falla el aviso completo. La retención de la cola consolida el estado final antes de borrar su fila. `Forms:EnableDocumentNotices` habilita encolar esos payloads en el despliegue siguiente a instalar lectores compatibles en todas las imágenes admitidas, incluidas las de reversión. WhatsApp con documento exige además la prueba I1 de E10. [ADR 0060](../../decisions/0060-dos-versiones-conviven.md) · [ADR 0075](../../decisions/0075-archivos-en-el-nucleo.md)
 
+Los avisos por rol guardan su identificador en el payload cifrado de cada destinatario. El canal comprueba el rol en la organización de la salida y registra «No aplica» si la persona dejó de tenerlo. Antes del primer aviso por rol en preproducción, todas las copias que reclaman la cola, incluidas las de reversión, tienen que leer ese dato opcional.
+
 ## El PDF (59, 82, 106, 236 y 263)
 
 - un diseño con revisiones propias, con «Guardar diseño»: nombre, tres estilos, que se eligen con la pieza (262), color, encabezado, secciones con título y orden, mostrar u ocultar preguntas, «Incluir las fotos», quién aprobó, hasta 3 firmas y pie. Sin editor libre (59);

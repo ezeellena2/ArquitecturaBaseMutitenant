@@ -20,7 +20,7 @@ public sealed record StructuredActionDocument(Guid FileId, string FileName, Guid
 
 public sealed record StructuredActionMessage(Guid Key, StructuredRecipient Recipient, string Text,
     StructuredActionTemplateInput? Template = null, StructuredActionDocument? Document = null,
-    StructuredActionLocation? Location = null, StructuredActionNotice? Notice = null)
+    StructuredActionLocation? Location = null, StructuredActionNotice? Notice = null, Guid? OrganizationRoleId = null)
 {
     public override string ToString() => nameof(StructuredActionMessage);
 }
@@ -46,6 +46,7 @@ public static class StructuredActionErrors
     public const string NoConversationCode = "StructuredAction.Conversation.NotFound";
     public const string WindowClosedCode = "StructuredAction.Delivery.WindowClosed";
     public const string TemplateUnavailableCode = "StructuredAction.Delivery.TemplateUnavailable";
+    public const string NoLongerInRoleCode = "StructuredAction.Delivery.NoLongerInRole";
     public static readonly Error NoConversation = Error.NotFound(NoConversationCode, "No chat is available for this recipient.");
     public static readonly Error WindowClosed = Error.Conflict(WindowClosedCode, "The chat window is closed.");
     public static readonly Error TemplateUnavailable = Error.Conflict(TemplateUnavailableCode, "The approved template is unavailable.");

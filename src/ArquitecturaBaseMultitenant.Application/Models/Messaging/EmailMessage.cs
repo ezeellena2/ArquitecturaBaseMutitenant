@@ -18,11 +18,17 @@ public sealed record EmailMessage(string To, string Subject, string HtmlBody, st
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public EmailNoticeLocation? NoticeLocation { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EmailNoticeRole? NoticeRole { get; init; }
+
     public override string ToString() => "EmailMessage [redacted]";
 }
 
 /// <summary>Referencia privada para revalidar una ubicación que aparece en el texto antes de despachar.</summary>
 public sealed record EmailNoticeLocation(Guid RecordId, Guid? LocationAccountId);
+
+/// <summary>El correo de un rol revalida a ese miembro dentro de la organización de la fila de salida.</summary>
+public sealed record EmailNoticeRole(Guid RoleId, Guid UserId);
 
 /// <summary>La cola conserva el vínculo. El canal abre el contenido al despachar dentro de la organización del mensaje.</summary>
 public sealed record EmailAttachment(Guid FileId, string FileName, string MediaType)

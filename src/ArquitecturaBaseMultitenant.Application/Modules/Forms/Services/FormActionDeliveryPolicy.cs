@@ -11,6 +11,8 @@ internal static class FormActionDeliveryPolicy
         StructuredActionDeliveryState.Sent => FormActionRecipientState.Sent,
         StructuredActionDeliveryState.Delivered => FormActionRecipientState.Delivered,
         StructuredActionDeliveryState.Read => FormActionRecipientState.Read,
+        StructuredActionDeliveryState.Failed when state.FailureCode == StructuredActionErrors.NoLongerInRoleCode =>
+            FormActionRecipientState.NotApplicable,
         StructuredActionDeliveryState.Failed => FormActionRecipientState.Failed,
         StructuredActionDeliveryState.Unconfirmed => FormActionRecipientState.Unconfirmed,
         _ => FormActionRecipientState.Pending,
@@ -22,6 +24,7 @@ internal static class FormActionDeliveryPolicy
         StructuredActionErrors.NoConversationCode => "NoConversation",
         StructuredActionErrors.WindowClosedCode or "WhatsApp.Send.WindowClosed" => "WindowClosed",
         StructuredActionErrors.TemplateUnavailableCode => "TemplateUnavailable",
+        StructuredActionErrors.NoLongerInRoleCode => FormActionRecipient.NoLongerInRoleFailureCode,
         _ => "SendFailed",
     };
 }

@@ -289,6 +289,8 @@ public sealed class EmailDeliveryTests
     {
         public bool Allowed { get; set; }
 
+        public Task<bool> CanDeliverToRoleMemberAsync(Guid roleId, Guid userId, CancellationToken ct) => Task.FromResult(false);
+
         public Task<bool> CanDeliverLocationAsync(Guid recordId, Guid? locationAccountId, CancellationToken ct) =>
             Task.FromResult(Allowed && recordId == expectedRecord && locationAccountId == expectedAccount);
     }

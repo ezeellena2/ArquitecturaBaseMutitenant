@@ -19,12 +19,21 @@ internal sealed partial class MemberDirectoryReader
                 select new MemberDocumentPreferencesRow(user.DisplayName, user.TimeZoneId)).SingleOrDefaultAsync(ct);
     }
 
-    public async Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    public Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
+        ListNoticeRecipientsAsync(userIds, organizationRoleId: null, ct);
+
+    public async Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, Guid? organizationRoleId,
+        CancellationToken ct)
     {
         if (userIds.Count == 0) return [];
         var tenantId = tenantContext.RequiredTenantId;
         var wanted = userIds.ToArray();
         var members = ActiveNoticeMembers(tenantId).Where(member => wanted.Contains(member.UserId));
+        if (organizationRoleId is { } roleId)
+        {
+            var holders = OrganizationRoleHolders(tenantId, roleId);
+            members = members.Where(member => holders.Contains(member.MemberId));
+        }
         return await NoticeRecipients(members.OrderBy(row => row.UserId)).ToListAsync(ct);
     }
 

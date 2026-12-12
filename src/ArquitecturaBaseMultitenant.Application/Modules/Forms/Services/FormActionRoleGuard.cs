@@ -1,4 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -27,13 +29,26 @@ internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader
             ? null : "RoleWithoutMembers";
     }
 
-    internal async Task<string?> RecipientFailureAsync(Guid userId, Guid? roleId, CancellationToken ct)
-    {
-        if ((await members.ListNoticeRecipientsAsync([userId], ct)).Count == 0)
-            return roleId.HasValue ? "NoLongerInRole" : "NotMember";
-        if (roleId is not { } expectedRoleId) return null;
+    internal Task<IReadOnlyList<MemberNoticeRow>> CurrentRecipientsAsync(IReadOnlyCollection<Guid> ids, Guid? roleId, CancellationToken ct) =>
+        members.ListNoticeRecipientsAsync(ids, roleId, ct);
 
-        var held = await roles.ListOrganizationRoleIdsAsync(userId, ct);
-        return held.Contains(expectedRoleId) ? null : "NoLongerInRole";
+    internal async Task<(IReadOnlyList<MemberNoticeRow> Members, string? Failure)> ResolveNoticeRoleAsync(Guid roleId, CancellationToken ct)
+    {
+        if (await roles.FindByIdAsync(roleId, ct) is not { Scope: RoleScope.Organization }) return ([], "RoleMissing");
+        var recipients = new List<MemberNoticeRow>();
+        Guid? after = null;
+        while (true)
+        {
+            var page = await members.ListRoleNoticeRecipientsAsync(roleId, after, PagedRequest.MaxPageSize, ct);
+            recipients.AddRange(page);
+            if (page.Count < PagedRequest.MaxPageSize) break;
+            after = page[^1].UserId;
+        }
+        return (recipients, recipients.Count == 0 ? "RoleWithoutMembers" : null);
     }
+
+    internal async Task<string?> RecipientFailureAsync(Guid userId, Guid? roleId, CancellationToken ct) =>
+        (await CurrentRecipientsAsync([userId], roleId, ct)).Count == 0 ? RecipientFailure(roleId) : null;
+
+    internal static string RecipientFailure(Guid? roleId) => roleId.HasValue ? FormActionRecipient.NoLongerInRoleFailureCode : "NotMember";
 }

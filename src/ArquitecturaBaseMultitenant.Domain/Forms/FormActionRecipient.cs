@@ -6,6 +6,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 public sealed class FormActionRecipient : Entity, ITenantOwned, IVersioned
 {
     public const string ReviewedFailureCode = "Reviewed";
+    public const string NoLongerInRoleFailureCode = "NoLongerInRole";
 
     private FormActionRecipient() { }
 

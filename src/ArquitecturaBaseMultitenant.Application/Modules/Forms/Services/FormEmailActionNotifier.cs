@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets, IFormActionRecipientRepository recipients,
     FormRuleMessageBuilder messages, FormEmailBrandingBuilder branding, FormEmailNoticeIssuer issuer,
-    DisplayFormatter formatting, IPayloadProtector protector, FormPdfPrivacyGuard privacy)
+    DisplayFormatter formatting, IPayloadProtector protector, FormPdfPrivacyGuard privacy, FormActionRoleGuard roles)
     : IFormActionEffect, IFormActionRecipientRetryChannel
 {
     public FormRuleActionKind Kind => FormRuleActionKind.SendEmail;
@@ -67,33 +67,37 @@ internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets,
 
     private async Task<FormActionOutcome> QueueAsync(FormActionContext context, IReadOnlyList<PreparedEmail> planned, CancellationToken ct)
     {
-        var (current, failure) = await targets.BuildAsync(context, ct);
-        if (failure is not null) return new FormActionOutcome(FormActionExecutionState.Failed, failure);
-        var available = current.ToHashSet();
+        var roleId = context.Action.EmailRecipient?.RoleId;
+        var memberIds = planned.Select(item => item.Target.UserId).OfType<Guid>().ToArray();
+        var available = (await roles.CurrentRecipientsAsync(memberIds, roleId, ct)).ToDictionary(member => member.UserId);
         var unresolved = false;
+        var anyApplicable = false;
         foreach (var item in planned)
         {
             var target = item.Target;
-            var canSend = available.Contains(target);
-            var protectedAddress = canSend && target.Address is { } email ? protector.Protect(email) : null;
+            var member = target.UserId is { } id ? available.GetValueOrDefault(id) : null;
+            var canSend = target.UserId is null || member is not null;
+            var address = target.UserId is null ? target.Address : member?.VerifiedEmail;
+            var protectedAddress = address is null ? null : protector.Protect(address);
             var recipient = FormActionRecipient.Create(context.Execution.Id, target.Kind, FormActionRecipientChannel.Email,
                 target.UserId, target.ContactId, protectedAddress);
             if (!canSend)
-                recipient.UpdateDelivery(FormActionRecipientState.NotApplicable, "NotMember");
-            else if (item.Email is { } message)
+                recipient.UpdateDelivery(FormActionRecipientState.NotApplicable, FormActionRoleGuard.RecipientFailure(roleId));
+            else if (item.Email is { } message && address is not null)
             {
-                recipient.SetOutboxMessage(await issuer.EnqueueAsync(message, target.UserId, ct));
+                recipient.SetOutboxMessage(await issuer.EnqueueAsync(message with { To = address }, target.UserId, ct));
                 recipient.SetLocationAccount(message.NoticeLocation?.LocationAccountId);
             }
             else
             {
-                recipient.UpdateDelivery(FormActionRecipientState.Failed, item.Failure);
+                recipient.UpdateDelivery(FormActionRecipientState.Failed, item.Failure ?? "NoEmail");
                 unresolved = true;
             }
             recipients.Add(recipient);
+            anyApplicable |= canSend;
         }
         if (unresolved) await issuer.EnqueueStallAsync(context.Execution.Id, ct);
-        return planned.Count == 0 ? FormActionOutcome.NotApplicable : FormActionOutcome.Done;
+        return anyApplicable ? FormActionOutcome.Done : FormActionOutcome.NotApplicable;
     }
 
     private sealed class Prepared(FormEmailActionNotifier owner, FormActionContext context, IReadOnlyList<PreparedEmail> emails,

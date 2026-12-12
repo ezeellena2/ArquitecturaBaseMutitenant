@@ -91,6 +91,7 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     {
         if (notice.ChatId == Guid.Empty || OrganizationId is null || OrganizationId == Guid.Empty || ChannelId is null || ChannelId == Guid.Empty
             || notice.DocumentId == Guid.Empty || notice.Location?.RecordId == Guid.Empty || notice.RecipientId == Guid.Empty
+            || notice.OrganizationRoleId == Guid.Empty
             || IsAuthentication || FileId is not null || LocationRequest || Flow is not null || LinkUrl is not null
             || ReplyButtons is not null || ListRows is not null || BroadcastOrganizationId is not null || BroadcastId is not null
             || DeliveryExpiresAtUtc is not { Kind: DateTimeKind.Utc }
@@ -125,7 +126,8 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
 
 public sealed record WhatsAppOutboundFormNotice(Guid ChatId, Guid RecipientId, Guid? TemplateId, Guid? DocumentId,
     ArquitecturaBaseMultitenant.Application.Models.StructuredData.StructuredActionLocation? Location,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? VerifiedCustomerAccountId = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? VerifiedCustomerAccountId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? OrganizationRoleId = null)
 {
     public override string ToString() => nameof(WhatsAppOutboundFormNotice);
 }

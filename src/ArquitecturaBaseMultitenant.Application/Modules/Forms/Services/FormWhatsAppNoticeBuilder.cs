@@ -42,8 +42,8 @@ internal sealed record FormWhatsAppNoticeContent(string FormName, string Text, S
 {
     internal static FormWhatsAppNoticeContent Invalid(string formName, string code) => new(formName, string.Empty, null, null, null, code);
 
-    internal StructuredActionMessage Address(Guid key, StructuredRecipient recipient) =>
-        new(key, recipient, Text, Template, Document, Location, new StructuredActionNotice(FormName));
+    internal StructuredActionMessage Address(Guid key, StructuredRecipient recipient, Guid? organizationRoleId) =>
+        new(key, recipient, Text, Template, Document, Location, new StructuredActionNotice(FormName), organizationRoleId);
 
     public override string ToString() => nameof(FormWhatsAppNoticeContent);
 }

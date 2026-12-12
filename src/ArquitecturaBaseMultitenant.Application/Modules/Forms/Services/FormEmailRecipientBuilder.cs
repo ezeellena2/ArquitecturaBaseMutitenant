@@ -2,22 +2,22 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormEmailRecipientBuilder(IMemberNoticeReader members, IRoleReader roles, IFormReader records,
+internal sealed class FormEmailRecipientBuilder(IMemberNoticeReader members, FormActionRoleGuard roles, IFormReader records,
     ITenantSettingsReader settings)
 {
-    private const int RolePageSize = 250;
-
     internal async Task<(IReadOnlyList<FormEmailTarget> Targets, string? Failure)> BuildAsync(FormActionContext context, CancellationToken ct)
     {
         var target = context.Action.EmailRecipient ?? throw new InvalidOperationException("An email action requires a recipient.");
         if (target.Kind == FormEmailRecipientKind.Role && target.RoleId is { } roleId)
-            return await RoleAsync(roleId, ct);
+        {
+            var (roleMembers, roleFailure) = await roles.ResolveNoticeRoleAsync(roleId, ct);
+            return ([.. roleMembers.Select(FromMember)], roleFailure);
+        }
         if (target.Kind == FormEmailRecipientKind.Member && target.UserId is { } user)
             return await MemberAsync(user, ct);
         if (target.Kind == FormEmailRecipientKind.Submitter && context.Record.RespondentUserId is { } submitter)
@@ -40,21 +40,6 @@ internal sealed class FormEmailRecipientBuilder(IMemberNoticeReader members, IRo
     {
         var member = (await members.ListNoticeRecipientsAsync([userId], ct)).SingleOrDefault();
         return member is null ? ([], "NotMember") : ([FromMember(member)], null);
-    }
-
-    private async Task<(IReadOnlyList<FormEmailTarget>, string?)> RoleAsync(Guid roleId, CancellationToken ct)
-    {
-        if (await roles.FindByIdAsync(roleId, ct) is not { Scope: RoleScope.Organization }) return ([], "RoleMissing");
-        var recipients = new List<FormEmailTarget>();
-        Guid? after = null;
-        while (true)
-        {
-            var page = await members.ListRoleNoticeRecipientsAsync(roleId, after, RolePageSize, ct);
-            recipients.AddRange(page.Select(FromMember));
-            if (page.Count < RolePageSize) break;
-            after = page[^1].UserId;
-        }
-        return (recipients, recipients.Count == 0 ? "RoleWithoutMembers" : null);
     }
 
     private static FormEmailTarget FromMember(MemberNoticeRow member) =>

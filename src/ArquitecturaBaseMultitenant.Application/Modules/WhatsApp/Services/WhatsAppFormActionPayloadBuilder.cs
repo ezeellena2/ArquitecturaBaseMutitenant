@@ -40,7 +40,7 @@ internal sealed class WhatsAppFormActionPayloadBuilder(IWhatsAppChannelRepositor
             capAtUtc: useText ? open.Value : null);
         var verifiedOwner = chat.Inbox == WhatsAppInbox.Customers ? await targets.VerifiedAccountAsync(chat.WaId, ct) : null;
         var route = new WhatsAppOutboundFormNotice(chat.Id, (message.Recipient.UserId ?? message.Recipient.ContactId)!.Value,
-            template?.Id, message.Document?.FileId, useText ? message.Location : null, verifiedOwner);
+            template?.Id, message.Document?.FileId, useText ? message.Location : null, verifiedOwner, message.OrganizationRoleId);
         var payload = new WhatsAppOutboundMessage(channel.PhoneNumberId, chat.WaId, template?.MetaName ?? string.Empty,
             template?.MetaLanguage ?? string.Empty, template is null ? [] : message.Template!.Variables,
             Body: useText ? text : null, ReplyExpiresAtUtc: useText ? open.Value : null, ChannelId: channel.Id,
