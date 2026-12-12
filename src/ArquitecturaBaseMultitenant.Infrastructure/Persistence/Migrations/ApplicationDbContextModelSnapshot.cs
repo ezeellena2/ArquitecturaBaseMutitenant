@@ -7258,6 +7258,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<byte[]>("Text")
                         .HasColumnType("bytea");
 
+                    b.Property<byte[]>("Transcript")
+                        .HasColumnType("bytea");
+
+                    b.Property<bool?>("TranscriptionFailed")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Wamid")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -7282,6 +7288,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"Text\" IS NOT NULL OR \"AuthorName\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "ChatId", "CreatedAtUtc", "Id");
+
+                    b.HasIndex(new[] { "TenantId", "CreatedAtUtc", "Id" }, "WhatsAppChatAudioRetention")
+                        .HasDatabaseName("IX_WhatsAppChatMessages_RetainedAudio")
+                        .HasFilter("\"Transcript\" IS NOT NULL OR \"TranscriptionFailed\" IS NOT NULL");
 
                     b.ToTable("WhatsAppChatMessages", "tenant");
                 });

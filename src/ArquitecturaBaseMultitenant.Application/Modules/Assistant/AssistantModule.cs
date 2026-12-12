@@ -79,6 +79,8 @@ public static class AssistantModule
         services.AddScoped<AssistantAgentSimulationBuilder>();
         services.AddScoped<AssistantChannelLedgerService>();
         services.AddScoped<IAssistantChannelLedgerService>(provider => provider.GetRequiredService<AssistantChannelLedgerService>());
+        services.AddScoped<IAssistantSpeechLedgerService>(provider => provider.GetRequiredService<AssistantChannelLedgerService>());
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Speech.ISpeechTranscriber, AssistantSpeechTranscriber>();
         services.AddScoped<IAssistantChannelExpiryService>(provider => provider.GetRequiredService<AssistantChannelLedgerService>());
         services.AddScoped<IConversationAgentSettings>(provider => provider.GetRequiredService<AssistantAgentService>());
         services.AddScoped<IConversationAgentReader>(provider => provider.GetRequiredService<AssistantAgentService>());

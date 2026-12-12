@@ -107,6 +107,8 @@ public sealed partial class WhatsAppInboxTests
         var message = Assert.Single(detail.GetProperty("messages").GetProperty("items").EnumerateArray(),
             item => item.TryGetProperty("file", out _));
         Assert.True(message.GetProperty("file").GetProperty("hasThumbnail").GetBoolean());
+        Assert.False(message.TryGetProperty("transcript", out _));
+        Assert.False(message.TryGetProperty("transcriptionFailed", out _));
         using var response = await manager.GetAsync(filePath + "/thumbnail", Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(AttachmentBytes, await response.Content.ReadAsByteArrayAsync(Ct));

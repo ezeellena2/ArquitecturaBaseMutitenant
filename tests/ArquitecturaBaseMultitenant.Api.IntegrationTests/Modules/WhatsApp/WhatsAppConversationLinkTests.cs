@@ -232,9 +232,17 @@ public sealed partial class WhatsAppConversationLinkTests(ApiFactory factory)
         version = 0u,
     };
 
-    private static async Task<IReadOnlyList<string?>> TextsAsync(HttpClient person, Guid linkId) =>
-        [.. (await JsonAsync(await person.GetAsync($"/api/me/whatsapp/conversations/{linkId}", Ct))).GetProperty("messages").GetProperty("items")
-            .EnumerateArray().Select(message => message.GetProperty("text").GetString())];
+    private static async Task<IReadOnlyList<string?>> TextsAsync(HttpClient person, Guid linkId)
+    {
+        var messages = (await JsonAsync(await person.GetAsync($"/api/me/whatsapp/conversations/{linkId}", Ct)))
+            .GetProperty("messages").GetProperty("items").EnumerateArray().ToArray();
+        Assert.All(messages, message =>
+        {
+            Assert.False(message.TryGetProperty("transcript", out _));
+            Assert.False(message.TryGetProperty("transcriptionFailed", out _));
+        });
+        return [.. messages.Select(message => message.GetProperty("text").GetString())];
+    }
 
     private async Task<Guid> VerifyPhoneAsync(Guid userId, string phone)
     {

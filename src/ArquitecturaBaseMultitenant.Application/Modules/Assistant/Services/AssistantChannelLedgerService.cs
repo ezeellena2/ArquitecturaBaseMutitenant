@@ -12,9 +12,13 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter channel, AssistantAgentSimulationWriter preview,
-    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantChannelLedgerService> logger) : IAssistantChannelLedgerService
+    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantChannelLedgerService> logger) : IAssistantChannelLedgerService, IAssistantSpeechLedgerService
 {
     public Task<Result<AssistantTurnWork>> AdmitAsync(ConversationTurn turn, AssistantFinancialBinding binding,
+        AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct) =>
+        AdmitAsync(AssistantChannelWorkIdentity.From(turn), binding, model, place, ct);
+
+    public Task<Result<AssistantTurnWork>> AdmitAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
         AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct) =>
         OperationLog.RunAsync<AssistantTurnWork>(logger, clock, "AssistantChannelAdmit", () => unitOfWork.ExecuteInTransactionAsync(
             token => channel.AdmitAsync(turn, binding, model, place, token), CommitPolicy.OnSuccess, ct));
@@ -24,10 +28,17 @@ internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter c
             token => channel.ExpireAsync(expired, token), CommitPolicy.OnSuccess, ct));
 
     public Task<Result> BeginAsync(ConversationTurn turn, AssistantFinancialBinding binding, CancellationToken ct) =>
+        BeginAsync(AssistantChannelWorkIdentity.From(turn), binding, ct);
+
+    public Task<Result> BeginAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantChannelBegin", () => unitOfWork.ExecuteInTransactionAsync(
             token => channel.BeginAsync(turn, binding, token), CommitPolicy.OnSuccess, ct));
 
     public Task<Result> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
+        bool validProposal, CancellationToken ct) =>
+        FinishAsync(AssistantChannelWorkIdentity.From(turn), binding, response, validProposal, ct);
+
+    public Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
         bool validProposal, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantChannelFinish", () => unitOfWork.ExecuteInTransactionAsync(
             token => channel.FinishAsync(turn, binding, response, validProposal, token), CommitPolicy.OnSuccess, ct));

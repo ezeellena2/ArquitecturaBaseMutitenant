@@ -435,6 +435,10 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                 ? EF.Property<WhatsAppFormNoticeKind?>(message, nameof(WhatsAppChatMessage.FormNoticeKind)) : null,
             FormNoticeName = typeof(T) == typeof(WhatsAppChatMessage)
                 ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.FormNoticeName)) : null,
+            Transcript = typeof(T) == typeof(WhatsAppChatMessage)
+                ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.Transcript)) : null,
+            TranscriptionFailed = typeof(T) == typeof(WhatsAppChatMessage)
+                ? EF.Property<bool?>(message, nameof(WhatsAppChatMessage.TranscriptionFailed)) : null,
             AssistantActionId = typeof(T) == typeof(WhatsAppChatMessage)
                 ? context.Set<WhatsAppAssistantAction>().Where(action => action.TenantId == tenant.TenantId &&
                     action.ChatId == message.ChatId && action.MessageId == message.Id).Select(action => (Guid?)action.Id).FirstOrDefault()
@@ -455,6 +459,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             SentFromPhone = row.SentFromPhone,
             FormNotice = row.FormNoticeKind is { } kind && row.FormNoticeName is { } name ? new(kind, name) : null,
             AssistantActionId = row.AssistantActionId,
+            Transcript = row.Transcript,
+            TranscriptionFailed = row.TranscriptionFailed,
             Location = point is null ? null : new(point.Latitude, point.Longitude),
         };
     }
@@ -544,5 +550,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         public WhatsAppFormNoticeKind? FormNoticeKind { get; init; }
         public string? FormNoticeName { get; init; }
         public Guid? AssistantActionId { get; init; }
+        public string? Transcript { get; init; }
+        public bool? TranscriptionFailed { get; init; }
     }
 }

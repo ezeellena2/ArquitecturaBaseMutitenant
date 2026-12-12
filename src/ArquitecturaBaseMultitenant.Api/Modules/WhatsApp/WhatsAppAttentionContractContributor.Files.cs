@@ -25,7 +25,8 @@ internal sealed partial class WhatsAppAttentionContractContributor
             return;
 
         schemas[personalForm] = WithoutFileProperties(form, "formId", "recordId", "files", "fileCount", "retrying");
-        var personalMessageSchema = WithoutFileProperties(message, "file", "location", "locationRequest", "formNotice", "assistantActionId", "transcript");
+        var personalMessageSchema = WithoutFileProperties(message, "file", "location", "locationRequest", "formNotice",
+            "assistantActionId", "transcript", "transcriptionFailed");
         personalMessageSchema.Properties!["form"] = new OpenApiSchema
         {
             OneOf =

@@ -84,8 +84,10 @@ public sealed class ConversationAgentContractTests
         var personal = schemas.GetProperty("PersonalWhatsAppChatMessageResponse").GetProperty("properties");
         Assert.True(organization.TryGetProperty("assistantActionId", out _));
         Assert.True(organization.TryGetProperty("transcript", out _));
+        Assert.True(organization.TryGetProperty("transcriptionFailed", out _));
         Assert.False(personal.TryGetProperty("assistantActionId", out _));
         Assert.False(personal.TryGetProperty("transcript", out _));
+        Assert.False(personal.TryGetProperty("transcriptionFailed", out _));
     }
 
     private static JsonDocument ReadContract() =>

@@ -49,6 +49,11 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppMessageRetentionService, WhatsAppMessageRetentionService>();
         services.AddScoped<IWhatsAppChatFileService, WhatsAppChatFileService>();
         services.AddScoped<IQueuedMessageConsumer<Models.DownloadChatMedia>>(provider => provider.GetRequiredService<IWhatsAppChatFileService>());
+        services.AddScoped<WhatsAppChatAudioPolicy>();
+        services.AddScoped<WhatsAppChatAudioWriter>();
+        services.AddScoped<IWhatsAppChatAudioService, WhatsAppChatAudioService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.TranscribeWhatsAppChatAudio>>(provider =>
+            provider.GetRequiredService<IWhatsAppChatAudioService>());
         services.AddScoped<WhatsAppInboundMediaWriter>();
         services.AddScoped<WhatsAppFlowLocationWriter>();
         services.AddScoped<WhatsAppOrganizationInboundContentWriter>();

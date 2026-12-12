@@ -7,7 +7,8 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Registra el vínculo y la descarga durable junto con el mensaje de atención.</summary>
-internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository files, IMessageQueue queue, IPayloadProtector protector)
+internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository files, IMessageQueue queue, IPayloadProtector protector,
+    WhatsAppModulePolicy modules)
 {
     public string? Unprotect(string? cipher) => cipher is null ? null : protector.Unprotect(cipher);
 
@@ -26,5 +27,8 @@ internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository fil
         files.Add(link);
         if (link.CanDownload)
             await queue.SendAsync(new DownloadChatMedia(tenantId, message.ChatId, message.Id), ct);
+        else if (tenantId is not null && message.MediaKind == WhatsAppMediaKind.Audio &&
+            await modules.IsAssistantCurrentEnabledAsync(ct))
+            await queue.SendAsync(new TranscribeWhatsAppChatAudio(tenantId, message.ChatId, message.Id), ct);
     }
 }

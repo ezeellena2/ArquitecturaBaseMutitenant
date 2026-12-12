@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persi
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Speech;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -84,6 +85,12 @@ public static class AssistantModule
             .AddHttpMessageHandler(() => new AssistantProviderConnectHandler());
         services.AddScoped<AnthropicChatClientBuilder>();
         services.AddScoped<IChatClientFactory, AnthropicChatClientFactory>();
+        services.AddOptions<AssistantSpeechOptions>().BindConfiguration(AssistantSpeechOptions.SectionName);
+        services.AddExternalHttpClient(OpenAiSpeechClient.TransportName, ExternalHttpProfile.ProviderApi,
+                connectTimeout: AssistantProviderConnectHandler.ConnectTimeout)
+            .AddHttpMessageHandler(() => new AssistantProviderConnectHandler());
+        services.AddScoped<IAssistantSpeechClient, OpenAiSpeechClient>();
+        services.AddScoped<IModuleDataSeedContributor, AssistantSpeechModelSeed>();
         services.AddScoped<IAssistantAttachmentRepository, AssistantAttachmentRepository>();
         services.AddScoped<IAssistantAttachmentContentReader, AssistantAttachmentContentReader>();
         services.AddScoped<IAssistantExportRenderer, Export.AssistantExportRenderer>();

@@ -15,6 +15,27 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     public Guid? FormActionNoticeId { get; private set; }
     public WhatsAppFormNoticeKind? FormNoticeKind { get; private set; }
     public string? FormNoticeName { get; private set; }
+    public string? Transcript { get; private set; }
+    public bool? TranscriptionFailed { get; private set; }
+
+    public bool RecordTranscription(string? text)
+    {
+        if (Kind != WhatsAppChatMessageKind.Media || MediaKind != WhatsAppMediaKind.Audio ||
+            Direction != WhatsAppMessageDirection.Inbound || Transcript is not null || TranscriptionFailed is true)
+            return false;
+        var normalized = text?.Trim();
+        Transcript = string.IsNullOrWhiteSpace(normalized) ? null :
+            normalized.Length <= WhatsAppTextLimits.MessageText ? normalized : normalized[..WhatsAppTextLimits.MessageText];
+        TranscriptionFailed = Transcript is null ? true : null;
+        return true;
+    }
+
+    public override void ClearContent()
+    {
+        base.ClearContent();
+        Transcript = null;
+        TranscriptionFailed = null;
+    }
 
     public static WhatsAppChatMessage Inbound(Guid chatId, string wamid, string? text, WhatsAppMediaKind? mediaKind, DateTime occurredAtUtc)
     {

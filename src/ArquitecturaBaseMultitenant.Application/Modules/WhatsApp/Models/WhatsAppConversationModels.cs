@@ -127,6 +127,9 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Transcript { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? TranscriptionFailed { get; init; }
+
     public WhatsAppChatMessageResponse WithoutFiles() => this with { File = null, Form = Form?.WithoutFiles() };
 }
 

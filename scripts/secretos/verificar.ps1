@@ -36,6 +36,7 @@ $opcionales = [ordered]@{
     'WhatsApp:PhoneNumberId'          = 'Dato de la instalación: el número de Plataforma del arranque; sin él WhatsApp queda apagado'
     'WhatsApp:AppId'                  = 'Dato de la instalación: con EmbeddedSignupConfigId, las pantallas de números ofrecen conectar'
     'WhatsApp:EmbeddedSignupConfigId' = 'Dato de la instalación: va junto con WhatsApp:AppId'
+    'Speech:OpenAI:ApiKey'            = 'Transcripción de WhatsApp; sin ella el audio que espera al asistente se deriva a una persona'
 }
 foreach ($clave in $opcionales.Keys) {
     if ($cargadas -contains $clave) { Write-Host "[ok]       $clave" -ForegroundColor Green }

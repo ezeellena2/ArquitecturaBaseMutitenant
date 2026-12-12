@@ -80,6 +80,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppFormActionReader, WhatsAppFormActionReader>();
         services.AddScoped<IWhatsAppChatUploadReader, WhatsAppChatUploadReader>();
         services.AddScoped<IWhatsAppChatFileRepository, WhatsAppChatFileRepository>();
+        services.AddScoped<IWhatsAppChatAudioReader, WhatsAppChatAudioReader>();
         services.AddScoped<IPlatformWhatsAppChatRepository, PlatformWhatsAppChatRepository>();
         services.AddScoped<Application.Interfaces.Integrations.Platform.IAccountSuspensionObserver, WhatsAppAccountSuspensionObserver>();
         services.AddScoped<IWhatsAppCustomerRepository, WhatsAppCustomerRepository>();

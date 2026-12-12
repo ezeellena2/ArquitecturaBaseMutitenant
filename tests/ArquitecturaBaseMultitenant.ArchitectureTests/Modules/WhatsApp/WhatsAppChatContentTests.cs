@@ -15,6 +15,7 @@ public sealed partial class WhatsAppChatContentTests
     private static readonly (Type Entity, string Property)[] Content =
     [
         (typeof(WhatsAppChatMessage), nameof(WhatsAppChatMessage.Text)),
+        (typeof(WhatsAppChatMessage), nameof(WhatsAppChatMessage.Transcript)),
         (typeof(WhatsAppChat), nameof(WhatsAppChat.LastMessagePreview)),
         (typeof(PlatformWhatsAppChatMessage), nameof(PlatformWhatsAppChatMessage.Text)),
         (typeof(PlatformWhatsAppChat), nameof(PlatformWhatsAppChat.LastMessagePreview)),
@@ -56,7 +57,7 @@ public sealed partial class WhatsAppChatContentTests
 
         // Lo que se escribió en el chat (texto y vista previa) va cifrado; lo demás de esas tablas queda en claro (0065 §2).
         var plain = chatTables.SelectMany(entity => entity.GetProperties())
-            .Where(property => property.Name is "Text" or "FormCard" or nameof(WhatsAppAssistantAction.Details)
+            .Where(property => property.Name is "Text" or "FormCard" or nameof(WhatsAppAssistantAction.Details) or nameof(WhatsAppChatMessage.Transcript)
                 || property.Name.EndsWith("Preview", StringComparison.Ordinal))
             .Where(property => property.GetValueConverter()?.GetType().Name != Converter)
             .Select(property => property.DeclaringType.ClrType.Name + "." + property.Name);
@@ -165,7 +166,7 @@ public sealed partial class WhatsAppChatContentTests
     [GeneratedRegex(@"^(?:select|from|where|orderby|join|let|group|into)\b", RegexOptions.CultureInvariant)]
     private static partial Regex QueryKeyword();
 
-    [GeneratedRegex(@"(?<!Kind)\.(?:Text|LastMessagePreview|FormCard)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!Kind)\.(?:Text|LastMessagePreview|FormCard|Transcript)\b", RegexOptions.CultureInvariant)]
     private static partial Regex ContentAccess();
 
     [GeneratedRegex(@"^\s*(?:(?:==|!=)\s*null\b|is\s+(?:not\s+)?null\b)", RegexOptions.CultureInvariant)]

@@ -22,6 +22,10 @@ El asistente de WhatsApp atiende audios, que llegan en OGG con Opus. El proveedo
 - La transcripción la ve también el operador, debajo del audio.
 - Sumar otro proveedor es otro adaptador del mismo puerto, sin tocar WhatsApp.
 
+## Vigencia del modelo
+
+OpenAI retirará `gpt-4o-mini-transcribe` el **26 de febrero de 2027**. Antes de esa fecha, migrar al reemplazo `gpt-transcribe`, adaptar el cálculo del tope mensual a su tarifa por duración y verificar la admisión, la liquidación y el trato de los resultados inciertos. [KAN-668](https://ezequielellena0003.atlassian.net/browse/KAN-668) · [Calendario de retiro de OpenAI](https://developers.openai.com/api/docs/deprecations) · [Tarifa del reemplazo](https://developers.openai.com/api/docs/models/gpt-transcribe).
+
 ## Alternativas descartadas
 
 - **Transcribir con el modelo del chat:** Anthropic no recibe audio.

@@ -17,6 +17,7 @@ internal sealed class WhatsAppChatMessageConfiguration : IEntityTypeConfiguratio
         WhatsAppChatMapping.ConfigureMessage(builder, WhatsAppChatContentConverter.Organization);
         builder.Property(value => value.FormNoticeKind).HasConversion<string>().HasMaxLength(ArquitecturaBaseMultitenant.Domain.Common.TextLimits.ShortName);
         builder.Property(value => value.FormNoticeName).HasConversion(WhatsAppChatContentConverter.Organization).HasColumnType("bytea");
+        builder.Property(value => value.Transcript).HasConversion(WhatsAppChatContentConverter.Organization).HasColumnType("bytea");
         builder.HasOne<WhatsAppChat>().WithMany().HasForeignKey(value => new { value.TenantId, value.ChatId }).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(value => new { value.TenantId, value.ChatId, value.CreatedAtUtc, value.Id });
         builder.HasIndex(value => new { value.TenantId, value.Wamid }).IsUnique().HasFilter("\"Wamid\" IS NOT NULL");
@@ -29,5 +30,8 @@ internal sealed class WhatsAppChatMessageConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(value => new { value.TenantId, value.CreatedAtUtc, value.Id })
             .HasDatabaseName("IX_WhatsAppChatMessages_RetainedContent")
             .HasFilter("\"Text\" IS NOT NULL OR \"AuthorName\" IS NOT NULL");
+        builder.HasIndex(value => new { value.TenantId, value.CreatedAtUtc, value.Id }, "WhatsAppChatAudioRetention")
+            .HasDatabaseName("IX_WhatsAppChatMessages_RetainedAudio")
+            .HasFilter("\"Transcript\" IS NOT NULL OR \"TranscriptionFailed\" IS NOT NULL");
     }
 }

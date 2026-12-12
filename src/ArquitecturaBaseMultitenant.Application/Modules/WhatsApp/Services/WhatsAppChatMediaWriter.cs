@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -9,7 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links, StoredFileWriter stored, IFileIntake intake,
-    IAfterCommit afterCommit, WhatsAppLiveNoticeIssuer liveNotices)
+    IAfterCommit afterCommit, WhatsAppLiveNoticeIssuer liveNotices, IMessageQueue queue, WhatsAppModulePolicy modules)
 {
     public async Task<int> PurgeExpiredAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
@@ -23,6 +24,8 @@ internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links,
     {
         var link = await links.FindForUpdateAsync(message.ChatId, message.MessageId, ct);
         if (link is null || !link.CanDownload || mediaId is not null && mediaId != link.MetaMediaId) return false;
+        var isOrganizationAudio = message.TenantId is not null &&
+            WhatsAppChatMediaPolicy.Find(link.MediaType)?.Kind == WhatsAppMediaKind.Audio;
 
         switch (state)
         {
@@ -45,6 +48,8 @@ internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links,
         }
 
         links.PersistClearedFileName(link);
+        if (isOrganizationAudio && await modules.IsAssistantCurrentEnabledAsync(ct))
+            await queue.SendAsync(new TranscribeWhatsAppChatAudio(message.TenantId, message.ChatId, message.MessageId), ct);
         if (message.TenantId is null) liveNotices.Platform(message.ChatId);
         else await liveNotices.OrganizationAsync([message.ChatId], ct);
         return true;

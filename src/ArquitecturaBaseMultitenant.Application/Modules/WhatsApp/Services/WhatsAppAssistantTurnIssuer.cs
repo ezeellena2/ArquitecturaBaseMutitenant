@@ -11,8 +11,13 @@ internal sealed class WhatsAppAssistantTurnIssuer(IMessageQueue queue, WhatsAppM
 {
     internal async Task ScheduleAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage message, DateTime nowUtc, CancellationToken ct)
     {
-        if (message.Kind != WhatsAppChatMessageKind.Text ||
-            string.IsNullOrWhiteSpace(message.Text) || !await module.IsAssistantCurrentEnabledAsync(ct)) return;
+        if (message.MediaKind == WhatsAppMediaKind.Audio && message.Transcript is null)
+        {
+            chat.DeferAssistantBurstUntilTranscribed();
+            return;
+        }
+        var content = message.Kind == WhatsAppChatMessageKind.Text ? message.Text : message.Transcript;
+        if (string.IsNullOrWhiteSpace(content) || !await module.IsAssistantCurrentEnabledAsync(ct)) return;
         var manual = chat.AttentionMode == WhatsAppAttentionMode.Person;
         if (manual)
         {

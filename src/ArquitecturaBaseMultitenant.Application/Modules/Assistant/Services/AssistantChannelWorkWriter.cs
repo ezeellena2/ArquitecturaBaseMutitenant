@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
@@ -13,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository channels, IAssistantTurnRepository turns,
     AssistantLimitGuard limits, AssistantUsageWriter usage, AssistantChannelWorkFinalizer finalizer, AssistantTurnSignalIssuer signals, IOptions<AssistantOptions> options, TimeProvider clock)
 {
-    internal async Task<Result<AssistantTurnWork>> AdmitAsync(ConversationTurn turn, AssistantFinancialBinding binding,
+    internal async Task<Result<AssistantTurnWork>> AdmitAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
         AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct)
     {
         await channels.LockAsync(turn.ChannelId, turn.ChannelConversationId, ct);
@@ -49,7 +48,7 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
         return work;
     }
 
-    internal async Task<Result> BeginAsync(ConversationTurn turn, AssistantFinancialBinding binding, CancellationToken ct)
+    internal async Task<Result> BeginAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, CancellationToken ct)
     {
         await channels.LockAsync(turn.ChannelId, turn.ChannelConversationId, ct);
         var work = await turns.GetWorkAsync(turn.TurnId, true, ct);
@@ -65,7 +64,7 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
         return Result.Success();
     }
 
-    internal async Task<Result> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding,
+    internal async Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
         AssistantChannelProviderResponse response, bool validProposal, CancellationToken ct)
     {
         await channels.LockAsync(turn.ChannelId, turn.ChannelConversationId, ct);

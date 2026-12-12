@@ -27,7 +27,8 @@ internal sealed class AssistantChannelModelPolicy(IAssistantSettingsReader setti
             || (await owners.ListActiveVerifiedEmailRecipientsAsync(tenantId, ct)).Count == 0))
             return ConversationAgentErrors.Unavailable;
 
-        var model = (await models.ListAllAsync(ct)).SingleOrDefault(value => value.ProviderModelId == modelId && value.IsActive);
+        var model = (await models.ListAllAsync(ct)).SingleOrDefault(value =>
+            value.Provider == AssistantProvider.Anthropic && value.ProviderModelId == modelId && value.IsActive);
         var effort = organization?.Effort ?? platform.Effort;
         if (model is null || !AssistantModelCompatibilityPolicy.Supports(model, effort)
             || (!own && !platform.AllowedModelIds.Contains(model.Id))) return ConversationAgentErrors.Unavailable;

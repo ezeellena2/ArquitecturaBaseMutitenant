@@ -33,6 +33,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
         QueuedMessageDefinition.For<RunWhatsAppAssistantTurn>(
             "whatsapp.run-assistant-turn", DefaultRetries, requiresKeyRing: true, queue: "whatsapp-assistant",
             executionTimeout: TimeSpan.FromMinutes(2)),
+        QueuedMessageDefinition.For<TranscribeWhatsAppChatAudio>(
+            "whatsapp.transcribe-chat-audio", DefaultRetries, requiresKeyRing: true, queue: "whatsapp-assistant",
+            executionTimeout: TimeSpan.FromMinutes(2)),
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             DefaultRetries,

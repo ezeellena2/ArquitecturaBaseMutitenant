@@ -752,6 +752,7 @@
   <data name="Action.Channel.AskButtons" xml:space="preserve"><value>Elegí el identificador de un caso que pregunta con botones. El sistema usa las opciones configuradas.</value></data>
   <data name="Action.Channel.Handoff" xml:space="preserve"><value>Derivá la conversación a una persona si hace falta una intervención.</value></data>
   <data name="Action.Channel.Ignore" xml:space="preserve"><value>Dejá sin respuesta este pedido cuando no requiera una acción.</value></data>
+  <data name="Action.Channel.TranscriptionFailed" xml:space="preserve"><value>No pudimos pasar este audio a texto.</value></data>
   <data name="WhatsApp.Assistant.ReplyNotAllowed" xml:space="preserve"><value>La respuesta no está permitida en esta conversación.</value></data>
   <data name="WhatsApp.Assistant.ReplyTooLong" xml:space="preserve"><value>La respuesta supera el largo máximo de esta bandeja.</value></data>
   <data name="WhatsApp.Assistant.Button" xml:space="preserve"><value>No se pudieron enviar los botones configurados.</value></data>

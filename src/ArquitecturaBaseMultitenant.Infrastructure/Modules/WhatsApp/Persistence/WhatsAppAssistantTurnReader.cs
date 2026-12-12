@@ -30,12 +30,15 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
     {
         var tenantId = tenant.RequiredTenantId;
         return await db.Set<WhatsAppChatMessage>().AsNoTracking().Where(message => message.TenantId == tenantId && message.ChatId == chatId &&
-                message.CreatedAtUtc > sinceUtc && message.Kind == WhatsAppChatMessageKind.Text && message.Text != null &&
+                message.CreatedAtUtc > sinceUtc &&
+                (message.Kind == WhatsAppChatMessageKind.Text && message.Text != null || message.Transcript != null) &&
                 (message.Direction == WhatsAppMessageDirection.Inbound || message.SentFromPhone ||
                     db.OutboxMessages.Any(item => item.Id == message.OutboxMessageId && item.TenantId == tenantId && item.Status == OutboxStatus.Sent)))
             .OrderByDescending(message => message.CreatedAtUtc).ThenByDescending(message => message.Id).Take(10)
             .Select(message => new ConversationTurnMessage(message.Id, message.CreatedAtUtc,
-                message.Direction == WhatsAppMessageDirection.Inbound, ConversationInputKind.Text, message.Text!)).ToListAsync(ct);
+                message.Direction == WhatsAppMessageDirection.Inbound,
+                message.Transcript != null ? ConversationInputKind.Audio : ConversationInputKind.Text,
+                message.Transcript ?? message.Text!)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<ConversationPriorAction>> ListPriorActionsAsync(Guid chatId, CancellationToken ct)

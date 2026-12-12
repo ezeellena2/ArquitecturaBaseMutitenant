@@ -26,6 +26,12 @@ public sealed partial class WhatsAppChat
         AssistantDraftActionId = actionId;
     }
 
+    public void DeferAssistantBurstUntilTranscribed()
+    {
+        TurnDueAtUtc = null;
+        ClearAssistantBurst();
+    }
+
     public DateTime? ScheduleAssistantBurst(Guid messageId, DateTime nowUtc, string? traceParent, bool manual = false)
     {
         var mode = manual ? WhatsAppAttentionMode.Person : WhatsAppAttentionMode.Assistant;

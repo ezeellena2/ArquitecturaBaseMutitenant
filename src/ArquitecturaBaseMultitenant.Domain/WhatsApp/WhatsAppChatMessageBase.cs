@@ -138,7 +138,7 @@ public abstract class WhatsAppChatMessageBase : Entity
     }
 
     /// <summary>Borra el texto y el autor (retención y bajas); el mensaje queda como hecho sin contenido.</summary>
-    public void ClearContent() { Text = null; AuthorName = null; }
+    public virtual void ClearContent() { Text = null; AuthorName = null; }
 
     /// <summary>Quita del audio el texto que ya tiene su propio mensaje y estado de entrega.</summary>
     public string? TakeAudioCaption()
