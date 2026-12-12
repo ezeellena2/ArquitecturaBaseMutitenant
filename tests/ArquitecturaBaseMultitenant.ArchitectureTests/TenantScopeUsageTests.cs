@@ -200,6 +200,7 @@ public sealed partial class TenantScopeUsageTests
             OutboxSettlementNotifier,
             "ArquitecturaBaseMultitenant.Infrastructure.Files.StoredFileSafetyNetJob",
             IdempotencyCleanupJob,
+            "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.RateLimitCounterCleanupJob",
             QueuedMessageRunner,
         };
         ContributeWhatsAppTenantJobRunnerCallers(declared);

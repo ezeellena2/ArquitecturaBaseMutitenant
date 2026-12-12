@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// </summary>
 internal sealed class RateLimitService(IPlatformSettingsReader settings, IOptions<RateLimitOptions> defaults,
     IRateLimitCounter counter, IPrivacyKeyHasher ipHasher, IRateLimitCounterRepository counters, IUnitOfWork unitOfWork,
-    TimeProvider timeProvider, ILogger<RateLimitService> logger) : IRateLimitService
+    TimeProvider timeProvider, ILogger<RateLimitService> logger, IWindowQuotaCounterRepository tenantCounters) : IRateLimitService
 {
     internal const int CleanupBatchSize = 1000;
     internal const int MaxCleanupBatches = 50;
@@ -61,6 +61,12 @@ internal sealed class RateLimitService(IPlatformSettingsReader settings, IOption
 
             return Result.Success();
         });
+
+    public Task<Result<int>> DeleteTenantExpiredBatchAsync(DateTime nowUtc, int batchSize, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<int>(logger, timeProvider, "DeleteExpiredTenantRateLimitBatch", () =>
+            unitOfWork.ExecuteInTransactionAsync(
+                async ct => Result.Success(await tenantCounters.DeleteExpiredAsync(nowUtc, batchSize, ct)),
+                CommitPolicy.OnSuccess, cancellationToken));
 
     // Locks → lecturas → regla → escrituras: si alguna cuota no tiene lugar, no suma en ninguna.
     private async Task<Result<RateLimitTally>> AdmitDurablyAsync(RateLimitBucket[] buckets, CancellationToken cancellationToken)

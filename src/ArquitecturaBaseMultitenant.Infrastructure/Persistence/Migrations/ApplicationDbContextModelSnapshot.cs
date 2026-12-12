@@ -8446,6 +8446,40 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("TenantCounters", "platform");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Infrastructure.Persistence.WindowQuotaCounter", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Purpose")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WindowKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("SubjectHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId", "Purpose", "WindowKey", "SubjectHash");
+
+                    b.HasIndex("ExpiresAtUtc", "TenantId");
+
+                    b.HasIndex("TenantId", "ExpiresAtUtc");
+
+                    b.ToTable("WindowQuotaCounters", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_WindowQuotaCounters_Count", "\"Count\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -12489,6 +12523,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .WithOne()
                         .HasForeignKey("ArquitecturaBaseMultitenant.Infrastructure.Persistence.TenantCounters", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Infrastructure.Persistence.WindowQuotaCounter", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

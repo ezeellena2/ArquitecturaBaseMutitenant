@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Common.Quotas;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Auditing;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Application.Services.Companies;
@@ -59,6 +61,8 @@ public static class DependencyInjection
             .AddIdentity()
             .AddDurableIdempotency();
         services.AddScoped<DisplayFormatter>();
+        services.AddScoped<IWindowQuotaCounter, WindowQuotaCounter>();
+        services.AddSingleton<WindowQuotaWindowResolver>();
         // Los topes de los módulos (ADR 0069 §4): cada módulo suma su IModuleLimitContributor en su propio registro.
         services.AddScoped<ModuleLimitResolver>();
         services.AddScoped<Interfaces.Services.IStoredFileService, Services.Files.StoredFileService>();

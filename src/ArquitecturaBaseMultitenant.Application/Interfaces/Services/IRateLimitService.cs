@@ -13,4 +13,6 @@ public interface IRateLimitService
     Task<Result> AdmitAsync(RateLimitRequest request, CancellationToken cancellationToken);
 
     Task<Result> CleanupExpiredAsync(CancellationToken cancellationToken);
+
+    Task<Result<int>> DeleteTenantExpiredBatchAsync(DateTime nowUtc, int batchSize, CancellationToken cancellationToken);
 }
