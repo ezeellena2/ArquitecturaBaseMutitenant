@@ -1,4 +1,4 @@
-using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+﻿using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -92,7 +92,7 @@ internal sealed partial class FormRecordWriter(
 
         if (isWeb && CheckWebVersion(state, version) is { } unavailable) return unavailable;
 
-        var prepared = await PrepareValuesAsync(plan.Value, questions, capture, request.Channel, [], ct);
+        var prepared = await PrepareValuesAsync(plan.Value, questions, capture, request.Channel, [], null, ct);
         if (prepared.IsFailure) return prepared.Error;
 
         var numberResult = await numberIssuer.IssueNextAsync(definition.Id, ct);
@@ -137,11 +137,13 @@ internal sealed partial class FormRecordWriter(
 
     private async Task<Result<FormRecordPreparedWrite>> PrepareValuesAsync(FormRecordCapturePlan plan,
         IReadOnlyList<FormDraftQuestion> questions, StructuredRecordCapture capture, string channel,
-        IReadOnlyCollection<Guid> mutationAccounts, CancellationToken ct)
+        IReadOnlyCollection<Guid> mutationAccounts, IReadOnlyDictionary<(Guid FieldId, Guid ChoiceId), string>? keptChoiceFields,
+        CancellationToken ct)
     {
         var isWeb = channel == FormRecord.WebChannel;
         var byField = plan.ValuesByField();
         var catalogContext = await LockAndLoadCatalogContextAsync(isWeb ? [.. plan.Questions, .. plan.RowQuestions] : questions, byField, isWeb, ct);
+        if (keptChoiceFields is not null) catalogContext = catalogContext with { KeptChoiceFields = keptChoiceFields };
         if (isWeb)
         {
             var eligible = await offers.ResolveEntrySelectionsAsync(plan, capture.Respondent, catalogContext, ct);

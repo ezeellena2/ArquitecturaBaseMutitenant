@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -17,6 +17,13 @@ internal sealed record FormRecordCatalogContext(
     IReadOnlyDictionary<(Guid CatalogId, Guid ItemId), FormCatalogItem> Items,
     IReadOnlyDictionary<(Guid SourceCatalogId, Guid OptionId), string> SourceOptionTexts)
 {
+    /// <summary>
+    /// En una corrección, los campos sellados de cada opción que ya tenía la respuesta, por pregunta y opción: la opción que no
+    /// cambió conserva su precio de entonces, y corregir otra cosa no mueve los cálculos.
+    /// </summary>
+    public IReadOnlyDictionary<(Guid FieldId, Guid ChoiceId), string> KeptChoiceFields { get; init; } =
+        new Dictionary<(Guid FieldId, Guid ChoiceId), string>();
+
     public static FormRecordCatalogContext Empty { get; } = new(
         new Dictionary<Guid, FormCatalog>(),
         new Dictionary<(Guid, Guid), FormCatalogItem>(),
@@ -287,6 +294,8 @@ internal static class FormRecordValuesBuilder
                     catalogContext.SourceOptionTexts,
                     question.FieldId,
                     sealedCatalogFields);
+                if (catalogContext.KeptChoiceFields.TryGetValue((question.FieldId, chosen.ChoiceId), out var kept))
+                    sealedChoiceFieldsJson = kept;
             }
 
             if (string.IsNullOrWhiteSpace(chosen.Label))
