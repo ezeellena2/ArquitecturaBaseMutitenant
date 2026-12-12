@@ -13,6 +13,7 @@ public sealed class RecorridoChannelProviderTests
         Assert.Equal("Ventas retomó la referencia FICHA24.", Reply([prior, "Consultar un pedido", next]));
         Assert.Equal("Falta la referencia del intercambio anterior.", Reply([next]));
         Assert.Equal("Soporte registró la referencia FICHA24.", Reply([prior, "Consultar un pedido"]));
+        Assert.Equal("Soporte registró la referencia FICHA24.", Reply([prior, "Consultar un pedido", "¿Dónde está mi pedido?"]));
         Assert.Equal("Sí, hacemos envíos a Córdoba.", Reply(["¿Hacen envíos a Córdoba?"]));
     }
 

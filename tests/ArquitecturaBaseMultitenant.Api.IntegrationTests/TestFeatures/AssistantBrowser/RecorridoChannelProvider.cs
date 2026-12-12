@@ -63,7 +63,7 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider
 
     private static string? ReplyToE24(string last, IReadOnlyList<string> history) => last switch
     {
-        "Consultar un pedido" when HasE24Reference(history) => "Soporte registró la referencia FICHA24.",
+        "Consultar un pedido" or "¿Dónde está mi pedido?" when HasE24Reference(history) => "Soporte registró la referencia FICHA24.",
         _ when last.StartsWith("E24:ventas.", StringComparison.Ordinal) => HasE24Reference(history)
             ? "Ventas retomó la referencia FICHA24." : "Falta la referencia del intercambio anterior.",
         _ when last.StartsWith("E24:principal.", StringComparison.Ordinal) => "El asistente principal recibió la consulta.",

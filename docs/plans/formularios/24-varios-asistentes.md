@@ -1,6 +1,6 @@
 # E24 · Varios asistentes, uno por equipo (spec)
 
-**Estado:** código listo el 2026-12-12. Los equipos de WhatsApp pueden asignar su asistente. El [recorrido operativo](../../backlog.md#verificación-de-la-etapa-24-varios-asistentes) queda pendiente.
+**Verificada el 2026-12-12.** Los equipos de WhatsApp pueden asignar su asistente. El [recorrido operativo](../../backlog.md#verificación-de-la-etapa-24-varios-asistentes) pasó a 1440 y 390 px.
 
 ## Qué leer
 

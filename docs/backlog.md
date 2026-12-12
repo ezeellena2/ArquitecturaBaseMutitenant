@@ -510,9 +510,9 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 | Comprobación | Resultado |
 | --- | --- |
 | Contrato del corte | Tipos generados, errores bilingües y 837 ejemplos verificados. |
-| E2E local y recorrido | Pendiente a 1440 y 390 px. Comprueba dos equipos, atribución en el chat, historial al pasar de equipo y uso del principal al dar de baja un secundario. |
-| Galería | 20 comparaciones con los tableros vigentes, incluidas variantes a 320 px. Se ajustaron la ayuda del selector y la toma manual. |
-| Meta | La recepción y el envío con Meta real quedan en I1 de E10. |
+| E2E local y recorrido | Cinco pasos a 1440 px y cinco a 390 px con PostgreSQL y Redis. Con WhatsApp y el modelo simulados, Soporte contesta tras la elección en el menú, Ventas conserva el historial al recibir el chat y el principal atiende sin equipo y tras la baja del secundario. |
+| Galería | 23 comparaciones con los tableros vigentes, incluidas variantes a 320 px. La lista, la cabecera, el hilo y el detalle identifican al asistente que respondió. |
+| Proveedores reales | La recepción y el envío con Meta real y la prueba del modelo real quedan en I1 de E10. |
 
 ## De la revisión de seguridad del borde (2026-12-12)
 
