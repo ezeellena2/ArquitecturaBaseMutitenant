@@ -473,3 +473,11 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 - **Meta real (I1 de E10).** Aprobar y mandar una plantilla con documento a un número de prueba y verificar el aviso recibido en un teléfono.
 - **Presentación del editor de reglas.** El recorrido funcional pasó. En la galería, la ubicación de «Guardar reglas» y el resumen de las acciones difieren del tablero aprobado.
+
+## Verificación de la etapa 22-biblioteca
+
+- **E2E real** (casos en `F/scripts/test-e2e-real-biblioteca.mjs`): el operador crea una plantilla con un catálogo a mano con un campo extra y reglas de ejemplo, y la publica con motivo; una organización la usa, elige los roles, guarda las reglas y publica el formulario con el canal de prueba; la plataforma la retira y la copia sigue igual; un segundo uso en la misma organización no suma, y uno en otra, sí.
+- **Recorrido:** `armar-una-plantilla` y `usar-una-plantilla`, en `F/scripts/recorrido-usuario-biblioteca.mjs`.
+- **Galería** (`F/scripts/capturas/etapa-22.json`), a 1440, 390 y 320, con las pantallas nuevas: `Plat-FRM-Biblioteca`, `Plat-FRM-Plantilla-Nueva`, `Plat-FRM-Plantilla` con sus pestañas, `Plat-FRM-Plantilla-Reglas`, `Plat-FRM-Pdf`, `Plat-FRM-Publicar`, `Plat-FRM-Retirar`, `Plat-FRM-Categorias`, `FRM-Formularios-22`, `FRM-Biblioteca`, `FRM-Plantilla`, `FRM-Plantilla-Usar`, `FRM-Editor-Reglas-Plantilla` y `Cuenta-Plat`.
+
+- **Integral de Meta:** publicar una copia en el número de la organización, enviarla desde Internos y responderla en un teléfono, con aprobación para usar el proveedor.

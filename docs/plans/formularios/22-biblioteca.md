@@ -1,6 +1,6 @@
 # E22 · Biblioteca de plantillas de la plataforma (spec)
 
-**Estado:** pendiente · spec de la etapa 22 del bloque (decisiones 34, 40, 78, 79, 175, 177, 220 y 261 a 264). **Es también la biblioteca de formularios estándar** (40). Se arma con las piezas de este repo y las de las etapas anteriores. `/plan-etapa` la convierte en plan cuando le toque, después de verificar los puntos marcados **[E14]**, **[E12]** y **[E21]** contra el código.
+**Estado:** cerrado · código listo · spec de la etapa 22 del bloque (decisiones 34, 40, 78, 79, 175, 177, 220 y 261 a 264). **Es también la biblioteca de formularios estándar** (40). Se arma con las piezas de este repo y las de las etapas anteriores. `/plan-etapa` la convierte en plan cuando le toque, después de verificar los puntos marcados **[E14]**, **[E12]** y **[E21]** contra el código.
 
 **Fuentes:**
 - alcance y decisiones: [hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md), §E22 y decisiones 2, 13 a 16, 30 a 33, 35, 40, 45, 50, 59, 61, 62, 64, 138, 149, 175, 177, 229, 230, 260 a 264 y 269;
@@ -149,3 +149,11 @@ La revisión, con su lista de control; el recorrido, en la prueba integral; y un
 2. **En una organización de prueba:** alguien la usa. El formulario queda en borrador, con su catálogo propio y el prefijo propuesto; se publica en Meta con el número de la organización, se manda desde un chat de Internos y se responde en el teléfono.
 3. **El retiro:** la plataforma retira la plantilla, y la copia de la organización sigue igual.
 4. **El conteo:** un segundo uso en la misma organización no suma; un uso en otra organización, sí.
+
+## Código listo
+
+| Control | Resultado |
+| --- | --- |
+| Back | Compilación limpia, suite con PostgreSQL y regresiones dirigidas. |
+| Front | TypeScript, lint, suite y 765 ejemplos de contrato verificados. |
+| Revisión | Visibilidad de versiones, aislamiento de copias, reintentos de uso, permisos y migraciones revisados. |

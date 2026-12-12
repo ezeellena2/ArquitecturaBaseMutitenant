@@ -1,6 +1,6 @@
 # E22 · Biblioteca de plantillas: datos y contrato (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E22](22-biblioteca.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · código listo · parte de la [spec de la E22](22-biblioteca.md), que dice qué leer y cómo se cierra.
 
 ## 2. Decisiones
 

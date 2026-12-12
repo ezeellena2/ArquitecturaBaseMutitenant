@@ -203,5 +203,15 @@
     "id": "estados|back|docs/plans/formularios/21-reglas-y-aprobacion.md|por-retirar|retiro",
     "motivo": "Conserva los contratos, tableros y reglas de E21 necesarios en la verificación y etapas siguientes.",
     "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/22-biblioteca.md|por-retirar|retiro",
+    "motivo": "Conserva contratos, tableros y reglas de E22 para la verificación y las etapas siguientes.",
+    "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/22-parte-datos-y-contrato.md|por-retirar|retiro",
+    "motivo": "Conserva contratos, tableros y reglas de E22 para la verificación y las etapas siguientes.",
+    "fecha": "2026-12-12"
   }
 ]
