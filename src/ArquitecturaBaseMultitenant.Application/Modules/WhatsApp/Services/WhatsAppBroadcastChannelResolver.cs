@@ -51,7 +51,7 @@ internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppBroadcastReader 
         DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(channels);
-        if (template is not { Status: WhatsAppTemplateStatus.Approved })
+        if (template is not { Status: WhatsAppTemplateStatus.Approved, HeaderFormat: null })
             return new(template, null, WhatsAppErrors.TemplateNotApproved, null, null);
         if (template.Category != WhatsAppTemplateCategory.Marketing)
             return new(template, null, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable, null);

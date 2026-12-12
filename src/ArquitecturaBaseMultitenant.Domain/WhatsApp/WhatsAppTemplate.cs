@@ -10,10 +10,10 @@ public sealed class WhatsAppTemplate : WhatsAppTemplateBase, ITenantOwned
     public Guid TenantId { get; private set; }
 
     public static WhatsAppTemplate Create(string name, string language, WhatsAppTemplateCategory category, string body,
-        IEnumerable<WhatsAppTemplateVariable> variables)
+        IEnumerable<WhatsAppTemplateVariable> variables, WhatsAppTemplateHeaderFormat? headerFormat = null)
     {
         var template = new WhatsAppTemplate();
-        template.Initialize(name, language, category, body, variables);
+        template.Initialize(name, language, category, body, variables, headerFormat);
         return template;
     }
 }

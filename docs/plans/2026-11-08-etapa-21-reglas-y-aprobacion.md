@@ -5,13 +5,14 @@
 | Parte | Tareas | Estado |
 | --- | --- | --- |
 | Contrato | K0–K1 | Hecho |
-| Back | B1–B4 | Hecho |
-| Back | B5–B18 | Pendiente |
-| Front | F1–F9 | Pendiente |
+| Back | B1–B5 | Hecho |
+| Back | B6–B18 | En curso |
+| Front | F1–F4 | Hecho |
+| Front | F5–F9 | En curso |
 
 ## Forma de trabajo
 
-[Conducir una etapa](../guides/conducir-una-etapa.md) y [ADR 0071](../decisions/0071-conductor-en-carriles.md). Contrato primero; back y front en paralelo; revisión y verificación en sus dos hitos. Todo en main, sin push, con commits solo de las rutas propias y la línea `Tarea: 21-reglas-y-aprobacion/<id>`. TDD y build dirigido según [AGENTS.md](../../AGENTS.md). Las tareas **(R)** tienen revisión adversarial al terminar la etapa. Las migraciones de B2, B9, B10 y B17 se escriben en ese orden sobre el HEAD vigente y pasan `ModelSnapshotTests`.
+[Conducir una etapa](../guides/conducir-una-etapa.md) y [ADR 0071](../decisions/0071-conductor-en-carriles.md). Contrato primero; back y front en paralelo; revisión y verificación en sus dos hitos. Todo en main, sin push, con commits solo de las rutas propias y la línea `Tarea: 21-reglas-y-aprobacion/<id>`. TDD y build dirigido según [AGENTS.md](../../AGENTS.md). Las tareas **(R)** tienen revisión adversarial al terminar la etapa. Las migraciones se integran de a una sobre el HEAD vigente y pasan `ModelSnapshotTests`. La columna aditiva de B10 se puede publicar antes de B9 y B17.
 
 ## Qué se verificó al arrancar
 

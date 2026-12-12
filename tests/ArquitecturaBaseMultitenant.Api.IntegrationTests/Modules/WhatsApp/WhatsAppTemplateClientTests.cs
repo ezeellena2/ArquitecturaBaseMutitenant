@@ -56,6 +56,115 @@ public sealed class WhatsAppTemplateClientTests
     }
 
     [Fact]
+    public async Task CreateAsync_uploads_a_pdf_sample_before_submitting_a_document_template()
+    {
+        var uploads = 0;
+        var length = 0;
+        using var handler = new StubHandler(async (request, ct) =>
+        {
+            var uri = request.RequestUri!;
+            Assert.Equal("graph.facebook.com", uri.Host);
+            Assert.Equal("tok", request.Headers.Authorization?.Parameter);
+            switch (++uploads)
+            {
+                case 1:
+                    Assert.Equal("/v23.0/123/uploads", uri.AbsolutePath);
+                    Assert.Contains("file_name=sample.pdf", uri.Query);
+                    Assert.Contains("file_type=application%2Fpdf", uri.Query);
+                    var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+                    length = int.Parse(query["file_length"].ToString(), System.Globalization.CultureInfo.InvariantCulture);
+                    return JsonResponse(HttpStatusCode.OK, """{"id":"upload:session?sig=sample"}""");
+                case 2:
+                    Assert.Equal("/v23.0/upload:session", uri.AbsolutePath);
+                    Assert.Equal("?sig=sample", uri.Query);
+                    Assert.Equal("OAuth", request.Headers.Authorization?.Scheme);
+                    Assert.Equal("0", Assert.Single(request.Headers.GetValues("file_offset")));
+                    Assert.Equal("application/pdf", request.Content!.Headers.ContentType?.MediaType);
+                    var sample = await request.Content.ReadAsByteArrayAsync(ct);
+                    Assert.Equal(length, sample.Length);
+                    Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(sample, 0, 5));
+                    return JsonResponse(HttpStatusCode.OK, """{"h":"2:sample"}""");
+                default:
+                    Assert.Equal("/v23.0/waba-1/message_templates", uri.AbsolutePath);
+                    using (var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)))
+                    {
+                        var header = payload.RootElement.GetProperty("components")[0];
+                        Assert.Equal("HEADER", header.GetProperty("type").GetString());
+                        Assert.Equal("DOCUMENT", header.GetProperty("format").GetString());
+                        Assert.Equal("2:sample", header.GetProperty("example").GetProperty("header_handle")[0].GetString());
+                    }
+                    return JsonResponse(HttpStatusCode.OK, """{"id":"123456","status":"PENDING"}""");
+            }
+        });
+        var submission = new WhatsAppTemplateSubmission("comprobante", "es_AR", WhatsAppTemplateCategory.Utility, "Tu comprobante", [], null)
+        {
+            HeaderFormat = WhatsAppTemplateHeaderFormat.Document,
+        };
+
+        var result = await CreateClient(handler, "123").CreateAsync("waba-1", "tok", submission, Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(3, uploads);
+        Assert.Equal(WhatsAppTemplateHeaderFormat.Document, result.Value.HeaderFormat);
+    }
+
+    [Fact]
+    public async Task CreateAsync_does_not_submit_the_template_when_meta_rejects_the_sample()
+    {
+        var calls = 0;
+        using var handler = new StubHandler((_, _) =>
+        {
+            var response = ++calls == 1
+                ? JsonResponse(HttpStatusCode.OK, """{"id":"upload:session"}""")
+                : JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":100,"message":"private provider details"}}""");
+            return Task.FromResult(response);
+        });
+        var submission = new WhatsAppTemplateSubmission("comprobante", "es_AR", WhatsAppTemplateCategory.Utility, "Tu comprobante", [], null)
+        {
+            HeaderFormat = WhatsAppTemplateHeaderFormat.Document,
+        };
+
+        var result = await CreateClient(handler, "123").CreateAsync("waba-1", "tok", submission, Ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("100", result.Error.Metadata?["metaCode"]);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task ListAsync_reads_the_document_component_without_exposing_the_sample()
+    {
+        using var handler = new StubHandler((request, _) =>
+        {
+            Assert.Contains("components", request.RequestUri!.Query);
+            return Task.FromResult(JsonResponse(HttpStatusCode.OK,
+                """{"data":[{"name":"comprobante","language":"es_AR","components":[{"type":"HEADER","format":"DOCUMENT","example":{"header_handle":["private"]}}]},{"name":"saludo","language":"es_AR","components":[{"type":"BODY","text":"Hola"}]}]}"""));
+        });
+
+        var result = await CreateClient(handler).ListAsync("waba-1", "tok", Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(WhatsAppTemplateHeaderFormat.Document, result.Value[0].HeaderFormat);
+        Assert.Null(result.Value[1].HeaderFormat);
+    }
+
+    [Fact]
+    public async Task CreateAsync_does_not_contact_meta_until_the_document_rollout_is_enabled()
+    {
+        using var handler = new StubHandler((_, _) => throw new InvalidOperationException("Unexpected call to Meta."));
+        var submission = new WhatsAppTemplateSubmission("comprobante", "es_AR", WhatsAppTemplateCategory.Utility, "Tu comprobante", [], null)
+        {
+            HeaderFormat = WhatsAppTemplateHeaderFormat.Document,
+        };
+
+        var result = await CreateClient(handler, "123", enableDocumentTemplates: false)
+            .CreateAsync("waba-1", "tok", submission, Ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("document_templates_disabled", result.Error.Metadata?["metaCode"]);
+    }
+
+    [Fact]
     public async Task CreateAsync_maps_already_exists_subcode_to_TemplateNameTaken()
     {
         using var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest,
@@ -263,10 +372,15 @@ public sealed class WhatsAppTemplateClientTests
         Assert.Equal(expected, result.Value);
     }
 
-    private static WhatsAppTemplateClient CreateClient(HttpMessageHandler handler)
+    private static WhatsAppTemplateClient CreateClient(HttpMessageHandler handler, string? appId = null, bool enableDocumentTemplates = true)
     {
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/") };
-        return new WhatsAppTemplateClient(http, Options.Create(new WhatsAppOptions { GraphApiVersion = "v23.0" }));
+        return new WhatsAppTemplateClient(http, Options.Create(new WhatsAppOptions
+        {
+            GraphApiVersion = "v23.0",
+            AppId = appId,
+            EnableDocumentTemplateCreation = enableDocumentTemplates,
+        }));
     }
 
     /// <summary>El cliente como lo registra el módulo, sobre la resiliencia común de ServiceDefaults, con Meta simulado.</summary>

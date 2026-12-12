@@ -21,6 +21,7 @@ internal sealed class WhatsAppTemplateStateConfiguration : IEntityTypeConfigurat
         builder.Property(value => value.MetaTemplateId).HasMaxLength(WhatsAppTextLimits.MetaIdentifier);
         builder.Property(value => value.Status).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.Category).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.HeaderFormat).HasConversion<string>().HasMaxLength(TextLimits.ShortCode);
         builder.Property(value => value.RejectionReason).HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.IsUnowned).HasDefaultValue(false);
         builder.Property(value => value.PendingDeletion).HasDefaultValue(false);

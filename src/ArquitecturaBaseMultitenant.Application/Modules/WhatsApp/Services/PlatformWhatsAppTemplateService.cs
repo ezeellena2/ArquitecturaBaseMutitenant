@@ -55,6 +55,7 @@ internal sealed class PlatformWhatsAppTemplateService(IWhatsAppTemplateReader re
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (request.Category != WhatsAppTemplateCategory.Utility) return FieldErrors.Validation("category", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
+            if (request.HeaderFormat is not null) return FieldErrors.Validation("headerFormat", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
             var template = PlatformWhatsAppTemplate.Create(request.Name!, request.Language!, request.Body!,
                 request.Variables?.Select(variable => new WhatsAppTemplateVariable(variable.Label!.Trim(), variable.Example!.Trim())) ?? []);
             if (await reader.NameTakenAsync(true, template.MetaName, cancellationToken)) return WhatsAppErrors.TemplateNameTaken;

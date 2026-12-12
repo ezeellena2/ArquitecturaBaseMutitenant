@@ -26,6 +26,7 @@ public abstract partial class WhatsAppTemplateBase : Entity, IVersioned, IAudita
     public bool? HasUnsubscribeButton { get; private set; }
     /// <summary>Lo que decide el envío: lo guardado o, si la fila no lo sabe, la categoría con la que se creó, como esa versión.</summary>
     public bool SendsUnsubscribeButton => HasUnsubscribeButton ?? Category == WhatsAppTemplateCategory.Marketing;
+    public WhatsAppTemplateHeaderFormat? HeaderFormat { get; private set; }
     public string Body { get; private set; } = string.Empty;
     public IReadOnlyList<WhatsAppTemplateVariable> Variables => _variables.AsReadOnly();
     public DateTime CreatedAtUtc { get; private set; }
@@ -33,7 +34,8 @@ public abstract partial class WhatsAppTemplateBase : Entity, IVersioned, IAudita
     public DateTime? ModifiedAtUtc { get; private set; }
     public Guid? ModifiedBy { get; private set; }
 
-    protected void Initialize(string name, string language, WhatsAppTemplateCategory category, string body, IEnumerable<WhatsAppTemplateVariable> variables)
+    protected void Initialize(string name, string language, WhatsAppTemplateCategory category, string body,
+        IEnumerable<WhatsAppTemplateVariable> variables, WhatsAppTemplateHeaderFormat? headerFormat)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(language);
@@ -41,6 +43,7 @@ public abstract partial class WhatsAppTemplateBase : Entity, IVersioned, IAudita
         var trimmed = name.Trim();
         if (trimmed.Length > TextLimits.ShortName) throw new ArgumentException("The name is too long.", nameof(name));
         if (category is not (WhatsAppTemplateCategory.Utility or WhatsAppTemplateCategory.Marketing)) throw new ArgumentOutOfRangeException(nameof(category));
+        if (headerFormat is not (null or WhatsAppTemplateHeaderFormat.Document)) throw new ArgumentOutOfRangeException(nameof(headerFormat));
         if (body.Length > WhatsAppTextLimits.TemplateBody) throw new ArgumentException("The body is too long.", nameof(body));
         var list = variables.ToList();
         if (list.Count != Placeholders(body) || list.Any(variable => variable is not
@@ -51,6 +54,7 @@ public abstract partial class WhatsAppTemplateBase : Entity, IVersioned, IAudita
         Name = trimmed; MetaName = ToMetaName(trimmed) ?? throw new ArgumentException("The name has no letters or digits.", nameof(name));
         Language = language.Trim(); MetaLanguage = ToMetaLanguage(Language); Category = category;
         HasUnsubscribeButton = category == WhatsAppTemplateCategory.Marketing;
+        HeaderFormat = headerFormat;
         Body = body; _variables = list;
     }
 
@@ -87,3 +91,6 @@ public abstract partial class WhatsAppTemplateBase : Entity, IVersioned, IAudita
 
 /// <summary>Un dato de la plantilla: cómo se llama y el ejemplo que Meta pide para revisarla.</summary>
 public sealed record WhatsAppTemplateVariable(string Label, string Example);
+
+/// <summary>Un encabezado de plantilla que admite un PDF al enviarla.</summary>
+public enum WhatsAppTemplateHeaderFormat { Document }

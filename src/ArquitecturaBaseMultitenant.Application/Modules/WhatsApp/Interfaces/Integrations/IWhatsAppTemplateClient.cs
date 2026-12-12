@@ -22,8 +22,15 @@ public interface IWhatsAppTemplateClient
 
 /// <summary>Lo que se manda a Meta: datos posicionales con un ejemplo cada uno y, en Marketing, el botón «No recibir más».</summary>
 public sealed record WhatsAppTemplateSubmission(string MetaName, string MetaLanguage, WhatsAppTemplateCategory Category, string Body,
-    IReadOnlyList<string> Examples, string? UnsubscribeButton);
+    IReadOnlyList<string> Examples, string? UnsubscribeButton)
+{
+    public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
+}
 
 /// <summary>Lo que Meta dice de una plantilla; null en lo que no informó. El motivo es su código (INVALID_FORMAT).</summary>
 public sealed record WhatsAppMetaTemplate(string? MetaTemplateId, string MetaName, string MetaLanguage, WhatsAppTemplateStatus? Status,
-    WhatsAppTemplateCategory? Category, string? RejectionReason, bool Deleted = false);
+    WhatsAppTemplateCategory? Category, string? RejectionReason, bool Deleted = false)
+{
+    public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
+    public bool HeaderRead { get; init; }
+}

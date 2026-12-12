@@ -46,7 +46,7 @@ internal sealed class WhatsAppReplyIssuer(IWhatsAppChannelRepository channels, I
         IReadOnlyList<string> variables, CancellationToken ct)
     {
         if (await channels.GetAsync(chat.ChannelId, ct) is not { IsDisconnected: false } channel) return WhatsAppErrors.ConversationReadOnly;
-        if (await templates.FindAsync(platform, templateId, ct) is not { } template
+        if (await templates.FindAsync(platform, templateId, ct) is not { HeaderFormat: null } template
             || !await templates.IsApprovedInAsync(channel.WabaId, template.MetaName, template.MetaLanguage, ct)) return WhatsAppErrors.TemplateNotApproved;
         var marketing = template.Category == WhatsAppTemplateCategory.Marketing;
         if (marketing && (chat is not WhatsAppChat { CustomerId: { } customerId }

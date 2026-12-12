@@ -14,7 +14,7 @@ public sealed class PlatformWhatsAppTemplate : WhatsAppTemplateBase, IGlobalSecu
     public static PlatformWhatsAppTemplate Create(string name, string language, string body, IEnumerable<WhatsAppTemplateVariable> variables)
     {
         var template = new PlatformWhatsAppTemplate();
-        template.Initialize(name, language, WhatsAppTemplateCategory.Utility, body, variables);
+        template.Initialize(name, language, WhatsAppTemplateCategory.Utility, body, variables, headerFormat: null);
         return template;
     }
 }

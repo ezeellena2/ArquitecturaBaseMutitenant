@@ -12,6 +12,8 @@ internal sealed class WhatsAppOptions
     public string? VerifyToken { get; init; }
     /// <summary>La app de Meta del alta embebida y su configuración de Facebook Login for Business.</summary>
     public string? AppId { get; init; }
+    /// <summary>Abre el alta cuando todas las imágenes admitidas entienden plantillas con PDF y pasó la prueba real de Meta.</summary>
+    public bool EnableDocumentTemplateCreation { get; init; }
     public string? EmbeddedSignupConfigId { get; init; }
     public bool HasWebhookSecrets => !string.IsNullOrWhiteSpace(AppSecret) && !string.IsNullOrWhiteSpace(VerifyToken);
     public string GraphApiVersion { get; init; } = "v26.0";

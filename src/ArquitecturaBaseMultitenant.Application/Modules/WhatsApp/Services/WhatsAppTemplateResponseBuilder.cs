@@ -23,7 +23,10 @@ internal sealed class WhatsAppTemplateResponseBuilder(IWhatsAppSystemTemplates s
     internal static WhatsAppTemplateResponse Response(WhatsAppTemplateRow row) => new(row.Id, row.Name, row.Category,
         [new WhatsAppTemplateLanguageResponse(row.Language, row.Category)], row.Body,
         [.. row.Variables.Select(variable => new WhatsAppTemplateVariableResponse(variable.Label, variable.Example))], row.Status,
-        Reason(row.RejectionReason), IsSystem: false, row.UpdatedAtUtc, row.Version, Title: null);
+        Reason(row.RejectionReason), IsSystem: false, row.UpdatedAtUtc, row.Version, Title: null)
+    {
+        HeaderFormat = row.HeaderFormat,
+    };
 
     internal async Task<IReadOnlyList<WhatsAppTemplateResponse>> SystemAsync(CancellationToken ct)
     {

@@ -124,6 +124,8 @@ Documentación oficial, en `developers.facebook.com/documentation/business-messa
 - **El envío:** `{"type":"document","document":{"id":"<media>"}}`, con el id de `POST /<PHONE_NUMBER_ID>/media`, hasta 100 MB y por 30 días; `link` pide un servidor público (`templates/template-media`, `business-phone-numbers/media`). Dentro de las 24 horas, un mensaje `document` lleva `caption` de hasta 1024 caracteres y `filename` (`messages/document-messages`).
 - **Las variables:** la regla de los saltos de línea ya no figura. Desde la v23.0, un parámetro inválido da 132018 (`templates/template-management`), y el cuerpo admite 1024 caracteres.
 
+**Despliegue del alta con PDF.** La columna nueva es nullable. `WhatsApp:EnableDocumentTemplateCreation` se habilita después de que todas las imágenes admitidas para actualizar o revertir reconozcan ese encabezado y pase la prueba real de I1 E10. La app sube un PDF de ejemplo fijo que genera localmente y no usa datos de respuestas. Las plantillas con documento se crean en la organización y se ofrecen en las reglas que pueden adjuntarlo. Chats y difusiones sin adjunto las descartan también al enviar. Las plantillas «Para consultas» de Plataforma conservan el envío de texto. [ADR 0060](../../decisions/0060-dos-versiones-conviven.md) · [Subida de Meta](https://developers.facebook.com/documentation/video-api/graph-api/guides/upload)
+
 ## Lo que ya se pagó allá (no repetir)
 
 Cada punto lleva su test, escrito durante la etapa:

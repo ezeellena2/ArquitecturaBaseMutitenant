@@ -28,7 +28,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
                 states.Add(state);
                 current.Add(state);
             }
-            state.RecordIssued(item.MetaTemplateId, item.Status, item.Category, item.RejectionReason, nowUtc);
+            state.RecordIssued(item.MetaTemplateId, item.Status, item.Category, item.RejectionReason, nowUtc, item.HeaderFormat);
         }
     }
 
@@ -62,6 +62,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
                 states.Add(state); current.Add(state);
             }
             state.Apply(update.MetaTemplateId, update.Status, update.Category, update.RejectionReason, nowUtc);
+            if (update.HeaderRead) state.ReadHeader(update.HeaderFormat);
         }
         if (fullListAtUtc is { } listedAtUtc)
         {

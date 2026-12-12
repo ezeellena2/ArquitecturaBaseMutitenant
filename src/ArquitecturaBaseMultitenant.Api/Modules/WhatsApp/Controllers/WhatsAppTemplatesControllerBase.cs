@@ -40,7 +40,10 @@ public abstract class WhatsAppTemplatesControllerBase(IWhatsAppTemplateService s
     [ProducesProblem(500)]
     [ProducesProblem(503)]
     public async Task<IActionResult> Create([FromBody] CreateWhatsAppTemplateHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.CreateAsync(new CreateWhatsAppTemplateRequest(request.Name, request.Category, request.Language, request.Body, request.Variables), cancellationToken))
+        (await service.CreateAsync(new CreateWhatsAppTemplateRequest(request.Name, request.Category, request.Language, request.Body, request.Variables)
+        {
+            HeaderFormat = request.HeaderFormat,
+        }, cancellationToken))
         .ToCreatedResult(this, nameof(Get), template => new { id = template.Id });
 
     [HttpDelete("{id:guid}")]

@@ -4,6 +4,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -28,6 +29,73 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Document_headers_round_trip_and_synchronization_keeps_them_out_of_plain_message_options()
+    {
+        const string path = "/api/organization/whatsapp/templates";
+        var templates = new FakeTemplates();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        using var created = await WhatsAppAttentionJourney.PostAsync(owner, path, new
+        {
+            name = "Comprobante",
+            category = "Utility",
+            language = "es-AR",
+            body = "Te enviamos el comprobante.",
+            headerFormat = "Document",
+        }, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var document = await WhatsAppAttentionJourney.JsonAsync(created, Ct);
+        var documentId = document.GetProperty("id").GetGuid();
+        Assert.Equal("Document", document.GetProperty("headerFormat").GetString());
+        Assert.Equal(WhatsAppTemplateHeaderFormat.Document, Assert.Single(templates.Created).Submission.HeaderFormat);
+
+        using var plainCreated = await WhatsAppAttentionJourney.PostAsync(owner, path, new
+        {
+            name = "Recordatorio",
+            category = "Utility",
+            language = "es-AR",
+            body = "Te recordamos el turno.",
+        }, Ct);
+        Assert.Equal(HttpStatusCode.Created, plainCreated.StatusCode);
+        var plain = await WhatsAppAttentionJourney.JsonAsync(plainCreated, Ct);
+        var plainId = plain.GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("headerFormat").ValueKind);
+
+        var wabaId = "waba-" + phoneNumberId;
+        var plainApproved = new WhatsAppMetaTemplate("102", "recordatorio", "es_AR", WhatsAppTemplateStatus.Approved,
+            WhatsAppTemplateCategory.Utility, null) { HeaderRead = true };
+        templates.Accounts[wabaId] =
+        [
+            new("101", "comprobante", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)
+            {
+                HeaderRead = true,
+                HeaderFormat = WhatsAppTemplateHeaderFormat.Document,
+            },
+            plainApproved,
+        ];
+        await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var reader = scope.ServiceProvider.GetRequiredService<IWhatsAppTemplateReader>();
+        var page = new WhatsAppTemplateOptionListRequest();
+        var plainOptions = await reader.ListApprovedAsync(false, wabaId, [WhatsAppTemplateCategory.Utility], false, page, Ct);
+        Assert.Equal(plainId, Assert.Single(plainOptions.Items).Id);
+        var ruleOptions = await reader.ListApprovedAsync(false, wabaId, [WhatsAppTemplateCategory.Utility], false, page, Ct,
+            includeDocumentHeaders: true);
+        Assert.Equal(WhatsAppTemplateHeaderFormat.Document, Assert.Single(ruleOptions.Items, item => item.Id == documentId).HeaderFormat);
+
+        templates.Accounts[wabaId] = [plainApproved with { HeaderFormat = WhatsAppTemplateHeaderFormat.Document }, templates.Accounts[wabaId][0]];
+        await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
+        Assert.Equal(WhatsAppTemplateHeaderFormat.Document, (await reader.FindAsync(false, plainId, Ct))?.HeaderFormat);
+    }
 
     [Fact]
     public async Task A_template_goes_to_Meta_follows_its_webhooks_and_is_deleted_there_too()

@@ -37,7 +37,8 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var template = WhatsAppTemplate.Create(request.Name!, request.Language!, request.Category!.Value, request.Body!,
-                request.Variables?.Select(variable => new WhatsAppTemplateVariable(variable.Label!.Trim(), variable.Example!.Trim())) ?? []);
+                request.Variables?.Select(variable => new WhatsAppTemplateVariable(variable.Label!.Trim(), variable.Example!.Trim())) ?? [],
+                request.HeaderFormat);
             if (await reader.NameTakenAsync(false, template.MetaName, cancellationToken)) return WhatsAppErrors.TemplateNameTaken;
             var issued = await issuer.SubmitAsync(false, template, cancellationToken);
             if (issued.IsFailure) return issued.Error;

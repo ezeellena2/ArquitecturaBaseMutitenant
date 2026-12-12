@@ -17,9 +17,10 @@ public interface IWhatsAppTemplateReader
     /// <summary>
     /// Las aprobadas de esas categorías: en esa cuenta de WhatsApp o, sin cuenta, aprobadas en todas las del dueño. Con
     /// <paramref name="unsubscribeButtonRequired"/>, solo las que se crearon con «No recibir más» (las de una difusión, KAN-45).
+    /// Solo el consumidor que puede enviar un PDF pide <paramref name="includeDocumentHeaders"/>.
     /// </summary>
     Task<PagedResult<WhatsAppTemplateRow>> ListApprovedAsync(bool platform, string? wabaId, IReadOnlyCollection<WhatsAppTemplateCategory> categories,
-        bool unsubscribeButtonRequired, PagedRequest request, CancellationToken ct);
+        bool unsubscribeButtonRequired, PagedRequest request, CancellationToken ct, bool includeDocumentHeaders = false);
     Task<bool> IsApprovedInAsync(string wabaId, string metaName, string metaLanguage, CancellationToken ct);
     /// <summary>Si ya hay una plantilla con ese nombre para Meta.</summary>
     Task<bool> NameTakenAsync(bool platform, string metaName, CancellationToken ct);
@@ -36,7 +37,10 @@ public sealed record WhatsAppPlatformTemplateStates(DateTime? ConnectedAtUtc, IR
 
 public sealed record WhatsAppTemplateRow(Guid Id, string Name, string MetaName, string Language, string MetaLanguage, WhatsAppTemplateCategory Category,
     bool HasUnsubscribeButton, string Body, IReadOnlyList<WhatsAppTemplateVariable> Variables, WhatsAppTemplateStatus Status, string? RejectionReason,
-    DateTime UpdatedAtUtc, uint Version);
+    DateTime UpdatedAtUtc, uint Version)
+{
+    public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
+}
 
 public sealed record WhatsAppTemplateStateRow(string MetaName, string MetaLanguage, WhatsAppTemplateStatus Status, WhatsAppTemplateCategory Category,
     string? RejectionReason, DateTime UpdatedAtUtc);

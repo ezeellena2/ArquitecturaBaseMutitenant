@@ -17,6 +17,7 @@ public sealed class WhatsAppTemplateState : Entity
     public string? MetaTemplateId { get; private set; }
     public WhatsAppTemplateStatus Status { get; private set; }
     public WhatsAppTemplateCategory Category { get; private set; }
+    public WhatsAppTemplateHeaderFormat? HeaderFormat { get; private set; }
     public string? RejectionReason { get; private set; }
     public bool IsUnowned { get; private set; }
     public bool PendingDeletion { get; private set; }
@@ -52,11 +53,12 @@ public sealed class WhatsAppTemplateState : Entity
 
     /// <summary>Registra la variante recién emitida por la aplicación en esa cuenta de Meta.</summary>
     public void RecordIssued(string? metaTemplateId, WhatsAppTemplateStatus? status, WhatsAppTemplateCategory? category,
-        string? rejectionReason, DateTime nowUtc)
+        string? rejectionReason, DateTime nowUtc, WhatsAppTemplateHeaderFormat? headerFormat = null)
     {
         IsUnowned = false;
         PendingDeletion = false;
         Apply(metaTemplateId, status, category, rejectionReason, nowUtc);
+        ReadHeader(headerFormat);
     }
 
     /// <summary>Marca que la plantilla local se borró pero Meta todavía no confirmó su baja en esta cuenta.</summary>
@@ -81,4 +83,7 @@ public sealed class WhatsAppTemplateState : Entity
         if (category is { } kind) Category = kind;
         UpdatedAtUtc = nowUtc;
     }
+
+    /// <summary>La sincronización lee componentes; los webhooks de estado no modifican el encabezado.</summary>
+    public void ReadHeader(WhatsAppTemplateHeaderFormat? headerFormat) => HeaderFormat = headerFormat;
 }

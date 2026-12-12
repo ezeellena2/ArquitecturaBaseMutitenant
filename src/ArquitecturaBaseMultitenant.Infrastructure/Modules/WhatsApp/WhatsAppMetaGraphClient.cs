@@ -30,7 +30,12 @@ internal static class WhatsAppMetaGraphClient
         using var request = new HttpRequestMessage(method, graphApiVersion + "/" + path);
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
+        return await SendAsync(client, request, mapError, ct);
+    }
 
+    internal static async Task<Result<JsonDocument>> SendAsync(HttpClient client, HttpRequestMessage request,
+        Func<WhatsAppMetaError, Error?>? mapError, CancellationToken ct)
+    {
         try
         {
             using var response = await client.SendAsync(request, ct);

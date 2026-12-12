@@ -49,16 +49,19 @@ internal sealed class WhatsAppTemplateIssuer(IWhatsAppChannelReader channels, IW
 
     internal static WhatsAppTemplateSubmission Submission(WhatsAppTemplateBase template) =>
         Submission(template.MetaName, template.MetaLanguage, template.Category, template.Language, template.Body,
-            template.Variables, template.SendsUnsubscribeButton);
+            template.Variables, template.SendsUnsubscribeButton, template.HeaderFormat);
 
     internal static WhatsAppTemplateSubmission Submission(WhatsAppTemplateRow template) =>
         Submission(template.MetaName, template.MetaLanguage, template.Category, template.Language, template.Body,
-            template.Variables, template.HasUnsubscribeButton);
+            template.Variables, template.HasUnsubscribeButton, template.HeaderFormat);
 
     private static WhatsAppTemplateSubmission Submission(string metaName, string metaLanguage, WhatsAppTemplateCategory category,
-        string language, string body, IEnumerable<WhatsAppTemplateVariable> variables, bool sendsUnsubscribeButton) =>
+        string language, string body, IEnumerable<WhatsAppTemplateVariable> variables, bool sendsUnsubscribeButton, WhatsAppTemplateHeaderFormat? headerFormat) =>
         new(metaName, metaLanguage, category, body, [.. variables.Select(variable => variable.Example)],
-            sendsUnsubscribeButton ? WhatsAppTexts.Get("Template.Unsubscribe.Button", language) : null);
+            sendsUnsubscribeButton ? WhatsAppTexts.Get("Template.Unsubscribe.Button", language) : null)
+        {
+            HeaderFormat = headerFormat,
+        };
 }
 
 internal sealed record WhatsAppIssuedTemplate(string WabaId, WhatsAppMetaTemplate Meta);

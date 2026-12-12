@@ -80,9 +80,6 @@ public sealed record WhatsAppTemplateResponse(Guid Id, string Name, WhatsAppTemp
     public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
 }
 
-/// <summary>Un encabezado de plantilla que admite un PDF al enviarla.</summary>
-public enum WhatsAppTemplateHeaderFormat { Document }
-
 /// <summary>Un idioma de la plantilla: culture es un código del catálogo de culturas (es-AR), nunca el de Meta (es_AR).</summary>
 public sealed record WhatsAppTemplateLanguageResponse(string Culture, WhatsAppTemplateCategory Category);
 
@@ -106,7 +103,10 @@ public sealed record WhatsAppTemplateVariableInput(string? Label, string? Exampl
 
 /// <summary>language es un código de cultura del catálogo (es-AR); el back lo traduce al de Meta (es_AR).</summary>
 public sealed record CreateWhatsAppTemplateRequest(string? Name, WhatsAppTemplateCategory? Category, string? Language, string? Body,
-    IReadOnlyList<WhatsAppTemplateVariableInput>? Variables);
+    IReadOnlyList<WhatsAppTemplateVariableInput>? Variables)
+{
+    public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
+}
 
 public sealed record DeleteWhatsAppTemplateRequest(uint? Version);
 

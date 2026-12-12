@@ -43,10 +43,12 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
         await Project(platform).SingleOrDefaultAsync(row => row.Id == id, ct) is { } row ? Row(row) : null;
 
     public async Task<PagedResult<WhatsAppTemplateRow>> ListApprovedAsync(bool platform, string? wabaId,
-        IReadOnlyCollection<WhatsAppTemplateCategory> categories, bool unsubscribeButtonRequired, PagedRequest request, CancellationToken ct)
+        IReadOnlyCollection<WhatsAppTemplateCategory> categories, bool unsubscribeButtonRequired, PagedRequest request, CancellationToken ct,
+        bool includeDocumentHeaders = false)
     {
         var rows = Project(platform).Where(row => categories.Contains(row.Category));
         if (unsubscribeButtonRequired) rows = rows.Where(row => row.HasUnsubscribeButton);
+        if (!includeDocumentHeaders) rows = rows.Where(row => row.HeaderFormat == null);
         if (wabaId is null) rows = rows.Where(row => row.Status == WhatsAppTemplateStatus.Approved);
         else
         {
@@ -91,7 +93,10 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
             .ToArrayAsync(ct);
         return [.. rows.Select(template => new WhatsAppTemplateRow(template.Id, template.Name, template.MetaName, template.Language,
             template.MetaLanguage, template.Category, template.SendsUnsubscribeButton, template.Body, [.. template.Variables],
-            WhatsAppTemplateStatus.Pending, null, template.ModifiedAtUtc ?? template.CreatedAtUtc, template.Version))];
+            WhatsAppTemplateStatus.Pending, null, template.ModifiedAtUtc ?? template.CreatedAtUtc, template.Version)
+        {
+            HeaderFormat = template.HeaderFormat,
+        })];
     }
 
     public async Task<IReadOnlyList<string>> ListPendingDeletionNamesAsync(string wabaId, CancellationToken ct) =>
@@ -127,6 +132,9 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
                 .OrderBy(state => state.WabaId).Select(state => (WhatsAppTemplateCategory?)state.Category).FirstOrDefault() ?? template.Category,
             // Una fila de la versión anterior no lo sabe: vale la categoría con la que se creó, la que guardó (ADR 0060).
             HasUnsubscribeButton = template.HasUnsubscribeButton ?? template.Category == WhatsAppTemplateCategory.Marketing,
+            HeaderFormat = template.HeaderFormat ?? states.Where(state => state.MetaName == template.MetaName
+                    && state.MetaLanguage == template.MetaLanguage && state.HeaderFormat != null)
+                .OrderBy(state => state.WabaId).Select(state => state.HeaderFormat).FirstOrDefault(),
             Body = template.Body,
             Variables = EF.Property<List<WhatsAppTemplateVariable>>(template, "_variables"),
             Status = states.Any(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage
@@ -161,7 +169,10 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
 
     private static WhatsAppTemplateRow Row(TemplateProjection row) => new(row.Id, row.Name, row.MetaName, row.Language, row.MetaLanguage, row.Category,
         row.HasUnsubscribeButton, row.Body, [.. row.Variables], row.Status, row.RejectionReason,
-        row.ReviewedAtUtc is { } reviewed && reviewed > row.ChangedAtUtc ? reviewed : row.ChangedAtUtc, row.Version);
+        row.ReviewedAtUtc is { } reviewed && reviewed > row.ChangedAtUtc ? reviewed : row.ChangedAtUtc, row.Version)
+    {
+        HeaderFormat = row.HeaderFormat,
+    };
 
     private sealed class TemplateProjection
     {
@@ -172,6 +183,7 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
         public string MetaLanguage { get; init; } = string.Empty;
         public WhatsAppTemplateCategory Category { get; init; }
         public bool HasUnsubscribeButton { get; init; }
+        public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
         public string Body { get; init; } = string.Empty;
         public List<WhatsAppTemplateVariable> Variables { get; init; } = [];
         public WhatsAppTemplateStatus Status { get; init; }

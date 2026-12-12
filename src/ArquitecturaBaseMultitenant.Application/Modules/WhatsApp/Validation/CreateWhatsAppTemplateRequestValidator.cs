@@ -21,6 +21,7 @@ internal sealed class CreateWhatsAppTemplateRequestValidator : AbstractValidator
         RuleFor(request => request.Name).Must(name => string.IsNullOrWhiteSpace(name) || WhatsAppTemplateBase.ToMetaName(name) is not null)
             .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
         RuleFor(request => request.Category).Must(value => value is WhatsAppTemplateCategory.Utility or WhatsAppTemplateCategory.Marketing).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
+        RuleFor(request => request.HeaderFormat).IsInEnum().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
         RuleFor(request => request.Language).NotEmpty().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
         RuleFor(request => request.Language).MaximumLength(TextLimits.ShortCode).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
         RuleFor(request => request.Language).ValidCulture(cultures);
