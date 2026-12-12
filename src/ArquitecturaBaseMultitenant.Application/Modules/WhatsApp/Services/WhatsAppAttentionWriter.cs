@@ -6,7 +6,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Dentro de la entrada, decide el modo efectivo antes de agregar el mensaje y conserva sus transiciones.</summary>
 internal sealed class WhatsAppAttentionWriter(IWhatsAppAttentionRepository settings, IWhatsAppChatRepository chats,
-    WhatsAppModulePolicy modules, WhatsAppAttentionBotWriter bot)
+    WhatsAppModulePolicy modules, WhatsAppAttentionBotWriter bot, WhatsAppAssistantTurnIssuer assistantTurns,
+    WhatsAppAssistantButtonWriter assistantButtons)
 {
     internal async Task<bool> ApplyInboundAsync(WhatsAppChat chat, bool created, bool startsWithBot,
         DateTime occurredAtUtc, CancellationToken ct)
@@ -27,4 +28,12 @@ internal sealed class WhatsAppAttentionWriter(IWhatsAppAttentionRepository setti
     internal Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer,
         bool startsWithBot, DateTime occurredAtUtc, bool unsubscribe, bool enablesMenu, CancellationToken ct) =>
         bot.RespondAsync(context, chat, customer, startsWithBot, occurredAtUtc, unsubscribe, ct, enablesMenu);
+
+    internal async Task ScheduleAssistantAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage received,
+        string? replyId, DateTime nowUtc, CancellationToken ct)
+    {
+        if (!WhatsAppOptOutPolicy.IsOptOut(received.Text, replyId) &&
+            await assistantButtons.ShouldScheduleAsync(chat, received.Id, replyId, nowUtc, ct))
+            await assistantTurns.ScheduleAsync(organizationId, chat, received, nowUtc, ct);
+    }
 }

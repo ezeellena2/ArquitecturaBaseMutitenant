@@ -2,6 +2,8 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -16,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// Las notas nunca salen a Meta. Pasar a un equipo lo deja sin tomar en ese equipo; pasar a una persona, tomado por ella.
 /// </summary>
 internal sealed class WhatsAppConversationService(WhatsAppConversationEditor editor, WhatsAppTransferOptionsBuilder options,
-    WhatsAppConversationResponseBuilder responses, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
+    WhatsAppConversationResponseBuilder responses, IWhatsAppAssistantTurnReader assistant, IFeatureService features,
+    IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
     ILogger<WhatsAppConversationService> logger)
     : IWhatsAppConversationService, IWhatsAppUntakenService
 {
@@ -33,7 +36,13 @@ internal sealed class WhatsAppConversationService(WhatsAppConversationEditor edi
         OperationLog.RunAsync<WhatsAppConversationResponse>(logger, clock, "WhatsAppConversationGet", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            return await responses.ConversationOrNotFoundAsync(Box(inbox), id, request, cancellationToken);
+            var box = Box(inbox);
+            var conversation = await responses.ConversationOrNotFoundAsync(box, id, request, cancellationToken);
+            if (conversation.IsFailure || conversation.Value.Conversation.AttentionMode != WhatsAppAttentionMode.Person ||
+                !await features.IsEnabledAsync("assistant", cancellationToken))
+                return conversation;
+            var draft = await assistant.FindDraftAsync(box, id, cancellationToken);
+            return conversation.Value with { AssistantDraft = draft };
         });
 
     public Task<Result<WhatsAppConversationRowResponse>> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken cancellationToken) =>

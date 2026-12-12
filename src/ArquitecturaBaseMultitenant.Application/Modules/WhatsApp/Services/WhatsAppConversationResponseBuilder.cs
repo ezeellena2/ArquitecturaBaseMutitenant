@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationReader reader, IUserDisplayNameReader names, ICurrentUser user,
     IPermissionService permissions, IPlatformPermissionService platformPermissions, IUserLookup accounts, WhatsAppTemplateResponseBuilder templates,
-    WhatsAppFormCardBuilder formCards, TimeProvider clock, IWhatsAppAssistantTurnReader? assistant = null, IFeatureService? features = null)
+    WhatsAppFormCardBuilder formCards, TimeProvider clock)
 {
     internal async Task<WhatsAppConversationListResponse> ListAsync(WhatsAppInbox? inbox, WhatsAppConversationListRequest request, CancellationToken ct)
     {
@@ -40,10 +40,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     {
         if (await RowAsync(inbox, id, ct) is not { } row) return null;
         var messages = await formCards.EnrichPageAsync(WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct)), ct);
-        var draft = inbox is { } organizationInbox && row.AttentionMode == WhatsAppAttentionMode.Person && assistant is not null &&
-            features is not null && await features.IsEnabledAsync("assistant", ct)
-            ? await assistant.FindDraftAsync(organizationInbox, id, ct) : null;
-        return new(row, messages) { AssistantDraft = draft };
+        return new(row, messages);
     }
 
     internal async Task<Result<WhatsAppConversationResponse>> ConversationOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct) =>

@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository messages, IWhatsAppChatRepository chats,
     IPlatformWhatsAppChatRepository platformChats, IWhatsAppBroadcastRepository broadcasts, WhatsAppLiveNoticeIssuer liveNotices,
-    ITenantContext tenant, TimeProvider clock, WhatsAppFormActionSettlementWriter formNotices)
+    ITenantContext tenant, TimeProvider clock, WhatsAppFormActionSettlementWriter formNotices, WhatsAppAssistantSettlementWriter assistant)
 {
     internal async Task RecordPlatformStatusAsync(Guid outboxMessageId, WhatsAppMessageStatus status, string? wamid, string? failureReason,
         CancellationToken ct, bool notify = true)
@@ -39,7 +39,11 @@ internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository me
             await formNotices.ObserveOutboxAsync(outbound, ct);
             await liveNotices.OrganizationAsync([outbound.ChatId], ct);
         }
+        await assistant.RecordAsync(outboxMessageId, expired: false, ct);
     }
+
+    internal Task RecordAssistantExpiryAsync(Guid outboxMessageId, CancellationToken ct) =>
+        assistant.RecordAsync(outboxMessageId, expired: true, ct);
 
     internal async Task RecordOrganizationAsync(WhatsAppMessage statusEvent, CancellationToken ct)
     {

@@ -17,8 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository chats, IWhatsAppCustomerRepository customers,
     IActiveMemberPhoneReader members, WhatsAppOrganizationInboundContentWriter content, WhatsAppAttentionWriter attention, WhatsAppConversationLinkWriter links,
-    WhatsAppBroadcastRecipientWriter recipients, WhatsAppDeliveryStatusWriter deliveryStatuses, WhatsAppAssistantTurnIssuer assistantTurns,
-    WhatsAppAssistantButtonWriter assistantButtons,
+    WhatsAppBroadcastRecipientWriter recipients, WhatsAppDeliveryStatusWriter deliveryStatuses,
     TimeProvider clock) : IWhatsAppInboundConsumer
 {
     public async Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
@@ -83,10 +82,8 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
             chat.InvalidateAssistantDraft(cancelPending: received.Kind != WhatsAppChatMessageKind.Text);
         chats.Add(received);
         await content.RecordAttachmentAsync(message, received, channel.OrganizationId, ct);
-        if (location is null && !answeredFromPhone && chat.LastInboundAtUtc == entry.OccurredAtUtc &&
-            !WhatsAppOptOutPolicy.IsOptOut(entry.Text, message.ReplyId) &&
-            await assistantButtons.ShouldScheduleAsync(chat, received.Id, message.ReplyId, nowUtc, ct))
-            await assistantTurns.ScheduleAsync(channel.OrganizationId.Value, chat, received, nowUtc, ct);
+        if (location is null && !answeredFromPhone && chat.LastInboundAtUtc == entry.OccurredAtUtc)
+            await attention.ScheduleAssistantAsync(channel.OrganizationId.Value, chat, received, message.ReplyId, nowUtc, ct);
         return location is not null;
     }
 
