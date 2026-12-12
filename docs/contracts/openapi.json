@@ -67980,12 +67980,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "La opción «{0}» ya no está: elegí otra.",
+                      "detail": "La opción ya no está disponible: elegí otra.",
                       "code": "Forms.Rules.OptionUnavailable",
                       "traceId": "example-trace-id",
                       "errors": {
                         "rules.{i}.conditions.{j}": [
-                          "La opción «{0}» ya no está: elegí otra."
+                          "La opción ya no está disponible: elegí otra."
                         ]
                       }
                     }
@@ -67995,12 +67995,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "The option “{0}” is gone: choose another.",
+                      "detail": "This option is no longer available. Choose another one.",
                       "code": "Forms.Rules.OptionUnavailable",
                       "traceId": "example-trace-id",
                       "errors": {
                         "rules.{i}.conditions.{j}": [
-                          "The option “{0}” is gone: choose another."
+                          "This option is no longer available. Choose another one."
                         ]
                       }
                     }
@@ -68369,8 +68369,8 @@
             "status": 400,
             "code": "Forms.Rules.OptionUnavailable",
             "field": "rules.{i}.conditions.{j}",
-            "es": "La opción «{0}» ya no está: elegí otra.",
-            "en": "The option “{0}” is gone: choose another."
+            "es": "La opción ya no está disponible: elegí otra.",
+            "en": "This option is no longer available. Choose another one."
           },
           {
             "status": 403,

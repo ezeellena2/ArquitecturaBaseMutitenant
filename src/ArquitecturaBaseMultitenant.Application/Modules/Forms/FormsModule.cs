@@ -31,6 +31,7 @@ public static class FormsModule
         services.AddScoped<IModuleLimitContributor, FormsModuleLimitContributor>();
         services.AddScoped<IModuleActivationObserver, FormsModuleActivationObserver>();
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
+        services.AddSingleton<IAuditTextSource, FormsAuditTextSource>();
         services.AddScoped<IFormCatalogService, FormCatalogService>();
         services.AddScoped<FormCatalogItemEditor>();
         services.AddScoped<FormCatalogFieldEditor>();

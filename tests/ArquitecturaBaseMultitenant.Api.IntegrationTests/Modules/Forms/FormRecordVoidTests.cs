@@ -21,7 +21,8 @@ public sealed class FormRecordVoidTests(ApiFactory factory)
     [Fact]
     public async Task A_member_can_void_their_own_pending_response_and_no_other_response()
     {
-        var (_, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Anulación propia");
+        var (ownerClient, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Anulación propia");
+        using var owner = ownerClient;
         using var member = FormsTestData.Client(factory);
         var account = await AccountJourney.RegisterAsync(factory, member, Ct);
         var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
@@ -74,6 +75,15 @@ public sealed class FormRecordVoidTests(ApiFactory factory)
         Assert.Equal("Voided", changed.GetProperty("state").GetString());
         Assert.Equal(body.reason, changed.GetProperty("voided").GetProperty("reason").GetString());
         Assert.False(changed.TryGetProperty("canVoid", out _));
+        using var audit = new HttpRequestMessage(HttpMethod.Get, "/api/organization/audit?period=all");
+        audit.Headers.AcceptLanguage.ParseAdd("es-AR");
+        using var audited = await owner.SendAsync(audit, Ct);
+        audited.EnsureSuccessStatusCode();
+        var entries = await audited.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var entry = Assert.Single(entries.GetProperty("items").EnumerateArray(),
+            row => row.GetProperty("entityType").GetString() == nameof(FormRecord));
+        Assert.Equal("Anuló una respuesta", entry.GetProperty("actionText").GetString());
+        Assert.Equal("una respuesta", entry.GetProperty("entityText").GetString());
         await InTenantAsync(tenantId, async (_, db) => Assert.Equal(FormApprovalState.Closed,
             await db.Set<FormApprovalTask>().Where(row => row.Id == task.Id).Select(row => row.State).SingleAsync(Ct)));
     }

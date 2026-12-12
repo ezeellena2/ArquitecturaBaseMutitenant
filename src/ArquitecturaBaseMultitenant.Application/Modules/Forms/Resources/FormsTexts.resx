@@ -286,7 +286,10 @@
   <data name="Forms.Rules.Invalid" xml:space="preserve"><value>Revisá esta parte de la regla.</value></data>
   <data name="Forms.Rules.TooMany" xml:space="preserve"><value>Hasta 20 reglas, con 10 condiciones y 10 acciones cada una.</value></data>
   <data name="Forms.Rules.PlaceholderInvalid" xml:space="preserve"><value>Pregunta no disponible: quitala del mensaje.</value></data>
-  <data name="Forms.Rules.OptionUnavailable" xml:space="preserve"><value>La opción «{0}» ya no está: elegí otra.</value></data>
+  <data name="Forms.Rules.OptionUnavailable" xml:space="preserve"><value>La opción ya no está disponible: elegí otra.</value></data>
+  <data name="Rules.OptionLabelUnavailable" xml:space="preserve"><value>La opción «{0}» ya no está: elegí otra.</value></data>
+  <data name="AuditSummary.FormRecord.Voided" xml:space="preserve"><value>Anuló una respuesta</value></data>
+  <data name="Entity.FormRecord" xml:space="preserve"><value>una respuesta</value></data>
   <data name="Forms.Rules.RecordsReadRequired" xml:space="preserve"><value>No se guardaron las reglas: un aviso que cita preguntas o adjunta el PDF pide también «Ver respuestas».</value></data>
   <data name="Forms.Rules.RevisionNotFound" xml:space="preserve"><value>No encontramos esa revisión.</value></data>
   <data name="Forms.Rules.QuestionNotFound" xml:space="preserve"><value>No encontramos esa pregunta.</value></data>

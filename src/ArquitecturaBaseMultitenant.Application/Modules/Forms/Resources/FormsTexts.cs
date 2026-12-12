@@ -30,3 +30,8 @@ internal sealed class FormsErrorTextSource : IErrorTextSource
 {
     public string? Find(string code, CultureInfo culture) => FormsTexts.ResourceManager.GetString(code, culture);
 }
+
+internal sealed class FormsAuditTextSource : IAuditTextSource
+{
+    public string? Find(string key, CultureInfo culture) => FormsTexts.ResourceManager.GetString(key, culture);
+}

@@ -12,7 +12,8 @@ public static class AuditTexts
 
     public static string Action(AuditAction action) => Get("AuditAction." + action);
 
-    public static string Entity(string entityType) => Get("Entity." + entityType);
+    public static string Entity(string entityType, IEnumerable<IAuditTextSource> modules) =>
+        Find("Entity." + entityType, modules) ?? Get("Entity." + entityType);
 
     public static string Actor(AuditActorKind actorKind) => Get("Actor." + actorKind);
 
@@ -37,7 +38,7 @@ public static class AuditTexts
     /// sin nombre, se salta. Sin ningún texto, «{acción} {entidad}».
     /// </summary>
     public static string Summary(AuditAction action, string entityType, string? affectedDisplayName,
-        string? variant = null)
+        string? variant, IEnumerable<IAuditTextSource> modules)
     {
         var named = !string.IsNullOrWhiteSpace(affectedDisplayName);
         string?[] keys =
@@ -48,14 +49,15 @@ public static class AuditTexts
         ];
         foreach (var key in keys.OfType<string>())
         {
-            if (ResourceManager.GetString(key, CultureInfo.CurrentUICulture) is not { } template) continue;
+            if (Find(key, modules) is not { } template) continue;
             if (!template.Contains("{0}", StringComparison.Ordinal)) return template;
             if (named) return template.Replace("{0}", affectedDisplayName, StringComparison.Ordinal);
         }
 
+        var entity = Entity(entityType, modules);
         return named
-            ? $"{Action(action)} {Entity(entityType)} · {affectedDisplayName}"
-            : $"{Action(action)} {Entity(entityType)}";
+            ? $"{Action(action)} {entity} · {affectedDisplayName}"
+            : $"{Action(action)} {entity}";
     }
 
     public static string WholeOrganization() => Get("Location.Organization");
@@ -77,14 +79,16 @@ public static class AuditTexts
         IEnumerable<IAuditTextSource> modules)
     {
         var key = "SignIn." + method;
-        return ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
-            ?? modules.Select(module => module.Find(key, CultureInfo.CurrentUICulture)).FirstOrDefault(text => text is not null)
-            ?? Get(key);
+        return Find(key, modules) ?? Get(key);
     }
     public static string SignInFailed(string reason) => Get("SignIn.Failed").Replace("{0}", reason, StringComparison.Ordinal);
     public static string ActorRole(AuditActorKind actorKind) => Get("ActorRole." + actorKind);
     public static string PlatformTarget() => Get("Target.Platform");
     public static string UnknownAccount() => Get("Target.UnknownAccount");
+
+    private static string? Find(string key, IEnumerable<IAuditTextSource> modules) =>
+        ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
+        ?? modules.Select(module => module.Find(key, CultureInfo.CurrentUICulture)).FirstOrDefault(text => text is not null);
 
     private static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ??
         ResourceManager.GetString("Fallback", CultureInfo.CurrentUICulture) ?? "Registro";

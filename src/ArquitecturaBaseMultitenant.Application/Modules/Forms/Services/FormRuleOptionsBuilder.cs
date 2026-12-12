@@ -152,7 +152,7 @@ internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IRoleR
                 foreach (var value in condition.Values)
                     if (FormConditionOperators.TryParseId(value, out var id) && missing.TryGetValue((condition.FieldId, id), out var option))
                         return FieldErrors.On(FormRuleErrors.OptionUnavailable, $"rules[{index}].conditions[{conditionIndex}]",
-                            FormsTexts.Get(FormRuleErrors.OptionUnavailable.Code).Replace("{0}", option.Label, StringComparison.Ordinal));
+                            FormsTexts.Get("Rules.OptionLabelUnavailable").Replace("{0}", option.Label, StringComparison.Ordinal));
             }
         }
         return null;

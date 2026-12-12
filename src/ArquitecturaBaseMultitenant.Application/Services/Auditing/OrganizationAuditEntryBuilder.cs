@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -18,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auditing;
 /// selector), los permisos y los roles por nombre, y un correo o un teléfono enmascarados. Lo demás (identificadores, fechas técnicas, canales, estados sin
 /// palabra) queda fuera del detalle.
 /// </summary>
-internal sealed class OrganizationAuditEntryBuilder(DisplayFormatter formatter)
+internal sealed class OrganizationAuditEntryBuilder(DisplayFormatter formatter, IEnumerable<IAuditTextSource> moduleTexts)
 {
     private static readonly Dictionary<string, Type> StatusTypes = new(StringComparer.Ordinal)
     {
@@ -49,8 +50,8 @@ internal sealed class OrganizationAuditEntryBuilder(DisplayFormatter formatter)
             ? RoleTexts.Name(roleName)
             : row.AffectedDisplayName;
         return new OrganizationAuditEntryResponse(row.Id, row.OccurredAtUtc, row.Action.ToString(),
-            AuditTexts.Summary(row.Action, row.EntityType, affected, Variant(row, changes)),
-            row.EntityType, AuditTexts.Entity(row.EntityType), affected,
+            AuditTexts.Summary(row.Action, row.EntityType, affected, Variant(row, changes), moduleTexts),
+            row.EntityType, AuditTexts.Entity(row.EntityType, moduleTexts), affected,
             row.CompanyName ?? AuditTexts.WholeOrganization(),
             // Solo una persona va con su identificador: qué operador de Plataforma actuó es un dato de Plataforma.
             row.ActorKind.ToString(), AuditTexts.Actor(row.ActorKind, row.ActorDisplayName),
