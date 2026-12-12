@@ -21,15 +21,15 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | Fila de la spec | Qué se encontró | Qué cambia |
 | --- | --- | --- |
 | ADR 0050 | `IGlobalSecurityAudited` (`Domain/Common`) exige un `SecurityEvent` del mismo tipo y destino, con motivo, en la misma UoW; `AssistantPlatformSettings` lo usa con `PlatformSettingsChanged` y destino nulo, y `AssistantPersistenceTests` lo prueba | se copia tal cual; `FormTemplateUsages` queda técnica, sin la marca |
-| Permiso de plataforma | `PlatformPermissions` tiene 14 claves. Las escrituras de Plataforma con un permiso de `RequiringRecentProof` piden la prueba reciente del segundo factor (`RecentPlatformProof`) | `FormTemplates.Manage` entra en `All` y en `RequiringRecentProof`, como `Assistant.Configure` y `WhatsApp.Manage` |
+| Permiso de plataforma | Las escrituras con un permiso de `PlatformPermissions.RequiringRecentProof` piden la prueba reciente del segundo factor (`RecentPlatformProof`) | `FormTemplates.Manage` entra en `All` y en `RequiringRecentProof`, como `Assistant.Configure` y `WhatsApp.Manage` |
 | Textos del permiso | van en `Application/Resources/Permissions.resx` y `.en.resx`; `PermissionTextsTests` recorre `Permissions.All` y `PlatformPermissions.All` | B2 los suma |
 | `Cuenta-Plat` (78) | la lista sale de `usePlatformPermissionCatalog`: junta `permissions.platform` del `registration.ts` de cada módulo y sus locales (`AccountPermissionsTab.tsx`) | la segunda parte de la base la pasa a áreas plegables con `includes` (260); F7 lo declara en el módulo Forms, y `src/areas/platform/accounts` no se toca |
 | Migración de operadores | `20261010214712_PlatformOperatorAssistantPermissions.cs` suma las claves a quien tiene `platform.operators.manage`, con un `SecurityEvent` `PlatformOperatorPermissionsChanged` por cuenta | B2 la copia |
-| Rutas de Plataforma de un módulo | llevan `[InstalledModuleRoute(<Módulo>ApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]`, y el módulo registra su disponibilidad (`AssistantApiModule`) | `FormsApiModule` suma `ManagementRoute = "Forms.Management"` |
+| Rutas de Plataforma de un módulo | llevan `[InstalledModuleRoute(<Módulo>ApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]`, y el módulo registra su disponibilidad (`AssistantApiModule`) | se reutiliza `FormsApiModule.ManagementRoute` |
 | Historial con cursor | `CursorRequest` (`After`, `Limit` de 10 a 100) y `CursorResult<T>(Items, NextCursor, HasMore)`; modelo: `PlatformTenantHistoryQuery.cs` | `versions` los usa |
 | Ver lo borrado | `QueryFilterBypassTests` permite `IgnoreQueryFilters(["SoftDelete"])` | el conteo (B5 de la spec) lo usa |
 | Ayuda | `Infrastructure/Modules/Assistant/Help/Articles/<área>/` con `index.json` (D25 de la 0048) | B8 suma los artículos |
-| [E12] [E14] [E19] [E21] | todavía no existen | van a K0 |
+| [E12] [E14] [E19] [E21] | E12, E14 y E19 ya existen. E21 aporta las reglas y el diseño de PDF | confirmar sus piezas públicas en K0 |
 
 ## Contrato
 
