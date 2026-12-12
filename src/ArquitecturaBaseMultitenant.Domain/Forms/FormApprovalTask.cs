@@ -24,15 +24,15 @@ public sealed class FormApprovalTask : Entity, ITenantOwned, IVersioned
 
     public static FormApprovalTask Create(Guid definitionId, Guid recordId, Guid roleId, DateTime requestedAtUtc,
         bool submitterMayDecide, bool rejectReasonRequired) => new()
-    {
-        DefinitionId = definitionId,
-        RecordId = recordId,
-        RoleId = roleId,
-        State = FormApprovalState.Open,
-        RequestedAtUtc = requestedAtUtc,
-        SubmitterMayDecide = submitterMayDecide,
-        RejectReasonRequired = rejectReasonRequired,
-    };
+        {
+            DefinitionId = definitionId,
+            RecordId = recordId,
+            RoleId = roleId,
+            State = FormApprovalState.Open,
+            RequestedAtUtc = requestedAtUtc,
+            SubmitterMayDecide = submitterMayDecide,
+            RejectReasonRequired = rejectReasonRequired,
+        };
 
     public void RecordDecision(bool approved, string? reason, Guid userId, DateTime atUtc)
     {

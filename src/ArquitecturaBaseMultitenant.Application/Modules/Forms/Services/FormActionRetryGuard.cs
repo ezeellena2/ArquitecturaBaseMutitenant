@@ -39,11 +39,11 @@ internal sealed class FormActionRetryGuard(FormActionModuleGuard module, FormAct
     internal const string NoPdfCode = "NoPdf";
 
     internal static bool IsFailedApproval(FormActionExecution execution) => execution is
-        { Kind: FormRuleActionKind.RequestApproval, State: FormActionExecutionState.Failed, FailureCode: "RoleWithoutMembers" };
+    { Kind: FormRuleActionKind.RequestApproval, State: FormActionExecutionState.Failed, FailureCode: "RoleWithoutMembers" };
 
     /// <summary>Una acción que se rindió por una falla técnica se puede volver a correr a pedido: nada suyo quedó confirmado.</summary>
     internal static bool IsTechnicalFailure(FormActionExecution execution) => execution is
-        { State: FormActionExecutionState.Failed, FailureCode: ExecutionFailedCode };
+    { State: FormActionExecutionState.Failed, FailureCode: ExecutionFailedCode };
 
     internal async Task<bool> HasApprovalDecidersAsync(FormRecord record, FormRuleAction? definition, CancellationToken ct) =>
         definition is { Kind: FormRuleActionKind.RequestApproval, RoleId: { } roleId }

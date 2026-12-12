@@ -43,9 +43,17 @@ internal sealed class WhatsAppFormActionReader(ApplicationDbContext db, ITenantC
                           where message.OutboxMessageId != null && ids.Contains(message.OutboxMessageId.Value)
                           from outbox in db.OutboxMessages.AsNoTracking().Where(item => item.Id == message.OutboxMessageId
                               && item.TenantId == organization).DefaultIfEmpty()
-                          select new { message.OutboxMessageId, message.Status, message.FailureReason,
-                              message.ReviewedByUserId, message.ReviewedAtUtc, OutboxStatus = (OutboxStatus?)outbox.Status,
-                              outbox.NextAttemptAtUtc, outbox.LastErrorCode })
+                          select new
+                          {
+                              message.OutboxMessageId,
+                              message.Status,
+                              message.FailureReason,
+                              message.ReviewedByUserId,
+                              message.ReviewedAtUtc,
+                              OutboxStatus = (OutboxStatus?)outbox.Status,
+                              outbox.NextAttemptAtUtc,
+                              outbox.LastErrorCode
+                          })
             .ToArrayAsync(ct);
 
         return [.. rows.Select(row => new WhatsAppFormActionStateRow(row.OutboxMessageId!.Value, State(row.Status, row.OutboxStatus, row.NextAttemptAtUtc),

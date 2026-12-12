@@ -117,12 +117,17 @@ public sealed partial class FormPersonDataTests
             var data = await RowAsync(client, zoneId);
             await ExpectConflictAsync($"{PersonDataRoot}/{zoneId:D}", new
             {
-                name = "Zona", type = "Catalog", catalogId = zones.Id, isActive = true, version = data.GetProperty("version").GetUInt32() + 1,
+                name = "Zona",
+                type = "Catalog",
+                catalogId = zones.Id,
+                isActive = true,
+                version = data.GetProperty("version").GetUInt32() + 1,
             });
             var values = await client.GetFromJsonAsync<JsonElement>($"{PersonDataRoot}/members/{memberId:D}", Ct);
             await ExpectConflictAsync($"{PersonDataRoot}/members/{memberId:D}", new
             {
-                values = new Dictionary<Guid, string?> { [zoneId] = north.ToString("D") }, version = values.GetProperty("version").GetUInt32() + 1,
+                values = new Dictionary<Guid, string?> { [zoneId] = north.ToString("D") },
+                version = values.GetProperty("version").GetUInt32() + 1,
             });
         }
         finally
@@ -136,7 +141,10 @@ public sealed partial class FormPersonDataTests
             "" => new { name = "Dato " + Guid.NewGuid().ToString("N")[..8], type = "Text" },
             "/{id}" => new
             {
-                name = "Zona", type = "Catalog", catalogId = zones.Id, isActive = true,
+                name = "Zona",
+                type = "Catalog",
+                catalogId = zones.Id,
+                isActive = true,
                 version = (await RowAsync(client, zoneId)).GetProperty("version").GetUInt32(),
             },
             "/members/{memberId}" => new

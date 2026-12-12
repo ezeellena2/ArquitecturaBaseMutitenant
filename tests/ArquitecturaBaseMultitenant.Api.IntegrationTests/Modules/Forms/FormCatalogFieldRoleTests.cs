@@ -61,8 +61,17 @@ public sealed class FormCatalogFieldRoleTests(ApiFactory factory)
         Assert.False(detail.GetProperty("fields")[0].GetProperty("inUse").GetBoolean());
 
         object Zone(string name = "Zona", string type = "Catalog", Guid? source = null, string role = "Filter") =>
-            new { id = zoneId, key = "zona", name, type, sourceCatalogId = type == "Catalog" ? source ?? zones.Id : (Guid?)null,
-                required = false, unique = false, role };
+            new
+            {
+                id = zoneId,
+                key = "zona",
+                name,
+                type,
+                sourceCatalogId = type == "Catalog" ? source ?? zones.Id : (Guid?)null,
+                required = false,
+                unique = false,
+                role
+            };
         object Cuit() => new { id = cuitId, key = "cuit", name = "CUIT", type = "Text", required = false, unique = false };
         Task<HttpResponseMessage> SaveAsync(params object[] fields) => owner.PutAsJsonAsync($"{FormsTestData.Catalogs}/{clients.Id}",
             new { name = "Clientes", isActive = true, version = clients.Version, fields }, Ct);
@@ -90,8 +99,16 @@ public sealed class FormCatalogFieldRoleTests(ApiFactory factory)
         }
 
         // El nombre sí cambia, y el campo sigue siendo un filtro; el que no usa un filtro cambia de papel.
-        using var renamed = await SaveAsync(new { id = cuitId, key = "cuit", name = "CUIT", type = "Text", required = false, unique = false,
-            role = "Filter" }, Zone(name: "Zona de venta"));
+        using var renamed = await SaveAsync(new
+        {
+            id = cuitId,
+            key = "cuit",
+            name = "CUIT",
+            type = "Text",
+            required = false,
+            unique = false,
+            role = "Filter"
+        }, Zone(name: "Zona de venta"));
         Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
         var saved = await owner.GetFromJsonAsync<JsonElement>($"{FormsTestData.Catalogs}/{clients.Id}", Ct);
         Assert.Equal(new[] { ("CUIT", "Filter"), ("Zona de venta", "Filter") }, saved.GetProperty("fields").EnumerateArray()

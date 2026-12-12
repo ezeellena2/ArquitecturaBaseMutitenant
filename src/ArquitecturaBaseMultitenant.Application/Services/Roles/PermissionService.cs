@@ -67,7 +67,8 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
             var organization = Permissions.IntegrationEffective(grants.Organization);
             var byCompany = grants.ByCompany.ToDictionary(company => company.Key, company => Permissions.IntegrationEffective(company.Value));
             return new BusinessPermissions(Permissions.OrganizationEffective(organization, byCompany.Values),
-                PerCompany(organization, byCompany), organization) { TenantId = tenant };
+                PerCompany(organization, byCompany), organization)
+            { TenantId = tenant };
         });
 
     public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>

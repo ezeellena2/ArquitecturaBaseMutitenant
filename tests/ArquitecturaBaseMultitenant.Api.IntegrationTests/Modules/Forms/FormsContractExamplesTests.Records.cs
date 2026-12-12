@@ -209,7 +209,8 @@ public sealed partial class FormsContractExamplesTests
             scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
             var captured = await scope.ServiceProvider.GetRequiredService<IStructuredRecordSink>().CaptureAsync(
                 new StructuredRecordCapture($"whatsapp:{Guid.CreateVersion7():D}", formId, versionId, respondent,
-                    receivedUtc.AddMinutes(-2), values, "es-AR") { Files = files ?? [] }, Ct);
+                    receivedUtc.AddMinutes(-2), values, "es-AR")
+                { Files = files ?? [] }, Ct);
             Assert.True(captured.IsSuccess, captured.IsFailure ? captured.Error.Code : null);
             return captured.Value.RecordId;
         }

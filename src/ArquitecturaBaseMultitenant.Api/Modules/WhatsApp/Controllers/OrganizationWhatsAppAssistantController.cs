@@ -132,7 +132,9 @@ public sealed class OrganizationWhatsAppAssistantController(IWhatsAppAgentDirect
     public async Task<IActionResult> ListAgentFormOptions([FromQuery] int? page, [FromQuery] int? pageSize, [FromQuery] string? search, CancellationToken ct) =>
         (await attention.ListAgentFormOptionsAsync(new ConversationAgentFormOptionsRequest
         {
-            Page = page ?? PagedRequest.DefaultPage, PageSize = pageSize ?? PagedRequest.DefaultPageSize, Search = search,
+            Page = page ?? PagedRequest.DefaultPage,
+            PageSize = pageSize ?? PagedRequest.DefaultPageSize,
+            Search = search,
         }, ct)).ToActionResult(this);
 
     [HttpGet("attention")]

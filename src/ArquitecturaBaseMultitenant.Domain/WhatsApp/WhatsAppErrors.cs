@@ -84,7 +84,8 @@ public static class WhatsAppErrors
 
     private static Error ChatFileSizeError(long limit, ErrorType type) =>
         Field(ChatFileTooLargeCode, "The file is over WhatsApp's limit for its type.", "file", type)
-            with { Metadata = new Dictionary<string, object?> { ["limit"] = limit } };
+            with
+        { Metadata = new Dictionary<string, object?> { ["limit"] = limit } };
     public static readonly Error ChatFileUnsupported = Field(ChatFileUnsupportedCode,
         "WhatsApp doesn't accept this file type.", "file", ErrorType.Validation);
     public static readonly Error ChatUploadTimedOut = Error.Validation(ChatUploadTimedOutCode,

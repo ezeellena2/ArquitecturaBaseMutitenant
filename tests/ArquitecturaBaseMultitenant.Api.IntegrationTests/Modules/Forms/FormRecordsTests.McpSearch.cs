@@ -52,7 +52,9 @@ public sealed partial class FormRecordsTests
 
         var legacy = await SearchMcpResultAsync(mcp, secret, data.World.FormId, new
         {
-            search = "MOTOR", submittedFromUtc = StartUtc.AddHours(2), submittedToUtc = StartUtc.AddHours(3),
+            search = "MOTOR",
+            submittedFromUtc = StartUtc.AddHours(2),
+            submittedToUtc = StartUtc.AddHours(3),
         });
         Assert.Equal([data.SplitItems], RecordIds(McpSearchPage(legacy)));
 
@@ -128,7 +130,9 @@ public sealed partial class FormRecordsTests
         await EnableRecordMcpAsync(world.TenantId);
         using var role = await AccountJourney.PostAsync(world.Client, "/api/roles", new
         {
-            name = "Buscar respuestas", scope = "Organization", permissions = new[] { Permissions.Forms.RecordsRead },
+            name = "Buscar respuestas",
+            scope = "Organization",
+            permissions = new[] { Permissions.Forms.RecordsRead },
         }, Ct);
         Assert.Equal(HttpStatusCode.Created, role.StatusCode);
         var roleId = await role.Content.ReadFromJsonAsync<Guid>(Ct);

@@ -54,7 +54,8 @@ public sealed record FormStoredRecordItemValueRow(Guid BlockFieldId, short RowPo
     public static FormStoredRecordItemValueRow From(FormRecordRowValue row) =>
         new(row.BlockFieldId, row.RowPosition, new FormStoredRecordValueRow(row.RecordId, row.FieldId, 0, row.Type,
             row.TextValue, row.NumberValue, row.DateValue, row.BoolValue, row.ChoiceId, row.ChoiceLabel, row.CatalogId,
-            row.ChoiceCode, row.ChoiceDetail, row.ChoiceValue) { Currency = row.Currency });
+            row.ChoiceCode, row.ChoiceDetail, row.ChoiceValue)
+        { Currency = row.Currency });
 
     public override string ToString() => nameof(FormStoredRecordItemValueRow);
 }

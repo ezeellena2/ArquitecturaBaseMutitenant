@@ -144,7 +144,8 @@ internal static class FormRecordColumnsBuilder
                 retired,
                 sortable,
                 decimals,
-                CatalogField: null) { Currency = question.Calculation?.Currency }));
+                CatalogField: null)
+            { Currency = question.Calculation?.Currency }));
 
             foreach (var sub in subcolumns)
             {
@@ -175,7 +176,8 @@ internal static class FormRecordColumnsBuilder
                 decimals,
                 question.CatalogId,
                 askedInByFieldId[question.FieldId],
-                subcolumns) { RowsOf = question.RowsOf, Currency = question.Calculation?.Currency };
+                subcolumns)
+            { RowsOf = question.RowsOf, Currency = question.Calculation?.Currency };
             schemaQuestions.Add(schemaQuestion);
             questionsById[question.FieldId] = schemaQuestion;
         }

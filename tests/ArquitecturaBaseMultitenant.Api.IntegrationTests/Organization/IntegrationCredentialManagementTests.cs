@@ -164,13 +164,17 @@ public sealed class IntegrationCredentialManagementTests(ApiFactory factory)
         await EnableAsync(tenantId);
         using var createdRole = await PostAsync(owner, "/api/roles", new
         {
-            name = "Administración MCP", scope = "Organization", permissions = new[] { Permissions.Roles.Manage, Permissions.Users.Read },
+            name = "Administración MCP",
+            scope = "Organization",
+            permissions = new[] { Permissions.Roles.Manage, Permissions.Users.Read },
         });
         Assert.Equal(HttpStatusCode.Created, createdRole.StatusCode);
         var roleId = await createdRole.Content.ReadFromJsonAsync<Guid>(Ct);
         using var createdCredential = await PostAsync(owner, Organization, new
         {
-            name = "Agente recuperable", expiresInDays = 90, roles = new[] { new { roleId } },
+            name = "Agente recuperable",
+            expiresInDays = 90,
+            roles = new[] { new { roleId } },
         });
         Assert.Equal(HttpStatusCode.Created, createdCredential.StatusCode);
         using var body = await createdCredential.Content.ReadFromJsonAsync<JsonDocument>(Ct);

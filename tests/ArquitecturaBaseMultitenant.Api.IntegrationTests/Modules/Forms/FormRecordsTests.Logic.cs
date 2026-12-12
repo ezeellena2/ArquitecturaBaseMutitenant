@@ -17,11 +17,14 @@ public sealed partial class FormRecordsTests
     {
         var data = await SeedLogicAsync("Ítems y filtros");
         var quantityFilter = new { fieldId = data.Quantity, @operator = "gte", values = new[] { "10" } };
-        var filtered = new { conditions = new[]
+        var filtered = new
+        {
+            conditions = new[]
         {
             quantityFilter,
             new { fieldId = data.ItemText, @operator = "contains", values = new[] { "motor" } },
-        } };
+        }
+        };
         Assert.Equal([data.SameItem], await LogicIdsAsync(data.World, filtered));
         Assert.Equal([data.SameItem, data.SplitItems], await LogicIdsAsync(data.World, new { search = "MOTOR" }));
 
@@ -136,7 +139,8 @@ public sealed partial class FormRecordsTests
             Guid.NewGuid(), Guid.NewGuid());
         var current = questions[2];
         var data = new LogicWorld(world, current[1].FieldId, current[2].FieldId, current[3].FieldId, current[4].FieldId,
-            current[5].FieldId, current[6].FieldId) { Company = company };
+            current[5].FieldId, current[6].FieldId)
+        { Company = company };
         var inserted = await unitOfWork.ExecuteInTransactionAsync(_ =>
         {
             var old = NewLogicRecord(world, 1, versionIds[1]);

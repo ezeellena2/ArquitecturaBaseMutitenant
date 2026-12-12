@@ -297,7 +297,7 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
         var capture = new StructuredRecordCapture("whatsapp:" + Guid.NewGuid().ToString("D"), definition.Id, version.Id,
             StructuredRecipient.Contact(contactId), nowUtc,
             [new(fieldId, Location: new StructuredRecordLocation(-34.6m, -58.4m, null))], "es-AR")
-            { LocationAccountId = customer.UserId };
+        { LocationAccountId = customer.UserId };
         var lateCapture = capture with { SourceKey = "whatsapp:" + Guid.NewGuid().ToString("D") };
         var otherCapture = capture with
         {

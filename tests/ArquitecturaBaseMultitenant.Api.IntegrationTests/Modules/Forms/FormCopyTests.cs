@@ -308,7 +308,9 @@ public sealed class FormCopyTests(ApiFactory factory)
         var zones = await GetAsync(owner, $"{Catalogs}/{zonesId}");
         return await owner.PutAsJsonAsync($"{Catalogs}/{zonesId}", new
         {
-            name = zones.GetProperty("name").GetString(), isActive = true, version = zones.GetProperty("version").GetUInt32(),
+            name = zones.GetProperty("name").GetString(),
+            isActive = true,
+            version = zones.GetProperty("version").GetUInt32(),
             deleteItems = new[] { itemId },
         }, Ct);
     }

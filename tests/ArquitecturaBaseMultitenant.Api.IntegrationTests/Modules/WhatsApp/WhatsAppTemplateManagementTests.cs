@@ -70,7 +70,8 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
 
         var wabaId = "waba-" + phoneNumberId;
         var plainApproved = new WhatsAppMetaTemplate("102", "recordatorio", "es_AR", WhatsAppTemplateStatus.Approved,
-            WhatsAppTemplateCategory.Utility, null) { HeaderRead = true };
+            WhatsAppTemplateCategory.Utility, null)
+        { HeaderRead = true };
         templates.Accounts[wabaId] =
         [
             new("101", "comprobante", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)

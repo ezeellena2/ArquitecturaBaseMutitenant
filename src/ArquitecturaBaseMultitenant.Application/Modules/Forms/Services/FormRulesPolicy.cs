@@ -107,25 +107,25 @@ internal static class FormRulesPolicy
 
     private static bool ValidTarget(FormRuleAction action, IReadOnlyDictionary<Guid, FormDraftQuestion> questions,
         bool unresolvedOrganizationTargets) => action.Kind switch
-    {
-        FormRuleActionKind.RequestApproval or FormRuleActionKind.NotifyRole => unresolvedOrganizationTargets || Supplied(action.RoleId),
-        FormRuleActionKind.NotifyMember => unresolvedOrganizationTargets || Supplied(action.UserId),
-        FormRuleActionKind.SendCustomerPdf => action.FieldId is { } fieldId && questions.GetValueOrDefault(fieldId) is
+        {
+            FormRuleActionKind.RequestApproval or FormRuleActionKind.NotifyRole => unresolvedOrganizationTargets || Supplied(action.RoleId),
+            FormRuleActionKind.NotifyMember => unresolvedOrganizationTargets || Supplied(action.UserId),
+            FormRuleActionKind.SendCustomerPdf => action.FieldId is { } fieldId && questions.GetValueOrDefault(fieldId) is
             { CatalogId: not null, Type: FormQuestionType.Choice, RowsOf: null },
-        FormRuleActionKind.SendEmail => ValidEmailTarget(action.EmailRecipient, questions, unresolvedOrganizationTargets),
-        _ => true,
-    };
+            FormRuleActionKind.SendEmail => ValidEmailTarget(action.EmailRecipient, questions, unresolvedOrganizationTargets),
+            _ => true,
+        };
 
     private static bool ValidEmailTarget(FormRuleEmailRecipient? recipient, IReadOnlyDictionary<Guid, FormDraftQuestion> questions,
         bool unresolvedOrganizationTargets) => recipient?.Kind switch
-    {
-        FormEmailRecipientKind.Submitter => true,
-        FormEmailRecipientKind.Role => unresolvedOrganizationTargets || Supplied(recipient.RoleId),
-        FormEmailRecipientKind.Member => unresolvedOrganizationTargets || Supplied(recipient.UserId),
-        FormEmailRecipientKind.Address => unresolvedOrganizationTargets || Email.Create(recipient.Address).IsSuccess,
-        FormEmailRecipientKind.Answer => recipient.FieldId is { } id && questions.GetValueOrDefault(id) is { RowsOf: null, Type: FormQuestionType.Email },
-        _ => false,
-    };
+        {
+            FormEmailRecipientKind.Submitter => true,
+            FormEmailRecipientKind.Role => unresolvedOrganizationTargets || Supplied(recipient.RoleId),
+            FormEmailRecipientKind.Member => unresolvedOrganizationTargets || Supplied(recipient.UserId),
+            FormEmailRecipientKind.Address => unresolvedOrganizationTargets || Email.Create(recipient.Address).IsSuccess,
+            FormEmailRecipientKind.Answer => recipient.FieldId is { } id && questions.GetValueOrDefault(id) is { RowsOf: null, Type: FormQuestionType.Email },
+            _ => false,
+        };
 
     private static bool ValidPlaceholders(string message, FormRuleEvent ruleEvent, IReadOnlyDictionary<Guid, FormDraftQuestion> questions,
         bool template) => FormRuleTextPolicy.Placeholder().Matches(message).All(match => match.Groups[1].Value switch

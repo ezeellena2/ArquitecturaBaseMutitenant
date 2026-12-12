@@ -62,7 +62,9 @@ internal sealed record McpActionArguments(AssistantActionDraft Draft, uint? Vers
         if (action.DynamicItemsField is { Required: true } items && !fields.ContainsKey(items.Name)) return Invalid(items.Name);
         var draft = new AssistantActionDraft(action, null, [.. fields.Select(pair => new AssistantActionInput(pair.Key, pair.Value))])
         {
-            TargetId = target, CompanyId = companyId, RequireExactReferences = true,
+            TargetId = target,
+            CompanyId = companyId,
+            RequireExactReferences = true,
         };
         return new McpActionArguments(draft, version, key);
     }

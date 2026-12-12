@@ -147,8 +147,10 @@ internal sealed class WhatsAppAttentionActionSource(IWhatsAppAttentionReader set
 
     private static AssistantActionField Minutes(string name) => new()
     {
-        Name = name, Type = AssistantActionFieldType.WholeNumber,
-        Minimum = WhatsAppInboxAttention.MinimumIdleMinutes, Maximum = WhatsAppInboxAttention.MaximumIdleMinutes,
+        Name = name,
+        Type = AssistantActionFieldType.WholeNumber,
+        Minimum = WhatsAppInboxAttention.MinimumIdleMinutes,
+        Maximum = WhatsAppInboxAttention.MaximumIdleMinutes,
     };
 
     private static ValidationError Invalid(string field) => AssistantActionInputs.Invalid(field, WhatsAppAttentionErrors.Invalid.Code);

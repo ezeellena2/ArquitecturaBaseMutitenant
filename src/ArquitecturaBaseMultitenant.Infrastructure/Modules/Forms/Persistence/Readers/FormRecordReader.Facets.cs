@@ -195,12 +195,18 @@ internal sealed partial class FormRecordReader
             ? FormRecordQueryFilters.ItemFacetValues(context, tenantId, blockId, fieldId, query)
                 .Select(value => new FacetValue
                 {
-                    RecordId = value.RecordId, ChoiceId = value.ChoiceId, BoolValue = value.BoolValue, ChoiceLabel = value.ChoiceLabel,
+                    RecordId = value.RecordId,
+                    ChoiceId = value.ChoiceId,
+                    BoolValue = value.BoolValue,
+                    ChoiceLabel = value.ChoiceLabel,
                 })
             : FormRecordQueryFilters.Values(context, tenantId).Where(value => value.FieldId == fieldId)
                 .Select(value => new FacetValue
                 {
-                    RecordId = value.RecordId, ChoiceId = value.ChoiceId, BoolValue = value.BoolValue, ChoiceLabel = value.ChoiceLabel,
+                    RecordId = value.RecordId,
+                    ChoiceId = value.ChoiceId,
+                    BoolValue = value.BoolValue,
+                    ChoiceLabel = value.ChoiceLabel,
                 });
     }
 

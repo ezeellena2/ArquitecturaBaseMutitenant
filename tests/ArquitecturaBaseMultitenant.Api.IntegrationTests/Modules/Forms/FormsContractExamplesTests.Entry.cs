@@ -164,16 +164,31 @@ public sealed partial class FormsContractExamplesTests
     private async Task RecordEntryDraftErrorsAsync(Guid formId, Guid catalogId, JsonElement draft, Guid field, JsonElement customers)
     {
         var error = await PutDraftAsync("Una lista dependiente no puede depender de sí misma", formId, EntryForm + "/draft",
-            new { version = draft.GetProperty("version").GetUInt32(), name = "Pedido en la app", prefix = "APW", audience = "Employees", submitLabel = "Enviar",
+            new
+            {
+                version = draft.GetProperty("version").GetUInt32(),
+                name = "Pedido en la app",
+                prefix = "APW",
+                audience = "Employees",
+                submitLabel = "Enviar",
                 questions = new[] { new { fieldId = field, type = "Choice", label = "Proveedor", catalogId, required = false,
-                    recipientFilters = new[] { new { fieldId = Guid.NewGuid(), mode = "answer", sourceFieldId = field } } } } });
+                    recipientFilters = new[] { new { fieldId = Guid.NewGuid(), mode = "answer", sourceFieldId = field } } } }
+            });
         AssertContractCode(error, FormDraftErrors.DependentListInvalidCode);
         var customerForm = customers.GetProperty("id").GetGuid();
         var customerVersion = (await FormDetailAsync(customerForm)).GetProperty("version").GetUInt32();
         var customerName = customers.GetProperty("name").GetString();
         var appOnly = await PutDraftAsync("Un formulario solo para clientes no se publica en la app", customerForm, EntryForm + "/draft",
-            new { version = customerVersion, name = customerName, prefix = "CAP", audience = "Customers", appOnly = true, submitLabel = "Enviar",
-                questions = new[] { new { type = "ShortText", label = "Nota", required = false } } });
+            new
+            {
+                version = customerVersion,
+                name = customerName,
+                prefix = "CAP",
+                audience = "Customers",
+                appOnly = true,
+                submitLabel = "Enviar",
+                questions = new[] { new { type = "ShortText", label = "Nota", required = false } }
+            });
         AssertContractCode(appOnly, FormDraftErrors.AppOnlyForCustomersCode);
     }
 
@@ -334,8 +349,11 @@ public sealed partial class FormsContractExamplesTests
         var error = await PutDraftAsync("Un formulario solo para clientes no tiene listas dependientes", customer, EntryForm + "/draft",
             new
             {
-                version = current.GetProperty("version").GetUInt32(), name = "Encuesta para clientes", prefix = "CAP",
-                audience = "Customers", submitLabel = "Enviar",
+                version = current.GetProperty("version").GetUInt32(),
+                name = "Encuesta para clientes",
+                prefix = "CAP",
+                audience = "Customers",
+                submitLabel = "Enviar",
                 questions = new object[]
                 {
                     new { type = "Choice", label = "Zona", catalogId = zones, required = false, clientFieldId = origin },

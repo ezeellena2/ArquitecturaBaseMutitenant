@@ -22,7 +22,7 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
     /// <summary>Si a quien escribe se le puede ofrecer vincular esta conversación: es la dueña verificada y no está vinculada.</summary>
     internal async Task<bool> CanLinkAsync(WhatsAppChat chat, WhatsAppInboundContext context, CancellationToken ct) =>
         chat.Inbox == WhatsAppInbox.Customers && Owner(context) is { } account && await links.GetByChatAsync(chat.Id, ct) is
-            { State: WhatsAppConversationLinkState.Unlinked, AccountId: var owner } && owner == account;
+        { State: WhatsAppConversationLinkState.Unlinked, AccountId: var owner } && owner == account;
 
     internal async Task<bool> LinkAsync(WhatsAppChat chat, WhatsAppInboundContext context, DateTime nowUtc, CancellationToken ct)
     {

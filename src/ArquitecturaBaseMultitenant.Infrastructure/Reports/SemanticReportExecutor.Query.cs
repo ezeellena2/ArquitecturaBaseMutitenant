@@ -388,10 +388,10 @@ internal sealed partial class SemanticReportExecutor
 
     private static Task<decimal?> TotalAsync<TRow>(IQueryable<TRow> query, Expression<Func<TRow, decimal?>> of, ReportMetricKind kind,
         CancellationToken ct) => kind switch
-    {
-        ReportMetricKind.Sum => query.SumAsync(of, ct),
-        ReportMetricKind.Avg => query.AverageAsync(of, ct),
-        ReportMetricKind.Min => query.MinAsync(of, ct),
-        _ => query.MaxAsync(of, ct),
-    };
+        {
+            ReportMetricKind.Sum => query.SumAsync(of, ct),
+            ReportMetricKind.Avg => query.AverageAsync(of, ct),
+            ReportMetricKind.Min => query.MinAsync(of, ct),
+            _ => query.MaxAsync(of, ct),
+        };
 }

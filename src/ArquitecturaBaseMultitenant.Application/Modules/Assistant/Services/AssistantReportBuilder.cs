@@ -161,10 +161,13 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
                     {
                         filters = new
                         {
-                            type = "array", maxItems = ReportQueryLimits.MaxFilters,
+                            type = "array",
+                            maxItems = ReportQueryLimits.MaxFilters,
                             items = new
                             {
-                                type = "object", additionalProperties = false, required = FilterRequired,
+                                type = "object",
+                                additionalProperties = false,
+                                required = FilterRequired,
                                 properties = new
                                 {
                                     dimension = key,
@@ -178,24 +181,31 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
                         },
                         groupBy = new
                         {
-                            type = "array", maxItems = ReportQueryLimits.MaxGroupBy,
+                            type = "array",
+                            maxItems = ReportQueryLimits.MaxGroupBy,
                             items = new
                             {
-                                type = "object", additionalProperties = false, required = GroupRequired,
+                                type = "object",
+                                additionalProperties = false,
+                                required = GroupRequired,
                                 properties = new { dimension = key, bucket = new { type = "string", @enum = Buckets } },
                             },
                         },
                         metrics = new
                         {
-                            type = "array", maxItems = ReportQueryLimits.MaxMetrics,
+                            type = "array",
+                            maxItems = ReportQueryLimits.MaxMetrics,
                             items = new { type = "object", additionalProperties = false, required = KeyRequired, properties = new { key } },
                         },
                         sort = new
                         {
-                            type = "array", maxItems = ReportQueryLimits.MaxSort,
+                            type = "array",
+                            maxItems = ReportQueryLimits.MaxSort,
                             items = new
                             {
-                                type = "object", additionalProperties = false, required = KeyRequired,
+                                type = "object",
+                                additionalProperties = false,
+                                required = KeyRequired,
                                 properties = new { key, desc = new { type = "boolean" } },
                             },
                         },

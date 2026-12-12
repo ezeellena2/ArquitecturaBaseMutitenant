@@ -470,8 +470,8 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
     private IQueryable<CatalogProjection> ProjectWithStatus(Guid tenantId, IQueryable<FormCatalog> catalogs,
         bool contactsChannelAvailable) =>
         Project(from catalog in catalogs
-                          join status in CatalogStatuses(tenantId, contactsChannelAvailable) on catalog.Id equals status.Id
-                          select new CatalogWithStatus { Catalog = catalog, Status = status.Status, UsedByCount = 0 });
+                join status in CatalogStatuses(tenantId, contactsChannelAvailable) on catalog.Id equals status.Id
+                select new CatalogWithStatus { Catalog = catalog, Status = status.Status, UsedByCount = 0 });
 
     private IQueryable<CatalogProjection> ProjectWithUsedBy(Guid tenantId, IQueryable<FormCatalog> catalogs) =>
         Project(catalogs.Select(catalog => new CatalogWithStatus

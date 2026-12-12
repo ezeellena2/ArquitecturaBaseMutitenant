@@ -19,15 +19,25 @@ internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IRoleR
 {
     public async Task<PagedResult<FormRuleRoleOptionResponse>> ListRolesAsync(FormRulePageRequest page, CancellationToken ct)
     {
-        var result = await roles.ListAsync(new ListRolesRequest { Page = page.Page, PageSize = page.PageSize, Search = page.Search,
-            Scope = RoleScopeFilter.Organization, Sort = "name" }, ct);
+        var result = await roles.ListAsync(new ListRolesRequest
+        {
+            Page = page.Page,
+            PageSize = page.PageSize,
+            Search = page.Search,
+            Scope = RoleScopeFilter.Organization,
+            Sort = "name"
+        }, ct);
         return result.Map(role => new FormRuleRoleOptionResponse(role.Id, role.Name));
     }
 
     public async Task<PagedResult<FormRuleMemberOptionResponse>> ListMembersAsync(FormRulePageRequest page, CancellationToken ct)
     {
-        var result = await members.ListAsync(new MemberDirectoryQuery(page.PageSize) { Active = [true], Search = page.Search,
-            Offset = (page.Page - 1) * page.PageSize }, ct);
+        var result = await members.ListAsync(new MemberDirectoryQuery(page.PageSize)
+        {
+            Active = [true],
+            Search = page.Search,
+            Offset = (page.Page - 1) * page.PageSize
+        }, ct);
         var ids = await memberIds.ListUserIdsByMemberIdAsync([.. result.Rows.Select(row => row.MemberId)], ct);
         return new([.. result.Rows.Where(row => ids.ContainsKey(row.MemberId))
             .Select(row => new FormRuleMemberOptionResponse(ids[row.MemberId], row.Name))], page.Page, page.PageSize, result.Total);

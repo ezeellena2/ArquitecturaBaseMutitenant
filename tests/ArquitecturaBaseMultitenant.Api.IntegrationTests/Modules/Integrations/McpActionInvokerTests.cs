@@ -114,8 +114,14 @@ public sealed class McpActionInvokerTests
     private static AssistantActionDefinition Action(string id, string route, AssistantActionKind kind, AssistantActionEffect effect) =>
         new()
         {
-            Id = id, Version = 1, SaveRoute = route, Kind = kind, Effect = effect, Screen = AssistantActionScreen.RoleEditor,
-            Confirmation = AssistantActionConfirmation.Page, Requirement = AssistantActionRequirement.Organization("roles.manage"),
+            Id = id,
+            Version = 1,
+            SaveRoute = route,
+            Kind = kind,
+            Effect = effect,
+            Screen = AssistantActionScreen.RoleEditor,
+            Confirmation = AssistantActionConfirmation.Page,
+            Requirement = AssistantActionRequirement.Organization("roles.manage"),
             Target = kind == AssistantActionKind.Create ? null : new("GET api/roles/{id}"),
         };
 

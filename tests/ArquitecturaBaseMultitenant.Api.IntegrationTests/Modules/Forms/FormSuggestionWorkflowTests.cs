@@ -55,7 +55,8 @@ public sealed class FormSuggestionWorkflowTests(ApiFactory factory)
             Assert.Equal(new StructuredCapturedValue(to, Text: "Revisar el motor"), Assert.Single(offered.Prefill));
 
             var following = await records.CaptureAsync(new($"whatsapp:{Guid.CreateVersion7():D}", second, states[second], StructuredRecipient.Member(userId),
-                now.AddMinutes(1), [new(to, Text: "Motor reemplazado")]) { SuggestedByRecordId = initial.Value.RecordId }, Ct);
+                now.AddMinutes(1), [new(to, Text: "Motor reemplazado")])
+            { SuggestedByRecordId = initial.Value.RecordId }, Ct);
             Assert.True(following.IsSuccess, following.Error.Code);
             var read = services.GetRequiredService<IFormRecordQueryService>();
             var detail = await read.GetRecordAsync(first, initial.Value.RecordId, Ct);

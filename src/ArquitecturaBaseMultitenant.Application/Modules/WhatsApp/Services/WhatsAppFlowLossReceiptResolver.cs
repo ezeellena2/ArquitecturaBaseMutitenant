@@ -30,9 +30,12 @@ internal sealed class WhatsAppFlowLossReceiptResolver(
             return null;
 
         var receipt = await messages.GetForUpdateAsync(message.ReceiptMessageId, ct);
-        if (receipt is not { Kind: WhatsAppMessageKind.Delivery, Status: WhatsAppMessageStatus.Failed,
+        if (receipt is not
+            {
+                Kind: WhatsAppMessageKind.Delivery, Status: WhatsAppMessageStatus.Failed,
                 EventType: "failed", Direction: WhatsAppMessageDirection.Outbound, ChannelId: { } channelId,
-                ContactId: not null, OutboxMessageId: null })
+                ContactId: not null, OutboxMessageId: null
+            })
             return null;
 
         var channel = await channels.GetActiveAsync(receipt.PhoneNumberId, ct);

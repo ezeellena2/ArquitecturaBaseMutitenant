@@ -66,12 +66,12 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 settings.Version, settings.SalesEmail, settings.SupportEmail, settings.RateLimits,
                 settings.LoginAuditRetentionMonths, settings.LoginCodeRetentionDays, settings.ClosedInvitationRetentionDays,
                 settings.AppName, settings.SenderName, settings.EmailLogoUrl)
-                {
-                    IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
-                    OutboxValidity = new OutboxValidityResponse(settings.OutboxBotAutoReplyMinutes,
+        {
+            IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
+            OutboxValidity = new OutboxValidityResponse(settings.OutboxBotAutoReplyMinutes,
                         settings.OutboxChatAndTemplatesHours, settings.OutboxBroadcastsHours,
                         settings.OutboxAccountNoticesAndAlertsHours, settings.OutboxMandatoryLegalNoticesHours),
-                })
+        })
             .SingleOrDefaultAsync(cancellationToken);
     }
 

@@ -322,7 +322,10 @@ public sealed class WhatsAppChatUploadTests
 
         var caption = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(payload)! with
         {
-            FileId = null, FileKind = null, FileCaption = null, Body = "Un epígrafe",
+            FileId = null,
+            FileKind = null,
+            FileCaption = null,
+            Body = "Un epígrafe",
         };
         Assert.Equal(OutboxAttemptOutcome.Deferred, (await sender.SendWithReceiptAsync(JsonSerializer.Serialize(caption), Ct)).Outcome);
         Assert.Empty(replies.Calls);
@@ -383,7 +386,10 @@ public sealed class WhatsAppChatUploadTests
 
         var caption = file with
         {
-            FileId = null, FileKind = null, FileCaption = null, Body = "Un epígrafe",
+            FileId = null,
+            FileKind = null,
+            FileCaption = null,
+            Body = "Un epígrafe",
             DeliveryExpiresAtUtc = clock.GetUtcNow().AddSeconds(1).UtcDateTime,
         };
         replies.Calls.Clear();

@@ -24,8 +24,14 @@ public sealed class FormRuleManagementTests(ApiFactory factory)
         var catalog = await FormsTestData.CreateManualAsync(factory, tenant, "Proveedores", ("N", "Proveedor norte"));
         using var create = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Forms)
         {
-            Content = JsonContent.Create(new { name = "Visita", prefix = "VIS", audience = "Employees", submitLabel = "Enviar",
-                questions = new[] { new { type = "Choice", label = "Proveedor", catalogId = catalog.Id, required = false } } }),
+            Content = JsonContent.Create(new
+            {
+                name = "Visita",
+                prefix = "VIS",
+                audience = "Employees",
+                submitLabel = "Enviar",
+                questions = new[] { new { type = "Choice", label = "Proveedor", catalogId = catalog.Id, required = false } }
+            }),
         };
         create.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
         using var created = await owner.SendAsync(create, ct);
@@ -62,9 +68,13 @@ public sealed class FormRuleManagementTests(ApiFactory factory)
         Assert.True((await owner.GetFromJsonAsync<JsonElement>(url, ct)).GetProperty("hasPublishedVersion").GetBoolean());
 
         using var editor = await FormsTestData.MemberAsync(factory, tenant, Permissions.Forms.RulesManage);
-        using var forbidden = await editor.PutAsJsonAsync(url, new { revision = 1, rules = new[]
+        using var forbidden = await editor.PutAsJsonAsync(url, new
+        {
+            revision = 1,
+            rules = new[]
             { new { @event = "Received", conditions = Array.Empty<object>(), actions = new[]
-                { new { kind = "NotifySubmitter", text = $"{{{fieldId:D}}}" } } } } }, ct);
+                { new { kind = "NotifySubmitter", text = $"{{{fieldId:D}}}" } } } }
+        }, ct);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         Assert.Equal(FormRuleErrors.RecordsReadRequired.Code,
             (await forbidden.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("code").GetString());

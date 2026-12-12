@@ -76,14 +76,14 @@ internal sealed class MemberDatasetSource(ApplicationDbContext context, ITenantC
     // El rol de sistema con su nombre en el idioma de quien mira («Dueño»); los propios, como los eligió la organización.
     protected override async Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) => dimension switch
-    {
-        "role" => await context.Roles.AsNoTracking().Where(role => role.TenantId == tenantContext.RequiredTenantId && ids.Contains(role.Id))
-            .ToDictionaryAsync(role => role.Id, role => Application.Resources.RoleTexts.Name(role.Name), cancellationToken),
-        "company" => await context.Companies.AsNoTracking().Where(company => company.TenantId == tenantContext.RequiredTenantId && ids.Contains(company.Id))
-            .ToDictionaryAsync(company => company.Id, company => company.Name, cancellationToken),
-        "person" => await people.FindLabelsAsync(ids, cancellationToken),
-        _ => null,
-    };
+        {
+            "role" => await context.Roles.AsNoTracking().Where(role => role.TenantId == tenantContext.RequiredTenantId && ids.Contains(role.Id))
+                .ToDictionaryAsync(role => role.Id, role => Application.Resources.RoleTexts.Name(role.Name), cancellationToken),
+            "company" => await context.Companies.AsNoTracking().Where(company => company.TenantId == tenantContext.RequiredTenantId && ids.Contains(company.Id))
+                .ToDictionaryAsync(company => company.Id, company => company.Name, cancellationToken),
+            "person" => await people.FindLabelsAsync(ids, cancellationToken),
+            _ => null,
+        };
 
     /// <summary>Un miembro con uno de sus roles.</summary>
     internal sealed class Row

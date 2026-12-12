@@ -52,7 +52,11 @@ public sealed class WhatsAppChatFileHttpContractTests
         var formMessage = new WhatsAppChatMessageFormResponse(Guid.Empty, "Form", 1, WhatsAppMessageFormState.Receiving,
             null, null, null, null, true)
         {
-            FormId = Guid.Empty, RecordId = Guid.Empty, Files = [], FileCount = 1, Retrying = true,
+            FormId = Guid.Empty,
+            RecordId = Guid.Empty,
+            Files = [],
+            FileCount = 1,
+            Retrying = true,
         };
         formMessage = formMessage with
         {

@@ -897,7 +897,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 val.CatalogId,
                 val.ChoiceCode,
                 val.ChoiceDetail,
-                val.ChoiceValue) { Currency = val.Currency })
+                val.ChoiceValue)
+            { Currency = val.Currency })
             .ToListAsync(ct);
 
         Guid[] withRows = [.. values.Where(value => value.Type == FormQuestionType.Rows).Select(value => value.RecordId).Distinct()];
@@ -907,7 +908,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             .Select(row => new FormStoredRecordItemValueRow(row.BlockFieldId, row.RowPosition,
                 new FormStoredRecordValueRow(row.RecordId, row.FieldId, 0, row.Type, row.TextValue, row.NumberValue,
                     row.DateValue, row.BoolValue, row.ChoiceId, row.ChoiceLabel, row.CatalogId, row.ChoiceCode,
-                    row.ChoiceDetail, row.ChoiceValue) { Currency = row.Currency }))
+                    row.ChoiceDetail, row.ChoiceValue)
+                { Currency = row.Currency }))
             .ToListAsync(ct);
         var itemsByRecord = items.ToLookup(item => item.Value.RecordId);
 

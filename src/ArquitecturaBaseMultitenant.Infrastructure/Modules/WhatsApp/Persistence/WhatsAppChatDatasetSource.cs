@@ -71,13 +71,13 @@ internal sealed class WhatsAppChatDatasetSource(ApplicationDbContext context, IT
 
     protected override async Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) => dimension switch
-    {
-        "team" => await context.Set<WhatsAppTeam>().AsNoTracking()
-            .Where(team => team.TenantId == tenantContext.RequiredTenantId && ids.Contains(team.Id))
-            .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken),
-        "assignee" => await people.FindLabelsAsync(ids, cancellationToken),
-        _ => null,
-    };
+        {
+            "team" => await context.Set<WhatsAppTeam>().AsNoTracking()
+                .Where(team => team.TenantId == tenantContext.RequiredTenantId && ids.Contains(team.Id))
+                .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken),
+            "assignee" => await people.FindLabelsAsync(ids, cancellationToken),
+            _ => null,
+        };
 
     /// <summary>Un chat, sin el contacto ni los mensajes.</summary>
     internal sealed class Row

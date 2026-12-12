@@ -904,8 +904,14 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
         object Cuit() => new { id = cuitId, key = "cuit", name = "CUIT", type = "Text", required = false, unique = false };
         object Zone() => new
         {
-            id = zoneId, key = "zona", name = "Zona", type = "Catalog", sourceCatalogId = usage.Zones.Id, role = "Filter",
-            required = false, unique = false,
+            id = zoneId,
+            key = "zona",
+            name = "Zona",
+            type = "Catalog",
+            sourceCatalogId = usage.Zones.Id,
+            role = "Filter",
+            required = false,
+            unique = false,
         };
         object Note() => new { id = noteId, key = "nota", name = "Nota", type = "Text", required = false, unique = false };
         object Body(params object[] kept) => new { name = usage.Clients.Name, isActive = true, version = usage.Clients.Version, fields = kept };
@@ -935,7 +941,10 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
 
         using (var held = await owner.PutAsJsonAsync($"{CatalogsRoot}/{usage.Zones.Id}", new
         {
-            name = usage.Zones.Name, isActive = true, version = usage.Zones.Version, deleteItems = new[] { usage.NorthId },
+            name = usage.Zones.Name,
+            isActive = true,
+            version = usage.Zones.Version,
+            deleteItems = new[] { usage.NorthId },
         }, Ct))
         {
             Assert.Equal(HttpStatusCode.Conflict, held.StatusCode);
@@ -946,7 +955,10 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
 
         using var removed = await owner.PutAsJsonAsync($"{CatalogsRoot}/{usage.Zones.Id}", new
         {
-            name = usage.Zones.Name, isActive = true, version = usage.Zones.Version, deleteItems = new[] { usage.SouthId },
+            name = usage.Zones.Name,
+            isActive = true,
+            version = usage.Zones.Version,
+            deleteItems = new[] { usage.SouthId },
         }, Ct);
         Assert.True(removed.StatusCode == HttpStatusCode.OK, await removed.Content.ReadAsStringAsync(Ct));
     }

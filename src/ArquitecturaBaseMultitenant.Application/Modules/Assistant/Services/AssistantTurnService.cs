@@ -73,7 +73,9 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             }
             return result.Value with
             {
-                Tools = await tools.BuildAsync(preloaded is not null, datasets is not null, ct), Messages = messages, ContextMessages = null,
+                Tools = await tools.BuildAsync(preloaded is not null, datasets is not null, ct),
+                Messages = messages,
+                ContextMessages = null,
             };
         });
     public Task<Result> BeginCallAsync(Guid id, Guid lease, int sequence, CancellationToken ct) =>

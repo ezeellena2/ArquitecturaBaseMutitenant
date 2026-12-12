@@ -71,7 +71,7 @@ internal static class AssistantChannelProposalPolicy
             StructuredQuestionType.Number when value.Number is not null => new(value.FieldId, Number: value.Number),
             StructuredQuestionType.Date when value.Date is not null => new(value.FieldId, Date: value.Date),
             StructuredQuestionType.YesNo when value.Bool is not null => new(value.FieldId, Bool: value.Bool),
-            StructuredQuestionType.Choice when value.Choices is [ { } chosen ] && chosen.ChoiceId != Guid.Empty =>
+            StructuredQuestionType.Choice when value.Choices is [{ } chosen] && chosen.ChoiceId != Guid.Empty =>
                 new(value.FieldId, Choices: [new(chosen.ChoiceId, string.Empty, chosen.CatalogId)]),
             _ => null,
         };

@@ -84,8 +84,13 @@ internal static class FormLibraryContractExamples
             "/templates" => Page(new FormLibraryItemResponse(
                 TemplateId, TemplateName, Draft.Description, Category, Draft.Audience, 1, 0, null)),
             "/templates/filter-counts" => new FormTemplateFilterCountsResponse(1, 0, 1, 0),
-            TemplatePath when platform => NewTemplate with { State = FormTemplateState.Published, Draft = Draft, Version = 2,
-                PublishedVersion = new FormTemplatePublishedResponse(1, PublishedAt, Operator) },
+            TemplatePath when platform => NewTemplate with
+            {
+                State = FormTemplateState.Published,
+                Draft = Draft,
+                Version = 2,
+                PublishedVersion = new FormTemplatePublishedResponse(1, PublishedAt, Operator)
+            },
             TemplatePath => new FormLibraryDetailResponse(TemplateId, 1, TemplateName, Draft.Description, Category,
                 Draft.Audience, Prefix, SubmitLabel, [Email], [], [], [Approval], false, null),
             TemplatePath + "/versions" => new CursorResult<FormTemplateVersionResponse>([new(1, PublishedAt, Operator, Reason)], null, false),

@@ -151,7 +151,9 @@ internal static class FileDocumentInspection
 
     private static XmlReader OpenSafeXml(Stream data, int maximumCharacters) => XmlReader.Create(data, new XmlReaderSettings
     {
-        DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = maximumCharacters,
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        MaxCharactersInDocument = maximumCharacters,
     });
 
     // Antes de que ZipArchive materialice las entradas: solo se lee el registro final y su comentario acotado.

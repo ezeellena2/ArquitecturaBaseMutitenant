@@ -25,8 +25,11 @@ internal sealed class PlatformSecurityReadSource(IPlatformAuditService audit) : 
         if (capability.Key != Security) throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a Platform security capability.");
         var result = await audit.ListAsync(new ListPlatformAuditRequest
         {
-            After = arguments.Text("cursor"), Limit = CapabilityLimits.PageRows, Period = "all",
-            FromUtc = arguments.Instant("fromUtc"), ToUtc = arguments.Instant("toUtc"),
+            After = arguments.Text("cursor"),
+            Limit = CapabilityLimits.PageRows,
+            Period = "all",
+            FromUtc = arguments.Instant("fromUtc"),
+            ToUtc = arguments.Instant("toUtc"),
         }, cancellationToken);
         return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
     }

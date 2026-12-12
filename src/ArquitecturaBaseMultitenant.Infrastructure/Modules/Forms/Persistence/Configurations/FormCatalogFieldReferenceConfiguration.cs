@@ -13,16 +13,27 @@ internal sealed class FormCatalogFieldReferenceConfiguration : IEntityTypeConfig
         builder.ToTable("FormCatalogFieldReferences", Schemas.Tenant);
         builder.HasKey(reference => new
         {
-            reference.TenantId, reference.CatalogId, reference.CatalogFieldId, reference.ByFilter,
-            reference.FormId, reference.QuestionFieldId, reference.IsActiveVersion,
+            reference.TenantId,
+            reference.CatalogId,
+            reference.CatalogFieldId,
+            reference.ByFilter,
+            reference.FormId,
+            reference.QuestionFieldId,
+            reference.IsActiveVersion,
         });
         builder.HasOne<FormCatalogUsageReference>().WithMany().HasForeignKey(reference => new
         {
-            reference.TenantId, reference.CatalogId, reference.FormId, reference.IsActiveVersion,
+            reference.TenantId,
+            reference.CatalogId,
+            reference.FormId,
+            reference.IsActiveVersion,
         }).OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_FormCatalogFieldReferences_FormCatalogReferences");
         builder.HasIndex(reference => new
         {
-            reference.TenantId, reference.CatalogId, reference.FormId, reference.IsActiveVersion,
+            reference.TenantId,
+            reference.CatalogId,
+            reference.FormId,
+            reference.IsActiveVersion,
         }).HasDatabaseName("IX_FormCatalogFieldReferences_FormVersion");
         builder.Property(reference => reference.QuestionLabel).IsRequired();
         // En FormLogic, la pregunta de la fila es la del cálculo. Su tipo es excluyente con presentación y filtro.

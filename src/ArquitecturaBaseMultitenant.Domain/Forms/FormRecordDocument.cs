@@ -19,14 +19,14 @@ public sealed class FormRecordDocument : Entity, ITenantOwned
 
     public static FormRecordDocument Create(Guid recordId, Guid executionId, Guid designId, Guid fileId, string culture,
         string timeZoneId, Guid? locationAccountId, DateTime atUtc) => new()
-    {
-        RecordId = recordId,
-        ExecutionId = executionId,
-        DesignId = designId,
-        FileId = fileId,
-        Culture = culture,
-        TimeZoneId = timeZoneId,
-        LocationAccountId = locationAccountId,
-        CreatedAtUtc = atUtc,
-    };
+        {
+            RecordId = recordId,
+            ExecutionId = executionId,
+            DesignId = designId,
+            FileId = fileId,
+            Culture = culture,
+            TimeZoneId = timeZoneId,
+            LocationAccountId = locationAccountId,
+            CreatedAtUtc = atUtc,
+        };
 }

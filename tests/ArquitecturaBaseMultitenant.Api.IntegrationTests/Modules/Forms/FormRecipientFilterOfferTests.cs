@@ -53,8 +53,14 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         var alias = Guid.NewGuid();
         var (formId, fields) = await CreateFormAsync(owner, "Pedido dependiente", "Employees",
             new { type = "Choice", label = "Zona", required = true, catalogId = zones.Id, clientFieldId = alias },
-            new { type = "Choice", label = "Proveedor", required = true, catalogId = providers.Id,
-                recipientFilters = new[] { new { fieldId = providers.Fields[0].Id, mode = "answer", sourceFieldId = alias } } });
+            new
+            {
+                type = "Choice",
+                label = "Proveedor",
+                required = true,
+                catalogId = providers.Id,
+                recipientFilters = new[] { new { fieldId = providers.Fields[0].Id, mode = "answer", sourceFieldId = alias } }
+            });
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{formId:D}/copies")
         {
@@ -375,8 +381,11 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
             await AssertProblemAsync(client, providers.Id, route, new { multiple = false, filters = new[] { new { fieldId = providers.Fields[1].Id, mode = "fixed" } } },
                 HttpStatusCode.BadRequest, FormDraftErrors.RecipientFilterInvalidCode, "filters.0");
             // Más filtros que campos puede tener un catálogo: el tope del contrato, antes de leer nada.
-            await AssertProblemAsync(client, providers.Id, route, new { filters = Enumerable.Range(0, FormRecipientFilterLimits.MaxFilters + 1)
-                .Select(_ => new { fieldId = Guid.NewGuid(), mode = "fixed", value = "Frío" }) }, HttpStatusCode.BadRequest, "Validation.Failed", "filters");
+            await AssertProblemAsync(client, providers.Id, route, new
+            {
+                filters = Enumerable.Range(0, FormRecipientFilterLimits.MaxFilters + 1)
+                .Select(_ => new { fieldId = Guid.NewGuid(), mode = "fixed", value = "Frío" })
+            }, HttpStatusCode.BadRequest, "Validation.Failed", "filters");
         }
 
         // Una presentación que no arma ninguna opción: el error en «presentation», con el texto del módulo en la cultura del pedido.
@@ -426,10 +435,24 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         // Para los dos y según quien lo recibe: se publica con sus avisos. En «elegir varias», el norte pasa las 20; con «Congelado»
         // nadie ve ninguna opción (157); sin la zona, Mara y la dueña, que también puede responder; y a un cliente no se le manda.
         var (warnedId, warnedFields) = await CreateFormAsync(client, "Avisos", "Both",
-            new { type = "MultiChoice", label = "Proveedores", required = true, minSelections = 1, maxSelections = 3, catalogId = providers.Id,
-                recipientFilters = new[] { byZone } },
-            new { type = "Choice", label = "Congelados", required = true, catalogId = providers.Id,
-                recipientFilters = new[] { byZone, Fixed(providers.Fields[1].Id, "Congelado") } });
+            new
+            {
+                type = "MultiChoice",
+                label = "Proveedores",
+                required = true,
+                minSelections = 1,
+                maxSelections = 3,
+                catalogId = providers.Id,
+                recipientFilters = new[] { byZone }
+            },
+            new
+            {
+                type = "Choice",
+                label = "Congelados",
+                required = true,
+                catalogId = providers.Id,
+                recipientFilters = new[] { byZone, Fixed(providers.Fields[1].Id, "Congelado") }
+            });
         using (var warned = await CheckPublicationAsync(client, warnedId))
         {
             var root = warned.RootElement;
@@ -450,8 +473,16 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
 
         // Solo un filtro fijo que deja 24 en «elegir varias»: frena, con las que deja y el tope (lección 2).
         var (blockedId, _) = await CreateFormAsync(client, "Frena", "Employees",
-            new { type = "MultiChoice", label = "Proveedores", required = true, minSelections = 1, maxSelections = 3, catalogId = providers.Id,
-                recipientFilters = new[] { Fixed(providers.Fields[1].Id, "Frío") } });
+            new
+            {
+                type = "MultiChoice",
+                label = "Proveedores",
+                required = true,
+                minSelections = 1,
+                maxSelections = 3,
+                catalogId = providers.Id,
+                recipientFilters = new[] { Fixed(providers.Fields[1].Id, "Frío") }
+            });
         using var blocked = await CheckPublicationAsync(client, blockedId);
         Assert.False(blocked.RootElement.GetProperty("canPublish").GetBoolean());
         var issue = Assert.Single(blocked.RootElement.GetProperty("issues").EnumerateArray());

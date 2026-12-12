@@ -63,7 +63,12 @@ public sealed class FormFileQuestionTests
     {
         var question = JsonSerializer.Deserialize<FormDraftQuestionInput>(JsonSerializer.Serialize(new
         {
-            Type = type, Label = "Comprobante", Required = required, PhotoSource = source, MinFiles = min, MaxFiles = max,
+            Type = type,
+            Label = "Comprobante",
+            Required = required,
+            PhotoSource = source,
+            MinFiles = min,
+            MaxFiles = max,
         }), Json)!;
         return FormDefinition.Create("Pedido", "PED", FormAudience.Both, "Enviar", [question], []);
     }

@@ -33,17 +33,17 @@ public sealed class WhatsAppAssistantAction : Entity, ITenantOwned
 
     public static WhatsAppAssistantAction Decide(Guid chatId, Guid turnId, int position, string kind,
         Guid? caseId, Guid? definitionId, string? details, DateTime nowUtc, Guid? agentId = null) => new()
-    {
-        ChatId = chatId,
-        TurnId = turnId,
-        AgentId = agentId,
-        Position = position,
-        Kind = kind,
-        CaseId = caseId,
-        DefinitionId = definitionId,
-        Details = details,
-        DecidedAtUtc = nowUtc,
-    };
+        {
+            ChatId = chatId,
+            TurnId = turnId,
+            AgentId = agentId,
+            Position = position,
+            Kind = kind,
+            CaseId = caseId,
+            DefinitionId = definitionId,
+            Details = details,
+            DecidedAtUtc = nowUtc,
+        };
 
     public static WhatsAppAssistantAction Suggest(Guid chatId, Guid turnId, string kind, string details, DateTime nowUtc, Guid? agentId = null)
     {

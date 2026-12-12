@@ -39,7 +39,10 @@ public sealed class FormDefinitionsTests(ApiFactory factory)
         var (nextQuestions, nextAliases) = LogicQuestions();
         using var put = await client.PutAsJsonAsync($"{Root}/{formId}/draft", new
         {
-            name = "Pedido", prefix = "PED", audience = "Employees", questions = nextQuestions,
+            name = "Pedido",
+            prefix = "PED",
+            audience = "Employees",
+            questions = nextQuestions,
             version = created.GetProperty("version").GetUInt32(),
         }, Ct);
         var updated = await ReadSuccessfulAsync(put, HttpStatusCode.OK);

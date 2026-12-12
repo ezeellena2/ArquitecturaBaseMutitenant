@@ -69,7 +69,9 @@ internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, I
         if (forms is null || OrganizationId is null) return ConversationAgentErrors.Unavailable;
         var page = new WhatsAppAgentActionRowsPolicy.FormPage
         {
-            Page = request.Page, PageSize = AssistantActionLimits.ChoicesPerPage, Search = request.Search,
+            Page = request.Page,
+            PageSize = AssistantActionLimits.ChoicesPerPage,
+            Search = request.Search,
         };
         ConversationCaseAudience? audience = null;
         if (request.DependsOnValue is { } parent)

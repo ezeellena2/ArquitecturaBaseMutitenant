@@ -35,13 +35,18 @@ internal sealed class CompanyReadSource(ICompanyService companies, ICompanyMembe
             case Companies:
                 var list = await companies.ListAsync(new ListCompaniesRequest
                 {
-                    Status = arguments.EnumValue<CompanyStatus>("status"), Search = arguments.Text("search"), Page = arguments.Page, PageSize = arguments.PageSize,
+                    Status = arguments.EnumValue<CompanyStatus>("status"),
+                    Search = arguments.Text("search"),
+                    Page = arguments.Page,
+                    PageSize = arguments.PageSize,
                 }, cancellationToken);
                 return list.IsFailure ? list.Error : CapabilityValue.Of(list.Value);
             case Members:
                 var page = await members.ListAsync(arguments.Id("companyId")!.Value, new ListCompanyMembersRequest
                 {
-                    State = arguments.EnumValue<CompanyMemberState>("status"), Page = arguments.Page, PageSize = arguments.PageSize,
+                    State = arguments.EnumValue<CompanyMemberState>("status"),
+                    Page = arguments.Page,
+                    PageSize = arguments.PageSize,
                 }, cancellationToken);
                 return page.IsFailure ? page.Error : CapabilityValue.Of(page.Value);
             default:

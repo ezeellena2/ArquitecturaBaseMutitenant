@@ -73,11 +73,21 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
                 var page = await records.SearchAsync(arguments.Id(FormId.Name)!.Value, SearchOf(arguments), ct);
                 return page.IsFailure ? page.Error : CapabilityValue.Of(page.Value.Map(row => new
                 {
-                    row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.Respondent, row.Companies,
+                    row.Id,
+                    row.DisplayNumber,
+                    row.VersionNumber,
+                    row.SubmittedAtUtc,
+                    row.Channel,
+                    row.Respondent,
+                    row.Companies,
                     Values = Values(row.Values),
                 }), new(page.Value.Map(row => new
                 {
-                    row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel,
+                    row.Id,
+                    row.DisplayNumber,
+                    row.VersionNumber,
+                    row.SubmittedAtUtc,
+                    row.Channel,
                     Values = AssistantValues(row.Values),
                 }), Subjects(page.Value.Items.Select(row => row.Respondent))));
             case Get:
@@ -90,11 +100,30 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
 
     private static Result<CapabilityData> Project(FormRecordDetailResponse row) => CapabilityValue.Of(new
     {
-        row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.Respondent, row.Companies,
-        row.FormName, row.Questions, row.Titles, Values = Values(row.Values), row.SentBy, row.EnteredBy, row.ConversationId, row.ConversationInbox,
+        row.Id,
+        row.DisplayNumber,
+        row.VersionNumber,
+        row.SubmittedAtUtc,
+        row.Channel,
+        row.Respondent,
+        row.Companies,
+        row.FormName,
+        row.Questions,
+        row.Titles,
+        Values = Values(row.Values),
+        row.SentBy,
+        row.EnteredBy,
+        row.ConversationId,
+        row.ConversationInbox,
     }, new(new
     {
-        row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.FormName, row.Questions,
+        row.Id,
+        row.DisplayNumber,
+        row.VersionNumber,
+        row.SubmittedAtUtc,
+        row.Channel,
+        row.FormName,
+        row.Questions,
         Values = AssistantValues(row.Values),
     }, Subjects([row.Respondent])));
 
@@ -112,8 +141,12 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
     private static JsonElement? SerializeValue(FormRecordValueResponse? value) => value switch
     {
         null => null,
-        FormRecordFilesValueResponse files => JsonSerializer.SerializeToElement(new { kind = "files", count = files.Files.Count,
-            answered = files.Files.Count > 0 }, JsonSerializerOptions.Web),
+        FormRecordFilesValueResponse files => JsonSerializer.SerializeToElement(new
+        {
+            kind = "files",
+            count = files.Files.Count,
+            answered = files.Files.Count > 0
+        }, JsonSerializerOptions.Web),
         FormRecordLocationValueResponse => JsonSerializer.SerializeToElement(new { kind = "location", answered = true }, JsonSerializerOptions.Web),
         FormRecordRowsValueResponse { Rows: { } items } rows => JsonSerializer.SerializeToElement(new
         {

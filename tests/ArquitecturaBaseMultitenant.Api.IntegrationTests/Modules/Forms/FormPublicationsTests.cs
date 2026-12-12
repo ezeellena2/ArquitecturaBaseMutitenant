@@ -56,17 +56,33 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var optionId = Assert.Single(items.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
         var source = Guid.NewGuid();
         object dependent = calculation
-            ? new { type = "Calculation", label = "Importe", required = false,
-                calculation = new { tokens = new[] { new { kind = "catalogField", fieldId = source, catalogFieldId = Assert.Single(catalog.Fields).Id } }, decimals = 2 } }
-            : new { type = "ShortText", label = "Nota", required = false,
-                visibleIf = new[] { new { fieldId = source, @operator = "in", values = new[] { optionId.ToString("D") } } } };
+            ? new
+            {
+                type = "Calculation",
+                label = "Importe",
+                required = false,
+                calculation = new { tokens = new[] { new { kind = "catalogField", fieldId = source, catalogFieldId = Assert.Single(catalog.Fields).Id } }, decimals = 2 }
+            }
+            : new
+            {
+                type = "ShortText",
+                label = "Nota",
+                required = false,
+                visibleIf = new[] { new { fieldId = source, @operator = "in", values = new[] { optionId.ToString("D") } } }
+            };
         using var create = new HttpRequestMessage(HttpMethod.Post, Root)
         {
-            Content = JsonContent.Create(new { name = "Pedido", audience = "Employees", submitLabel = "Enviar", questions = new object[]
+            Content = JsonContent.Create(new
+            {
+                name = "Pedido",
+                audience = "Employees",
+                submitLabel = "Enviar",
+                questions = new object[]
             {
                 new { type = "Choice", label = "Producto", required = true, catalogId = catalog.Id, clientFieldId = source },
                 dependent,
-            } }),
+            }
+            }),
         };
         create.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
         using var created = await owner.SendAsync(create, Ct);
@@ -96,7 +112,9 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         {
             Content = JsonContent.Create(new
             {
-                name = "Visita", audience = "Both", submitLabel = "Enviar",
+                name = "Visita",
+                audience = "Both",
+                submitLabel = "Enviar",
                 questions = new[] { new { type = "Photo", label = "Foto", required = false, minFiles = 1, maxFiles = 2, photoSource = "CameraOnly" } },
             }),
         };

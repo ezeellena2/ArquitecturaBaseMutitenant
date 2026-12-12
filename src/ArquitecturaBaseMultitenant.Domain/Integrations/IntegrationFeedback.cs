@@ -27,8 +27,12 @@ public sealed class IntegrationFeedback : Entity, ITenantOwned
         ArgumentException.ThrowIfNullOrWhiteSpace(detail);
         return new IntegrationFeedback
         {
-            CredentialId = credentialId, Kind = kind, Tool = tool, Detail = detail,
-            TraceId = traceId, CreatedAtUtc = createdAtUtc,
+            CredentialId = credentialId,
+            Kind = kind,
+            Tool = tool,
+            Detail = detail,
+            TraceId = traceId,
+            CreatedAtUtc = createdAtUtc,
         };
     }
 }

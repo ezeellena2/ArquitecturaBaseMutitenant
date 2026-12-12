@@ -82,7 +82,8 @@ internal sealed class FormRecordActionSource(IFormReader forms, IFormRecordActio
         [
             new(FormField, JsonSerializer.SerializeToElement(formInput), JsonSerializer.SerializeToElement(form.Id), null),
             new(ReasonField, JsonSerializer.SerializeToElement(reasonInput), JsonSerializer.SerializeToElement(reason.Value), null),
-        ]) { SubjectUserIds = record.RespondentUserId is { } subject ? [subject] : [] };
+        ])
+        { SubjectUserIds = record.RespondentUserId is { } subject ? [subject] : [] };
     }
 
     public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target,

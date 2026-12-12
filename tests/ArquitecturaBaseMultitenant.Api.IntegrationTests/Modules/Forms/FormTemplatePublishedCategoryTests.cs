@@ -34,9 +34,15 @@ public sealed class FormTemplatePublishedCategoryTests(ApiFactory factory) : ICl
         var path = $"{PlatformTemplates}/{templateId:D}";
         var draft = new
         {
-            format = 1, name, suggestedPrefix = "VIS", submitLabel = "Enviar", audience = "Employees",
+            format = 1,
+            name,
+            suggestedPrefix = "VIS",
+            submitLabel = "Enviar",
+            audience = "Employees",
             questions = new[] { new { fieldId = Guid.NewGuid(), type = "ShortText", label = "Comentario", required = true } },
-            catalogs = Array.Empty<object>(), titles = Array.Empty<object>(), rules = Array.Empty<object>(),
+            catalogs = Array.Empty<object>(),
+            titles = Array.Empty<object>(),
+            rules = Array.Empty<object>(),
         };
 
         var saved = await SaveAsync(platform, path, previousId, template.GetProperty("version").GetUInt32(), draft);

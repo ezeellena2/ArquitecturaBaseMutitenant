@@ -70,7 +70,9 @@ public sealed partial class FormsContractExamplesTests
 
         var forty = questions.Concat(Enumerable.Range(1, 34).Select(index => (object)new
         {
-            type = "ShortText", label = $"Nota {index}", required = false,
+            type = "ShortText",
+            label = $"Nota {index}",
+            required = false,
         })).ToArray();
         var max = await PostAsync("Alta con 40 preguntas además del bloque", LogicForms, LogicForms,
             new { name = "Pedido completo", prefix = "MAX", audience = "Employees", questions = forty }, idempotent: true);

@@ -70,7 +70,8 @@ internal sealed class FormSuggestionRepository(ApplicationDbContext context, ITe
         return await FormAvailabilityQueryFilters.Published(context, tenant.RequiredTenantId)
             .Where(row => selected.Contains(row.Form.Id) && !row.Version.PublishedWithoutNumber)
             .Select(row => new FormSuggestionFormRow(row.Form.Id, row.Version.Name, row.Version.Audience, row.Version.AppOnly,
-                row.Version.Id, row.DeactivatedAtUtc, row.Version.QuestionsJson) { VersionNumber = row.Version.Number }).ToArrayAsync(ct);
+                row.Version.Id, row.DeactivatedAtUtc, row.Version.QuestionsJson)
+            { VersionNumber = row.Version.Number }).ToArrayAsync(ct);
     }
 
     public Task<PagedResult<FormSuggestionDestinationResponse>> ListCompatibleAsync(Guid sourceId, FormAudience audience, PagedRequest page,

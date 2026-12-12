@@ -25,8 +25,11 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
         if (capability.Key != Audit) throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not an Audit capability.");
         var result = await audit.ListAsync(new ListOrganizationAuditRequest
         {
-            After = arguments.Text("cursor"), Limit = CapabilityLimits.PageRows, Period = "all",
-            FromUtc = arguments.Instant("fromUtc"), ToUtc = arguments.Instant("toUtc"),
+            After = arguments.Text("cursor"),
+            Limit = CapabilityLimits.PageRows,
+            Period = "all",
+            FromUtc = arguments.Instant("fromUtc"),
+            ToUtc = arguments.Instant("toUtc"),
         }, cancellationToken);
         return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
     }

@@ -36,8 +36,12 @@ internal sealed partial class AssistantContractContributor
                             Properties = new Dictionary<string, IOpenApiSchema>
                             {
                                 ["requestId"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" },
-                                ["file"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary",
-                                    Description = $"Grabación WebM o MP4 comprobada por sus bytes. Hasta {AssistantTechnicalLimits.MaxAudioBytes} bytes." },
+                                ["file"] = new OpenApiSchema
+                                {
+                                    Type = JsonSchemaType.String,
+                                    Format = "binary",
+                                    Description = $"Grabación WebM o MP4 comprobada por sus bytes. Hasta {AssistantTechnicalLimits.MaxAudioBytes} bytes."
+                                },
                             },
                         },
                     },

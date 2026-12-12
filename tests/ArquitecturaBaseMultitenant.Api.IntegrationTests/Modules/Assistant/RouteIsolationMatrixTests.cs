@@ -132,8 +132,15 @@ public sealed partial class RouteIsolationMatrixTests
         // El reporte guarda la consulta, nunca filas: la marca va en el valor de un filtro.
         var report = access == Access.Business
             ? AssistantReport.Create(Guid.CreateVersion7(), conversation.Id, message.Id, owner, "members", 1, System.Text.Json.JsonSerializer.Serialize(
-                new { dataset = "members", version = 1, filters = new[] { new { dimension = "status", op = "eq", value = mark ?? "Matriz propia" } },
-                    groupBy = Array.Empty<object>(), metrics = new[] { new { key = "count" } }, sort = Array.Empty<object>() }), [], nowUtc)
+                new
+                {
+                    dataset = "members",
+                    version = 1,
+                    filters = new[] { new { dimension = "status", op = "eq", value = mark ?? "Matriz propia" } },
+                    groupBy = Array.Empty<object>(),
+                    metrics = new[] { new { key = "count" } },
+                    sort = Array.Empty<object>()
+                }), [], nowUtc)
             : null;
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {

@@ -26,7 +26,8 @@ internal static class McpSchemas
             ["metrics"] = Array(Object(new JsonObject { ["key"] = Keys(metrics, dynamicFields?.MetricPattern) }, "key"), ReportQueryLimits.MaxMetrics, 1),
             ["sort"] = Array(Object(new JsonObject
             {
-                ["key"] = Keys(sort, dynamicFields?.DimensionPattern, dynamicFields?.MetricPattern), ["desc"] = new JsonObject { ["type"] = "boolean" },
+                ["key"] = Keys(sort, dynamicFields?.DimensionPattern, dynamicFields?.MetricPattern),
+                ["desc"] = new JsonObject { ["type"] = "boolean" },
             }, "key"), ReportQueryLimits.MaxSort),
         }, "metrics"));
     }
@@ -43,7 +44,9 @@ internal static class McpSchemas
 
     private static JsonObject Pattern(string pattern) => new()
     {
-        ["type"] = "string", ["pattern"] = pattern, ["maxLength"] = ReportQueryLimits.MaxKeyLength,
+        ["type"] = "string",
+        ["pattern"] = pattern,
+        ["maxLength"] = ReportQueryLimits.MaxKeyLength,
     };
 
     private static JsonObject Keys(IEnumerable<string> fixedKeys, params string?[] patterns)
@@ -55,7 +58,9 @@ internal static class McpSchemas
 
     internal static JsonObject Object(JsonObject properties, params string[] required) => new()
     {
-        ["type"] = "object", ["additionalProperties"] = false, ["properties"] = properties,
+        ["type"] = "object",
+        ["additionalProperties"] = false,
+        ["properties"] = properties,
         ["required"] = Strings(required),
     };
 
@@ -63,7 +68,10 @@ internal static class McpSchemas
 
     internal static JsonObject Array(JsonObject items, int maximum, int minimum = 0) => new()
     {
-        ["type"] = "array", ["items"] = items, ["minItems"] = minimum, ["maxItems"] = maximum,
+        ["type"] = "array",
+        ["items"] = items,
+        ["minItems"] = minimum,
+        ["maxItems"] = maximum,
     };
 
     internal static JsonObject EnumOf(IEnumerable<string> values) => new() { ["type"] = "string", ["enum"] = Strings(values) };

@@ -33,13 +33,13 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
             .HasDatabaseName("IX_Invitations_ClosedDiscovery").HasFilter("\"Status\" <> 'Pending'");
         builder.HasIndex(invitation => new { invitation.TenantId, invitation.MemberId });
         builder.HasIndex(invitation => new
-            {
-                invitation.TenantId,
-                invitation.MemberId,
-                invitation.Destination,
-                invitation.IssuedAtUtc,
-                invitation.Id,
-            })
+        {
+            invitation.TenantId,
+            invitation.MemberId,
+            invitation.Destination,
+            invitation.IssuedAtUtc,
+            invitation.Id,
+        })
             .HasDatabaseName("IX_Invitations_MemberDestinationHistory");
         builder.HasOne<Member>().WithMany()
             .HasForeignKey(invitation => new { invitation.TenantId, invitation.MemberId }).OnDelete(DeleteBehavior.Restrict);

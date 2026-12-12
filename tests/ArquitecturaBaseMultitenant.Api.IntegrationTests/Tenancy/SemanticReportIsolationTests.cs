@@ -88,7 +88,8 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         await CreatedAtAsync(own, ids[2], new DateTime(2026, 11, 8, 12, 0, 0, DateTimeKind.Utc));
 
         var weeks = await RunAsync(own, Query([Contains(token)], [new ReportGrouping("created_at", ReportDateBucket.Week)])
-            with { Sort = [new ReportSort("created_at")] });
+            with
+        { Sort = [new ReportSort("created_at")] });
 
         Assert.True(weeks.IsSuccess, weeks.IsFailure ? weeks.Error.Code : null);
         Assert.Equal([ReportColumnType.Date, ReportColumnType.Number], weeks.Value.Columns.Select(column => column.Type));
@@ -102,7 +103,8 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         Assert.Equal(2m, november.Value.Rows.Single()[0]);
 
         var top = await RunAsync(own, Query([Contains(token)], [new ReportGrouping("company")])
-            with { Sort = [new ReportSort("count", Desc: true)] }, maxRows: 2);
+            with
+        { Sort = [new ReportSort("count", Desc: true)] }, maxRows: 2);
         Assert.Equal(3, top.Value.TotalRows);
         Assert.Equal(2, top.Value.Rows.Count);
         Assert.True(top.Value.Truncated);

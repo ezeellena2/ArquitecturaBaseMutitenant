@@ -76,8 +76,14 @@ public sealed class ConversationActionCatalogTests
         var offered = new StructuredFormOfferCandidate(Guid.NewGuid(), Guid.NewGuid(), "Consulta", null, []);
         var removedForm = Guid.NewGuid();
         var options = Case(ConversationActionKind.AskButtons, 1, ConversationCaseAudience.Both);
-        options = options with { Action = options.Action with { Buttons = [new("consulta", "Consulta") { FormId = offered.DefinitionId },
-            new("retirado", "Retirado") { FormId = removedForm }] } };
+        options = options with
+        {
+            Action = options.Action with
+            {
+                Buttons = [new("consulta", "Consulta") { FormId = offered.DefinitionId },
+            new("retirado", "Retirado") { FormId = removedForm }]
+            }
+        };
         var config = Config([options]);
         var catalog = new ConversationActionCatalog(Strategies());
         var menu = catalog.Seal(config, StructuredConversationInbox.Customers, ConversationInputKind.Text, [offered], "es-AR");

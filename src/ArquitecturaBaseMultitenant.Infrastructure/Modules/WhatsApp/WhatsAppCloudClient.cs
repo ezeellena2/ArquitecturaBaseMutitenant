@@ -367,7 +367,10 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             if (message.LocationRequest)
                 return new
                 {
-                    messaging_product = "whatsapp", recipient_type = "individual", to, type = "interactive",
+                    messaging_product = "whatsapp",
+                    recipient_type = "individual",
+                    to,
+                    type = "interactive",
                     interactive = new { type = "location_request_message", body = new { text = message.Body }, action = new { name = "send_location" } },
                 };
             if (message.Kind == ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppMessageKind.Text)

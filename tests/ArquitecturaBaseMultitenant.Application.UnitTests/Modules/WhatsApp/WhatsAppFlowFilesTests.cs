@@ -19,7 +19,10 @@ public sealed class WhatsAppFlowFilesTests
         var shortText = Question(StructuredQuestionType.ShortText, "Referencia");
         var photo = Question(StructuredQuestionType.Photo, new string('f', 80)) with
         {
-            MaxFiles = 2, MinFiles = 0, Help = new string('h', 300), PhotoSource = StructuredPhotoSource.CameraOnly,
+            MaxFiles = 2,
+            MinFiles = 0,
+            Help = new string('h', 300),
+            PhotoSource = StructuredPhotoSource.CameraOnly,
         };
         var catalog = Question(StructuredQuestionType.Choice, "Visita") with { CatalogId = Guid.NewGuid() };
         var document = Question(StructuredQuestionType.Document, "Comprobante") with { MaxFiles = 1, MinFiles = 1, Required = true };
@@ -121,7 +124,10 @@ public sealed class WhatsAppFlowFilesTests
     {
         var photo = Question(StructuredQuestionType.Photo, "Foto") with
         {
-            MinFiles = 1, MaxFiles = 1, Required = true, PhotoSource = StructuredPhotoSource.CameraOrGallery,
+            MinFiles = 1,
+            MaxFiles = 1,
+            Required = true,
+            PhotoSource = StructuredPhotoSource.CameraOrGallery,
         };
         var built = WhatsAppFlowBuilder.Build(Version(photo));
         var key = WhatsAppFlowBuilder.FieldKey(photo.FieldId);

@@ -39,19 +39,38 @@ internal sealed class FormReadSource(IFormDefinitionService definitions) : IRead
                 }, ct);
                 return list.IsFailure ? list.Error : CapabilityValue.Of(list.Value, new(list.Value.Map(row => new
                 {
-                    row.Id, row.Name, row.Prefix, row.Audience, row.Status, row.QuestionCount, row.ActiveVersionNumber,
-                    row.RecordCount, row.DeactivatedAtUtc, row.AppOnly, LoadsInApp = row.CanLoad,
+                    row.Id,
+                    row.Name,
+                    row.Prefix,
+                    row.Audience,
+                    row.Status,
+                    row.QuestionCount,
+                    row.ActiveVersionNumber,
+                    row.RecordCount,
+                    row.DeactivatedAtUtc,
+                    row.AppOnly,
+                    LoadsInApp = row.CanLoad,
                 }), []));
             case Get:
                 var form = await definitions.GetAsync(arguments.Id("formId")!.Value, ct);
                 return form.IsFailure ? form.Error : CapabilityValue.Of(form.Value, new(new
                 {
-                    form.Value.Id, form.Value.Name, form.Value.Prefix, form.Value.Audience,
-                    form.Value.AppOnly, ActiveVersionAppOnly = form.Value.ActiveVersion?.AppOnly,
+                    form.Value.Id,
+                    form.Value.Name,
+                    form.Value.Prefix,
+                    form.Value.Audience,
+                    form.Value.AppOnly,
+                    ActiveVersionAppOnly = form.Value.ActiveVersion?.AppOnly,
                     Questions = form.Value.Questions.Select(question => new
                     {
-                        question.FieldId, question.Type, question.Label, question.Required, question.VisibleIf,
-                        question.Calculation, question.Rows, question.RowsOf,
+                        question.FieldId,
+                        question.Type,
+                        question.Label,
+                        question.Required,
+                        question.VisibleIf,
+                        question.Calculation,
+                        question.Rows,
+                        question.RowsOf,
                     }).ToArray(),
                     DeactivatedAtUtc = form.Value.Deactivated?.AtUtc,
                 }, []));

@@ -26,16 +26,16 @@ public sealed class FormActionRecipient : Entity, ITenantOwned, IVersioned
 
     public static FormActionRecipient Create(Guid executionId, FormActionRecipientKind kind, FormActionRecipientChannel channel,
         Guid? userId, Guid? contactId, string? protectedAddress = null, string? protectedRenderedText = null) => new()
-    {
-        ExecutionId = executionId,
-        Kind = kind,
-        Channel = channel,
-        UserId = userId,
-        ContactId = contactId,
-        Address = protectedAddress,
-        RenderedText = protectedRenderedText,
-        State = FormActionRecipientState.Pending,
-    };
+        {
+            ExecutionId = executionId,
+            Kind = kind,
+            Channel = channel,
+            UserId = userId,
+            ContactId = contactId,
+            Address = protectedAddress,
+            RenderedText = protectedRenderedText,
+            State = FormActionRecipientState.Pending,
+        };
 
     public void UpdateDelivery(FormActionRecipientState state, string? failureCode = null)
     {

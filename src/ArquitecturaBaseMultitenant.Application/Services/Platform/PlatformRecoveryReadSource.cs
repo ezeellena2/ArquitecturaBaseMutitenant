@@ -27,7 +27,9 @@ internal sealed class PlatformRecoveryReadSource(IPlatformRecoveryService recove
         if (capability.Key != Recoveries) throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a Platform recoveries capability.");
         var result = await recoveries.ListAsync(new ListPlatformRecoveriesRequest
         {
-            Status = AccountRecoveryStatus.Pending, Page = arguments.Page, PageSize = arguments.PageSize,
+            Status = AccountRecoveryStatus.Pending,
+            Page = arguments.Page,
+            PageSize = arguments.PageSize,
         }, cancellationToken);
         return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
     }

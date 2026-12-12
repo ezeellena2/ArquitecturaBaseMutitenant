@@ -60,13 +60,19 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
                             from state in states.DefaultIfEmpty()
                             where ownRespondentUserId == null || state.ActiveVersionId != null
                                 && (state.DeactivatedAtUtc == null || ownRecords.Any())
-                            select new { form.Name, form.Prefix, state.ActiveVersionId, state.DeactivatedAtUtc,
+                            select new
+                            {
+                                form.Name,
+                                form.Prefix,
+                                state.ActiveVersionId,
+                                state.DeactivatedAtUtc,
                                 ActiveRules = context.Set<FormRuleSet>().AsNoTracking().FirstOrDefault(rules => rules.TenantId == tenantId
                                     && rules.DefinitionId == formId && rules.Id == state.ActiveRuleSetId),
                                 HasApprovalHistory = context.Set<FormApprovalTask>().Any(task => task.TenantId == tenantId
                                     && task.DefinitionId == formId),
                                 ActiveAudience = context.Set<FormVersion>().Where(version => version.TenantId == tenantId
-                                    && version.Id == state.ActiveVersionId).Select(version => (FormAudience?)version.Audience).FirstOrDefault() })
+                                    && version.Id == state.ActiveVersionId).Select(version => (FormAudience?)version.Audience).FirstOrDefault()
+                            })
             .SingleOrDefaultAsync(ct);
         if (header is null) return null;
 

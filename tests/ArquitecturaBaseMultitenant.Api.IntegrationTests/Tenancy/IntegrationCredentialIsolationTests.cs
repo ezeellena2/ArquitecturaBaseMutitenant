@@ -137,7 +137,8 @@ public sealed class IntegrationCredentialIsolationTests(ApiFactory factory)
             using var second = replica.CreateClient(new() { AllowAutoRedirect = false });
             using var init = PostMcp(token, "initialize", new
             {
-                protocolVersion = "2025-11-25", capabilities = new { },
+                protocolVersion = "2025-11-25",
+                capabilities = new { },
                 clientInfo = new { name = "kan341-test", version = "1.0.0" },
             });
             using var reply = await first.SendAsync(init, Ct);

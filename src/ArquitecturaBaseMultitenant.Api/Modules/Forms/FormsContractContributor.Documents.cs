@@ -59,35 +59,35 @@ internal sealed partial class FormsContractContributor
         }
 
         foreach (var (path, item) in document.Paths)
-        foreach (var (method, operation) in item.Operations ?? [])
-        {
-            var permissions = DocumentPermissions(path, method);
-            if (permissions.Length == 0) continue;
-            var idempotent = path is DocumentRecordPath or DocumentPath + "/form-drafts" or FormAuthoringPath or CatalogAuthoringPath;
-            var description = path.StartsWith(DocumentsPath, StringComparison.Ordinal)
-                ? "Documentos recibidos en la organización del token. Para revisar se comprueba el permiso de atender la bandeja del documento."
-                : "Lecturas y propuestas del Asistente en la organización del token.";
-            HttpContractDocumentation.Describe(document, path, method, description,
-                DocumentErrors(path, method, idempotent, operation.Responses?.ContainsKey("501") == true),
-                idempotent: idempotent, authenticated: true);
-            operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
-            operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create("business")!);
-            operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray([.. permissions.Select(code => (JsonNode?)JsonValue.Create(code))]));
-            var usesAssistant = path is DocumentPath + "/reading" or DocumentPath + "/form-proposal" or DocumentPath + "/form-drafts";
-            operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(usesAssistant ? "feature:forms+assistant" : "feature:forms")!);
-            if (idempotent)
-                operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(path == DocumentRecordPath ? "DurableReference" : "BufferedJson")!);
-            if (path == DocumentRecordPath) DescribeDocumentRecordBody(document, operation);
-            if (method == HttpMethod.Get && (path is DocumentPath or DocumentPath + "/content") || path == DocumentSendersPath)
-                DescribeDocumentReadHeaders(path, operation);
-            DescribeDocumentExamples(path, method, operation);
-            foreach (var response in operation.Responses?.Values.AsEnumerable() ?? [])
-                if (response.Content?.ContainsKey("application/json") == true)
-                {
-                    response.Content.Remove("text/plain");
-                    response.Content.Remove("text/json");
-                }
-        }
+            foreach (var (method, operation) in item.Operations ?? [])
+            {
+                var permissions = DocumentPermissions(path, method);
+                if (permissions.Length == 0) continue;
+                var idempotent = path is DocumentRecordPath or DocumentPath + "/form-drafts" or FormAuthoringPath or CatalogAuthoringPath;
+                var description = path.StartsWith(DocumentsPath, StringComparison.Ordinal)
+                    ? "Documentos recibidos en la organización del token. Para revisar se comprueba el permiso de atender la bandeja del documento."
+                    : "Lecturas y propuestas del Asistente en la organización del token.";
+                HttpContractDocumentation.Describe(document, path, method, description,
+                    DocumentErrors(path, method, idempotent, operation.Responses?.ContainsKey("501") == true),
+                    idempotent: idempotent, authenticated: true);
+                operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+                operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create("business")!);
+                operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray([.. permissions.Select(code => (JsonNode?)JsonValue.Create(code))]));
+                var usesAssistant = path is DocumentPath + "/reading" or DocumentPath + "/form-proposal" or DocumentPath + "/form-drafts";
+                operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(usesAssistant ? "feature:forms+assistant" : "feature:forms")!);
+                if (idempotent)
+                    operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(path == DocumentRecordPath ? "DurableReference" : "BufferedJson")!);
+                if (path == DocumentRecordPath) DescribeDocumentRecordBody(document, operation);
+                if (method == HttpMethod.Get && (path is DocumentPath or DocumentPath + "/content") || path == DocumentSendersPath)
+                    DescribeDocumentReadHeaders(path, operation);
+                DescribeDocumentExamples(path, method, operation);
+                foreach (var response in operation.Responses?.Values.AsEnumerable() ?? [])
+                    if (response.Content?.ContainsKey("application/json") == true)
+                    {
+                        response.Content.Remove("text/plain");
+                        response.Content.Remove("text/json");
+                    }
+            }
     }
 
     private static string[] DocumentPermissions(string path, HttpMethod method) => path switch
@@ -168,8 +168,11 @@ internal sealed partial class FormsContractContributor
         upload.Properties["confirmRepeated"] = confirm;
         upload.Required!.Remove("versionId");
         upload.Required.Add("version");
-        var json = new OpenApiMediaType { Schema = LogicObject(new Dictionary<string, IOpenApiSchema>
-            { ["version"] = version, ["confirmRepeated"] = confirm }, "version") };
+        var json = new OpenApiMediaType
+        {
+            Schema = LogicObject(new Dictionary<string, IOpenApiSchema>
+            { ["version"] = version, ["confirmRepeated"] = confirm }, "version")
+        };
         AddDocumentExample(json, "repeat", """{"version":37,"confirmRepeated":true}""");
         content["application/json"] = json;
     }

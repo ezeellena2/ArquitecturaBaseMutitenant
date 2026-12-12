@@ -107,7 +107,10 @@ public sealed partial class FormsContractExamplesTests
         var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Resultados del control", ("N", "Normal"));
         using var response = await AccountJourney.PostAsync(browser, FormsTestData.Forms, new
         {
-            name = "Diagnóstico", prefix = "DIA", audience = "Both", submitLabel = "Enviar",
+            name = "Diagnóstico",
+            prefix = "DIA",
+            audience = "Both",
+            submitLabel = "Enviar",
             questions = new object[]
             {
                 new { type = "ShortText", label = "Motor", maxLength = 80, required = false },
@@ -130,7 +133,9 @@ public sealed partial class FormsContractExamplesTests
         var catalog = $"/options/questions/{source.Catalog:D}/options";
         var edge = new
         {
-            id = Guid.NewGuid(), destinationId = target.Id, mode = "Always",
+            id = Guid.NewGuid(),
+            destinationId = target.Id,
+            mode = "Always",
             conditions = new[] { new { fieldId = source.Text, @operator = "contains", values = new[] { "motor" } } },
             mappings = new[] { new { fromFieldId = source.Text, toFieldId = target.Field } },
         };

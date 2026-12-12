@@ -21,7 +21,8 @@ public static class ConversationCasePolicy
         var definition = cases.FirstOrDefault(item => item.IsFallback == true)?.Action ?? previous?.Action
             ?? new ConversationCaseAction(ConversationActionKind.Ignore, null, null, null);
         var fallback = new ConversationAgentCase(FallbackCaseId, string.Empty, string.Empty, ConversationCaseAudience.Both,
-            ConversationInputKind.Any, definition, ordered.Length, true) { IsFallback = true };
+            ConversationInputKind.Any, definition, ordered.Length, true)
+        { IsFallback = true };
         return [.. ordered, fallback];
     }
 

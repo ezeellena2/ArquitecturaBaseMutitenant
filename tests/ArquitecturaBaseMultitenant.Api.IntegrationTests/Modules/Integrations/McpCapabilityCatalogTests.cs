@@ -64,7 +64,8 @@ public sealed class McpCapabilityCatalogTests
 
     private static BusinessPermissions Projection(bool includeCompany) => new(OrganizationGrant,
         includeCompany ? new Dictionary<Guid, IReadOnlyList<string>> { [Company] = ["company.users.read"] }
-            : new Dictionary<Guid, IReadOnlyList<string>>(), OrganizationGrant) { TenantId = Tenant };
+            : new Dictionary<Guid, IReadOnlyList<string>>(), OrganizationGrant)
+    { TenantId = Tenant };
 
     private sealed class Source : IReadCapabilitySource
     {

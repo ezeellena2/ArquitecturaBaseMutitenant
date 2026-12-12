@@ -73,12 +73,12 @@ public sealed partial class FormsContractExamplesTests
             $"{FormsRoot}/{retired[StructuredDeprecationState.Pending]}/deactivation");
         await PostEmptyAsync("Dar de baja un formulario que no está", DeactivationPath, $"{FormsRoot}/{missing}/deactivation");
         using (var created = await FormsTestData.PostIdempotentAsync(_client, FormsRoot, new
-               {
-                   name = "Checklist de apertura",
-                   audience = "Both",
-                   submitLabel = "Enviar",
-                   questions = new object[] { new { type = "ShortText", label = "Sucursal", required = true, maxLength = 80 } },
-               }))
+        {
+            name = "Checklist de apertura",
+            audience = "Both",
+            submitLabel = "Enviar",
+            questions = new object[] { new { type = "ShortText", label = "Sucursal", required = true, maxLength = 80 } },
+        }))
         {
             Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
             var draftId = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();

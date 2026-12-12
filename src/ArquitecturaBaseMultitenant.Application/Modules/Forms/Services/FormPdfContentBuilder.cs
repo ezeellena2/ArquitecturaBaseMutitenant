@@ -131,17 +131,17 @@ internal sealed class FormPdfContentBuilder(DisplayFormatter formatter, ITimeZon
 
     private async ValueTask<string> FormatAsync(FormPdfRecord record, FormDraftQuestion question, FormRecordValueResponse? value,
         DisplayFormatContext context, DisplayFormatter.MoneyBatch amounts, CancellationToken ct) => value switch
-    {
-        FormRecordTextValueResponse text => text.Text,
-        FormRecordBoolValueResponse answer => formatter.FormatBoolean(answer.Bool, context),
-        FormRecordDateValueResponse answer => formatter.FormatDate(answer.Date, context),
-        FormRecordNumberValueResponse answer when FormCatalogValueText.TryParseNumber(answer.Number, false, out var number) =>
-            formatter.FormatDecimal(number, FormRecordColumnsBuilder.DecimalsOf(question) ?? Scale(number), context),
-        FormRecordMoneyValueResponse money => await amounts.FormatMoneyAsync(new Money(money.Amount, CurrencyCode.Create(money.Currency).Value), ct),
-        FormRecordChoicesValueResponse answer => string.Join(" · ", answer.Choices.Select(choice => ChoiceText(record, question, choice, context))),
-        FormRecordFilesValueResponse answer => string.Join(" · ", answer.Files.Select(file => file.Name)),
-        _ => FormsTexts.Get("Pdf.Unanswered", context.Profile),
-    };
+        {
+            FormRecordTextValueResponse text => text.Text,
+            FormRecordBoolValueResponse answer => formatter.FormatBoolean(answer.Bool, context),
+            FormRecordDateValueResponse answer => formatter.FormatDate(answer.Date, context),
+            FormRecordNumberValueResponse answer when FormCatalogValueText.TryParseNumber(answer.Number, false, out var number) =>
+                formatter.FormatDecimal(number, FormRecordColumnsBuilder.DecimalsOf(question) ?? Scale(number), context),
+            FormRecordMoneyValueResponse money => await amounts.FormatMoneyAsync(new Money(money.Amount, CurrencyCode.Create(money.Currency).Value), ct),
+            FormRecordChoicesValueResponse answer => string.Join(" · ", answer.Choices.Select(choice => ChoiceText(record, question, choice, context))),
+            FormRecordFilesValueResponse answer => string.Join(" · ", answer.Files.Select(file => file.Name)),
+            _ => FormsTexts.Get("Pdf.Unanswered", context.Profile),
+        };
 
     private string ChoiceText(FormPdfRecord record, FormDraftQuestion question, FormRecordChoiceResponse choice, DisplayFormatContext context)
     {

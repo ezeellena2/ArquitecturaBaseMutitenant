@@ -26,7 +26,10 @@ internal sealed class PlatformAccountReadSource(IPlatformAccountService accounts
         if (capability.Key != Accounts) throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a Platform accounts capability.");
         var result = await accounts.ListAsync(new ListPlatformAccountsRequest
         {
-            State = arguments.EnumValue<PlatformAccountState>("status"), Search = arguments.Text("search"), Page = arguments.Page, PageSize = arguments.PageSize,
+            State = arguments.EnumValue<PlatformAccountState>("status"),
+            Search = arguments.Text("search"),
+            Page = arguments.Page,
+            PageSize = arguments.PageSize,
         }, cancellationToken);
         return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
     }

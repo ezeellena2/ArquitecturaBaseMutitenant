@@ -55,12 +55,16 @@ public sealed partial class FormsContractExamplesTests
         await RecordRuleReadAsync(owner, "Plantillas disponibles cuando no hay aprobadas", "/options/templates", actualRules + "/options/templates");
         await RecordRuleReadAsync(owner, "Reglas de un formulario sin revisiones", "", actualRules);
 
-        object Body(int revision, Guid option) => new { revision, rules = new[] { new
+        object Body(int revision, Guid option) => new
+        {
+            revision,
+            rules = new[] { new
         {
             @event = "Received",
             conditions = new[] { new { fieldId = questionId, @operator = "in", values = new[] { option.ToString("D") } } },
             actions = new[] { new { kind = "BuildPdf" } },
-        } } };
+        } }
+        };
         var body = Body(0, optionId);
         await RecordRuleWriteAsync(owner, "Guardar la primera revisión de reglas", HttpMethod.Put, RuleExamplePath, actualRules, body);
         await RecordRuleReadAsync(owner, "Reglas vigentes con su catálogo", "", actualRules);
@@ -107,20 +111,30 @@ public sealed partial class FormsContractExamplesTests
             new { revision = 1, rules = new[] { new { @event = "Received", conditions = Array.Empty<object>(), actions = Array.Empty<object>() } } },
             HttpStatusCode.BadRequest, FormRuleErrors.Invalid.Code);
         await RecordRuleWriteAsync(owner, "Demasiadas reglas en el formulario", HttpMethod.Put, RuleExamplePath, actualRules,
-            new { revision = 1, rules = Enumerable.Repeat(new
+            new
             {
-                @event = "Received", conditions = Array.Empty<object>(), actions = new[] { new { kind = "BuildPdf" } },
-            }, FormRuleSet.MaxRules + 1).ToArray() }, HttpStatusCode.BadRequest, FormRuleErrors.TooMany.Code);
+                revision = 1,
+                rules = Enumerable.Repeat(new
+                {
+                    @event = "Received",
+                    conditions = Array.Empty<object>(),
+                    actions = new[] { new { kind = "BuildPdf" } },
+                }, FormRuleSet.MaxRules + 1).ToArray()
+            }, HttpStatusCode.BadRequest, FormRuleErrors.TooMany.Code);
         await RecordRuleWriteAsync(owner, "El mensaje menciona una pregunta inexistente", HttpMethod.Put, RuleExamplePath, actualRules,
             RuleNotice($"{{{Guid.NewGuid():D}}}"), HttpStatusCode.BadRequest, FormRuleErrors.PlaceholderInvalid.Code);
 
         await RecordRuleWriteAsync(owner, "La opción ya no pertenece al catálogo", HttpMethod.Put, RuleExamplePath, actualRules,
-            new { revision = 1, rules = new[] { new
+            new
+            {
+                revision = 1,
+                rules = new[] { new
             {
                 @event = "Received",
                 conditions = new[] { new { fieldId = questionId, @operator = "in", values = new[] { Guid.NewGuid().ToString("D") } } },
                 actions = new[] { new { kind = "BuildPdf" } },
-            } } }, HttpStatusCode.BadRequest, FormRuleErrors.OptionUnavailable.Code);
+            } }
+            }, HttpStatusCode.BadRequest, FormRuleErrors.OptionUnavailable.Code);
 
         using var editor = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.RulesManage);
         await RecordRuleWriteAsync(editor, "Se necesita permiso para leer valores en un aviso", HttpMethod.Put, RuleExamplePath, actualRules,
@@ -139,9 +153,14 @@ public sealed partial class FormsContractExamplesTests
 
         var design = new
         {
-            name = "Informe de visita", style = "Classic", includeOrganizationHeader = true, includePhotos = false, includeApprover = true,
+            name = "Informe de visita",
+            style = "Classic",
+            includeOrganizationHeader = true,
+            includePhotos = false,
+            includeApprover = true,
             sections = new[] { new { title = "Información", fieldIds = new[] { questionId } } },
-            signatures = new[] { "Firma de supervisión" }, footer = "Contacto comercial",
+            signatures = new[] { "Firma de supervisión" },
+            footer = "Contacto comercial",
         };
         using (var preview = await owner.PostAsJsonAsync(actual + "/preview", new { design }, Ct))
         {
@@ -159,22 +178,51 @@ public sealed partial class FormsContractExamplesTests
         await RecordRuleWriteAsync(owner, "El formulario del diseño PDF no existe", HttpMethod.Put, PdfExamplePath, missing,
             new { revision = 0, design }, HttpStatusCode.NotFound, FormDefinitionErrors.NotFound.Code);
         await RecordRuleWriteAsync(owner, "El diseño PDF necesita un nombre", HttpMethod.Put, PdfExamplePath, actual,
-            new { revision = 1, design = new { name = " ", design.style, design.includeOrganizationHeader, design.sections, design.signatures, design.includePhotos,
-                design.includeApprover, design.footer } }, HttpStatusCode.BadRequest, FormPdfDesignErrors.Invalid.Code);
+            new
+            {
+                revision = 1,
+                design = new
+                {
+                    name = " ",
+                    design.style,
+                    design.includeOrganizationHeader,
+                    design.sections,
+                    design.signatures,
+                    design.includePhotos,
+                    design.includeApprover,
+                    design.footer
+                }
+            }, HttpStatusCode.BadRequest, FormPdfDesignErrors.Invalid.Code);
         await RecordRuleWriteAsync(owner, "El diseño de la vista previa no es un objeto", HttpMethod.Post, PdfExamplePath + "/preview", actual + "/preview",
             new { design = "Informe" }, HttpStatusCode.BadRequest, "Request.Invalid");
         await RecordRuleWriteAsync(owner, "El formulario de la vista previa no existe", HttpMethod.Post, PdfExamplePath + "/preview", missing + "/preview",
             new { design }, HttpStatusCode.NotFound, FormDefinitionErrors.NotFound.Code);
         await RecordRuleWriteAsync(owner, "La vista previa del PDF menciona una pregunta inexistente", HttpMethod.Post, PdfExamplePath + "/preview", actual + "/preview",
-            new { design = new { design.name, design.style, design.includeOrganizationHeader, design.includePhotos, design.includeApprover, design.signatures,
-                design.footer, sections = new[] { new { title = "Información", fieldIds = new[] { Guid.NewGuid() } } } } },
+            new
+            {
+                design = new
+                {
+                    design.name,
+                    design.style,
+                    design.includeOrganizationHeader,
+                    design.includePhotos,
+                    design.includeApprover,
+                    design.signatures,
+                    design.footer,
+                    sections = new[] { new { title = "Información", fieldIds = new[] { Guid.NewGuid() } } }
+                }
+            },
             HttpStatusCode.BadRequest, FormPdfDesignErrors.Invalid.Code);
     }
 
-    private static object RuleNotice(string text) => new { revision = 1, rules = new[] { new
+    private static object RuleNotice(string text) => new
+    {
+        revision = 1,
+        rules = new[] { new
     {
         @event = "Received", conditions = Array.Empty<object>(), actions = new[] { new { kind = "NotifySubmitter", text } },
-    } } };
+    } }
+    };
 
     private async Task<JsonElement> RecordRuleReadAsync(HttpClient client, string name, string path, string url,
         HttpStatusCode status = HttpStatusCode.OK, string? code = null, string contractPrefix = RuleExamplePath)

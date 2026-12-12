@@ -54,7 +54,11 @@ public sealed partial class WhatsAppFlowRepliesTests
         var (formId, versionId, fields) = await CreateAndPublishRichFormAsync(ownerClient, host.Services, tenantId, catalog.Id);
         var fileField = fields.Single(field => field.Type == StructuredQuestionType.ShortText) with
         {
-            Type = StructuredQuestionType.Photo, MaxLength = null, Label = FileQuestionLabel, MinFiles = 1, MaxFiles = 2,
+            Type = StructuredQuestionType.Photo,
+            MaxLength = null,
+            Label = FileQuestionLabel,
+            MinFiles = 1,
+            MaxFiles = 2,
         };
         var numberField = fields.Single(field => field.Type == StructuredQuestionType.Number);
         var choiceField = fields.Single(field => field.Type == StructuredQuestionType.Choice);

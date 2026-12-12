@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Controllers;
+
 [ApiController]
 public abstract class ConversationTopicsControllerBase(IConversationTopicService service) : ControllerBase
 {

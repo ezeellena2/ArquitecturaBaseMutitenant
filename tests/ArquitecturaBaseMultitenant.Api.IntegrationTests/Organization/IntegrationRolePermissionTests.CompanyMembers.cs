@@ -38,7 +38,9 @@ public sealed partial class IntegrationRolePermissionTests
         {
             Content = JsonContent.Create(new
             {
-                jsonrpc = "2.0", id = 1, method = "tools/call",
+                jsonrpc = "2.0",
+                id = 1,
+                method = "tools/call",
                 @params = new { name = "org_company_members_v1", arguments = new { companyId = north, status = "Expired", page = 1, pageSize = 20 } },
             }),
         };

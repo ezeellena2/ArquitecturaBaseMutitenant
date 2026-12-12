@@ -23,7 +23,8 @@ internal static class TestRateLimits
         Max(PlatformRateLimits.Initial.LoginVerify), Max(PlatformRateLimits.Initial.InvitationPreview),
         Max(PlatformRateLimits.Initial.InvitationAccept), Max(PlatformRateLimits.Initial.AssistantQuickQuery),
         Max(PlatformRateLimits.Initial.AssistantConversation), Max(PlatformRateLimits.Initial.AssistantNewKey),
-        Max(PlatformRateLimits.Initial.WhatsAppWebhook)) { IntegrationCall = Max(PlatformRateLimits.Initial.IntegrationCall) };
+        Max(PlatformRateLimits.Initial.WhatsAppWebhook))
+    { IntegrationCall = Max(PlatformRateLimits.Initial.IntegrationCall) };
 
     /// <summary>Las opciones de arranque con el tope máximo, para la configuración de un host de prueba.</summary>
     internal static IEnumerable<KeyValuePair<string, string?>> Settings =>

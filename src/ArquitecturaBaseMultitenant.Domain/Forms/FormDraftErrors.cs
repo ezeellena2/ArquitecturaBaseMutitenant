@@ -12,9 +12,9 @@ public static class FormDraftErrors
     public const string TooManyFilesCode = "Forms.Draft.TooManyFiles";
     public static Error TooManyFiles(int count) => Field(TooManyFilesCode,
         "A response can include up to 10 files.", "questions", ErrorType.Validation) with
-        {
-            Metadata = new Dictionary<string, object?> { ["limit"] = FormFileLimits.MaxFilesPerResponse, ["length"] = count },
-        };
+    {
+        Metadata = new Dictionary<string, object?> { ["limit"] = FormFileLimits.MaxFilesPerResponse, ["length"] = count },
+    };
 
     public const string QuestionInvalidCode = "Forms.Draft.QuestionInvalid";
     public static Error QuestionInvalid(int index) =>
