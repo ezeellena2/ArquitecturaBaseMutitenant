@@ -74,8 +74,11 @@ public sealed class FormTemplateCatalogCopyTests
         {
             "detail" => dependent with { Items = [item with { Detail = new string('d', FormsTextLimits.OptionDetail + 1) }] },
             "text" => dependent with { Items = [item with { Text = new string('t', FormsTextLimits.OptionText + 1) }] },
-            "field" => dependent with { Items = [item with { Fields = new Dictionary<Guid, JsonElement?>
-                { [fieldId] = JsonSerializer.SerializeToElement(new string('f', FormsTextLimits.FieldTextLength + 1)) } }] },
+            "field" => dependent with
+            {
+                Items = [item with { Fields = new Dictionary<Guid, JsonElement?>
+                { [fieldId] = JsonSerializer.SerializeToElement(new string('f', FormsTextLimits.FieldTextLength + 1)) } }]
+            },
             _ => dependent with { Name = new string('n', 61) },
         };
 

@@ -49,8 +49,11 @@ internal sealed class FormTemplateRuleSuggestionsBuilder(IFormTemplateSuggestion
         if (condition.CatalogRef is null)
         {
             var isChoice = question.Type is FormQuestionType.Choice or FormQuestionType.MultiChoice;
-            return condition with { Unavailable = isChoice && condition.Values.Any(value =>
-                !Guid.TryParse(value, out var id) || question.Options.All(choice => choice.ChoiceId != id)) };
+            return condition with
+            {
+                Unavailable = isChoice && condition.Values.Any(value =>
+                !Guid.TryParse(value, out var id) || question.Options.All(choice => choice.ChoiceId != id))
+            };
         }
         if (OriginalCatalog(condition, question, catalogs) is not { } catalogId) return condition with { Unavailable = true };
 

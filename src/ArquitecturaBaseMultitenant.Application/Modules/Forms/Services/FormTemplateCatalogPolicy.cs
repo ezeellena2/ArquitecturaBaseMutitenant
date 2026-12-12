@@ -44,7 +44,7 @@ internal static class FormTemplateCatalogPolicy
                 item.Fields.Values.All(value => value is null or { ValueKind: JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null }
                     || value is { ValueKind: JsonValueKind.String } text && text.GetString()!.Length <= FormsTextLimits.FieldTextLength)))
         && (catalog.Presentation is null || catalog.Presentation is
-            { Title.Count: <= FormDraft.MaxPresentationPlaces, Description.Count: <= FormDraft.MaxPresentationPlaces });
+        { Title.Count: <= FormDraft.MaxPresentationPlaces, Description.Count: <= FormDraft.MaxPresentationPlaces });
 
     public static Result Check(FormTemplateDraft draft, FormDraft form)
     {
@@ -217,7 +217,7 @@ internal static class FormTemplateCatalogPolicy
 
     private static bool IsValidAnswerFilter(FormRecipientFilter filter, IReadOnlyList<FormTemplateCatalogField> fields, Dictionary<Guid, Guid> earlier) =>
         filter.SourceFieldId is { } reference && fields.FirstOrDefault(field => field.Id == filter.FieldId) is
-            { Type: FormCatalogFieldType.Catalog, Role: FormCatalogFieldRole.Filter, SourceCatalogRef: { } source } &&
+        { Type: FormCatalogFieldType.Catalog, Role: FormCatalogFieldRole.Filter, SourceCatalogRef: { } source } &&
         earlier.TryGetValue(reference, out var answeredWith) && answeredWith == source;
 
     private static bool CheckPresentation(FormCatalog catalog, FormCatalogPresentation? presentation) =>
