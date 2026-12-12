@@ -54,7 +54,7 @@ Las acciones que mandan un mensaje o un correo llevan esa casilla, y «Mandar el
 - al armarlo se fija una **copia fija** A4 en cada idioma del sistema, español e inglés, y cada una se escribe una sola vez. Cambiar reglas, catálogos o el diseño no la altera. A cada persona le llega, y la ve, en el idioma de su cuenta (42); a quien no tiene cuenta, como un cliente o una dirección de correo, en el de la organización;
 - **las horas** van en la zona de la cuenta de quien cargó, con su ciudad: «17/11/2026, 18:30 (Madrid)»; a un cliente sin cuenta le va la de la organización, y una corrección conserva la de quien cargó (236);
 - **una «Ubicación»** va con el punto y, debajo, «Ver en el mapa», un enlace a Google Maps; la vista previa usa un punto de ejemplo (230);
-- solo se ve por la Api, con `formrecords.read` o, en lo propio, con `formrecords.create`, con `<object>` y descarga como alternativa.
+- se ve por la API con `formrecords.read` o, en lo propio, con `formrecords.create`. La pieza de vista previa recibe los bytes por la sesión, renderiza en la pantalla y ofrece la descarga. Respeta la política de contenido de la app.
 
 ## El chat de WhatsApp en «Mi cuenta» (159 y 170)
 
@@ -66,7 +66,7 @@ Son rutas de `/api/organization/forms`, con `[Access(Access.Business)]` y `[Feat
 
 | Ruta | Permiso | Pide | Devuelve |
 | --- | --- | --- | --- |
-| `GET /{id}/rules` | `formrules.manage` | — | `{name, revision, rules[], questions[], selectedOptions}`. La metadata de esta revisión se explica abajo. «Pedir aprobación» suma `submitterMayDecide` (false) y `rejectReasonRequired` (true), y se omiten con su valor por defecto (276) |
+| `GET /{id}/rules` | `formrules.manage` | — | `{name, revision, rules[], questions[], selectedOptions, hasPublishedVersion}`. La metadata de esta revisión se explica abajo. `hasPublishedVersion` indica que existe una versión publicada, también si está dado de baja. «Pedir aprobación» suma `submitterMayDecide` (false) y `rejectReasonRequired` (true), y se omiten con su valor por defecto (276) |
 | `PUT /{id}/rules` | `formrules.manage`, y `formrecords.read` si un aviso cita preguntas, adjunta el PDF o manda el PDF a un cliente | `{revision, rules[]}` | 200 `{revision}`, 409 si otro guardó; sin «Ver respuestas», 403 `Forms.Rules.RecordsReadRequired` (239) |
 | `GET /{id}/rules/revisions` y `GET /{id}/rules/revisions/{revision}` | `formrules.manage` | `page`, `pageSize` | la lista paginada y cada revisión |
 | `GET /{id}/rules/options/roles`, `GET /{id}/rules/options/members`, `GET /{id}/rules/options/templates` | `formrules.manage` | `page`, `pageSize`, `search` | `PagedResult` de cada una, sin correos |
@@ -93,6 +93,8 @@ Las reglas vigentes y el detalle de cada revisión devuelven los nombres de las 
 **Rutas que cambian:** `GET /` y `GET /overview` suman `pending?` (`null` sin `formapprovals.decide`), `status=pendingApproval`, «Con algo por aprobar» (275), y `sort=pending` (264). Sin `formapprovals.decide`, ese filtro y ese orden dan 403; el filtro trae los activos y los dados de baja, y su predicado, uno solo, cuenta también `pending`, `GET /overview`, «Para resolver» y la campana. `recordCount` cuenta las vigentes sin anular. `POST …/records/search`, `facets`, `navigation`, `export` y `dashboard` suman el filtro `state`, con `Voided`, y `includeVoided` en el Excel, y cada fila de `search` suma `state`, `corrected` y `hasPdf`, la marca de la copia PDF confirmada, también en lo propio; `sort` suma `state`, por el circuito, `corrected` y `unresolvedActions` (264). **Por resolver** (228): las mismas suman el filtro `unresolvedActions` (`true`, solo esas; `false`, las otras), cada fila suma `hasUnresolvedActions`, omitido en falso, también en lo propio, y `GET /{id}/records/columns` suma `unresolvedActionCount?`, solo para quien tiene `formrules.manage` y ve todas las respuestas, y solo si alguna ya corrió una acción. El Excel lleva «Estado» entre sus columnas fijas. El detalle suma `state`, `corrected`, `correctedBy?{name, atUtc}`, `supersededBy?`, `voided?`, `canCorrect`, `canVoid` y `version`, y el de lo propio, `rejection?{reason?, atUtc}`, sin quién decidió, porque lo propio no tiene `workflow`. `GET /{id}/records/columns` suma `approvals`.
 
 **La campana:** Forms aporta `formApprovals`, a quien puede decidir, y `ruleNoticeFailed`, a quien tiene `formrules.manage`, por `INotificationSource` (base de la 12).
+
+**Inicio:** el pendiente de aprobación usa `area=forms`, `kind=formApproval` y `targetId` como el identificador del formulario. Abre la primera tarea vigente del formulario en la cola autorizada. La campana identifica la tarea explícita con `respuesta={taskId}`.
 
 **Errores**, en `FormRuleErrors.cs`, `FormPdfDesignErrors.cs`, `FormApprovalErrors.cs` y `FormActionExecutionErrors.cs`, nuevos, y `FormRecordErrors.cs` [E14], con sus textos en `FormsTexts.resx` y `.en.resx`; `WhatsApp.ChatLink.NotFound`, en `D/WhatsApp/WhatsAppErrors.cs` y `WhatsAppTexts.resx`:
 

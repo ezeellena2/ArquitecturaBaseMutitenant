@@ -12,5 +12,7 @@ public sealed record FormCatalogOptionRow(Guid Id, string Code, string CodeNorma
 
 public sealed record FormCatalogOptionTextRow(Guid CatalogId, Guid Id, string Text)
 {
+    public bool IsActive { get; init; }
+
     public override string ToString() => nameof(FormCatalogOptionTextRow);
 }

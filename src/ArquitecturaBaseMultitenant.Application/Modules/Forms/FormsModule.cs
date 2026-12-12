@@ -53,6 +53,9 @@ public static class FormsModule
         services.AddScoped<IReadCapabilitySource, FormReadSource>();
         services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();
         services.AddScoped<IFormSettingsService, FormSettingsService>();
+        services.AddScoped<IFormRuleService, FormRuleService>();
+        services.AddScoped<FormRuleAccessGuard>();
+        services.AddScoped<FormRuleOptionsBuilder>();
         services.AddScoped<FormSettingsResolver>();
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();

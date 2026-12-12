@@ -345,7 +345,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         var tenantId = tenantContext.RequiredTenantId;
         return await context.Set<FormCatalogItem>().AsNoTracking()
             .Where(item => item.TenantId == tenantId && catalogIds.Contains(item.CatalogId) && optionIds.Contains(item.Id))
-            .Select(item => new FormCatalogOptionTextRow(item.CatalogId, item.Id, item.Text)).ToListAsync(ct);
+            .Select(item => new FormCatalogOptionTextRow(item.CatalogId, item.Id, item.Text) { IsActive = item.IsActive }).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,

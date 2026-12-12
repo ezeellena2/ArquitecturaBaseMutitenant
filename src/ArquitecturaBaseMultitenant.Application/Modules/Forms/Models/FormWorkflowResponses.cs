@@ -16,7 +16,7 @@ public sealed record FormRuleQuestionChoiceResponse(Guid ChoiceId, string Label)
 public sealed record FormRuleQuestionOptionResponse(Guid Id, string Label);
 
 public sealed record FormRulesResponse(string Name, int Revision, IReadOnlyList<FormRule> Rules,
-    IReadOnlyList<FormRuleQuestionResponse> Questions, FormRuleSelectedOptionsResponse SelectedOptions);
+    IReadOnlyList<FormRuleQuestionResponse> Questions, FormRuleSelectedOptionsResponse SelectedOptions, bool HasPublishedVersion);
 
 public sealed record FormRuleSelectedOptionsResponse(IReadOnlyList<FormRuleRoleOptionResponse> Roles,
     IReadOnlyList<FormRuleMemberOptionResponse> Members, IReadOnlyList<FormRuleTemplateOptionResponse> Templates,

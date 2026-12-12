@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -22,7 +23,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RulesManage)]
-public sealed class BusinessFormRulesController : ControllerBase
+public sealed class BusinessFormRulesController(IFormRuleService rules) : ControllerBase
 {
     [HttpGet("{id:guid}/rules")]
     [ProducesResponseType<FormRulesResponse>(200)]
@@ -30,9 +31,8 @@ public sealed class BusinessFormRulesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetRules([FromRoute] Guid id) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetRules([FromRoute] Guid id, CancellationToken ct) =>
+        (await rules.GetAsync(id, ct)).ToActionResult(this);
 
     [HttpPut("{id:guid}/rules")]
     [ProducesResponseType<FormRuleRevisionUpdatedResponse>(200)]
@@ -42,9 +42,8 @@ public sealed class BusinessFormRulesController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult UpdateRules([FromRoute] Guid id, [FromBody] FormRulesUpdateHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> UpdateRules([FromRoute] Guid id, [FromBody] FormRulesUpdateHttpRequest request, CancellationToken ct) =>
+        (await rules.UpdateAsync(id, request.Revision, request.Rules, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/rules/revisions")]
     [ProducesResponseType<PagedResult<FormRuleRevisionResponse>>(200)]
@@ -53,9 +52,8 @@ public sealed class BusinessFormRulesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListRuleRevisions([FromRoute] Guid id, [FromQuery] FormWorkflowPageHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListRuleRevisions([FromRoute] Guid id, [FromQuery] FormWorkflowPageHttpQuery query, CancellationToken ct) =>
+        (await rules.ListRevisionsAsync(id, Page(query.Page, query.PageSize), ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/rules/revisions/{revision:int}")]
     [ProducesResponseType<FormRulesResponse>(200)]
@@ -63,9 +61,8 @@ public sealed class BusinessFormRulesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetRuleRevision([FromRoute] Guid id, [FromRoute] int revision) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetRuleRevision([FromRoute] Guid id, [FromRoute] int revision, CancellationToken ct) =>
+        (await rules.GetRevisionAsync(id, revision, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/rules/options/roles")]
     [ProducesResponseType<PagedResult<FormRuleRoleOptionResponse>>(200)]
@@ -74,9 +71,8 @@ public sealed class BusinessFormRulesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListRuleRoles([FromRoute] Guid id, [FromQuery] FormWorkflowSearchHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListRuleRoles([FromRoute] Guid id, [FromQuery] FormWorkflowSearchHttpQuery query, CancellationToken ct) =>
+        (await rules.ListRolesAsync(id, Page(query.Page, query.PageSize, query.Search), ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/rules/options/members")]
     [ProducesResponseType<PagedResult<FormRuleMemberOptionResponse>>(200)]
@@ -85,9 +81,8 @@ public sealed class BusinessFormRulesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListRuleMembers([FromRoute] Guid id, [FromQuery] FormWorkflowSearchHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListRuleMembers([FromRoute] Guid id, [FromQuery] FormWorkflowSearchHttpQuery query, CancellationToken ct) =>
+        (await rules.ListMembersAsync(id, Page(query.Page, query.PageSize, query.Search), ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/rules/options/templates")]
     [ProducesResponseType<PagedResult<FormRuleTemplateOptionResponse>>(200)]
@@ -96,9 +91,8 @@ public sealed class BusinessFormRulesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListRuleTemplates([FromRoute] Guid id, [FromQuery] FormWorkflowSearchHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListRuleTemplates([FromRoute] Guid id, [FromQuery] FormWorkflowSearchHttpQuery query, CancellationToken ct) =>
+        (await rules.ListTemplatesAsync(id, Page(query.Page, query.PageSize, query.Search), ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/rules/questions/{fieldId:guid}/options")]
     [ProducesResponseType<PagedResult<FormRuleQuestionOptionResponse>>(200)]
@@ -107,10 +101,16 @@ public sealed class BusinessFormRulesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListRuleQuestionOptions([FromRoute] Guid id, [FromRoute] Guid fieldId,
-        [FromQuery] FormWorkflowSearchHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListRuleQuestionOptions([FromRoute] Guid id, [FromRoute] Guid fieldId,
+        [FromQuery] FormWorkflowSearchHttpQuery query, CancellationToken ct) =>
+        (await rules.ListQuestionOptionsAsync(id, fieldId, Page(query.Page, query.PageSize, query.Search), ct)).ToActionResult(this);
+
+    private static FormRulePageRequest Page(int? page, int? pageSize, string? search = null) => new()
+    {
+        Page = page ?? PagedRequest.DefaultPage,
+        PageSize = pageSize ?? PagedRequest.DefaultPageSize,
+        Search = search,
+    };
 
     [HttpGet("{id:guid}/pdf-design")]
     [ProducesResponseType<FormPdfDesignResponse>(200)]

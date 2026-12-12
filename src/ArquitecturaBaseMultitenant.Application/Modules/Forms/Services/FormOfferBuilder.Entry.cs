@@ -146,7 +146,7 @@ internal sealed partial class FormOfferBuilder
         FormCatalogField[] fields) => new(item.Id, string.IsNullOrEmpty(display.Title) ? item.Text : display.Title,
         string.IsNullOrEmpty(display.Description) ? null : display.Description, ReadFormulaFields(item, fields));
 
-    private async Task<PagedResult<FormEntryOptionResponse>> ReadEntryDirectoryAsync(FormCatalogStoredRow catalog,
+    internal async Task<PagedResult<FormEntryOptionResponse>> ReadEntryDirectoryAsync(FormCatalogStoredRow catalog,
         StructuredRecipient respondent, PagedRequest page, CancellationToken ct, IReadOnlyList<Guid>? chosen = null)
     {
         var filters = catalog.Filters!;

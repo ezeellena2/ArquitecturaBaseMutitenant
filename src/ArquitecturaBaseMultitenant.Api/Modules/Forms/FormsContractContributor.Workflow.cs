@@ -16,8 +16,6 @@ internal sealed partial class FormsContractContributor
     private const string WorkflowRecordPath = FormPath + "/records/{recordId}";
     private const string WorkflowOwnRecordPath = FormPath + "/own-records/{recordId}";
     private const string CorrectionOptions = "/correction/questions/{fieldId}/options";
-    private const int RuleLimit = 20;
-    private const int RuleStepLimit = 10;
     private const int ReasonLength = 500;
 
     private static string? WorkflowPermission(string path)
@@ -82,7 +80,7 @@ internal sealed partial class FormsContractContributor
         {
             FormPath + "/rules" when method == HttpMethod.Put =>
                 "Guarda una revisión inmutable. Si esta regla cita preguntas o usa el PDF, también pide formrecords.read.",
-            FormPath + "/rules" => "Reglas vigentes, preguntas y nombres de las opciones que esta revisión referencia.",
+            FormPath + "/rules" => "Reglas vigentes, preguntas y opciones referenciadas. hasPublishedVersion indica si el formulario tiene una versión publicada, también si está dado de baja.",
             FormPath + "/rules/revisions" => "Historial paginado de revisiones, de la más nueva a la más vieja.",
             FormPath + "/rules/revisions/{revision}" => "Reglas de la revisión solicitada y las etiquetas de sus preguntas.",
             FormPath + "/rules/options/roles" => "Roles de organización que pueden elegirse en la regla.",
@@ -233,7 +231,7 @@ internal sealed partial class FormsContractContributor
         {
             FormPath + "/rules" or FormPath + "/pdf-design" when method == HttpMethod.Put => """{"revision":2}""",
             FormPath + "/rules" or FormPath + "/rules/revisions/{revision}" =>
-                """{"name":"Visita a cliente","revision":1,"rules":[],"questions":[{"fieldId":"10000000-0000-4000-8000-000000000001","type":"Choice","label":"¿Se concretó la venta?","choices":[{"choiceId":"10000000-0000-4000-8000-000000000002","label":"Sí"}]}],"selectedOptions":{"roles":[],"members":[],"templates":[],"questionOptions":[]}}""",
+                """{"name":"Visita a cliente","revision":1,"rules":[],"questions":[{"fieldId":"10000000-0000-4000-8000-000000000001","type":"Choice","label":"¿Se concretó la venta?","choices":[{"choiceId":"10000000-0000-4000-8000-000000000002","label":"Sí"}]}],"selectedOptions":{"roles":[],"members":[],"templates":[],"questionOptions":[]},"hasPublishedVersion":true}""",
             FormPath + "/pdf-design" =>
                 """{"design":{"name":"Visita a cliente","style":"Classic","includeOrganizationHeader":true,"sections":[],"includePhotos":false,"includeApprover":true,"signatures":[]},"revision":1,"organization":{"name":"Acme"}}""",
             FormPath + "/approvals/{taskId}" =>
@@ -256,9 +254,9 @@ internal sealed partial class FormsContractContributor
     private static void DescribeWorkflowSchemas(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
     {
         foreach (var name in new[] { nameof(FormRulesUpdateHttpRequest), nameof(FormRulesResponse) })
-            if (Property(schemas, name, "rules") is { } rules) rules.MaxItems = RuleLimit;
+            if (Property(schemas, name, "rules") is { } rules) rules.MaxItems = FormRuleSet.MaxRules;
         foreach (var property in new[] { "conditions", "actions" })
-            if (Property(schemas, nameof(FormRule), property) is { } steps) steps.MaxItems = RuleStepLimit;
+            if (Property(schemas, nameof(FormRule), property) is { } steps) steps.MaxItems = FormRuleSet.MaxSteps;
         if (Property(schemas, nameof(FormPdfDesign), "signatures") is { } signatures) signatures.MaxItems = 3;
         foreach (var name in new[] { nameof(FormApprovalDecisionHttpRequest), nameof(FormRecordVoidHttpRequest) })
             if (Property(schemas, name, "reason") is { } reason) reason.MaxLength = ReasonLength;
