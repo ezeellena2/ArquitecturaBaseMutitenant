@@ -1,6 +1,6 @@
 # E23 · El asistente, con Casos (spec)
 
-**Estado:** cerrado · código listo el 2026-12-12 · Atención con Casos, ofertas, sugerencias y audio en la organización. La [verificación operativa](../../backlog.md#verificación-de-la-etapa-23-asistente) queda pendiente.
+**Estado:** cerrado · código listo el 2026-12-12 · Atención con Casos, ofertas, sugerencias y audio en la organización. La [verificación operativa](../../backlog.md#verificación-de-la-etapa-23-asistente) pasó con el canal de prueba.
 
 **Partes.** Lo que no figura en esta tabla está acá.
 

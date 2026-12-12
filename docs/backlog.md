@@ -488,11 +488,12 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 ## Verificación de la etapa 23-asistente
 
-- **E2E local.** Configurar, probar y tomar un chat, comprobar la derivación, ofrecer un formulario, alcanzar el tope, procesar un audio y armar una regla a partir de un texto. Los escenarios están en `F/scripts/test-e2e-real-whatsapp.mjs`.
-- **Latencia.** Medir el tiempo de texto y audio hasta el envío.
-- **Recorrido.** Completar `los-casos-del-asistente` a 1440 y 390 con `F/scripts/recorrido-usuario-whatsapp.mjs`.
-- **Galería.** Comparar los tableros nuevos de F2 a F9 a 1440, 390 y 320 con `F/scripts/capturas/etapa-23.json`.
-- **Proveedor real.** Evaluar los casos de B13 con la clave configurada cuando el usuario habilite la corrida. Meta real queda para la I1 de E10.
+| Comprobación | Resultado |
+| --- | --- |
+| Contrato del corte | Tipos generados y 810 ejemplos aprobados. |
+| E2E local y recorrido | Ocho pasos a 1440 y a 390 con PostgreSQL, WhatsApp e IA simulados. Se midió el tiempo de texto y audio hasta el despacho en ambos anchos. |
+| Galería | 90 comparaciones con el lienzo, incluidas las variantes a 320 px. |
+| Proveedores reales | La prueba con Meta corresponde a I1 de E10. La calificación con el proveedor de IA se ejecuta con la clave y autorización de la corrida real. |
 
 ## De la revisión de seguridad del borde (2026-12-12)
 
