@@ -20,6 +20,7 @@ internal sealed class FormDefinitionCopyCreator(
     IFormCatalogRepository catalogs,
     FormPrefixResolver prefixes,
     IFormRuleRepository rules,
+    IFormSuggestionRepository suggestions,
     IFormPdfDesignRepository pdf,
     ICurrentUser currentUser,
     TimeProvider clock)
@@ -55,17 +56,19 @@ internal sealed class FormDefinitionCopyCreator(
         if (prefix.IsFailure) return prefix.Error;
         var copy = FormDefinition.CreateCopy(request.Name, prefix.Value, draft);
         if (copy.IsFailure) return copy.Error;
+        var copiedOffer = copy.Value.SetOfferWhen(original.OfferWhen);
+        if (copiedOffer.IsFailure) return copiedOffer.Error;
 
         definitions.Add(copy.Value);
         var copyState = FormDefinitionState.Create(copy.Value.Id);
-        await CopyWorkflowAsync(originalState, copyState, ct);
+        await CopyWorkflowAsync(originalState, copyState, copy.Value.Name, ct);
         definitions.AddState(copyState);
         return copy.Value;
     }
 
-    private async Task CopyWorkflowAsync(FormDefinitionState original, FormDefinitionState copy, CancellationToken ct)
+    private async Task CopyWorkflowAsync(FormDefinitionState original, FormDefinitionState copy, string copyName, CancellationToken ct)
     {
-        if (original.ActiveRuleSetId is null && original.ActivePdfDesignId is null) return;
+        if (original.ActiveRuleSetId is null && original.ActivePdfDesignId is null && original.ActiveSuggestionSetId is null) return;
         var userId = currentUser.UserId ?? throw new InvalidOperationException("Copying form revisions needs a signed-in person.");
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (original.ActiveRuleSetId is { } ruleSetId && await rules.FindByIdAsync(ruleSetId, ct) is { } configured)
@@ -82,6 +85,16 @@ internal sealed class FormDefinitionCopyCreator(
             var revision = FormPdfDesignRevision.Seal(copy.DefinitionId, 1, design.DesignJson, userId, nowUtc);
             pdf.Add(revision);
             copy.ActivatePdfDesign(revision.Id);
+        }
+
+        if (original.ActiveSuggestionSetId is not null && await suggestions.FindCurrentAsync(original.DefinitionId, ct) is { } configuredSuggestions
+            && FormSuggestionPolicy.ReadEditor(configuredSuggestions) is { } editor)
+        {
+            var snapshot = editor with { Source = editor.Source with { Name = copyName, HasPublishedVersion = false } };
+            var revision = FormSuggestionSet.Seal(copy.DefinitionId, 1, configuredSuggestions.SuggestionsJson,
+                FormSuggestionPolicy.SerializeEditor(snapshot), userId, nowUtc);
+            suggestions.Add(revision, FormSuggestionPolicy.Read(configuredSuggestions));
+            copy.ActivateSuggestions(revision.Id);
         }
     }
 

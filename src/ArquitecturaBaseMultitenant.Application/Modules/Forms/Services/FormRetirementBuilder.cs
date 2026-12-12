@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -10,9 +11,19 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// lejano y en qué va el retiro de sus Flows. Una consulta de versiones y una sola pregunta al canal por lote, siempre fuera de toda
 /// transacción (ningún módulo llama al otro adentro de la suya). Sin canal, o sin versiones con un Flow, el formulario no aparece.
 /// </summary>
-internal sealed class FormRetirementBuilder(IFormReader reader, IStructuredFormChannel channel)
+internal sealed class FormRetirementBuilder(IFormReader reader, IStructuredFormChannel channel,
+    IFormSuggestionRepository? suggestions = null, IFeatureService? features = null)
 {
     private static readonly IReadOnlyDictionary<Guid, ChannelState> None = new Dictionary<Guid, ChannelState>();
+
+    public async Task<(bool? AssistantOffers, int? IncomingSuggestions)> DescribeSuggestionsAsync(FormStoredDetailRow form, CancellationToken ct)
+    {
+        if (form.ActiveVersion is not { } version || suggestions is null || features is null) return (null, null);
+        var incoming = await suggestions.CountIncomingAsync(form.Id, version.Audience, ct);
+        var assistantOffers = !version.AppOnly && !version.PublishedWithoutNumber && !string.IsNullOrWhiteSpace(form.OfferWhen) && channel.IsAvailable
+            && await features.IsEnabledAsync("assistant", ct) && await channel.HasConnectedNumberAsync(ct);
+        return (assistantOffers, incoming);
+    }
 
     /// <summary>
     /// Por formulario: los envíos abiertos (sesiones vigentes y respuestas recibidas a tiempo sin capturar) y el último vencimiento de

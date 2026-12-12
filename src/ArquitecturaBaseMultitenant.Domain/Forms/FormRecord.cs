@@ -31,6 +31,7 @@ public sealed class FormRecord : Entity, ITenantOwned, IVersioned
     public FormRecordState State { get; private set; } = FormRecordState.Received;
     public uint Version { get; private set; }
     public Guid? CorrectionOfRecordId { get; private set; }
+    public Guid? SuggestedByRecordId { get; private set; }
     public string? CorrectionReason { get; private set; }
     public Guid? CorrectedByUserId { get; private set; }
     public DateTime? CorrectedAtUtc { get; private set; }
@@ -94,8 +95,16 @@ public sealed class FormRecord : Entity, ITenantOwned, IVersioned
     {
         var replacement = CreateCore(DefinitionId, versionId, Number, sourceKey, Channel, RespondentKind,
             RespondentUserId, RespondentContactId, [.. RespondentCompanyIds], SubmittedAtUtc, atUtc);
+        replacement.SuggestedByRecordId = SuggestedByRecordId;
         replacement.RecordCorrection(Id, reason, actorId, atUtc);
         return replacement;
+    }
+
+    public void SealSuggestionSource(Guid previousRecordId)
+    {
+        if (previousRecordId == Guid.Empty || previousRecordId == Id) throw new ArgumentException("A distinct source record is required.", nameof(previousRecordId));
+        if (SuggestedByRecordId is not null) throw new InvalidOperationException("The suggestion source is already sealed.");
+        SuggestedByRecordId = previousRecordId;
     }
 
     public void RecordCorrection(Guid previousRecordId, string reason, Guid userId, DateTime atUtc)

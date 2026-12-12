@@ -29,6 +29,19 @@ internal sealed class WhatsAppFormIssuer(
 {
     internal async Task<Result<WhatsAppLockedFormSend>> LockAndVerifyAsync(WhatsAppInbox inbox, Guid conversationId, CancellationToken ct)
     {
+        var chat = await LockForAttendanceAsync(inbox, conversationId, ct);
+        if (chat.IsFailure) return chat.Error;
+        return await VerifyAttendanceLockedAsync(chat.Value, ct);
+    }
+
+    internal async Task<Result<WhatsAppLockedFormSend>> VerifyAttendanceLockedAsync(WhatsAppChat chat, CancellationToken ct)
+    {
+        var verified = await sendPolicy.VerifyInsideTransactionAsync(chat, ct);
+        return verified.IsFailure ? verified.Error : new WhatsAppLockedFormSend(chat, verified.Value, sendPolicy.CurrentUserId);
+    }
+
+    internal async Task<Result<WhatsAppChat>> LockForAttendanceAsync(WhatsAppInbox inbox, Guid conversationId, CancellationToken ct)
+    {
         var me = sendPolicy.CurrentUserId;
         await chats.LockAssigneesAsync([me], ct);
         if (!await attendance.CanAttendAsync(me, inbox, ct))
@@ -41,17 +54,14 @@ internal sealed class WhatsAppFormIssuer(
             return WhatsAppErrors.ConversationNotFound;
         }
 
-        var verified = await sendPolicy.VerifyInsideTransactionAsync(chat, ct);
-        return verified.IsFailure
-            ? verified.Error
-            : new WhatsAppLockedFormSend(chat, verified.Value, me);
+        return chat;
     }
 
     internal async Task<Result<SendWhatsAppFormResponse>> CommitAsync(
         WhatsAppLockedFormSend locked, StructuredSendableForm sendable, WhatsAppFlowBindingRow binding,
         string culture, string? customText, CancellationToken ct)
     {
-        var issued = await CommitAsync(locked, sendable, binding, culture, customText, replacementOf: null, prefill: null, ct);
+        var issued = await CommitAsync(locked, sendable, binding, culture, customText, replacementOf: null, prefill: null, suggestedByRecordId: null, ct);
         return ToResponse(issued);
     }
 
@@ -60,15 +70,19 @@ internal sealed class WhatsAppFormIssuer(
         WhatsAppFlowBindingRow binding, WhatsAppVerifiedFormSend verified, string body, CancellationToken ct)
     {
         var issued = await CommitAsync(new WhatsAppLockedFormSend(chat, verified, sender), sendable, binding,
-            original.Culture, body, original, prefill: null, ct);
+            original.Culture, body, original, prefill: null, original.SuggestedByRecordId, ct);
         return ToResponse(issued);
     }
 
     internal Task<Result<WhatsAppAssistantFormOfferReceipt>> OfferByAssistantAsync(
         WhatsAppChat chat, WhatsAppVerifiedFormSend verified, StructuredSendableForm sendable, WhatsAppFlowBindingRow binding,
-        string culture, string body, IReadOnlyList<StructuredCapturedValue> prefill, CancellationToken ct) =>
+        string culture, string body, IReadOnlyList<StructuredCapturedValue> prefill, Guid? suggestedByRecordId, CancellationToken ct) =>
         CommitAsync(new WhatsAppLockedFormSend(chat, verified, SenderUserId: null), sendable, binding,
-            culture, body, replacementOf: null, prefill, ct);
+            culture, body, replacementOf: null, prefill, suggestedByRecordId, ct);
+
+    internal async Task<Result<SendWhatsAppFormResponse>> OfferByOperatorAsync(WhatsAppLockedFormSend locked, StructuredSendableForm sendable,
+        WhatsAppFlowBindingRow binding, string culture, string body, IReadOnlyList<StructuredCapturedValue> prefill, Guid suggestedByRecordId,
+        CancellationToken ct) => ToResponse(await CommitAsync(locked, sendable, binding, culture, body, replacementOf: null, prefill, suggestedByRecordId, ct));
 
     private static Result<SendWhatsAppFormResponse> ToResponse(Result<WhatsAppAssistantFormOfferReceipt> issued) =>
         issued.IsFailure ? issued.Error : new SendWhatsAppFormResponse(issued.Value.SessionId, issued.Value.MessageId);
@@ -84,7 +98,7 @@ internal sealed class WhatsAppFormIssuer(
     private async Task<Result<WhatsAppAssistantFormOfferReceipt>> CommitAsync(
         WhatsAppLockedFormSend locked, StructuredSendableForm sendable, WhatsAppFlowBindingRow binding,
         string culture, string? customText, WhatsAppFlowSession? replacementOf,
-        IReadOnlyList<StructuredCapturedValue>? prefill, CancellationToken ct)
+        IReadOnlyList<StructuredCapturedValue>? prefill, Guid? suggestedByRecordId, CancellationToken ct)
     {
         if (!string.Equals(binding.WabaId, locked.Verified.Channel.WabaId, StringComparison.Ordinal))
         {
@@ -118,6 +132,7 @@ internal sealed class WhatsAppFormIssuer(
             if (locked.Chat.BeginManualAttention(userId, nowUtc) is { } change) chats.Add(change);
         }
 
+        if (suggestedByRecordId is { } source) built.Session.SealSuggestionSource(source);
         sessions.Add(built.Session);
         Guid? author = replacementOf is null ? locked.SenderUserId : null;
         var discardAfterUtc = built.Outbound.ReplyExpiresAtUtc is { } windowExpiresAtUtc

@@ -7,7 +7,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed partial class FormStructuredSource
 {
-    private const int MaximumCandidates = 100;
+    private const int MaximumCandidates = StructuredFormOfferCandidate.MaxPerTurn;
+
+    public async Task<IReadOnlyList<Guid>> ListAvailableSuggestionVersionsAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+        versionIds.Count != 0 && await resend.IsAvailableAsync(ct) ? await forms.ListAvailableSuggestionVersionsAsync(versionIds, ct) : [];
+
+    public async Task<bool> HasReplacementSuggestionVersionAsync(Guid definitionId, Guid versionId, StructuredRecipientKind recipientKind,
+        CancellationToken ct) => await resend.IsAvailableAsync(ct) &&
+        await forms.ExistsReplacementSuggestionVersionAsync(definitionId, versionId, AudiencesFor(recipientKind), ct);
 
     public async Task<PagedResult<StructuredOfferFormOption>> ListOfferFormOptionsAsync(PagedRequest page, CancellationToken ct)
     {

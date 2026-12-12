@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -9,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
-internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITenantContext tenant) : IWhatsAppAssistantTurnReader
+internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITenantContext tenant, IStructuredFormSource forms) : IWhatsAppAssistantTurnReader
 {
     public Task<WhatsAppChat?> FindChatAsync(Guid chatId, CancellationToken ct) =>
         db.Set<WhatsAppChat>().AsNoTracking().SingleOrDefaultAsync(chat => chat.TenantId == tenant.RequiredTenantId && chat.Id == chatId, ct);
@@ -44,7 +46,8 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
     public async Task<IReadOnlyList<ConversationPriorAction>> ListPriorActionsAsync(Guid chatId, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var rows = await db.Set<WhatsAppAssistantAction>().AsNoTracking().Where(action => action.TenantId == tenantId && action.ChatId == chatId)
+        var rows = await db.Set<WhatsAppAssistantAction>().AsNoTracking().Where(action => action.TenantId == tenantId && action.ChatId == chatId
+                && action.State == WhatsAppAssistantActionState.Applied)
             .OrderByDescending(action => action.DecidedAtUtc).ThenByDescending(action => action.Id).Take(10)
             .Select(action => new { action.Kind, action.CaseId, action.DefinitionId, action.DecidedAtUtc }).ToListAsync(ct);
         var prior = new List<ConversationPriorAction>(rows.Count);
@@ -52,6 +55,32 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
             if (Enum.TryParse<ConversationActionKind>(row.Kind, out var kind) && Enum.IsDefined(kind))
                 prior.Add(new(kind, row.CaseId, row.DefinitionId, row.DecidedAtUtc));
         return prior;
+    }
+
+    public async Task<IReadOnlyList<WhatsAppFormSuggestionResponse>> ListFormSuggestionsAsync(WhatsAppInbox inbox, Guid chatId, string kind,
+        DateTime sinceUtc, CancellationToken ct, bool includeAssistant = false)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var current = db.Set<WhatsAppAssistantAction>().AsNoTracking().Where(action => action.TenantId == tenantId && action.ChatId == chatId);
+        var scoped = from chat in db.Set<WhatsAppChat>().AsNoTracking()
+                     where chat.TenantId == tenantId && chat.Inbox == inbox && chat.Id == chatId
+                     join action in current on chat.Id equals action.ChatId
+                     where (action.Kind == kind || includeAssistant && action.Kind == WhatsAppFormSuggestionKind.Assistant)
+                         && action.State == WhatsAppAssistantActionState.Suggested && action.ConsolidatedAtUtc == null
+                         && action.DefinitionId != null && action.DecidedAtUtc > sinceUtc && action.Details != null
+                         && (kind != WhatsAppFormSuggestionKind.Operator || chat.TakenAtUtc == null || action.DecidedAtUtc >= chat.TakenAtUtc)
+                         && (action.Kind != WhatsAppFormSuggestionKind.Assistant || !current.Any(decision =>
+                             decision.State == WhatsAppAssistantActionState.Applied && decision.DecidedAtUtc > action.DecidedAtUtc))
+                     orderby action.DecidedAtUtc descending, action.Id descending
+                     select new { action.Id, action.DefinitionId, action.Details };
+        var rows = await scoped.Take(StructuredRecordSuggestionLimits.PerRecord).ToArrayAsync(ct);
+        var visible = new List<WhatsAppFormSuggestionResponse>(rows.Length);
+        foreach (var row in rows)
+            if (WhatsAppAssistantActionDetails.Read(row.Details)?.FormSuggestion is { } payload)
+                visible.Add(new WhatsAppFormSuggestionResponse(row.Id, row.DefinitionId!.Value, payload.VersionId, payload.Name));
+        if (visible.Count == 0) return [];
+        var available = (await forms.ListAvailableSuggestionVersionsAsync([.. visible.Select(row => row.VersionId).Distinct()], ct)).ToHashSet();
+        return [.. visible.Where(row => available.Contains(row.VersionId))];
     }
 
     public async Task<IReadOnlySet<Guid>> ListDeclinedFormsAsync(Guid chatId, Guid[] definitionIds, DateTime? cutoffUtc, CancellationToken ct)

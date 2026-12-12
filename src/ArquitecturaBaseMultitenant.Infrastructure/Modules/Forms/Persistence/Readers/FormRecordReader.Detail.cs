@@ -31,6 +31,9 @@ internal sealed partial class FormRecordReader
                                Row = row,
                                record.SourceKey,
                                record.CorrectionOfRecordId,
+                               record.SuggestedByRecordId,
+                               HasSuggestions = context.Set<FormRecord>().Any(next => next.TenantId == tenantId
+                                   && next.SuggestedByRecordId == record.Id),
                                record.Version,
                                record.CorrectedByUserId,
                                record.CorrectedAtUtc,
@@ -55,11 +58,13 @@ internal sealed partial class FormRecordReader
             .SingleOrDefaultAsync(ct);
         if (found is null) return null;
 
-        var sourceKey = found.CorrectionOfRecordId is null || found.Row.Channel == FormRecord.WebChannel ? found.SourceKey
+        var original = found.CorrectionOfRecordId is null || found.Row.Channel == FormRecord.WebChannel ? null
             : await RevisionChain(tenantId, query.DefinitionId, recordId, query.OwnRespondentUserId)
                 .Where(revision => revision.CorrectionOfRecordId == null)
-                .Select(revision => revision.SourceKey).SingleOrDefaultAsync(ct) ?? found.SourceKey;
-        var values = await ValuesAsync(tenantId, [recordId], ct);
+                .Select(revision => new { revision.Id, revision.SourceKey }).SingleOrDefaultAsync(ct);
+        var sourceKey = original?.SourceKey ?? found.SourceKey;
+        var storedValues = await ValuesAsync(tenantId, original is null ? [recordId] : [recordId, original.Id], ct);
+        var values = original is null ? storedValues : [.. storedValues.Where(value => value.RecordId == recordId)];
         return new FormRecordDetailRow(found.Row, sourceKey, found.TitlesJson, values)
         {
             SupersededBy = found.SupersededBy,
@@ -74,11 +79,33 @@ internal sealed partial class FormRecordReader
             VoidedAtUtc = found.VoidedAtUtc,
             VoidReason = found.VoidReason,
             Rejection = found.Rejection,
+            Chain = found.HasSuggestions || found.SuggestedByRecordId is not null || original is not null
+                ? await ListChainAsync(tenantId, recordId, original?.Id, found.SuggestedByRecordId, query.OwnRespondentUserId, ct) : null,
+            OriginalValues = original is null ? null : [.. storedValues.Where(value => value.RecordId == original.Id)],
             Files = await FilesAsync(tenantId, [recordId], ct),
             ItemValues = values.Any(value => value.Type == FormQuestionType.Rows)
                 ? await ListRowValuesByRecordIdsAsync(tenantId, [recordId], ct)
                 : [],
         };
+    }
+
+    private async Task<IReadOnlyList<FormRecordChainItemResponse>?> ListChainAsync(Guid tenantId, Guid recordId, Guid? originalId,
+        Guid? previousId, Guid? ownerId, CancellationToken ct)
+    {
+        var rows = await (from record in context.Set<FormRecord>().AsNoTracking()
+                          where record.TenantId == tenantId && (ownerId == null || record.RespondentUserId == ownerId)
+                              && (record.Id == previousId || (record.SuggestedByRecordId == recordId
+                                  || originalId != null && record.SuggestedByRecordId == originalId) && record.SupersededAtUtc == null)
+                          join definition in context.Set<FormDefinition>().Where(form => form.TenantId == tenantId)
+                              on record.DefinitionId equals definition.Id
+                          join version in context.Set<FormVersion>().Where(version => version.TenantId == tenantId)
+                              on record.VersionId equals version.Id
+                          orderby record.Id == previousId descending, record.SubmittedAtUtc, record.Id
+                          select new { record.Id, record.DefinitionId, definition.Prefix, record.Number, version.Name })
+            .Take(FormSuggestionLimits.PerForm + 1).ToArrayAsync(ct);
+        if (rows.Length == 0) return null;
+        return [.. rows.Select(row => new FormRecordChainItemResponse(row.Id, row.DefinitionId, FormRecord.FormatDisplayNumber(row.Prefix, row.Number),
+            row.Name, row.Id == previousId ? FormRecordChainRelation.Previous : FormRecordChainRelation.Next))];
     }
 
     public Task<FormRecordNavigationResponse?> FindNavigationAsync(FormRecordQuery query, Guid recordId, CancellationToken ct)

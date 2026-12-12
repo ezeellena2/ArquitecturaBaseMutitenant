@@ -38,11 +38,14 @@ internal sealed class WhatsAppConversationService(WhatsAppConversationEditor edi
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var box = Box(inbox);
             var conversation = await responses.ConversationOrNotFoundAsync(box, id, request, cancellationToken);
-            if (conversation.IsFailure || conversation.Value.Conversation.AttentionMode != WhatsAppAttentionMode.Person ||
-                !await features.IsEnabledAsync("assistant", cancellationToken))
-                return conversation;
-            var draft = await assistant.FindDraftAsync(box, id, cancellationToken);
-            return conversation.Value with { AssistantDraft = draft };
+            if (conversation.IsFailure) return conversation;
+
+            var assistantEnabled = await features.IsEnabledAsync("assistant", cancellationToken);
+            var draft = assistantEnabled && conversation.Value.Conversation.AttentionMode == WhatsAppAttentionMode.Person
+                ? await assistant.FindDraftAsync(box, id, cancellationToken) : null;
+            var suggestions = await assistant.ListFormSuggestionsAsync(box, id, WhatsAppFormSuggestionKind.Operator,
+                clock.GetUtcNow().UtcDateTime - WhatsAppChatBase.Window, cancellationToken, includeAssistant: !assistantEnabled);
+            return conversation.Value with { AssistantDraft = draft, Suggestions = suggestions.Count == 0 ? null : suggestions };
         });
 
     public Task<Result<WhatsAppConversationRowResponse>> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken cancellationToken) =>

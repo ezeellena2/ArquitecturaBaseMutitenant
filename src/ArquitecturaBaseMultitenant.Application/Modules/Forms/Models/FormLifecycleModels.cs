@@ -42,6 +42,12 @@ public sealed record FormLifecycleResponse(int OpenSends, DateTime? LastExpiresA
     public bool AppOnly { get; init; }
     public bool LoadsInApp { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AssistantOffers { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? IncomingSuggestions { get; init; }
+
     public override string ToString() => nameof(FormLifecycleResponse);
 }
 

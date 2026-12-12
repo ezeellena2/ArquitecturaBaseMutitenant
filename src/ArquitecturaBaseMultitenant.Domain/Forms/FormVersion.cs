@@ -41,7 +41,7 @@ public sealed class FormVersion : Entity, ITenantOwned
         var logicIssues = FormDraftLogic.FindPublicationIssues(draft.Questions);
         if (logicIssues.Count > 0) return logicIssues[0].Error;
 
-        var questionsJson = JsonSerializer.Serialize(draft.Questions, FormDraft.JsonOptions);
+        var questionsJson = draft.QuestionsToJson();
         var titlesJson = draft.Titles.Count == 0 ? null : JsonSerializer.Serialize(draft.Titles, FormDraft.JsonOptions);
 
         return new FormVersion

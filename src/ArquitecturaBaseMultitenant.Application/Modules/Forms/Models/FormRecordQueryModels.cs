@@ -287,6 +287,8 @@ public sealed record FormRecordDetailRow(
     public FormOwnRejectionResponse? Rejection { get; init; }
     public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
     public IReadOnlyList<FormRecordRowValueRow> ItemValues { get; init; } = [];
+    public IReadOnlyList<FormRecordChainItemResponse>? Chain { get; init; }
+    public IReadOnlyList<FormRecordValueRow>? OriginalValues { get; init; }
 
     public override string ToString() => nameof(FormRecordDetailRow);
 }

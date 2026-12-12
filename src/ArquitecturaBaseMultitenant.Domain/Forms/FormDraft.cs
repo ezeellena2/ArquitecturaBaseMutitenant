@@ -51,6 +51,8 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         };
     }
 
+    public string QuestionsToJson() => JsonSerializer.Serialize(Questions, JsonOptions);
+
     public static IReadOnlyList<FormDraftQuestion> QuestionsFromJson(string json)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(json);

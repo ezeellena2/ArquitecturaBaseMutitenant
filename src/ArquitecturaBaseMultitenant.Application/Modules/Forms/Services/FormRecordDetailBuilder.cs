@@ -1,3 +1,4 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -43,7 +44,7 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
             [.. version.Questions.Select(question => ToQuestion(schema, question))],
             FormDraftEditor.ToTitleResponses(FormDraft.TitlesFromJson(detail.TitlesJson)),
             row.Values,
-            origin is null ? null : new FormRecordSentByResponse(Name(names, origin.SentByUserId), origin.SentAtUtc),
+            origin is null ? null : new FormRecordSentByResponse(Name(names, origin.SentByUserId), origin.SentAtUtc) { ByAssistant = origin.ByAssistant },
             origin?.ConversationId,
             origin?.ConversationInbox switch
             {
@@ -74,8 +75,47 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
             Voided = detail.VoidedAtUtc is { } voidedAt && detail.VoidReason is { } reason
                 ? new FormRecordVoidedResponse(ActorName(names, detail.VoidedByUserId), voidedAt, reason) : null,
             Rejection = detail.Rejection,
+            Chain = detail.Chain,
+            Origin = schema.OwnRespondentUserId is null && origin?.Proposed is { Count: > 0 } proposed
+                ? DescribeProposed(proposed, version.Questions, detail.OriginalValues ?? detail.Values) : null,
         };
     }
+
+    private static FormRecordAssistantOriginResponse DescribeProposed(IReadOnlyList<StructuredProposedValue> proposed,
+        IReadOnlyList<FormDraftQuestion> questions, IReadOnlyList<FormRecordValueRow> submitted)
+    {
+        var types = questions.ToDictionary(question => question.FieldId, question => question.Type);
+        var answers = submitted.ToLookup(value => value.FieldId);
+        var compared = new List<FormRecordProposedValueResponse>();
+        foreach (var proposedValue in proposed)
+        {
+            if (!types.TryGetValue(proposedValue.FieldId, out var type) || ProjectValue(type, proposedValue) is not { } value) continue;
+            compared.Add(new(proposedValue.FieldId, value, !SameValue(value, answers[proposedValue.FieldId].FirstOrDefault())));
+        }
+        return new FormRecordAssistantOriginResponse(compared);
+    }
+
+    private static FormRecordValueResponse? ProjectValue(FormQuestionType type, StructuredProposedValue proposed) => type switch
+    {
+        FormQuestionType.ShortText or FormQuestionType.LongText => new FormRecordTextValueResponse(proposed.Value),
+        FormQuestionType.Number => new FormRecordNumberValueResponse(proposed.Value),
+        FormQuestionType.Date when DateOnly.TryParseExact(proposed.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var date) => new FormRecordDateValueResponse(date),
+        FormQuestionType.YesNo when bool.TryParse(proposed.Value, out var yesNo) => new FormRecordBoolValueResponse(yesNo),
+        FormQuestionType.Choice when proposed.ItemId is { } id => new FormRecordChoicesValueResponse([new(id, proposed.Value, null, null, null, null, [])]),
+        _ => null,
+    };
+
+    private static bool SameValue(FormRecordValueResponse proposed, FormRecordValueRow? submitted) => (proposed, submitted) switch
+    {
+        (FormRecordChoicesValueResponse prior, { ChoiceId: { } current }) => prior.Choices[0].Id == current,
+        (FormRecordNumberValueResponse prior, { NumberValue: { } current }) => decimal.TryParse(prior.Number, NumberStyles.Number,
+            CultureInfo.InvariantCulture, out var initial) && initial == current,
+        (FormRecordTextValueResponse prior, { TextValue: { } current }) => string.Equals(prior.Text, current, StringComparison.Ordinal),
+        (FormRecordDateValueResponse prior, { DateValue: { } current }) => prior.Date == current,
+        (FormRecordBoolValueResponse prior, { BoolValue: { } current }) => prior.Bool == current,
+        _ => false,
+    };
 
     private static string ActorName(FormRecordRespondentNames names, Guid? userId) =>
         Name(names, userId) ?? FormsTexts.Get("RecordExport.Respondent.Unknown");

@@ -15,6 +15,7 @@ public sealed class FormDefinitionState : ITenantOwned
     public Guid DefinitionId { get; private set; }
     public Guid? ActiveVersionId { get; private set; }
     public Guid? ActiveRuleSetId { get; private set; }
+    public Guid? ActiveSuggestionSetId { get; private set; }
     public Guid? ActivePdfDesignId { get; private set; }
     public DateTime? PrefixLockedAtUtc { get; private set; }
     public int LastRecordNumber { get; private set; }
@@ -43,6 +44,12 @@ public sealed class FormDefinitionState : ITenantOwned
     {
         if (ruleSetId == Guid.Empty) throw new ArgumentException("A rule set id is required.", nameof(ruleSetId));
         ActiveRuleSetId = ruleSetId;
+    }
+
+    public void ActivateSuggestions(Guid suggestionSetId)
+    {
+        if (suggestionSetId == Guid.Empty) throw new ArgumentException("A suggestion set id is required.", nameof(suggestionSetId));
+        ActiveSuggestionSetId = suggestionSetId;
     }
 
     public void ActivatePdfDesign(Guid designId)

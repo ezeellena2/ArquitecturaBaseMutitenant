@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -8,6 +9,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 public sealed record WhatsAppAssistantActionDetails(string? Text, string? Why, IReadOnlyList<ConversationAgentUsedField>? Used,
     IReadOnlyList<SealedWhatsAppConversationButton>? Buttons = null, string? CaseName = null, string? ReasonCode = null)
 {
+    public WhatsAppFormSuggestionPayload? FormSuggestion { get; init; }
+
     internal string Write() => JsonSerializer.Serialize(WithBoundedUsedFields());
 
     public static WhatsAppAssistantActionDetails? Read(string? json)
@@ -21,6 +24,20 @@ public sealed record WhatsAppAssistantActionDetails(string? Text, string? Why, I
         ? this with { Used = [.. Used.Take(ConversationAgentContractLimits.MaxUsedFields)] } : this;
 
     public override string ToString() => nameof(WhatsAppAssistantActionDetails);
+}
+
+public sealed record WhatsAppFormSuggestionPayload(Guid VersionId, string Name, StructuredSuggestionMode Mode,
+    IReadOnlyList<StructuredCapturedValue> Prefill)
+{
+    public override string ToString() => nameof(WhatsAppFormSuggestionPayload);
+}
+
+public static class WhatsAppFormSuggestionKind
+{
+    public const string Operator = "OperatorFormSuggestion";
+    public const string Assistant = "AssistantFormSuggestion";
+
+    internal static string For(StructuredSuggestionMode mode) => mode == StructuredSuggestionMode.Always ? Operator : Assistant;
 }
 
 public sealed record SealedWhatsAppConversationButton(string Text, Guid? DefinitionId = null, Guid? VersionId = null)

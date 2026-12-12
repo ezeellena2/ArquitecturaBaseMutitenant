@@ -53,6 +53,7 @@ public static class FormsModule
         services.AddScoped<IFormsAccountDeletionCleanupRepository, FormsAccountDeletionCleanupRepository>();
         services.AddScoped<IFormReader, FormReader>();
         services.AddScoped<IFormRuleRepository, FormRuleRepository>();
+        services.AddScoped<IFormSuggestionRepository, FormSuggestionRepository>();
         services.AddScoped<IFormEntryReader, FormEntryReader>();
         services.AddScoped<IFormTemplateLibraryReader, FormTemplateLibraryReader>();
         services.AddScoped<IFormTemplateSuggestionReader, FormTemplateSuggestionReader>();

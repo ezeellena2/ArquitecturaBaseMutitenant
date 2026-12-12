@@ -147,7 +147,11 @@ public sealed record WhatsAppConversationResponse(WhatsAppConversationRowRespons
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WhatsAppAssistantDraftResponse? AssistantDraft { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WhatsAppFormSuggestionResponse>? Suggestions { get; init; }
 }
+
+public sealed record WhatsAppFormSuggestionResponse(Guid Id, Guid DefinitionId, Guid VersionId, string Name);
 
 public sealed record WhatsAppAssistantDraftResponse(Guid SourceMessageId, string Text)
 {

@@ -70,6 +70,9 @@ internal sealed partial class FormRecordWriter(
             return respondentCheck.Error;
         }
 
+        if (capture.SuggestedByRecordId is { } suggestionSource && (isWeb || !await IsSuggestionSourceAsync(capture, suggestionSource, version.DefinitionId, ct)))
+            return FormRecordErrors.InvalidResponse;
+
         var questions = version.ReadQuestions();
         var plan = FormRecordLogicPolicy.Prepare(questions, capture, request.Channel);
         if (plan.IsFailure) return plan.Error;
@@ -122,8 +125,15 @@ internal sealed partial class FormRecordWriter(
                 submittedAtUtc,
                 nowUtc);
 
+        if (capture.SuggestedByRecordId is { } previous) record.SealSuggestionSource(previous);
         return await PersistAsync(record, definition, version, state, prepared.Value, nowUtc, ct);
     }
+
+    private async Task<bool> IsSuggestionSourceAsync(StructuredRecordCapture capture, Guid sourceId, Guid definitionId, CancellationToken ct) =>
+        sourceId != Guid.Empty && await records.FindAsync(sourceId, ct) is { Channel: FormRecord.WhatsAppChannel } source
+        && source.DefinitionId != definitionId && source.RespondentUserId == capture.Respondent.UserId
+        && source.RespondentContactId == capture.Respondent.ContactId
+        && source.RespondentKind == (capture.Respondent.Kind == StructuredRecipientKind.Member ? FormRespondentKind.Member : FormRespondentKind.Contact);
 
     private async Task<Result<FormRecordPreparedWrite>> PrepareValuesAsync(FormRecordCapturePlan plan,
         IReadOnlyList<FormDraftQuestion> questions, StructuredRecordCapture capture, string channel,
@@ -204,6 +214,7 @@ internal sealed partial class FormRecordWriter(
     internal static bool MatchesExistingSnapshot(FormStoredRecordSnapshotRow snapshot, StructuredRecordCapture capture)
     {
         if (snapshot.VersionId != capture.VersionId) return false;
+        if (snapshot.SuggestedByRecordId != capture.SuggestedByRecordId) return false;
         if (capture.DefinitionId != Guid.Empty && snapshot.DefinitionId != capture.DefinitionId) return false;
 
         var expectedKind = capture.Respondent.Kind == StructuredRecipientKind.Member

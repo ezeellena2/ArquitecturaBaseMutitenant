@@ -64,6 +64,17 @@ internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IRoleR
         return new FormRulesResponse(name, revision?.Revision ?? 0, rules, mapped, selected, hasPublishedVersion);
     }
 
+    public async Task<FormSuggestionSourceResponse> DescribeSuggestionSourceAsync(string name, bool appOnly,
+        IReadOnlyList<FormDraftQuestion> questions, IReadOnlyList<FormSuggestion> suggestions, FormSuggestionSourceResponse? previous,
+        CancellationToken ct)
+    {
+        var catalogRows = await LoadCatalogsAsync(questions, ct);
+        var historical = (previous?.SelectedOptions ?? []).ToDictionary(option => (option.FieldId, option.Id), option => option.Label);
+        var options = await ReadQuestionSelectionsAsync(suggestions.SelectMany(suggestion => suggestion.Conditions), questions,
+            catalogRows, historical, ct);
+        return new FormSuggestionSourceResponse(name, appOnly, [.. questions.Select(question => ToQuestionResponse(question, catalogRows))], options);
+    }
+
     public async Task<Result<IReadOnlyList<FormRuleOptionLabel>>> CheckReferencesAsync(IReadOnlyList<FormRule> rules,
         IReadOnlyList<FormDraftQuestion> questions, IReadOnlyList<FormDraftQuestion> catalogQuestions,
         IReadOnlyList<FormSealedRule> previous, CancellationToken ct)
@@ -92,17 +103,19 @@ internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IRoleR
         IReadOnlyList<MemberDirectoryAccountRow> memberRows = users.Length == 0 ? [] : await members.ListAccountsMatchingAsync(string.Empty, users, ct);
         var templateIds = actions.Select(action => action.Template?.TemplateId).OfType<Guid>().Distinct().ToArray();
         IReadOnlyList<StructuredActionTemplate> templateRows = templateIds.Length == 0 ? [] : await templates.ListTemplatesByIdsAsync(templateIds, ct);
-        var options = await ReadQuestionSelectionsAsync(rules, questions, catalogRows, previous, ct);
+        var historical = previous.SelectMany(rule => rule.SelectedOptions ?? []).DistinctBy(option => (option.FieldId, option.Id))
+            .ToDictionary(option => (option.FieldId, option.Id), option => option.Label);
+        var options = await ReadQuestionSelectionsAsync(rules.SelectMany(rule => rule.Conditions), questions, catalogRows, historical, ct);
         return new([.. roleRows.Where(role => role.Scope == RoleScope.Organization).Select(role => new FormRuleRoleOptionResponse(role.Id, role.Name))],
             [.. memberRows.Select(member => new FormRuleMemberOptionResponse(member.UserId, member.Name))], [.. templateRows.Select(TemplateOption)], options);
     }
 
-    private async Task<IReadOnlyList<FormRuleSelectedQuestionOptionResponse>> ReadQuestionSelectionsAsync(IReadOnlyList<FormRule> rules,
+    private async Task<IReadOnlyList<FormRuleSelectedQuestionOptionResponse>> ReadQuestionSelectionsAsync(IEnumerable<FormRuleCondition> conditions,
         IReadOnlyList<FormDraftQuestion> questions, IReadOnlyDictionary<Guid, FormCatalogStoredRow> catalogRows,
-        IReadOnlyList<FormSealedRule> previous, CancellationToken ct)
+        IReadOnlyDictionary<(Guid, Guid), string> historical, CancellationToken ct)
     {
         var byField = questions.ToDictionary(question => question.FieldId);
-        var wanted = ChoiceKeys(rules, byField).ToArray();
+        var wanted = ChoiceKeys(conditions, byField).ToArray();
         if (wanted.Length == 0) return [];
         var chosenCatalogs = wanted.Select(item => byField[item.FieldId].CatalogId).OfType<Guid>().Distinct().ToArray();
         var manualIds = chosenCatalogs.Where(id => catalogRows.GetValueOrDefault(id)?.Source == FormCatalogSource.Manual).ToArray();
@@ -110,8 +123,6 @@ internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IRoleR
             .ToDictionary(item => (item.CatalogId, item.Id), item => (item.Text, item.IsActive));
         await ReadDirectoryChoicesAsync(wanted, byField, catalogRows, options, ct);
 
-        var historical = previous.SelectMany(rule => rule.SelectedOptions ?? []).DistinctBy(option => (option.FieldId, option.Id))
-            .ToDictionary(option => (option.FieldId, option.Id), option => option.Label);
         return [.. wanted.Select(item => ResolveOption(item, byField[item.FieldId], catalogRows, options, historical))];
     }
 
@@ -191,8 +202,8 @@ internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IRoleR
             && choice.Variables.Count == template.Variables.Count && (!FormRulesPolicy.AttachesPdf(action) || template.DocumentHeader);
     }
 
-    private static IEnumerable<(Guid FieldId, Guid Id)> ChoiceKeys(IReadOnlyList<FormRule> rules,
-        IReadOnlyDictionary<Guid, FormDraftQuestion> questions) => rules.SelectMany(rule => rule.Conditions)
+    private static IEnumerable<(Guid FieldId, Guid Id)> ChoiceKeys(IEnumerable<FormRuleCondition> conditions,
+        IReadOnlyDictionary<Guid, FormDraftQuestion> questions) => conditions
         .Where(condition => questions.GetValueOrDefault(condition.FieldId)?.Type is FormQuestionType.Choice or FormQuestionType.MultiChoice)
         .SelectMany(condition => condition.Values.Select(value => FormConditionOperators.TryParseId(value, out var id)
             ? (condition.FieldId, Id: id) : default)).Where(pair => pair.Id != Guid.Empty).Distinct();

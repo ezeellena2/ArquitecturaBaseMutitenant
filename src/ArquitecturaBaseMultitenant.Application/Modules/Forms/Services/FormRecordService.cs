@@ -25,6 +25,7 @@ internal sealed class FormRecordService(
     FormRecordWriter writer,
     FormRecordFileWriter fileWriter,
     FormRecordCardBuilder cardBuilder,
+    FormSuggestionRuntimeBuilder suggestions,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<FormRecordService> logger) : IFormRecordService
@@ -130,6 +131,9 @@ internal sealed class FormRecordService(
     {
         var cards = await cardBuilder.BuildCardsAsync([snapshot], canReadValues: true, culture, ct);
         var card = cards[0];
-        return new StructuredRecordReceipt(snapshot.RecordId, snapshot.Number, card.DisplayNumber, card);
+        return new StructuredRecordReceipt(snapshot.RecordId, snapshot.Number, card.DisplayNumber, card)
+        {
+            Suggestions = await suggestions.BuildAsync(snapshot, ct),
+        };
     }
 }

@@ -239,6 +239,15 @@ public static class WhatsAppErrors
     public static readonly Error ChatFormUnavailable = Error.Conflict(ChatFormUnavailableCode, "It can no longer be sent.");
 
     public const string ChatSendPendingCode = "WhatsApp.Chat.SendPending";
+    public static readonly Error SuggestionAlreadyHandled = Error.Conflict("WhatsApp.Suggestion.AlreadyHandled", "This suggestion was already sent or dismissed.");
+    public const string SuggestionConversationChangedCode = "WhatsApp.Suggestion.ConversationChanged";
+    public const string SuggestionVersionChangedCode = "WhatsApp.Suggestion.VersionChanged";
+    public const string SuggestionFormNameKey = "formName";
+    public static readonly Error SuggestionConversationChanged = Error.Conflict(SuggestionConversationChangedCode,
+        "The conversation was taken after the suggestion was prepared. Refresh the chat before sending it.");
+    public static Error SuggestionVersionChanged(string formName) => Error.Conflict(SuggestionVersionChangedCode,
+        "A new version of the form was published. Choose the current form to send it.",
+        new Dictionary<string, object?> { [SuggestionFormNameKey] = formName });
     public static readonly Error ChatSendPending = Error.Conflict(ChatSendPendingCode, "A message is being sent.");
 
     /// <summary>E14 (WA-Chats-Respuesta s7): el mensaje del chat ya venció por retención, pero la respuesta sigue guardada.</summary>

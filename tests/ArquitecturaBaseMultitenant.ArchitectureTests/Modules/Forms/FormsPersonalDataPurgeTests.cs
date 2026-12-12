@@ -39,6 +39,8 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
         ["tenant.FormRecords"] = Kept("la respuesta se conserva (decisión 23). FormsAccountDeletionParticipant quita RespondentUserId y LocationAccountId cuando corresponden a la cuenta dada de baja. CorrectedByUserId y VoidedByUserId conservan la autoría"),
         ["tenant.FormRuleSets"] = Kept("la revisión sellada de las reglas conserva la autoría igual que las versiones"),
+        ["tenant.FormSuggestionSets"] = Kept("la revisión sellada de las sugerencias conserva el id de su autor igual que las revisiones de reglas"),
+        ["tenant.FormSuggestionTargets"] = Kept("el destino es un id técnico de formulario en el grafo de sugerencias y no identifica a una persona"),
         ["tenant.FormPdfDesigns"] = Kept("la revisión sellada de un diseño conserva la autoría igual que las versiones"),
         ["tenant.FormApprovalTasks"] = Kept("la decisión conserva la autoría para la actividad y la auditoría"),
         ["tenant.FormActionExecutions"] = Kept("la ejecución y la autoría del último pedido de reintento se conservan para la actividad y la auditoría"),

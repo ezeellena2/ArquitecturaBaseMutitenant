@@ -25,6 +25,10 @@ internal sealed class FormDefinitionStateConfiguration : IEntityTypeConfiguratio
             .HasForeignKey(state => new { state.TenantId, state.DefinitionId, state.ActiveRuleSetId })
             .HasPrincipalKey(rules => new { rules.TenantId, rules.DefinitionId, rules.Id })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FormSuggestionSet>().WithMany()
+            .HasForeignKey(state => new { state.TenantId, state.DefinitionId, state.ActiveSuggestionSetId })
+            .HasPrincipalKey(suggestions => new { suggestions.TenantId, suggestions.DefinitionId, suggestions.Id })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<FormPdfDesignRevision>().WithMany()
             .HasForeignKey(state => new { state.TenantId, state.DefinitionId, state.ActivePdfDesignId })
             .HasPrincipalKey(design => new { design.TenantId, design.DefinitionId, design.Id })

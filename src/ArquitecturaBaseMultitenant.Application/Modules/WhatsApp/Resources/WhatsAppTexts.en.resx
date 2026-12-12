@@ -758,4 +758,7 @@
   <data name="WhatsApp.Assistant.Button" xml:space="preserve"><value>The configured buttons could not be sent.</value></data>
   <data name="Assistant.ButtonQuestion" xml:space="preserve"><value>Choose an option.</value></data>
   <data name="Flow.AssistantOffer" xml:space="preserve"><value>I prepared the form “{0}” for you to complete.</value></data>
+  <data name="WhatsApp.Suggestion.AlreadyHandled" xml:space="preserve"><value>The suggestion was already sent or dismissed.</value></data>
+  <data name="WhatsApp.Suggestion.ConversationChanged" xml:space="preserve"><value>The conversation was taken after the suggestion was prepared. Refresh the chat before sending it.</value></data>
+  <data name="WhatsApp.Suggestion.VersionChanged" xml:space="preserve"><value>A new version of the form was published. Choose the current form to send it.</value></data>
 </root>

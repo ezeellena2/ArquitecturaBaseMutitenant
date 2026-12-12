@@ -65,6 +65,9 @@ public static class FormsModule
         services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();
         services.AddScoped<IFormSettingsService, FormSettingsService>();
         services.AddScoped<IFormRuleService, FormRuleService>();
+        services.AddScoped<IFormSuggestionService, FormSuggestionService>();
+        services.AddScoped<FormSuggestionAccessGuard>();
+        services.AddScoped<FormSuggestionRuntimeBuilder>();
         services.AddScoped<IFormTemplateLibraryService, FormTemplateLibraryService>();
         services.AddScoped<FormTemplateCopyCreator>();
         services.AddScoped<FormTemplateRuleSuggestionsBuilder>();

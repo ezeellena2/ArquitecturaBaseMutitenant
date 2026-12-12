@@ -32,6 +32,13 @@ public interface IStructuredFormSource
     Task<IReadOnlyList<StructuredFormOfferCandidate>> ListPreviewOfferCandidatesAsync(StructuredConversationInbox inbox, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<StructuredFormOfferCandidate>>([]);
 
+    /// <summary>Las versiones de sugerencias que todavía se pueden mandar, sin leer preguntas ni valores.</summary>
+    Task<IReadOnlyList<Guid>> ListAvailableSuggestionVersionsAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
+    Task<bool> HasReplacementSuggestionVersionAsync(Guid definitionId, Guid versionId, StructuredRecipientKind recipientKind, CancellationToken ct) =>
+        Task.FromResult(false);
+
     Task<StructuredSendableForm?> FindSendableAsync(StructuredRecipient recipient, Guid definitionId, Guid versionId, CancellationToken ct);
 
     /// <summary>Resuelve una versión todavía activa desde un trabajo de la organización, sin acceso de usuario.</summary>

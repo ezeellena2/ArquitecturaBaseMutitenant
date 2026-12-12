@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -13,12 +14,19 @@ public enum FormSuggestionDestinationState { Available, Deactivated, AppOnly, Un
 
 public sealed record FormSuggestionDestinationResponse(Guid Id, string Name);
 
-public sealed record FormSuggestionQuestionResponse(Guid Id, string Label, FormQuestionType Type);
+public sealed record FormSuggestionQuestionResponse(Guid Id, string Label, FormQuestionType Type)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Guid>? SourceQuestionIds { get; init; }
+}
 
 public sealed record FormSuggestionQuestionsResponse(IReadOnlyList<FormSuggestionQuestionResponse> Questions);
 
 public sealed record FormSuggestionSourceResponse(string Name, bool AppOnly, IReadOnlyList<FormRuleQuestionResponse> Questions,
-    IReadOnlyList<FormRuleSelectedQuestionOptionResponse> SelectedOptions);
+    IReadOnlyList<FormRuleSelectedQuestionOptionResponse> SelectedOptions)
+{
+    public bool HasPublishedVersion { get; init; }
+}
 
 public sealed record FormSuggestionSelectionResponse(Guid Id, string Name, FormSuggestionDestinationState State,
     IReadOnlyList<FormSuggestionQuestionResponse> SelectedQuestions);

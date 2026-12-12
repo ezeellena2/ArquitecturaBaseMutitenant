@@ -163,7 +163,11 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppFormSendPolicy>();
         services.AddScoped<WhatsAppFlowSessionBuilder>();
         services.AddScoped<WhatsAppFormIssuer>();
-        services.AddScoped<IWhatsAppAssistantFormOfferIssuer, WhatsAppAssistantFormOfferIssuer>();
+        services.AddScoped<WhatsAppAssistantFormOfferIssuer>();
+        services.AddScoped<IWhatsAppAssistantFormOfferIssuer>(provider => provider.GetRequiredService<WhatsAppAssistantFormOfferIssuer>());
+        services.AddScoped<WhatsAppSuggestionWriter>();
+        services.AddScoped<IWhatsAppSuggestionService, WhatsAppSuggestionService>();
+        services.AddScoped<WhatsAppFlowReplyCompletionWriter>();
         services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
         services.AddScoped<WhatsAppFlowReplyClaimWriter>();
         services.AddScoped<WhatsAppFlowReplyRetryWriter>();

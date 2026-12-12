@@ -232,6 +232,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             session.Culture)
         {
             Rows = verification.Rows,
+            SuggestedByRecordId = session.SuggestedByRecordId,
             InvalidFieldIds = verification.InvalidFieldIds,
             LocationAccountId = session.LocationAccountId,
         };

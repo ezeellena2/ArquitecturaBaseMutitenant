@@ -17,6 +17,8 @@ internal sealed class WhatsAppFlowSessionReader(ApplicationDbContext context, IT
             .Select(session => new WhatsAppFlowSessionOriginRow(session.ConversationId, session.Inbox, session.SentByUserId,
                 session.SentAtUtc)
             {
+                SentByAssistant = session.SentByAssistant,
+                ProtectedPrefill = session.ProtectedPrefill,
                 LocationState = session.LocationState,
                 LocationResolvedAtUtc = session.LocationState == null ? null : context.Set<WhatsAppChatMessage>()
                     .Where(message => message.TenantId == tenantId && message.FlowSessionId == session.Id

@@ -758,4 +758,7 @@
   <data name="WhatsApp.Assistant.Button" xml:space="preserve"><value>No se pudieron enviar los botones configurados.</value></data>
   <data name="Assistant.ButtonQuestion" xml:space="preserve"><value>Elegí una opción.</value></data>
   <data name="Flow.AssistantOffer" xml:space="preserve"><value>Te preparé el formulario «{0}» para que lo completes.</value></data>
+  <data name="WhatsApp.Suggestion.AlreadyHandled" xml:space="preserve"><value>La sugerencia ya se mandó o se descartó.</value></data>
+  <data name="WhatsApp.Suggestion.ConversationChanged" xml:space="preserve"><value>Tomaron la conversación después de preparar esta sugerencia. Actualizá el chat antes de enviarla.</value></data>
+  <data name="WhatsApp.Suggestion.VersionChanged" xml:space="preserve"><value>Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.</value></data>
 </root>

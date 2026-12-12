@@ -3253,6 +3253,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ActiveRuleSetId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ActiveSuggestionSetId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ActiveVersionId")
                         .HasColumnType("uuid");
 
@@ -3273,6 +3276,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "DefinitionId", "ActivePdfDesignId");
 
                     b.HasIndex("TenantId", "DefinitionId", "ActiveRuleSetId");
+
+                    b.HasIndex("TenantId", "DefinitionId", "ActiveSuggestionSetId");
 
                     b.HasIndex("TenantId", "DefinitionId", "ActiveVersionId");
 
@@ -3728,6 +3733,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("SubmittedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("SuggestedByRecordId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("SupersededAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -3767,6 +3775,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "SourceKey")
                         .IsUnique()
                         .HasDatabaseName("IX_FormRecords_TenantId_SourceKey");
+
+                    b.HasIndex("TenantId", "SuggestedByRecordId")
+                        .HasFilter("\"SuggestedByRecordId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "DefinitionId", "Number")
                         .IsUnique()
@@ -4104,6 +4115,70 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("FormRuleSets", "tenant");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormSuggestionSet", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EditorSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("EditorSnapshot");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SuggestionsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("Suggestions");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "DefinitionId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("FormSuggestionSets", "tenant");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormSuggestionTarget", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SuggestionSetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SuggestionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DestinationDefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SourceDefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "SuggestionSetId", "SuggestionId");
+
+                    b.HasIndex("TenantId", "DestinationDefinitionId", "SuggestionSetId");
+
+                    b.HasIndex("TenantId", "SourceDefinitionId", "SuggestionSetId");
+
+                    b.ToTable("FormSuggestionTargets", "tenant");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormTemplate", b =>
@@ -7800,6 +7875,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<Guid?>("SuggestedByRecordId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -11864,6 +11942,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "DefinitionId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormSuggestionSet", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefinitionId", "ActiveSuggestionSetId")
+                        .HasPrincipalKey("TenantId", "DefinitionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormVersion", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "DefinitionId", "ActiveVersionId")
@@ -11958,6 +12042,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "DefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SuggestedByRecordId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormRuleSet", null)
                         .WithMany()
@@ -12066,6 +12155,25 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "DefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormSuggestionSet", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormSuggestionTarget", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormSuggestionSet", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceDefinitionId", "SuggestionSetId")
+                        .HasPrincipalKey("TenantId", "DefinitionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

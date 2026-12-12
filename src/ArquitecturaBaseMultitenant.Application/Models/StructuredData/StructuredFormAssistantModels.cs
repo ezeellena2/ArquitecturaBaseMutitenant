@@ -4,6 +4,7 @@ namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 public sealed record StructuredFormOfferCandidate(
     Guid DefinitionId, Guid VersionId, string Name, string? OfferWhen, IReadOnlyList<StructuredOfferQuestion> Questions)
 {
+    public const int MaxPerTurn = 100;
     public override string ToString() => nameof(StructuredFormOfferCandidate);
 }
 
@@ -27,10 +28,13 @@ public enum StructuredSuggestionMode
 public sealed record StructuredRecordSuggestion(Guid DefinitionId, Guid VersionId, StructuredSuggestionMode Mode,
     IReadOnlyList<StructuredCapturedValue> Prefill)
 {
+    public Guid SuggestionId { get; init; }
+    public string? Name { get; init; }
     public override string ToString() => nameof(StructuredRecordSuggestion);
 }
 
 public sealed record StructuredProposedValue(Guid FieldId, string Value, bool Corrected)
 {
+    public Guid? ItemId { get; init; }
     public override string ToString() => nameof(StructuredProposedValue);
 }

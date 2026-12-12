@@ -592,6 +592,16 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
             .Where(row => row.Form.OfferWhen != null && !row.Version.AppOnly && !row.Version.PublishedWithoutNumber);
 
+    public async Task<IReadOnlyList<Guid>> ListAvailableSuggestionVersionsAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+        await FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
+            .Where(row => !row.Version.AppOnly && !row.Version.PublishedWithoutNumber && versionIds.Contains(row.Version.Id))
+            .Select(row => row.Version.Id).ToArrayAsync(ct);
+
+    public Task<bool> ExistsReplacementSuggestionVersionAsync(Guid definitionId, Guid versionId, IReadOnlyCollection<FormAudience> audiences,
+        CancellationToken ct) => FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
+        .AnyAsync(row => row.Form.Id == definitionId && row.Version.Id != versionId && !row.Version.AppOnly &&
+            !row.Version.PublishedWithoutNumber && audiences.Contains(row.Version.Audience), ct);
+
     private IQueryable<Guid> FormsUsingCatalog(Guid tenantId, Guid catalogId) =>
         context.Set<FormCatalogUsageReference>().AsNoTracking()
             .Where(reference => reference.TenantId == tenantId && reference.CatalogId == catalogId)
@@ -699,10 +709,15 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                               PublishedAtUtc = publication != null && publication.CompletedAtUtc != null
                                   ? publication.CompletedAtUtc.Value
                                   : version.CreatedAtUtc,
+                              version.PublishedWithoutNumber,
                           }).ToListAsync(ct);
 
         return rows.ToDictionary(row => row.Id,
-            row => new FormStoredActiveVersionRow(row.Id, row.Number, AsUtc(row.PublishedAtUtc), row.AppOnly) { Audience = row.Audience });
+            row => new FormStoredActiveVersionRow(row.Id, row.Number, AsUtc(row.PublishedAtUtc), row.AppOnly)
+            {
+                Audience = row.Audience,
+                PublishedWithoutNumber = row.PublishedWithoutNumber,
+            });
     }
 
     private async Task<Dictionary<Guid, FormSummaryPublicationResponse>> LoadLatestSummaryPublicationsAsync(Guid tenantId,
@@ -812,6 +827,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 record.RespondentKind,
                 record.RespondentUserId,
                 record.RespondentContactId,
+                record.SuggestedByRecordId,
                 record.HiddenFieldIds,
                 record.SubmittedAtUtc,
                 version.QuestionsJson,
@@ -873,6 +889,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             {
                 HiddenFieldIds = h.HiddenFieldIds,
                 SubmittedAtUtc = AsUtc(h.SubmittedAtUtc),
+                SuggestedByRecordId = h.SuggestedByRecordId,
                 ItemValues = [.. itemsByRecord[h.Id]],
             }),
         ];

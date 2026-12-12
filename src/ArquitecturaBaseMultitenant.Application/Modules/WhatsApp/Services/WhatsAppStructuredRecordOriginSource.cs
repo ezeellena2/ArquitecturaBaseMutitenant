@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -15,10 +18,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// para la organización no hay origen: lo dice <see cref="IFeatureService"/>, como en los contactos.
 /// </summary>
 internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService features, IWhatsAppFlowSessionReader sessions,
-    IPermissionService permissions, ICurrentUser user) : IStructuredRecordOriginSource
+    IPermissionService permissions, ICurrentUser user, IPayloadProtector protector, ITenantContext tenant) : IStructuredRecordOriginSource
 {
     // La clave con que la captura guarda una respuesta de un formulario mandado por WhatsApp (E14, B9).
     private const string SourceKeyPrefix = "whatsapp:";
+    private static readonly JsonSerializerOptions PrefillJson = new(JsonSerializerDefaults.Web);
 
     public async Task<StructuredRecordOrigin?> FindAsync(string sourceKey, CancellationToken ct)
     {
@@ -34,10 +38,26 @@ internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService featu
             : (StructuredConversationInbox?)null;
         return new StructuredRecordOrigin(session.SentByUserId, session.SentAtUtc, inbox is null ? null : session.ConversationId, inbox)
         {
+            ByAssistant = session.SentByAssistant,
+            Proposed = ReadProposed(session.ProtectedPrefill),
             LocationRequested = session.LocationState is null ? null : session.SentAtUtc,
             LocationReceived = session.LocationState == WhatsAppFlowLocationState.Received ? session.LocationResolvedAtUtc : null,
             LocationSkipped = session.LocationState == WhatsAppFlowLocationState.Skipped ? session.LocationResolvedAtUtc : null,
         };
+    }
+
+    private IReadOnlyList<StructuredProposedValue> ReadProposed(string? encrypted)
+    {
+        if (encrypted is null) return [];
+        try
+        {
+            var proposed = JsonSerializer.Deserialize<WhatsAppStoredPrefillValue[]>(protector.Unprotect(encrypted, tenant.RequiredTenantId), PrefillJson) ?? [];
+            return [.. proposed.Select(value => new StructuredProposedValue(value.FieldId, value.Value, Corrected: false) { ItemId = value.ItemId })];
+        }
+        catch (Exception error) when (error is CryptographicException or FormatException or JsonException)
+        {
+            return [];
+        }
     }
 
     private async Task<bool> CanSeeAsync(WhatsAppInbox inbox, CancellationToken ct)

@@ -12,6 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed record WhatsAppPreparedConversationTurn(ConversationTurn Turn, WhatsAppConversationMenu Menu, string TimeZoneId)
 {
+    public IReadOnlyDictionary<Guid, Guid> SuggestedActions { get; init; } = new Dictionary<Guid, Guid>();
     public override string ToString() => nameof(WhatsAppPreparedConversationTurn);
 }
 
@@ -27,22 +28,33 @@ internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnRead
             return null;
         var inbox = chat.Inbox == WhatsAppInbox.Customers ? StructuredConversationInbox.Customers : StructuredConversationInbox.Internal;
         var limits = inbox == StructuredConversationInbox.Customers ? config.Limits.Customers : config.Limits.Internal;
-        var candidates = await CandidatesAsync(chat.Id, recipient, limits.ReofferDeclinedAfterDays, nowUtc, ct);
+        var suggested = chat.AttentionMode == WhatsAppAttentionMode.Assistant
+            ? await reader.ListFormSuggestionsAsync(chat.Inbox, chat.Id, WhatsAppFormSuggestionKind.Assistant, nowUtc - WhatsAppChatBase.Window, ct) : [];
+        var candidates = await CandidatesAsync(chat.Id, recipient, suggested, limits.ReofferDeclinedAfterDays, nowUtc, ct);
         var prior = await reader.ListPriorActionsAsync(chat.Id, ct);
         var menu = catalog.Seal(config, inbox, trigger.Kind, candidates, organization.DefaultCulture);
         var turn = new ConversationTurn(message.MessageId, chat.ChannelId, chat.Id, recipient, inbox,
             [.. history.Reverse()], candidates, [.. prior.Reverse()], menu.Actions) { TraceParent = chat.AssistantBurstTraceParent };
-        return new(turn, menu, organization.DefaultTimeZoneId);
+        var exposed = candidates.Select(item => (item.DefinitionId, item.VersionId)).ToHashSet();
+        return new(turn, menu, organization.DefaultTimeZoneId)
+        {
+            SuggestedActions = suggested.DistinctBy(item => item.DefinitionId).Where(item => exposed.Contains((item.DefinitionId, item.VersionId)))
+                .ToDictionary(item => item.DefinitionId, item => item.Id),
+        };
     }
 
     private async Task<IReadOnlyList<StructuredFormOfferCandidate>> CandidatesAsync(Guid chatId, StructuredRecipient recipient,
-        int? reofferAfterDays, DateTime nowUtc, CancellationToken ct)
+        IReadOnlyList<WhatsAppFormSuggestionResponse> suggested, int? reofferAfterDays, DateTime nowUtc, CancellationToken ct)
     {
-        var candidates = await forms.ListOfferCandidatesAsync(recipient, ct);
-        if (candidates.Count == 0) return candidates;
+        var ordinary = await forms.ListOfferCandidatesAsync(recipient, ct);
+        var candidates = suggested.Select(item => new StructuredFormOfferCandidate(item.DefinitionId, item.VersionId, item.Name, null, []))
+            .Concat(ordinary).DistinctBy(item => item.DefinitionId).ToArray();
+        if (candidates.Length == 0) return candidates;
         var cutoff = reofferAfterDays is { } days ? nowUtc.AddDays(-days) : (DateTime?)null;
         var declined = await reader.ListDeclinedFormsAsync(chatId, [.. candidates.Select(item => item.DefinitionId).Distinct()], cutoff, ct);
-        return [.. candidates.Where(item => !declined.Contains(item.DefinitionId))];
+        IEnumerable<StructuredFormOfferCandidate> eligible = candidates.Where(item => !declined.Contains(item.DefinitionId));
+        if (suggested.Count != 0) eligible = eligible.OrderBy(item => item.Name, StringComparer.Ordinal).ThenBy(item => item.DefinitionId);
+        return [.. eligible.Take(StructuredFormOfferCandidate.MaxPerTurn)];
     }
 
     private async Task<StructuredRecipient?> RecipientAsync(WhatsAppChat chat, CancellationToken ct)

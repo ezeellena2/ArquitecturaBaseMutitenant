@@ -97,6 +97,12 @@ public interface IFormReader
     Task<PagedResult<FormOfferOptionRow>> ListOfferFormOptionsAsync(PagedRequest page, CancellationToken ct) =>
         Task.FromResult(PagedResult.Empty<FormOfferOptionRow>(page));
 
+    Task<IReadOnlyList<Guid>> ListAvailableSuggestionVersionsAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
+    Task<bool> ExistsReplacementSuggestionVersionAsync(Guid definitionId, Guid versionId, IReadOnlyCollection<Domain.Forms.FormAudience> audiences,
+        CancellationToken ct) => Task.FromResult(false);
+
     /// <summary>
     /// La versión <paramref name="versionId"/> de <paramref name="formId"/> si sigue siendo la activa, admite
     /// <paramref name="audiences"/> y el formulario pasa el filtro de disponibilidad (E14, B8, y E17, B2).

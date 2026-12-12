@@ -89,6 +89,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         var state = (await retirement.DescribeAsync([row.Id], ct)).GetValueOrDefault(row.Id);
         var canReadRecords = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.RecordsRead, ct);
         var workflow = canReadRecords ? await records.ReadLifecycleWorkflowAsync(row.Id, ct) : null;
+        var suggestionEffects = await retirement.DescribeSuggestionsAsync(row, ct);
         return new FormLifecycleResponse(
             state?.OpenSends ?? 0,
             state?.LastExpiresAtUtc,
@@ -100,6 +101,8 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             HasWorkflow = workflow?.HasWorkflow,
             AppOnly = row.ActiveVersion?.AppOnly == true,
             LoadsInApp = row.ActiveVersion is { Audience: FormAudience.Employees or FormAudience.Both },
+            AssistantOffers = suggestionEffects.AssistantOffers,
+            IncomingSuggestions = suggestionEffects.IncomingSuggestions,
         };
     }
 
@@ -171,6 +174,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         {
             MaxFileMiB = context.MaxFileMiB,
             AppOnly = draft.AppOnly,
+            OfferWhen = definition.OfferWhen,
         };
     }
 

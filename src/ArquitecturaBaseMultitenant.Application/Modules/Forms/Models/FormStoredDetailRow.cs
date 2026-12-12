@@ -24,6 +24,7 @@ public sealed record FormStoredDetailRow(Guid Id, string Name, string Prefix, bo
 public sealed record FormStoredActiveVersionRow(Guid Id, int Number, DateTime PublishedAtUtc, bool AppOnly = false)
 {
     public FormAudience Audience { get; init; }
+    public bool PublishedWithoutNumber { get; init; }
 }
 
 /// <summary>La última publicación persistida de un formulario.</summary>

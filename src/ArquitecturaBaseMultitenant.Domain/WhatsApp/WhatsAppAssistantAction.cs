@@ -50,6 +50,14 @@ public sealed class WhatsAppAssistantAction : Entity, ITenantOwned
         return action;
     }
 
+    public static WhatsAppAssistantAction SuggestForm(Guid chatId, Guid sourceRecordId, int position, string kind, Guid definitionId,
+        string details, DateTime nowUtc)
+    {
+        var action = Decide(chatId, sourceRecordId, position, kind, null, definitionId, details, nowUtc);
+        action.State = WhatsAppAssistantActionState.Suggested;
+        return action;
+    }
+
     public void SealDelivery(Guid messageId, Guid outboxMessageId)
     {
         if (MessageId is not null || messageId == Guid.Empty || outboxMessageId == Guid.Empty)

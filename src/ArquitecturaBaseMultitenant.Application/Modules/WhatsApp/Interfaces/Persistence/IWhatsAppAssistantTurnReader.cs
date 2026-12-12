@@ -11,4 +11,6 @@ public interface IWhatsAppAssistantTurnReader
     Task<IReadOnlyList<ConversationPriorAction>> ListPriorActionsAsync(Guid chatId, CancellationToken ct);
     Task<IReadOnlySet<Guid>> ListDeclinedFormsAsync(Guid chatId, Guid[] definitionIds, DateTime? cutoffUtc, CancellationToken ct);
     Task<WhatsAppAssistantDraftResponse?> FindDraftAsync(WhatsAppInbox inbox, Guid chatId, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppFormSuggestionResponse>> ListFormSuggestionsAsync(WhatsAppInbox inbox, Guid chatId, string kind,
+        DateTime sinceUtc, CancellationToken ct, bool includeAssistant = false) => Task.FromResult<IReadOnlyList<WhatsAppFormSuggestionResponse>>([]);
 }

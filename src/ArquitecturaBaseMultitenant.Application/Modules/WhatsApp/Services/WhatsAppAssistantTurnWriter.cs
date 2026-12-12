@@ -21,7 +21,7 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
     internal async Task<Result> ApplyAsync(WhatsAppChat chat, WhatsAppPreparedConversationTurn prepared,
         ConversationProposal proposal, ConversationAgentConfig config, DateTime nowUtc, CancellationToken ct)
     {
-        var turn = await ReadLiveCandidatesAsync(prepared.Turn, proposal, ct);
+        var turn = await ReadLiveCandidatesAsync(prepared, proposal, ct);
         var limits = ConversationCasePolicy.LimitsFor(config, turn.Inbox);
         var plan = catalog.Plan(turn, prepared.Menu, config, proposal, limits);
         if (plan.IsFailure)
@@ -41,7 +41,7 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
         if (admitted.LimitReached is { } reason)
             return await HandoffAsync(chat, reason, config.Profile?.HandoffMessage, nowUtc, ct, admitted.RejectedLimit);
 
-        var saved = await actions.WriteAsync(chat, turn.TurnId, plan.Value, window, admitted.Reservations, nowUtc, ct);
+        var saved = await actions.WriteAsync(chat, turn.TurnId, plan.Value, window, admitted.Reservations, nowUtc, ct, prepared.SuggestedActions);
         if (saved.IsFailure)
         {
             foreach (var reservation in admitted.Reservations.Values) await counter.ReleaseAsync(reservation, ct);
@@ -60,13 +60,22 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
         return Result.Success();
     }
 
-    private async Task<ConversationTurn> ReadLiveCandidatesAsync(ConversationTurn turn, ConversationProposal proposal, CancellationToken ct)
+    private async Task<ConversationTurn> ReadLiveCandidatesAsync(WhatsAppPreparedConversationTurn prepared, ConversationProposal proposal, CancellationToken ct)
     {
+        var turn = prepared.Turn;
         if (turn.Candidates.Count == 0 || proposal.Actions is not { Count: > 0 } supplied ||
             !supplied.Any(action => action is { Kind: ConversationActionKind.OfferForm or ConversationActionKind.AskButtons }))
             return turn;
         var current = await forms.ListOfferCandidatesAsync(turn.Recipient, ct);
         var live = current.Select(candidate => (candidate.DefinitionId, candidate.VersionId)).ToHashSet();
+        foreach (var offer in supplied.Where(action => action.Kind == ConversationActionKind.OfferForm && action.DefinitionId is not null))
+        {
+            if (!prepared.SuggestedActions.ContainsKey(offer.DefinitionId!.Value)
+                || turn.Candidates.FirstOrDefault(candidate => candidate.DefinitionId == offer.DefinitionId) is not { } promised) continue;
+            var actual = await forms.FindSendableByVersionAsync(turn.Recipient, promised.VersionId, ct);
+            if (actual is { Version.AppOnly: false, Version.PublishedWithoutNumber: false, Problems.Count: 0 }
+                && actual.Version.DefinitionId == promised.DefinitionId) live.Add((promised.DefinitionId, promised.VersionId));
+        }
         return turn with { Candidates = [.. turn.Candidates.Where(candidate => live.Contains((candidate.DefinitionId, candidate.VersionId)))] };
     }
 }

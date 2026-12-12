@@ -31,6 +31,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public Guid? RecipientContactId { get; private set; }
     public Guid? SentByUserId { get; private set; }
     public bool SentByAssistant { get; private set; }
+    public Guid? SuggestedByRecordId { get; private set; }
     public Guid VersionId { get; private set; }
     public int VersionNumber { get; private set; }
     public Guid BindingId { get; private set; }
@@ -133,6 +134,13 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         ArgumentException.ThrowIfNullOrWhiteSpace(protectedPrefill);
         if (ProtectedPrefill is not null) throw new InvalidOperationException("The prefill is already sealed.");
         ProtectedPrefill = protectedPrefill;
+    }
+
+    public void SealSuggestionSource(Guid recordId)
+    {
+        if (recordId == Guid.Empty) throw new ArgumentException("A source record is required.", nameof(recordId));
+        if (SuggestedByRecordId is not null) throw new InvalidOperationException("The suggestion source is already sealed.");
+        SuggestedByRecordId = recordId;
     }
 
     public void RequestLocation(string protectedPendingFlow)
