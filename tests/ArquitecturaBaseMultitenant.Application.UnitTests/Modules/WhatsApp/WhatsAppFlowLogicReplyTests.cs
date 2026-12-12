@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -71,6 +71,18 @@ public sealed class WhatsAppFlowLogicReplyTests
         });
         Assert.Equal(required.FieldId, noSecond.ErrorFieldId);
         Assert.Equal(block.FieldId, noDecision.ErrorFieldId);
+    }
+
+    [Fact]
+    public void An_unreadable_item_keeps_its_own_reason()
+    {
+        var block = Block(1, 1);
+        var quantity = Question(StructuredQuestionType.Number, "Cantidad") with { RowsOf = block.FieldId };
+
+        var result = Verify(Version(block, quantity), new() { [Key(quantity, 1)] = "1.500" });
+
+        Assert.Equal(WhatsAppFlowReplyVerifyOutcome.Rejected, result.Outcome);
+        Assert.Equal((WhatsAppErrors.FlowNumberAmbiguousCode, quantity.FieldId), (result.ErrorCode, result.ErrorFieldId));
     }
 
     [Theory]

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -89,8 +89,9 @@ internal static partial class WhatsAppFlowReplyVerifier
             foreach (var field in itemFields)
             {
                 var raw = root.TryGetProperty(field.Key, out var value) ? (JsonElement?)value : null;
-                if (VerifyField(field, raw, culture, offers, values) is not null)
-                    return InvalidRows(field.FieldId, field.Label);
+                // Un motivo propio (número ambiguo, correo inválido) se conserva, como en la captura web.
+                if (VerifyField(field, raw, culture, offers, values) is { } failure)
+                    return failure.ErrorCode == StructuredAnswerRules.InvalidResponseCode ? InvalidRows(field.FieldId, field.Label) : failure;
             }
 
             items.Add(values);
