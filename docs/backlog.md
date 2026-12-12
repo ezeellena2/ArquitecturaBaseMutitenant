@@ -472,7 +472,7 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 ## Para después de la etapa 21-reglas-y-aprobacion
 
 - **Meta real (I1 de E10).** Aprobar y mandar una plantilla con documento a un número de prueba y verificar el aviso recibido en un teléfono.
-- **Presentación del editor de reglas.** El recorrido funcional pasó. En la galería, la ubicación de «Guardar reglas» y el resumen de las acciones difieren del tablero aprobado.
+- **Presentación del editor de reglas.** «Guardar reglas» y el resumen en pasos con íconos (138) ya siguen el tablero. Siguen distintos, a decidir: el título de la caja («Reglas» frente a «Cuando llega una respuesta»), los textos de los eventos («Al recibirla» frente a «Se recibe una respuesta») y el encabezado «Regla N» frente al número a la izquierda. «Diseño del PDF», que el tablero no tiene, queda en el encabezado porque es el único acceso desde esta pantalla.
 
 ## Verificación de la etapa 22-biblioteca
 
