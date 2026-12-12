@@ -66,20 +66,20 @@
         "forms": {
           "items": [
             {
-              "definitionId": "00000000-0000-4000-8000-000000000001",
-              "versionId": "00000000-0000-4000-8000-000000000002",
+              "versionId": "00000000-0000-4000-8000-000000000001",
               "versionNumber": 1,
-              "name": "Visita a cliente",
-              "prefix": "VIS",
               "questionCount": 2,
               "optionCounts": [
                 {
-                  "fieldId": "00000000-0000-4000-8000-000000000003",
+                  "fieldId": "00000000-0000-4000-8000-000000000002",
                   "label": "Insumo",
                   "count": 2
                 }
               ],
-              "offerProblems": []
+              "offerProblems": [],
+              "definitionId": "00000000-0000-4000-8000-000000000003",
+              "name": "Visita a cliente",
+              "prefix": "VIS"
             }
           ],
           "page": 1,
@@ -103,30 +103,30 @@
         "forms": {
           "items": [
             {
-              "definitionId": "00000000-0000-4000-8000-000000000004",
-              "versionId": "00000000-0000-4000-8000-000000000005",
+              "versionId": "00000000-0000-4000-8000-000000000004",
               "versionNumber": 1,
-              "name": "Parte diario",
-              "prefix": "PAR",
               "questionCount": 1,
               "optionCounts": [],
-              "offerProblems": []
+              "offerProblems": [],
+              "definitionId": "00000000-0000-4000-8000-000000000005",
+              "name": "Parte diario",
+              "prefix": "PAR"
             },
             {
-              "definitionId": "00000000-0000-4000-8000-000000000001",
-              "versionId": "00000000-0000-4000-8000-000000000002",
+              "versionId": "00000000-0000-4000-8000-000000000001",
               "versionNumber": 1,
-              "name": "Visita a cliente",
-              "prefix": "VIS",
               "questionCount": 2,
               "optionCounts": [
                 {
-                  "fieldId": "00000000-0000-4000-8000-000000000003",
+                  "fieldId": "00000000-0000-4000-8000-000000000002",
                   "label": "Insumo",
                   "count": 2
                 }
               ],
-              "offerProblems": []
+              "offerProblems": [],
+              "definitionId": "00000000-0000-4000-8000-000000000003",
+              "name": "Visita a cliente",
+              "prefix": "VIS"
             }
           ],
           "page": 1,
@@ -169,15 +169,12 @@
         "forms": {
           "items": [
             {
-              "definitionId": "00000000-0000-4000-8000-000000000001",
-              "versionId": "00000000-0000-4000-8000-000000000002",
+              "versionId": "00000000-0000-4000-8000-000000000001",
               "versionNumber": 1,
-              "name": "Visita a cliente",
-              "prefix": "VIS",
               "questionCount": 2,
               "optionCounts": [
                 {
-                  "fieldId": "00000000-0000-4000-8000-000000000003",
+                  "fieldId": "00000000-0000-4000-8000-000000000002",
                   "label": "Insumo",
                   "count": 2
                 }
@@ -191,7 +188,10 @@
                   "maxOptions": null,
                   "dataName": null
                 }
-              ]
+              ],
+              "definitionId": "00000000-0000-4000-8000-000000000003",
+              "name": "Visita a cliente",
+              "prefix": "VIS"
             }
           ],
           "page": 1,

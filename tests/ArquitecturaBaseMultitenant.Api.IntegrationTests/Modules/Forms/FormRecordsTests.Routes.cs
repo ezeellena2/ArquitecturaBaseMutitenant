@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -63,8 +64,9 @@ public sealed partial class FormRecordsTests
         var actual = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Select(endpoint => (Path: "/" + (endpoint.RoutePattern.RawText ?? string.Empty).Trim('/'), Endpoint: endpoint))
             .Where(route => route.Path.StartsWith(FormsTestData.Forms + "/", StringComparison.Ordinal)
-                && (route.Path == FormsTestData.Forms + "/overview" || route.Path.Contains("/records", StringComparison.Ordinal)
-                    || route.Path.EndsWith("/dashboard-settings", StringComparison.Ordinal)))
+                && (route.Path == FormsTestData.Forms + "/overview"
+                    || route.Endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.AsType()
+                        == typeof(BusinessFormRecordsController)))
             .SelectMany(route => route.Endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods
                 .Select(method => $"{method} {route.Path.Replace(":guid", "", StringComparison.Ordinal).ToLowerInvariant()}"))
             .Order(StringComparer.Ordinal);

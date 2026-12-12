@@ -51,11 +51,13 @@ public sealed class OutboxValidityArchitectureTests
         Assert.NotEmpty(CollectViolations(thisAssembly, typeof(ExplicitNullOptionsProbe).FullName!));
         Assert.NotEmpty(CollectViolations(thisAssembly, typeof(OmittedDiscardAfterProbe).FullName!));
         Assert.NotEmpty(CollectViolations(thisAssembly, typeof(NullDiscardWithNotBeforeProbe).FullName!));
+        Assert.NotEmpty(CollectViolations(thisAssembly, typeof(OmittedContinuationDeadlineProbe).FullName!));
         Assert.NotEmpty(CollectViolations(thisAssembly, typeof(ClearedDiscardWithRecordCopyProbe).FullName!));
         Assert.NotEmpty(CollectViolations(thisAssembly, typeof(DirectDomainEnqueueProbe).FullName!));
 
         Assert.Empty(CollectViolations(thisAssembly, typeof(ValidExplicitDiscardProbe).FullName!));
         Assert.Empty(CollectViolations(thisAssembly, typeof(ValidScheduledDiscardProbe).FullName!));
+        Assert.Empty(CollectViolations(thisAssembly, typeof(ValidContinuationDeadlineProbe).FullName!));
     }
 
     private static List<string> CollectViolations(Assembly assembly, string? filterType)
@@ -119,7 +121,8 @@ public sealed class OutboxValidityArchitectureTests
 
             if (declaringType == OutboxMessageType && called.Name == nameof(OutboxMessage.Enqueue))
             {
-                if (ownerName != AllowedDomainCaller)
+                if (ownerName != AllowedDomainCaller &&
+                    !(method.DeclaringType.FullName == OutboxMessageType && method.Name == nameof(OutboxMessage.ContinueWith)))
                 {
                     violations.Add($"{ownerName}.{method.Name}: llama directo a OutboxMessage.Enqueue fuera de Outbox.");
                 }
@@ -139,10 +142,10 @@ public sealed class OutboxValidityArchitectureTests
                     violations.Add($"{ownerName}.{method.Name}: IOutbox.Enqueue sin OutboxEnqueueOptions.");
                 }
             }
-            else if (instruction.OpCode == OpCodes.Newobj && declaringType == OutboxOptionsType && called.Parameters.Count == 5)
+            else if (instruction.OpCode == OpCodes.Newobj && declaringType == OutboxOptionsType && called.Parameters.Count > 1)
             {
-                // Firma: (Destination, Priority, DiscardAfterUtc, TenantId, NotBeforeUtc)
-                if (IsNullOrAmbiguousNullableDateTime(method.Body, index, totalPoppedArgs: 5, targetArgOneBased: 3, ref jumpTargets))
+                var deadline = called.Resolve().Parameters.Single(parameter => parameter.Name == nameof(OutboxEnqueueOptions.DiscardAfterUtc));
+                if (IsNullOrAmbiguousNullableDateTime(method.Body, index, called.Parameters.Count, deadline.Index + 1, ref jumpTargets))
                 {
                     violations.Add($"{ownerName}.{method.Name}: new OutboxEnqueueOptions sin DiscardAfterUtc.");
                 }
@@ -473,6 +476,12 @@ public sealed class OutboxValidityArchitectureTests
             outbox.Enqueue("whatsapp", "payload", options: new OutboxEnqueueOptions(DiscardAfterUtc: null, NotBeforeUtc: futureUtc));
     }
 
+    private static class OmittedContinuationDeadlineProbe
+    {
+        internal static Guid Send(IOutbox outbox, Guid previous) =>
+            outbox.Enqueue("whatsapp", "payload", options: new OutboxEnqueueOptions(ContinuationOf: previous));
+    }
+
     private static class ClearedDiscardWithRecordCopyProbe
     {
         internal static OutboxEnqueueOptions Clear(DateTime deadlineUtc) =>
@@ -499,6 +508,12 @@ public sealed class OutboxValidityArchitectureTests
                 Priority: OutboxPriority.Notice,
                 DiscardAfterUtc: deadlineUtc,
                 NotBeforeUtc: notBeforeUtc));
+    }
+
+    private static class ValidContinuationDeadlineProbe
+    {
+        internal static Guid Send(IOutbox outbox, Guid previous, DateTime deadlineUtc) =>
+            outbox.Enqueue("whatsapp", "payload", options: new OutboxEnqueueOptions(DiscardAfterUtc: deadlineUtc, ContinuationOf: previous));
     }
 #pragma warning restore CA1812
 }

@@ -84,7 +84,7 @@ internal sealed partial class FormsContractContributor
         {
             rowIndex.Type = JsonSchemaType.Integer;
             rowIndex.Minimum = "0";
-            rowIndex.Maximum = (FormDraftLogic.MaxRows - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            rowIndex.Maximum = FormCatalogValueText.Number(FormDraftLogic.MaxRows - 1);
             rowIndex.Description = "Índice del ítem desde cero. Ausente para un cálculo de la raíz.";
         }
         if (LogicSchema(schemas, nameof(FormEntryCalculationResponse)) is { } calculation)

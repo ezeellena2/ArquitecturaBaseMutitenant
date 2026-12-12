@@ -4,14 +4,18 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -375,6 +379,18 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
     {
         var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Avisos al publicar");
         using var client = owner;
+        var numberId = WhatsAppAttentionJourney.NewNumberId();
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var channel = WhatsAppChannel.Connect(tenantId, null, numberId, "waba-" + numberId,
+            PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, "Prueba de publicación", false, true,
+            WhatsAppChannelSource.Signup, "America/Argentina/Buenos_Aires", nowUtc);
+        await WhatsAppPrivacyFixture.TransactionAsync(factory.Services, (services, _) =>
+        {
+            services.GetRequiredService<ISecurityEventRepository>().Add(
+                SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, tenantId, "Test channel", nowUtc));
+            services.GetRequiredService<ApplicationDbContext>().Add(channel);
+            return Task.CompletedTask;
+        }, Ct);
         var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
         var zoneIds = await OptionIdsAsync(tenantId, zones.Id);
         // 22 proveedores del norte y 2 del sur, todos «Frío».
