@@ -654,7 +654,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         // Registra aceptación real con el observador del outbox.
         await OutboxPrivacyFixture.TransactionAsync(host.Services, async (services, ct) =>
         {
-            var observer = services.GetRequiredService<IOutboxDeliveryObserver>();
+            var observer = services.GetServices<IOutboxDeliveryObserver>().Single(value => value.Key == "whatsapp");
             await observer.RecordAcceptedAsync(chatOutboxId, OutboxDeliveryReceipt.Accepted(chatWamid, numberId, "Text"), nowUtc, ct);
             await observer.RecordAcceptedAsync(bcastOutboxId, OutboxDeliveryReceipt.Accepted(bcastWamid, numberId, "Template"), nowUtc, ct);
         }, Ct);
