@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// de opciones fuente (sin N+1), y persiste <see cref="FormRecord"/> y <see cref="FormRecordValue"/> dentro de la UoW del servicio
 /// (E14, §6.7, §6b.3, T20 y T22).
 /// </summary>
-internal sealed class FormRecordWriter(
+internal sealed partial class FormRecordWriter(
     IFormRecordRepository records,
     IFormCatalogRepository catalogs,
     IFormCatalogReader catalogReader,
@@ -89,26 +89,8 @@ internal sealed class FormRecordWriter(
 
         if (isWeb && CheckWebVersion(state, version) is { } unavailable) return unavailable;
 
-        var byField = plan.Value.ValuesByField();
-        var catalogContext = await LockAndLoadCatalogContextAsync(isWeb ? [.. plan.Value.Questions, .. plan.Value.RowQuestions] : questions, byField, isWeb, ct);
-        if (isWeb)
-        {
-            var eligible = await offers.ResolveEntrySelectionsAsync(plan.Value, capture.Respondent, catalogContext, ct);
-            if (eligible.IsFailure) return eligible.Error;
-            byField = plan.Value.ValuesByField();
-        }
-        var prepared = FormRecordLogicPolicy.Seal(plan.Value, catalogContext, request.Channel);
-        if (prepared.IsFailure)
-        {
-            return prepared.Error;
-        }
-
-        var locationAccountId = plan.Value.Values.Values.Any(value => value.Location is not null)
-            ? capture.LocationAccountId ?? capture.Respondent.UserId
-            : null;
-        var redactedChoices = await respondents.LockCapturePrivacyAsync(plan.Value.RowQuestions, byField, catalogContext.Catalogs,
-            locationAccountId, ct);
-        if (redactedChoices.IsFailure) return redactedChoices.Error;
+        var prepared = await PrepareValuesAsync(plan.Value, questions, capture, request.Channel, [], ct);
+        if (prepared.IsFailure) return prepared.Error;
 
         var numberResult = await numberIssuer.IssueNextAsync(definition.Id, ct);
         if (numberResult.IsFailure)
@@ -140,13 +122,44 @@ internal sealed class FormRecordWriter(
                 submittedAtUtc,
                 nowUtc);
 
-        record.SetHiddenFields(plan.Value.HiddenFields);
-        record.SetLocationAccount(locationAccountId);
-        var (entities, items) = FormRecordLogicPolicy.Materialize(record.Id, prepared.Value, redactedChoices.Value);
+        return await PersistAsync(record, definition, version, state, prepared.Value, nowUtc, ct);
+    }
+
+    private async Task<Result<FormRecordPreparedWrite>> PrepareValuesAsync(FormRecordCapturePlan plan,
+        IReadOnlyList<FormDraftQuestion> questions, StructuredRecordCapture capture, string channel,
+        IReadOnlyCollection<Guid> mutationAccounts, CancellationToken ct)
+    {
+        var isWeb = channel == FormRecord.WebChannel;
+        var byField = plan.ValuesByField();
+        var catalogContext = await LockAndLoadCatalogContextAsync(isWeb ? [.. plan.Questions, .. plan.RowQuestions] : questions, byField, isWeb, ct);
+        if (isWeb)
+        {
+            var eligible = await offers.ResolveEntrySelectionsAsync(plan, capture.Respondent, catalogContext, ct);
+            if (eligible.IsFailure) return eligible.Error;
+            byField = plan.ValuesByField();
+        }
+        var prepared = FormRecordLogicPolicy.Seal(plan, catalogContext, channel);
+        if (prepared.IsFailure) return prepared.Error;
+
+        var locationAccountId = plan.Values.Values.Any(value => value.Location is not null)
+            ? capture.LocationAccountId ?? capture.Respondent.UserId
+            : null;
+        var redacted = await respondents.LockCapturePrivacyAsync(plan.RowQuestions, byField, catalogContext.Catalogs,
+            locationAccountId, ct, mutationAccounts);
+        return redacted.IsSuccess ? new FormRecordPreparedWrite(prepared.Value, redacted.Value, locationAccountId) : redacted.Error;
+    }
+
+    internal async Task<FormRecordWriteOutcome> PersistAsync(FormRecord record, FormDefinition definition, FormVersion version,
+        FormDefinitionState state, FormRecordPreparedWrite prepared, DateTime nowUtc, CancellationToken ct)
+    {
+        var plan = prepared.Capture.Plan;
+        record.SetHiddenFields(plan.HiddenFields);
+        record.SetLocationAccount(prepared.LocationAccountId);
+        var (entities, items) = FormRecordLogicPolicy.Materialize(record.Id, prepared.Capture, prepared.RedactedChoices);
         records.Add(record);
         records.AddValues(entities);
         records.AddRowValues(items);
-        var catalogFieldRows = prepared.Value.CatalogFields()
+        var catalogFieldRows = prepared.Capture.CatalogFields()
             .OrderBy(entry => entry.Key.FieldId)
             .ThenBy(entry => entry.Key.CatalogFieldId)
             .Select(entry => FormRecordCatalogField.Create(
@@ -167,7 +180,7 @@ internal sealed class FormRecordWriter(
             await actions.SealReceivedAsync(record, ruleSetId, nowUtc, ct);
 
         return new FormRecordWriteOutcome(FormStoredRecordSnapshotRow.From(record, definition, version, entities, items),
-            plan.Value.Questions, version.ReadMaxFileBytes());
+            plan.Questions, version.ReadMaxFileBytes());
     }
 
     private static Result<StructuredRecordCapture> ScopeWebCapture(StructuredRecordCapture capture, Guid key, DateTime nowUtc)

@@ -296,6 +296,9 @@ public sealed class FormCatalogActionSourceTests
             CancellationToken ct) =>
             Task.FromResult(new PagedResult<FormCatalogStoredRow>([_catalog], 1, request.PageSize, 1));
 
+        public Task<IReadOnlyList<FormCorrectionCatalogOptionRow>> ListCorrectionOptionsAsync(Guid[] catalogIds, Guid[] optionIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<FormCatalogOptionTextRow>> ListOptionTextsByIdsAsync(IReadOnlyCollection<Guid> catalogIds,
             IReadOnlyCollection<Guid> optionIds, CancellationToken ct) => throw new NotSupportedException();
 

@@ -44,9 +44,8 @@ public sealed partial class BusinessFormEntryController
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnCorrection([FromRoute] Guid id, [FromRoute] Guid recordId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetOwnCorrection([FromRoute] Guid id, [FromRoute] Guid recordId, CancellationToken ct) =>
+        (await corrections.GetAsync(id, recordId, own: true, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/own-records/{recordId:guid}/correction/questions/{fieldId:guid}/options")]
     [ProducesResponseType<PagedResult<FormEntryOptionResponse>>(200)]
@@ -56,16 +55,16 @@ public sealed partial class BusinessFormEntryController
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListOwnCorrectionOptions([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fieldId,
-        [FromQuery] FormEntryOptionsHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListOwnCorrectionOptions([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fieldId,
+        [FromQuery] FormEntryOptionsHttpQuery query, CancellationToken ct) =>
+        (await corrections.ListOptionsAsync(id, recordId, fieldId, query.ToRequest(), own: true, ct)).ToActionResult(this);
 
     [HttpPost("{id:guid}/own-records/{recordId:guid}/corrections")]
     [FormsEntryUploadSlot]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(FormsEntryUploadSlotAttribute.MaxMultipartBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = FormsEntryUploadSlotAttribute.MaxMultipartBytes)]
+    [IdempotencyDurable(RememberMalformedMultipart = true)]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [ResponseVersion("Version")]
     [ProducesResponseType<FormRecordCorrectedResponse>(200)]
@@ -78,11 +77,10 @@ public sealed partial class BusinessFormEntryController
     [ProducesProblem(422)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult CorrectOwn([FromRoute] Guid id,
+    public async Task<IActionResult> CorrectOwn([FromRoute] Guid id,
         [FromRoute] Guid recordId,
-        [FromForm] FormRecordCorrectionHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromForm] FormRecordCorrectionHttpRequest request, CancellationToken ct) =>
+        (await corrections.CorrectAsync(id, recordId, request.ToRequest(Request.Form.Files), own: true, ct)).ToReferencedResult(this);
 
     [HttpPost("{id:guid}/own-records/{recordId:guid}/void")]
     [Idempotent]

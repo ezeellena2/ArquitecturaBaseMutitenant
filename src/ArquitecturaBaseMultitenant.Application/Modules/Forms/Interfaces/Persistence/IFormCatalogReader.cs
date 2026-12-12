@@ -87,6 +87,9 @@ public interface IFormCatalogReader
     Task<IReadOnlyList<FormCatalogOptionTextRow>> ListOptionTextsByIdsAsync(IReadOnlyCollection<Guid> catalogIds,
         IReadOnlyCollection<Guid> optionIds, CancellationToken ct);
 
+    /// <summary>Opciones activas ya elegidas, con los valores necesarios para verificar el filtro al abrir una corrección.</summary>
+    Task<IReadOnlyList<FormCorrectionCatalogOptionRow>> ListCorrectionOptionsAsync(Guid[] catalogIds, Guid[] optionIds, CancellationToken ct);
+
     /// <summary>
     /// Un lote de las opciones de una fuente, activas y dadas de baja, por posición y después de <paramref name="afterPosition"/>, sin
     /// su detalle ni los valores de sus campos: lo que importa y exporta un campo «De un catálogo» (E13) cuando el archivo nombra

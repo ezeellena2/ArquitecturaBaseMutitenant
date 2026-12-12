@@ -70,20 +70,22 @@ internal sealed class FormRecordRespondentGuard(IPermissionService permissions, 
         ILookup<Guid, StructuredCapturedValue> byField,
         IReadOnlyDictionary<Guid, FormCatalog> loadedCatalogs,
         Guid? locationAccountId,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyCollection<Guid>? additionalAccounts = null)
     {
         var memberChoices = rowQuestions
             .Where(question => question.CatalogId is { } id && loadedCatalogs.GetValueOrDefault(id)?.Source == FormCatalogSource.Members)
             .SelectMany(question => byField[question.FieldId].SelectMany(value => value.Choices ?? [])
                 .Select(choice => (CatalogId: question.CatalogId!.Value, MemberId: choice.ChoiceId)))
             .ToHashSet();
-        if (memberChoices.Count == 0 && locationAccountId is null) return memberChoices;
+        if (memberChoices.Count == 0 && locationAccountId is null && additionalAccounts is not { Count: > 0 }) return memberChoices;
 
         var userIds = memberChoices.Count == 0
             ? new Dictionary<Guid, Guid>()
             : await members.ListUserIdsByMemberIdAsync([.. memberChoices.Select(choice => choice.MemberId).Distinct()], ct);
         var subjects = userIds.Values.ToHashSet();
         if (locationAccountId is { } account) subjects.Add(account);
+        subjects.UnionWith(additionalAccounts ?? []);
         // Si la captura gana el lock, la baja encuentra su punto. Si la baja ya reclamó la cuenta, no se vuelve a escribir.
         // El lock toma todos los sujetos juntos en orden, incluida la privacidad de las etiquetas de catálogo.
         var states = await users.LockDeletionStatesAsync(subjects, ct);

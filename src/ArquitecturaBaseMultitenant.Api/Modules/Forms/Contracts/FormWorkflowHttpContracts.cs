@@ -32,7 +32,7 @@ public sealed record FormApprovalDecisionHttpRequest(FormApprovalDecision? Decis
 public sealed record FormActionRetryHttpRequest(uint Version);
 
 public sealed record FormRecordCorrectionHttpRequest(Guid VersionId, string? Answers, string? Reason, uint Version,
-    IReadOnlyList<Guid>? KeepFileIds)
+    [param: Microsoft.AspNetCore.Mvc.FromForm(Name = "keepFileIds[]")] IReadOnlyList<Guid>? KeepFileIds)
 {
     public override string ToString() => nameof(FormRecordCorrectionHttpRequest);
 }

@@ -13,6 +13,9 @@ public interface IFormRecordRepository
 
     Task<FormRecord?> LockAsync(Guid recordId, CancellationToken ct);
 
+    /// <summary>Actualiza la fila bloqueada antes de insertar su reemplazo con el mismo número vigente.</summary>
+    Task SupersedeAsync(FormRecord original, DateTime atUtc, CancellationToken ct);
+
     Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct);
     Task<IReadOnlyList<FormRecordRowValue>> ListRowValuesByRecordIdAsync(Guid recordId, CancellationToken ct);
 

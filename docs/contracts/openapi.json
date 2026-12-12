@@ -45446,38 +45446,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -45561,13 +45529,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 404,
@@ -46123,38 +46084,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -46238,13 +46167,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -46469,7 +46391,7 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong; Request.Invalid; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid",
+            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong; Request.Invalid; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid; Users.Email.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46672,6 +46594,36 @@
                       "errors": {
                         "questions.{id}": [
                           "Check the location and ask for it again."
+                        ]
+                      }
+                    }
+                  },
+                  "Users.Email.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "El email no es válido.",
+                      "code": "Users.Email.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "questions.{id}": [
+                          "El email no es válido."
+                        ]
+                      }
+                    }
+                  },
+                  "Users.Email.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "The email address is not valid.",
+                      "code": "Users.Email.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "questions.{id}": [
+                          "The email address is not valid."
                         ]
                       }
                     }
@@ -47259,38 +47211,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
           }
         },
         "security": [
@@ -47333,13 +47253,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -47508,6 +47421,13 @@
             "field": "questions.{id}",
             "es": "Revisá la ubicación y volvé a pedirla.",
             "en": "Check the location and ask for it again."
+          },
+          {
+            "status": 400,
+            "code": "Users.Email.Invalid",
+            "field": "questions.{id}",
+            "es": "El email no es válido.",
+            "en": "The email address is not valid."
           },
           {
             "status": 429,
@@ -49763,7 +49683,7 @@
             }
           },
           "400": {
-            "description": "Bad Request; Request.IdempotencyKeyRequired; Request.Invalid; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid",
+            "description": "Bad Request; Request.IdempotencyKeyRequired; Request.Invalid; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid; Users.Email.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -49886,6 +49806,36 @@
                       "errors": {
                         "questions.{id}": [
                           "Check the location and ask for it again."
+                        ]
+                      }
+                    }
+                  },
+                  "Users.Email.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "El email no es válido.",
+                      "code": "Users.Email.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "questions.{id}": [
+                          "El email no es válido."
+                        ]
+                      }
+                    }
+                  },
+                  "Users.Email.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "The email address is not valid.",
+                      "code": "Users.Email.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "questions.{id}": [
+                          "The email address is not valid."
                         ]
                       }
                     }
@@ -50824,6 +50774,13 @@
             "field": "questions.{id}",
             "es": "Revisá la ubicación y volvé a pedirla.",
             "en": "Check the location and ask for it again."
+          },
+          {
+            "status": 400,
+            "code": "Users.Email.Invalid",
+            "field": "questions.{id}",
+            "es": "El email no es válido.",
+            "en": "The email address is not valid."
           },
           {
             "status": 429,
@@ -55096,38 +55053,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -55211,13 +55136,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 404,
@@ -55773,38 +55691,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -55888,13 +55774,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -56119,7 +55998,7 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong; Request.Invalid; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid",
+            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong; Request.Invalid; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid; Users.Email.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -56322,6 +56201,36 @@
                       "errors": {
                         "questions.{id}": [
                           "Check the location and ask for it again."
+                        ]
+                      }
+                    }
+                  },
+                  "Users.Email.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "El email no es válido.",
+                      "code": "Users.Email.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "questions.{id}": [
+                          "El email no es válido."
+                        ]
+                      }
+                    }
+                  },
+                  "Users.Email.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "The email address is not valid.",
+                      "code": "Users.Email.Invalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "questions.{id}": [
+                          "The email address is not valid."
                         ]
                       }
                     }
@@ -56909,38 +56818,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
           }
         },
         "security": [
@@ -56983,13 +56860,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -57158,6 +57028,13 @@
             "field": "questions.{id}",
             "es": "Revisá la ubicación y volvé a pedirla.",
             "en": "Check the location and ask for it again."
+          },
+          {
+            "status": 400,
+            "code": "Users.Email.Invalid",
+            "field": "questions.{id}",
+            "es": "El email no es válido.",
+            "en": "The email address is not valid."
           },
           {
             "status": 429,
@@ -159284,7 +159161,8 @@
               "catalogValues",
               "chain",
               "unansweredConditional",
-              "file"
+              "file",
+              "email"
             ],
             "type": "string",
             "description": "Motivo de WhatsApp.Flow.ConditionNotSupported."

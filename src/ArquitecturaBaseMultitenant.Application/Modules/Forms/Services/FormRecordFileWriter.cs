@@ -16,14 +16,16 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
     IFormRecordFileReader reader, IFileIntake intake, ITenantContext tenant, ILogger<FormRecordFileWriter> logger)
 {
     public Result Add(Guid recordId, IReadOnlyList<FormDraftQuestion> questions, int maxFileBytes,
-        IReadOnlyList<StructuredCapturedFile> files, bool isWeb = false)
+        IReadOnlyList<StructuredCapturedFile> files, bool isWeb = false, IReadOnlyList<FormRecordFileRow>? retained = null)
     {
-        if (files.Count > StructuredAnswerRules.MaxFilesPerResponse) return FormRecordErrors.InvalidResponse;
+        var count = files.Count + (retained?.Count ?? 0);
+        if (count > StructuredAnswerRules.MaxFilesPerResponse) return FormRecordErrors.InvalidResponse;
 
         var byField = files.ToLookup(file => file.FieldId);
+        var retainedByField = retained?.ToLookup(file => file.FieldId);
         var seenKeys = new HashSet<string>(StringComparer.Ordinal);
         long totalBytes = 0;
-        var matchedCount = 0;
+        var accepted = new List<FormRecordFileWrite>(count);
         foreach (var question in questions)
         {
             var types = question.Type switch
@@ -34,8 +36,18 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
             };
             if (types is null) continue;
             var group = byField[question.FieldId].OrderBy(file => file.Position).ToArray();
-            if (question.MinFiles is not { } min || question.MaxFiles is not { } max || group.Length < min || group.Length > max)
+            var kept = retainedByField?[question.FieldId].OrderBy(file => file.Position).ToArray() ?? [];
+            var fieldCount = group.Length + kept.Length;
+            if (question.MinFiles is not { } min || question.MaxFiles is not { } max || fieldCount < min || fieldCount > max)
                 return InvalidFile(question.FieldId, isWeb);
+            for (var position = 0; position < kept.Length; position++)
+            {
+                var file = kept[position];
+                if (!types.Contains(file.MediaType, StringComparer.Ordinal) || file.ByteLength <= 0 || file.ByteLength > maxFileBytes)
+                    return InvalidFile(question.FieldId, isWeb);
+                totalBytes += file.ByteLength;
+                accepted.Add(new FormRecordFileWrite(question.FieldId, (short)position, file.FileId, null));
+            }
             for (var position = 0; position < group.Length; position++)
             {
                 var entry = group[position];
@@ -45,16 +57,66 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
                     || file.ByteLength <= 0 || file.ByteLength > maxFileBytes || !seenKeys.Add(file.StorageKey))
                     return InvalidFile(question.FieldId, isWeb);
                 totalBytes += file.ByteLength;
+                accepted.Add(new FormRecordFileWrite(question.FieldId, (short)(kept.Length + position), null, file));
             }
-            matchedCount += group.Length;
         }
-        if (matchedCount != files.Count || totalBytes > StructuredAnswerRules.MaxFileBytesPerResponse)
+        if (accepted.Count != count || totalBytes > StructuredAnswerRules.MaxFileBytesPerResponse)
             return FormRecordErrors.InvalidResponse;
 
-        foreach (var entry in files)
+        foreach (var entry in accepted)
         {
-            var stored = storedFiles.Add(entry.File);
-            repository.Add(FormRecordFile.Create(recordId, entry.FieldId, (short)entry.Position, stored.Id));
+            var fileId = entry.RetainedId ?? storedFiles.Add(entry.Uploaded!).Id;
+            repository.Add(FormRecordFile.Create(recordId, entry.FieldId, entry.Position, fileId));
+        }
+        return Result.Success();
+    }
+
+    private sealed record FormRecordFileWrite(Guid FieldId, short Position, Guid? RetainedId, VerifiedFile? Uploaded);
+
+    public async Task<Result<T>> WithWebIntakeAsync<T>(IReadOnlyList<FormDraftQuestion> questions, IReadOnlyList<FormEntryFileInput> files,
+        long maxBytes, Func<FormWebFileJournal, CancellationToken, Task<Result<T>>> write, CancellationToken ct)
+    {
+        var received = new List<StructuredCapturedFile>();
+        var journal = new FormWebFileJournal(received);
+        var confirmed = false;
+        try
+        {
+            var uploaded = await IntakeWebAsync(questions, files, maxBytes, received, ct);
+            if (uploaded.IsFailure) return uploaded.Error;
+            var result = await write(journal, ct);
+            confirmed = result.IsSuccess;
+            if (!confirmed) journal.Rollback();
+            return result;
+        }
+        finally
+        {
+            var linked = journal.Linked ?? [];
+            if (confirmed) await ConfirmAsync(linked);
+            // Una confirmación de PostgreSQL perdida deja al diario resolver qué archivos quedaron vinculados.
+            await DiscardAsync(received, linked.Select(file => file.File.StorageKey).ToHashSet(StringComparer.Ordinal));
+        }
+    }
+
+    private async Task<Result> IntakeWebAsync(IReadOnlyList<FormDraftQuestion> questions, IReadOnlyList<FormEntryFileInput> files,
+        long maxBytes, List<StructuredCapturedFile> received, CancellationToken ct)
+    {
+        var fields = questions.Where(question => question.Type is FormQuestionType.Photo or FormQuestionType.Document)
+            .ToDictionary(question => question.FieldId);
+        var positions = new Dictionary<Guid, int>();
+        foreach (var file in files)
+        {
+            if (!file.PartName.StartsWith("file.", StringComparison.Ordinal)
+                || !Guid.TryParseExact(file.PartName.AsSpan(5), "D", out var fieldId)
+                || !fields.TryGetValue(fieldId, out var question)) return FormEntryErrors.AnswersInvalid;
+            var position = positions.GetValueOrDefault(fieldId);
+            if (file.Length <= 0 || file.Length > maxBytes || position >= question.MaxFiles)
+                return InvalidFile(fieldId, isWeb: true);
+            using var stream = file.OpenRead();
+            var verified = await intake.IntakeAsync(StructuredAnswerRules.RecordFileUse, stream,
+                new DeclaredFile(file.FileName, file.MediaType, file.Length), maxBytes, ct);
+            if (verified.File is not { } uploaded) return InvalidFile(fieldId, isWeb: true);
+            received.Add(new StructuredCapturedFile(fieldId, position, uploaded));
+            positions[fieldId] = position + 1;
         }
         return Result.Success();
     }
@@ -121,4 +183,13 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A form file remains pending after a journal operation ({ExceptionType})")]
     private static partial void LogFileJournalActionFailed(ILogger logger, string exceptionType);
+}
+
+internal sealed class FormWebFileJournal(IReadOnlyList<StructuredCapturedFile> received)
+{
+    internal IReadOnlyList<StructuredCapturedFile> Received { get; } = received;
+    internal IReadOnlyList<StructuredCapturedFile>? Linked { get; private set; }
+
+    internal void BeforeCommit(IReadOnlyList<StructuredCapturedFile> linked) => Linked = linked;
+    internal void Rollback() => Linked = null;
 }

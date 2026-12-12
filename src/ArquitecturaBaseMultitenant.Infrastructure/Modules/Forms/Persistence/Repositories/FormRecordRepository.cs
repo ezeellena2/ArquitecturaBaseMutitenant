@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -50,6 +51,19 @@ internal sealed class FormRecordRepository(ApplicationDbContext context, ITenant
             WHERE "TenantId" = {tenantId} AND "Id" = {recordId}
             FOR NO KEY UPDATE
             """).SingleOrDefaultAsync(ct);
+    }
+
+    public async Task SupersedeAsync(FormRecord original, DateTime atUtc, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        original.Supersede(atUtc);
+        // PostgreSQL necesita ver libre el número antes del INSERT en el índice parcial. La UoW sigue siendo única.
+        var updated = await context.Set<FormRecord>().Where(row => row.TenantId == tenantId && row.Id == original.Id
+                && row.Version == original.Version && row.SupersededAtUtc == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.State, original.State)
+                .SetProperty(row => row.SupersededAtUtc, original.SupersededAtUtc), ct);
+        if (updated != 1) throw new ConcurrencyConflictException("The record changed since it was read.");
+        context.Entry(original).State = EntityState.Detached;
     }
 
     public async Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct)

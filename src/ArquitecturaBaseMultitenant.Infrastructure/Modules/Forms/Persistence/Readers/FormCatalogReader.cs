@@ -348,6 +348,16 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             .Select(item => new FormCatalogOptionTextRow(item.CatalogId, item.Id, item.Text) { IsActive = item.IsActive }).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormCorrectionCatalogOptionRow>> ListCorrectionOptionsAsync(Guid[] catalogIds, Guid[] optionIds,
+        CancellationToken ct)
+    {
+        if (catalogIds.Length == 0 || optionIds.Length == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        return await context.Set<FormCatalogItem>().AsNoTracking()
+            .Where(item => item.TenantId == tenantId && item.IsActive && catalogIds.Contains(item.CatalogId) && optionIds.Contains(item.Id))
+            .Select(item => new FormCorrectionCatalogOptionRow(item.CatalogId, item.Id, item.FieldValuesJson)).ToArrayAsync(ct);
+    }
+
     public async Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
         CancellationToken ct)
     {

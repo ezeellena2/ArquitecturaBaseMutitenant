@@ -30,7 +30,7 @@ internal sealed record FormRecordSealedCapture(FormRecordCapturePlan Plan, FormR
 internal static class FormRecordLogicPolicy
 {
     public static Result<FormRecordCapturePlan> Prepare(IReadOnlyList<FormDraftQuestion> questions, StructuredRecordCapture capture,
-        string channel = FormRecord.WhatsAppChannel)
+        string channel = FormRecord.WhatsAppChannel, IReadOnlyCollection<Guid>? retainedFileFields = null)
     {
         var top = questions.Where(question => question.RowsOf is null).ToArray();
         var fields = top.Where(IsInput).Select(question => question.FieldId).ToHashSet();
@@ -38,7 +38,7 @@ internal static class FormRecordLogicPolicy
         var received = CaptureMap(capture.Values, fields);
         if (received is null || !capture.InvalidFieldIds.IsSubsetOf(fields)) return FormRecordErrors.InvalidResponse;
 
-        var files = capture.Files.Select(file => file.FieldId).ToHashSet();
+        var files = capture.Files.Select(file => file.FieldId).Concat(retainedFileFields ?? []).ToHashSet();
         var visible = new List<FormDraftQuestion>(top.Length);
         var hidden = new HashSet<Guid>();
         var previous = new Dictionary<Guid, FormQuestionType>(top.Length);

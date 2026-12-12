@@ -90,6 +90,14 @@ public sealed class FormRecord : Entity, ITenantOwned, IVersioned
         State = FormRecordState.Superseded;
     }
 
+    public FormRecord CreateCorrection(Guid versionId, string sourceKey, string reason, Guid actorId, DateTime atUtc)
+    {
+        var replacement = CreateCore(DefinitionId, versionId, Number, sourceKey, Channel, RespondentKind,
+            RespondentUserId, RespondentContactId, [.. RespondentCompanyIds], SubmittedAtUtc, atUtc);
+        replacement.RecordCorrection(Id, reason, actorId, atUtc);
+        return replacement;
+    }
+
     public void RecordCorrection(Guid previousRecordId, string reason, Guid userId, DateTime atUtc)
     {
         CorrectionOfRecordId = previousRecordId;

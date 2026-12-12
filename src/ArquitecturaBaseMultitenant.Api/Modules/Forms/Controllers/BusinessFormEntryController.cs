@@ -26,7 +26,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RecordsCreate)]
 public sealed partial class BusinessFormEntryController(IFormEntryService entry, IFormEntrySubmitService submissions,
-    IFormRecordQueryService records, IStoredFileService files, IFormRecordPdfService pdf, IFormRecordVoidService voids) : ControllerBase
+    IFormRecordQueryService records, IStoredFileService files, IFormRecordPdfService pdf, IFormRecordVoidService voids,
+    IFormRecordCorrectionService corrections) : ControllerBase
 {
     [HttpGet("entry")]
     [ProducesResponseType<PagedResult<FormEntryListItemResponse>>(200)]
@@ -65,13 +66,7 @@ public sealed partial class BusinessFormEntryController(IFormEntryService entry,
     [ProducesProblem(500)]
     public async Task<IActionResult> ListOptions([FromRoute] Guid id, [FromRoute] Guid fieldId,
         [FromQuery] FormEntryOptionsHttpQuery query, CancellationToken ct) =>
-        (await entry.ListOptionsAsync(id, fieldId, new FormEntryOptionsRequest
-        {
-            Page = query.Page ?? PagedRequest.DefaultPage,
-            PageSize = query.PageSize ?? FormEntryOptionsRequest.Size,
-            Search = query.Search,
-            DependsOn = query.DependsOn,
-        }, ct)).ToActionResult(this);
+        (await entry.ListOptionsAsync(id, fieldId, query.ToRequest(), ct)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records")]
     [FormsEntryUploadSlot]
@@ -92,8 +87,7 @@ public sealed partial class BusinessFormEntryController(IFormEntryService entry,
     [ProducesProblem(500)]
     public async Task<IActionResult> Submit([FromRoute] Guid id, [FromForm] FormEntrySubmitHttpRequest request, CancellationToken ct)
     {
-        var files = Request.Form.Files.Select(file =>
-            new FormEntryFileInput(file.Name, file.FileName, file.ContentType, file.Length, file.OpenReadStream)).ToArray();
+        var files = Request.Form.Files.ToFileInputs();
         return (await submissions.SubmitAsync(id, new FormEntrySubmitRequest(request.VersionId, request.Answers, files), ct))
             .ToReferencedResult(this);
     }

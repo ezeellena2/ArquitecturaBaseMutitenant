@@ -16,5 +16,7 @@ public sealed partial class TransactionBoundaryTests
         const string cleanup = "ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories.FormsAccountDeletionCleanupRepository";
         operations.Add((cleanup, "ExecuteUpdateAsync"));
         operations.Add((cleanup, "ExecuteDeleteAsync"));
+        // E21: se retira la fila bloqueada del índice parcial antes de insertar su reemplazo.
+        operations.Add(("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories.FormRecordRepository", "ExecuteUpdateAsync"));
     }
 }

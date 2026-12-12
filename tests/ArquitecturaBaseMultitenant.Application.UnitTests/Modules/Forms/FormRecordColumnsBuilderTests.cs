@@ -563,6 +563,8 @@ public sealed class FormRecordColumnsBuilderTests
 
         public Task<FormRecord?> LockAsync(Guid recordId, CancellationToken ct) => FindAsync(recordId, ct);
 
+        public Task SupersedeAsync(FormRecord original, DateTime atUtc, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<FormRecordValue>>([.. _values.Where(v => v.RecordId == recordId)]);
 
@@ -640,6 +642,9 @@ public sealed class FormRecordColumnsBuilderTests
 
         public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable, CancellationToken ct) => throw new NotSupportedException();
         public Task<FormCatalogFilterCountsResponse> CountFiltersAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCorrectionCatalogOptionRow>> ListCorrectionOptionsAsync(Guid[] catalogIds, Guid[] optionIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<FormCatalogOptionTextRow>> ListOptionTextsByIdsAsync(IReadOnlyCollection<Guid> catalogIds,
             IReadOnlyCollection<Guid> optionIds, CancellationToken ct) => throw new NotSupportedException();
 
