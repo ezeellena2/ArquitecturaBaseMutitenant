@@ -167,7 +167,7 @@ internal static partial class WhatsAppFlowReplyVerifier
             return entry.Type == StructuredQuestionType.YesNo && entry.Required
                 && (ordinal == 0 ? block.MinRows == 0 : RowsAskNext(block, ordinal));
         }
-        if (ordinal == 0 || StructuredAnswerRules.IsFileType(entry.Type) || entry.Type == StructuredQuestionType.MultiChoice)
+        if (ordinal == 0 || StructuredAnswerRules.IsFileType(entry.Type) || entry.Type is StructuredQuestionType.MultiChoice or StructuredQuestionType.Email)
             return false;
         if (!fields.Items.TryGetValue(ordinal, out var item))
         {

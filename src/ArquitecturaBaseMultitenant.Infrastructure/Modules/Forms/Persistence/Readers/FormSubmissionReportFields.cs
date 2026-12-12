@@ -84,7 +84,7 @@ internal static class FormSubmissionReportFields
     private static Field? Question(FormRecordSchemaQuestion question) => question.Type switch
     {
         FormQuestionType.Choice or FormQuestionType.MultiChoice => new(question, null, FieldKind.Choice, ReportDimensionType.Uuid),
-        FormQuestionType.ShortText or FormQuestionType.LongText => new(question, null, FieldKind.Text, ReportDimensionType.Text),
+        FormQuestionType.ShortText or FormQuestionType.LongText or FormQuestionType.Email => new(question, null, FieldKind.Text, ReportDimensionType.Text),
         FormQuestionType.Number or FormQuestionType.Calculation or FormQuestionType.Rows =>
             new(question, null, FieldKind.Number, ReportDimensionType.Number),
         FormQuestionType.YesNo => new(question, null, FieldKind.YesNo, ReportDimensionType.Bool),

@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
@@ -373,6 +374,7 @@ internal sealed partial class FormsContractContributor
             Add(400, "Forms.Entry.UploadTimedOut");
             Add(400, "Forms.Entry.AnswersInvalid", "questions.{id}");
             Add(400, LocationCode, "questions.{id}");
+            errors.Add(HttpContractDocumentation.CoreError(400, EmailErrors.InvalidCode, "questions.{id}"));
         }
         if (path.EndsWith("/draft", StringComparison.Ordinal) && method == HttpMethod.Put)
         {

@@ -162,6 +162,11 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
             case FormQuestionType.LongText:
                 return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, first.TextValue);
 
+            case FormQuestionType.Email:
+                var email = Email.Create(first.TextValue);
+                return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType,
+                    email.IsSuccess ? DisplayFormatter.FormatEmail(email.Value) : null);
+
             case FormQuestionType.Number:
                 {
                     var canonical = first.NumberValue is { } num ? FormCatalogValueText.Number(num) : null;
@@ -217,6 +222,7 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
     {
         FormQuestionType.ShortText => StructuredQuestionType.ShortText,
         FormQuestionType.LongText => StructuredQuestionType.LongText,
+        FormQuestionType.Email => StructuredQuestionType.Email,
         FormQuestionType.Number => StructuredQuestionType.Number,
         FormQuestionType.Date => StructuredQuestionType.Date,
         FormQuestionType.YesNo => StructuredQuestionType.YesNo,

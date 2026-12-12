@@ -88,6 +88,7 @@ internal static class FormStructuredVersionBuilder
         FormQuestionType.Calculation => StructuredQuestionType.Calculation,
         FormQuestionType.Rows => StructuredQuestionType.Rows,
         FormQuestionType.Location => StructuredQuestionType.Location,
+        FormQuestionType.Email => StructuredQuestionType.Email,
         _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 

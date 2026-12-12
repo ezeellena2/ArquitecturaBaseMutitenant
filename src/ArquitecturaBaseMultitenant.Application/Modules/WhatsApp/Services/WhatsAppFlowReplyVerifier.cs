@@ -7,6 +7,8 @@ using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -116,7 +118,8 @@ internal static partial class WhatsAppFlowReplyVerifier
         string culture,
         string? offerJson)
     {
-        if (bindingProfile is not (WhatsAppFlowLimits.PreviousProfile or WhatsAppFlowLimits.Profile or WhatsAppFlowLimits.LogicProfile))
+        var logic = WhatsAppFlowLimits.IsLogicProfile(bindingProfile);
+        if (!logic && bindingProfile is not (WhatsAppFlowLimits.PreviousProfile or WhatsAppFlowLimits.Profile))
         {
             return WhatsAppFlowReplyVerification.Unknown();
         }
@@ -131,7 +134,6 @@ internal static partial class WhatsAppFlowReplyVerifier
             return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
         }
 
-        var logic = bindingProfile == WhatsAppFlowLimits.LogicProfile;
         var logicFields = logic ? ReadLogicFields(fieldMap) : null;
         if (logic && logicFields is null) return WhatsAppFlowReplyVerification.Unknown();
         var budget = fieldMap.MaxFileBytes is not null || (logic && fieldMap.Rows is not null)
@@ -215,6 +217,7 @@ internal static partial class WhatsAppFlowReplyVerifier
         return entry.Type switch
         {
             StructuredQuestionType.ShortText or StructuredQuestionType.LongText => VerifyTextField(entry, rawValue, captured),
+            StructuredQuestionType.Email => VerifyEmailField(entry, rawValue, captured),
             StructuredQuestionType.Number => VerifyNumberField(entry, rawValue, culture, captured),
             StructuredQuestionType.Date => VerifyDateField(entry, rawValue, captured),
             StructuredQuestionType.YesNo => VerifyYesNoField(entry, rawValue, captured),
@@ -222,6 +225,18 @@ internal static partial class WhatsAppFlowReplyVerifier
             StructuredQuestionType.MultiChoice => VerifyMultiChoiceField(entry, rawValue, offerMap, captured),
             _ => WhatsAppFlowReplyVerification.Unknown(),
         };
+    }
+
+    private static WhatsAppFlowReplyVerification? VerifyEmailField(WhatsAppFlowFieldEntry entry, JsonElement? rawValue,
+        List<StructuredCapturedValue> captured)
+    {
+        if (!TryReadStringField(entry, rawValue, trim: true, out var text, out var failure))
+            return failure is null ? null : FailField(EmailErrors.InvalidCode, entry);
+        var email = Email.Create(text);
+        if (email.IsFailure) return FailField(EmailErrors.InvalidCode, entry);
+
+        captured.Add(new StructuredCapturedValue(entry.FieldId) { Email = email.Value });
+        return null;
     }
 
     private static WhatsAppFlowReplyVerification? VerifyTextField(
@@ -553,7 +568,8 @@ internal static partial class WhatsAppFlowReplyVerifier
                 if (field is null
                     || string.IsNullOrWhiteSpace(field.Key)
                     || field.FieldId == Guid.Empty
-                    || !Enum.IsDefined(field.Type))
+                    || !Enum.IsDefined(field.Type)
+                    || field.Type == StructuredQuestionType.Email && bindingProfile != WhatsAppFlowLimits.EmailProfile)
                 {
                     return false;
                 }

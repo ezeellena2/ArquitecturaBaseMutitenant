@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -162,6 +163,8 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         return first.Type switch
         {
             FormQuestionType.ShortText or FormQuestionType.LongText when first.TextValue is { } text => new FormRecordTextValueResponse(text),
+            FormQuestionType.Email when Email.Create(first.TextValue) is { IsSuccess: true } email =>
+                new FormRecordTextValueResponse(DisplayFormatter.FormatEmail(email.Value)),
             FormQuestionType.Calculation when first.NumberValue is { } amount && first.Currency is { } currency =>
                 new FormRecordMoneyValueResponse(new Money(amount, CurrencyCode.Create(currency).Value)),
             FormQuestionType.Number or FormQuestionType.Calculation when first.NumberValue is { } number =>

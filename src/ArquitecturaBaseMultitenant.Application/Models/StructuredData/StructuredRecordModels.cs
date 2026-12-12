@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 
@@ -28,6 +29,8 @@ public sealed record StructuredCapturedValue(
     IReadOnlyList<StructuredChosenOption>? Choices = null,
     StructuredRecordLocation? Location = null)
 {
+    public Email? Email { get; init; }
+
     public override string ToString() => nameof(StructuredCapturedValue);
 }
 

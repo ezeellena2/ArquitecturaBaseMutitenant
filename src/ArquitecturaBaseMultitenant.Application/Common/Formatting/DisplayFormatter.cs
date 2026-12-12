@@ -474,8 +474,10 @@ public sealed class DisplayFormatter(
     private static string FormatEmail(JsonElement input)
     {
         var email = Email.Create(input.GetString());
-        return email.IsSuccess ? email.Value.DisplayValue : throw new ArgumentException("The email is invalid.", nameof(input));
+        return email.IsSuccess ? FormatEmail(email.Value) : throw new ArgumentException("The email is invalid.", nameof(input));
     }
+
+    internal static string FormatEmail(Email email) => email.DisplayValue;
 
     private static string FormatEnum(JsonElement input, CultureProfile profile)
     {

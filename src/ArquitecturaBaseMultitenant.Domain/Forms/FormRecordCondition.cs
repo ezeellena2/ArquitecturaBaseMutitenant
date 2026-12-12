@@ -1,6 +1,7 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -150,7 +151,7 @@ public sealed class FormRecordCondition
 
     public static IReadOnlyList<string> OperatorsOf(FormQuestionType questionType) => questionType switch
     {
-        FormQuestionType.ShortText or FormQuestionType.LongText => TextOperators,
+        FormQuestionType.ShortText or FormQuestionType.LongText or FormQuestionType.Email => TextOperators,
         FormQuestionType.Number or FormQuestionType.Calculation or FormQuestionType.Date => RangeOperators,
         FormQuestionType.YesNo or FormQuestionType.Choice => InOperators,
         FormQuestionType.MultiChoice => AnyOfOperators,
@@ -195,7 +196,8 @@ public sealed class FormRecordCondition
 
         return questionType switch
         {
-            FormQuestionType.ShortText or FormQuestionType.LongText => CreateText(index, fieldId, questionType, parsedOperator, @operator, rawValues),
+            FormQuestionType.ShortText or FormQuestionType.LongText or FormQuestionType.Email =>
+                CreateText(index, fieldId, questionType, parsedOperator, @operator, rawValues),
             FormQuestionType.Number or FormQuestionType.Calculation => CreateNumber(index, fieldId, questionType, parsedOperator, @operator, rawValues),
             FormQuestionType.Date => CreateDate(index, fieldId, parsedOperator, @operator, rawValues),
             FormQuestionType.YesNo => CreateYesNo(index, fieldId, parsedOperator, @operator, rawValues),
@@ -266,6 +268,7 @@ public sealed class FormRecordCondition
         {
             FormQuestionType.ShortText or FormQuestionType.LongText => row.TextValue is not null
                 && IdentifierNormalizer.FoldDiacritics(row.TextValue) == IdentifierNormalizer.FoldDiacritics(TextValue),
+            FormQuestionType.Email => string.Equals(row.TextValue, TextValue, StringComparison.Ordinal),
             FormQuestionType.Number or FormQuestionType.Calculation => row.NumberValue == NumberValue,
             FormQuestionType.Date => row.DateValue == DateValue,
             _ => false,
@@ -306,6 +309,12 @@ public sealed class FormRecordCondition
         }
 
         var clean = values[0].Trim();
+        if (questionType == FormQuestionType.Email && parsedOperator == FormRecordConditionOperator.EqualTo)
+        {
+            var email = Email.Create(clean);
+            if (email.IsFailure) return FormRecordFilterErrors.Invalid(index);
+            clean = email.Value.Value;
+        }
         if (clean.Length == 0 || clean.Length > FormsTextLimits.RecordTextValue)
         {
             return FormRecordFilterErrors.Invalid(index);

@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -21,7 +22,7 @@ public static class FormEntryErrors
 
     public static Error At(string path, Error error)
     {
-        var aggregate = error.Type == ErrorType.Validation && error.Code != FormRecordErrors.LocationInvalidCode;
+        var aggregate = error.Type == ErrorType.Validation && error.Code is not (FormRecordErrors.LocationInvalidCode or EmailErrors.InvalidCode);
         return new ValidationError(aggregate ? AnswersInvalid.Code : error.Code,
             aggregate ? AnswersInvalid.Description : error.Description,
             new Dictionary<string, string[]>(StringComparer.Ordinal) { [path] = [error.Code] }, error.Type)

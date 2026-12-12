@@ -310,6 +310,7 @@ internal static class FormRecordQueryFilters
         return (condition.Operator, condition.QuestionType) switch
         {
             (FormRecordConditionOperator.Contains, _) => answers.ApplySearch(condition.TextValue, value => value.TextValue),
+            (FormRecordConditionOperator.EqualTo, FormQuestionType.Email) => answers.Where(value => value.TextValue == condition.TextValue),
             (FormRecordConditionOperator.EqualTo, FormQuestionType.ShortText or FormQuestionType.LongText) =>
                 EqualText(answers, condition.TextValue!),
             (FormRecordConditionOperator.EqualTo, FormQuestionType.Number or FormQuestionType.Calculation) =>

@@ -6,6 +6,8 @@
 
 Un tipo nuevo, validado con la ficha de correos. Suma a todo lo que existe: el editor, el Flow (un `TextInput` de correo), el verificador, la planilla, sus filtros (`contains` y `equals`), el detalle, el Excel, las condiciones, la carga desde la web, donde ocupa una columna (141), y el PDF. No entra en el bloque: en una pregunta del bloque aparece apagada en «Tipo de respuesta», con su motivo en el tooltip, como Foto y Documento, y «Mandar por correo» ofrece solo las preguntas de afuera del bloque (196).
 
+El Flow estático puede probar presencia. La igualdad entre correos usa la normalización de `Email` y se evalúa en la app y en las reglas al recibir. Si se usa para mostrar otra pregunta, publicar solo en la app da el mismo resultado que el servidor; las comparaciones estáticas de Meta no ofrecen normalización de mayúsculas ni IDN.
+
 ## Pasos
 
 Abreviaturas: `D/`, `A/`, `I/` y `P/` son las capas del back; `F/`, el front, y `[E14]` a `[E20]`, un archivo que deja esa etapa.

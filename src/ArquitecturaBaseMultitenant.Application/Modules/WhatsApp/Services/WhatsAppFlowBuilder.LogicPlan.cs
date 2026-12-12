@@ -8,7 +8,9 @@ internal static partial class WhatsAppFlowBuilder
     private const int MaxConditionDepth = 3;
 
     private static bool HasFlowLogic(StructuredFormVersion form) =>
-        form.Questions.Any(question => question.VisibleIf is { Count: > 0 } || question.Type == StructuredQuestionType.Rows);
+        UsesEmailProfile(form) || form.Questions.Any(question => question.VisibleIf is { Count: > 0 } || question.Type == StructuredQuestionType.Rows);
+
+    private static bool UsesEmailProfile(StructuredFormVersion form) => form.Questions.Any(question => question.Type == StructuredQuestionType.Email);
 
     private static bool IsFlowInput(StructuredFormQuestion question) =>
         question.Type is not (StructuredQuestionType.Calculation or StructuredQuestionType.Rows);

@@ -111,7 +111,7 @@ internal sealed class WhatsAppFormCardBuilder(
     {
         var type = value.Type switch
         {
-            StructuredQuestionType.ShortText => WhatsAppFormValueType.ShortText,
+            StructuredQuestionType.ShortText or StructuredQuestionType.Email => WhatsAppFormValueType.ShortText,
             StructuredQuestionType.LongText => WhatsAppFormValueType.LongText,
             StructuredQuestionType.Number => WhatsAppFormValueType.Number,
             StructuredQuestionType.Date => WhatsAppFormValueType.Date,

@@ -236,7 +236,7 @@ internal sealed class FormRecordWriter(
 
         var capturedNonEmpty = captured
             .Where(v => v.Text is not null || v.Number is not null || v.Date is not null || v.Bool is not null
-                || v.Choices is { Count: > 0 } || v.Location is not null)
+                || v.Choices is { Count: > 0 } || v.Location is not null || v.Email is not null)
             .ToArray();
 
         if (storedByField.Count != capturedNonEmpty.Length) return false;
@@ -271,6 +271,7 @@ internal sealed class FormRecordWriter(
 
         if (storedRows.Length != 1) return false;
         var row = storedRows[0];
+        if (incoming.Email is { } email) return row.Type == FormQuestionType.Email && row.TextValue == email.Value;
         if (incoming.Text is not null) return string.Equals(row.TextValue, incoming.Text, StringComparison.Ordinal);
         if (incoming.Number is not null) return row.NumberValue == incoming.Number;
         if (incoming.Date is not null) return row.DateValue == incoming.Date;

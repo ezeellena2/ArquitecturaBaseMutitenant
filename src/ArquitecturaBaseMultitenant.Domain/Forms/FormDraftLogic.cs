@@ -179,7 +179,8 @@ public static class FormDraftLogic
 
         if (question.RowsOf is null) currentBlock = null;
         if (question.Rows is not null || (question.RowsOf.HasValue && (question.RowsOf != currentBlock
-            || question.Type is FormQuestionType.MultiChoice or FormQuestionType.Photo or FormQuestionType.Document or FormQuestionType.Location)))
+            || question.Type is FormQuestionType.MultiChoice or FormQuestionType.Photo or FormQuestionType.Document or FormQuestionType.Location
+                or FormQuestionType.Email)))
             return FormDraftErrors.RowsInvalid(index);
 
         return null;
@@ -223,6 +224,7 @@ public static class FormDraftLogic
     {
         FormConditionOperators.Answered or FormConditionOperators.Unanswered =>
             type is not (FormQuestionType.Calculation or FormQuestionType.Rows or FormQuestionType.Location),
+        FormConditionOperators.EqualTo when type == FormQuestionType.Email => true,
         FormConditionOperators.EqualTo or FormConditionOperators.GreaterOrEqual or FormConditionOperators.LessOrEqual =>
             type is FormQuestionType.Number or FormQuestionType.Date,
         FormConditionOperators.In => type is FormQuestionType.Choice or FormQuestionType.YesNo,

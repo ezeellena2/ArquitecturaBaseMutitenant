@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -49,8 +50,7 @@ internal static class FormRecordLogicPolicy
             if (shown.Value && (question.DependsOnFieldId is not { } source || !hidden.Contains(source)))
             {
                 if (capture.InvalidFieldIds.Contains(question.FieldId))
-                    return isWeb ? FormEntryErrors.At($"questions.{question.FieldId:D}", question.Type == FormQuestionType.Location
-                        ? FormRecordErrors.LocationInvalid : FormRecordErrors.InvalidResponse) : FormRecordErrors.InvalidResponse;
+                    return isWeb ? FormEntryErrors.At($"questions.{question.FieldId:D}", InvalidInput(question.Type)) : FormRecordErrors.InvalidResponse;
                 visible.Add(question);
             }
             else
@@ -69,6 +69,13 @@ internal static class FormRecordLogicPolicy
             ? new FormRecordCapturePlan(visible, received, [.. hidden], block, children, rows.Value)
             : isWeb && block is not null ? FormEntryErrors.At($"questions.{block.FieldId:D}", rows.Error) : rows.Error;
     }
+
+    private static Error InvalidInput(FormQuestionType type) => type switch
+    {
+        FormQuestionType.Location => FormRecordErrors.LocationInvalid,
+        FormQuestionType.Email => EmailErrors.Invalid,
+        _ => FormRecordErrors.InvalidResponse,
+    };
 
     public static Result<FormRecordSealedCapture> Seal(FormRecordCapturePlan plan, FormRecordCatalogContext catalogContext,
         string channel = FormRecord.WhatsAppChannel)
@@ -176,6 +183,7 @@ internal static class FormRecordLogicPolicy
         if (value is null) return [];
         if (value.Choices is { Count: > 0 } choices)
             return [.. choices.Where(choice => choice is not null).Select(choice => new FormRecordConditionValue(ChoiceId: choice.ChoiceId))];
+        if (value.Email is { } email) return [new FormRecordConditionValue(email.Value)];
         if (string.IsNullOrWhiteSpace(value.Text) && value.Number is null && value.Date is null && value.Bool is null) return [];
         return [new FormRecordConditionValue(value.Text?.Trim(), value.Number, value.Date, value.Bool)];
     }

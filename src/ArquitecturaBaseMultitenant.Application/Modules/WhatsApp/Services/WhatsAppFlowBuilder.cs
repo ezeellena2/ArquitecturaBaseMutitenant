@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -327,7 +328,7 @@ internal static partial class WhatsAppFlowBuilder
 
     internal static IReadOnlyList<WhatsAppFlowChildTarget> ReadSealedChildTargets(WhatsAppFlowBindingRow binding)
     {
-        if (binding.Profile != WhatsAppFlowLimits.LogicProfile) return [];
+        if (!WhatsAppFlowLimits.IsLogicProfile(binding.Profile)) return [];
         try
         {
             var map = JsonSerializer.Deserialize<WhatsAppFlowFieldMap>(binding.FieldMap, CompactJson);
@@ -411,6 +412,8 @@ internal static partial class WhatsAppFlowBuilder
 
     private static void CheckQuestion(int index, StructuredFormQuestion question, List<StructuredFormIssue> issues)
     {
+        if (question.Type == StructuredQuestionType.Email && question.RowsOf is not null)
+            issues.Add(new StructuredFormIssue(question.FieldId, null, null, $"questions.{index}.type", WhatsAppErrors.FlowUnsupportedConfigurationCode));
         var labelLimit = question.Type switch
         {
             StructuredQuestionType.YesNo or StructuredQuestionType.MultiChoice => WhatsAppFlowLimits.LabelExtended,
@@ -485,16 +488,17 @@ internal static partial class WhatsAppFlowBuilder
             case StructuredQuestionType.Photo or StructuredQuestionType.Document:
                 return BuildPicker(question, key, help, maxFileKiB);
 
-            case StructuredQuestionType.ShortText:
+            case StructuredQuestionType.ShortText or StructuredQuestionType.Email:
                 {
+                    var email = question.Type == StructuredQuestionType.Email;
                     var node = new JsonObject
                     {
                         ["type"] = "TextInput",
                         ["name"] = key,
                         ["label"] = question.Label,
-                        ["input-type"] = "text",
+                        ["input-type"] = email ? "email" : "text",
                         ["required"] = question.Required,
-                        ["max-chars"] = question.MaxLength ?? StructuredAnswerRules.DefaultShortTextChars,
+                        ["max-chars"] = email ? Email.MaxLength : question.MaxLength ?? StructuredAnswerRules.DefaultShortTextChars,
                     };
                     if (help is not null) node["helper-text"] = help;
                     return node;
@@ -709,6 +713,7 @@ internal static partial class WhatsAppFlowBuilder
             var valueBytes = question.Type switch
             {
                 StructuredQuestionType.ShortText => 2 + (6 * (question.MaxLength ?? StructuredAnswerRules.DefaultShortTextChars)),
+                StructuredQuestionType.Email => 2 + (6 * Email.MaxLength),
                 StructuredQuestionType.LongText => 2 + (6 * (question.MaxLength ?? StructuredAnswerRules.DefaultLongTextChars)),
                 StructuredQuestionType.Number => 62,
                 StructuredQuestionType.Date => 12,

@@ -29,7 +29,8 @@ internal static class FormRulesPolicy
     }
 
     public static bool RequiresRecordRead(IReadOnlyList<FormRule> rules) => rules.SelectMany(rule => rule.Actions).Any(action =>
-        AttachesPdf(action) || MessageFields(action.Text).Any() || action.Template?.Variables.Any(variable => MessageFields(variable).Any()) == true);
+        AttachesPdf(action) || action is { Kind: FormRuleActionKind.SendEmail, EmailRecipient.Kind: FormEmailRecipientKind.Answer }
+        || MessageFields(action.Text).Any() || action.Template?.Variables.Any(variable => MessageFields(variable).Any()) == true);
 
     public static IReadOnlyList<FormRule> Normalize(IReadOnlyList<FormRule> rules) => [.. rules.Select(rule => rule with
     {
@@ -116,8 +117,7 @@ internal static class FormRulesPolicy
         FormEmailRecipientKind.Role => Supplied(recipient.RoleId),
         FormEmailRecipientKind.Member => Supplied(recipient.UserId),
         FormEmailRecipientKind.Address => Email.Create(recipient.Address).IsSuccess,
-        FormEmailRecipientKind.Answer => recipient.FieldId is { } id && questions.GetValueOrDefault(id) is { RowsOf: null } question
-            && string.Equals(question.Type.ToString(), "Email", StringComparison.Ordinal),
+        FormEmailRecipientKind.Answer => recipient.FieldId is { } id && questions.GetValueOrDefault(id) is { RowsOf: null, Type: FormQuestionType.Email },
         _ => false,
     };
 

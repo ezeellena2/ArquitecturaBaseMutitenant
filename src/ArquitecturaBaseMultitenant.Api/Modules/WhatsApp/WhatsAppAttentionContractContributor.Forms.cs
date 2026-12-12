@@ -11,7 +11,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
     private const string FormsPreviewPath = "/api/organization/forms/{id}/versions/{versionId}/preview";
 
     private static readonly string[] UnsupportedConditionReasons =
-        ["number", "date", "multiple", "catalogValues", "chain", "unansweredConditional", "file"];
+        ["number", "date", "multiple", "catalogValues", "chain", "unansweredConditional", "file", "email"];
 
     private static void DescribeFormSchemas(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
     {

@@ -181,8 +181,9 @@ internal static partial class WhatsAppFlowBuilder
             {
                 VisibleIf = field.Question.VisibleIf is { Count: > 0 } conditionsOfQuestion ? conditionsOfQuestion : null,
             }).ToArray();
-            var map = JsonSerializer.Serialize(new WhatsAppFlowFieldMap(WhatsAppFlowLimits.LogicProfile, entries, maxFileBytes, rows, childTargets), CompactJson);
-            var flow = new WhatsAppBuiltFlow(WhatsAppFlowLimits.LogicProfile, json, bytes, Convert.ToHexStringLower(SHA256.HashData(bytes)), map, childTargets);
+            var profile = UsesEmailProfile(form) ? WhatsAppFlowLimits.EmailProfile : WhatsAppFlowLimits.LogicProfile;
+            var map = JsonSerializer.Serialize(new WhatsAppFlowFieldMap(profile, entries, maxFileBytes, rows, childTargets), CompactJson);
+            var flow = new WhatsAppBuiltFlow(profile, json, bytes, Convert.ToHexStringLower(SHA256.HashData(bytes)), map, childTargets);
             return new LogicBuild(flow, componentCount);
         }
 

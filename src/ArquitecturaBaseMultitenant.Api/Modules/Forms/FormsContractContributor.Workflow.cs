@@ -268,8 +268,6 @@ internal sealed partial class FormsContractContributor
             rows.MaxItems = Domain.Forms.FormDraftLogic.MaxRows;
         }
         if (Property(schemas, nameof(FormApprovalContinuationResponse), "items") is { } tasks) tasks.MaxItems = 10;
-        if (LogicSchema(schemas, "FormQuestionType") is { } questionType)
-            ExtendLogicEnum(questionType, "Email");
     }
 
     private static void DescribeWorkflowChanges(OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation)

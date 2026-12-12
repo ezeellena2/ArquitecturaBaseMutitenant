@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
@@ -97,6 +98,9 @@ internal static class FormEntryAnswerPolicy
         {
             FormQuestionType.ShortText or FormQuestionType.LongText when value.ValueKind == JsonValueKind.String =>
                 new(id, Text: TextNormalizer.Clean(value.GetString())),
+            FormQuestionType.Email when value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetString()) => new(id),
+            FormQuestionType.Email when value.ValueKind == JsonValueKind.String && Email.Create(value.GetString()) is { IsSuccess: true } email =>
+                new StructuredCapturedValue(id) { Email = email.Value },
             FormQuestionType.Number when value.ValueKind == JsonValueKind.String && value.GetString() is { Length: <= 64 } number
                 && FormCatalogValueText.TryParseNumber(number, wholeNumber: false, out var parsed) => new(id, Number: parsed),
             FormQuestionType.Date when value.ValueKind == JsonValueKind.String

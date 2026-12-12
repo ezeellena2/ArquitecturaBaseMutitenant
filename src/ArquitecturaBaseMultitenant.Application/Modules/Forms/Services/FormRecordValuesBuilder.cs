@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
@@ -57,10 +58,13 @@ internal static class FormRecordValuesBuilder
     {
         if (captured?.Location is not null && question.Type != FormQuestionType.Location)
             return FormRecordErrors.InvalidResponse;
+        if (captured?.Email is not null && question.Type != FormQuestionType.Email)
+            return FormRecordErrors.InvalidResponse;
 
         return question.Type switch
         {
             FormQuestionType.ShortText or FormQuestionType.LongText => PrepareTextValue(question, captured, factories),
+            FormQuestionType.Email => PrepareEmail(question, captured, factories),
             FormQuestionType.Number => PrepareNumberValue(question, captured, factories),
             FormQuestionType.Date => PrepareDateValue(question, captured, factories),
             FormQuestionType.YesNo => PrepareYesNoValue(question, captured, factories),
@@ -70,6 +74,17 @@ internal static class FormRecordValuesBuilder
             FormQuestionType.Photo or FormQuestionType.Document when captured is null => Result.Success(),
             _ => FormRecordErrors.InvalidResponse,
         };
+    }
+
+    private static Result PrepareEmail(FormDraftQuestion question, StructuredCapturedValue? captured, List<Func<Guid, FormRecordValue>> factories)
+    {
+        if (captured is { Text: not null } or { Number: not null } or { Date: not null } or { Bool: not null } or { Choices: not null })
+            return EmailErrors.Invalid;
+        if (captured?.Email is not { } email) return question.Required ? EmailErrors.Invalid : Result.Success();
+
+        var id = question.FieldId;
+        factories.Add(recordId => FormRecordValue.ForEmail(recordId, id, email));
+        return Result.Success();
     }
 
     private static Result PrepareLocation(FormDraftQuestion question, StructuredCapturedValue? captured,

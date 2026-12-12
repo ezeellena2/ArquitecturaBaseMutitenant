@@ -19,7 +19,7 @@
 - **Front:** `z.string().trim().toLowerCase().email()` como guía, con los mismos casos. Decide el back.
 
 ## Prohibido
-- `string` suelto para un correo en una entidad o un modelo (las únicas excepciones son `LoginMethod.Value` y las copias heredadas `ApplicationUser.Email` y `ApplicationUser.NormalizedEmail`, descriptas arriba).
+- `string` suelto para un correo en una entidad o un modelo. Además de `LoginMethod.Value` y las copias de Identity, una respuesta de Formularios de tipo `Email` conserva `Email.Value` en la columna genérica `TextValue`. Solo se escribe a partir de `Email`, en `FormRecordValue.ForEmail`. La planilla, el PDF y la tarjeta usan el valor legible de `DisplayFormatter`.
 - Expresiones regulares propias.
 - Trucos de un proveedor, como sacar los puntos o lo que va después del `+` en Gmail: mezclarían personas distintas.
 - Comparar sin normalizar.

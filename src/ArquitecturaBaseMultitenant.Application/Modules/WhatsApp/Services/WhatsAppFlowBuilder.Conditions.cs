@@ -65,6 +65,7 @@ internal static partial class WhatsAppFlowBuilder
             StructuredQuestionType.Date when condition.Operator is "gte" or "lte" => "date",
             StructuredQuestionType.MultiChoice => "multiple",
             StructuredQuestionType.Photo or StructuredQuestionType.Document => "file",
+            StructuredQuestionType.Email when condition.Operator == "equals" => "email",
             StructuredQuestionType.Choice when controller.CatalogId is not null && condition.Values.Count > 1 => "catalogValues",
             _ when condition.Operator == "unanswered" && controller.VisibleIf is { Count: > 0 } => "unansweredConditional",
             _ => null,

@@ -28,6 +28,13 @@ public sealed class FormRecordValue : FormRecordStoredValue, ITenantOwned
         return new FormRecordValue { RecordId = recordId, FieldId = fieldId, Position = 0, Type = type, TextValue = value };
     }
 
+    public static FormRecordValue ForEmail(Guid recordId, Guid fieldId, Email value)
+    {
+        RequireIds(recordId, fieldId);
+        ArgumentNullException.ThrowIfNull(value);
+        return new FormRecordValue { RecordId = recordId, FieldId = fieldId, Position = 0, Type = FormQuestionType.Email, TextValue = value.Value };
+    }
+
     public static FormRecordValue ForNumber(Guid recordId, Guid fieldId, decimal value) =>
         ForNumeric(recordId, fieldId, FormQuestionType.Number, value);
 

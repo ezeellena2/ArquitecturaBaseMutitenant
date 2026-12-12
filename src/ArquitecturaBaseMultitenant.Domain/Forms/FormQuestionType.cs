@@ -15,6 +15,7 @@ public enum FormQuestionType
     Calculation,
     Rows,
     Location,
+    Email,
 }
 
 /// <summary>Origen permitido de la foto que responde a una pregunta.</summary>

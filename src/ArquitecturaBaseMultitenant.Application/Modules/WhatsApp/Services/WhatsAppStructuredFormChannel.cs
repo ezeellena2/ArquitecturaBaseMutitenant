@@ -432,9 +432,9 @@ internal sealed class WhatsAppStructuredFormChannel(
         IReadOnlyList<WhatsAppFlowChildTarget> childTargets, IReadOnlyList<string> pointers, CancellationToken ct)
     {
         var issues = WhatsAppFlowBuilder.MapValidationPointers(childTargets, pointers,
-            reportUnlocated: binding.Profile == WhatsAppFlowLimits.LogicProfile);
+            reportUnlocated: WhatsAppFlowLimits.IsLogicProfile(binding.Profile));
         var code = issues.Any(issue => issue.Code == WhatsAppErrors.FlowValidationFailedCode)
-            || binding.Profile != WhatsAppFlowLimits.LogicProfile
+            || !WhatsAppFlowLimits.IsLogicProfile(binding.Profile)
             ? WhatsAppErrors.FlowValidationFailedCode
             : WhatsAppErrors.FlowValidationUnlocatedCode;
         await publicationService.CompleteStepAsync(binding.Id,
