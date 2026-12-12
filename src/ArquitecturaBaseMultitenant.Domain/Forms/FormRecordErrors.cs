@@ -26,6 +26,12 @@ public static class FormRecordErrors
     public const string NotAllowedCode = "Forms.Record.NotAllowed";
     public static readonly Error NotAllowed = Error.Forbidden(NotAllowedCode, "They can no longer answer forms.");
 
+    public static readonly Error NotCorrectable = Error.Conflict("Forms.Record.NotCorrectable", "This response can no longer be changed.");
+    public static readonly Error Superseded = Error.Conflict("Forms.Record.Superseded", "This response was replaced by a correction.");
+    public static readonly Error AlreadyVoided = Error.Conflict("Forms.Record.AlreadyVoided", "This response was already voided.");
+    public static readonly Error ReasonRequired = Error.Validation("Forms.Record.ReasonRequired", "Enter the reason.");
+    public static readonly Error ReasonTooLong = Error.Validation("Forms.Record.ReasonTooLong", "Use no more than 500 characters for the reason.");
+
     public const string LocationInvalidCode = "Forms.Record.LocationInvalid";
     public static readonly Error LocationInvalid = Error.Validation(LocationInvalidCode, "The location is invalid.");
 

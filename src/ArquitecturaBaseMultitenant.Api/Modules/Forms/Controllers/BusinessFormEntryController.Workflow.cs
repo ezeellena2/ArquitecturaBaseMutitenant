@@ -94,9 +94,9 @@ public sealed partial class BusinessFormEntryController
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult VoidOwn([FromRoute] Guid id,
+    public async Task<IActionResult> VoidOwn([FromRoute] Guid id,
         [FromRoute] Guid recordId,
-        [FromBody] FormRecordVoidHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromBody] FormRecordVoidHttpRequest request, CancellationToken ct) =>
+        (await voids.VoidAsync(id, recordId, new FormRecordVoidRequest(request.Reason, request.Version), own: true, ct))
+            .ToActionResult(this);
 }

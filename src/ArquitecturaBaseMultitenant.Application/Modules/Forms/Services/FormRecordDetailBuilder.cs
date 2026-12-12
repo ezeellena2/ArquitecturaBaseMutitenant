@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -12,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// cuándo; la conversación y su bandeja, solo si el módulo dice que quien mira puede atenderla (<see cref="IStructuredRecordOriginSource"/>).
 /// Forms no sabe de WhatsApp: sin el módulo no hay origen.
 /// </summary>
-internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStructuredRecordOriginSource origins)
+internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStructuredRecordOriginSource origins, FormRecordMutationGuard mutation)
 {
     // Los nombres de conversationInbox, los mismos de ?inbox= en la bandeja de WhatsApp.
     private const string Customers = "customers";
@@ -24,8 +25,11 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
         ArgumentNullException.ThrowIfNull(detail);
         var isWeb = detail.Record.Channel == FormRecord.WebChannel;
         var origin = isWeb ? null : await origins.FindAsync(detail.SourceKey, ct);
-        var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, detail.Files, origin?.SentByUserId,
+        var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, detail.Files,
+            [origin?.SentByUserId, detail.CorrectedByUserId, detail.VoidedByUserId],
             detail.ItemValues, ct);
+        var canChange = await mutation.CanChangeAsync(detail.Record.RespondentUserId, detail.Record.State,
+            schema.OwnRespondentUserId is not null, ct);
         var version = schema.VersionsById[detail.Record.VersionId];
         return new FormRecordDetailResponse(
             row.Id,
@@ -56,8 +60,18 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
             Corrected = row.Corrected,
             HasPdf = row.HasPdf,
             SupersededBy = detail.SupersededBy,
+            Version = detail.Version,
+            CanCorrect = canChange,
+            CanVoid = canChange,
+            CorrectedBy = detail.CorrectedAtUtc is { } correctedAt
+                ? new FormWorkflowActorResponse(ActorName(names, detail.CorrectedByUserId), correctedAt) : null,
+            Voided = detail.VoidedAtUtc is { } voidedAt && detail.VoidReason is { } reason
+                ? new FormRecordVoidedResponse(ActorName(names, detail.VoidedByUserId), voidedAt, reason) : null,
         };
     }
+
+    private static string ActorName(FormRecordRespondentNames names, Guid? userId) =>
+        Name(names, userId) ?? FormsTexts.Get("RecordExport.Respondent.Unknown");
 
     private static string? Name(FormRecordRespondentNames names, Guid? userId) =>
         userId is { } id ? names.Accounts.GetValueOrDefault(id) : null;

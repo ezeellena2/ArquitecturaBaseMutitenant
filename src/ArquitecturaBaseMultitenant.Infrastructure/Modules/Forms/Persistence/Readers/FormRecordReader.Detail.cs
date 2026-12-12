@@ -24,6 +24,12 @@ internal sealed partial class FormRecordReader
                            {
                                Row = row,
                                record.SourceKey,
+                               record.Version,
+                               record.CorrectedByUserId,
+                               record.CorrectedAtUtc,
+                               record.VoidedByUserId,
+                               record.VoidedAtUtc,
+                               record.VoidReason,
                                version.TitlesJson,
                                SupersededBy = record.SupersededAtUtc == null ? null : current.Where(latest => latest.Number == record.Number)
                                    .Select(latest => (Guid?)latest.Id).FirstOrDefault(),
@@ -35,6 +41,12 @@ internal sealed partial class FormRecordReader
         return new FormRecordDetailRow(found.Row, found.SourceKey, found.TitlesJson, values)
         {
             SupersededBy = found.SupersededBy,
+            Version = found.Version,
+            CorrectedByUserId = found.CorrectedByUserId,
+            CorrectedAtUtc = found.CorrectedAtUtc,
+            VoidedByUserId = found.VoidedByUserId,
+            VoidedAtUtc = found.VoidedAtUtc,
+            VoidReason = found.VoidReason,
             Files = await FilesAsync(tenantId, [recordId], ct),
             ItemValues = values.Any(value => value.Type == FormQuestionType.Rows)
                 ? await ListRowValuesByRecordIdsAsync(tenantId, [recordId], ct)

@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -22,7 +23,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RecordsCorrect)]
-public sealed class BusinessFormCorrectionsController : ControllerBase
+public sealed class BusinessFormCorrectionsController(IFormRecordVoidService voids) : ControllerBase
 {
     [HttpGet("{id:guid}/records/{recordId:guid}/correction")]
     [ProducesResponseType<FormRecordCorrectionResponse>(200)]
@@ -81,9 +82,9 @@ public sealed class BusinessFormCorrectionsController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult Void([FromRoute] Guid id,
+    public async Task<IActionResult> Void([FromRoute] Guid id,
         [FromRoute] Guid recordId,
-        [FromBody] FormRecordVoidHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromBody] FormRecordVoidHttpRequest request, CancellationToken ct) =>
+        (await voids.VoidAsync(id, recordId, new FormRecordVoidRequest(request.Reason, request.Version), own: false, ct))
+            .ToActionResult(this);
 }

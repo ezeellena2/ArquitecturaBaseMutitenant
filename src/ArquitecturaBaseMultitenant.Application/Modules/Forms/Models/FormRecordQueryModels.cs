@@ -274,6 +274,12 @@ public sealed record FormRecordDetailRow(
     IReadOnlyList<FormRecordValueRow> Values)
 {
     public Guid? SupersededBy { get; init; }
+    public uint Version { get; init; }
+    public Guid? CorrectedByUserId { get; init; }
+    public DateTime? CorrectedAtUtc { get; init; }
+    public Guid? VoidedByUserId { get; init; }
+    public DateTime? VoidedAtUtc { get; init; }
+    public string? VoidReason { get; init; }
     public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
     public IReadOnlyList<FormRecordRowValueRow> ItemValues { get; init; } = [];
 

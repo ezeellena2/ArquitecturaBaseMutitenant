@@ -40,7 +40,7 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         ArgumentNullException.ThrowIfNull(files);
         if (rows.Count == 0) return [];
 
-        var people = await PeopleAsync(rows, null, ct);
+        var people = await PeopleAsync(rows, [], ct);
         var valuesByRecord = values.ToLookup(value => value.RecordId);
         var filesByRecord = files.ToLookup(file => file.RecordId);
         var itemsByRecord = itemValues?.ToLookup(item => item.Value.RecordId);
@@ -48,27 +48,27 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     }
 
     /// <summary>
-    /// La fila de una sola respuesta (su detalle, B7) y los nombres leídos para armarla: con <paramref name="account"/>, el de esa
-    /// cuenta también (quien la mandó por WhatsApp), en el mismo pedido que el de quien cargó.
+    /// La fila de una respuesta y los nombres de <paramref name="accountIds"/>, en el mismo pedido que el de quien cargó.
     /// </summary>
     public async Task<(FormRecordRowResponse Row, FormRecordRespondentNames Names)> BuildOneAsync(FormRecordSchema schema,
-        FormRecordPageRow row, IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, Guid? account,
+        FormRecordPageRow row, IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, IReadOnlyList<Guid?> accountIds,
         IReadOnlyList<FormRecordRowValueRow> itemValues, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(files);
-        var people = await PeopleAsync([row], account, ct);
+        var people = await PeopleAsync([row], accountIds, ct);
         return (Row(schema, row, people, values, files, itemValues), people.Names);
     }
 
-    // Los nombres de quienes cargaron (y de una cuenta más) y los de sus empresas: un pedido de cada uno, y ninguno sin ids.
-    private async Task<FormRecordPeople> PeopleAsync(IReadOnlyCollection<FormRecordPageRow> rows, Guid? account, CancellationToken ct)
+    // Los nombres de quienes cargaron y de las cuentas de la actividad, en un solo pedido.
+    private async Task<FormRecordPeople> PeopleAsync(IReadOnlyCollection<FormRecordPageRow> rows, IReadOnlyList<Guid?> accountIds,
+        CancellationToken ct)
     {
         var companyIds = rows.SelectMany(row => row.CompanyIds).Distinct().ToArray();
         var named = rows.Select(row => (row.RespondentKind, row.RespondentId));
-        var names = await respondents.FindNamesAsync(account is null ? named : named.Append((FormRespondentKind.Member, account)), ct);
+        var names = await respondents.FindNamesAsync(named.Concat(accountIds.Select(id => (FormRespondentKind.Member, id))), ct);
         var companies = companyIds.Length == 0
             ? new Dictionary<Guid, string>()
             : (await members.ListCompaniesByIdAsync(companyIds, ct)).ToDictionary(company => company.Id, company => company.Name);

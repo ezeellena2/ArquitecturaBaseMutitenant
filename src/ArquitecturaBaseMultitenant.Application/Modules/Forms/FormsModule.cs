@@ -86,6 +86,8 @@ public static class FormsModule
         services.AddScoped<FormActionRoleGuard>();
         services.AddScoped<IFormActionEffect, FormApprovalEffect>();
         services.AddScoped<IFormApprovalService, FormApprovalService>();
+        services.AddScoped<FormRecordMutationGuard>();
+        services.AddScoped<IFormRecordVoidService, FormRecordVoidService>();
         services.AddScoped<IFormApprovalQueueService, FormApprovalQueueService>();
         services.AddScoped<FormApprovalAccessGuard>();
         services.AddScoped<FormApprovalNoticeIssuer>();
