@@ -44,6 +44,9 @@ internal sealed class PrivacyKeyHasher(IOptions<LoginCodeHashOptions> options) :
             organizationId.ToString("D", CultureInfo.InvariantCulture), subjectKind, subjectId.ToString("D", CultureInfo.InvariantCulture)));
     }
 
+    public string ForConversationTopicReporter(Guid organizationId, Guid topicId, Guid subjectId) =>
+        Convert.ToHexStringLower(Hash("conversation-topic-reporter:v1", organizationId, topicId, subjectId));
+
     private string ForMessageQuota(MessageQuotaScope scope, string value) =>
         Convert.ToHexStringLower(Hash("message-quota:v1", scope.ToString(), value));
 

@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Actions;
+using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -9,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog catalog, WhatsAppAssistantCounterGuard counter,
     WhatsAppReplyIssuer replies, WhatsAppAssistantActionWriter actions,
-    IStructuredMissingFormSink missingForms, IStructuredFormSource forms)
+    IStructuredMissingFormSink missingForms, IStructuredFormSource forms, ConversationTopicWriter<WhatsAppUnansweredTopic> topicWriter)
 {
     internal void SaveDraft(WhatsAppChat chat, Guid turnId, ConversationAgentConfig config, string? text, DateTime nowUtc)
     {
@@ -48,9 +50,21 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
             return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct,
                 reasonCode: saved.Error.Code);
         }
+        var askedAtUtc = turn.Messages.Last(item => item.Id == turn.TurnId).AtUtc;
+        var reporter = turn.Recipient.UserId ?? turn.Recipient.ContactId ?? chat.Id;
         if (proposal.MissingForm is { } missing)
-            await missingForms.RecordAsync(missing with { TurnId = turn.TurnId, ChannelConversationId = chat.Id }, ct);
+            await missingForms.RecordAsync(FromTurn(missing), ct);
+        if (proposal.UnansweredTopic is { } unanswered)
+            await topicWriter.RecordAsync(FromTurn(unanswered), (topic, description, at) => new WhatsAppUnansweredTopic(topic, description, at), ct);
         return Result.Success();
+
+        StructuredMissingForm FromTurn(StructuredMissingForm topic) => topic with
+        {
+            TurnId = turn.TurnId,
+            ChannelConversationId = chat.Id,
+            ReporterId = reporter,
+            AskedAtUtc = askedAtUtc,
+        };
     }
 
     internal async Task<Result> HandoffAsync(WhatsAppChat chat, WhatsAppNeedsPersonReason reason, string? text, DateTime nowUtc,

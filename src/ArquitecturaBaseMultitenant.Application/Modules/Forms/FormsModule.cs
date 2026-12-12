@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotenc
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
@@ -11,6 +12,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms;
@@ -65,6 +68,9 @@ public static class FormsModule
         services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();
         services.AddScoped<IFormSettingsService, FormSettingsService>();
         services.AddScoped<IFormRuleService, FormRuleService>();
+        services.AddScoped<IFormMissingTopicService, FormMissingTopicService>();
+        services.AddScoped<IStructuredMissingFormSink, FormMissingTopicSink>();
+        services.AddScoped<ConversationTopicWriter<FormMissingTopic>>();
         services.AddScoped<IFormSuggestionService, FormSuggestionService>();
         services.AddScoped<FormSuggestionAccessGuard>();
         services.AddScoped<FormSuggestionRuntimeBuilder>();

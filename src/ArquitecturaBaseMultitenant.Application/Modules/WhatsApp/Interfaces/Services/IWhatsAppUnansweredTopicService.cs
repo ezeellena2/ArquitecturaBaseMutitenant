@@ -1,0 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+
+public interface IWhatsAppUnansweredTopicService : IConversationTopicService;

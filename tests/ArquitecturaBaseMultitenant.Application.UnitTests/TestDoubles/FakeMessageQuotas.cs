@@ -49,4 +49,8 @@ internal sealed class FakePrivacyKeyHasher : IPrivacyKeyHasher
     public string ForWindowQuotaSubject(Guid organizationId, WindowQuotaSubjectKind kind, Guid subjectId) =>
         Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes($"{organizationId:D}:{kind}:{subjectId:D}")));
+
+    public string ForConversationTopicReporter(Guid organizationId, Guid topicId, Guid subjectId) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"topic:{organizationId:D}:{topicId:D}:{subjectId:D}")));
 }

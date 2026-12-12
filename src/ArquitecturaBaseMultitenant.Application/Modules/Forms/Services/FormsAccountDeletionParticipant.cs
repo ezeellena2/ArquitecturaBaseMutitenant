@@ -1,10 +1,12 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Files;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -18,6 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormsAccountDeletionParticipant(
     IFormsAccountDeletionCleanupRepository cleanup,
     IFormRecordDocumentRepository documents,
+    IConversationTopicRepository<FormMissingTopic> topics,
     StoredFileWriter files,
     IOutbox outbox,
     ITenantContext tenant) : IAccountDeletionParticipant
@@ -52,6 +55,7 @@ internal sealed class FormsAccountDeletionParticipant(
                 await cleanup.RemoveUserLocationsAsync(context.UserId, ct);
                 await PurgeWorkflowAsync(context.UserId, ct);
                 await cleanup.ClearRowMemberLabelsAsync(context.UserId, ct);
+                await topics.ClearReviewerAsync(context.UserId, ct);
 
                 var leases = await cleanup.ListWorkLeasesAsync(context.UserId, ct);
                 if (leases.Count > 0)

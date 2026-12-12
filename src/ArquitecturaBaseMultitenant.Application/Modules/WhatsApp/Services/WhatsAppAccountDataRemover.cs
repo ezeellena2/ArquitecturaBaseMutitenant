@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
@@ -8,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
     IWhatsAppConversationLinkRepository links, IWhatsAppFlowSessionRepository flowSessions, WhatsAppLiveNoticeIssuer liveNotices,
-    IWhatsAppAttentionRepository attention)
+    IWhatsAppAttentionRepository attention, IConversationTopicRepository<WhatsAppUnansweredTopic> topics)
 {
     internal async Task ForgetOrganizationAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
@@ -20,6 +22,7 @@ internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, 
         await liveNotices.OrganizationAsync([.. taken.Select(chat => chat.Id)], ct);
         foreach (var message in await chats.ListAuthoredByAsync(userId, ct)) message.ForgetAuthor(userId);
         await attention.ClearAuthorAsync(userId, ct);
+        await topics.ClearReviewerAsync(userId, ct);
         await chats.ClearReceivedLocationsAsync(userId, ct);
         foreach (var session in await flowSessions.ListInvolvingUserAsync(userId, ct)) session.ForgetUser(userId);
     }

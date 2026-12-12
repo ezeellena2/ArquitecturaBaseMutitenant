@@ -10,6 +10,7 @@ public interface IPrivacyKeyHasher
     string ForSubject(MessageQuotaScope scope, Guid id);
     string ForWhatsAppCodeAddress(string? ipAddress, string phoneNumberId, DateOnly dayUtc);
     string ForWindowQuotaSubject(Guid organizationId, WindowQuotaSubjectKind kind, Guid subjectId);
+    string ForConversationTopicReporter(Guid organizationId, Guid topicId, Guid subjectId);
 }
 
 public enum WindowQuotaSubjectKind

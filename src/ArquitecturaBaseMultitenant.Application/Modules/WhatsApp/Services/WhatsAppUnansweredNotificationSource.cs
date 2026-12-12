@@ -1,0 +1,29 @@
+using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+
+internal sealed class WhatsAppUnansweredNotificationSource(IConversationTopicRepository<WhatsAppUnansweredTopic> topics,
+    IFeatureService features) : INotificationSource
+{
+    public const string Kind = "assistantUnanswered";
+
+    public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken ct)
+    {
+        if (context.Access != Access.Business || !context.Can(Permissions.WhatsApp.Manage) ||
+            !await features.IsEnabledAsync(WhatsAppFeature.Key, ct) || !await features.IsEnabledAsync("assistant", ct)) return [];
+
+        var page = await topics.ListAsync(new ConversationTopicListRequest { PageSize = 1 }, ct);
+        if (page.Items.Count == 0) return [];
+        var latest = page.Items[0];
+        var id = FormattableString.Invariant($"{Kind}:{page.TotalCount}:{latest.Id:D}:{latest.Version}");
+        var parameters = new Dictionary<string, string> { ["count"] = page.TotalCount.ToString(CultureInfo.InvariantCulture) };
+        return [new NotificationItem(id, Kind, parameters, latest.LastAtUtc, "/org/whatsapp/preguntas", Read: false)];
+    }
+}

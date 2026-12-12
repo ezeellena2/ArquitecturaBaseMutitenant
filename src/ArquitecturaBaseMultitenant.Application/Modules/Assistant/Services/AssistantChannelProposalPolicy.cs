@@ -55,9 +55,11 @@ internal static class AssistantChannelProposalPolicy
             output.Add(item with { Reply = reply, Used = used, Prefill = prefill });
         }
 
-        var topic = supplied.MissingForm is { } missing && TopicFits(missing)
-            ? missing with { TurnId = turn.TurnId, ChannelConversationId = turn.ChannelConversationId } : null;
-        return new ConversationProposal(output, topic);
+        return new ConversationProposal(output, CleanTopic(supplied.MissingForm, turn))
+        {
+            UnansweredTopic = output.Any(action => action.Kind == ConversationActionKind.Handoff)
+                ? CleanTopic(supplied.UnansweredTopic, turn) : null,
+        };
     }
 
     private static StructuredCapturedValue? CleanPrefill(StructuredCapturedValue value, StructuredQuestionType type) =>
@@ -76,7 +78,17 @@ internal static class AssistantChannelProposalPolicy
     private static ConversationAgentUsedField CanonicalLabel(ConversationAgentUsedField used, StructuredFormOfferCandidate form) =>
         used with { Label = used.FieldId is { } id ? form.Questions.First(question => question.FieldId == id).Label : form.Name };
 
-    private static bool TopicFits(StructuredMissingForm missing) => !string.IsNullOrWhiteSpace(missing.Topic)
-        && missing.Topic.Length <= TextLimits.OrganizationName && !string.IsNullOrWhiteSpace(missing.Description)
-        && missing.Description.Length <= TextLimits.Description;
+    private static StructuredMissingForm? CleanTopic(StructuredMissingForm? topic, ConversationTurn turn)
+    {
+        if (topic is null || string.IsNullOrWhiteSpace(topic.Topic) || topic.Topic.Length > TextLimits.OrganizationName ||
+            string.IsNullOrWhiteSpace(topic.Description) || topic.Description.Length > TextLimits.Description) return null;
+
+        var text = topic.Topic + " " + topic.Description;
+        if (text.Any(char.IsControl) || text.Contains('@', StringComparison.Ordinal) ||
+            text.Contains("://", StringComparison.Ordinal) || text.Count(char.IsDigit) >= 7 ||
+            turn.Messages.Any(message => message.IsIncoming && message.Text.Trim() is { Length: >= 12 } raw &&
+                text.Contains(raw, StringComparison.OrdinalIgnoreCase))) return null;
+
+        return new StructuredMissingForm(turn.TurnId, turn.ChannelConversationId, topic.Topic, topic.Description);
+    }
 }

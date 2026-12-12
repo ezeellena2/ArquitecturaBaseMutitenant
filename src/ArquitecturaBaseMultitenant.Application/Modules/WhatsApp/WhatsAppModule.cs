@@ -6,7 +6,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
+using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -68,6 +71,9 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppAttentionBotWriter>();
         services.AddScoped<WhatsAppAttentionWriter>();
         services.AddScoped<IWhatsAppAttentionService, WhatsAppAttentionService>();
+        services.AddScoped<IWhatsAppUnansweredTopicService, WhatsAppUnansweredTopicService>();
+        services.AddScoped<ConversationTopicWriter<WhatsAppUnansweredTopic>>();
+        services.AddScoped<INotificationSource, WhatsAppUnansweredNotificationSource>();
         services.AddScoped<PlatformWhatsAppBotWriter>();
         services.AddScoped<WhatsAppBotResolver>();
         services.AddScoped<WhatsAppModulePolicy>();

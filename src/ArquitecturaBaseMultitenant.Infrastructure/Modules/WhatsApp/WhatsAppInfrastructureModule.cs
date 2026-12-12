@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Disabled;
@@ -77,6 +79,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppAssistantActionRepository, WhatsAppAssistantActionRepository>();
         services.AddScoped<IWhatsAppAssistantTurnReader, WhatsAppAssistantTurnReader>();
         services.AddScoped<IWhatsAppAttentionRepository, WhatsAppAttentionRepository>();
+        services.AddScoped<IConversationTopicRepository<WhatsAppUnansweredTopic>, WhatsAppUnansweredTopicRepository>();
         services.AddScoped<IWhatsAppFormActionReader, WhatsAppFormActionReader>();
         services.AddScoped<IWhatsAppChatUploadReader, WhatsAppChatUploadReader>();
         services.AddScoped<IWhatsAppChatFileRepository, WhatsAppChatFileRepository>();

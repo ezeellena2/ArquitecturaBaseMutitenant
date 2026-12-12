@@ -1,0 +1,17 @@
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.Extensions.Logging;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+internal sealed class FormMissingTopicService(IConversationTopicRepository<FormMissingTopic> topics, IUserDisplayNameReader names,
+    IUserStatusReader users, ICurrentUser current, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
+    ILogger<FormMissingTopicService> logger)
+    : ConversationTopicService<FormMissingTopic>(topics, names, users, current, validator, unitOfWork, clock, logger,
+        Error.NotFound("Forms.MissingTopic.NotFound", "Missing form topic not found.")), IFormMissingTopicService;

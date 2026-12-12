@@ -6,4 +6,7 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Struct
 public interface IStructuredMissingFormSink
 {
     Task RecordAsync(StructuredMissingForm missingForm, CancellationToken ct);
+
+    Task<IReadOnlyList<string>> ListReviewedAsync(int limit, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
 }

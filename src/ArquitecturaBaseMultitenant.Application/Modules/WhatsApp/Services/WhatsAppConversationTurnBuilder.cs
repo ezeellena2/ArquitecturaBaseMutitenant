@@ -17,8 +17,11 @@ internal sealed record WhatsAppPreparedConversationTurn(ConversationTurn Turn, W
 }
 
 internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnReader reader, IStructuredFormSource forms,
-    IActiveMemberPhoneReader members, ITenantSettingsReader settings, ConversationActionCatalog catalog)
+    IActiveMemberPhoneReader members, ITenantSettingsReader settings, ConversationActionCatalog catalog,
+    IConversationTopicRepository<WhatsAppUnansweredTopic> unanswered, IStructuredMissingFormSink missing)
 {
+    private const int TopicsPerSource = 100;
+
     internal async Task<WhatsAppPreparedConversationTurn?> BuildAsync(WhatsAppChat chat, RunWhatsAppAssistantTurn message,
         ConversationAgentConfig config, DateTime nowUtc, CancellationToken ct)
     {
@@ -33,8 +36,14 @@ internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnRead
         var candidates = await CandidatesAsync(chat.Id, recipient, suggested, limits.ReofferDeclinedAfterDays, nowUtc, ct);
         var prior = await reader.ListPriorActionsAsync(chat.Id, ct);
         var menu = catalog.Seal(config, inbox, trigger.Kind, candidates, organization.DefaultCulture);
+        var reviewedTopics = (await unanswered.ListReviewedAsync(TopicsPerSource, ct))
+            .Concat(await missing.ListReviewedAsync(TopicsPerSource, ct)).Distinct(StringComparer.Ordinal);
         var turn = new ConversationTurn(message.MessageId, chat.ChannelId, chat.Id, recipient, inbox,
-            [.. history.Reverse()], candidates, [.. prior.Reverse()], menu.Actions) { TraceParent = chat.AssistantBurstTraceParent };
+            [.. history.Reverse()], candidates, [.. prior.Reverse()], menu.Actions)
+        {
+            TraceParent = chat.AssistantBurstTraceParent,
+            ReviewedTopics = [.. reviewedTopics],
+        };
         var exposed = candidates.Select(item => (item.DefinitionId, item.VersionId)).ToHashSet();
         return new(turn, menu, organization.DefaultTimeZoneId)
         {

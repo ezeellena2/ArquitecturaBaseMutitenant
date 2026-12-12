@@ -16,6 +16,9 @@ public sealed record StructuredOfferQuestion(Guid FieldId, string Label, Structu
 /// <summary>Tema generalizado por el agente. El canal aporta las identidades para contar sin duplicados.</summary>
 public sealed record StructuredMissingForm(Guid TurnId, Guid ChannelConversationId, string Topic, string Description)
 {
+    public Guid? ReporterId { get; init; }
+    public DateTime? AskedAtUtc { get; init; }
+
     public override string ToString() => nameof(StructuredMissingForm);
 }
 

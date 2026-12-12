@@ -37,6 +37,8 @@ public sealed record ConversationAllowedAction(ConversationActionKind Kind, stri
 /// <summary>Las acciones y temas precisan validación y ejecución por el canal.</summary>
 public sealed record ConversationProposal(IReadOnlyList<ConversationProposedAction> Actions, StructuredMissingForm? MissingForm = null)
 {
+    public StructuredMissingForm? UnansweredTopic { get; init; }
+
     public override string ToString() => nameof(ConversationProposal);
 }
 

@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
@@ -53,6 +55,7 @@ public static class FormsModule
         services.AddScoped<IFormsAccountDeletionCleanupRepository, FormsAccountDeletionCleanupRepository>();
         services.AddScoped<IFormReader, FormReader>();
         services.AddScoped<IFormRuleRepository, FormRuleRepository>();
+        services.AddScoped<IConversationTopicRepository<FormMissingTopic>, FormMissingTopicRepository>();
         services.AddScoped<IFormSuggestionRepository, FormSuggestionRepository>();
         services.AddScoped<IFormEntryReader, FormEntryReader>();
         services.AddScoped<IFormTemplateLibraryReader, FormTemplateLibraryReader>();

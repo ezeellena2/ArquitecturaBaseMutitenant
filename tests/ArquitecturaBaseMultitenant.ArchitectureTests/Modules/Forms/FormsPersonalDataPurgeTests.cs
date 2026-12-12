@@ -39,6 +39,7 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
         ["tenant.FormRecords"] = Kept("la respuesta se conserva (decisión 23). FormsAccountDeletionParticipant quita RespondentUserId y LocationAccountId cuando corresponden a la cuenta dada de baja. CorrectedByUserId y VoidedByUserId conservan la autoría"),
         ["tenant.FormRuleSets"] = Kept("la revisión sellada de las reglas conserva la autoría igual que las versiones"),
+        ["tenant.FormMissingTopics"] = Purged("AccountDeletionJob", "FormsAccountDeletionParticipant limpia la cuenta revisora y su clave de orden, y conserva el tema agregado"),
         ["tenant.FormSuggestionSets"] = Kept("la revisión sellada de las sugerencias conserva el id de su autor igual que las revisiones de reglas"),
         ["tenant.FormSuggestionTargets"] = Kept("el destino es un id técnico de formulario en el grafo de sugerencias y no identifica a una persona"),
         ["tenant.FormPdfDesigns"] = Kept("la revisión sellada de un diseño conserva la autoría igual que las versiones"),
