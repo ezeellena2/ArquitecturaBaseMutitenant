@@ -233,6 +233,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         {
             Rows = verification.Rows,
             InvalidFieldIds = verification.InvalidFieldIds,
+            LocationAccountId = session.LocationAccountId,
         };
 
         var pending = new WhatsAppPendingFlowCapture(

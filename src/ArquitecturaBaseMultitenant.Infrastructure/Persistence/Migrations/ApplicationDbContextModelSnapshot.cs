@@ -3232,6 +3232,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid[]")
                         .HasDefaultValueSql("ARRAY[]::uuid[]");
 
+                    b.Property<Guid?>("LocationAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
@@ -3266,6 +3269,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("RespondentCompanyIds");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("RespondentCompanyIds"), "gin");
+
+                    b.HasIndex("TenantId", "LocationAccountId")
+                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "RespondentUserId")
                         .HasFilter("\"RespondentUserId\" IS NOT NULL");
@@ -6289,6 +6295,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<Guid?>("LocationAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("MediaKind")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -6325,6 +6334,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "LocationAccountId")
+                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "OutboxMessageId");
 
@@ -6734,6 +6746,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<Guid?>("LocationAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("LocationState")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -6798,6 +6813,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "BindingId");
 
                     b.HasIndex("TenantId", "ConversationId");
+
+                    b.HasIndex("TenantId", "LocationAccountId")
+                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "RecipientContactId");
 

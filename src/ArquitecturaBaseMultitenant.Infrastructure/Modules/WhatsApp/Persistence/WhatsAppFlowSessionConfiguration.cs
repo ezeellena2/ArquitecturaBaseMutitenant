@@ -62,6 +62,8 @@ internal sealed class WhatsAppFlowSessionConfiguration : IEntityTypeConfiguratio
             .HasDatabaseName(WhatsAppUniqueKeys.FlowSessionResponseMessage);
 
         builder.HasIndex(row => new { row.TenantId, row.ConversationId });
+        builder.HasIndex(row => new { row.TenantId, row.LocationAccountId })
+            .HasFilter("\"LocationAccountId\" IS NOT NULL");
 
         builder.HasIndex(row => new { row.TenantId, row.ConversationId, row.SentAtUtc, row.Id })
             .HasDatabaseName("IX_WhatsAppFlowSessions_ResendCandidates")

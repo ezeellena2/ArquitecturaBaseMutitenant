@@ -9,8 +9,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// Participante de baja de cuenta en Formularios (E14, §6.9, B11 y decisión 23): dentro del alcance y la UoW del llamador, limpia
-/// <c>RespondentUserId</c> de las respuestas conservando <c>FormRecords</c> y <c>FormRecordValues</c>, retira barreras vigentes de la cuenta
-/// y borra sus ajustes del tablero (E15, B9). Los ítems conservan la opción sellada de un catálogo de miembros
+/// <c>RespondentUserId</c> y retira las coordenadas atribuidas a la cuenta, también si respondió como cliente. Conserva las
+/// respuestas, retira barreras vigentes y borra sus ajustes del tablero (E15, B9). Los ítems conservan la opción sellada de un catálogo de miembros
 /// y limpian la etiqueta del miembro cuya cuenta se da de baja.
 /// </summary>
 internal sealed class FormsAccountDeletionParticipant(
@@ -38,12 +38,13 @@ internal sealed class FormsAccountDeletionParticipant(
 
             if (context.TenantKind == TenantKind.Business)
             {
-                foreach (var record in await cleanup.ListRespondentRecordsForUpdateAsync(context.UserId, ct))
+                foreach (var record in await cleanup.ListRecordsInvolvingUserForUpdateAsync(context.UserId, ct))
                 {
-                    record.ForgetRespondent();
+                    if (record.RespondentUserId == context.UserId) record.ForgetRespondent();
+                    if (record.LocationAccountId == context.UserId) record.SetLocationAccount(null);
                 }
 
-                await cleanup.RemoveRespondentLocationsAsync(context.UserId, ct);
+                await cleanup.RemoveUserLocationsAsync(context.UserId, ct);
                 await cleanup.ClearRowMemberLabelsAsync(context.UserId, ct);
 
                 var leases = await cleanup.ListWorkLeasesAsync(context.UserId, ct);

@@ -82,7 +82,7 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
         {
             var beforeUtc = clock.GetUtcNow().UtcDateTime.AddDays(-await settings.OrganizationChatRetentionDaysAsync(c));
             var expired = await chats.ListExpiredMessagesAsync(beforeUtc, BatchSize, c);
-            foreach (var message in expired) message.ClearContent();
+            foreach (var message in expired) message.ClearRetainedContent();
             var previews = await chats.ListExpiredPreviewsAsync(beforeUtc, BatchSize, c);
             foreach (var chat in previews) chat.ClearPreview();
             var links = await chats.ListExpiredLinkPreviewsAsync(beforeUtc, BatchSize, c);

@@ -38,6 +38,13 @@ public sealed class FormEntryMigrationTests
         var migrator = db.GetService<IMigrator>();
         const string before = "20261210141704_ValidateFormLogic";
         const string after = "20261211131810_FormEntry";
+        var latest = Assert.Single(await db.Database.GetAppliedMigrationsAsync(ct),
+            migration => migration.EndsWith("_FormLocationAccountPrivacy", StringComparison.Ordinal));
+        await SetAnswerFilterAsync(factory.AdminConnectionString, tenantId, formId, withFilter: true, ct);
+        var answerFilterRefused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(before, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, answerFilterRefused.SqlState);
+        Assert.Contains(latest, await db.Database.GetAppliedMigrationsAsync(ct));
+        await SetAnswerFilterAsync(factory.AdminConnectionString, tenantId, formId, withFilter: false, ct);
         await migrator.MigrateAsync(before, ct);
         Assert.DoesNotContain(after, await db.Database.GetAppliedMigrationsAsync(ct));
         await migrator.MigrateAsync(after, ct);
@@ -66,6 +73,26 @@ public sealed class FormEntryMigrationTests
             AND oid IN ('tenant."FormDefinitions"'::regclass, 'tenant."FormVersions"'::regclass)
             """, connection);
         Assert.Equal(2L, await forced.ExecuteScalarAsync(ct));
+    }
+
+    private static async Task SetAnswerFilterAsync(string connectionString, Guid tenantId, Guid formId, bool withFilter,
+        CancellationToken ct)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using var enter = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, true)", connection, transaction);
+        enter.Parameters.AddWithValue("tenant", tenantId.ToString());
+        await enter.ExecuteScalarAsync(ct);
+        await using var update = new NpgsqlCommand("""
+            UPDATE tenant."FormDefinitions"
+            SET "Draft" = jsonb_set("Draft", '{questions}', CAST(@questions AS jsonb))
+            WHERE "Id" = @form AND NOT "AppOnly"
+            """, connection, transaction);
+        update.Parameters.AddWithValue("form", formId);
+        update.Parameters.AddWithValue("questions", withFilter ? """[{"recipientFilters":[{"mode":"answer"}]}]""" : "[]");
+        Assert.Equal(1, await update.ExecuteNonQueryAsync(ct));
+        await transaction.CommitAsync(ct);
     }
 
     private sealed class NoTenant : ITenantContext

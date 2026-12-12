@@ -141,7 +141,8 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
         if (userId == Guid.Empty) return [];
         var tenantId = tenantContext.RequiredTenantId;
         return await context.Set<WhatsAppFlowSession>()
-            .Where(session => session.TenantId == tenantId && (session.SentByUserId == userId || session.RecipientUserId == userId))
+            .Where(session => session.TenantId == tenantId
+                && (session.SentByUserId == userId || session.RecipientUserId == userId || session.LocationAccountId == userId))
             .ToArrayAsync(ct);
     }
 

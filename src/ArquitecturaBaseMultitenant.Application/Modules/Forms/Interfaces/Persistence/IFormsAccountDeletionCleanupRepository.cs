@@ -7,11 +7,11 @@ public interface IFormsAccountDeletionCleanupRepository
 {
     void RequireTransaction();
 
-    Task<IReadOnlyList<FormRecord>> ListRespondentRecordsForUpdateAsync(Guid userId, CancellationToken ct);
+    Task<IReadOnlyList<FormRecord>> ListRecordsInvolvingUserForUpdateAsync(Guid userId, CancellationToken ct);
 
     Task ClearRowMemberLabelsAsync(Guid userId, CancellationToken ct);
 
-    Task RemoveRespondentLocationsAsync(Guid userId, CancellationToken ct);
+    Task RemoveUserLocationsAsync(Guid userId, CancellationToken ct);
 
     Task<IReadOnlyList<FormWorkLease>> ListWorkLeasesAsync(Guid userId, CancellationToken ct);
 

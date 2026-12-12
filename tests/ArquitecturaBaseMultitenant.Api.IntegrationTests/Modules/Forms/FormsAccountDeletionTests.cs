@@ -235,6 +235,7 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
         var leavingRecord = await verifyDb.Set<FormRecord>().AsNoTracking().SingleAsync(r => r.Id == leavingRecordId, Ct);
         Assert.Equal(FormRespondentKind.Member, leavingRecord.RespondentKind);
         Assert.Null(leavingRecord.RespondentUserId);
+        Assert.Null(leavingRecord.LocationAccountId);
         Assert.Equal(1, leavingRecord.Number);
 
         var leavingValues = await verifyDb.Set<FormRecordValue>().AsNoTracking()
@@ -247,6 +248,7 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
 
         var stayingRecord = await verifyDb.Set<FormRecord>().AsNoTracking().SingleAsync(r => r.Id == stayingRecordId, Ct);
         Assert.Equal(stayingAccount.UserId, stayingRecord.RespondentUserId);
+        Assert.Equal(stayingAccount.UserId, stayingRecord.LocationAccountId);
         Assert.Equal(3, await verifyDb.Set<FormRecordValue>().CountAsync(value => value.RecordId == stayingRecordId
             && value.FieldId == locationFieldId && value.Type == FormQuestionType.Location, Ct));
         var rows = await verifyDb.Set<FormRecordRowValue>().AsNoTracking().Where(row => row.RecordId == stayingRecordId)
@@ -259,6 +261,110 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
 
         Assert.False(await verifyDb.Set<FormDashboardSettings>().AnyAsync(s => s.UserId == leavingAccount.UserId, Ct));
         Assert.True(await verifyDb.Set<FormDashboardSettings>().AnyAsync(s => s.UserId == stayingAccount.UserId, Ct));
+    }
+
+    [Fact]
+    public async Task Deleting_a_verified_customer_erases_only_their_locations_and_blocks_a_capture_started_before_deletion()
+    {
+        var (ownerClient, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Baja cliente con ubicación");
+        using var owner = ownerClient;
+        using var customerClient = FormsTestData.Client(factory);
+        var customer = await AccountJourney.RegisterAsync(factory, customerClient, Ct);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var definition = FormDefinition.Create("Visita de cliente", "VIS", FormAudience.Customers, "Enviar",
+            [new(null, FormQuestionType.Location, "Ubicación", null, false, null, null, null, null, null, null, [])], []).Value;
+        var version = FormVersion.Seal(definition, 1, ownerId, nowUtc).Value;
+        var state = FormDefinitionState.Create(definition.Id);
+        state.LockPrefix(nowUtc);
+        var publication = FormPublication.Create(definition.Id, version.Id, ownerId, nowUtc);
+        Assert.True(publication.BeginPreparing().IsSuccess);
+        Assert.True(publication.PublishAndActivate(state, nowUtc).IsSuccess);
+        await using (var setup = factory.Services.CreateAsyncScope())
+        {
+            var services = setup.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().AddRange(definition, version, state, publication);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(saved.IsSuccess);
+        }
+
+        var contactId = Guid.NewGuid();
+        var otherContactId = Guid.NewGuid();
+        var fieldId = version.ReadQuestions()[0].FieldId;
+        var capture = new StructuredRecordCapture("whatsapp:" + Guid.NewGuid().ToString("D"), definition.Id, version.Id,
+            StructuredRecipient.Contact(contactId), nowUtc,
+            [new(fieldId, Location: new StructuredRecordLocation(-34.6m, -58.4m, null))], "es-AR")
+            { LocationAccountId = customer.UserId };
+        var lateCapture = capture with { SourceKey = "whatsapp:" + Guid.NewGuid().ToString("D") };
+        var otherCapture = capture with
+        {
+            SourceKey = "whatsapp:" + Guid.NewGuid().ToString("D"),
+            Respondent = StructuredRecipient.Contact(otherContactId),
+            LocationAccountId = null,
+        };
+
+        async Task<Result<StructuredRecordReceipt>> CaptureAsync(StructuredRecordCapture input)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+            return await services.GetRequiredService<IStructuredRecordSink>().CaptureAsync(input, Ct);
+        }
+
+        var captured = await CaptureAsync(capture);
+        var other = await CaptureAsync(otherCapture);
+        Assert.True(captured.IsSuccess, captured.Error.Code);
+        Assert.True(other.IsSuccess, other.Error.Code);
+
+        await using (var account = factory.Services.CreateAsyncScope())
+        {
+            var services = account.ServiceProvider;
+            var uow = services.GetRequiredService<IUnitOfWork>();
+            var requested = await uow.ExecuteInTransactionAsync(async ct =>
+            {
+                var result = await services.GetRequiredService<IUserRepository>()
+                    .RequestDeletionAsync(customer.UserId, "Fixture de privacidad", nowUtc, 30, ct);
+                if (result.IsFailure) return result;
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var identity = await db.Users.SingleAsync(row => row.Id == customer.UserId, ct);
+                db.Entry(identity).Property(row => row.DeletionScheduledForUtc).CurrentValue = nowUtc.AddDays(-30);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(requested.IsSuccess);
+            var claimed = await uow.ExecuteInTransactionAsync(async ct =>
+            {
+                var id = await services.GetRequiredService<IAccountDeletionRepository>()
+                    .ClaimAsync(Guid.NewGuid(), nowUtc, nowUtc.AddMinutes(15), ct);
+                Assert.Equal(customer.UserId, id);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(claimed.IsSuccess);
+        }
+
+        await using var verify = factory.Services.CreateAsyncScope();
+        var verification = verify.ServiceProvider;
+        using var enter = verification.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var purged = await verification.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            await GetFormsParticipant(verification)
+                .ExecuteAsync(new AccountDeletionContext(customer.UserId, nowUtc, tenantId, TenantKind.Business), ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(purged.IsSuccess);
+        var late = await CaptureAsync(lateCapture);
+        Assert.Equal(FormRecordErrors.NotAllowed.Code, late.Error.Code);
+
+        var stored = verification.GetRequiredService<ApplicationDbContext>();
+        var record = await stored.Set<FormRecord>().AsNoTracking().SingleAsync(row => row.Id == captured.Value.RecordId, Ct);
+        Assert.Equal(contactId, record.RespondentContactId);
+        Assert.Null(record.RespondentUserId);
+        Assert.Null(record.LocationAccountId);
+        Assert.False(await stored.Set<FormRecord>().AnyAsync(row => row.SourceKey == lateCapture.SourceKey, Ct));
+        Assert.False(await stored.Set<FormRecordValue>().AnyAsync(row => row.RecordId == record.Id && row.FieldId == fieldId, Ct));
+        Assert.True(await stored.Set<FormRecordValue>().AnyAsync(row => row.RecordId == other.Value.RecordId && row.FieldId == fieldId, Ct));
     }
 
     [Fact]

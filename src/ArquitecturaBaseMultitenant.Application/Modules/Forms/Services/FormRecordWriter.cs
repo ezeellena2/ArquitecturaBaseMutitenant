@@ -102,7 +102,11 @@ internal sealed class FormRecordWriter(
             return prepared.Error;
         }
 
-        var redactedChoices = await respondents.LockMemberChoicePrivacyAsync(plan.Value.RowQuestions, byField, catalogContext.Catalogs, ct);
+        var locationAccountId = plan.Value.Values.Values.Any(value => value.Location is not null)
+            ? capture.LocationAccountId ?? capture.Respondent.UserId
+            : null;
+        var redactedChoices = await respondents.LockCapturePrivacyAsync(plan.Value.RowQuestions, byField, catalogContext.Catalogs,
+            locationAccountId, ct);
         if (redactedChoices.IsFailure) return redactedChoices.Error;
 
         var numberResult = await numberIssuer.IssueNextAsync(definition.Id, ct);
@@ -136,6 +140,7 @@ internal sealed class FormRecordWriter(
                 nowUtc);
 
         record.SetHiddenFields(plan.Value.HiddenFields);
+        record.SetLocationAccount(locationAccountId);
         var (entities, items) = FormRecordLogicPolicy.Materialize(record.Id, prepared.Value, redactedChoices.Value);
         records.Add(record);
         records.AddValues(entities);

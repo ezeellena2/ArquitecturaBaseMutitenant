@@ -293,9 +293,11 @@ public sealed partial class WhatsAppFormSendServiceTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SendForm_waits_for_location_or_an_optional_skip_before_enqueuing_the_flow(bool required)
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task SendForm_waits_for_location_or_an_optional_skip_before_enqueuing_the_flow(bool required, bool formsRemainEnabled)
     {
         var harness = new Harness();
         var definitionId = Guid.NewGuid();
@@ -324,27 +326,53 @@ public sealed partial class WhatsAppFormSendServiceTests
         Assert.True(requests[0].LocationRequest);
         Assert.All(requests, request => Assert.Null(request.Flow));
 
+        harness.FormSource.Available = formsRemainEnabled;
         var now = harness.NowUtc.AddMinutes(1);
         var skip = WhatsAppMessage.Create(harness.Channel.PhoneNumberId, "wamid.skip", WhatsAppMessage.InboundEventType,
             WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Interactive, WhatsAppMessageStatus.Pending, now, now,
             replyId: WhatsAppFlowLocationReply.Create(session.Id), channelId: harness.Channel.Id);
-        var skipped = await harness.LocationWriter.RecordAsync(skip, harness.InternalChat, harness.TenantId, now, now, Ct);
-        if (required)
+        var skipped = await harness.LocationWriter.RecordAsync(new(skip, null, null, null, false),
+            harness.InternalChat, harness.TenantId, now, now, Ct);
+        if (required || !formsRemainEnabled)
         {
             Assert.Null(skipped);
             Assert.Equal(WhatsAppFlowLocationState.Requested, session.LocationState);
-            Assert.Single(harness.Outbox.Enqueued);
+            Assert.Equal(requests.Length, harness.Outbox.Enqueued.Count);
             var point = new StructuredRecordLocation(-34.603722m, -58.381592m, 10m);
             var cipher = harness.Protector.Protect(WhatsAppFlowLocationPayload.Write(point), harness.TenantId);
             var incoming = WhatsAppMessage.Create(harness.Channel.PhoneNumberId, "wamid.location", WhatsAppMessage.InboundEventType,
                 WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Unsupported, WhatsAppMessageStatus.Pending, now, now,
-                encryptedText: cipher, channelId: harness.Channel.Id, contentType: WhatsAppMessage.LocationContentType);
-            Assert.Null(await harness.LocationWriter.RecordAsync(incoming, harness.InternalChat, Guid.NewGuid(), now, now, Ct));
-            Assert.NotNull(await harness.LocationWriter.RecordAsync(incoming, harness.InternalChat, harness.TenantId, now, now, Ct));
+                encryptedText: cipher, originalUserId: harness.MemberUserId, originalMethodId: Guid.NewGuid(),
+                channelId: harness.Channel.Id, contentType: WhatsAppMessage.LocationContentType);
+            var context = new WhatsAppInboundContext(incoming, null, null, null, true, OriginalMethodOwned: true);
+            Assert.Null(await harness.LocationWriter.RecordAsync(context, harness.InternalChat, Guid.NewGuid(), now, now, Ct));
+            var reassigned = await harness.LocationWriter.RecordAsync(context with { OriginalMethodOwned = false },
+                harness.InternalChat, harness.TenantId, now, now, Ct);
+            Assert.NotNull(reassigned);
+            Assert.Null(reassigned.Text);
+            Assert.Null(reassigned.LocationAccountId);
+            var deleting = await harness.LocationWriter.RecordAsync(context, harness.InternalChat, harness.TenantId, now, now, Ct);
+            Assert.NotNull(deleting);
+            Assert.Null(deleting.Text);
+            Assert.Null(deleting.LocationAccountId);
+            Assert.Equal(WhatsAppFlowLocationState.Requested, session.LocationState);
+            Assert.Equal(requests.Length, harness.Outbox.Enqueued.Count);
+
+            harness.Users.Active.Add(harness.MemberUserId);
+            var received = await harness.LocationWriter.RecordAsync(context, harness.InternalChat, harness.TenantId, now, now, Ct);
+            Assert.NotNull(received);
+            Assert.Equal(harness.MemberUserId, received.LocationAccountId);
+            if (!formsRemainEnabled)
+            {
+                Assert.Equal(WhatsAppFlowLocationState.Requested, session.LocationState);
+                Assert.Equal(requests.Length, harness.Outbox.Enqueued.Count);
+                return;
+            }
             Assert.Equal(WhatsAppFlowLocationState.Received, session.LocationState);
+            Assert.Equal(harness.MemberUserId, session.LocationAccountId);
             var pending = harness.Protector.Unprotect(session.ProtectedLocation!, harness.TenantId);
             Assert.Equal(new WhatsAppCapturedLocation(locationId, point), WhatsAppFlowLocationPayload.Read<WhatsAppCapturedLocation>(pending));
-            await harness.LocationWriter.RecordAsync(incoming, harness.InternalChat, harness.TenantId, now, now, Ct);
+            await harness.LocationWriter.RecordAsync(context, harness.InternalChat, harness.TenantId, now, now, Ct);
         }
         else
         {
@@ -455,7 +483,7 @@ public sealed partial class WhatsAppFormSendServiceTests
             var linkWriter = new WhatsAppConversationLinkWriter(
                 new NoConversationLinks(), new NoAccesses(), TenantSettings, Channels, new NoUserLookup(), notices);
             var messageWriter = new WhatsAppConversationMessageWriter(Chats, null!, linkWriter, notices);
-            LocationWriter = new WhatsAppFlowLocationWriter(Sessions, Protector, Outbox, messageWriter);
+            LocationWriter = new WhatsAppFlowLocationWriter(Sessions, Protector, Outbox, messageWriter, Users, FormSource);
             var settingsResolver = new WhatsAppSettingsResolver(
                 SettingsReader,
                 new DummyChannelSettings(),
@@ -790,7 +818,8 @@ public sealed partial class WhatsAppFormSendServiceTests
             throw new NotSupportedException();
 
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            Task.FromResult(Result.Success<IReadOnlyList<UserDeletionStateRow>>(
+                [.. userIds.Select(userId => new UserDeletionStateRow(userId, !Active.Contains(userId)))]));
     }
 
     private sealed class AttendantRoles(Guid userId) : IRoleReader

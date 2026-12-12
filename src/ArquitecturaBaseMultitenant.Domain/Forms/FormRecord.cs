@@ -33,6 +33,8 @@ public sealed class FormRecord : Entity, ITenantOwned
     public FormRespondentKind RespondentKind { get; private set; }
     public Guid? RespondentUserId { get; private set; }
     public Guid? RespondentContactId { get; private set; }
+    /// <summary>Referencia de purga del punto. No modifica quién respondió ni su acceso.</summary>
+    public Guid? LocationAccountId { get; private set; }
     public Guid[] RespondentCompanyIds { get; private set; } = [];
     public Guid[] HiddenFieldIds { get; private set; } = [];
     public DateTime SubmittedAtUtc { get; private set; }
@@ -59,6 +61,12 @@ public sealed class FormRecord : Entity, ITenantOwned
     }
 
     public void ForgetRespondent() => RespondentUserId = null;
+
+    public void SetLocationAccount(Guid? userId)
+    {
+        if (userId == Guid.Empty) throw new ArgumentException("A location account cannot be empty.", nameof(userId));
+        LocationAccountId = userId;
+    }
 
     public void SetHiddenFields(IEnumerable<Guid> fields)
     {

@@ -9,6 +9,8 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     public Guid TenantId { get; private set; }
     /// <summary>La sesión del formulario enviado o respondido en la conversación (E14, §3); <c>null</c> en los demás mensajes.</summary>
     public Guid? FlowSessionId { get; private set; }
+    /// <summary>Cuenta verificada que envió el punto, usada solo para la purga de su ubicación.</summary>
+    public Guid? LocationAccountId { get; private set; }
 
     public static WhatsAppChatMessage Inbound(Guid chatId, string wamid, string? text, WhatsAppMediaKind? mediaKind, DateTime occurredAtUtc)
     {
@@ -26,12 +28,19 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     }
 
     /// <summary>Un punto o la omisión de la ubicación, con su sesión si resolvió un pedido.</summary>
-    public static WhatsAppChatMessage InboundLocation(Guid chatId, string wamid, Guid? sessionId, string? point, DateTime occurredAtUtc)
+    public static WhatsAppChatMessage InboundLocation(Guid chatId, string wamid, Guid? sessionId, string? point, DateTime occurredAtUtc,
+        Guid? locationAccountId = null)
     {
-        var message = new WhatsAppChatMessage { FlowSessionId = sessionId };
+        var message = new WhatsAppChatMessage { FlowSessionId = sessionId, LocationAccountId = point is null ? null : locationAccountId };
         message.InitializeInboundEvent(chatId, wamid, point is null ? WhatsAppChatMessageKind.Event : WhatsAppChatMessageKind.Location,
             point, occurredAtUtc);
         return message;
+    }
+
+    public void ClearRetainedContent()
+    {
+        ClearContent();
+        LocationAccountId = null;
     }
 
     public static WhatsAppChatMessage FromPhone(Guid chatId, string wamid, string? text, WhatsAppMediaKind? mediaKind, DateTime occurredAtUtc)

@@ -65,10 +65,11 @@ internal sealed class FormRecordRespondentGuard(IPermissionService permissions, 
         return FormRecordErrors.NotAllowed;
     }
 
-    public async Task<Result<HashSet<(Guid CatalogId, Guid MemberId)>>> LockMemberChoicePrivacyAsync(
+    public async Task<Result<HashSet<(Guid CatalogId, Guid MemberId)>>> LockCapturePrivacyAsync(
         IReadOnlyList<FormDraftQuestion> rowQuestions,
         ILookup<Guid, StructuredCapturedValue> byField,
         IReadOnlyDictionary<Guid, FormCatalog> loadedCatalogs,
+        Guid? locationAccountId,
         CancellationToken ct)
     {
         var memberChoices = rowQuestions
@@ -76,14 +77,20 @@ internal sealed class FormRecordRespondentGuard(IPermissionService permissions, 
             .SelectMany(question => byField[question.FieldId].SelectMany(value => value.Choices ?? [])
                 .Select(choice => (CatalogId: question.CatalogId!.Value, MemberId: choice.ChoiceId)))
             .ToHashSet();
-        if (memberChoices.Count == 0) return new HashSet<(Guid, Guid)>();
+        if (memberChoices.Count == 0 && locationAccountId is null) return memberChoices;
 
-        var userIds = await members.ListUserIdsByMemberIdAsync([.. memberChoices.Select(choice => choice.MemberId).Distinct()], ct);
-        // Si la captura gana el lock, la baja limpiará su fila. Si la baja ya reclamó la cuenta, la captura sella la opción sin nombre.
-        var states = await users.LockDeletionStatesAsync([.. userIds.Values.Distinct()], ct);
+        var userIds = memberChoices.Count == 0
+            ? new Dictionary<Guid, Guid>()
+            : await members.ListUserIdsByMemberIdAsync([.. memberChoices.Select(choice => choice.MemberId).Distinct()], ct);
+        var subjects = userIds.Values.ToHashSet();
+        if (locationAccountId is { } account) subjects.Add(account);
+        // Si la captura gana el lock, la baja encuentra su punto. Si la baja ya reclamó la cuenta, no se vuelve a escribir.
+        // El lock toma todos los sujetos juntos en orden, incluida la privacidad de las etiquetas de catálogo.
+        var states = await users.LockDeletionStatesAsync(subjects, ct);
         if (states.IsFailure) return states.Error;
 
         var visibleAccounts = states.Value.Where(state => !state.HasDeletionStarted).Select(state => state.UserId).ToHashSet();
+        if (locationAccountId is { } owner && !visibleAccounts.Contains(owner)) return FormRecordErrors.NotAllowed;
         memberChoices.RemoveWhere(choice => userIds.TryGetValue(choice.MemberId, out var userId) && visibleAccounts.Contains(userId));
         return memberChoices;
     }

@@ -1,6 +1,8 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -12,26 +14,43 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Resuelve un pedido dentro de la transacción del chat y deja listo el Flow que ya había sellado el envío.</summary>
 internal sealed class WhatsAppFlowLocationWriter(IWhatsAppFlowSessionRepository sessions, IPayloadProtector protector,
-    IOutbox outbox, WhatsAppConversationMessageWriter messages)
+    IOutbox outbox, WhatsAppConversationMessageWriter messages, IUserStatusReader users, IStructuredFormSource forms)
 {
-    public async Task<WhatsAppChatMessage?> RecordAsync(WhatsAppMessage source, WhatsAppChat chat, Guid organizationId,
+    public async Task<WhatsAppChatMessage?> RecordAsync(WhatsAppInboundContext context, WhatsAppChat chat, Guid organizationId,
         DateTime occurredAtUtc, DateTime nowUtc, CancellationToken ct)
     {
+        var source = context.Message;
         var point = source.ContentType == WhatsAppMessage.LocationContentType && source.EncryptedText is { } protectedPoint
             ? WhatsAppFlowLocationPayload.Read<StructuredRecordLocation>(protector.TryUnprotect(protectedPoint, organizationId))
             : null;
         var isSkip = WhatsAppFlowLocationReply.TryParse(source.ReplyId, out var target);
         if (point is null && !isSkip) return null;
 
+        // Un número reasignado nunca atribuye la ubicación a su dueño actual. Si la baja ya reclamó
+        // la cuenta original, se conserva el mensaje de ubicación sin guardar el punto recibido.
+        var locationAccountId = context.OriginalMethodOwned ? source.OriginalUserId : null;
+        if (point is not null && source.OriginalUserId is { } original &&
+            (locationAccountId is null || !await CanRetainLocationAsync(original, ct)))
+        {
+            return WhatsAppChatMessage.InboundLocation(chat.Id, source.Wamid, null, null, occurredAtUtc);
+        }
+
         var session = await sessions.FindWaitingLocationAsync(chat.Id, isSkip ? target : null, occurredAtUtc, nowUtc, ct);
-        var resolved = session is not null && await ResolveAsync(session, chat, point, organizationId, occurredAtUtc, nowUtc, ct);
+        var resolved = session is not null && await forms.IsAvailableAsync(ct)
+            && await ResolveAsync(session, chat, point, locationAccountId, organizationId, occurredAtUtc, nowUtc, ct);
         if (point is null && !resolved) return null;
         return WhatsAppChatMessage.InboundLocation(chat.Id, source.Wamid, resolved ? session!.Id : null,
-            point is null ? null : WhatsAppFlowLocationPayload.Write(point), occurredAtUtc);
+            point is null ? null : WhatsAppFlowLocationPayload.Write(point), occurredAtUtc, locationAccountId);
+    }
+
+    private async Task<bool> CanRetainLocationAsync(Guid userId, CancellationToken ct)
+    {
+        var states = await users.LockDeletionStatesAsync([userId], ct);
+        return states.IsSuccess && states.Value.Any(state => state.UserId == userId && !state.HasDeletionStarted);
     }
 
     private async Task<bool> ResolveAsync(WhatsAppFlowSession session, WhatsAppChat chat, StructuredRecordLocation? point,
-        Guid organizationId, DateTime occurredAtUtc, DateTime nowUtc, CancellationToken ct)
+        Guid? locationAccountId, Guid organizationId, DateTime occurredAtUtc, DateTime nowUtc, CancellationToken ct)
     {
         if (!session.CanResolveLocation(occurredAtUtc, nowUtc) || session.ProtectedLocation is not { } protectedPending)
             return false;
@@ -42,7 +61,8 @@ internal sealed class WhatsAppFlowLocationWriter(IWhatsAppFlowSessionRepository 
         if (expires <= nowUtc) return false;
 
         session.ResolveLocation(point is null ? null
-            : protector.Protect(WhatsAppFlowLocationPayload.Write(new WhatsAppCapturedLocation(pending.FieldId, point)), organizationId));
+            : protector.Protect(WhatsAppFlowLocationPayload.Write(new WhatsAppCapturedLocation(pending.FieldId, point)), organizationId),
+            locationAccountId);
         var outbound = pending.Outbound with { ReplyExpiresAtUtc = expires };
         var outboxId = outbox.Enqueue("whatsapp", JsonSerializer.Serialize(outbound), session.SentByUserId,
             outbound.QueueOptions(OutboxPriority.Reply, expires));

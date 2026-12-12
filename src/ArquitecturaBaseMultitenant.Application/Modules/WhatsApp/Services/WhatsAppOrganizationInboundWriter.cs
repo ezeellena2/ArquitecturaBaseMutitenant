@@ -71,7 +71,7 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         else if (entry.StartsWithBot) chat.RestartWithBot();
         entry.Customer?.RecordConversation(entry.OccurredAtUtc);
         chat.RecordInbound(entry.OccurredAtUtc, entry.Text, answeredFromPhone);
-        var location = await content.RecordLocationAsync(message, chat, channel.OrganizationId!.Value, entry.OccurredAtUtc, nowUtc, ct);
+        var location = await content.RecordLocationAsync(context, chat, channel.OrganizationId!.Value, entry.OccurredAtUtc, nowUtc, ct);
         var received = location ?? WhatsAppChatMessage.Inbound(chat.Id, message.Wamid, entry.Text, entry.Media, entry.OccurredAtUtc);
         chats.Add(received);
         await content.RecordAttachmentAsync(message, received, channel.OrganizationId, ct);

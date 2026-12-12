@@ -50,6 +50,8 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public string? OfferHash { get; private set; }
     public WhatsAppFlowLocationState? LocationState { get; private set; }
     public string? ProtectedLocation { get; private set; }
+    /// <summary>Cuenta que envió el punto cifrado, conservada hasta que el punto se purga.</summary>
+    public Guid? LocationAccountId { get; private set; }
 
     public static WhatsAppFlowSession CreateForMember(
         Guid conversationId,
@@ -104,11 +106,13 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     /// <summary>La cuenta se eliminó (B11): olvida su usuario en quién envió y en quién recibió, sin perder la sesión.</summary>
     public void ForgetUser(Guid userId)
     {
-        if (RecipientUserId == userId)
+        if (LocationAccountId == userId || (LocationAccountId is null && RecipientUserId == userId))
         {
-            RecipientUserId = null;
             ProtectedLocation = null;
+            LocationAccountId = null;
         }
+        if (RecipientUserId == userId)
+            RecipientUserId = null;
         if (SentByUserId == userId) SentByUserId = null;
     }
 
@@ -117,6 +121,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     {
         ProtectedOffer = null;
         ProtectedLocation = null;
+        LocationAccountId = null;
     }
 
     public void RequestLocation(string protectedPendingFlow)
@@ -132,11 +137,12 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         && State == WhatsAppFlowSessionState.Pending && ProtectedLocation is not null && ReplacedBySessionId is null
         && ResponseMessageId is null && SentAtUtc <= occurredAtUtc && occurredAtUtc <= ExpiresAtUtc && nowUtc < ExpiresAtUtc;
 
-    public void ResolveLocation(string? protectedPoint)
+    public void ResolveLocation(string? protectedPoint, Guid? locationAccountId = null)
     {
         if (LocationState != WhatsAppFlowLocationState.Requested || State != WhatsAppFlowSessionState.Pending)
             throw new InvalidOperationException("The flow is not waiting for a location.");
         ProtectedLocation = protectedPoint;
+        LocationAccountId = protectedPoint is null ? null : locationAccountId;
         LocationState = protectedPoint is null ? WhatsAppFlowLocationState.Skipped : WhatsAppFlowLocationState.Received;
     }
 

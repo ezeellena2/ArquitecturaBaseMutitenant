@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -10,7 +11,7 @@ internal sealed class WhatsAppOrganizationInboundContentWriter(WhatsAppInboundMe
     public Task RecordAttachmentAsync(WhatsAppMessage source, WhatsAppChatMessage message, Guid? organizationId, CancellationToken ct) =>
         attachments.RecordAsync(source, message, organizationId, ct);
 
-    public Task<WhatsAppChatMessage?> RecordLocationAsync(WhatsAppMessage source, WhatsAppChat chat, Guid organizationId,
+    public Task<WhatsAppChatMessage?> RecordLocationAsync(WhatsAppInboundContext source, WhatsAppChat chat, Guid organizationId,
         DateTime occurredAtUtc, DateTime nowUtc, CancellationToken ct) =>
         locations.RecordAsync(source, chat, organizationId, occurredAtUtc, nowUtc, ct);
 }

@@ -13,14 +13,14 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
 {
     public void RequireTransaction() => db.RequireTransaction();
 
-    public async Task<IReadOnlyList<FormRecord>> ListRespondentRecordsForUpdateAsync(Guid userId, CancellationToken ct)
+    public async Task<IReadOnlyList<FormRecord>> ListRecordsInvolvingUserForUpdateAsync(Guid userId, CancellationToken ct)
     {
         db.RequireTransaction();
         if (userId == Guid.Empty) return [];
         var tenantId = tenant.RequiredTenantId;
         var rows = await db.Set<FormRecord>().FromSqlInterpolated($"""
             SELECT * FROM tenant."FormRecords"
-            WHERE "TenantId" = {tenantId} AND "RespondentUserId" = {userId}
+            WHERE "TenantId" = {tenantId} AND ("RespondentUserId" = {userId} OR "LocationAccountId" = {userId})
             ORDER BY "Id" FOR UPDATE
             """).ToArrayAsync(ct);
         foreach (var row in rows)
@@ -65,12 +65,13 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
                 .SetProperty(value => value.ChoiceDetail, (string?)null), ct);
     }
 
-    public async Task RemoveRespondentLocationsAsync(Guid userId, CancellationToken ct)
+    public async Task RemoveUserLocationsAsync(Guid userId, CancellationToken ct)
     {
         db.RequireTransaction();
         if (userId == Guid.Empty) return;
         var tenantId = tenant.RequiredTenantId;
-        var records = db.Set<FormRecord>().Where(record => record.TenantId == tenantId && record.RespondentUserId == userId);
+        var records = db.Set<FormRecord>().Where(record => record.TenantId == tenantId
+            && (record.LocationAccountId == userId || (record.LocationAccountId == null && record.RespondentUserId == userId)));
         await db.Set<FormRecordValue>().Where(value => value.TenantId == tenantId && value.Type == FormQuestionType.Location
             && records.Any(record => record.Id == value.RecordId)).ExecuteDeleteAsync(ct);
     }
