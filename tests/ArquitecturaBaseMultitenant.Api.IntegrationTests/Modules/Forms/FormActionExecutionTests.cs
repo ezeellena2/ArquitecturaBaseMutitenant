@@ -328,6 +328,49 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_technical_failure_can_be_retried_and_runs_the_effect_once_more()
+    {
+        var applied = new ConcurrentQueue<FormRuleActionKind>();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IFormActionEffect>();
+            AddEffect(services, FormRuleActionKind.BuildPdf, applied, FormActionOutcome.Done);
+            AddEffect(services, FormRuleActionKind.NotifySubmitter, applied, FormActionOutcome.Done);
+        }));
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Acciones caídas");
+        using var http = client;
+        var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
+        var result = await AsCaptureScopeAsync(host.Services, tenantId,
+            services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        var recordId = result.Value.RecordId;
+        var actions = await ActionsAsync(host.Services, tenantId, recordId);
+
+        await InTenantAsync(host.Services, tenantId, async services =>
+        {
+            await services.GetRequiredService<IFormActionService>().GiveUpAsync(new ExecuteFormAction(tenantId, actions[0].Id), Ct);
+            return true;
+        });
+        var failed = (await ActionsAsync(host.Services, tenantId, recordId))[0];
+        Assert.Equal(FormActionExecutionState.Failed, failed.State);
+        Assert.Equal("ExecutionFailed", failed.FailureCode);
+        var path = $"{FormsTestData.Forms}/{capture.DefinitionId:D}/records/{recordId:D}";
+        var workflow = await http.GetFromJsonAsync<JsonElement>($"{path}/workflow", Ct);
+        var activity = Assert.Single(workflow.GetProperty("activity").EnumerateArray(), item =>
+            item.TryGetProperty("executionId", out var id) && id.ValueKind == JsonValueKind.String && id.GetGuid() == failed.Id);
+        Assert.True(activity.GetProperty("canRetry").GetBoolean());
+
+        using var retry = await FormsTestData.PostIdempotentAsync(http, $"{path}/executions/{failed.Id:D}/retry",
+            new { version = failed.Version });
+        Assert.True(retry.IsSuccessStatusCode, await retry.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(FormActionExecutionState.Pending, (await ActionsAsync(host.Services, tenantId, recordId))[0].State);
+
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
+        Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
+        Assert.Equal(FormActionExecutionState.Done, (await ActionsAsync(host.Services, tenantId, recordId))[0].State);
+    }
+
+    [Fact]
     public async Task Role_recipients_include_only_active_members_and_exclude_the_submitter_when_deciding()
     {
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Destinatarios de reglas");

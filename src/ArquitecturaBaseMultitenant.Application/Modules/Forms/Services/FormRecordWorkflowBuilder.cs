@@ -63,6 +63,7 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
         FormRuleAction? definition, WorkflowContext context, CancellationToken ct)
     {
         var canRetry = context.CanRetry && retry.HasEffect(execution.Kind) && (execution.State == FormActionExecutionState.Uncertain
+            || FormActionRetryGuard.IsTechnicalFailure(execution)
             || (FormActionRetryGuard.IsFailedApproval(execution) && await retry.HasApprovalDecidersAsync(record, definition, ct)));
         var last = execution.LastRequestKind is { } kind && execution.LastRequestedAtUtc is { } requestedAt
             ? new FormExecutionLastRequestResponse(kind, Actor(context, execution.LastRequestedByUserId), requestedAt) : null;

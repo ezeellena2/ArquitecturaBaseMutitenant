@@ -90,7 +90,7 @@ internal sealed class FormActionRetryService(IFormActionRepository executions, I
     {
         if (!FormActionRetryGuard.IsCurrent(record) || !await guard.IsModuleEnabledAsync(ct) || !guard.HasEffect(action.Kind))
             return false;
-        if (action.State == FormActionExecutionState.Uncertain) return true;
+        if (action.State == FormActionExecutionState.Uncertain || FormActionRetryGuard.IsTechnicalFailure(action)) return true;
         if (!FormActionRetryGuard.IsFailedApproval(action)) return false;
         var definition = await definitions.ResolveMatchingAsync(action, record, ct);
         return await guard.HasApprovalDecidersAsync(record, definition, ct);

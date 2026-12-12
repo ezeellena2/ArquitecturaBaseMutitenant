@@ -181,7 +181,7 @@ internal sealed class FormActionService(
             else if (reconcile)
                 action.MarkUncertain();
             else
-                action.Fail("ExecutionFailed");
+                action.Fail(FormActionRetryGuard.ExecutionFailedCode);
             await ContinueAsync(action, token);
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct);
