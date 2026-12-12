@@ -34,7 +34,8 @@ Si un ticket encaja mejor en otro épico que el de su tema, va en el que encaja.
 - **`labels` (lista cerrada acordada con el usuario):**
   - **corte, siempre:** `back`, `front` y/o `contrato`;
   - **etapa, cuando corresponde:** `e10`, `e12` a `e25` (según la etapa donde se resuelve) o `post-e25` (lo que queda para después del cierre del bloque E12–E25).
-  - **Prohibido crear etiquetas nuevas o de ruido:** nunca usar `gravedad-*`, `revision-*`, `antigravity-*`, `auditoria-*`, `ya-en-backlog`, `ya-decidido`, `necesita-prueba`, `sin-verificar`, `descartado`, `decision-de-producto` ni etiquetas por tema suelto. Ese contexto va escrito en `## Impacto` y `## Origen`.
+  - **cierre, solo al descartar:** `descartado`, cuando el ticket se cierra sin arreglo, con el motivo en un comentario (paso 5 de [`SKILL.md`](SKILL.md); decisión del usuario del 2026-12-12).
+  - **Prohibido crear etiquetas nuevas o de ruido:** nunca usar `gravedad-*`, `revision-*`, `antigravity-*`, `auditoria-*`, `ya-en-backlog`, `ya-decidido`, `necesita-prueba`, `sin-verificar`, `decision-de-producto` ni etiquetas por tema suelto. Ese contexto va escrito en `## Impacto` y `## Origen`.
 - **`summary` (el título):** una frase en español llano que diga qué pasa, sin jerga ni números de hallazgos. Por ejemplo: «Un correo corporativo revocado sigue sirviendo para entrar, por Google y por las altas».
 
 ## Descripción (markdown, en este orden)
