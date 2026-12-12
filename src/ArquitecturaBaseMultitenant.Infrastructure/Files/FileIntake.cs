@@ -15,7 +15,6 @@ internal sealed class FileIntake(
     IEnumerable<IFileUseContributor> contributors,
     ITenantContext tenant) : IFileIntake
 {
-    private const int BufferSize = 64 * 1024;
     private readonly Dictionary<string, FileUseDefinition> uses =
         contributors.SelectMany(contributor => contributor.Uses).ToDictionary(use => use.Key, StringComparer.Ordinal);
 
@@ -29,7 +28,7 @@ internal sealed class FileIntake(
         var uploadLimit = Math.Min(limit, declaredType is null ? limit : definition.Types.GetValueOrDefault(declaredType) ?? limit);
         if (declared.ByteLength > uploadLimit) return FileIntakeResult.TooLarge(uploadLimit);
 
-        await using var buffered = CreateBuffer();
+        await using var buffered = PrivateFileBuffer.Create();
         var hash = await BufferAsync(content, buffered, uploadLimit, ct);
         if (hash is null) return FileIntakeResult.TooLarge(uploadLimit);
         if (buffered.Length == 0 || declared.ByteLength is { } length && length != buffered.Length)
@@ -87,21 +86,10 @@ internal sealed class FileIntake(
         return store.PutAsync(new FileObject(Guid.NewGuid(), mediaType, data.Length, FileJournal.Category, organizationId), data, ct);
     }
 
-    private static FileStream CreateBuffer()
-    {
-        var options = new FileStreamOptions
-        {
-            Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, Share = FileShare.None,
-            Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose, BufferSize = BufferSize,
-        };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        return new FileStream(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")), options);
-    }
-
     private static async Task<byte[]?> BufferAsync(Stream content, Stream buffer, long limit, CancellationToken ct)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var bytes = new byte[BufferSize];
+        var bytes = new byte[PrivateFileBuffer.BufferSize];
         long total = 0;
         while (true)
         {

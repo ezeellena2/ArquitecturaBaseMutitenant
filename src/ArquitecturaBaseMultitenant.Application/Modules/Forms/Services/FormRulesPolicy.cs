@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -10,7 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Reglas de forma, orden, condiciones y datos de mensajes. La existencia de las referencias se comprueba bajo bloqueo.</summary>
-internal static partial class FormRulesPolicy
+internal static class FormRulesPolicy
 {
     public static Result Check(IReadOnlyList<FormRule>? rules, IReadOnlyList<FormDraftQuestion> questions)
     {
@@ -123,7 +122,7 @@ internal static partial class FormRulesPolicy
     };
 
     private static bool ValidPlaceholders(string message, FormRuleEvent ruleEvent, IReadOnlyDictionary<Guid, FormDraftQuestion> questions,
-        bool template) => Placeholder().Matches(message).All(match => match.Groups[1].Value switch
+        bool template) => FormRuleTextPolicy.Placeholder().Matches(message).All(match => match.Groups[1].Value switch
         {
             "number" => true,
             "reason" => ruleEvent == FormRuleEvent.Rejected,
@@ -133,7 +132,7 @@ internal static partial class FormRulesPolicy
                 && (!template || question.Type is not (FormQuestionType.Rows or FormQuestionType.Location)),
         });
 
-    private static IEnumerable<Guid> MessageFields(string? text) => text is null ? [] : Placeholder().Matches(text)
+    private static IEnumerable<Guid> MessageFields(string? text) => text is null ? [] : FormRuleTextPolicy.Placeholder().Matches(text)
         .Select(match => Guid.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out var id) ? (Guid?)id : null).OfType<Guid>();
 
     private static FormRuleAction NormalizeAction(FormRuleAction action) => new(action.Kind)
@@ -159,7 +158,4 @@ internal static partial class FormRulesPolicy
     private static bool Supplied(Guid? id) => id is { } value && value != Guid.Empty;
     private static bool RequiresMessage(FormRuleActionKind kind) => kind is not (FormRuleActionKind.BuildPdf or FormRuleActionKind.RequestApproval);
     private static bool UsesTemplate(FormRuleActionKind kind) => RequiresMessage(kind) && kind != FormRuleActionKind.SendEmail;
-
-    [GeneratedRegex(@"\{([^{}]+)\}", RegexOptions.CultureInvariant)]
-    private static partial Regex Placeholder();
 }

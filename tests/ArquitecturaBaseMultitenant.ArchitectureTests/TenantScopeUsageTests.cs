@@ -196,6 +196,7 @@ public sealed partial class TenantScopeUsageTests
             InvitationRetentionJob,
             OutboxRetentionJob,
             OutboxDeliveryProcessor,
+            "ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email.EmailChannelSender",
             OutboxSettlementNotifier,
             "ArquitecturaBaseMultitenant.Infrastructure.Files.StoredFileSafetyNetJob",
             IdempotencyCleanupJob,

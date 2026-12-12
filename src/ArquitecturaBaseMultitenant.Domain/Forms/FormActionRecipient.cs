@@ -5,6 +5,8 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// <summary>Entrega por destinatario. La dirección y el texto armado se reciben cifrados y se pueden purgar sin borrar la ejecución.</summary>
 public sealed class FormActionRecipient : Entity, ITenantOwned, IVersioned
 {
+    public const string ReviewedFailureCode = "Reviewed";
+
     private FormActionRecipient() { }
 
     public Guid TenantId { get; private set; }
@@ -40,6 +42,7 @@ public sealed class FormActionRecipient : Entity, ITenantOwned, IVersioned
     }
 
     public void SetOutboxMessage(Guid messageId) => OutboxMessageId = messageId;
+    public void ReplaceAddress(string protectedAddress) => Address = protectedAddress;
 
     public void ForgetAccount()
     {

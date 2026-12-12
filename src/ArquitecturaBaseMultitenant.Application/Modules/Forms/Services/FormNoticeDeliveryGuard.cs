@@ -1,0 +1,14 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+internal sealed class FormNoticeDeliveryGuard(IFormRecordRepository records, FormPdfPrivacyGuard privacy, FormActionModuleGuard module)
+    : IStructuredNoticeDeliveryGuard
+{
+    public async Task<bool> CanDeliverLocationAsync(Guid recordId, Guid? locationAccountId, CancellationToken ct) =>
+        await module.IsEnabledAsync(ct)
+        && await records.FindAsync(recordId, ct) is { SupersededAtUtc: null, VoidedAtUtc: null } record
+        && record.LocationAccountId == locationAccountId
+        && await privacy.AllowsAsync(locationAccountId, ct);
+}

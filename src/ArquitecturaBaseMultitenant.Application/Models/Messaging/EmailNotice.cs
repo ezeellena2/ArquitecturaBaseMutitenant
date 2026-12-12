@@ -18,10 +18,14 @@ public sealed record EmailNotice(string Subject, string Title, IReadOnlyList<str
     /// <summary>Por qué le llega a esa persona («Te llega porque estás en el equipo Ventas…»), arriba del pie común.</summary>
     public string? Footer { get; init; }
 
+    public EmailNoticeHeader? Header { get; init; }
+
     public override string ToString() => "EmailNotice [redacted]";
 }
 
 public sealed record EmailNoticeDetail(string Label, string Value);
+
+public sealed record EmailNoticeHeader(string Name, string? LogoUrl);
 
 public sealed record EmailNoticeAction(string Label, string Url)
 {

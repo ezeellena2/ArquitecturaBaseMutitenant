@@ -91,6 +91,10 @@ internal sealed class FormActionService(
                 return Error.Forbidden("Http.Forbidden", "You do not have permission to retry a form action.");
             var saved = await unitOfWork.ExecuteInTransactionAsync<Result<FormActionRecipient>>(async token =>
             {
+                var candidate = await records.FindAsync(recordId, token);
+                if (candidate is null || candidate.DefinitionId != definitionId)
+                    return FormRecordErrors.NotFound;
+                if (!await LockRecipientRetryAsync(candidate, token)) return FormActionExecutionErrors.NotRetryable;
                 var record = await records.LockAsync(recordId, token);
                 if (record is null || record.DefinitionId != definitionId
                     || await executions.LockAsync(executionId, token) is not { } action || action.RecordId != recordId
@@ -98,7 +102,8 @@ internal sealed class FormActionService(
                     return FormRecordErrors.NotFound;
                 if (recipient.Version != version)
                     throw new ConcurrencyConflictException("The recipient changed since it was read.");
-                if (!IsCurrent(record) || !HasDestination(recipient) || !await module.IsEnabledAsync(token)
+                if (!IsCurrent(record) || record.LocationAccountId != candidate.LocationAccountId || !HasDestination(recipient)
+                    || !await module.IsEnabledAsync(token)
                     || !_recipientChannels.TryGetValue(recipient.Channel, out var channel))
                     return FormActionExecutionErrors.NotRetryable;
                 var delivery = await channel.ReadDeliveryAsync(recipient, token);
@@ -120,11 +125,20 @@ internal sealed class FormActionService(
         currentUser is { UserId: { } userId, Access: Access.Business }
         && await permissions.HasPermissionAsync(userId, Domain.Authorization.Permissions.Forms.RulesManage, ct) ? userId : null;
 
+    private async Task<bool> LockRecipientRetryAsync(FormRecord record, CancellationToken ct)
+    {
+        if (record.LocationAccountId is null) return true;
+        foreach (var channel in _recipientChannels.Values)
+            if (!await channel.LockRetryAsync(record, ct)) return false;
+        return true;
+    }
+
     private static bool CanRetryRecipient(FormActionRecipientChannel channel, FormActionRecipientDeliveryRow delivery) =>
         delivery.State switch
         {
             FormActionRecipientState.Failed =>
-                delivery.FailureCode is "WindowClosed" or "TemplateUnavailable" or "NoConversation" or "SendFailed",
+                delivery.FailureCode is "WindowClosed" or "TemplateUnavailable" or "NoConversation" or "SendFailed"
+                || (channel == FormActionRecipientChannel.Email && FormActionEmailDelivery.IsRetryableFailure(delivery.FailureCode)),
             FormActionRecipientState.Unconfirmed => channel == FormActionRecipientChannel.Email || delivery.ReviewedAtUtc.HasValue,
             _ => false,
         };

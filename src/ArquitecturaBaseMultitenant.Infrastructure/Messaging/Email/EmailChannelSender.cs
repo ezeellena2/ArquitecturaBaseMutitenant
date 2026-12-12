@@ -1,8 +1,13 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Files;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email;
 
@@ -12,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email;
 /// confirmar». El dispatcher le entrega un payload ya descifrado fuera del request original. El remitente es el de «Nombre y
 /// correos» de Plataforma (273), leído antes de cada envío: si no se puede leer, no salió nada y se vuelve a probar.
 /// </summary>
-internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSettingsReader? settings = null)
+internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSettingsReader? settings = null, TenantJobRunner? tenantRunner = null)
     : IChannelReceiptSender
 {
     internal const string NotSentCode = "Email.Smtp.NotSent";
@@ -20,10 +25,14 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
     internal const string RecipientRejectedCode = "Email.Smtp.RecipientRejected";
     internal const string RejectedCode = "Email.Smtp.Rejected";
     internal const string UncertainCode = "Email.Smtp.Uncertain";
+    internal const string AttachmentUnavailableCode = "Email.Attachment.Unavailable";
 
     public string Key => OutboxChannel.Email;
 
-    public async Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, CancellationToken cancellationToken)
+    public Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, CancellationToken cancellationToken) =>
+        SendWithReceiptAsync(payload, organizationId: null, cancellationToken);
+
+    public async Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, CancellationToken cancellationToken)
     {
         EmailMessage? message;
         try { message = JsonSerializer.Deserialize<EmailMessage>(payload); }
@@ -39,7 +48,71 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
                 return OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true);
             }
         }
-        return await transport.SendAsync(message, cancellationToken) switch
+        if (message.Attachments is not { Count: > 0 } && message.NoticeLocation is null)
+            return Receipt(await transport.SendAsync(message, cancellationToken));
+        if (tenantRunner is null || organizationId is not { } tenant)
+            return OutboxDeliveryReceipt.Rejected(AttachmentUnavailableCode, retryable: false);
+
+        var prepared = new List<EmailAttachment>(message.Attachments?.Count ?? 0);
+        try
+        {
+            try
+            {
+                if (!await tenantRunner.RunInScopeAsync(tenant, (services, ct) => PrepareAsync(services, message, prepared, ct),
+                    cancellationToken))
+                    return OutboxDeliveryReceipt.Rejected(AttachmentUnavailableCode, retryable: false);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // La lectura o la copia del adjunto falló antes de entregar el correo al transporte.
+                return OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true);
+            }
+
+            return Receipt(await transport.SendAsync(message with { Attachments = prepared }, cancellationToken));
+        }
+        finally
+        {
+            foreach (var file in prepared) await file.Content!.DisposeAsync();
+        }
+    }
+
+    private static async Task<bool> PrepareAsync(IServiceProvider services, EmailMessage message, List<EmailAttachment> prepared, CancellationToken ct)
+    {
+        if (message.Attachments is { Count: > 0 } attachments && !await OpenAttachmentsAsync(services, attachments, prepared, ct))
+            return false;
+        return message.NoticeLocation is not { } point
+            || services.GetService<IStructuredNoticeDeliveryGuard>() is { } guard
+            && await guard.CanDeliverLocationAsync(point.RecordId, point.LocationAccountId, ct);
+    }
+
+    private static async Task<bool> OpenAttachmentsAsync(IServiceProvider services, IReadOnlyList<EmailAttachment> documents,
+        List<EmailAttachment> prepared, CancellationToken ct)
+    {
+        if (services.GetService<IStructuredFormDocumentSource>() is not { } source) return false;
+        foreach (var document in documents)
+        {
+            var opened = await source.OpenAsync(document.FileId, ct);
+            if (opened.IsFailure) return false;
+            await using var file = opened.Value.Content;
+            if (opened.Value.MediaType != FileMediaTypes.Pdf || document.MediaType != opened.Value.MediaType) return false;
+            var buffer = PrivateFileBuffer.Create();
+            try
+            {
+                await file.CopyToAsync(buffer, ct);
+                buffer.Position = 0;
+                prepared.Add(document with { FileName = opened.Value.FileName, Content = buffer });
+            }
+            catch
+            {
+                await buffer.DisposeAsync();
+                throw;
+            }
+        }
+        return true;
+    }
+
+    private static OutboxDeliveryReceipt Receipt(EmailSendOutcome outcome) =>
+        outcome switch
         {
             EmailSendOutcome.Sent => OutboxDeliveryReceipt.Accepted(),
             EmailSendOutcome.NotSent => OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true),
@@ -49,7 +122,6 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
             // Uncertain y cualquier resultado que esta versión no conozca: no se repite.
             _ => OutboxDeliveryReceipt.Uncertain(UncertainCode),
         };
-    }
 
     public async Task SendAsync(string payload, CancellationToken cancellationToken)
     {

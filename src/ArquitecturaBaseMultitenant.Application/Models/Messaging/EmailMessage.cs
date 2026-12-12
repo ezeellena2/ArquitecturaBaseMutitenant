@@ -12,5 +12,23 @@ public sealed record EmailMessage(string To, string Subject, string HtmlBody, st
     [JsonIgnore]
     public string? FromName { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<EmailAttachment>? Attachments { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EmailNoticeLocation? NoticeLocation { get; init; }
+
     public override string ToString() => "EmailMessage [redacted]";
+}
+
+/// <summary>Referencia privada para revalidar una ubicación que aparece en el texto antes de despachar.</summary>
+public sealed record EmailNoticeLocation(Guid RecordId, Guid? LocationAccountId);
+
+/// <summary>La cola conserva el vínculo. El canal abre el contenido al despachar dentro de la organización del mensaje.</summary>
+public sealed record EmailAttachment(Guid FileId, string FileName, string MediaType)
+{
+    [JsonIgnore]
+    public Stream? Content { get; init; }
+
+    public override string ToString() => nameof(EmailAttachment);
 }

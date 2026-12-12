@@ -15,4 +15,5 @@ public interface IFormApprovalReader
     Task<PagedResult<FormApprovalGroupRow>> ListHomePendingAsync(FormApprovalViewer viewer, FormApprovalPageRequest request, CancellationToken ct);
     Task<IReadOnlyList<FormApprovalGroupRow>> ListNotificationsAsync(FormApprovalViewer viewer, int limit, CancellationToken ct);
     Task<bool> HasPendingAsync(Guid definitionId, FormApprovalViewer viewer, CancellationToken ct);
+    Task<string?> FindRejectionReasonAsync(Guid definitionId, Guid recordId, CancellationToken ct);
 }

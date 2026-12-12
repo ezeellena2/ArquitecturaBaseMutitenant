@@ -11,6 +11,8 @@ public sealed class FormsOptions
     public FormRecordExportOptions RecordExports { get; set; } = new();
     public FormEntryUploadOptions Uploads { get; set; } = new();
     public bool PublicationWorkerEnabled { get; set; } = true;
+    /// <summary>Abre la escritura de adjuntos solo cuando los despachadores admitidos leen el payload con documentos.</summary>
+    public bool EnableDocumentNotices { get; set; }
     public TimeSpan PublicationLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>Al menos una operación por organización, la instalación con lugar para una organización entera, plazos y cupo de Meta acotados.</summary>

@@ -11,9 +11,7 @@ internal sealed class FormRuleNoticeReader(ApplicationDbContext context, ITenant
     public async Task<IReadOnlyList<FormFailedRuleNoticeRow>> ListFailedAsync(int limit, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        return await (from recipient in context.Set<FormActionRecipient>().AsNoTracking()
-                      where recipient.TenantId == tenantId && (recipient.State == FormActionRecipientState.Failed
-                          || recipient.State == FormActionRecipientState.Unconfirmed)
+        return await (from recipient in FormActionRecipientQueryFilters.Unresolved(context, tenantId)
                       join action in context.Set<FormActionExecution>().AsNoTracking().Where(row => row.TenantId == tenantId)
                           on recipient.ExecutionId equals action.Id
                       join record in context.Set<FormRecord>().AsNoTracking().Where(row => row.TenantId == tenantId

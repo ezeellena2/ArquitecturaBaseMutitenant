@@ -118,8 +118,7 @@ internal static class FormRecordQueryFilters
 
     internal static IQueryable<Guid> UnresolvedRecordIds(ApplicationDbContext context, Guid tenantId, Guid definitionId)
     {
-        var recipients = context.Set<FormActionRecipient>().AsNoTracking().Where(recipient => recipient.TenantId == tenantId
-            && (recipient.State == FormActionRecipientState.Failed || recipient.State == FormActionRecipientState.Unconfirmed));
+        var recipients = FormActionRecipientQueryFilters.Unresolved(context, tenantId);
         return context.Set<FormActionExecution>().AsNoTracking().Where(execution => execution.TenantId == tenantId
             && execution.DefinitionId == definitionId && (execution.State == FormActionExecutionState.Failed
                 || execution.State == FormActionExecutionState.Uncertain

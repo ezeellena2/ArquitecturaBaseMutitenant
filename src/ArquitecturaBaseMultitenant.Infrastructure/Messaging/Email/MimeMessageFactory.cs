@@ -12,11 +12,20 @@ internal static class MimeMessageFactory
         mime.From.Add(new MailboxAddress(message.FromName ?? sender.FromName, sender.FromAddress));
         mime.To.Add(MailboxAddress.Parse(message.To));
         mime.Subject = message.Subject;
-        mime.Body = new BodyBuilder
+        var body = new BodyBuilder
         {
             HtmlBody = message.HtmlBody,
             TextBody = message.TextBody,
-        }.ToMessageBody();
+        };
+        foreach (var attachment in message.Attachments ?? [])
+            body.Attachments.Add(new MimePart(ContentType.Parse(attachment.MediaType))
+            {
+                FileName = attachment.FileName,
+                Content = new MimeContent(attachment.Content ?? throw new InvalidOperationException("The email attachment is not loaded.")),
+                ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
+                ContentTransferEncoding = ContentEncoding.Base64,
+            });
+        mime.Body = body.ToMessageBody();
         return mime;
     }
 }

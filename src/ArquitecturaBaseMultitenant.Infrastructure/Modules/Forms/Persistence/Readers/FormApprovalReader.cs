@@ -12,6 +12,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 
 internal sealed class FormApprovalReader(ApplicationDbContext context, ITenantContext tenant) : IFormApprovalReader
 {
+    public Task<string?> FindRejectionReasonAsync(Guid definitionId, Guid recordId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<FormApprovalTask>().AsNoTracking().Where(task => task.TenantId == tenantId
+                && task.DefinitionId == definitionId && task.RecordId == recordId && task.State == FormApprovalState.Rejected)
+            .OrderByDescending(task => task.RequestedAtUtc).ThenByDescending(task => task.Id).Select(task => task.Reason)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public Task<bool> CanSeeFormAsync(Guid definitionId, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;

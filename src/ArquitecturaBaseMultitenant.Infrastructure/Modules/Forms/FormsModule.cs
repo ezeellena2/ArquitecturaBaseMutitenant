@@ -27,6 +27,7 @@ public static class FormsModule
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
         services.AddFormPdfInfrastructure();
+        services.AddScoped<IFormActionRecipientRepository, FormActionRecipientRepository>();
         services.AddSingleton<IPersistenceModelContributor, FormsModelContributor>();
         services.AddScoped<IFormCatalogRepository, FormCatalogRepository>();
         services.AddScoped<IFormCatalogReader, FormCatalogReader>();

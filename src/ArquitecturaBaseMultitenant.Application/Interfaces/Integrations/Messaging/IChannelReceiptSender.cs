@@ -4,4 +4,8 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messag
 public interface IChannelReceiptSender : IChannelSender
 {
     Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, CancellationToken cancellationToken);
+
+    /// <summary>El dispatcher aporta la organización persistida en la fila, incluso si el payload está vacío de contexto.</summary>
+    Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, CancellationToken cancellationToken) =>
+        SendWithReceiptAsync(payload, cancellationToken);
 }

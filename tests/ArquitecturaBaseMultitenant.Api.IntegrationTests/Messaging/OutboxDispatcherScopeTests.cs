@@ -31,6 +31,7 @@ public sealed class OutboxDispatcherScopeTests
         await drain.DrainAsync(TestContext.Current.CancellationToken);
         Assert.Equal(2, observed.Senders.Count);
         Assert.Same(observed.Senders[0], observed.Senders[1]);
+        Assert.Equal([observed.Tenant, observed.Tenant], observed.SenderTenants);
         Assert.Equal(5, observed.Services.Count);
         Assert.Equal(5, observed.Services.Distinct().Count());
     }
@@ -90,12 +91,22 @@ public sealed class OutboxDispatcherScopeTests
         public int MessagesToEmit { get; } = messagesToEmit;
         public List<IChannelSender> Senders { get; } = [];
         public List<IOutboxDispatchService> Services { get; } = [];
+        public Guid Tenant { get; } = Guid.CreateVersion7();
+        public List<Guid?> SenderTenants { get; } = [];
         public int Claims { get; set; }
     }
-    private sealed class ScopedSender(DispatchScopes observed) : IChannelSender
+    private sealed class ScopedSender(DispatchScopes observed) : IChannelReceiptSender
     {
         public string Key => "email";
         public Task SendAsync(string payload, CancellationToken ct) { observed.Senders.Add(this); return Task.CompletedTask; }
+        public Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, CancellationToken ct) =>
+            SendWithReceiptAsync(payload, null, ct);
+        public async Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, CancellationToken ct)
+        {
+            observed.SenderTenants.Add(organizationId);
+            await SendAsync(payload, ct);
+            return OutboxDeliveryReceipt.Accepted();
+        }
     }
     private sealed class PayloadProtector : IPayloadProtector
     {
@@ -115,7 +126,7 @@ public sealed class OutboxDispatcherScopeTests
             {
                 return Task.FromResult(Result.Success<OutboxDispatchClaim?>(null));
             }
-            return Task.FromResult(Result.Success<OutboxDispatchClaim?>(new(Guid.NewGuid(), Guid.NewGuid(), "email", "payload")));
+            return Task.FromResult(Result.Success<OutboxDispatchClaim?>(new(Guid.NewGuid(), Guid.NewGuid(), "email", "payload", tenantId: observed.Tenant)));
         }
         public Task<Result> CompleteAsync(Guid messageId, Guid leaseId, OutboxDeliveryReceipt receipt, CancellationToken ct)
         { observed.Services.Add(this); return Task.FromResult(Result.Success()); }

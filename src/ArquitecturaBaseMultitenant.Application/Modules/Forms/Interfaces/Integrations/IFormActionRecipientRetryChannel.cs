@@ -8,6 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integ
 public interface IFormActionRecipientRetryChannel
 {
     FormActionRecipientChannel Channel { get; }
+    Task<bool> LockRetryAsync(FormRecord record, CancellationToken ct) => Task.FromResult(true);
     Task<FormActionRecipientDeliveryRow> ReadDeliveryAsync(FormActionRecipient recipient, CancellationToken ct);
     Task<Result<Guid>> EnqueueRetryAsync(FormActionContext context, FormActionRecipient recipient, CancellationToken ct);
 }

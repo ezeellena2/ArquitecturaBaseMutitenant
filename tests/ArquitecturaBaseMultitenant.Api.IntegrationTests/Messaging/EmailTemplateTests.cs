@@ -181,6 +181,25 @@ public sealed class EmailTemplateTests
         Assert.Equal("EmailNotice [redacted]", notice.ToString());
     }
 
+    [Fact]
+    public async Task Notice_uses_the_organization_header_and_keeps_the_application_footer()
+    {
+        var profile = await new CultureProfiles(new JsonReferenceDataCatalog()).LoadAsync("es-AR", Ct);
+        var renderer = new EmailTemplateRenderer(Options.Create(new EmailOptions { AppName = "Mi App", LogoUrl = "https://example.test/app.png" }),
+            CreateFormatter());
+        var notice = new EmailNotice("Asunto", "Título", ["Mensaje"])
+        {
+            Header = new("Delta & Sur", "https://delta.example.test/logo.png?campana=1&modo=2"),
+        };
+
+        var message = await renderer.RenderNoticeAsync("recipient@example.test", notice, profile, Ct);
+
+        Assert.Contains("Delta &amp; Sur", message.HtmlBody);
+        Assert.Contains("https://delta.example.test/logo.png?campana=1&amp;modo=2", message.HtmlBody);
+        Assert.DoesNotContain("/app.png", message.HtmlBody);
+        Assert.Contains("Este correo lo envió Mi App automáticamente.", message.TextBody);
+    }
+
     [Theory]
     [InlineData("es-AR", "Confirmá tu correo", "es tu código para agregar este correo")]
     [InlineData("en-US", "Confirm your email", "is your code to add this email")]

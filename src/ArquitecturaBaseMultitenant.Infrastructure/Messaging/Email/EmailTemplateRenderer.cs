@@ -232,10 +232,12 @@ internal sealed partial class EmailTemplateRenderer(IOptions<EmailOptions> optio
             NotificationTexts.Format(key + ".Subject", culture, code, appName), html, text);
     }
 
-    private static string HeaderHtml(PlatformBrandingRow branding) =>
-        string.IsNullOrWhiteSpace(branding.EmailLogoUrl)
-            ? Encode(branding.AppName)
-            : $"<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td style=\"padding-right:10px;\"><img src=\"{Encode(branding.EmailLogoUrl)}\" alt=\"\" height=\"24\" width=\"24\" style=\"display:block;border:0;height:24px;width:24px;border-radius:7px;\"></td><td style=\"font-size:16px;font-weight:bold;color:#111827;\">{Encode(branding.AppName)}</td></tr></table>";
+    private static string HeaderHtml(PlatformBrandingRow branding) => HeaderHtml(branding.AppName, branding.EmailLogoUrl);
+
+    private static string HeaderHtml(string name, string? logoUrl) =>
+        string.IsNullOrWhiteSpace(logoUrl)
+            ? Encode(name)
+            : $"<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td style=\"padding-right:10px;\"><img src=\"{Encode(logoUrl)}\" alt=\"\" height=\"24\" width=\"24\" style=\"display:block;border:0;height:24px;width:24px;border-radius:7px;\"></td><td style=\"font-size:16px;font-weight:bold;color:#111827;\">{Encode(name)}</td></tr></table>";
 
     private static string Fill(string templateName, Dictionary<string, string> values) =>
         PlaceholderPattern().Replace(Load(templateName), match =>

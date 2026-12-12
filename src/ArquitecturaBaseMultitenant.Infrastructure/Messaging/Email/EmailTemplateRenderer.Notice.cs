@@ -37,7 +37,7 @@ internal sealed partial class EmailTemplateRenderer
         {
             ["Lang"] = Encode(culture.Entry.LanguageCode),
             ["Title"] = Encode(notice.Title),
-            ["Header"] = HeaderHtml(branding),
+            ["Header"] = notice.Header is { } header ? HeaderHtml(header.Name, header.LogoUrl) : HeaderHtml(branding),
             ["Content"] = content,
             ["Footer"] = notice.Footer is { Length: > 0 } footer ? Encode(footer) + "<br>" + Encode(layoutFooter) : Encode(layoutFooter),
         });

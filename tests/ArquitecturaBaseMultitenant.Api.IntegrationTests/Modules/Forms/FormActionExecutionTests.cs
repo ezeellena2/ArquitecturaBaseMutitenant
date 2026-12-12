@@ -365,7 +365,10 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
     {
         var channel = new ProbeRecipientChannel();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<IFormActionRecipientRetryChannel>(channel)));
+        {
+            services.RemoveAll<IFormActionRecipientRetryChannel>();
+            services.AddSingleton<IFormActionRecipientRetryChannel>(channel);
+        }));
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Reintento de aviso");
         using var http = client;
         var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
