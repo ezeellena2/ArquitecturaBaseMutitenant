@@ -13,7 +13,7 @@ public enum FormRespondentKind
 /// Una respuesta numerada e inmutable de un formulario (E14, §3, §4 y decisión 23). El número visible (<c>PREFIX-000123</c>) se
 /// arma al leer; la baja de la cuenta de un miembro limpia <see cref="RespondentUserId"/> conservando <see cref="RespondentKind"/>.
 /// </summary>
-public sealed class FormRecord : Entity, ITenantOwned
+public sealed class FormRecord : Entity, ITenantOwned, IVersioned
 {
     public const string WhatsAppChannel = "whatsapp";
     public const string WebChannel = "web";
@@ -27,6 +27,17 @@ public sealed class FormRecord : Entity, ITenantOwned
     public Guid TenantId { get; private set; }
     public Guid DefinitionId { get; private set; }
     public Guid VersionId { get; private set; }
+    public Guid? RuleSetId { get; private set; }
+    public FormRecordState State { get; private set; } = FormRecordState.Received;
+    public uint Version { get; private set; }
+    public Guid? CorrectionOfRecordId { get; private set; }
+    public string? CorrectionReason { get; private set; }
+    public Guid? CorrectedByUserId { get; private set; }
+    public DateTime? CorrectedAtUtc { get; private set; }
+    public DateTime? SupersededAtUtc { get; private set; }
+    public DateTime? VoidedAtUtc { get; private set; }
+    public Guid? VoidedByUserId { get; private set; }
+    public string? VoidReason { get; private set; }
     public int Number { get; private set; }
     public string SourceKey { get; private set; } = string.Empty;
     public string Channel { get; private set; } = string.Empty;
@@ -61,6 +72,39 @@ public sealed class FormRecord : Entity, ITenantOwned
     }
 
     public void ForgetRespondent() => RespondentUserId = null;
+
+    public void SealRules(Guid? ruleSetId)
+    {
+        if (ruleSetId == Guid.Empty) throw new ArgumentException("A rule set id cannot be empty.", nameof(ruleSetId));
+        if (RuleSetId is not null) throw new InvalidOperationException("This record already has a rule set.");
+        RuleSetId = ruleSetId;
+    }
+
+    public void RequestApproval() => State = FormRecordState.PendingApproval;
+
+    public void ResolveApproval(bool approved) => State = approved ? FormRecordState.Approved : FormRecordState.Rejected;
+
+    public void Supersede(DateTime atUtc)
+    {
+        SupersededAtUtc = atUtc;
+        State = FormRecordState.Superseded;
+    }
+
+    public void RecordCorrection(Guid previousRecordId, string reason, Guid userId, DateTime atUtc)
+    {
+        CorrectionOfRecordId = previousRecordId;
+        CorrectionReason = reason;
+        CorrectedByUserId = userId;
+        CorrectedAtUtc = atUtc;
+    }
+
+    public void Void(Guid userId, string reason, DateTime atUtc)
+    {
+        VoidedByUserId = userId;
+        VoidReason = reason;
+        VoidedAtUtc = atUtc;
+        State = FormRecordState.Voided;
+    }
 
     public void SetLocationAccount(Guid? userId)
     {

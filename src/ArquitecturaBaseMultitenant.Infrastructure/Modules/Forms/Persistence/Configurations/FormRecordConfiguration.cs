@@ -27,13 +27,25 @@ internal sealed class FormRecordConfiguration : IEntityTypeConfiguration<FormRec
             .HasForeignKey(record => new { record.TenantId, record.DefinitionId, record.VersionId })
             .HasPrincipalKey(version => new { version.TenantId, version.DefinitionId, version.Id })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FormRuleSet>().WithMany()
+            .HasForeignKey(record => new { record.TenantId, record.DefinitionId, record.RuleSetId })
+            .HasPrincipalKey(rules => new { rules.TenantId, rules.DefinitionId, rules.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FormRecord>().WithMany()
+            .HasForeignKey(record => new { record.TenantId, record.CorrectionOfRecordId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.Property(record => record.SourceKey).HasMaxLength(FormsTextLimits.RecordSourceKey).IsRequired();
         builder.Property(record => record.Channel).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(record => record.RespondentKind).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
+        builder.Property(record => record.State).HasConversion<string>().HasMaxLength(TextLimits.ShortName)
+            .HasDefaultValue(FormRecordState.Received).IsRequired();
+        builder.Property(record => record.CorrectionReason).HasMaxLength(FormApprovalTask.MaxReasonLength);
+        builder.Property(record => record.VoidReason).HasMaxLength(FormApprovalTask.MaxReasonLength);
         builder.Property(record => record.RespondentCompanyIds).HasColumnType("uuid[]").IsRequired();
         builder.Property(record => record.HiddenFieldIds).HasColumnType("uuid[]").HasDefaultValueSql("ARRAY[]::uuid[]").IsRequired();
         builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.Number })
             .IsUnique()
+            .HasFilter("\"SupersededAtUtc\" IS NULL")
             .HasDatabaseName(FormsUniqueKeys.FormRecordNumber);
         builder.HasIndex(record => new { record.TenantId, record.SourceKey })
             .IsUnique()
@@ -43,6 +55,8 @@ internal sealed class FormRecordConfiguration : IEntityTypeConfiguration<FormRec
         builder.HasIndex(record => new { record.TenantId, record.LocationAccountId })
             .HasFilter("\"LocationAccountId\" IS NOT NULL");
         builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.SubmittedAtUtc, record.Id });
+        builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.State, record.Id })
+            .HasFilter("\"SupersededAtUtc\" IS NULL");
         builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.RespondentUserId });
         builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.RespondentContactId });
         builder.HasIndex(record => record.RespondentCompanyIds).HasMethod("gin");

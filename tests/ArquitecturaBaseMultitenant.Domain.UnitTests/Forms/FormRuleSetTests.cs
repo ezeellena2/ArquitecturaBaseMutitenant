@@ -38,4 +38,16 @@ public sealed class FormRuleSetTests
         Assert.False(saved.HasSameRules([rules[0] with { Actions = [action with { RejectReasonRequired = false }] }]));
         Assert.Empty(FormRuleSet.Seal(Guid.NewGuid(), 2, [], Guid.NewGuid(), SavedUtc).ReadRules());
     }
+
+    [Fact]
+    public void A_rule_from_a_newer_release_keeps_its_unknown_action_kind_readable()
+    {
+        var future = (FormRuleActionKind)75;
+        var saved = FormRuleSet.Seal(Guid.NewGuid(), 1,
+            [new(FormRuleEvent.Received, [], [new(future)])], Guid.NewGuid(), SavedUtc);
+
+        var action = Assert.Single(Assert.Single(saved.ReadRules()).Actions);
+        Assert.False(Enum.IsDefined(action.Definition.Kind));
+        Assert.Equal(future, action.Definition.Kind);
+    }
 }

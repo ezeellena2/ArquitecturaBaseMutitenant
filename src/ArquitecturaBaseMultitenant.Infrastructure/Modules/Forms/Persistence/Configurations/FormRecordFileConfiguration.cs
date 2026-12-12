@@ -19,6 +19,6 @@ internal sealed class FormRecordFileConfiguration : IEntityTypeConfiguration<For
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(file => new { file.TenantId, file.FileId })
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(file => new { file.TenantId, file.FileId }).IsUnique();
+        builder.HasIndex(file => new { file.TenantId, file.FileId, file.RecordId });
     }
 }

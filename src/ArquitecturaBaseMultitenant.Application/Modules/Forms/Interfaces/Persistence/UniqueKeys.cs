@@ -20,7 +20,7 @@ public static class UniqueKeys
     /// <summary>Una sola publicación abierta (no terminada en Published o Failed) por formulario (E14, §3).</summary>
     public const string FormPublicationOpen = "IX_FormPublications_TenantId_DefinitionId_Open";
     /// <summary>El número correlativo de una respuesta, único por formulario (E14, §3).</summary>
-    public const string FormRecordNumber = "IX_FormRecords_TenantId_DefinitionId_Number";
+    public const string FormRecordNumber = "IX_FormRecords_CurrentNumber";
     /// <summary>La clave de idempotencia del origen de una respuesta (<c>whatsapp:&lt;sessionId&gt;</c>), única por organización (E14, §3).</summary>
     public const string FormRecordSourceKey = "IX_FormRecords_TenantId_SourceKey";
     /// <summary>El nombre de un dato de las personas, único por organización también entre los dados de baja (<c>NameNormalized</c>, E16).</summary>

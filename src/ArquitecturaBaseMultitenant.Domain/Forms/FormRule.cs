@@ -1,22 +1,29 @@
+using ArquitecturaBaseMultitenant.Domain.Results;
+
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
-public enum FormRuleEvent { Received, Approved, Rejected }
+public enum FormRuleEvent { Received = 0, Approved = 1, Rejected = 2 }
 
-public enum FormRuleActionKind
+public enum FormRuleActionKind : short
 {
-    RequestApproval,
-    BuildPdf,
-    NotifySubmitter,
-    NotifyRole,
-    NotifyMember,
-    SendEmail,
-    SendCustomerPdf,
+    RequestApproval = 0,
+    BuildPdf = 1,
+    NotifySubmitter = 2,
+    NotifyRole = 3,
+    NotifyMember = 4,
+    SendEmail = 5,
+    SendCustomerPdf = 6,
 }
 
-public enum FormEmailRecipientKind { Submitter, Role, Member, Address, Answer }
+public enum FormEmailRecipientKind { Submitter = 0, Role = 1, Member = 2, Address = 3, Answer = 4 }
 
 public sealed record FormRuleCondition(Guid FieldId, string Operator, IReadOnlyList<string> Values)
 {
+    public Result<FormRecordCondition> ToRecordCondition(int index, FormQuestionType type) =>
+        FormRecordCondition.Create(index, FieldId, type, type == FormQuestionType.YesNo && Operator == FormConditionOperators.EqualTo
+            && Values is { Count: 1 }
+            ? FormConditionOperators.In : Operator, Values);
+
     public override string ToString() => nameof(FormRuleCondition);
 }
 

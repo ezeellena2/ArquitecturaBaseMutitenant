@@ -34,7 +34,13 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormVersions"] = Kept("la versión sellada del formulario (E14): conserva el id de quien la publicó, como la auditoría"),
         ["tenant.FormDefinitionStates"] = Kept("la fila de estado del formulario (E17): conserva el id de quien lo dio de baja, como la autoría de las versiones y las publicaciones; si la cuenta ya no tiene nombre, el detalle dice «Persona sin información»"),
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
-        ["tenant.FormRecords"] = Kept("la respuesta se conserva (decisión 23). FormsAccountDeletionParticipant quita RespondentUserId y LocationAccountId cuando corresponden a la cuenta dada de baja"),
+        ["tenant.FormRecords"] = Kept("la respuesta se conserva (decisión 23). FormsAccountDeletionParticipant quita RespondentUserId y LocationAccountId cuando corresponden a la cuenta dada de baja. CorrectedByUserId y VoidedByUserId conservan la autoría"),
+        ["tenant.FormRuleSets"] = Kept("la revisión sellada de las reglas conserva la autoría igual que las versiones"),
+        ["tenant.FormPdfDesigns"] = Kept("la revisión sellada de un diseño conserva la autoría igual que las versiones"),
+        ["tenant.FormApprovalTasks"] = Kept("la decisión conserva la autoría para la actividad y la auditoría"),
+        ["tenant.FormActionExecutions"] = Kept("la ejecución y la autoría del último pedido de reintento se conservan para la actividad y la auditoría"),
+        ["tenant.FormActionRecipients"] = Purged("AccountDeletionJob", "FormsAccountDeletionParticipant limpia el destinatario, la dirección y el texto que se armó para la cuenta. La ejecución se conserva"),
+        ["tenant.FormRecordDocuments"] = Purged("AccountDeletionJob", "la baja retira el vínculo y el uso del archivo que copió la ubicación atribuida a la cuenta"),
         ["tenant.FormRecordValues"] = Kept("los valores de la respuesta se conservan (decisión 23). FormsAccountDeletionParticipant elimina las coordenadas de tipo Location guardadas en NumberValue si pertenecen a la cuenta dada de baja"),
         ["tenant.FormRecordRowValues"] = Kept("los valores sellados de los ítems se conservan con la respuesta del formulario (decisión 23)"),
         ["tenant.FormRecordFiles"] = Kept("los archivos de la respuesta se conservan junto con la respuesta (decisión 23)"),
@@ -87,7 +93,7 @@ public sealed class FormsPersonalDataPurgeTests
                 .SelectMany(ColumnsOf)
                 .Where(name => PersonalColumns.Any(hint => name.Contains(hint, StringComparison.Ordinal))
                     || ((table.Key is "tenant.FormOrganizationSettings" or "platform.FormPlatformSettings") && name is "CreatedBy" or "ModifiedBy")
-                    || (table.Key == "tenant.FormRecords" && name == "LocationAccountId")
+                    || ((table.Key is "tenant.FormRecords" or "tenant.FormRecordDocuments") && name == "LocationAccountId")
                     || (table.Key == "tenant.FormRecordFiles" && name == "FileId")
                     || (table.Key == "tenant.FormRecordValues" && name == "NumberValue"))
                 .Distinct(StringComparer.Ordinal)

@@ -21,6 +21,14 @@ internal sealed class FormDefinitionStateConfiguration : IEntityTypeConfiguratio
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<FormDefinition>().WithMany().HasForeignKey(state => new { state.TenantId, state.DefinitionId })
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<FormRuleSet>().WithMany()
+            .HasForeignKey(state => new { state.TenantId, state.DefinitionId, state.ActiveRuleSetId })
+            .HasPrincipalKey(rules => new { rules.TenantId, rules.DefinitionId, rules.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FormPdfDesignRevision>().WithMany()
+            .HasForeignKey(state => new { state.TenantId, state.DefinitionId, state.ActivePdfDesignId })
+            .HasPrincipalKey(design => new { design.TenantId, design.DefinitionId, design.Id })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<FormVersion>().WithMany()
             .HasForeignKey(state => new { state.TenantId, state.DefinitionId, state.ActiveVersionId })
             .HasPrincipalKey(version => new { version.TenantId, version.DefinitionId, version.Id })

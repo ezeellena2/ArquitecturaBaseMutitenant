@@ -49,10 +49,6 @@ public sealed record FormPdfOrganizationResponse(string Name, string? LogoDataUr
 
 public sealed record FormPdfDesignResponse(FormPdfDesign Design, int Revision, FormPdfOrganizationResponse Organization);
 
-public enum FormRecordState { Received, PendingApproval, Approved, Rejected, Voided, Superseded }
-
-public enum FormApprovalState { Open, Approved, Rejected, Closed }
-
 public enum FormApprovalDecision { Approve, Reject }
 
 public sealed record PendingFormApprovalsResponse(Guid Id, string Name, int Pending);
@@ -78,17 +74,7 @@ public sealed record FormWorkflowApprovalResponse(Guid TaskId, FormApprovalState
 
 public enum FormWorkflowMoment { Received, Approval, Approved, Rejected, Corrected, Voided }
 
-public enum FormActionExecutionState { NotApplicable, Pending, InProgress, Done, Failed, Uncertain }
-
-public enum FormActionRecipientState { NotApplicable, Pending, InProgress, Sent, Delivered, Read, Failed, Unconfirmed }
-
-public enum FormActionRecipientKind { Member, Contact, Address }
-
-public enum FormActionRecipientChannel { WhatsApp, Email }
-
 public enum FormWorkflowActivityKind { Action, Decision, Correction, Void }
-
-public enum FormExecutionLastRequestKind { Retry, RetryRecipient }
 
 public sealed record FormExecutionLastRequestResponse(FormExecutionLastRequestKind Kind, string By, DateTime AtUtc);
 

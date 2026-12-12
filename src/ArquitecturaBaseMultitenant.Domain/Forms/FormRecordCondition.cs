@@ -155,7 +155,8 @@ public sealed class FormRecordCondition
         FormQuestionType.YesNo or FormQuestionType.Choice => InOperators,
         FormQuestionType.MultiChoice => AnyOfOperators,
         FormQuestionType.Photo or FormQuestionType.Document => PresenceOperators,
-        FormQuestionType.Location => [FormConditionOperators.Answered, FormConditionOperators.Unanswered, FormConditionOperators.NotAsked],
+        FormQuestionType.Location or FormQuestionType.Rows =>
+            [FormConditionOperators.Answered, FormConditionOperators.Unanswered, FormConditionOperators.NotAsked],
         _ => [],
     };
 

@@ -14,6 +14,8 @@ public sealed class FormDefinitionState : ITenantOwned
     public Guid TenantId { get; private set; }
     public Guid DefinitionId { get; private set; }
     public Guid? ActiveVersionId { get; private set; }
+    public Guid? ActiveRuleSetId { get; private set; }
+    public Guid? ActivePdfDesignId { get; private set; }
     public DateTime? PrefixLockedAtUtc { get; private set; }
     public int LastRecordNumber { get; private set; }
     /// <summary>Cuándo se dio de baja (E17); null si está activo. Activar una versión nueva, que es reactivarlo, lo limpia.</summary>
@@ -35,6 +37,18 @@ public sealed class FormDefinitionState : ITenantOwned
     {
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC timestamp required.", nameof(nowUtc));
         PrefixLockedAtUtc ??= nowUtc;
+    }
+
+    public void ActivateRules(Guid ruleSetId)
+    {
+        if (ruleSetId == Guid.Empty) throw new ArgumentException("A rule set id is required.", nameof(ruleSetId));
+        ActiveRuleSetId = ruleSetId;
+    }
+
+    public void ActivatePdfDesign(Guid designId)
+    {
+        if (designId == Guid.Empty) throw new ArgumentException("A PDF design id is required.", nameof(designId));
+        ActivePdfDesignId = designId;
     }
 
     /// <summary>Activa una versión. Sobre un formulario dado de baja es reactivarlo: la baja se limpia en la misma UoW (E17).</summary>
