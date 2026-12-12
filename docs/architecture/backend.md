@@ -251,7 +251,7 @@ Los archivos privados de Organización y Plataforma se registran en `StoredFiles
 
 ## 21. Trabajos de fondo
 
-Lo que dispara un hecho es un mensaje de Wolverine que sale con el commit, y lo que corre por reloj es un trabajo recurrente de Hangfire que corre una vez entre copias ([trabajos-de-fondo](../rules/trabajos-de-fondo.md), [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). Las dos librerías viven solo en Infrastructure y Api; Application ve los puertos de `Interfaces/Integrations/Messaging/`. No nace ningún `PeriodicWorker` nuevo: los 23 de hoy se migran con KAN-398.
+Lo que dispara un hecho es un mensaje de Wolverine que sale con el commit, y lo que corre por reloj es un trabajo recurrente de Hangfire que corre una vez entre copias ([trabajos-de-fondo](../rules/trabajos-de-fondo.md), [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). Las dos librerías viven solo en Infrastructure y Api; Application ve los puertos de `Interfaces/Integrations/Messaging/`. No nace ningún `PeriodicWorker` nuevo: los 23 de hoy se migran con KAN-398. Qué trabajos existen, por qué y cómo aguantan la escala: [trabajos de fondo](trabajos-de-fondo.md).
 
 **Un mensaje.** El mensaje lleva solo ids, enums, números, `bool` y fechas UTC; se declara una vez, con una identidad estable que nunca se reusa, y lo consume un servicio de Application:
 
