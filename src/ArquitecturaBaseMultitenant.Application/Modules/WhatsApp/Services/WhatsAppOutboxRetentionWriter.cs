@@ -26,7 +26,7 @@ internal sealed class WhatsAppOutboxRetentionWriter(
     IWhatsAppChannelRepository channels,
     ITenantContext tenantContext,
     WhatsAppLiveNoticeIssuer liveNotices,
-    TimeProvider clock)
+    TimeProvider clock, WhatsAppFormActionSettlementWriter formNotices)
 {
     internal const string WhatsAppOutboxChannel = "whatsapp";
 
@@ -46,6 +46,7 @@ internal sealed class WhatsAppOutboxRetentionWriter(
         if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } chatMessage
             && chatMessage.ConsolidateOutbox(WhatsAppChatMessageStatus.Failed, wamid: null, OutboxMessage.ExpiredCode))
         {
+            await formNotices.ObserveChatAsync(chatMessage, ct);
             await liveNotices.OrganizationAsync([chatMessage.ChatId], ct);
         }
 

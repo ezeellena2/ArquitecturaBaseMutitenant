@@ -48,5 +48,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             "whatsapp.check-waiting-notices",
             DefaultRetries,
             requiresKeyRing: true),
+        QueuedMessageDefinition.For<CopyWhatsAppFormActionNotice>(
+            "whatsapp.copy-form-action-notice", DefaultRetries, requiresKeyRing: true, queue: "whatsapp"),
     ];
 }

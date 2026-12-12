@@ -15,10 +15,14 @@ internal sealed class WhatsAppChatMessageConfiguration : IEntityTypeConfiguratio
         builder.HasKey(value => new { value.TenantId, value.Id });
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId).OnDelete(DeleteBehavior.Restrict);
         WhatsAppChatMapping.ConfigureMessage(builder, WhatsAppChatContentConverter.Organization);
+        builder.Property(value => value.FormNoticeKind).HasConversion<string>().HasMaxLength(ArquitecturaBaseMultitenant.Domain.Common.TextLimits.ShortName);
+        builder.Property(value => value.FormNoticeName).HasConversion(WhatsAppChatContentConverter.Organization).HasColumnType("bytea");
         builder.HasOne<WhatsAppChat>().WithMany().HasForeignKey(value => new { value.TenantId, value.ChatId }).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(value => new { value.TenantId, value.ChatId, value.CreatedAtUtc, value.Id });
         builder.HasIndex(value => new { value.TenantId, value.Wamid }).IsUnique().HasFilter("\"Wamid\" IS NOT NULL");
         builder.HasIndex(value => new { value.TenantId, value.OutboxMessageId });
+        builder.HasIndex(value => new { value.TenantId, value.FormActionNoticeId }).IsUnique()
+            .HasFilter("\"FormActionNoticeId\" IS NOT NULL");
         builder.HasIndex(value => new { value.TenantId, value.LocationAccountId })
             .HasFilter("\"LocationAccountId\" IS NOT NULL");
         // KAN-456: descubrimiento y purga de mensajes con contenido retenido; CONCURRENTLY en migración.

@@ -70,6 +70,16 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
         liveNotices.Personal(link.AccountId, link.Id);
     }
 
+    internal async Task CopyNoticeAsync(WhatsAppChatMessage message, IWhatsAppFormActionReader records, CancellationToken ct)
+    {
+        if (await FindVerifiedOutboundLinkAsync(message.ChatId, ct) is not { } link || link.LinkedAtUtc > message.CreatedAtUtc
+            || await records.HasLinkedCopyAsync(link.Id, message.Id, ct)) return;
+
+        links.Add(WhatsAppLinkedMessage.CopyNotice(link, message));
+        link.RecordMessage(message.CreatedAtUtc, message.Text);
+        liveNotices.Personal(link.AccountId, link.Id);
+    }
+
     /// <summary>Copia el envío de un formulario a la conversación vinculada (E14, B10 y ADR 0065).</summary>
     internal async Task CopyFormSentAsync(Guid chatId, Guid sessionId, string formName, int versionNumber, string bodyText, DateTime atUtc,
         CancellationToken ct)

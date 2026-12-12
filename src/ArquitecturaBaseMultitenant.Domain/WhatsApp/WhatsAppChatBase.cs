@@ -75,6 +75,16 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         OnNonFormMessageRecorded();
     }
 
+    /// <summary>Un aviso no responde al mensaje que atiende la bandeja.</summary>
+    public void RecordNotice(DateTime nowUtc, string? preview)
+    {
+        RequireUtc(nowUtc);
+        if (nowUtc < LastMessageAtUtc) return;
+        LastMessageAtUtc = nowUtc;
+        LastMessagePreview = Preview(preview);
+        OnNonFormMessageRecorded();
+    }
+
     /// <summary>
     /// Una respuesta enviada desde el celular en coexistencia (B10): si no llegó un mensaje posterior del cliente, el chat
     /// queda respondido y deja de esperar aviso, sin abrir la ventana de 24 horas ni cambiar quién lo tiene tomado ni su equipo.

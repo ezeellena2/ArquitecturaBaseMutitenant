@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository messages, IWhatsAppChatRepository chats,
     IPlatformWhatsAppChatRepository platformChats, IWhatsAppBroadcastRepository broadcasts, WhatsAppLiveNoticeIssuer liveNotices,
-    ITenantContext tenant, TimeProvider clock)
+    ITenantContext tenant, TimeProvider clock, WhatsAppFormActionSettlementWriter formNotices)
 {
     internal async Task RecordPlatformStatusAsync(Guid outboxMessageId, WhatsAppMessageStatus status, string? wamid, string? failureReason,
         CancellationToken ct, bool notify = true)
@@ -35,7 +35,10 @@ internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository me
         }
 
         if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } outbound)
+        {
+            await formNotices.ObserveOutboxAsync(outbound, ct);
             await liveNotices.OrganizationAsync([outbound.ChatId], ct);
+        }
     }
 
     internal async Task RecordOrganizationAsync(WhatsAppMessage statusEvent, CancellationToken ct)
@@ -67,6 +70,7 @@ internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository me
         if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } message
             && message.ApplyDelivery(WhatsAppDeliveryStatusPolicy.ToChatStatus(resolvedStatus), statusEvent.Wamid, reason))
         {
+            await formNotices.ObserveChatAsync(message, ct);
             await liveNotices.OrganizationAsync([message.ChatId], ct);
         }
         // La respuesta y la baja no toman el lock del mensaje: el destinatario se lee con su fila bloqueada, así una que se

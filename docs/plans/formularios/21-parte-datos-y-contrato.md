@@ -35,6 +35,7 @@ Las acciones que mandan un mensaje o un correo llevan esa casilla, y «Mandar el
 
 - Forms los pide por un puerto neutral, y WhatsApp los encola en su misma cola, sin duplicados por ejecución y destinatario;
 - la ventana de 24 horas se mira al aceptar y al despachar. **Fuera, todos van con una plantilla aprobada de la organización,** que elige la regla (61). Sin plantilla, queda «No se pudo», a la vista;
+- los mensajes de la bandeja de organización suman `formNotice?: {kind: Rule | Stalled, formName}` para mostrar el origen automático y el nombre sellado. La copia personal conserva el texto y el tipo de mensaje permitidos por el vínculo;
 - las plantillas suman **un encabezado con documento,** para mandar el PDF, y la regla llena cada variable con la lista de «Agregar dato» (149): `{number}`, `{reason}` al rechazar o una pregunta, sin el bloque ni la ubicación, porque una variable no admite saltos de línea (197 y 230);
 - **lo que contesta sale antes** (H31 de allá, en la ADR 0066): lo que se le contesta a alguien (el operador, el asistente, la confirmación de un toque) sale antes que los avisos de las reglas, y dentro de un chat se respeta el orden;
 - **el PDF a un cliente** (47 y 55) va al chat del contacto elegido en una pregunta de un catálogo «De los contactos». Sin contacto, «No se pudo»;

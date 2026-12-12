@@ -11,6 +11,10 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     public Guid? FlowSessionId { get; private set; }
     /// <summary>Cuenta verificada que envió el punto, usada solo para la purga de su ubicación.</summary>
     public Guid? LocationAccountId { get; private set; }
+    /// <summary>Clave del aviso de Formularios; nula para los demás orígenes.</summary>
+    public Guid? FormActionNoticeId { get; private set; }
+    public WhatsAppFormNoticeKind? FormNoticeKind { get; private set; }
+    public string? FormNoticeName { get; private set; }
 
     public static WhatsAppChatMessage Inbound(Guid chatId, string wamid, string? text, WhatsAppMediaKind? mediaKind, DateTime occurredAtUtc)
     {
@@ -41,6 +45,7 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     {
         ClearContent();
         LocationAccountId = null;
+        FormNoticeName = null;
     }
 
     public static WhatsAppChatMessage FromPhone(Guid chatId, string wamid, string? text, WhatsAppMediaKind? mediaKind, DateTime occurredAtUtc)
@@ -55,6 +60,25 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     {
         var message = new WhatsAppChatMessage();
         message.InitializeOutbound(chatId, kind, authorUserId, authorName, text, outboxMessageId, templateId, nowUtc);
+        return message;
+    }
+
+    public static WhatsAppChatMessage FormActionNotice(Guid chatId, Guid noticeId, string text, Guid outboxMessageId,
+        Guid? templateId, bool hasDocument, Guid? locationAccountId, DateTime nowUtc, string? formName, bool stalled)
+    {
+        if (noticeId == Guid.Empty) throw new ArgumentException("An action notice is required.", nameof(noticeId));
+        var message = new WhatsAppChatMessage
+        {
+            FormActionNoticeId = noticeId,
+            LocationAccountId = locationAccountId,
+            FormNoticeKind = stalled ? WhatsAppFormNoticeKind.Stalled : WhatsAppFormNoticeKind.Rule,
+            FormNoticeName = formName,
+        };
+        if (hasDocument && templateId is null)
+            message.InitializeOutboundMedia(chatId, null, null, text, WhatsAppMediaKind.Document, outboxMessageId, nowUtc);
+        else
+            message.InitializeOutbound(chatId, templateId is null ? WhatsAppChatMessageKind.Text : WhatsAppChatMessageKind.Template,
+                null, null, text, outboxMessageId, templateId, nowUtc);
         return message;
     }
 
@@ -84,3 +108,5 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
         return message;
     }
 }
+
+public enum WhatsAppFormNoticeKind { Rule, Stalled }

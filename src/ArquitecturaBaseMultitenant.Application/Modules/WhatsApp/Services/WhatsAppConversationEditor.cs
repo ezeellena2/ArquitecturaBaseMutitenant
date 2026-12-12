@@ -17,7 +17,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
     WhatsAppTeamGuard teamGuard, WhatsAppConversationResponseBuilder responses, WhatsAppReplyIssuer replies,
-    WhatsAppConversationMessageWriter messages, WhatsAppAttendancePolicy attendance, ICurrentUser user, TimeProvider clock)
+    WhatsAppConversationMessageWriter messages, WhatsAppAttendancePolicy attendance, ICurrentUser user, TimeProvider clock,
+    WhatsAppFormActionSettlementWriter formNotices)
 {
     internal async Task<Result> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct)
     {
@@ -126,6 +127,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         if ((await responses.MessageAsync(inbox, id, messageId, ct))?.Status != WhatsAppChatMessageStatus.Uncertain)
             return Result.Failure(WhatsAppErrors.MessageNotUncertain);
         message.MarkReviewed(Me, await MyNameAsync(ct), clock.GetUtcNow().UtcDateTime);
+        await formNotices.ObserveChatAsync(message, ct);
         await messages.NoticeAsync(chat, ct);
         return Result.Success();
     }

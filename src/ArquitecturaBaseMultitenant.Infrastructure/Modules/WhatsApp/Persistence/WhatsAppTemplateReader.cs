@@ -42,6 +42,13 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
     public async Task<WhatsAppTemplateRow?> FindAsync(bool platform, Guid id, CancellationToken ct) =>
         await Project(platform).SingleOrDefaultAsync(row => row.Id == id, ct) is { } row ? Row(row) : null;
 
+    public async Task<IReadOnlyList<WhatsAppTemplateRow>> ListOrganizationByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var requested = ids.ToArray();
+        return [.. (await Project(platform: false).Where(row => requested.Contains(row.Id)).ToArrayAsync(ct)).Select(Row)];
+    }
+
     public async Task<PagedResult<WhatsAppTemplateRow>> ListApprovedAsync(bool platform, string? wabaId,
         IReadOnlyCollection<WhatsAppTemplateCategory> categories, bool unsubscribeButtonRequired, PagedRequest request, CancellationToken ct,
         bool includeDocumentHeaders = false)

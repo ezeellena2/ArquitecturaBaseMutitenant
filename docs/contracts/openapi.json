@@ -173987,6 +173987,16 @@
               }
             ]
           },
+          "formNotice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WhatsAppFormNoticeResponse"
+              }
+            ]
+          },
           "file": {
             "oneOf": [
               {
@@ -174458,6 +174468,28 @@
           }
         },
         "description": "Una fila de la bandeja. displayNumber es el teléfono de la otra parte en E.164 (el front lo formatea); channel es el número\nque la recibió, con su estado; la ventana de 24 h se mide desde el último mensaje de la otra parte. assignedToMe lo\ncalcula el back con la sesión."
+      },
+      "WhatsAppFormNoticeKind": {
+        "enum": [
+          "Rule",
+          "Stalled"
+        ],
+        "type": "string"
+      },
+      "WhatsAppFormNoticeResponse": {
+        "required": [
+          "kind",
+          "formName"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WhatsAppFormNoticeKind"
+          },
+          "formName": {
+            "type": "string"
+          }
+        }
       },
       "WhatsAppFormOfferProblemResponse": {
         "required": [

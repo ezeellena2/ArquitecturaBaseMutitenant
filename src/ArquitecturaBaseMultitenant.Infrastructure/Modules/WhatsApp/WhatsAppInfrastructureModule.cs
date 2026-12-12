@@ -73,6 +73,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
         services.AddScoped<IWhatsAppChannelPinReader, WhatsAppChannelPinReader>();
         services.AddScoped<IWhatsAppChatRepository, WhatsAppChatRepository>();
+        services.AddScoped<IWhatsAppFormActionReader, WhatsAppFormActionReader>();
         services.AddScoped<IWhatsAppChatUploadReader, WhatsAppChatUploadReader>();
         services.AddScoped<IWhatsAppChatFileRepository, WhatsAppChatFileRepository>();
         services.AddScoped<IPlatformWhatsAppChatRepository, PlatformWhatsAppChatRepository>();

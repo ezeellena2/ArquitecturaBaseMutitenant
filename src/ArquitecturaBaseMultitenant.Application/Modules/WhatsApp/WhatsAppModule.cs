@@ -60,6 +60,15 @@ public static class WhatsAppModule
             WhatsAppStructuredContactSource>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormChannel,
             WhatsAppStructuredFormChannel>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordActionChannel,
+            WhatsAppStructuredRecordActionChannel>();
+        services.AddScoped<WhatsAppFormActionTargetResolver>();
+        services.AddScoped<WhatsAppFormActionPayloadBuilder>();
+        services.AddScoped<WhatsAppFormActionNoticeIssuer>();
+        services.AddScoped<WhatsAppFormActionSettlementWriter>();
+        services.AddScoped<IWhatsAppFormActionMirrorService, WhatsAppFormActionMirrorService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.CopyWhatsAppFormActionNotice>>(provider =>
+            provider.GetRequiredService<IWhatsAppFormActionMirrorService>());
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,
             WhatsAppStructuredRecordOriginSource>();
         services.AddScoped<IWhatsAppFlowPublicationService, WhatsAppFlowPublicationService>();

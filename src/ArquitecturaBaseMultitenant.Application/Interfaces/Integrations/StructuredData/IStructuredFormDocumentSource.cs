@@ -7,4 +7,5 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Struct
 public interface IStructuredFormDocumentSource
 {
     Task<Result<StoredFileResponse>> OpenAsync(Guid fileId, CancellationToken ct);
+    Task<bool> CanDispatchAsync(Guid fileId, CancellationToken ct) => Task.FromResult(false);
 }

@@ -95,6 +95,9 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     public WhatsAppChatMessageFormResponse? Form { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppFormNoticeResponse? FormNotice { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WhatsAppChatFileResponse? File { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -105,6 +108,8 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
 
     public WhatsAppChatMessageResponse WithoutFiles() => this with { File = null, Form = Form?.WithoutFiles() };
 }
+
+public sealed record WhatsAppFormNoticeResponse(WhatsAppFormNoticeKind Kind, string FormName);
 
 public sealed record WhatsAppChatLocationRequestResponse(string FormName, string State);
 

@@ -20,18 +20,18 @@ internal sealed class FormActionStallNotifier(IFormRecordRepository records, IAc
         : record.RespondentContactId is { } contact ? StructuredRecipient.Contact(contact) : null;
 
     internal async Task<StructuredActionMessage?> BuildAsync(Guid executionId, FormRecord record, StructuredRecipient recipient,
-        CancellationToken ct)
+        string? accountCulture, CancellationToken ct)
     {
         var definition = await records.GetDefinitionAsync(record.DefinitionId, ct);
         var version = await records.GetVersionAsync(record.VersionId, ct);
         if (definition is null || version is null) return null;
 
-        var culture = recipient.UserId is { } userId ? await accounts.FindByUserIdAsync(userId, ct) : null;
+        var culture = recipient.UserId is { } userId ? await accounts.FindByUserIdAsync(userId, ct) : accountCulture;
         culture ??= (await settings.FindCurrentAsync(ct))?.DefaultCulture;
         var profile = await new CultureProfiles(cultures).LoadAsync(culture, ct);
         var number = FormRecord.FormatDisplayNumber(definition.Prefix, record.Number);
         var text = DisplayFormatter.FormatResource(FormsTexts.Get("Forms.Execution.StallNotice", profile), profile, number, version.Name);
-        return new StructuredActionMessage(NoticeId(executionId), recipient, text);
+        return new StructuredActionMessage(NoticeId(executionId), recipient, text, Notice: new StructuredActionNotice(version.Name, Stalled: true));
     }
 
     internal static Guid NoticeId(Guid executionId) =>

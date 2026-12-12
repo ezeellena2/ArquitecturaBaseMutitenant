@@ -55,6 +55,14 @@ Las rutas de atención están en el [contrato](../contracts/openapi.json).
 - **Respuestas de formularios:** las tarjetas muestran la captura, el reintento y el rechazo que permite «Mandar de nuevo». Los adjuntos de la respuesta son visibles en Organización con Formularios habilitado y `formrecords.read`. Personal conserva una tarjeta sin datos de los archivos.
 - **Respuesta perdida:** el aviso `131052` para un contacto conocido por su número se registra una vez y programa `ResendLostFlowReply`. El trabajo vuelve a buscar el envío propio tras la espera y, si corresponde, reenvía la misma versión de los formularios abiertos con archivos. Verifica el permiso del remitente original, la asignación y la ventana activa. El reenvío automático conserva el responsable y no toma el chat.
 
+## Avisos de reglas de Formularios (E21)
+
+La bandeja muestra los avisos automáticos y los avisos de una regla frenada con el nombre del formulario. Se encolan detrás de las respuestas del mismo chat. La app comprueba la ventana, el número, el destinatario y la aprobación de la plantilla al preparar y antes de entregar. «Sin confirmar» se revisa desde la bandeja y solo se vuelve a encolar mediante el reintento explícito de Formularios.
+
+La copia personal requiere un vínculo vigente con el teléfono verificado y conserva el texto autorizado. Los puntos de ubicación y los PDF quedan fuera de esa copia. La infraestructura abre el PDF privado bajo la organización del outbox, lo sube a `/media` y comprueba otra vez su vínculo antes de usar el identificador de Meta en `/messages`.
+
+`Forms:EnableDocumentNotices` habilita los avisos con PDF o mapa cuando todas las imágenes de despliegue y reversión leen la nueva forma de salida y pasa I1 de E10. [Envío de plantillas con medios en Meta](https://www.postman.com/meta/whatsapp-business-platform/request/2qbotrb/send-message-template-media)
+
 ## Formularios con condiciones e ítems (E19)
 
 - **Perfil:** `flow-static-7.3-r11` compila condiciones, saltos de archivo admitidos y una pantalla por ítem. El cierre envía lo visitado. Los Flows previos conservan su perfil y se pueden responder. El chequeo de publicación marca la pregunta y el motivo cuando el canal no admite una condición.

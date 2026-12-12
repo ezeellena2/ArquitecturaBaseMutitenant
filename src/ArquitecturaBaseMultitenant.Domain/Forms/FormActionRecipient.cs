@@ -15,6 +15,7 @@ public sealed class FormActionRecipient : Entity, ITenantOwned, IVersioned
     public FormActionRecipientChannel Channel { get; private set; }
     public Guid? UserId { get; private set; }
     public Guid? ContactId { get; private set; }
+    public Guid? LocationAccountId { get; private set; }
     public string? Address { get; private set; }
     public string? RenderedText { get; private set; }
     public FormActionRecipientState State { get; private set; }
@@ -42,6 +43,13 @@ public sealed class FormActionRecipient : Entity, ITenantOwned, IVersioned
     }
 
     public void SetOutboxMessage(Guid messageId) => OutboxMessageId = messageId;
+    public void SetLocationAccount(Guid? accountId) => LocationAccountId = accountId;
+
+    public void ForgetLocation()
+    {
+        LocationAccountId = null;
+        RenderedText = null;
+    }
     public void ReplaceAddress(string protectedAddress) => Address = protectedAddress;
 
     public void ForgetAccount()

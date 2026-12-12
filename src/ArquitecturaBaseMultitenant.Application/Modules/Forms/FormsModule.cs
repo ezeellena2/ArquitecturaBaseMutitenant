@@ -22,6 +22,7 @@ public static class FormsModule
     {
         services.AddFormPdfServices();
         services.AddFormEmailActions();
+        services.AddFormWhatsAppNotices();
         services.AddOptions<FormsOptions>().BindConfiguration(FormsOptions.SectionName)
             .Validate(FormsOptions.IsValid, "Forms needs at least one file operation per organization, room for one organization in the installation and time limits within the barrier's life.")
             .ValidateOnStart();

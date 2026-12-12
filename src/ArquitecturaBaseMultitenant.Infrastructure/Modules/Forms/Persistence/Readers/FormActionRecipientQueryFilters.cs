@@ -9,13 +9,12 @@ internal static class FormActionRecipientQueryFilters
 {
     internal static IQueryable<FormActionRecipient> Unresolved(ApplicationDbContext context, Guid tenantId)
     {
-        var failedEmails = context.OutboxMessages.AsNoTracking().Where(message => message.TenantId == tenantId
-            && message.Channel == OutboxChannel.Email
+        var failedMessages = context.OutboxMessages.AsNoTracking().Where(message => message.TenantId == tenantId
             && (message.Status == OutboxStatus.Uncertain || message.Status == OutboxStatus.Cancelled
                 || (message.Status == OutboxStatus.Failed && message.NextAttemptAtUtc == null)));
         return context.Set<FormActionRecipient>().AsNoTracking().Where(recipient => recipient.TenantId == tenantId
+            && recipient.FailureCode != FormActionRecipient.ReviewedFailureCode
             && (recipient.State == FormActionRecipientState.Failed || recipient.State == FormActionRecipientState.Unconfirmed
-                || (recipient.Channel == FormActionRecipientChannel.Email && recipient.OutboxMessageId != null
-                    && failedEmails.Any(message => message.Id == recipient.OutboxMessageId))));
+                || (recipient.OutboxMessageId != null && failedMessages.Any(message => message.Id == recipient.OutboxMessageId))));
     }
 }

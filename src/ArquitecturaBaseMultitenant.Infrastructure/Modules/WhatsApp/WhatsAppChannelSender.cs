@@ -9,7 +9,10 @@ internal sealed class WhatsAppChannelSender(WhatsAppCloudClient client) : IChann
 {
     public string Key => "whatsapp";
 
-    public async Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, CancellationToken cancellationToken)
+    public Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, CancellationToken cancellationToken) =>
+        SendWithReceiptAsync(payload, null, cancellationToken);
+
+    public async Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, CancellationToken cancellationToken)
     {
         WhatsAppOutboundMessage? message;
         try { message = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(payload); }
@@ -17,7 +20,7 @@ internal sealed class WhatsAppChannelSender(WhatsAppCloudClient client) : IChann
         // Un payload que no se puede leer no sale nunca: falla sin llamar a Meta, como el del correo. Si saliera como excepción,
         // la cola lo tomaría como «Sin confirmar».
         if (message is null) return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Rejected, retryable: false);
-        return await client.SendAsync(message, cancellationToken);
+        return await client.SendAsync(message, organizationId, cancellationToken);
     }
 
     public async Task SendAsync(string payload, CancellationToken cancellationToken)

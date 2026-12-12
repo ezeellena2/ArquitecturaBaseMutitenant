@@ -418,6 +418,10 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             ReviewedByName = message.ReviewedByName,
             ReviewedAtUtc = message.ReviewedAtUtc,
             SentFromPhone = message.SentFromPhone,
+            FormNoticeKind = typeof(T) == typeof(WhatsAppChatMessage)
+                ? EF.Property<WhatsAppFormNoticeKind?>(message, nameof(WhatsAppChatMessage.FormNoticeKind)) : null,
+            FormNoticeName = typeof(T) == typeof(WhatsAppChatMessage)
+                ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.FormNoticeName)) : null,
         };
 
     private static WhatsAppChatMessageResponse Message(MessageProjection row)
@@ -432,6 +436,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             ReviewedByName = row.ReviewedByName,
             ReviewedAtUtc = row.ReviewedAtUtc,
             SentFromPhone = row.SentFromPhone,
+            FormNotice = row.FormNoticeKind is { } kind && row.FormNoticeName is { } name ? new(kind, name) : null,
             Location = point is null ? null : new(point.Latitude, point.Longitude),
         };
     }
@@ -513,5 +518,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         public string? ReviewedByName { get; init; }
         public DateTime? ReviewedAtUtc { get; init; }
         public bool SentFromPhone { get; init; }
+        public WhatsAppFormNoticeKind? FormNoticeKind { get; init; }
+        public string? FormNoticeName { get; init; }
     }
 }

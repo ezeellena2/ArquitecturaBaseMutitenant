@@ -10,6 +10,9 @@ public sealed partial class TenantScopeUsageTests
     static partial void ContributeTenantScopeCallers(HashSet<string> declared) =>
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence.PersonalWhatsAppChatReader");
 
+    static partial void ContributeClassifiedTenantScopeCallers(HashSet<string> declared) =>
+        declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppFormActionMirrorService");
+
     static partial void ContributeAccessInitializerCallers(HashSet<string> declared) =>
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundDrain");
 

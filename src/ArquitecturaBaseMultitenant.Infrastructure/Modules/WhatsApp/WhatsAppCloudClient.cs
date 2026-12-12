@@ -38,7 +38,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// (<see cref="TenantJobRunner"/>, porque la cola corre sin ninguna), y espera como con el módulo apagado.</item>
 /// </list>
 /// </summary>
-internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOptions> options, TimeProvider clock,
+internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOptions> options, TimeProvider clock,
     WhatsAppChannelCredentials? credentials = null, ILogger<WhatsAppCloudClient>? logger = null, IWhatsAppModuleState? module = null,
     WhatsAppBroadcastPacer? pacer = null, TenantJobRunner? tenants = null)
 {
@@ -63,7 +63,9 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
     /// <summary>El código técnico de la difusión que espera en la cola porque está en pausa o cancelada, hasta que el worker la saca.</summary>
     internal const string BroadcastStoppedCode = "WhatsApp.Broadcast.Stopped";
 
-    public async Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, CancellationToken ct)
+    public Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, CancellationToken ct) => SendAsync(message, null, ct);
+
+    public async Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, Guid? organizationId, CancellationToken ct)
     {
         // Todo lo de antes del POST lo resuelve el cliente: una excepción que sale de acá la cola la toma como «Sin confirmar».
         // Un mensaje que no se puede armar no sale nunca: falla sin llamar a Meta, como el payload ilegible del correo.
@@ -100,6 +102,8 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
             return Retry(WhatsAppSendFailures.Unavailable);
         }
         if (channel is null) return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.ReadOnly, retryable: false);
+        if (message.FormNotice is { } notice)
+            return await SendFormNoticeAsync(message, notice, organizationId, channel, row, ct);
         if (await HoldBroadcastAsync(message, ct) is { } held) return held;
         if (await PaceBroadcastAsync(message, ct) is { } paced) return paced;
         if (message.FileId is not null)
@@ -377,7 +381,14 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
                 };
             return new { messaging_product = "whatsapp", recipient_type = "individual", to, type = "interactive", interactive };
         }
+        return BuildTemplatePayload(message, to);
+    }
+
+    private static object BuildTemplatePayload(WhatsAppOutboundMessage message, string to, string? documentId = null, string? fileName = null)
+    {
         var components = new List<object>();
+        if (documentId is not null)
+            components.Add(new { type = "header", parameters = new[] { new { type = "document", document = new { id = documentId, filename = fileName } } } });
         if (message.BodyParameters.Count > 0)
             components.Add(new { type = "body", parameters = message.BodyParameters.Select(value => new { type = "text", text = value }).ToArray() });
         if (message.ButtonParameter is not null)

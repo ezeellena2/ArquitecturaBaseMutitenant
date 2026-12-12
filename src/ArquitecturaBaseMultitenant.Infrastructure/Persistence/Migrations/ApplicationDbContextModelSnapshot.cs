@@ -2602,6 +2602,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<Guid?>("LocationAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("OutboxMessageId")
                         .HasColumnType("uuid");
 
@@ -2623,6 +2626,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "LocationAccountId")
+                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "OutboxMessageId")
+                        .HasFilter("\"OutboxMessageId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "UserId")
                         .HasFilter("\"UserId\" IS NOT NULL");
@@ -6688,6 +6697,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("FlowSessionId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("FormActionNoticeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FormNoticeKind")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<byte[]>("FormNoticeName")
+                        .HasColumnType("bytea");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -6732,6 +6751,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "FormActionNoticeId")
+                        .IsUnique()
+                        .HasFilter("\"FormActionNoticeId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "LocationAccountId")
                         .HasFilter("\"LocationAccountId\" IS NOT NULL");

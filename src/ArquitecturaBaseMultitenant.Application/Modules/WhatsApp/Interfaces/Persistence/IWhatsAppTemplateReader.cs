@@ -14,6 +14,7 @@ public interface IWhatsAppTemplateReader
     Task<PagedResult<WhatsAppTemplateRow>> ListAsync(bool platform, WhatsAppTemplateListRequest request, CancellationToken ct);
     Task<int> CountAsync(bool platform, WhatsAppTemplateStatus? status, CancellationToken ct);
     Task<WhatsAppTemplateRow?> FindAsync(bool platform, Guid id, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppTemplateRow>> ListOrganizationByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
     /// <summary>
     /// Las aprobadas de esas categorías: en esa cuenta de WhatsApp o, sin cuenta, aprobadas en todas las del dueño. Con
     /// <paramref name="unsubscribeButtonRequired"/>, solo las que se crearon con «No recibir más» (las de una difusión, KAN-45).

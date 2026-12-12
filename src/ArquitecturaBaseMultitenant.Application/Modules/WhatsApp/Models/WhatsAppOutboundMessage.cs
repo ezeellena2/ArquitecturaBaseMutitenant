@@ -23,14 +23,15 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhatsAppMediaKind? FileKind = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FileCaption = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? DeliveryExpiresAtUtc = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LocationRequest = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LocationRequest = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhatsAppOutboundFormNotice? FormNotice = null)
 {
     /// <summary>Topes de Meta para la lista interactiva: el botón que la abre y cada fila.</summary>
     public const int MaxListButton = 20;
     public const int MaxListRowTitle = 24;
     private const int MaxMenuRows = ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppFeature.MaxMenuOptions;
 
-    public WhatsAppMessageKind Kind => FileId is not null
+    public WhatsAppMessageKind Kind => FileId is not null || FormNotice is { DocumentId: not null } && Body is not null
         ? WhatsAppMessageKind.Media
         : ReplyKind;
     private WhatsAppMessageKind ReplyKind => Body is not null
@@ -43,6 +44,8 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
         ArgumentException.ThrowIfNullOrWhiteSpace(PhoneNumberId);
         if (PhoneNumberId.Length > ArquitecturaBaseMultitenant.Domain.Common.TextLimits.ShortName) throw new ArgumentException("Invalid technical number identifier.");
         if (PhoneNumber.Create(To).IsFailure) throw new ArgumentException("Canonical phone required.");
+        if (FormNotice is { } notice)
+            ValidateFormNotice(notice);
         if (LocationRequest && (OrganizationId is not { } organization || organization == Guid.Empty || Body is null
             || Flow is not null || FileId is not null || LinkUrl is not null || ReplyButtons is not null || ListRows is not null))
             throw new ArgumentException("Invalid organization location request.");
@@ -84,6 +87,19 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
             throw new ArgumentException("Authentication body and copy button must contain the same code.");
     }
 
+    private void ValidateFormNotice(WhatsAppOutboundFormNotice notice)
+    {
+        if (notice.ChatId == Guid.Empty || OrganizationId is null || OrganizationId == Guid.Empty || ChannelId is null || ChannelId == Guid.Empty
+            || notice.DocumentId == Guid.Empty || notice.Location?.RecordId == Guid.Empty || notice.RecipientId == Guid.Empty
+            || IsAuthentication || FileId is not null || LocationRequest || Flow is not null || LinkUrl is not null
+            || ReplyButtons is not null || ListRows is not null || BroadcastOrganizationId is not null || BroadcastId is not null
+            || DeliveryExpiresAtUtc is not { Kind: DateTimeKind.Utc }
+            || (Body is not null ? notice.TemplateId is not null || Body.Length > (notice.DocumentId is null
+                    ? WhatsAppTextLimits.MessageText : WhatsAppTextLimits.ChatFileCaption)
+                : notice.TemplateId is null || notice.TemplateId == Guid.Empty || notice.Location is not null))
+            throw new ArgumentException("Invalid form notice shape.");
+    }
+
     private void ValidateFile()
     {
         if (FileId == Guid.Empty || OrganizationId == Guid.Empty || ChannelId is null || ChannelId == Guid.Empty
@@ -105,6 +121,13 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     }
 
     public override string ToString() => nameof(WhatsAppOutboundMessage);
+}
+
+public sealed record WhatsAppOutboundFormNotice(Guid ChatId, Guid RecipientId, Guid? TemplateId, Guid? DocumentId,
+    ArquitecturaBaseMultitenant.Application.Models.StructuredData.StructuredActionLocation? Location,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? VerifiedCustomerAccountId = null)
+{
+    public override string ToString() => nameof(WhatsAppOutboundFormNotice);
 }
 
 internal sealed record WhatsAppOutboundFile(Guid Id, Guid? OrganizationId, WhatsAppMediaKind Kind, string? Caption)

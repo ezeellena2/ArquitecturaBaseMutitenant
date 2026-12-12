@@ -53,6 +53,9 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
             && action.RuleId == execution.RuleId && action.Position < execution.Position
             && (action.State == FormActionExecutionState.Pending || action.State == FormActionExecutionState.InProgress), ct);
 
+    public Task<bool> HasUnresolvedRecipientsAsync(Guid executionId, CancellationToken ct) =>
+        FormActionRecipientQueryFilters.Unresolved(context, tenant.RequiredTenantId).AnyAsync(row => row.ExecutionId == executionId, ct);
+
     public Task<Guid?> FindNextAsync(FormActionExecution execution, CancellationToken ct) =>
         Current().Where(action => action.RecordId == execution.RecordId && action.Event == execution.Event
                 && action.RuleId == execution.RuleId && action.Position == execution.Position + 1
@@ -67,10 +70,12 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
         var records = context.Set<FormRecord>().AsNoTracking().Where(record => record.TenantId == tenantId
             && record.SupersededAtUtc == null && record.VoidedAtUtc == null);
         var kinds = supported.ToArray();
+        var unresolved = FormActionRecipientQueryFilters.Unresolved(context, tenantId);
         var ready = executions.Where(action => (action.State == FormActionExecutionState.Pending
                 || createdBeforeUtc == null && action.State == FormActionExecutionState.InProgress
                 || action.StallNoticedAtUtc == null && (action.State == FormActionExecutionState.Failed
-                    || action.State == FormActionExecutionState.Uncertain))
+                    || action.State == FormActionExecutionState.Uncertain
+                    || unresolved.Any(recipient => recipient.ExecutionId == action.Id)))
             && kinds.Contains(action.Kind) && records.Any(record => record.Id == action.RecordId)
             && !executions.Any(previous => previous.RecordId == action.RecordId && previous.Event == action.Event
                 && previous.RuleId == action.RuleId && previous.Position < action.Position
@@ -78,7 +83,8 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
         if (createdBeforeUtc is { } cutoffUtc)
             ready = ready.Where(action => action.CreatedAtUtc <= cutoffUtc);
         return await ready.OrderBy(action => action.CreatedAtUtc).ThenBy(action => action.Id)
-            .Take(limit).Select(action => new FormActionReadyRow(action.Id, action.State)).ToListAsync(ct);
+            .Take(limit).Select(action => new FormActionReadyRow(action.Id,
+                action.State == FormActionExecutionState.Done ? FormActionExecutionState.Failed : action.State)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationsWithReadyActionsAsync(DateTime createdBeforeUtc, DateTime nowUtc,

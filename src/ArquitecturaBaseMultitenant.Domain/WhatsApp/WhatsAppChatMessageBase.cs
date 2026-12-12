@@ -78,7 +78,7 @@ public abstract class WhatsAppChatMessageBase : Entity
         OutboxMessageId = outboxMessageId; TemplateId = templateId; Status = WhatsAppChatMessageStatus.Pending;
     }
 
-    protected void InitializeOutboundMedia(Guid chatId, Guid authorUserId, string? authorName, string? caption,
+    protected void InitializeOutboundMedia(Guid chatId, Guid? authorUserId, string? authorName, string? caption,
         WhatsAppMediaKind mediaKind, Guid outboxMessageId, DateTime nowUtc)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(authorUserId, Guid.Empty);

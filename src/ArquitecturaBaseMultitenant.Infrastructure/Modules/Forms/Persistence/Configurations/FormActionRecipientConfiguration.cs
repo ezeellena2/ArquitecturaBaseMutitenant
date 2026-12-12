@@ -21,5 +21,7 @@ internal sealed class FormActionRecipientConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(row => new { row.TenantId, row.ExecutionId, row.UserId }).IsUnique().HasFilter("\"UserId\" IS NOT NULL");
         builder.HasIndex(row => new { row.TenantId, row.ExecutionId, row.ContactId }).IsUnique().HasFilter("\"ContactId\" IS NOT NULL");
         builder.HasIndex(row => new { row.TenantId, row.UserId }).HasFilter("\"UserId\" IS NOT NULL");
+        builder.HasIndex(row => new { row.TenantId, row.OutboxMessageId }).HasFilter("\"OutboxMessageId\" IS NOT NULL");
+        builder.HasIndex(row => new { row.TenantId, row.LocationAccountId }).HasFilter("\"LocationAccountId\" IS NOT NULL");
     }
 }

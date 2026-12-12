@@ -169,7 +169,7 @@ public sealed class WhatsAppAttentionParityUnitTests
         var notices = new WhatsAppLiveNoticeIssuer(stagedNotices, null!, reader);
         var messageWriter = new WhatsAppConversationMessageWriter(null!, platformChats, null!, notices);
         var editor = new WhatsAppConversationEditor(null!, platformChats, teamGuard, responses, null!,
-            messageWriter, attendance, new FixedUser(actorId), fixture.TimeProvider);
+            messageWriter, attendance, new FixedUser(actorId), fixture.TimeProvider, new WhatsAppFormActionSettlementWriter(null!, []));
         var service = new PlatformWhatsAppConversationService(editor, null!, responses, unitOfWork, fixture.Validator,
             fixture.TimeProvider, fixture.Logger);
 

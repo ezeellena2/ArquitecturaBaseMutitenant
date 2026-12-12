@@ -30,7 +30,8 @@ internal sealed class FormActionStallService(
     {
         if (message.TenantId is not { } tenantId || tenantId != tenant.TenantId
             || !await module.IsEnabledAsync(ct)
-            || await actions.FindAsync(message.ExecutionId, ct) is not { Unresolved: true, StallNoticedAtUtc: null } action
+            || await actions.FindAsync(message.ExecutionId, ct) is not { StallNoticedAtUtc: null } action
+            || !await IsUnresolvedAsync(action, ct)
             || await records.FindAsync(action.RecordId, ct) is not { SupersededAtUtc: null, VoidedAtUtc: null } record)
             return Result.Success();
 
@@ -40,7 +41,7 @@ internal sealed class FormActionStallService(
             var currentRecord = await records.LockAsync(record.Id, token);
             var current = await actions.LockAsync(action.Id, token);
             if (currentRecord is not { SupersededAtUtc: null, VoidedAtUtc: null }
-                || current is not { Unresolved: true, StallNoticedAtUtc: null }
+                || current is not { StallNoticedAtUtc: null } || !await IsUnresolvedAsync(current, token)
                 || !await module.IsEnabledAsync(token))
                 return Result.Success();
 
@@ -56,13 +57,16 @@ internal sealed class FormActionStallService(
         }, CommitPolicy.OnSuccess, ct);
     }
 
+    private async Task<bool> IsUnresolvedAsync(FormActionExecution action, CancellationToken ct) =>
+        action.Unresolved || await actions.HasUnresolvedRecipientsAsync(action.Id, ct);
+
     private async Task<StructuredActionMessage?> PrepareAsync(Guid executionId, FormRecord record,
         CancellationToken ct)
     {
         if (FormActionStallNotifier.Recipient(record) is not { } recipient) return null;
         var reach = await channel.GetReachAsync(recipient, ct);
         return reach.HasChat && reach.WindowOpenUntilUtc > clock.GetUtcNow().UtcDateTime
-            ? await notifier.BuildAsync(executionId, record, recipient, ct)
+            ? await notifier.BuildAsync(executionId, record, recipient, reach.AccountCulture, ct)
             : null;
     }
 }

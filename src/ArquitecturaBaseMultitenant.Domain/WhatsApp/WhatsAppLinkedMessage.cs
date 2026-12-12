@@ -9,6 +9,7 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 public sealed class WhatsAppLinkedMessage : Entity, IConsumerBusinessShared
 {
     private WhatsAppLinkedMessage() { }
+    private WhatsAppLinkedMessage(Guid id) : base(id) { }
 
     public Guid ConsumerTenantId { get; private set; }
     public Guid BusinessTenantId { get; private set; }
@@ -36,6 +37,17 @@ public sealed class WhatsAppLinkedMessage : Entity, IConsumerBusinessShared
             CreatedAtUtc = createdAtUtc,
         };
     }
+
+    public static WhatsAppLinkedMessage CopyNotice(WhatsAppConversationLink link, WhatsAppChatMessage source) =>
+        new(source.Id)
+        {
+            ConsumerTenantId = link.ConsumerTenantId,
+            LinkId = link.Id,
+            Direction = WhatsAppMessageDirection.Outbound,
+            Text = source.Text,
+            MediaKind = source.MediaKind,
+            CreatedAtUtc = source.CreatedAtUtc,
+        };
 
     /// <summary>Copia un formulario enviado o su respuesta propia sellando el identificador de esta fila dentro de <see cref="FormCard"/> (E14, B10 y ADR 0065).</summary>
     public static WhatsAppLinkedMessage CopyForm(WhatsAppConversationLink link, WhatsAppMessageDirection direction, string? text,
