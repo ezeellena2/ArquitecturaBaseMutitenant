@@ -1,6 +1,6 @@
 # E20 · Cargar una respuesta desde la web (spec)
 
-**Estado:** pendiente · spec de la etapa 20 del bloque (decisiones 73, 78, 83 a 90, 94, 95, 98, 101, 153, 166, 177, 183, 184, 229, 230, 232 a 235, 261 a 264, 266 y 269; la 229 reemplaza la 96, la 104, la 178 y la 200, la 234 cambia la 97, la 261 cambia la 83 en «Cargar» y la 262, la 141), con el [formato](plantilla.md) de las etapas. Corresponde, en ArquitecturaBase, a las etapas 1, 2, 4 y 5 de «Cargar formularios desde la app», a la etapa 2 de sus renglones (T12), a SA1-A a SA5 y a UB1-A a UB4-A y W1-A.
+**Estado:** cerrado · código listo · spec de la etapa 20 del bloque (decisiones 73, 78, 83 a 90, 94, 95, 98, 101, 153, 166, 177, 183, 184, 229, 230, 232 a 235, 261 a 264, 266 y 269; la 229 reemplaza la 96, la 104, la 178 y la 200, la 234 cambia la 97, la 261 cambia la 83 en «Cargar» y la 262, la 141), con el [formato](plantilla.md) de las etapas. Corresponde, en ArquitecturaBase, a las etapas 1, 2, 4 y 5 de «Cargar formularios desde la app», a la etapa 2 de sus renglones (T12), a SA1-A a SA5 y a UB1-A a UB4-A y W1-A.
 
 **Partes.** Lo que no figura en esta tabla está acá.
 
@@ -177,3 +177,11 @@ La E19 cerrada.
 - **Permisos y cabeceras:** `formrecords.create`, sin permisos nuevos (`formrecords.create` y `forms.publish` completan su texto); `Permissions-Policy` habilita `geolocation=(self)` en `SecurityHeadersExtensions`.
 - **Almacenamiento:** los archivos entran por `IFileIntake` y se registran en `tenant.StoredFiles` (`StoredFileWriter`) con vínculo en `FormRecordFiles` y lectura por `IStoredFileService` y `StoredFileResults` ([ADR 0075](../../decisions/0075-archivos-en-el-nucleo.md), `KAN-451`).
 - **Cuotas:** las rutas cuentan en las cuotas generales.
+
+## Código listo
+
+| Control | Resultado |
+| --- | --- |
+| Back | Build sin advertencias. Suite completa con Docker y verificación dirigida de los arreglos y de los casos que vencieron por tiempo. |
+| Front | Build, lint y ejemplos del contrato. Suite completa y verificación dirigida de sus hallazgos, incluidos los cambios de ancho y de versión. |
+| Revisión | Revisión independiente, de regresiones, permisos, datos y rendimiento, con los arreglos registrados en main. |

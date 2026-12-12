@@ -1,6 +1,6 @@
 # E20 · Cargar una respuesta desde la web: textos, errores, cierre y celular (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E20](20-cargar-desde-la-web.md), que dice qué leer y qué se construye.
+**Estado:** cerrado · código listo · parte de la [spec de la E20](20-cargar-desde-la-web.md), que dice qué leer y qué se construye.
 
 ## Los textos
 

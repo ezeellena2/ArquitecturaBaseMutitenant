@@ -163,5 +163,20 @@
     "id": "estados|back|docs/plans/formularios/19-parte-contrato-datos-y-pasos.md|por-retirar|retiro",
     "motivo": "Parte de la spec cerrada de E19 con los contratos, datos y compatibilidad de la etapa.",
     "fecha": "2026-12-10"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/20-cargar-desde-la-web.md|por-retirar|retiro",
+    "motivo": "La spec conserva el contrato, las reglas y tableros de carga web, las dependencias de E21–E25 y las pruebas pendientes de la etapa.",
+    "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/20-parte-contrato-datos-y-pasos.md|por-retirar|retiro",
+    "motivo": "Parte de la spec cerrada de E20: conserva el contrato, los datos y las reglas de migración de captura y respuestas propias.",
+    "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/20-parte-errores-y-celular.md|por-retirar|retiro",
+    "motivo": "Parte de la spec cerrada de E20: conserva casos, decisiones del recorrido y la prueba física pendiente.",
+    "fecha": "2026-12-12"
   }
 ]
