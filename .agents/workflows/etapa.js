@@ -335,13 +335,13 @@ const CAZADORES = [
   {
     id: 'volumen',
     titulo: 'Volumen y escala',
-    foco: `- Pensalo con cientos de organizaciones y con los topes reales que dicen la spec y las constantes del código (filas, opciones, archivos, tamaños).
-- Lecturas que traen todo para quedarse con poco, y conteos o búsquedas sin índice.
-- N+1: una consulta por fila en el back, o una llamada por fila en el front.
-- Algoritmos cuadráticos con esos topes.
-- Colas y prioridades: el trabajo grande de una organización que frena a las demás.
-- Memoria: un archivo, una planilla o una lista entera cargada de una vez.
-- Locks y barreras que vencen en medio de una operación larga, o que no se sueltan si algo falla.`,
+    foco: `- Pensalo con cientos de organizaciones, muchas personas a la vez, la hora pico y los topes reales que dicen la spec y las constantes del código (filas, opciones, archivos, tamaños). Recorré las cinco preguntas de «Las preguntas de escala» en docs/rules/rendimiento.md.
+- Lo que ocupa un lugar compartido mientras espera a un proveedor: un mensaje lento en la cola work (caso KAN-469), una llamada externa dentro de ExecuteInTransactionAsync, un pedido HTTP que espera a Meta, una conexión retenida.
+- Una organización que frena a las demás: ráfagas sin turno por organización (ADR 0080), un mensaje que hace miles de cosas, un lock global o una fila que todos actualizan.
+- El mismo pedido muchas veces: efectos duplicados, webhooks fuera de orden, un recálculo de caché que hacen todos a la vez, el front que pide por fila o por tecla, reintentos sin espera creciente.
+- Muchas personas a la vez: «verifico y después escribo» sin condición atómica, bloqueos en distinto orden, locks y barreras que vencen en medio de una operación larga o no se sueltan si algo falla.
+- Lo que crece con el total y no con lo que cambió: trabajos que recorren todas las organizaciones, conteos exactos y saltos profundos de página en tablas enormes, tablas sin retención, reportes sin plazo, migraciones que bloquean.
+- Lecturas que traen todo para quedarse con poco, conteos o búsquedas sin índice, N+1 en el back o en el front, algoritmos cuadráticos y archivos o listas enteras en memoria.`,
   },
 ].map((c) => Object.assign({}, c, { id: `cazador-${c.id}`, cazador: true, revisa: 'high' }))
 
