@@ -30,7 +30,7 @@ internal static class FormSuggestionsContractExamples
             _ when method == HttpMethod.Put => """{"revision":1}""",
             _ when path.EndsWith("/proposals", StringComparison.Ordinal) => """
                 {"rule":{"event":"Received","conditions":[],
-                  "actions":[{"kind":"RequestApproval","roleId":"10000000-0000-4000-8000-000000000002","rejectReasonRequired":true}]}}
+                  "actions":[{"kind":"RequestApproval","roleId":null}]}}
                 """,
             _ when method == HttpMethod.Post => """{"version":2}""",
             _ when path.EndsWith("/filter-counts", StringComparison.Ordinal) => Counts,

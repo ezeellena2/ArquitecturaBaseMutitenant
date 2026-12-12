@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -11,6 +14,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integ
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -82,6 +86,77 @@ public sealed class AssistantConversationAgentTests
             && row.ChannelId == channelId && row.UserId == null && row.BudgetMonthId != null
             && row.State == AssistantFinancialState.Completed, Ct));
         Assert.False(await db.Set<AssistantPlatformKeyDailyQuota>().AnyAsync(row => row.OrganizationId == tenantId, Ct));
+    }
+
+    [Fact]
+    public async Task A_rule_proposal_uses_the_operators_channel_quota_and_leaves_the_form_untouched()
+    {
+        var probe = new RuleProviderProbe();
+        await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IAssistantChannelProvider>();
+                services.AddSingleton(probe);
+                services.AddScoped<IAssistantChannelProvider, RuleChannelProvider>();
+            }));
+        await FormsTestData.EnableAsync(session.Factory, session.TenantId!.Value);
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/organization/forms")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = "Visita",
+                audience = "Both",
+                submitLabel = "Enviar",
+                questions = new[] { new { type = "ShortText", label = "Motivo", required = false } },
+            }),
+        };
+        create.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var created = await session.Client.SendAsync(create, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var formId = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        var rulesUri = $"/api/organization/forms/{formId:D}/rules";
+        var proposalUri = rulesUri + "/proposals";
+        var request = new { text = "Pedí aprobación al recibir una respuesta." };
+
+        using var unavailable = await session.Client.PostAsJsonAsync(proposalUri, request, Ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        var problem = await unavailable.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(AssistantErrors.ChannelUnavailable.Code, problem.GetProperty("code").GetString());
+        Assert.Equal(0, probe.Calls);
+
+        var host = session.Host.Services;
+        var model = await ScheduledModelAsync(host);
+        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = model;
+        using var scope = host.CreateScope();
+        var services = scope.ServiceProvider;
+        var daily = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var platform = await services.GetRequiredService<ApplicationDbContext>().Set<AssistantPlatformSettings>().SingleAsync(ct);
+            platform.Update(platform.DefaultModelId, platform.AllowedModelIds, platform.Effort, 1,
+                platform.MonthlyOrganizationBudget, platform.PersonalEnabled, platform.RetentionDays);
+            services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForPlatformSettings(AuditActorKind.System, Guid.Empty,
+                "Set the rule projection test limit", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(daily.IsSuccess, daily.Error.Code);
+
+        using var proposed = await session.Client.PostAsJsonAsync(proposalUri, request, Ct);
+        Assert.Equal(HttpStatusCode.OK, proposed.StatusCode);
+        var response = await proposed.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var action = Assert.Single(response.GetProperty("rule").GetProperty("actions").EnumerateArray());
+        Assert.Equal("RequestApproval", action.GetProperty("kind").GetString());
+        Assert.False(action.TryGetProperty("roleId", out var role) && role.ValueKind != JsonValueKind.Null);
+
+        using var reached = await session.Client.PostAsJsonAsync(proposalUri, request, Ct);
+        Assert.Equal((HttpStatusCode)429, reached.StatusCode);
+        var limit = await reached.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(AssistantErrors.LimitDailyReachedCode, limit.GetProperty("code").GetString());
+        Assert.Equal(1, probe.Calls);
+        using var existing = await session.Client.GetAsync(rulesUri, Ct);
+        Assert.Equal(HttpStatusCode.OK, existing.StatusCode);
+        var configuration = await existing.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(0, configuration.GetProperty("revision").GetInt32());
+        Assert.Empty(configuration.GetProperty("rules").EnumerateArray());
     }
 
     private static async Task ExpireBeforeProviderAsync(IServiceProvider provider, Guid tenantId, ConversationTurn turn)
@@ -201,6 +276,30 @@ public sealed class AssistantConversationAgentTests
             return new("""
                 {"actions":[{"kind":"AnswerFromKnowledge","reply":"Respuesta corta","used":[],"prefill":[]}]}
                 """, new(10, 2, 0, 0, 0, 0, 0, true), null);
+        }
+    }
+
+    private sealed class RuleProviderProbe
+    {
+        internal int Calls { get; set; }
+    }
+
+    private sealed class RuleChannelProvider(RuleProviderProbe probe, ApplicationDbContext db) : IAssistantChannelProvider
+    {
+        public bool Fits(AssistantChatBinding binding, IReadOnlyList<ChatMessage> messages) => true;
+
+        public Task<Result<IChatClient>> OpenAsync(AssistantChatBinding binding, CancellationToken ct) =>
+            Task.FromResult(Result.Success<IChatClient>(new StubClient()));
+
+        public Task<AssistantChannelProviderResponse> InvokeAsync(IChatClient client, IReadOnlyList<ChatMessage> messages, CancellationToken ct)
+        {
+            Assert.Null(db.Database.CurrentTransaction);
+            Assert.Contains("propose_rule", Assert.Single(messages, message => message.Role == ChatRole.System).Text, StringComparison.Ordinal);
+            Assert.Contains("Motivo", Assert.Single(messages, message => message.Role == ChatRole.User).Text, StringComparison.Ordinal);
+            probe.Calls++;
+            return Task.FromResult(new AssistantChannelProviderResponse("""
+                {"rule":{"event":"Received","conditions":[],"actions":[{"kind":"RequestApproval","roleId":"10000000-0000-4000-8000-000000000002"}]}}
+                """, new(10, 2, 0, 0, 0, 0, 0, true), null));
         }
     }
 

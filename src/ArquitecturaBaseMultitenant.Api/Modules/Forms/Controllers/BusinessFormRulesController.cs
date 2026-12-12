@@ -11,7 +11,6 @@ using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
@@ -26,7 +25,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RulesManage)]
-public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdfDesignService pdf, IFormActionRetryService retry) : ControllerBase
+public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdfDesignService pdf, IFormActionRetryService retry,
+    IFormRuleProposalService proposals) : ControllerBase
 {
     [HttpGet("{id:guid}/rules")]
     [ProducesResponseType<FormRulesResponse>(200)]
@@ -58,10 +58,9 @@ public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdf
     [ProducesProblem(404)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     [ProducesProblem(503)]
-    public IActionResult ProposeRule([FromRoute] Guid id, [FromBody] FormRuleProposalHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ProposeRule([FromRoute] Guid id, [FromBody] FormRuleProposalHttpRequest request, CancellationToken ct) =>
+        (await proposals.ProposeAsync(id, request.Text, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/rules/revisions")]
     [ProducesResponseType<PagedResult<FormRuleRevisionResponse>>(200)]

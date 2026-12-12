@@ -68,6 +68,7 @@ public static class FormsModule
         services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();
         services.AddScoped<IFormSettingsService, FormSettingsService>();
         services.AddScoped<IFormRuleService, FormRuleService>();
+        services.AddScoped<IFormRuleProposalService, FormRuleProposalService>();
         services.AddScoped<IFormMissingTopicService, FormMissingTopicService>();
         services.AddScoped<IStructuredMissingFormSink, FormMissingTopicSink>();
         services.AddScoped<ConversationTopicWriter<FormMissingTopic>>();

@@ -129,7 +129,6 @@ internal sealed class FormRuleService(IFormRuleRepository revisions, IFormPublic
         return await forms.FindAsync(formId, ct) is { } form ? form : FormDefinitionErrors.NotFound;
     }
 
-    private async Task<IReadOnlyList<FormDraftQuestion>> ReadQuestionsAsync(FormStoredDetailRow form, CancellationToken ct) =>
-        form.ActiveVersion is { } active && await forms.FindPublishedVersionAsync(form.Id, active.Id, ct) is { } snapshot
-            ? FormDraft.QuestionsFromJson(snapshot.QuestionsJson) : FormDraft.FromJson(form.DraftJson).Questions;
+    private Task<IReadOnlyList<FormDraftQuestion>> ReadQuestionsAsync(FormStoredDetailRow form, CancellationToken ct) =>
+        FormRuleQuestionsResolver.ReadAsync(forms, form, ct);
 }

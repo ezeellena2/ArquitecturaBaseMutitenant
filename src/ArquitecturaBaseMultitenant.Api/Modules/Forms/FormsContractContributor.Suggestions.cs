@@ -35,9 +35,19 @@ internal sealed partial class FormsContractContributor
                 if (suggestions && path.EndsWith("/{revision}", StringComparison.Ordinal))
                     errors.Add(FormTextError(404, "Forms.Suggestions.RevisionNotFound", null));
                 if (proposal)
+                {
+                    errors.Add(FormTextError(400, "Forms.Rules.Invalid", "text"));
+                    errors.Add(FormTextError(400, "Forms.Rules.OptionUnavailable", null));
+                    errors.Add(FormTextError(403, "Forms.Rules.RecordsReadRequired", null));
+                    errors.Add(FormTextError(404, "Forms.Definition.NotFound", null));
+                    errors.Add(new HttpContractError(429, "Assistant.Limit.DailyReached", null,
+                        "Usaste tus consultas de hoy.", "You used your queries for today."));
+                    errors.Add(new HttpContractError(503, "Assistant.Provider.Unavailable", null,
+                        "El asistente no responde ahora.", "The assistant is unavailable now."));
                     errors.Add(new HttpContractError(503, "Assistant.Agent.Unavailable", null,
                         "El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.",
                         "The assistant isn't available: the monthly AI limit was reached or no model is enabled."));
+                }
                 var description = suggestions ? "Configura y consulta las sugerencias entre formularios de la organización."
                     : missing ? "Revisa los temas que necesitan un formulario."
                     : "Propone una regla que la persona puede revisar en el editor, sin guardarla.";

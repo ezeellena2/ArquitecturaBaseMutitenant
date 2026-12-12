@@ -33,10 +33,11 @@ internal static class FormRulesPolicy
         AttachesPdf(action) || action is { Kind: FormRuleActionKind.SendEmail, EmailRecipient.Kind: FormEmailRecipientKind.Answer }
         || MessageFields(action.Text).Any() || action.Template?.Variables.Any(variable => MessageFields(variable).Any()) == true);
 
-    public static IReadOnlyList<FormRule> Normalize(IReadOnlyList<FormRule> rules) => [.. rules.Select(rule => rule with
-    {
-        Actions = [.. rule.Actions.Select(NormalizeAction)],
-    })];
+    public static IReadOnlyList<FormRule> Normalize(IReadOnlyList<FormRule> rules, bool unresolvedOrganizationTargets = false) =>
+        [.. rules.Select(rule => rule with
+        {
+            Actions = [.. rule.Actions.Select(action => NormalizeAction(action, unresolvedOrganizationTargets))],
+        })];
 
     public static bool AttachesPdf(FormRuleAction action) => action.Kind == FormRuleActionKind.SendCustomerPdf
         || (RequiresMessage(action.Kind) && action.AttachPdf == true);
@@ -140,23 +141,23 @@ internal static class FormRulesPolicy
     private static IEnumerable<Guid> MessageFields(string? text) => text is null ? [] : FormRuleTextPolicy.Placeholder().Matches(text)
         .Select(match => Guid.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out var id) ? (Guid?)id : null).OfType<Guid>();
 
-    private static FormRuleAction NormalizeAction(FormRuleAction action) => new(action.Kind)
+    private static FormRuleAction NormalizeAction(FormRuleAction action, bool unresolvedOrganizationTargets) => new(action.Kind)
     {
         RoleId = action.Kind is FormRuleActionKind.RequestApproval or FormRuleActionKind.NotifyRole ? action.RoleId : null,
         UserId = action.Kind == FormRuleActionKind.NotifyMember ? action.UserId : null,
         FieldId = action.Kind == FormRuleActionKind.SendCustomerPdf ? action.FieldId : null,
         Text = RequiresMessage(action.Kind) ? TextNormalizer.Clean(action.Text) : null,
         Template = UsesTemplate(action.Kind) ? action.Template : null,
-        EmailRecipient = action.Kind == FormRuleActionKind.SendEmail ? NormalizeEmailTarget(action.EmailRecipient!) : null,
+        EmailRecipient = action.Kind == FormRuleActionKind.SendEmail ? NormalizeEmailTarget(action.EmailRecipient!, unresolvedOrganizationTargets) : null,
         AttachPdf = AttachPdfFlag(action),
         SubmitterMayDecide = action.Kind == FormRuleActionKind.RequestApproval && action.SubmitterMayDecide == true ? true : null,
         RejectReasonRequired = action.Kind == FormRuleActionKind.RequestApproval && action.RejectReasonRequired == false ? false : null,
     };
 
-    private static FormRuleEmailRecipient NormalizeEmailTarget(FormRuleEmailRecipient recipient) => new(recipient.Kind,
+    private static FormRuleEmailRecipient NormalizeEmailTarget(FormRuleEmailRecipient recipient, bool unresolvedOrganizationTargets) => new(recipient.Kind,
         recipient.Kind == FormEmailRecipientKind.Role ? recipient.RoleId : null,
         recipient.Kind == FormEmailRecipientKind.Member ? recipient.UserId : null,
-        recipient.Kind == FormEmailRecipientKind.Address ? Email.Create(recipient.Address).Value.Value : null,
+        recipient.Kind == FormEmailRecipientKind.Address && !unresolvedOrganizationTargets ? Email.Create(recipient.Address).Value.Value : null,
         recipient.Kind == FormEmailRecipientKind.Answer ? recipient.FieldId : null);
 
     private static bool? AttachPdfFlag(FormRuleAction action) => action.Kind != FormRuleActionKind.SendCustomerPdf && AttachesPdf(action) ? true : null;

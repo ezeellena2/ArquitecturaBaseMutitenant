@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
@@ -75,6 +76,8 @@ public static class AssistantModule
         services.AddScoped<AssistantChannelWorkFinalizer>();
         services.AddScoped<AssistantChannelExecutionRequester>();
         services.AddScoped<IAssistantAgentSimulation, AssistantAgentSimulationRequester>();
+        services.AddScoped<AssistantOperatorChannelRequester>();
+        services.AddScoped<IStructuredRuleDrafter, AssistantStructuredRuleDrafter>();
         services.AddScoped<AssistantAgentSimulationWriter>();
         services.AddScoped<AssistantAgentSimulationBuilder>();
         services.AddScoped<AssistantChannelLedgerService>();
