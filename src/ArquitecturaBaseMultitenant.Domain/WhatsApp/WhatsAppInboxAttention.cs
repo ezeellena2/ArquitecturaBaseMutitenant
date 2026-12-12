@@ -7,7 +7,7 @@ public enum WhatsAppAttentionMode { Person, Assistant }
 
 public enum WhatsAppAttentionReturnRule { Idle, Resolved, Never }
 
-public enum WhatsAppNeedsPersonReason { AssistantFailed, DailyReplyLimit, DailyOfferLimit, MonthlyLimit }
+public enum WhatsAppNeedsPersonReason { AssistantFailed, DailyReplyLimit, DailyOfferLimit, MonthlyLimit, RequestedPerson }
 
 /// <summary>La política de atención de una bandeja de la organización.</summary>
 public sealed class WhatsAppInboxAttention : Entity, ITenantOwned, IVersioned

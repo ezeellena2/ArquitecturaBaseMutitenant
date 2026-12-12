@@ -27,6 +27,26 @@ internal sealed class WhatsAppReplyIssuer(IWhatsAppChannelRepository channels, I
     internal Task<Result<Guid>> IssueFileAsync(WhatsAppChatBase chat, WhatsAppOutboundFile file, CancellationToken ct) =>
         IssueReplyAsync(chat, null, file, ct);
 
+    internal async Task<Result<WhatsAppAssistantReplyWindow>> PrepareAssistantAsync(WhatsAppChat chat, CancellationToken ct)
+    {
+        var channel = await channels.GetAsync(chat.ChannelId, ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var allowed = await WhatsAppServiceReplyPolicy.VerifyAsync(channel, chat.WindowOpenUntilUtc, nowUtc, channels, zones, ct);
+        if (allowed.IsFailure) return allowed.Error;
+        var discardAfterUtc = await validity.ResolveDeadlineUtcAsync(
+            OutboxValidityCategory.BotAutoReply, nowUtc, ct, capAtUtc: allowed.Value);
+        return new WhatsAppAssistantReplyWindow(channel!.Id, channel.PhoneNumberId, allowed.Value, discardAfterUtc);
+    }
+
+    internal Guid IssueAssistant(WhatsAppChat chat, WhatsAppAssistantReplyWindow window, string text,
+        IReadOnlyList<WhatsAppReplyButton>? buttons, bool tracked)
+    {
+        var message = new WhatsAppOutboundMessage(window.PhoneNumberId, chat.WaId, string.Empty, string.Empty, [], Body: text,
+            ReplyButtons: buttons, ReplyExpiresAtUtc: window.ReplyExpiresAtUtc, ChannelId: window.ChannelId,
+            DeliveryExpiresAtUtc: window.DiscardAfterUtc, AssistantManaged: tracked);
+        return outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply, window.DiscardAfterUtc));
+    }
+
     private async Task<Result<Guid>> IssueReplyAsync(WhatsAppChatBase chat, string? text, WhatsAppOutboundFile? file, CancellationToken ct)
     {
         var channel = await channels.GetAsync(chat.ChannelId, ct);
@@ -70,3 +90,8 @@ internal sealed class WhatsAppReplyIssuer(IWhatsAppChannelRepository channels, I
 }
 
 internal sealed record WhatsAppIssuedTemplateMessage(Guid OutboxMessageId, Guid TemplateId, string Text);
+
+internal sealed record WhatsAppAssistantReplyWindow(Guid ChannelId, string PhoneNumberId, DateTime ReplyExpiresAtUtc, DateTime DiscardAfterUtc)
+{
+    public override string ToString() => nameof(WhatsAppAssistantReplyWindow);
+}

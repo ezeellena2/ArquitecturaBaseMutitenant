@@ -9,13 +9,17 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messages, WhatsAppChannelUsageWriter usage,
     IWhatsAppChannelCache cache, IAfterCommit afterCommit, WhatsAppDeliveryStatusWriter deliveryStatuses,
-    IWhatsAppChannelRepository channels, IMessageQueue messageQueue, WhatsAppOutboxRetentionWriter retention) : IOutboxDeliveryObserver
+    IWhatsAppChannelRepository channels, IMessageQueue messageQueue, WhatsAppOutboxRetentionWriter retention,
+    WhatsAppAssistantSettlementWriter assistant) : IOutboxDeliveryObserver
 {
     public string Key => "whatsapp";
     public bool ObservesSettlements => true;
 
-    public Task RecordSettlementAsync(Guid messageId, CancellationToken cancellationToken) =>
-        deliveryStatuses.RecordSettlementAsync(messageId, cancellationToken);
+    public async Task RecordSettlementAsync(Guid messageId, CancellationToken cancellationToken)
+    {
+        await deliveryStatuses.RecordSettlementAsync(messageId, cancellationToken);
+        await assistant.RecordAsync(messageId, expired: false, cancellationToken);
+    }
 
     public async Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc, CancellationToken cancellationToken)
     {
@@ -72,6 +76,9 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
             afterCommit.Add(ct => cache.RefreshAsync(ct));
     }
 
-    public Task RecordExpiredAsync(Guid messageId, DateTime expiredAtUtc, CancellationToken cancellationToken) =>
-        retention.ConsolidateExpiredAsync(messageId, expiredAtUtc, cancellationToken);
+    public async Task RecordExpiredAsync(Guid messageId, DateTime expiredAtUtc, CancellationToken cancellationToken)
+    {
+        await retention.ConsolidateExpiredAsync(messageId, expiredAtUtc, cancellationToken);
+        await assistant.RecordAsync(messageId, expired: true, cancellationToken);
+    }
 }

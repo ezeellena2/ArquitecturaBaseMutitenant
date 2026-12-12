@@ -1,0 +1,1 @@
+Registro de acciones del turno del asistente de WhatsApp. Leé [ADR 0070](../../../../../docs/decisions/0070-motor-que-contesta-whatsapp.md) y [capas y flujo](../../../../../docs/rules/capas-y-flujo.md). Este registro sella y valida el menú. La escritura pertenece al caso de uso de WhatsApp.

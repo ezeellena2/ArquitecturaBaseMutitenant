@@ -22,6 +22,7 @@ internal sealed class WhatsAppChatConfiguration : IEntityTypeConfiguration<Whats
             .HasDefaultValue(WhatsAppAttentionMode.Person);
         builder.Property(value => value.Pinned).HasDefaultValue(false);
         builder.Property(value => value.NeedsPersonReason).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.AssistantBurstTraceParent).HasMaxLength(WhatsAppChat.AssistantTraceParentLength);
         builder.HasIndex(value => new { value.TenantId, value.ChannelId, value.WaId, value.Inbox }).IsUnique();
         builder.HasIndex(value => new { value.TenantId, value.Inbox, value.LastMessageAtUtc, value.Id });
         builder.HasIndex(value => new { value.TenantId, value.Inbox, value.LastMessageAtUtc, value.Id }, "IX_WhatsAppChats_NeedsPerson")

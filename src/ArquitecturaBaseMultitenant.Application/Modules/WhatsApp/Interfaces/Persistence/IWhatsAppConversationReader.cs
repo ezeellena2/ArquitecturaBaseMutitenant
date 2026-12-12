@@ -50,6 +50,7 @@ public sealed record WhatsAppConversationRow(Guid Id, WhatsAppInbox? Inbox, Guid
     public bool? Pinned { get; init; }
     public DateTime? NeedsPersonAtUtc { get; init; }
     public WhatsAppNeedsPersonReason? NeedsPersonReason { get; init; }
+    public int? NeedsPersonReplyLimit { get; init; }
 
     public override string ToString() => nameof(WhatsAppConversationRow);
 }

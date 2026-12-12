@@ -83,6 +83,8 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
             var beforeUtc = clock.GetUtcNow().UtcDateTime.AddDays(-await settings.OrganizationChatRetentionDaysAsync(c));
             var expired = await chats.ListExpiredMessagesAsync(beforeUtc, BatchSize, c);
             foreach (var message in expired) message.ClearRetainedContent();
+            var actions = await chats.ListExpiredAssistantContentAsync(beforeUtc, BatchSize, c);
+            foreach (var action in actions) action.ClearRetainedContent();
             var previews = await chats.ListExpiredPreviewsAsync(beforeUtc, BatchSize, c);
             foreach (var chat in previews) chat.ClearPreview();
             var links = await chats.ListExpiredLinkPreviewsAsync(beforeUtc, BatchSize, c);
@@ -91,7 +93,7 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
             foreach (var copy in copies) copy.ClearText();
             var removedFiles = await attachments.PurgeExpiredAsync(beforeUtc, BatchSize, c);
             var removedModeChanges = await chats.PurgeExpiredModeChangesAsync(beforeUtc, BatchSize, c);
-            return Result.Success(expired.Count + previews.Count + links.Count + copies.Count + removedFiles + removedModeChanges);
+            return Result.Success(expired.Count + actions.Count + previews.Count + links.Count + copies.Count + removedFiles + removedModeChanges);
         }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result<int>> ClearExpiredPlatformChatsAsync(CancellationToken ct) =>

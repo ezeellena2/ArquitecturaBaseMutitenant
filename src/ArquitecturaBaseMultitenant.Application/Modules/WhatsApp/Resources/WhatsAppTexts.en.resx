@@ -746,4 +746,14 @@
   <data name="WhatsApp.ChatLink.AlreadyLinked" xml:space="preserve"><value>This chat is already linked.</value></data>
   <data name="WhatsApp.Attention.Invalid" xml:space="preserve"><value>Check this attention setting.</value></data>
   <data name="WhatsApp.Chat.NotAssistantMode" xml:space="preserve"><value>The conversation is not in assistant mode.</value></data>
+  <data name="Action.Channel.OfferForm" xml:space="preserve"><value>Offer a form from the candidate list. Provide its identifier and suggest values only for its questions.</value></data>
+  <data name="Action.Channel.ExactReply" xml:space="preserve"><value>Select the identifier of a fixed reply case. The configured text is sent.</value></data>
+  <data name="Action.Channel.AnswerFromKnowledge" xml:space="preserve"><value>Draft a brief reply in the conversation's language using only confirmed facts.</value></data>
+  <data name="Action.Channel.AskButtons" xml:space="preserve"><value>Select the identifier of a button case. The system uses the configured choices.</value></data>
+  <data name="Action.Channel.Handoff" xml:space="preserve"><value>Hand the conversation to a person when someone needs to intervene.</value></data>
+  <data name="Action.Channel.Ignore" xml:space="preserve"><value>Leave this request unanswered when it does not require an action.</value></data>
+  <data name="WhatsApp.Assistant.ReplyNotAllowed" xml:space="preserve"><value>This reply is not allowed in the current conversation.</value></data>
+  <data name="WhatsApp.Assistant.ReplyTooLong" xml:space="preserve"><value>This reply exceeds the current inbox limit.</value></data>
+  <data name="WhatsApp.Assistant.Button" xml:space="preserve"><value>The configured buttons could not be sent.</value></data>
+  <data name="Assistant.ButtonQuestion" xml:space="preserve"><value>Choose an option.</value></data>
 </root>

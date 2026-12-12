@@ -6,6 +6,7 @@ public sealed partial class WhatsAppChat
     public bool Pinned { get; private set; }
     public DateTime? NeedsPersonAtUtc { get; private set; }
     public WhatsAppNeedsPersonReason? NeedsPersonReason { get; private set; }
+    public int? NeedsPersonReplyLimit { get; private set; }
     public DateTime? ResolvedAtUtc { get; private set; }
     public DateTime? TurnDueAtUtc { get; private set; }
 
@@ -30,6 +31,8 @@ public sealed partial class WhatsAppChat
         var change = WhatsAppChatModeChange.Create(Id, AttentionMode, mode, reason, changedBy, nowUtc);
         AttentionMode = mode;
         TurnDueAtUtc = null;
+        AssistantDraftActionId = null;
+        ClearAssistantBurst();
         ResolvedAtUtc = null;
         if (mode == WhatsAppAttentionMode.Assistant)
         {
@@ -42,6 +45,7 @@ public sealed partial class WhatsAppChat
     public WhatsAppChatModeChange? BeginManualAttention(Guid userId, DateTime nowUtc)
     {
         var change = ChangeAttention(WhatsAppAttentionMode.Person, Pinned, userId, nowUtc);
+        InvalidateAssistantDraft();
         ClearNeedsPerson();
         ResolvedAtUtc = null;
         return change;
@@ -58,12 +62,13 @@ public sealed partial class WhatsAppChat
         return UpdateAttention(settings.Mode, pinned: false, WhatsAppChatModeChangeReason.Returned, changedBy: null, receivedAtUtc);
     }
 
-    public WhatsAppChatModeChange? HandoffAttention(WhatsAppNeedsPersonReason reason, DateTime nowUtc)
+    public WhatsAppChatModeChange? HandoffAttention(WhatsAppNeedsPersonReason reason, DateTime nowUtc, int? replyLimit = null)
     {
         if (AttentionMode != WhatsAppAttentionMode.Assistant) return null;
         var change = UpdateAttention(WhatsAppAttentionMode.Person, Pinned, WhatsAppChatModeChangeReason.Handoff, changedBy: null, nowUtc);
         NeedsPersonAtUtc = nowUtc;
         NeedsPersonReason = reason;
+        NeedsPersonReplyLimit = reason == WhatsAppNeedsPersonReason.DailyReplyLimit ? replyLimit : null;
         return change;
     }
 
@@ -103,5 +108,6 @@ public sealed partial class WhatsAppChat
     {
         NeedsPersonAtUtc = null;
         NeedsPersonReason = null;
+        NeedsPersonReplyLimit = null;
     }
 }

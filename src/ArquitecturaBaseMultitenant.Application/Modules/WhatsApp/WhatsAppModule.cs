@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -7,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localizati
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
 
@@ -21,6 +23,27 @@ public static class WhatsAppModule
             WhatsAppChatFileDurableContributor>();
         services.AddSingleton<IQueuedMessageContributor, WhatsAppQueuedMessageContributor>();
         services.AddScoped<IWhatsAppInboundDrainService, WhatsAppInboundDrainService>();
+        services.AddSingleton<ConversationActionCatalog>();
+        services.AddSingleton<IConversationAction, OfferFormConversationAction>();
+        services.AddSingleton<IConversationAction, ExactReplyConversationAction>();
+        services.AddSingleton<IConversationAction, AnswerFromKnowledgeConversationAction>();
+        services.AddSingleton<IConversationAction, AskButtonsConversationAction>();
+        services.AddSingleton<IConversationAction, HandoffConversationAction>();
+        services.AddSingleton<IConversationAction, IgnoreConversationAction>();
+        services.AddScoped<WhatsAppAssistantCounterGuard>();
+        services.AddScoped<WhatsAppAssistantTurnIssuer>();
+        services.AddScoped<WhatsAppAssistantTurnPolicy>();
+        services.AddScoped<WhatsAppAssistantButtonWriter>();
+        services.AddScoped<WhatsAppAssistantTurnWriter>();
+        services.AddScoped<WhatsAppConversationTurnBuilder>();
+        services.AddScoped<IWhatsAppAssistantTurnService, WhatsAppAssistantTurnService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.RunWhatsAppAssistantTurn>>(provider =>
+            provider.GetRequiredService<IWhatsAppAssistantTurnService>());
+        services.AddScoped<WhatsAppAssistantActionWriter>();
+        services.AddScoped<WhatsAppHandoffWriter>();
+        services.AddScoped<IWhatsAppAssistantDeliveryService, WhatsAppAssistantDeliveryService>();
+        services.AddScoped<WhatsAppAssistantSettlementWriter>();
+        services.TryAddScoped<IWhatsAppAssistantFormOfferIssuer, DisabledWhatsAppAssistantFormOfferIssuer>();
         services.AddScoped<IQueuedMessageConsumer<Models.DrainWhatsAppInbound>>(provider =>
             provider.GetRequiredService<IWhatsAppInboundDrainService>());
         services.AddScoped<IWhatsAppMessageRetentionService, WhatsAppMessageRetentionService>();

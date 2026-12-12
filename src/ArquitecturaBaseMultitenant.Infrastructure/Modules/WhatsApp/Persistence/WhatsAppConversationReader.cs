@@ -235,6 +235,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                    Pinned = chat.Pinned,
                    NeedsPersonAtUtc = chat.NeedsPersonAtUtc,
                    NeedsPersonReason = chat.NeedsPersonReason,
+                   NeedsPersonReplyLimit = chat.NeedsPersonReplyLimit,
                };
     }
 
@@ -407,6 +408,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             Pinned = row.Pinned,
             NeedsPersonAtUtc = row.NeedsPersonAtUtc,
             NeedsPersonReason = row.NeedsPersonReason,
+            NeedsPersonReplyLimit = row.NeedsPersonReplyLimit,
         };
 
     private IQueryable<MessageProjection> Project<T>(IQueryable<T> messages) where T : WhatsAppChatMessageBase =>
@@ -433,6 +435,10 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                 ? EF.Property<WhatsAppFormNoticeKind?>(message, nameof(WhatsAppChatMessage.FormNoticeKind)) : null,
             FormNoticeName = typeof(T) == typeof(WhatsAppChatMessage)
                 ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.FormNoticeName)) : null,
+            AssistantActionId = typeof(T) == typeof(WhatsAppChatMessage)
+                ? context.Set<WhatsAppAssistantAction>().Where(action => action.TenantId == tenant.TenantId &&
+                    action.ChatId == message.ChatId && action.MessageId == message.Id).Select(action => (Guid?)action.Id).FirstOrDefault()
+                : null,
         };
 
     private static WhatsAppChatMessageResponse Message(MessageProjection row)
@@ -448,6 +454,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             ReviewedAtUtc = row.ReviewedAtUtc,
             SentFromPhone = row.SentFromPhone,
             FormNotice = row.FormNoticeKind is { } kind && row.FormNoticeName is { } name ? new(kind, name) : null,
+            AssistantActionId = row.AssistantActionId,
             Location = point is null ? null : new(point.Latitude, point.Longitude),
         };
     }
@@ -504,6 +511,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         public bool? Pinned { get; init; }
         public DateTime? NeedsPersonAtUtc { get; init; }
         public WhatsAppNeedsPersonReason? NeedsPersonReason { get; init; }
+        public int? NeedsPersonReplyLimit { get; init; }
     }
 
     private sealed record LastFormProjection(
@@ -535,5 +543,6 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         public bool SentFromPhone { get; init; }
         public WhatsAppFormNoticeKind? FormNoticeKind { get; init; }
         public string? FormNoticeName { get; init; }
+        public Guid? AssistantActionId { get; init; }
     }
 }

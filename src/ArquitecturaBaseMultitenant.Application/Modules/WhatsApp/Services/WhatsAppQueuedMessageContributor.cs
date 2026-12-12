@@ -30,6 +30,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             requiresKeyRing: true,
             runsAsPlatform: true,
             executionTimeout: TimeSpan.FromMinutes(3)),
+        QueuedMessageDefinition.For<RunWhatsAppAssistantTurn>(
+            "whatsapp.run-assistant-turn", DefaultRetries, requiresKeyRing: true, queue: "whatsapp-assistant",
+            executionTimeout: TimeSpan.FromMinutes(2)),
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             DefaultRetries,

@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationReader reader, IUserDisplayNameReader names, ICurrentUser user,
     IPermissionService permissions, IPlatformPermissionService platformPermissions, IUserLookup accounts, WhatsAppTemplateResponseBuilder templates,
-    WhatsAppFormCardBuilder formCards, TimeProvider clock)
+    WhatsAppFormCardBuilder formCards, TimeProvider clock, IWhatsAppAssistantTurnReader? assistant = null, IFeatureService? features = null)
 {
     internal async Task<WhatsAppConversationListResponse> ListAsync(WhatsAppInbox? inbox, WhatsAppConversationListRequest request, CancellationToken ct)
     {
@@ -36,10 +36,15 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
         await RowAsync(inbox, id, ct) is { } row ? row : WhatsAppErrors.ConversationNotFound;
 
     /// <summary>La conversación y sus mensajes: la página 1 trae los más recientes (CC15).</summary>
-    internal async Task<WhatsAppConversationResponse?> ConversationAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct) =>
-        await RowAsync(inbox, id, ct) is { } row
-            ? new(row, await formCards.EnrichPageAsync(WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct)), ct))
-            : null;
+    internal async Task<WhatsAppConversationResponse?> ConversationAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct)
+    {
+        if (await RowAsync(inbox, id, ct) is not { } row) return null;
+        var messages = await formCards.EnrichPageAsync(WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct)), ct);
+        var draft = inbox is { } organizationInbox && row.AttentionMode == WhatsAppAttentionMode.Person && assistant is not null &&
+            features is not null && await features.IsEnabledAsync("assistant", ct)
+            ? await assistant.FindDraftAsync(organizationInbox, id, ct) : null;
+        return new(row, messages) { AssistantDraft = draft };
+    }
 
     internal async Task<Result<WhatsAppConversationResponse>> ConversationOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct) =>
         await ConversationAsync(inbox, id, request, ct) is { } conversation ? conversation : WhatsAppErrors.ConversationNotFound;
@@ -149,7 +154,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
                 AttentionMode = row.AttentionMode,
                 Pinned = row.Pinned,
                 NeedsPerson = row.NeedsPersonAtUtc is { } atUtc && row.NeedsPersonReason is { } reason
-                    ? new WhatsAppNeedsPersonResponse(atUtc, reason.ToString()) : null,
+                    ? new WhatsAppNeedsPersonResponse(atUtc, reason.ToString()) { Limit = row.NeedsPersonReplyLimit } : null,
             });
         }
         return result;

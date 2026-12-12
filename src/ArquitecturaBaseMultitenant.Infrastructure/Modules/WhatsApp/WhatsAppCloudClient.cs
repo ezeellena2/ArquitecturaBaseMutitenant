@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -65,7 +66,10 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
 
     public Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, CancellationToken ct) => SendAsync(message, null, ct);
 
-    public async Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, Guid? organizationId, CancellationToken ct)
+    public Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, Guid? organizationId, CancellationToken ct) =>
+        SendAsync(message, organizationId, null, ct);
+
+    public async Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, Guid? organizationId, Guid? outboxMessageId, CancellationToken ct)
     {
         // Todo lo de antes del POST lo resuelve el cliente: una excepción que sale de acá la cola la toma como «Sin confirmar».
         // Un mensaje que no se puede armar no sale nunca: falla sin llamar a Meta, como el payload ilegible del correo.
@@ -110,11 +114,12 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             return await SendFileAsync(message, channel, row, ct);
         // En los mensajes de texto solo el epígrafe de un audio trae OrganizationId.
         if (await HoldChatAttachmentAsync(message.OrganizationId, ct) is { } captionHeld) return captionHeld;
-        return await SendPayloadAsync(message, channel, BuildPayload(message, options.Value.SendArgentineMobilesWithoutNine), ct);
+        return await SendPayloadAsync(message, channel, BuildPayload(message, options.Value.SendArgentineMobilesWithoutNine), ct,
+            organizationId, outboxMessageId);
     }
 
     private async Task<OutboxDeliveryReceipt> SendPayloadAsync(WhatsAppOutboundMessage message, WhatsAppChannelCredential channel,
-        object payload, CancellationToken ct)
+        object payload, CancellationToken ct, Guid? organizationId = null, Guid? outboxMessageId = null)
     {
         // La preparación de medios y las comprobaciones asíncronas pueden cruzar el plazo sellado.
         if (HasExpired(message, clock.GetUtcNow().UtcDateTime))
@@ -124,6 +129,8 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             options.Value.GraphApiVersion + "/" + Uri.EscapeDataString(channel.PhoneNumberId) + "/messages");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", channel.Token);
         request.Content = JsonContent.Create(payload);
+        if (message.AssistantManaged && await BeginAssistantPostAsync(organizationId, outboxMessageId, ct) is { } denied)
+            return denied;
         try
         {
             using var response = await client.SendAsync(request, ct);
@@ -144,6 +151,24 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             return failure is ExternalHttpFailureKind.ConnectFailure or ExternalHttpFailureKind.ResilienceRejected
                 ? OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true, channel.PhoneNumberId)
                 : OutboxDeliveryReceipt.Uncertain(UncertainCode);
+        }
+    }
+
+    private async Task<OutboxDeliveryReceipt?> BeginAssistantPostAsync(Guid? organizationId, Guid? outboxMessageId, CancellationToken ct)
+    {
+        if (tenants is null || organizationId is not { } tenant || outboxMessageId is not { } messageId)
+            return Definitive(WhatsAppSendFailures.ReadOnly);
+        try
+        {
+            var ready = await tenants.RunInScopeAsync(tenant, (services, token) =>
+                services.GetRequiredService<IWhatsAppAssistantDeliveryService>().BeginAsync(messageId, token), ct);
+            if (ready.IsFailure) return Retry(WhatsAppSendFailures.Unavailable);
+            return ready.Value ? null : Definitive(WhatsAppSendFailures.ReadOnly);
+        }
+        catch (Exception exception)
+        {
+            if (logger is not null) ExceptionLog.Write(logger, nameof(WhatsAppCloudClient), exception);
+            return Retry(WhatsAppSendFailures.Unavailable);
         }
     }
 

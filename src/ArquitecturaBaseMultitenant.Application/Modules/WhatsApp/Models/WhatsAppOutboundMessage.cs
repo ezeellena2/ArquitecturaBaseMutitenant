@@ -24,7 +24,8 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FileCaption = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? DeliveryExpiresAtUtc = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LocationRequest = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhatsAppOutboundFormNotice? FormNotice = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhatsAppOutboundFormNotice? FormNotice = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AssistantManaged = false)
 {
     /// <summary>Topes de Meta para la lista interactiva: el botón que la abre y cada fila.</summary>
     public const int MaxListButton = 20;

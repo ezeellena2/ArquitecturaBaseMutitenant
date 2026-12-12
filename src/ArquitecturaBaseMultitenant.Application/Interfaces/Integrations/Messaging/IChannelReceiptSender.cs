@@ -8,4 +8,8 @@ public interface IChannelReceiptSender : IChannelSender
     /// <summary>El dispatcher aporta la organización persistida en la fila, incluso si el payload está vacío de contexto.</summary>
     Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, CancellationToken cancellationToken) =>
         SendWithReceiptAsync(payload, cancellationToken);
+
+    /// <summary>El mensaje persistido permite al canal correlacionar su intento con un efecto propio.</summary>
+    Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, Guid messageId, CancellationToken cancellationToken) =>
+        SendWithReceiptAsync(payload, organizationId, cancellationToken);
 }

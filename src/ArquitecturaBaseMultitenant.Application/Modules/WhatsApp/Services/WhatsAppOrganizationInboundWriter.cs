@@ -17,7 +17,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository chats, IWhatsAppCustomerRepository customers,
     IActiveMemberPhoneReader members, WhatsAppOrganizationInboundContentWriter content, WhatsAppAttentionWriter attention, WhatsAppConversationLinkWriter links,
-    WhatsAppBroadcastRecipientWriter recipients, WhatsAppDeliveryStatusWriter deliveryStatuses, TimeProvider clock) : IWhatsAppInboundConsumer
+    WhatsAppBroadcastRecipientWriter recipients, WhatsAppDeliveryStatusWriter deliveryStatuses, WhatsAppAssistantTurnIssuer assistantTurns,
+    WhatsAppAssistantButtonWriter assistantButtons,
+    TimeProvider clock) : IWhatsAppInboundConsumer
 {
     public async Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
     {
@@ -77,8 +79,14 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         chat.RecordInbound(entry.OccurredAtUtc, entry.Text, answeredFromPhone);
         var location = await content.RecordLocationAsync(context, chat, channel.OrganizationId!.Value, entry.OccurredAtUtc, nowUtc, ct);
         var received = location ?? WhatsAppChatMessage.Inbound(chat.Id, message.Wamid, entry.Text, entry.Media, entry.OccurredAtUtc);
+        if (!answeredFromPhone && chat.LastInboundAtUtc == entry.OccurredAtUtc)
+            chat.InvalidateAssistantDraft(cancelPending: received.Kind != WhatsAppChatMessageKind.Text);
         chats.Add(received);
         await content.RecordAttachmentAsync(message, received, channel.OrganizationId, ct);
+        if (location is null && !answeredFromPhone && chat.LastInboundAtUtc == entry.OccurredAtUtc &&
+            !WhatsAppOptOutPolicy.IsOptOut(entry.Text, message.ReplyId) &&
+            await assistantButtons.ShouldScheduleAsync(chat, received.Id, message.ReplyId, nowUtc, ct))
+            await assistantTurns.ScheduleAsync(channel.OrganizationId.Value, chat, received, nowUtc, ct);
         return location is not null;
     }
 

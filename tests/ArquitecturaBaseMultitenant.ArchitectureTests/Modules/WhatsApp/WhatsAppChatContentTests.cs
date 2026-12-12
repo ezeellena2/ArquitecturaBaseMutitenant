@@ -21,11 +21,12 @@ public sealed partial class WhatsAppChatContentTests
         (typeof(WhatsAppLinkedMessage), nameof(WhatsAppLinkedMessage.Text)),
         (typeof(WhatsAppLinkedMessage), nameof(WhatsAppLinkedMessage.FormCard)),
         (typeof(WhatsAppConversationLink), nameof(WhatsAppConversationLink.LastMessagePreview)),
+        (typeof(WhatsAppAssistantAction), nameof(WhatsAppAssistantAction.Details)),
     ];
 
     private static readonly string[] ChatTypes =
         ["WhatsAppChatMessage", "WhatsAppChat", "PlatformWhatsAppChatMessage", "PlatformWhatsAppChat", "WhatsAppLinkedMessage",
-            "WhatsAppConversationLink"];
+            "WhatsAppConversationLink", "WhatsAppAssistantAction"];
 
     [Fact]
     public void Chat_content_is_bytea_with_one_purpose_per_schema()
@@ -55,7 +56,8 @@ public sealed partial class WhatsAppChatContentTests
 
         // Lo que se escribió en el chat (texto y vista previa) va cifrado; lo demás de esas tablas queda en claro (0065 §2).
         var plain = chatTables.SelectMany(entity => entity.GetProperties())
-            .Where(property => property.Name is "Text" or "FormCard" || property.Name.EndsWith("Preview", StringComparison.Ordinal))
+            .Where(property => property.Name is "Text" or "FormCard" or nameof(WhatsAppAssistantAction.Details)
+                || property.Name.EndsWith("Preview", StringComparison.Ordinal))
             .Where(property => property.GetValueConverter()?.GetType().Name != Converter)
             .Select(property => property.DeclaringType.ClrType.Name + "." + property.Name);
         Assert.Empty(plain);

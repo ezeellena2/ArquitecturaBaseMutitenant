@@ -42,7 +42,7 @@ internal sealed class WhatsAppConversationMessageWriter(
         return message;
     }
 
-    internal async Task<WhatsAppChatMessageBase> AddOutboundAsync(WhatsAppChatBase chat, WhatsAppChatMessageKind kind, Guid authorId,
+    internal async Task<WhatsAppChatMessageBase> AddOutboundAsync(WhatsAppChatBase chat, WhatsAppChatMessageKind kind, Guid? authorId,
         string? authorName, string text, Guid outboxMessageId, Guid? templateId, DateTime nowUtc, CancellationToken ct)
     {
         if (chat is WhatsAppChat)

@@ -18,7 +18,11 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
 {
     public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredChatsAsync(DateTime nowUtc, CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(
-            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_chats({nowUtc}) AS id""")
+            $"""
+            SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_chats({nowUtc}) AS id
+            UNION
+            SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_assistant_actions({nowUtc}) AS id
+            """)
             .ToArrayAsync(ct);
     public async Task<IReadOnlyList<WhatsAppChatMessage>> ListExpiredMessagesAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
@@ -55,6 +59,17 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
             DELETE FROM tenant."WhatsAppChatModeChanges"
             WHERE "TenantId" = {tenantId} AND "Id" IN (SELECT "Id" FROM expired)
             """, ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppAssistantAction>> ListExpiredAssistantContentAsync(DateTime beforeUtc, int limit, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        return Written(await context.Set<WhatsAppAssistantAction>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppAssistantActions"
+            WHERE "TenantId" = {tenantId} AND "Why" IS NOT NULL AND "DecidedAtUtc" <= {beforeUtc}
+            ORDER BY "DecidedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
+            """).ToArrayAsync(ct), action => action.Details);
     }
 
     public async Task<IReadOnlyList<WhatsAppConversationLink>> ListExpiredLinkPreviewsAsync(DateTime beforeUtc, int limit, CancellationToken ct)

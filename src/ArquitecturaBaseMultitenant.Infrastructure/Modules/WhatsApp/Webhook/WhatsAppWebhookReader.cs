@@ -104,7 +104,8 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             }
             if (flowResponse is null) text ??= Caption(message, type);
             // Solo identificadores de respuestas que ofrece el bot; nunca un token recibido.
-            reply = BotButtons.IsKnown(reply) || WhatsAppFlowLocationReply.TryParse(reply, out _) ? reply : null;
+            reply = BotButtons.IsKnown(reply) || WhatsAppFlowLocationReply.TryParse(reply, out _) ||
+                WhatsAppAssistantButtonPayload.TryRead(reply, out _, out _) ? reply : null;
             // Se conserva el tipo (D7). Solo los adjuntos admitidos llevan metadatos para descargar después.
             var contentType = kind == WhatsAppMessageKind.Unsupported ? Short(type) : null;
             messages.Add(new(number, id, sender.Value.Value, kind, text, reply, time, contentType, profiles.GetValueOrDefault(from), flowResponse,

@@ -1,0 +1,72 @@
+using ArquitecturaBaseMultitenant.Application.Common.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Actions;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+
+internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog catalog, WhatsAppAssistantCounterGuard counter,
+    WhatsAppReplyIssuer replies, WhatsAppAssistantActionWriter actions,
+    IStructuredMissingFormSink missingForms, IStructuredFormSource forms)
+{
+    internal void SaveDraft(WhatsAppChat chat, Guid turnId, ConversationAgentConfig config, string? text, DateTime nowUtc)
+    {
+        var limits = chat.Inbox == WhatsAppInbox.Internal ? config.Limits.Internal : config.Limits.Customers;
+        if (WhatsAppReplyPolicy.Check(text, limits.MaxReplyLength) is { IsSuccess: true } valid)
+            actions.SaveDraft(chat, turnId, valid.Value, nowUtc);
+    }
+
+    internal async Task<Result> ApplyAsync(WhatsAppChat chat, WhatsAppPreparedConversationTurn prepared,
+        ConversationProposal proposal, ConversationAgentConfig config, DateTime nowUtc, CancellationToken ct)
+    {
+        var turn = await ReadLiveCandidatesAsync(prepared.Turn, proposal, ct);
+        var limits = ConversationCasePolicy.LimitsFor(config, turn.Inbox);
+        var plan = catalog.Plan(turn, prepared.Menu, config, proposal, limits);
+        if (plan.IsFailure)
+            return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct,
+                reasonCode: plan.Error.Code);
+
+        WhatsAppAssistantReplyWindow? window = null;
+        if (plan.Value.Any(action => action.Candidate is null && action.Text is not null && action.Kind != ConversationActionKind.Handoff))
+        {
+            var preparedReply = await replies.PrepareAssistantAsync(chat, ct);
+            if (preparedReply.IsFailure)
+                return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct);
+            window = preparedReply.Value;
+        }
+
+        var admitted = await counter.TryReserveAsync(chat.Id, prepared.TimeZoneId, plan.Value, limits, ct);
+        if (admitted.LimitReached is { } reason)
+            return await HandoffAsync(chat, reason, config.Profile?.HandoffMessage, nowUtc, ct, limits.RepliesPerDay);
+
+        var saved = await actions.WriteAsync(chat, turn.TurnId, plan.Value, window, admitted.Reservations, nowUtc, ct);
+        if (saved.IsFailure)
+        {
+            foreach (var reservation in admitted.Reservations.Values) await counter.ReleaseAsync(reservation, ct);
+            return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct,
+                reasonCode: saved.Error.Code);
+        }
+        if (proposal.MissingForm is { } missing)
+            await missingForms.RecordAsync(missing with { TurnId = turn.TurnId, ChannelConversationId = chat.Id }, ct);
+        return Result.Success();
+    }
+
+    internal async Task<Result> HandoffAsync(WhatsAppChat chat, WhatsAppNeedsPersonReason reason, string? text, DateTime nowUtc,
+        CancellationToken ct, int? replyLimit = null, string? reasonCode = null)
+    {
+        await actions.WriteHandoffAsync(chat, reason, text, nowUtc, ct, replyLimit, reasonCode);
+        return Result.Success();
+    }
+
+    private async Task<ConversationTurn> ReadLiveCandidatesAsync(ConversationTurn turn, ConversationProposal proposal, CancellationToken ct)
+    {
+        if (turn.Candidates.Count == 0 || proposal.Actions is not { Count: > 0 } supplied ||
+            !supplied.Any(action => action is { Kind: ConversationActionKind.OfferForm or ConversationActionKind.AskButtons }))
+            return turn;
+        var current = await forms.ListOfferCandidatesAsync(turn.Recipient, ct);
+        var live = current.Select(candidate => (candidate.DefinitionId, candidate.VersionId)).ToHashSet();
+        return turn with { Candidates = [.. turn.Candidates.Where(candidate => live.Contains((candidate.DefinitionId, candidate.VersionId)))] };
+    }
+}

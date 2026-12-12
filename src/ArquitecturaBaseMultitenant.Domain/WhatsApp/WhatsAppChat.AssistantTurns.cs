@@ -1,0 +1,68 @@
+namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+public sealed partial class WhatsAppChat
+{
+    private static readonly TimeSpan AssistantTurnDebounce = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan AssistantBurstLimit = TimeSpan.FromSeconds(15);
+    public const int AssistantTraceParentLength = 55;
+
+    public DateTime? AssistantBurstStartedAtUtc { get; private set; }
+    public string? AssistantBurstTraceParent { get; private set; }
+    public Guid? AssistantBurstMessageId { get; private set; }
+    public Guid? AssistantDraftActionId { get; private set; }
+
+    public void InvalidateAssistantDraft(bool cancelPending = true)
+    {
+        AssistantDraftActionId = null;
+        if (!cancelPending || AttentionMode != WhatsAppAttentionMode.Person) return;
+        TurnDueAtUtc = null;
+        ClearAssistantBurst();
+    }
+
+    public void SetAssistantDraft(Guid actionId)
+    {
+        if (AttentionMode != WhatsAppAttentionMode.Person || actionId == Guid.Empty)
+            throw new InvalidOperationException("Only a manually attended chat can retain a suggested reply.");
+        AssistantDraftActionId = actionId;
+    }
+
+    public DateTime? ScheduleAssistantBurst(Guid messageId, DateTime nowUtc, string? traceParent, bool manual = false)
+    {
+        var mode = manual ? WhatsAppAttentionMode.Person : WhatsAppAttentionMode.Assistant;
+        if (AttentionMode != mode || !IsWindowOpen(nowUtc)) return null;
+        if (messageId == Guid.Empty) throw new ArgumentException("An inbound message is required.", nameof(messageId));
+        RequireUtc(nowUtc);
+
+        if (TurnDueAtUtc is not { } pending || pending <= nowUtc || AssistantBurstStartedAtUtc is null)
+        {
+            AssistantBurstStartedAtUtc = nowUtc;
+            AssistantBurstTraceParent = traceParent;
+        }
+
+        var cappedAtUtc = AssistantBurstStartedAtUtc.Value + AssistantBurstLimit;
+        var quietAtUtc = nowUtc + AssistantTurnDebounce;
+        var dueAtUtc = quietAtUtc < cappedAtUtc ? quietAtUtc : cappedAtUtc;
+        TurnDueAtUtc = dueAtUtc;
+        AssistantBurstMessageId = messageId;
+        return dueAtUtc;
+    }
+
+    public bool IsAssistantBurstCurrent(Guid messageId, DateTime dueAtUtc, bool manual = false) =>
+        AttentionMode == (manual ? WhatsAppAttentionMode.Person : WhatsAppAttentionMode.Assistant) &&
+        TurnDueAtUtc == dueAtUtc && AssistantBurstMessageId == messageId;
+
+    public bool CompleteAssistantBurst(Guid messageId, DateTime dueAtUtc, bool manual = false)
+    {
+        if (!IsAssistantBurstCurrent(messageId, dueAtUtc, manual)) return false;
+        TurnDueAtUtc = null;
+        ClearAssistantBurst();
+        return true;
+    }
+
+    private void ClearAssistantBurst()
+    {
+        AssistantBurstStartedAtUtc = null;
+        AssistantBurstTraceParent = null;
+        AssistantBurstMessageId = null;
+    }
+}

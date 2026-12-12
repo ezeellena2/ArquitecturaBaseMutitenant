@@ -1,0 +1,140 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
+
+[Collection(ApiTestGroup.Name)]
+public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_turn_copies_once_the_expiry_refunds_once_and_manual_attention_returns_a_private_draft()
+    {
+        var model = new FakeAgent();
+        await using var graphHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var cloudHost = graphHost.WithFakeCloud();
+        await using var host = cloudHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IConversationAgent>(model);
+            services.AddSingleton<IConversationAgentReader>(model);
+        }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await EnableAssistantAsync(host.Services, tenantId);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        await using var organization = host.Services.CreateAsyncScope();
+        var services = organization.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var attention = services.GetRequiredService<IWhatsAppAttentionService>();
+        var existing = (await attention.GetAsync(Ct)).Value;
+        Assert.True((await attention.SaveAsync(existing with
+        {
+            Customers = new(WhatsAppAttentionMode.Assistant, WhatsAppAttentionReturnRule.Never, null, existing.Customers.Version),
+        }, Ct)).IsSuccess);
+
+        using var visitor = WhatsAppAttentionJourney.Client(host);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Consulta", Ct);
+        var chat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.WaId == phone, Ct);
+        var worker = services.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>();
+        var message = Burst(tenantId, chat);
+        Assert.True((await worker.ConsumeAsync(message, Ct)).IsSuccess);
+        Assert.True((await worker.ConsumeAsync(message, Ct)).IsSuccess);
+        Assert.Equal(1, model.Proposals);
+        var action = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.ChatId == chat.Id, Ct);
+        Assert.Equal(message.MessageId, action.TurnId);
+        Assert.Equal("Respuesta configurada", WhatsAppAssistantActionDetails.Read(action.Details)?.Text);
+        Assert.NotNull(action.QuotaPurpose);
+        Assert.Null(action.ProviderAttemptAtUtc);
+        var receipt = Assert.IsType<Guid>(action.OutboxMessageId);
+        await using (var foreign = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, Guid.NewGuid(), Ct))
+        {
+            await using var query = new NpgsqlCommand("""
+                SELECT count(*) FROM tenant."WhatsAppAssistantActions"
+                """, foreign);
+            Assert.Equal(0L, await query.ExecuteScalarAsync(Ct));
+        }
+
+        var dispatch = services.GetRequiredService<IOutboxDispatchService>();
+        var expiry = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        Assert.True((await dispatch.RecordExpiredAsync("whatsapp", receipt, expiry, Ct)).IsSuccess);
+        Assert.True((await dispatch.RecordExpiredAsync("whatsapp", receipt, expiry, Ct)).IsSuccess);
+        var consolidated = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.Id == action.Id, Ct);
+        Assert.NotNull(consolidated.QuotaReleasedAtUtc);
+        Assert.Null(consolidated.ProviderAttemptAtUtc);
+
+        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Otra consulta", Ct);
+        var inPerson = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+        Assert.Equal(WhatsAppAttentionMode.Person, inPerson.AttentionMode);
+        var draft = Burst(tenantId, inPerson, manual: true);
+        Assert.True((await worker.ConsumeAsync(draft, Ct)).IsSuccess);
+        var path = $"/api/organization/whatsapp/customers/conversations/{chat.Id:D}";
+        var detail = await owner.GetFromJsonAsync<JsonElement>(path, Ct);
+        Assert.Equal(draft.MessageId, detail.GetProperty("assistantDraft").GetProperty("sourceMessageId").GetGuid());
+        Assert.Equal("Te puedo ayudar.", detail.GetProperty("assistantDraft").GetProperty("text").GetString());
+        var messageRow = detail.GetProperty("messages").GetProperty("items").EnumerateArray()
+            .Single(row => row.GetProperty("id").GetGuid() == action.MessageId);
+        Assert.Equal(action.Id, messageRow.GetProperty("assistantActionId").GetGuid());
+    }
+
+    private static RunWhatsAppAssistantTurn Burst(Guid tenantId, WhatsAppChat chat, bool manual = false) =>
+        new(tenantId, chat.Id, Assert.IsType<Guid>(chat.AssistantBurstMessageId), Assert.IsType<DateTime>(chat.TurnDueAtUtc), manual);
+
+    private static async Task EnableAssistantAsync(IServiceProvider root, Guid tenantId)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ITenantFeatureRepository>().Add(TenantFeature.Create(tenantId, "assistant", true, TenantFeatureSource.Manual, null).Value);
+            services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System,
+                Guid.Empty, tenantId, "Prueba de turno", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    private sealed class FakeAgent : IConversationAgent, IConversationAgentReader
+    {
+        private readonly Guid _caseId = Guid.NewGuid();
+        internal int Proposals { get; private set; }
+
+        public Task<Result<ConversationProposal>> ProposeAsync(ConversationTurn turn, CancellationToken ct)
+        {
+            Proposals++;
+            return Task.FromResult<Result<ConversationProposal>>(new ConversationProposal(
+                [new(_caseId, ConversationActionKind.ExactReply, null, "Otro texto", null, [], [])]));
+        }
+
+        public Task<Result<string>> SuggestReplyAsync(ConversationTurn turn, CancellationToken ct) =>
+            Task.FromResult<Result<string>>("Te puedo ayudar.");
+
+        public Task<Result<ConversationAgentConfig>> GetAsync(CancellationToken ct) => Task.FromResult<Result<ConversationAgentConfig>>(
+            new ConversationAgentConfig(new("Asistente", "", "", "", "", "", "Te paso con una persona."),
+                [new(_caseId, "Consulta", "Respondé una consulta", ConversationCaseAudience.Both, ConversationInputKind.Any,
+                    new(ConversationActionKind.ExactReply, null, "Respuesta configurada", null), 0, true)],
+                new(new(200, 2, 1, null), new(200, 2, 1, null)), 1, null, null));
+    }
+}
