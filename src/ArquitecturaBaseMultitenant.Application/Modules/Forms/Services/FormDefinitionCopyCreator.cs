@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Text;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -17,7 +18,11 @@ internal sealed class FormDefinitionCopyCreator(
     IFormReader reader,
     IFormDefinitionRepository definitions,
     IFormCatalogRepository catalogs,
-    FormPrefixResolver prefixes)
+    FormPrefixResolver prefixes,
+    IFormRuleRepository rules,
+    IFormPdfDesignRepository pdf,
+    ICurrentUser currentUser,
+    TimeProvider clock)
 {
     internal const string NameKey = "Copy.Name";
 
@@ -37,7 +42,7 @@ internal sealed class FormDefinitionCopyCreator(
     public async Task<Result<FormDefinition>> CopyAsync(CopyFormRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (await definitions.LockStateAsync(request.FormId, ct) is null) return FormDefinitionErrors.NotFound;
+        if (await definitions.LockStateAsync(request.FormId, ct) is not { } originalState) return FormDefinitionErrors.NotFound;
         var original = await reader.FindAsync(request.FormId, ct);
         if (original is null) return FormDefinitionErrors.NotFound;
 
@@ -52,8 +57,32 @@ internal sealed class FormDefinitionCopyCreator(
         if (copy.IsFailure) return copy.Error;
 
         definitions.Add(copy.Value);
-        definitions.AddState(FormDefinitionState.Create(copy.Value.Id));
+        var copyState = FormDefinitionState.Create(copy.Value.Id);
+        await CopyWorkflowAsync(originalState, copyState, ct);
+        definitions.AddState(copyState);
         return copy.Value;
+    }
+
+    private async Task CopyWorkflowAsync(FormDefinitionState original, FormDefinitionState copy, CancellationToken ct)
+    {
+        if (original.ActiveRuleSetId is null && original.ActivePdfDesignId is null) return;
+        var userId = currentUser.UserId ?? throw new InvalidOperationException("Copying form revisions needs a signed-in person.");
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (original.ActiveRuleSetId is { } ruleSetId && await rules.FindByIdAsync(ruleSetId, ct) is { } configured)
+        {
+            var sealedRules = configured.ReadRules();
+            var revision = FormRuleSet.Seal(copy.DefinitionId, 1, [.. sealedRules.Select(rule => rule.ToDefinition())], userId, nowUtc,
+                FormDraft.QuestionsFromJson(configured.QuestionsJson), [.. sealedRules.SelectMany(rule => rule.SelectedOptions ?? []).Distinct()]);
+            rules.Add(revision);
+            copy.ActivateRules(revision.Id);
+        }
+
+        if (original.ActivePdfDesignId is not null && await pdf.FindCurrentAsync(original.DefinitionId, ct) is { } design)
+        {
+            var revision = FormPdfDesignRevision.Seal(copy.DefinitionId, 1, design.DesignJson, userId, nowUtc);
+            pdf.Add(revision);
+            copy.ActivatePdfDesign(revision.Id);
+        }
     }
 
     /// <summary>
