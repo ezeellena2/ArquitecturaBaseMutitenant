@@ -1,4 +1,4 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+﻿using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -49,7 +49,7 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormActionRecipients"] = Purged("AccountDeletionJob", "FormsAccountDeletionParticipant limpia el destinatario, su dirección y texto. Quita también la ubicación atribuida a esa cuenta en avisos para otra persona y retira las entregas pendientes. La ejecución se conserva"),
         ["tenant.FormRecordDocuments"] = Purged("AccountDeletionJob", "la baja retira el vínculo y el uso del archivo que copió la ubicación atribuida a la cuenta"),
         ["tenant.FormRecordValues"] = Kept("los valores de la respuesta se conservan (decisión 23). FormsAccountDeletionParticipant elimina las coordenadas de tipo Location guardadas en NumberValue si pertenecen a la cuenta dada de baja"),
-        ["tenant.FormRecordRowValues"] = Kept("los valores sellados de los ítems se conservan con la respuesta del formulario (decisión 23)"),
+        ["tenant.FormRecordRowValues"] = Purged("AccountDeletionJob", "los valores sellados de los ítems se conservan con la respuesta (decisión 23); FormsAccountDeletionParticipant borra el nombre y el detalle de la persona de Miembros elegida en un ítem si es la cuenta dada de baja"),
         ["tenant.FormRecordFiles"] = Kept("los archivos de la respuesta se conservan junto con la respuesta (decisión 23)"),
         ["tenant.FormPersonDataValues"] = Purged("AccountDeletionJob", "los valores de los datos de una persona (E16, B5): los borra el fin de la membresía con FormsMembershipEndParticipant, al sacarla de la organización, al revocar la invitación de quien no entró y en la baja de la cuenta"),
         ["platform.FormPublicationWorks"] = Kept("el descubrimiento técnico de una publicación (E14): sin contenido de negocio, conserva el id del actor como la auditoría"),
