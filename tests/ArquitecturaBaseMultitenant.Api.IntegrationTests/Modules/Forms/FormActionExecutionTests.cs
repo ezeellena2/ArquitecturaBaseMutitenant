@@ -32,6 +32,103 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Fact]
+    public async Task Approval_views_agree_and_an_approver_without_record_read_only_sees_the_task_metadata()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Cola de aprobaciones");
+        using var author = owner;
+        using var approver = FormsTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, approver, Ct);
+        var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
+        var role = Role.Create("Supervisor", null, RoleScope.Organization, null, [Permissions.Forms.ApprovalsDecide]).Value;
+        var root = factory.Services;
+        var setup = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<IUnitOfWork>()
+            .ExecuteInTransactionAsync(_ =>
+            {
+                var db = provider.GetRequiredService<ApplicationDbContext>();
+                db.AddRange(role, RoleAssignment.Assign(memberId, role.Id, RoleScope.Organization, null, null).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.True(setup.IsSuccess);
+        await AccountJourney.AuthorizeAsync(approver, "business", Ct, tenantId);
+
+        var capture = await PrepareCaptureAsync(root, tenantId, ownerId,
+            [new(FormRuleEvent.Received, [], [new(FormRuleActionKind.RequestApproval) { RoleId = role.Id }])]);
+        foreach (var input in new[] { capture, capture with { SourceKey = $"whatsapp:{Guid.NewGuid():N}" } })
+        {
+            var saved = await AsCaptureScopeAsync(root, tenantId,
+                services => services.GetRequiredService<IFormRecordService>().CaptureAsync(input, Ct));
+            Assert.True(saved.IsSuccess, saved.Error.Code);
+            var action = Assert.Single(await ActionsAsync(root, tenantId, saved.Value.RecordId));
+            var delivered = await DeliverAsync(root, tenantId, new ExecuteFormAction(tenantId, action.Id));
+            Assert.True(delivered.IsSuccess, delivered.Error.Code);
+        }
+
+        var formId = capture.DefinitionId;
+        var pending = await GetAsync(approver, $"{FormsTestData.Forms}/pending?search=Visita");
+        var item = Assert.Single(pending.GetProperty("items").EnumerateArray());
+        Assert.Equal(formId, item.GetProperty("id").GetGuid());
+        Assert.Equal(2, item.GetProperty("pending").GetInt32());
+        var mine = await GetAsync(author, $"{FormsTestData.Forms}?status=pendingApproval&sort=-pending");
+        Assert.Empty(mine.GetProperty("items").EnumerateArray());
+
+        var path = $"{FormsTestData.Forms}/{formId:D}/approvals";
+        var queue = (await GetAsync(approver, path)).GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(2, queue.Length);
+        Assert.All(queue, row =>
+        {
+            Assert.Equal(JsonValueKind.Null, row.GetProperty("respondent").ValueKind);
+            Assert.False(row.TryGetProperty("values", out _));
+        });
+        var first = queue[0].GetProperty("taskId").GetGuid();
+        var next = await GetAsync(approver, $"{path}/{first:D}/continuation?direction=next&limit=1");
+        Assert.Equal(1, next.GetProperty("position").GetInt32());
+        Assert.Equal(2, next.GetProperty("total").GetInt32());
+        Assert.Equal(queue[1].GetProperty("taskId").GetGuid(),
+            Assert.Single(next.GetProperty("items").EnumerateArray()).GetProperty("taskId").GetGuid());
+        var detail = await GetAsync(approver, $"{path}/{first:D}");
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("respondent").ValueKind);
+        var recordId = detail.GetProperty("recordId").GetGuid();
+        var version = detail.GetProperty("version").GetUInt32();
+        using (var wrongRole = await DecideAsync(author))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, wrongRole.StatusCode);
+            Assert.Equal("Forms.Approval.RoleRequired",
+                (await wrongRole.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        }
+
+        var notifications = await GetAsync(approver, "/api/notifications");
+        var notice = Assert.Single(notifications.GetProperty("items").EnumerateArray(),
+            row => row.GetProperty("kind").GetString() == "formApprovals");
+        Assert.Equal("2", notice.GetProperty("params").GetProperty("count").GetString());
+        Assert.Equal($"/org/formularios/{formId:D}/respuestas?vista=por-aprobar&respuesta={first:D}", notice.GetProperty("link").GetString());
+        var home = await GetAsync(approver, "/api/home");
+        var pendingGroup = Assert.Single(home.GetProperty("pendingGroups").EnumerateArray(),
+            row => row.GetProperty("kind").GetString() == "formApproval");
+        Assert.Equal(formId, Assert.Single(pendingGroup.GetProperty("items").EnumerateArray()).GetProperty("targetId").GetGuid());
+
+        using var approval = await DecideAsync(approver);
+        Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
+        Assert.Single((await GetAsync(approver, path)).GetProperty("items").EnumerateArray());
+
+        static async Task<JsonElement> GetAsync(HttpClient client, string url)
+        {
+            using var response = await client.GetAsync(url, Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        }
+
+        async Task<HttpResponseMessage> DecideAsync(HttpClient client)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{formId:D}/records/{recordId:D}/decision")
+            {
+                Content = JsonContent.Create(new { decision = "Approve", version }),
+            };
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            return await client.SendAsync(request, Ct);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -19,6 +19,7 @@ public enum FormStatusFilter
     Published,
     Drafts,
     Deactivated,
+    PendingApproval,
 }
 
 /// <summary>
@@ -28,6 +29,7 @@ public enum FormOverviewStatusFilter
 {
     Active,
     Deactivated,
+    PendingApproval,
 }
 
 /// <summary>Qué cambió en una pregunta del borrador respecto de la versión activa (E14, §5).</summary>

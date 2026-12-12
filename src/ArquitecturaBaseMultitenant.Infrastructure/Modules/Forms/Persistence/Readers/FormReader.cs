@@ -13,9 +13,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// <summary>Proyecta formularios de la organización activa con orden estable y búsqueda sin acentos (E14, B3).</summary>
 internal sealed class FormReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormReader
 {
-    // Los órdenes por las respuestas (E15, precisión 3) salen del estado y de la última respuesta: sin respuestas, la clave es null y
-    // la regla común la deja al final en los dos sentidos. La cantidad es LastRecordNumber, porque las respuestas no se borran. El
-    // estado ordena por su lugar en el circuito: los dados de baja, después de los activos (E17, 264).
+    // Los órdenes por las respuestas cuentan las vigentes: sin respuestas, la clave queda al final en los dos sentidos.
+    // El estado ordena por su lugar en el circuito, con los dados de baja después de los activos (E17, 264).
     private static readonly SortMap<FormSortRow> Sort = new()
     {
         ["name"] = form => form.Name,
@@ -23,7 +22,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         ["status"] = form => form.StatusRank,
         ["updatedAtUtc"] = form => form.UpdatedAtUtc,
         [FormListSortFields.AppOnly] = form => form.AppOnly,
-        [FormListSortFields.RecordCount] = form => form.LastRecordNumber,
+        [FormListSortFields.Pending] = form => form.Pending,
+        [FormListSortFields.RecordCount] = form => form.RecordCount,
         [FormListSortFields.LastRecordNumber] = form => form.LastRecordNumber,
         [FormListSortFields.LastRecordAtUtc] = form => form.LastRecordAtUtc,
     };
@@ -33,7 +33,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     {
         ["name"] = form => form.ActiveName,
         [FormListSortFields.AppOnly] = form => form.AppOnly,
-        [FormListSortFields.RecordCount] = form => form.LastRecordNumber,
+        [FormListSortFields.Pending] = form => form.Pending,
+        [FormListSortFields.RecordCount] = form => form.RecordCount,
         [FormListSortFields.LastRecordNumber] = form => form.LastRecordNumber,
         [FormListSortFields.LastRecordAtUtc] = form => form.LastRecordAtUtc,
     };
@@ -67,7 +68,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         ArgumentNullException.ThrowIfNull(request);
         var tenantId = tenantContext.RequiredTenantId;
 
-        var page = await ListRows(tenantId, request.Search, request.Status, overview: false)
+        var page = await ListRows(tenantId, request.Search, request.Status, request.ApprovalViewer, overview: false)
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, row => row.Id)
             .ToPagedResultAsync(request, ct);
         if (page.Items.Count == 0)
@@ -94,17 +95,18 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 active?.Number,
                 active?.PublishedAtUtc,
                 latestPublications.GetValueOrDefault(row.Id),
-                row.LastRecordNumber ?? 0,
+                row.RecordCount ?? 0,
                 LastRecordOf(row),
                 // El ciclo de vida (E17): la baja y si tiene respuestas salen de la fila de estado; los envíos abiertos y el retiro los
                 // suma FormListBuilder con lo que dice el canal, fuera de toda transacción.
                 AsUtc(row.DeactivatedAtUtc),
-                HasRecords: row.LastRecordNumber is not null,
+                HasRecords: row.HasRecords,
                 OpenSends: null,
                 Retirement: null)
             {
                 AppOnly = row.AppOnly,
                 CanLoad = row.CanLoad,
+                Pending = row.Pending,
             };
         });
     }
@@ -113,15 +115,21 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     {
         ArgumentNullException.ThrowIfNull(request);
         // overview solo ve lo publicado: Active son los publicados que siguen activos, y Deactivated, los dados de baja (E17).
-        var status = request.Status == FormOverviewStatusFilter.Deactivated ? FormStatusFilter.Deactivated : FormStatusFilter.Published;
-        var page = await ListRows(tenantContext.RequiredTenantId, request.Search, status, overview: true)
+        var status = request.Status switch
+        {
+            FormOverviewStatusFilter.Deactivated => FormStatusFilter.Deactivated,
+            FormOverviewStatusFilter.PendingApproval => FormStatusFilter.PendingApproval,
+            _ => FormStatusFilter.Published,
+        };
+        var page = await ListRows(tenantContext.RequiredTenantId, request.Search, status, request.ApprovalViewer, overview: true)
             .ApplySort(SortDescriptor.Parse(request.Sort), OverviewSort, DefaultSort, row => row.Id)
             .ToPagedResultAsync(request, ct);
-        return page.Map(row => new FormOverviewResponse(row.Id, row.ActiveName!, row.Prefix, row.LastRecordNumber ?? 0,
+        return page.Map(row => new FormOverviewResponse(row.Id, row.ActiveName!, row.Prefix, row.RecordCount ?? 0,
             LastRecordOf(row), AsUtc(row.DeactivatedAtUtc))
         {
             AppOnly = row.AppOnly,
             CanLoad = row.CanLoad,
+            Pending = row.Pending,
         });
     }
 
@@ -563,23 +571,25 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     // de Number = LastRecordNumber, por el índice único de FormRecords). La lista busca por el nombre del borrador; overview, por el de
     // la versión activa, y trae solo los publicados: con su búsqueda, la versión activa queda solo si su nombre coincide. Ese nombre
     // no tiene índice trigram: una organización tiene pocos formularios, como dice la precisión 3 de sus órdenes.
-    private IQueryable<FormSortRow> ListRows(Guid tenantId, string? search, FormStatusFilter? status, bool overview)
+    private IQueryable<FormSortRow> ListRows(Guid tenantId, string? search, FormStatusFilter? status, FormApprovalViewer? viewer, bool overview)
     {
         var definitions = context.Set<FormDefinition>().AsNoTracking().Where(form => form.TenantId == tenantId);
         var versions = context.Set<FormVersion>().AsNoTracking().Where(version => version.TenantId == tenantId);
         if (overview) versions = versions.ApplySearch(search, version => version.Name);
         else definitions = definitions.ApplySearch(search, form => form.Name);
 
+        var records = context.Set<FormRecord>().AsNoTracking().Where(record => record.TenantId == tenantId);
+        var approvalRows = viewer is null ? context.Set<FormApprovalTask>().Where(_ => false)
+            : FormApprovalQueryFilters.Pending(context, tenantId, viewer);
         var rows = from form in definitions
                    join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
                        on form.Id equals state.DefinitionId into stateGroup
                    from state in stateGroup.DefaultIfEmpty()
                    join version in versions on state.ActiveVersionId equals version.Id into versionGroup
                    from version in versionGroup.DefaultIfEmpty()
-                   join last in context.Set<FormRecord>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                       on new { DefinitionId = form.Id, Number = state.LastRecordNumber } equals new { last.DefinitionId, last.Number }
-                       into lastGroup
-                   from last in lastGroup.DefaultIfEmpty()
+                   join record in records on new { DefinitionId = form.Id, Number = state.LastRecordNumber }
+                       equals new { record.DefinitionId, record.Number } into recordGroup
+                   from last in recordGroup.DefaultIfEmpty()
                    join counts in QuestionCounts(tenantId) on form.Id equals counts.Id
                    select new FormSortRow
                    {
@@ -598,9 +608,12 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                        QuestionCount = counts.QuestionCount,
                        UpdatedAtUtc = form.ModifiedAtUtc ?? form.CreatedAtUtc,
                        ActiveVersionId = state != null ? state.ActiveVersionId : null,
-                       LastRecordNumber = state != null && state.LastRecordNumber > 0 ? (int?)state.LastRecordNumber : null,
+                       HasRecords = state != null && state.LastRecordNumber > 0,
+                       RecordCount = state != null && state.LastRecordNumber > 0 ? state.LastRecordNumber : null,
+                       LastRecordNumber = last != null ? (int?)last.Number : null,
                        LastRecordId = last != null ? (Guid?)last.Id : null,
                        LastRecordAtUtc = last != null ? (DateTime?)last.SubmittedAtUtc : null,
+                       Pending = viewer != null ? approvalRows.Count(task => task.DefinitionId == form.Id) : null,
                    };
 
         // «Todos» son los activos: publicados y borradores; los dados de baja tienen su propio filtro (E17).
@@ -610,6 +623,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             FormStatusFilter.Published => rows.Where(row => row.DeactivatedAtUtc == null && row.ActiveVersionId != null),
             FormStatusFilter.Drafts => rows.Where(row => row.DeactivatedAtUtc == null && row.ActiveVersionId == null),
             FormStatusFilter.Deactivated => rows.Where(row => row.DeactivatedAtUtc != null),
+            FormStatusFilter.PendingApproval => rows.Where(row => row.Pending > 0),
             _ => rows.Where(row => row.DeactivatedAtUtc == null),
         };
     }
@@ -858,6 +872,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         public int QuestionCount { get; init; }
         public DateTime UpdatedAtUtc { get; init; }
         public Guid? ActiveVersionId { get; init; }
+        public bool HasRecords { get; init; }
+        public int? RecordCount { get; init; }
+        public int? Pending { get; init; }
         public int? LastRecordNumber { get; init; }
         public Guid? LastRecordId { get; init; }
         public DateTime? LastRecordAtUtc { get; init; }

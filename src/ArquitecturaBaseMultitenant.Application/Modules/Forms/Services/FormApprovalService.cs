@@ -16,7 +16,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormApprovalService(IFormRecordRepository records, IFormApprovalRepository approvals,
     ICurrentUser currentUser, IRequestValidator validator, IUserStatusReader accounts, FormActionRoleGuard roles,
-    FormActionPlanBuilder plan, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<FormApprovalService> logger) : IFormApprovalService
+    FormActionPlanBuilder plan, FormApprovalNoticeIssuer notices, IUnitOfWork unitOfWork, TimeProvider clock,
+    ILogger<FormApprovalService> logger) : IFormApprovalService
 {
     private static readonly Error Forbidden = Error.Forbidden("Http.Forbidden", "You do not have permission to decide this approval.");
 
@@ -58,6 +59,7 @@ internal sealed class FormApprovalService(IFormRecordRepository records, IFormAp
                 task.RecordDecision(approved, reason, userId, nowUtc);
                 record.ResolveApproval(approved);
                 await plan.EnqueueEventAsync(record, approved ? FormRuleEvent.Approved : FormRuleEvent.Rejected, nowUtc, token);
+                notices.Add();
                 return (task, record.State);
             }, CommitPolicy.OnSuccess, ct);
 

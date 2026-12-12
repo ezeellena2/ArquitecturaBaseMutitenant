@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -10,9 +11,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 public sealed record ListFormsRequest : PagedRequest
 {
     public static readonly IReadOnlyCollection<string> SortableFields =
-        ["name", "questionCount", "status", "updatedAtUtc", FormListSortFields.AppOnly, .. FormListSortFields.Records];
+        ["name", "questionCount", "status", "updatedAtUtc", FormListSortFields.AppOnly, FormListSortFields.Pending, .. FormListSortFields.Records];
 
     public FormStatusFilter? Status { get; init; }
+    [JsonIgnore]
+    public FormApprovalViewer? ApprovalViewer { get; init; }
 }
 
 /// <summary>
@@ -21,10 +24,12 @@ public sealed record ListFormsRequest : PagedRequest
 /// </summary>
 public sealed record ListFormOverviewRequest : PagedRequest
 {
-    public static readonly IReadOnlyCollection<string> SortableFields = ["name", FormListSortFields.AppOnly, .. FormListSortFields.Records];
+    public static readonly IReadOnlyCollection<string> SortableFields = ["name", FormListSortFields.AppOnly, FormListSortFields.Pending, .. FormListSortFields.Records];
 
     /// <summary>Los activos (<c>null</c> o <see cref="FormOverviewStatusFilter.Active"/>) o los dados de baja (E17).</summary>
     public FormOverviewStatusFilter? Status { get; init; }
+    [JsonIgnore]
+    public FormApprovalViewer? ApprovalViewer { get; init; }
 }
 
 /// <summary>
@@ -37,6 +42,7 @@ public static class FormListSortFields
     public const string LastRecordNumber = "lastRecordNumber";
     public const string LastRecordAtUtc = "lastRecordAtUtc";
     public const string AppOnly = "appOnly";
+    public const string Pending = "pending";
 
     public static readonly IReadOnlyCollection<string> Records = [RecordCount, LastRecordNumber, LastRecordAtUtc];
 

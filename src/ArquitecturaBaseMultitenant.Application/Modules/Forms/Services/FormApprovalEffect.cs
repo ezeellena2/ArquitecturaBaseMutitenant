@@ -6,18 +6,19 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Abre una aprobación dentro de la UoW del motor, con las condiciones de la revisión sellada.</summary>
-internal sealed class FormApprovalEffect(IFormApprovalRepository approvals, FormActionRoleGuard roles, TimeProvider clock) : IFormActionEffect
+internal sealed class FormApprovalEffect(IFormApprovalRepository approvals, FormActionRoleGuard roles,
+    FormApprovalNoticeIssuer notices, TimeProvider clock) : IFormActionEffect
 {
     public FormRuleActionKind Kind => FormRuleActionKind.RequestApproval;
 
     public Task<IFormPreparedAction> PrepareAsync(FormActionContext context, CancellationToken ct) =>
-        Task.FromResult<IFormPreparedAction>(new PreparedApproval(approvals, roles, clock, context.Action, false));
+        Task.FromResult<IFormPreparedAction>(new PreparedApproval(approvals, roles, notices, clock, context.Action, false));
 
     public Task<IFormPreparedAction> ReconcileAsync(FormActionContext context, CancellationToken ct) =>
-        Task.FromResult<IFormPreparedAction>(new PreparedApproval(approvals, roles, clock, context.Action, true));
+        Task.FromResult<IFormPreparedAction>(new PreparedApproval(approvals, roles, notices, clock, context.Action, true));
 
-    private sealed class PreparedApproval(IFormApprovalRepository approvals, FormActionRoleGuard roles, TimeProvider clock,
-        FormRuleAction action, bool reconcile) : IFormPreparedAction
+    private sealed class PreparedApproval(IFormApprovalRepository approvals, FormActionRoleGuard roles, FormApprovalNoticeIssuer notices,
+        TimeProvider clock, FormRuleAction action, bool reconcile) : IFormPreparedAction
     {
         public async Task<FormActionOutcome> ApplyAsync(FormRecord record, FormActionExecution execution, CancellationToken ct)
         {
@@ -38,6 +39,7 @@ internal sealed class FormApprovalEffect(IFormApprovalRepository approvals, Form
             approvals.Add(FormApprovalTask.Create(record.DefinitionId, record.Id, roleId, nowUtc,
                 submitterMayDecide, action.RejectReasonRequired != false));
             record.RequestApproval();
+            notices.Add();
             return FormActionOutcome.Done;
         }
     }

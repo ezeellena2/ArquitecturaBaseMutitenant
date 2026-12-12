@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
@@ -14,26 +15,46 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// para el motivo de «Borrar», y el retiro de WhatsApp de una dada de baja, con una sola pregunta al canal por página.
 /// </summary>
 internal sealed class FormListBuilder(IFormReader reader, IPermissionService permissions, ICurrentUser user,
-    FormRetirementBuilder retirement, IStructuredFormChannel formChannel)
+    FormRetirementBuilder retirement, IStructuredFormChannel formChannel, FormApprovalAccessGuard approvals)
 {
-    public async Task<PagedResult<FormSummaryResponse>> BuildAsync(ListFormsRequest request, CancellationToken ct)
+    public async Task<Result<PagedResult<FormSummaryResponse>>> BuildAsync(ListFormsRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (await CanReadRecordsAsync(ct)) return await WithChannelAsync(await reader.ListAsync(request, ct), ct);
+        var canReadRecords = await CanReadRecordsAsync(ct);
+        var sort = SortDescriptor.Parse(request.Sort);
+        var viewer = await ApprovalViewerAsync(canReadRecords, ct);
+        if (viewer is null && RequiresApprovalPermission(request.Status == FormStatusFilter.PendingApproval, sort))
+            return FormApprovalAccessGuard.Forbidden;
+        var effective = request with
+        {
+            ApprovalViewer = viewer,
+            Sort = !canReadRecords && FormListSortFields.IsRecordSort(sort) ? null : request.Sort,
+        };
 
         // Sin formrecords.read la lista sigue como en la E14 (79): sin la cantidad ni la última respuesta, y un orden por respuestas
         // vuelve al de siempre, como «Lo usan» en los catálogos, para que el orden tampoco deje ver los conteos.
-        var effective = FormListSortFields.IsRecordSort(SortDescriptor.Parse(request.Sort)) ? request with { Sort = null } : request;
         var page = await reader.ListAsync(effective, ct);
-        return await WithChannelAsync(page.Map(form => form with { RecordCount = null, LastRecord = null }), ct);
+        return await WithChannelAsync(canReadRecords ? page : page.Map(form => form with { RecordCount = null, LastRecord = null }), ct);
     }
 
-    public async Task<PagedResult<FormOverviewResponse>> BuildOverviewAsync(ListFormOverviewRequest request, CancellationToken ct)
+    public async Task<Result<PagedResult<FormOverviewResponse>>> BuildOverviewAsync(ListFormOverviewRequest request, CancellationToken ct)
     {
-        var page = await reader.ListOverviewAsync(request, ct);
+        var viewer = await ApprovalViewerAsync(canReadRecords: true, ct);
+        if (viewer is null && RequiresApprovalPermission(request.Status == FormOverviewStatusFilter.PendingApproval,
+                SortDescriptor.Parse(request.Sort)))
+            return FormApprovalAccessGuard.Forbidden;
+        var page = await reader.ListOverviewAsync(request with { ApprovalViewer = viewer }, ct);
         var connected = await HasConnectedNumberAsync(ct);
         return page.Map(form => form with { WhatsAppConnected = connected });
     }
+
+    private async Task<FormApprovalViewer?> ApprovalViewerAsync(bool canReadRecords, CancellationToken ct) =>
+        user.UserId is { } id && await permissions.HasPermissionAsync(id, Permissions.Forms.ApprovalsDecide, ct)
+            ? await approvals.FindViewerAsync(id, canReadRecords, ct)
+            : null;
+
+    private static bool RequiresApprovalPermission(bool pending, SortDescriptor? sort) => pending
+        || string.Equals(sort?.Field, FormListSortFields.Pending, StringComparison.OrdinalIgnoreCase);
 
     // Un borrador nunca se mandó: openSends queda null. El retiro, solo en una dada de baja; sin un Flow, null.
     private async Task<PagedResult<FormSummaryResponse>> WithChannelAsync(PagedResult<FormSummaryResponse> page, CancellationToken ct)

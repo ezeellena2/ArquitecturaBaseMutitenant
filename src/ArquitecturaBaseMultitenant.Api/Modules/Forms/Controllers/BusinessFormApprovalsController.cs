@@ -8,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -22,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.ApprovalsDecide)]
-public sealed class BusinessFormApprovalsController(IFormApprovalService approvals) : ControllerBase
+public sealed class BusinessFormApprovalsController(IFormApprovalService approvals, IFormApprovalQueueService queue) : ControllerBase
 {
     [HttpGet("pending")]
     [ProducesResponseType<PagedResult<PendingFormApprovalsResponse>>(200)]
@@ -31,9 +30,13 @@ public sealed class BusinessFormApprovalsController(IFormApprovalService approva
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListPending([FromQuery] FormWorkflowSearchHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListPending([FromQuery] FormWorkflowSearchHttpQuery query, CancellationToken ct) =>
+        (await queue.ListPendingAsync(new FormApprovalPageRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+            Search = query.Search,
+        }, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/approvals")]
     [ProducesResponseType<PagedResult<FormApprovalItemResponse>>(200)]
@@ -42,9 +45,12 @@ public sealed class BusinessFormApprovalsController(IFormApprovalService approva
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListApprovals([FromRoute] Guid id, [FromQuery] FormWorkflowPageHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListApprovals([FromRoute] Guid id, [FromQuery] FormWorkflowPageHttpQuery query, CancellationToken ct) =>
+        (await queue.ListAsync(id, new FormApprovalPageRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+        }, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/approvals/{taskId:guid}")]
     [ProducesResponseType<FormApprovalDetailResponse>(200)]
@@ -52,9 +58,8 @@ public sealed class BusinessFormApprovalsController(IFormApprovalService approva
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetApproval([FromRoute] Guid id, [FromRoute] Guid taskId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetApproval([FromRoute] Guid id, [FromRoute] Guid taskId, CancellationToken ct) =>
+        (await queue.GetAsync(id, taskId, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/approvals/{taskId:guid}/continuation")]
     [ProducesResponseType<FormApprovalContinuationResponse>(200)]
@@ -63,11 +68,12 @@ public sealed class BusinessFormApprovalsController(IFormApprovalService approva
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetApprovalContinuation([FromRoute] Guid id,
+    public async Task<IActionResult> GetApprovalContinuation([FromRoute] Guid id,
         [FromRoute] Guid taskId,
-        [FromQuery] FormApprovalContinuationHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromQuery] FormApprovalContinuationHttpQuery query,
+        CancellationToken ct) =>
+        (await queue.ContinueAsync(id, taskId, new(query.Direction ?? "next", query.Limit ?? FormApprovalContinuationRequest.MaxLimit), ct))
+        .ToActionResult(this);
 
     [HttpPost("{id:guid}/records/{recordId:guid}/decision")]
     [Idempotent]

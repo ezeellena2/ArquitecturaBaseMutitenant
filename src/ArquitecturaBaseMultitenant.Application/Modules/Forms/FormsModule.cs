@@ -85,6 +85,10 @@ public static class FormsModule
         services.AddScoped<FormActionRoleGuard>();
         services.AddScoped<IFormActionEffect, FormApprovalEffect>();
         services.AddScoped<IFormApprovalService, FormApprovalService>();
+        services.AddScoped<IFormApprovalQueueService, FormApprovalQueueService>();
+        services.AddScoped<FormApprovalAccessGuard>();
+        services.AddScoped<FormApprovalNoticeIssuer>();
+        services.AddScoped<IPendingItemSource, FormApprovalPendingItems>();
         services.AddScoped<FormActionStallNotifier>();
         services.AddScoped<IFormActionService, FormActionService>();
         services.AddScoped<IFormActionStallService, FormActionStallService>();
@@ -94,6 +98,8 @@ public static class FormsModule
         services.AddScoped<IFormMetaCallQuotaService, FormMetaCallQuotaService>();
         services.AddScoped<IFormPublicationService, FormPublicationService>();
         services.AddScoped<INotificationSource, FormPublicationNotificationSource>();
+        services.AddScoped<INotificationSource, FormApprovalsNotificationSource>();
+        services.AddScoped<INotificationSource, FormRuleNoticeNotificationSource>();
         services.AddScoped<ILiveNoticeTopicGuard, FormsLiveNoticeGuard>();
         services.AddScoped<FormStructuredResendPolicy>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormSource,

@@ -1,0 +1,31 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+
+/// <summary>Alcance asignado por el servicio, con los roles vigentes del miembro.</summary>
+public sealed record FormApprovalViewer(Guid UserId, IReadOnlyList<Guid> RoleIds, bool CanReadRecords);
+
+public sealed record FormApprovalPageRequest : PagedRequest;
+
+public sealed record FormApprovalContinuationRequest(string Direction = "next", int Limit = FormApprovalContinuationRequest.MaxLimit)
+{
+    public const int MaxLimit = 10;
+}
+
+public sealed record FormApprovalQueueRow(Guid TaskId, Guid RecordId, int Number, string Prefix, DateTime SubmittedAtUtc,
+    string RoleName, string FormName, FormRespondentKind? RespondentKind, Guid? RespondentId, uint Version,
+    bool ReasonRequired);
+
+public sealed record FormApprovalQueueContinuationRow(IReadOnlyList<FormApprovalQueueRow> Items, int Position, int Total);
+
+public sealed record FormApprovalGroupRow
+{
+    public required Guid DefinitionId { get; init; }
+    public required string Name { get; init; }
+    public required int Count { get; init; }
+    public required Guid FirstTaskId { get; init; }
+    public required Guid LastTaskId { get; init; }
+    public required DateTime FirstRequestedAtUtc { get; init; }
+    public required DateTime LastRequestedAtUtc { get; init; }
+}

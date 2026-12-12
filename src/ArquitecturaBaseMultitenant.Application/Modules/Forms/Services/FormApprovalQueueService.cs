@@ -1,0 +1,76 @@
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.Extensions.Logging;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+internal sealed class FormApprovalQueueService(IFormApprovalReader reader, FormApprovalAccessGuard approvals,
+    FormRecordRespondentResolver respondents, ICurrentUser currentUser, IRequestValidator validator, TimeProvider clock,
+    ILogger<FormApprovalQueueService> logger) : IFormApprovalQueueService
+{
+    public Task<Result<PagedResult<PendingFormApprovalsResponse>>> ListPendingAsync(FormApprovalPageRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<PagedResult<PendingFormApprovalsResponse>>(logger, clock, "ListPendingFormApprovals", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            if (await ViewerAsync(ct) is not { } viewer) return FormApprovalAccessGuard.Forbidden;
+            var page = await reader.ListPendingAsync(viewer, request, ct);
+            return page.Map(row => new PendingFormApprovalsResponse(row.DefinitionId, row.Name, row.Count));
+        });
+
+    public Task<Result<PagedResult<FormApprovalItemResponse>>> ListAsync(Guid definitionId, FormApprovalPageRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<PagedResult<FormApprovalItemResponse>>(logger, clock, "ListFormApprovals", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            if (await ViewerAsync(ct) is not { } viewer) return FormApprovalAccessGuard.Forbidden;
+            if (!await reader.CanSeeFormAsync(definitionId, ct)) return FormApprovalErrors.NotFound;
+            var page = await reader.ListAsync(definitionId, viewer, request, ct);
+            return page.WithItems(await ItemsAsync(page.Items, ct));
+        });
+
+    public Task<Result<FormApprovalDetailResponse>> GetAsync(Guid definitionId, Guid taskId, CancellationToken ct) =>
+        OperationLog.RunAsync<FormApprovalDetailResponse>(logger, clock, "GetFormApproval", async () =>
+        {
+            if (await ViewerAsync(ct) is not { } viewer) return FormApprovalAccessGuard.Forbidden;
+            var row = await reader.FindAsync(definitionId, taskId, viewer, ct);
+            if (row is null) return FormApprovalErrors.NotFound;
+            var items = await ItemsAsync([row], ct);
+            var item = items[0];
+            return new FormApprovalDetailResponse(item.TaskId, item.RecordId, item.DisplayNumber, item.SubmittedAtUtc,
+                item.RoleName, item.Respondent, row.Version, row.ReasonRequired, row.FormName);
+        });
+
+    public Task<Result<FormApprovalContinuationResponse>> ContinueAsync(Guid definitionId, Guid taskId,
+        FormApprovalContinuationRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<FormApprovalContinuationResponse>(logger, clock, "ContinueFormApprovals", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            if (await ViewerAsync(ct) is not { } viewer) return FormApprovalAccessGuard.Forbidden;
+            var slice = await reader.ContinueAsync(definitionId, taskId, viewer, request, ct);
+            return slice is null ? FormApprovalErrors.NotFound
+                : new FormApprovalContinuationResponse(await ItemsAsync(slice.Items, ct), slice.Position, slice.Total);
+        });
+
+    private Task<FormApprovalViewer?> ViewerAsync(CancellationToken ct) =>
+        approvals.FindViewerAsync(currentUser.Access == Access.Business ? currentUser.UserId : null, ct);
+
+    private async Task<IReadOnlyList<FormApprovalItemResponse>> ItemsAsync(IEnumerable<FormApprovalQueueRow> rows, CancellationToken ct)
+    {
+        var items = rows.ToArray();
+        var names = await respondents.FindNamesAsync(items.Where(row => row.RespondentKind.HasValue)
+            .Select(row => (row.RespondentKind!.Value, row.RespondentId)), ct);
+        return
+        [
+            .. items.Select(row => new FormApprovalItemResponse(row.TaskId, row.RecordId,
+                FormRecord.FormatDisplayNumber(row.Prefix, row.Number), row.SubmittedAtUtc, row.RoleName,
+                row.RespondentKind is { } kind ? new FormApprovalRespondentResponse(kind, names.Respondent(kind, row.RespondentId).Name) : null)),
+        ];
+    }
+}
