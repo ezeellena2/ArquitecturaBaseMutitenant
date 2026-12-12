@@ -1,0 +1,75 @@
+# ADR 0080 · Un turno por organización en las colas de Wolverine
+
+**Estado:** aceptada el 2026-12-12 por el usuario. Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encola lo que una organización puede mandar en ráfaga) y reemplaza el «reparto justo por organización» que la ficha [trabajos de fondo](../rules/trabajos-de-fondo.md) pedía para la cola `whatsapp` sin decir cómo. Se programa en `KAN-669`, primero con `DownloadChatMedia`.
+
+## Contexto
+
+- Las cuatro colas de Wolverine (`work`, `assistant`, `forms` y `whatsapp`) atienden en orden de llegada, con un tope de mensajes a la vez por copia. Ninguna sabe de organizaciones.
+- La revisión de la E18 del 2026-12-12 mostró el efecto: cada archivo que llega por WhatsApp encola un `DownloadChatMedia`. Si una organización recibe 600 fotos, la foto de otra espera detrás de todas, con dos lugares por copia y Meta lento. En la misma cola van los avisos de acciones de Formularios.
+- Con cientos de organizaciones en las mismas copias, cualquier mensaje que una sola organización pueda generar en ráfaga tiene el mismo problema: una difusión, una importación, un formulario muy respondido, una organización atacada.
+- Ya hay una pieza que reparte bien: el outbox de envíos guarda lo pendiente en su tabla y elige por turnos de organización (`OutboxDispatchStore` y `OutboxFairnessCursor`, 0066 §6). Esta decisión lleva esa idea a las colas.
+
+## Decisión
+
+### 1. Lo pendiente vive en la tabla del módulo; en la cola va el turno
+
+- **Cada mensaje se declara con su forma de reparto** en `QueuedMessageDefinition`:
+  - **`PerOrganizationTurn`:** lo que una organización puede generar en ráfaga.
+  - **`Bounded`**, con el motivo escrito: lo que ya llega acotado por organización. Por ejemplo, un turno del Asistente con su cupo, una publicación de Formularios por formulario, o una señal de drenaje `runsAsPlatform`.
+
+  Ningún mensaje queda sin declarar.
+- **En `PerOrganizationTurn`, el trabajo pendiente es una fila de la tabla del módulo** (con RLS y en su estado), no un sobre por ítem. Por ejemplo, `WhatsAppChatFiles` en `Pending`. El sobre de la cola es solo el turno: `Guid? TenantId` y nada más, como pide la 0076 §4.
+- **El productor**, en la misma unidad de trabajo que guarda la fila, encola el turno solo si la organización no tenía otro ítem pendiente en esa cola. Una ráfaga de 600 fotos deja 600 filas y un solo turno.
+
+### 2. El turno trabaja un tramo y vuelve al final de la fila
+
+- **Al empezar, el turno toma el lugar de su organización en esa cola entre copias:** `IExclusiveSlots`, con la clave `turn:<cola>:<organización>`. Si el lugar está tomado, termina sin hacer nada, porque el dueño del lugar ya va a volver a encolar. Así una organización nunca ocupa más de un lugar a la vez, y un turno repetido no cuesta nada.
+- **Trabaja un tramo acotado:** los ítems vencidos más viejos, hasta un tope de cantidad y de tiempo que declara el módulo. En `DownloadChatMedia` son 5 archivos o 20 segundos.
+- **Si la organización todavía tiene ítems vencidos, vuelve a encolar su turno, que entra al final de la cola.** Si tiene ítems que vencen más tarde, lo agenda para cuando venza el próximo.
+- Con N organizaciones activas, la cola tiene a lo sumo N turnos, y cada una avanza un tramo por vuelta. Lo que espera la organización B es un tramo de cada una de las que tiene delante, no todo lo que mandaron.
+
+### 3. Los reintentos son por ítem, en la tabla
+
+- **Cada fila de un mensaje `PerOrganizationTurn` lleva su intento y su próxima vez:** `Attempts` y `NextAttemptAtUtc`, con las mismas esperas que hoy declara el mensaje (la 0075 §8: desde 30 s, duplicando hasta una hora, durante un día). Al agotarse, la fila queda en su estado final (`Failed`) y se avisa por el abandono del módulo.
+- Es una excepción acotada a «sin columnas de turno, lease o reintento» de la 0076 y de la ficha. El precedente es el outbox (`KAN-422`), que conserva las suyas. Vale solo para las filas de un mensaje `PerOrganizationTurn`, y lo controla el test de §6.
+- **Los reintentos de Wolverine quedan para el turno en sí:** si el turno lanza, por ejemplo con la base caída, Wolverine lo reintenta. Un ítem que falla no hace fallar el turno: se anota en su fila y el turno sigue con el siguiente.
+
+### 4. El rescate
+
+- **Un turno puede perderse:** si llega a la cola de muertos, o si el productor vio un pendiente que el turno ya estaba terminando y no encoló, nadie vuelve a despertar a esa organización.
+- **Lo cubre un trabajo recurrente por módulo, cada 5 minutos.** Descubre con una sola consulta (`SECURITY DEFINER`, `KAN-456`) las organizaciones con ítems vencidos hace más de 2 minutos y les encola un turno. Un turno de más no cuesta nada (§2), así que el rescate no necesita saber si ya había uno.
+
+### 5. La capacidad
+
+- **El paralelismo de cada cola por copia no cambia** (`whatsapp` sigue en 2). Lo que cambia es quién lo usa: un turno por organización a la vez, así que con más copias crecen la capacidad total y la cantidad de organizaciones atendidas a la vez, sin que ninguna acapare.
+- **Un tramo nunca pasa el plazo de su lugar:** el tope de tiempo del tramo es menor que el vencimiento del lease de `IExclusiveSlots`.
+- **Sin Redis,** `IExclusiveSlots` pasa al lugar de la copia (0058). En el peor caso, dos copias atienden a la misma organización a la vez. El reclamo de cada fila (`FOR UPDATE SKIP LOCKED`) evita el trabajo doble.
+
+### 6. Dónde vive
+
+- **En el núcleo:**
+  - la forma de reparto en `QueuedMessageDefinition`;
+  - una pieza común de Infrastructure que toma el lugar, corre el tramo, vuelve a encolar y registra métricas por cola, sin la organización en las etiquetas (`MetricTagsTests`);
+  - el puerto de Application con el que el servicio del módulo declara cómo se leen los ítems vencidos, cómo se procesa uno y cómo se anota el reintento.
+- **En el módulo:** las columnas de su tabla, el índice parcial por organización y vencimiento, su servicio y su trabajo de rescate.
+- **Lo verifica `QueuedMessageFairnessArchitectureTests`:** cada mensaje declara su reparto; un `Bounded` tiene motivo; un `PerOrganizationTurn` lleva solo `TenantId`; y solo las tablas de mensajes `PerOrganizationTurn` tienen columnas de reintento.
+- **La conducta la cubre una integración por módulo:** 600 ítems de A y 1 de B, con el proveedor lento, y B termina antes que el último de A.
+
+## Alternativas descartadas
+
+- **Una cola por organización:** con 500 organizaciones serían 500 oyentes, tablas y conexiones de `LISTEN`. Además, el tope de conexiones de la 0076 §6 no lo permite.
+- **N colas repartidas por organización** (particiones por hash): si la organización ruidosa cae en la misma partición que otra, la sigue tapando. Mejora el promedio pero no garantiza nada.
+- **Un sobre por ítem con admisión por organización** (si la organización ya ocupa su lugar, se vuelve a agendar sin gastar intento): no hay que tocar las tablas, pero una ráfaga de 600 ítems gira en la cola reagendándose cada pocos segundos. Son cientos de escrituras por segundo en `messaging`, y la espera de B depende de cuántos sobres ajenos tiene delante.
+- **Prioridad por organización en el `ORDER BY` de Wolverine:** el transporte de PostgreSQL de la librería no permite ordenar por un dato del mensaje, y el sobre no tiene que llevar más que ids.
+
+## Consecuencias
+
+- **`KAN-669` lo programa en `DownloadChatMedia`:** migración de `WhatsAppChatFiles` con `Attempts`, `NextAttemptAtUtc` e índice parcial; el mensaje pasa a ser el turno de la organización; y la red de rescate de WhatsApp. Por la 0060, durante el despliegue la versión anterior sigue consumiendo los `DownloadChatMedia` por ítem que queden en la cola, y la nueva los acepta y los convierte en turno.
+- **El mismo ticket clasifica los demás mensajes de las cuatro colas.** Pasa a `PerOrganizationTurn` cada uno que una organización pueda mandar en ráfaga; `CopyWhatsAppFormActionNotice` es el primer candidato.
+- **La ficha de trabajos de fondo** cambia «con reparto justo por organización» por esta regla, y suma el test a su lista cuando exista.
+
+## Verificación
+
+- `QueuedMessageFairnessArchitectureTests` (§6).
+- `WhatsAppChatMediaFairnessTests`: 600 de A y 1 de B, un solo turno de A en la cola, el turno repetido que termina sin trabajar, el reintento por ítem y el rescate de un turno perdido.
+- `MetricTagsTests` y `QueuedMessageShapeTests`, con la forma nueva.
