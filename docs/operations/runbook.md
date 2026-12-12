@@ -103,13 +103,16 @@ Desde la 10, producción tiene WhatsApp (P8 del [plan de la 10](../plans/2026-10
 
 ## Borde: Cloudflare delante de la Api
 
-Desde el 2026-12-12 (plan de la E10, «Borde y bots»), todo el tráfico entra por Cloudflare. Plan gratis, configurado en su panel por el usuario:
+Desde el 2026-12-12 ([plan de la E10, borde y bots](../plans/2026-10-16-etapa-10-borde-y-bots.md)), todo el tráfico entra por Cloudflare. Plan gratis, configurado en su panel por el usuario:
 - **DNS:** el dominio y `*` con la nube naranja (proxy). Universal SSL cubre el dominio y el primer nivel de subdominios, que es donde viven las organizaciones.
-- **SSL/TLS:** modo **Full (strict)** y «Always Use HTTPS». El certificado del origen puede ser el comodín de Let's Encrypt de P5 o uno de **Cloudflare Origin CA** (hasta 15 años, sin la renovación cada 90 días); el de Origin CA solo lo acepta Cloudflare, cosa que da igual con el origen cerrado.
-- **Seguridad:** el WAF administrado gratis prendido y «Block AI bots» prendido. **«Bot Fight Mode» apagado:** en el plan gratis no admite excepciones y frenaría el webhook de Meta y los clientes de `POST /mcp`. Ninguna regla de desafío sobre `/api`, `/connect`, `/signin-google` ni `/mcp`.
+- **SSL/TLS:** modo **Full (strict)** y «Always Use HTTPS». El certificado del origen es uno de **Cloudflare Origin CA** (hasta 15 años, sin la renovación cada 90 días), subido a Container Apps como certificado propio; solo lo acepta Cloudflare, cosa que da igual con el origen cerrado.
+- **Límite del borde:** la única regla gratis, `POST` a `/api/auth/*` con más de 30 pedidos en 10 s por IP, bloquea 10 s.
+- **Alertas:** las notificaciones de ataque que ofrezca el plan gratis; si no hay, el panel de eventos de seguridad entra en la revisión semanal.
+- **Seguridad:** el WAF administrado gratis prendido y «Block AI bots» prendido. **«Bot Fight Mode» apagado:** en el plan gratis no admite excepciones y frenaría el webhook de Meta y los clientes de `POST /mcp`. Ninguna regla de desafío sobre `/api`, `/connect`, `/signin-google`, `/webhooks` ni `/mcp`.
 - **Caché:** la de siempre, por extensión de archivo, que incluye el `Host` en la clave. Ninguna regla «Cache Everything»: `/api/public-site/logo` y el HTML cambian según el subdominio.
 - **Origen cerrado:** el ingress de ACA acepta solo los rangos IPv4 de `https://www.cloudflare.com/ips-v4` (restricción de IP «Allow»; reglas de un solo tipo). Lo carga `scripts/deploy` y avisa si la lista publicada cambió. Sin esto, un atacante le pega directo a `*.azurecontainerapps.io` y saltea todo el borde.
-- **IP real:** `ForwardedHeaders:ForwardLimit = 2` y `ForwardedHeaders:KnownNetworks` con la red de Envoy y los rangos de Cloudflare. Cloudflare agrega la IP del navegador al `X-Forwarded-For` y Envoy la de Cloudflare; con un límite de 1, la cuota contaría la IP de Cloudflare y la compartirían todas las personas. La I1 lo comprueba con un pedido real.
+- **IP real:** `ForwardedHeaders:EdgeNetworks` con los mismos rangos de Cloudflare. Cloudflare agrega la IP del navegador al `X-Forwarded-For` y Envoy la de Cloudflare; sin esto, la cuota contaría la IP de Cloudflare y la compartirían todas las personas. Cómo lo resuelve la Api: [plan de la E10, borde §2.3](../plans/2026-10-16-etapa-10-borde-y-bots.md#23-la-ip-real-del-cliente-el-cambio-de-código-de-b8). La I1 lo comprueba con un pedido real.
+- **Antes de lanzar:** el operador actualiza la política de privacidad desde Plataforma para nombrar a Cloudflare como proveedor.
 - **Turnstile:** un widget en modo «managed» para el dominio principal y el comodín. La clave del sitio va en `Security:Turnstile:SiteKey` y la secreta en el gestor de secretos (`Security__Turnstile__SecretKey`), nunca en el repo.
 
 ## Al lanzar un producto
