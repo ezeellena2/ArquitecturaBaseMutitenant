@@ -32,9 +32,20 @@ public sealed class WhatsAppAttentionContractTests(ApiFactory factory)
                 Assert.Equal(path.StartsWith("/api/me/", StringComparison.Ordinal) ? "consumer" : path.StartsWith("/api/platform/", StringComparison.Ordinal) ? "platform" : "business", access);
                 var permissions = operation["x-permissions"]!.AsArray().Select(value => value!.GetValue<string>()).ToArray();
                 // El contador del menú suma las bandejas que la persona puede ver: no declara un permiso único.
-                if (access == "consumer" || path == "/api/organization/whatsapp/untaken") Assert.Empty(permissions);
+                const string organization = "/api/organization/whatsapp/";
+                var assistantMode = path.EndsWith("/assistant-mode", StringComparison.Ordinal);
+                if (access == "consumer" || path == organization + "untaken") Assert.Empty(permissions);
+                else if (assistantMode)
+                    Assert.Equal([path.StartsWith(organization + "customers/", StringComparison.Ordinal)
+                        ? "whatsapp.customers" : "whatsapp.internal", "whatsapp.manage"], permissions);
                 else Assert.Single(permissions);
-                Assert.Equal(access == "platform" ? "installed-management" : "feature:" + WhatsAppFeature.Key, operation["x-module-gate"]!.GetValue<string>());
+
+                var requiresAssistant = assistantMode || path.StartsWith(organization + "assistant/", StringComparison.Ordinal)
+                    || path == organization + "attention" || path == organization + "unanswered-topics"
+                    || path.StartsWith(organization + "unanswered-topics/", StringComparison.Ordinal);
+                var gate = access == "platform" ? "installed-management"
+                    : "feature:" + WhatsAppFeature.Key + (requiresAssistant ? "+assistant" : string.Empty);
+                Assert.Equal(gate, operation["x-module-gate"]!.GetValue<string>());
                 Assert.NotNull(operation["x-error-codes"]);
                 if (method == "post" && operation["responses"]!["201"] is not null)
                     Assert.Contains(operation["parameters"]!.AsArray(), parameter => parameter!["name"]!.GetValue<string>() == "Idempotency-Key");
