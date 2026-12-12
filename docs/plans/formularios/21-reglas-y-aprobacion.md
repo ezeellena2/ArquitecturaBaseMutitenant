@@ -175,3 +175,14 @@ Verificación local con Meta simulado y almacenamiento local. La [prueba real](2
 | Back | Compilación limpia. Suite con PostgreSQL revisada y regresiones verificadas con pruebas dirigidas, incluida la guarda de 10.000 respuestas. |
 | Front | TypeScript, lint y 678 ejemplos de contrato en verde. Suite completa ejecutada y sus siete fallos corregidos con pruebas dirigidas. |
 | Revisión | Permisos, avisos, carga de archivos y auditoría revisados. Arreglos y regresiones en `main`. |
+
+## Verificación operativa
+
+| Control | Resultado |
+| --- | --- |
+| Contrato | 678 ejemplos validados sobre el corte de E21. |
+| Navegador y PostgreSQL | Aprobación, PDF privado, rechazo con y sin motivo, recuperación de un rol vacío y dos correos con el mismo comprobante que entrega la descarga privada. |
+| Recorrido | 8 de 8 pasos a 1440 px y 8 de 8 a 390 px, incluidas corrección y anulación. |
+| Galería | 44 casos comparados a 1440, 390 y 320 px según el tablero, con las diferencias de presentación anotadas en el backlog. |
+
+La búsqueda del comprobante usa la cultura completa del destinatario al adjuntar por correo o WhatsApp. La prueba con Meta y teléfono queda en la [I1 de E10](../../backlog.md#para-después-de-la-etapa-21-reglas-y-aprobacion).
