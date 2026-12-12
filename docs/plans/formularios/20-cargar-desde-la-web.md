@@ -1,6 +1,6 @@
 # E20 · Cargar una respuesta desde la web (spec)
 
-**Estado:** cerrado · código listo · spec de la etapa 20 del bloque (decisiones 73, 78, 83 a 90, 94, 95, 98, 101, 153, 166, 177, 183, 184, 229, 230, 232 a 235, 261 a 264, 266 y 269; la 229 reemplaza la 96, la 104, la 178 y la 200, la 234 cambia la 97, la 261 cambia la 83 en «Cargar» y la 262, la 141), con el [formato](plantilla.md) de las etapas. Corresponde, en ArquitecturaBase, a las etapas 1, 2, 4 y 5 de «Cargar formularios desde la app», a la etapa 2 de sus renglones (T12), a SA1-A a SA5 y a UB1-A a UB4-A y W1-A.
+**Estado:** cerrado · verificada · spec de la etapa 20 del bloque (decisiones 73, 78, 83 a 90, 94, 95, 98, 101, 153, 166, 177, 183, 184, 229, 230, 232 a 235, 261 a 264, 266 y 269; la 229 reemplaza la 96, la 104, la 178 y la 200, la 234 cambia la 97, la 261 cambia la 83 en «Cargar» y la 262, la 141), con el [formato](plantilla.md) de las etapas. Corresponde, en ArquitecturaBase, a las etapas 1, 2, 4 y 5 de «Cargar formularios desde la app», a la etapa 2 de sus renglones (T12), a SA1-A a SA5 y a UB1-A a UB4-A y W1-A.
 
 **Partes.** Lo que no figura en esta tabla está acá.
 
@@ -185,3 +185,14 @@ La E19 cerrada.
 | Back | Build sin advertencias. Suite completa con Docker y verificación dirigida de los arreglos y de los casos que vencieron por tiempo. |
 | Front | Build, lint y ejemplos del contrato. Suite completa y verificación dirigida de sus hallazgos, incluidos los cambios de ancho y de versión. |
 | Revisión | Revisión independiente, de regresiones, permisos, datos y rendimiento, con los arreglos registrados en main. |
+
+## Verificación operativa
+
+| Control | Resultado |
+| --- | --- |
+| Corte aislado y contratos | Build sin advertencias y 486 ejemplos válidos. |
+| E2E | 14 comprobaciones con Meta simulado. Carga con adjuntos, reintento con una sola captura, paridad entre canales y ubicación en detalle, planilla y Excel. |
+| Galería | 61 comparaciones a 1440 y 390 px, con la banda del segundo ítem a 320 px sin desplazamiento lateral. |
+| Recorrido | 10/10 pasos a 1440 px y 10/10 a 390 px. |
+
+La prueba con cámara y ubicación en un Android físico queda en «Para después de la etapa» del backlog. La recepción con Meta real se verifica en I1 de E10.

@@ -1,6 +1,6 @@
 # E20 · Cargar una respuesta desde la web: armado, contrato, datos y pasos (spec, parte)
 
-**Estado:** cerrado · código listo · parte de la [spec de la E20](20-cargar-desde-la-web.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · verificada · parte de la [spec de la E20](20-cargar-desde-la-web.md), que dice qué leer y cómo se cierra.
 
 ## Cómo se arma cada pregunta (86, 87, 141, 262 y 266)
 

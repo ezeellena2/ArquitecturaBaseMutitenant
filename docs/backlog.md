@@ -464,9 +464,7 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 - **Confirmación del envío de un formulario tras un corte.** En un chat atendido por dos operadores, la relectura puede confundir la tarjeta del segundo envío con la confirmación del primero. Queda por correlacionar el recibo y mantener la clave cuando el resultado sigue ambiguo. [KAN-667](https://ezequielellena0003.atlassian.net/browse/KAN-667).
 
-## Verificación de la etapa 20-cargar-desde-la-web
+## Para después de la etapa 20-cargar-desde-la-web
 
-- **E2E real** (`F/scripts/test-e2e-real-cargar-web.mjs`): los pasos 1 a 4, 6 y 8 de «Cómo se cierra» de la spec (con `grantPermissions(['geolocation'])` y `setGeolocation` en Playwright), comparando con una respuesta del Meta simulado, y del paso 5, publicar y cargar sin número, también sobre uno dado de baja.
-- **Recorrido** (`--etapa=20-cargar-desde-la-web`, a 1440 y 390): `F/scripts/recorrido-usuario-cargar-web.mjs` (`cargar-una-respuesta`), registrado en `stageJourneys` de `F/scripts/recorrido-usuario.mjs`.
-- **Galería** (`F/scripts/galeria-etapa-20.mjs` y `F/scripts/capturas/etapa-20.json`), contra los tableros v189/v192 de la etapa (y control en 320 px de la banda «Ítem 2»).
-- **Celular físico (con el usuario, fuera de `verificar-etapa.js`):** el paso 7 en un Android por USB (`chrome://inspect`, del 5174 a `127.0.0.1:5174`, y `https://localtest.me:5174`): una foto con la cámara, dos ítems en sus recuadros y la ubicación, dejando `docs/guides/probar-en-el-celular.md`.
+- **Android físico:** en la carga, tomar una foto con la cámara, completar dos ítems en sus recuadros y tomar la ubicación. El recorrido usa [la guía para probar en el celular](guides/probar-en-el-celular.md). La geolocalización en navegador y el ancho móvil ya se verificaron en el corte aislado.
+- **Meta real (I1 de E10):** comprobar el pedido y la recepción de la ubicación de WhatsApp con un número de prueba, antes de habilitar el canal.
