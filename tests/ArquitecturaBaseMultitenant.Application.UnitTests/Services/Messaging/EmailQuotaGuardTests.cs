@@ -179,7 +179,7 @@ public sealed class EmailQuotaGuardTests
         public Fixture(EmailQuotaOptions options, bool commit = true)
         {
             _commit = commit;
-            Guard = new EmailQuotaGuard(new MessageQuotaGuard(Quotas, Clock), new FakeMessageQuotaKeyHasher(), Request,
+            Guard = new EmailQuotaGuard(new MessageQuotaGuard(Quotas, Clock), new FakePrivacyKeyHasher(), Request,
                 Options.Create(options), AfterCommit, new FakeLogger<EmailQuotaGuard>(Logs));
         }
 

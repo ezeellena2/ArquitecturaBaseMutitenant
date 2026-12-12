@@ -34,9 +34,19 @@ internal sealed class FakeMessageQuotaRepository : IMessageQuotaRepository
 }
 
 /// <summary>Una clave legible por alcance y valor: los tests ven qué contador sumó.</summary>
-internal sealed class FakeMessageQuotaKeyHasher : IMessageQuotaKeyHasher
+internal sealed class FakePrivacyKeyHasher : IPrivacyKeyHasher
 {
+    public string ForRequestAddress(string? ipAddress) => ForAddress(ipAddress);
+
+    public string ForWhatsAppCodeAddress(string? ipAddress, string phoneNumberId, DateOnly dayUtc) =>
+        Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(ipAddress ?? "unknown")));
+
     public string ForAddress(string? ipAddress) => "ip:" + (ipAddress ?? "unknown");
 
     public string ForSubject(MessageQuotaScope scope, Guid id) => scope + ":" + id;
+
+    public string ForWindowQuotaSubject(Guid organizationId, WindowQuotaSubjectKind kind, Guid subjectId) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"{organizationId:D}:{kind}:{subjectId:D}")));
 }

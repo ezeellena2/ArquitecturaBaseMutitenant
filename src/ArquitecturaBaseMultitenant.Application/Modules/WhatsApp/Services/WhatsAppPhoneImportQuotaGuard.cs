@@ -25,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// Un rechazo no suma nada. Al cruzar el 80 % o llegar al 100 % del global queda un aviso en el log después del commit
 /// (<see cref="IAfterCommit"/>).
 /// </summary>
-internal sealed partial class WhatsAppPhoneImportQuotaGuard(MessageQuotaGuard quotas, IMessageQuotaKeyHasher keys,
+internal sealed partial class WhatsAppPhoneImportQuotaGuard(MessageQuotaGuard quotas, IPrivacyKeyHasher keys,
     IOptions<WhatsAppQuotaOptions> options, IAfterCommit afterCommit, ILogger<WhatsAppPhoneImportQuotaGuard> logger)
     : IInvitationAdmission
 {

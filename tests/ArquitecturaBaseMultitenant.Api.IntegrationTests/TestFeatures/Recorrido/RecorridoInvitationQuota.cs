@@ -44,7 +44,7 @@ public sealed class RecorridoInvitationQuota(IServiceProvider services)
         var db = provider.GetRequiredService<ApplicationDbContext>();
         var inviterId = await RecorridoCommandArguments.UserIdAsync(db, email, ct);
         var key = new MessageQuotaKey(MessageQuotaScope.Inviter,
-            provider.GetRequiredService<IMessageQuotaKeyHasher>().ForSubject(MessageQuotaScope.Inviter, inviterId));
+            provider.GetRequiredService<IPrivacyKeyHasher>().ForSubject(MessageQuotaScope.Inviter, inviterId));
         if (remaining is { } left)
         {
             if (_filled.ContainsKey(key.KeyHash)) throw new InvalidOperationException("The isolated inviter quota is already filled.");

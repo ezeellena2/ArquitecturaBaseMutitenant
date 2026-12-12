@@ -213,7 +213,7 @@ public sealed class WhatsAppQuotaEnqueueTests(ApiFactory factory) : IClassFixtur
                 if (protectedLogin) await p.GetRequiredService<ILoginMethodRepository>().LockUserAsync(owner, ct);
                 await p.GetRequiredService<ILoginCodeRepository>().LockDestinationAsync(destination, ct);
                 var admission = new WhatsAppCodeQuotaIssuer(p.GetRequiredService<IWhatsAppCodeQuotaRepository>(), p.GetRequiredService<IWhatsAppChannelSettings>(), _clock,
-                    p.GetRequiredService<ILoginMethodReader>(), p.GetRequiredService<LoginMethodAvailabilityPolicy>(), new Request("192.0.2." + (index / 20 + 1)), p.GetRequiredService<IWhatsAppQuotaIpHasher>(), p.GetRequiredService<MessageQuotaGuard>(), p.GetRequiredService<IMessageQuotaKeyHasher>());
+                    p.GetRequiredService<ILoginMethodReader>(), p.GetRequiredService<LoginMethodAvailabilityPolicy>(), new Request("192.0.2." + (index / 20 + 1)), p.GetRequiredService<IPrivacyKeyHasher>(), p.GetRequiredService<MessageQuotaGuard>());
                 var result = await admission.ReserveAsync(destination, protectedLogin ? LoginCodePurpose.Login : LoginCodePurpose.BusinessSignup, owner, ct);
                 if (result.IsFailure) return result;
                 // Real rendering/encrypted enqueue in a technical transaction fixture; no Meta send or proof claim.

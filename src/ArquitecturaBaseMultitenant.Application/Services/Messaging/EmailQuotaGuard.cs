@@ -35,7 +35,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 /// <see cref="IInvitationAdmission"/>, y la invitación de un operador llama a <see cref="ReserveInvitationAsync"/>.
 /// </para>
 /// </summary>
-internal sealed partial class EmailQuotaGuard(MessageQuotaGuard quotas, IMessageQuotaKeyHasher keys, IRequestInfo request,
+internal sealed partial class EmailQuotaGuard(MessageQuotaGuard quotas, IPrivacyKeyHasher keys, IRequestInfo request,
     IOptions<EmailQuotaOptions> options, IAfterCommit afterCommit, ILogger<EmailQuotaGuard> logger)
     : ILoginCodeAdmission, IInvitationAdmission
 {

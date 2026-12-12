@@ -259,7 +259,7 @@ public sealed class WhatsAppPhoneImportQuotaGuardTests
         public Fixture(WhatsAppQuotaOptions options, bool commit = true)
         {
             _commit = commit;
-            Guard = new WhatsAppPhoneImportQuotaGuard(new MessageQuotaGuard(Quotas, Clock), new FakeMessageQuotaKeyHasher(),
+            Guard = new WhatsAppPhoneImportQuotaGuard(new MessageQuotaGuard(Quotas, Clock), new FakePrivacyKeyHasher(),
                 Options.Create(options), AfterCommit, new FakeLogger<WhatsAppPhoneImportQuotaGuard>(Logs));
         }
 

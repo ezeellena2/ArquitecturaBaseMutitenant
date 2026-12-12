@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
@@ -9,17 +8,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 /// Contador compartido por ventana de un segundo en Redis (para ritmo de salida por canal). Si Redis no está o falla,
 /// devuelve <see langword="null"/> para que quien lo llama use el respaldo atómico en PostgreSQL.
 /// </summary>
-internal sealed partial class RedisSecondWindowCounter(RedisConnection connection, IOptions<CacheOptions> options,
+internal sealed partial class RedisSecondWindowCounter(RedisWindowQuotaCounter counter,
     CacheMetrics metrics, TimeProvider timeProvider, ILogger<RedisSecondWindowCounter> logger) : ISecondWindowCounter
 {
-    private const string AdmitScript = """
-        local current = tonumber(redis.call('GET', KEYS[1]) or '0')
-        if current >= tonumber(ARGV[1]) then return 0 end
-        redis.call('INCR', KEYS[1])
-        redis.call('PEXPIREAT', KEYS[1], ARGV[2])
-        return 1
-        """;
-
     private long _useDurableUntilTicks;
 
     public async Task<bool?> TryAdmitAsync(string key, int limit, DateTime expiresAtUtc, CancellationToken cancellationToken)
@@ -30,11 +21,8 @@ internal sealed partial class RedisSecondWindowCounter(RedisConnection connectio
         if (nowUtc.Ticks < Interlocked.Read(ref _useDurableUntilTicks)) return null;
         try
         {
-            var redis = (await connection.GetAsync()).GetDatabase();
-            var fullKey = (RedisKey)(options.Value.KeyPrefix + "{rl}:" + key);
-            var expiresAtMs = new DateTimeOffset(expiresAtUtc).ToUnixTimeMilliseconds();
-            var admitted = (int)await redis.ScriptEvaluateAsync(AdmitScript, [fullKey], [limit, expiresAtMs]);
-            return admitted == 1;
+            var admitted = await counter.AdmitAsync([new RedisWindowQuotaBucket(key, limit, expiresAtUtc)], 1);
+            return admitted.Admitted;
         }
         catch (Exception exception) when (exception is RedisException or TimeoutException)
         {

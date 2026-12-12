@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// anidar su transacción, sembrada con lo último que esta instancia vio en Redis para que el consumo siga.
 /// </summary>
 internal sealed class RateLimitService(IPlatformSettingsReader settings, IOptions<RateLimitOptions> defaults,
-    IRateLimitCounter counter, IRateLimitIpHasher ipHasher, IRateLimitCounterRepository counters, IUnitOfWork unitOfWork,
+    IRateLimitCounter counter, IPrivacyKeyHasher ipHasher, IRateLimitCounterRepository counters, IUnitOfWork unitOfWork,
     TimeProvider timeProvider, ILogger<RateLimitService> logger) : IRateLimitService
 {
     internal const int CleanupBatchSize = 1000;
@@ -83,7 +83,7 @@ internal sealed class RateLimitService(IPlatformSettingsReader settings, IOption
         RateLimitPartitionKind.IntegrationCredential => (request.IntegrationCredentialId
             ?? throw new ArgumentException("An integration quota needs the signed credential.", nameof(request)))
             .ToString("N", CultureInfo.InvariantCulture),
-        _ => ipHasher.Hash(request.IpAddress),
+        _ => ipHasher.ForRequestAddress(request.IpAddress),
     };
 
     // Para entrar hay que esperar a que se renueven todas las cuotas llenas: la más lejana manda.

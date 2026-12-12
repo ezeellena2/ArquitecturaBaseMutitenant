@@ -56,6 +56,45 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task The_window_engine_admits_an_amount_in_every_bucket_or_none_and_keeps_durable_floors()
+    {
+        var environment = NewEnvironment();
+        await using var host = Host(environment);
+        using var client = host.CreateClient();
+        var engine = host.Services.GetRequiredService<RedisWindowQuotaCounter>();
+        var expiresAtUtc = TimeProvider.System.GetUtcNow().UtcDateTime.AddMinutes(1);
+        var subject = new RedisWindowQuotaBucket("window-test:subject", 4, expiresAtUtc, Floor: 2);
+        var organization = new RedisWindowQuotaBucket("window-test:organization", 3, expiresAtUtc);
+
+        var reserved = await engine.AdmitAsync([subject, organization], 2);
+        Assert.True(reserved.Admitted);
+        Assert.Equal([4, 2], reserved.Counts);
+
+        var rejected = await engine.AdmitAsync([subject, organization], 1);
+        Assert.False(rejected.Admitted);
+        Assert.Equal([4, 2], rejected.Counts);
+        Assert.True((await engine.AdmitAsync([organization], 1)).Admitted);
+
+        var nearLimit = new RedisWindowQuotaBucket("window-test:ceiling", int.MaxValue, expiresAtUtc, Floor: int.MaxValue - 1);
+        var overflow = await engine.AdmitAsync([nearLimit], 2);
+        Assert.False(overflow.Admitted);
+        Assert.Equal([int.MaxValue - 1], overflow.Counts);
+        Assert.Equal([int.MaxValue], (await engine.AdmitAsync([nearLimit], 1)).Counts);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => engine.AdmitAsync([subject, subject], 1));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => engine.AdmitAsync([subject], 0));
+
+        var database = (await host.Services.GetRequiredService<RedisConnection>().GetAsync()).GetDatabase();
+        var prefix = host.Services.GetRequiredService<IOptions<CacheOptions>>().Value.KeyPrefix + "{rl}:";
+        Assert.Equal("4", (string?)await database.StringGetAsync(prefix + subject.Key));
+        var empty = new RedisWindowQuotaBucket("window-test:empty", 1, expiresAtUtc);
+        var invalid = new RedisWindowQuotaBucket("window-test:invalid", 1, expiresAtUtc);
+        await database.StringSetAsync(prefix + invalid.Key, "one");
+        await Assert.ThrowsAsync<RedisServerException>(() => engine.AdmitAsync([empty, invalid], 1));
+        Assert.True((await engine.AdmitAsync([empty], 1)).Admitted);
+    }
+
+    [Fact]
     public async Task Two_apis_share_each_window_and_a_rejection_tells_when_to_retry()
     {
         await SetLimitsAsync(TestRateLimits.Unlimited with { LoginCode = new(2, 900) });
@@ -232,7 +271,7 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
         using var client = host.CreateClient();
         var ip = RandomIp();
 
-        var partition = host.Services.GetRequiredService<IRateLimitIpHasher>().Hash(ip);
+        var partition = host.Services.GetRequiredService<IPrivacyKeyHasher>().ForRequestAddress(ip);
 
         await AssertAdmittedAsync(client, LoginCodeRoute, ip);
         await redis.PauseAsync(Ct);
@@ -321,7 +360,7 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
         // Arranca en el límite de una ventana de 15 min futura para que PXAT en Redis sea siempre futuro.
         var windowStartUtc = RateLimitWindow.Of(baseUtc, new RateLimitQuota(1, 900)).EndUtc;
         var clock = new FakeTimeProvider(new DateTimeOffset(windowStartUtc, TimeSpan.Zero));
-        var counter = new RedisRateLimitCounter(connection, cacheOptions, scopeCounter,
+        var counter = new RedisRateLimitCounter(new RedisWindowQuotaCounter(connection, cacheOptions), scopeCounter,
             factory.Services.GetRequiredService<CacheMetrics>(), clock, NullLogger<RedisRateLimitCounter>.Instance);
 
         var ipQuota = new RateLimitQuota(10, 60);

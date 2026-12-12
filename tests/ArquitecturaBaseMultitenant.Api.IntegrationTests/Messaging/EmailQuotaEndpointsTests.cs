@@ -144,7 +144,7 @@ public sealed class EmailQuotaEndpointsTests(ApiFactory factory) : IClassFixture
     }
 
     private MessageQuotaKey Key(MessageQuotaScope scope, Guid id) =>
-        new(scope, factory.Services.GetRequiredService<IMessageQuotaKeyHasher>().ForSubject(scope, id));
+        new(scope, factory.Services.GetRequiredService<IPrivacyKeyHasher>().ForSubject(scope, id));
 
     // El contador lleno en la hora actual: libera lugar recién cuando esa hora sale de la ventana, en 24 a 25 horas.
     private async Task FillAsync(MessageQuotaKey key)

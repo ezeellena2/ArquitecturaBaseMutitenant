@@ -58,14 +58,16 @@ public sealed class WhatsAppQuotaMigrationTests
     public void HMAC_is_replica_stable_mapped_IP_canonical_and_separated_by_number_day_and_secret()
     {
         var key = Convert.ToBase64String(Enumerable.Repeat((byte)5, 32).ToArray());
-        var a = new WhatsAppQuotaIpHasher(Options.Create(new LoginCodeHashOptions { HashKey = key }));
-        var b = new WhatsAppQuotaIpHasher(Options.Create(new LoginCodeHashOptions { HashKey = key }));
-        var other = new WhatsAppQuotaIpHasher(Options.Create(new LoginCodeHashOptions { HashKey = Convert.ToBase64String(Enumerable.Repeat((byte)6, 32).ToArray()) }));
-        var day = new DateOnly(2026, 10, 13); var value = a.Hash("192.0.2.1", "number", day);
-        Assert.Equal(value, b.Hash("::ffff:192.0.2.1", "number", day));
-        Assert.Equal(a.Hash(null, "number", day), b.Hash("invalid", "number", day));
-        Assert.NotEqual(value, a.Hash("192.0.2.1", "other", day)); Assert.NotEqual(value, a.Hash("192.0.2.1", "number", day.AddDays(1)));
-        Assert.NotEqual(value, other.Hash("192.0.2.1", "number", day)); Assert.DoesNotContain("192.0.2.1", value);
+        var a = new PrivacyKeyHasher(Options.Create(new LoginCodeHashOptions { HashKey = key }));
+        var b = new PrivacyKeyHasher(Options.Create(new LoginCodeHashOptions { HashKey = key }));
+        var other = new PrivacyKeyHasher(Options.Create(new LoginCodeHashOptions { HashKey = Convert.ToBase64String(Enumerable.Repeat((byte)6, 32).ToArray()) }));
+        var day = new DateOnly(2026, 10, 13); var value = a.ForWhatsAppCodeAddress("192.0.2.1", "number", day);
+        Assert.Equal(value, b.ForWhatsAppCodeAddress("::ffff:192.0.2.1", "number", day));
+        Assert.Equal(a.ForWhatsAppCodeAddress(null, "number", day), b.ForWhatsAppCodeAddress("invalid", "number", day));
+        Assert.NotEqual(value, a.ForWhatsAppCodeAddress("192.0.2.1", "other", day));
+        Assert.NotEqual(value, a.ForWhatsAppCodeAddress("192.0.2.1", "number", day.AddDays(1)));
+        Assert.NotEqual(value, other.ForWhatsAppCodeAddress("192.0.2.1", "number", day));
+        Assert.DoesNotContain("192.0.2.1", value);
     }
     [Theory]
     [InlineData(0, 20, "0.2", false)]

@@ -30,7 +30,7 @@ public sealed class EmailQuotaRetryAfterAdversarialTests
         var request = new RequestFixture();
         // Los códigos frenan en 2 (3 menos la reserva de 1); una dirección pide 1 por día.
         var guard = new EmailQuotaGuard(new MessageQuotaGuard(new FakeMessageQuotaRepository(), clock),
-            new FakeMessageQuotaKeyHasher(), request,
+            new FakePrivacyKeyHasher(), request,
             Options.Create(new EmailQuotaOptions { DailyLimit = 3, DailyInvitationReserve = 1, DailyCodeLimitPerAddress = 1 }),
             new FakeAfterCommit(), new FakeLogger<EmailQuotaGuard>(new FakeLogCollector()));
 

@@ -78,6 +78,7 @@ internal static class CachingRegistration
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<CacheOptions>, CacheOptionsValidator>();
         services.AddSingleton<RedisConnection>();
+        services.AddSingleton<RedisWindowQuotaCounter>();
         services.AddSingleton<IRateLimitCounter, RedisRateLimitCounter>();
         services.AddSingleton<ISecondWindowCounter, RedisSecondWindowCounter>();
         services.AddSingleton<IExclusiveSlots, RedisExclusiveSlots>();

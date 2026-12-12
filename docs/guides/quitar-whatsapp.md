@@ -64,7 +64,6 @@ Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grup
 | Qué queda afuera | Qué hacés |
 |---|---|
 | `Api.IntegrationTests/Features/TenantFeatureMultipleSourcesTests.cs` | Sacás el caso `WhatsApp_policy_without_a_session_reads_every_row_of_its_organization_only`, su ayudante `IsWhatsAppEnabledAsync` y los dos `using` de WhatsApp. |
-| `Api.IntegrationTests/Security/IpAddressKeyTests.cs` | En `Each_hasher_counts_an_ipv6_by_its_64` sacás `WhatsAppQuotaIpHasher`, sus dos `Assert` y su `using`. |
 | `Api.IntegrationTests/Tenancy/WhatsAppChatContentIsolationTests.cs` y `Api.IntegrationTests/Tenancy/WhatsAppChatRetentionUnreadableAdversarialTests.cs` | Los borrás: prueban el cifrado y la purga de los chats. |
 | `Api.IntegrationTests/Modules/Assistant/AiKeyRingWhatsAppInboundTests.cs` | Lo borrás: prueba la cola de entrada de WhatsApp con otro anillo. |
 | `Api.IntegrationTests/Modules/Assistant/AssistantProposalTests.cs` | La acción de prueba `Module` usa `WhatsAppFeature.Key` como el módulo apagado. Sin otro módulo con feature por organización, salen esa acción, su propuesta `module` y sus dos comprobaciones, con el `using`. |

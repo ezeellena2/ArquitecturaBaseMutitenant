@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
@@ -17,37 +16,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 /// las ubica juntas) y vencen después de su ventana. Recuerda lo último que vio de cada cuota para sembrar el respaldo de
 /// PostgreSQL si Redis cae; al volver, mientras duren las ventanas de la caída, sube cada cuota a lo que contó PostgreSQL.
 /// </summary>
-internal sealed partial class RedisRateLimitCounter(RedisConnection connection, IOptions<CacheOptions> options,
+internal sealed partial class RedisRateLimitCounter(RedisWindowQuotaCounter counter,
     IServiceScopeFactory scopes, CacheMetrics metrics, TimeProvider timeProvider, ILogger<RedisRateLimitCounter> logger)
     : IRateLimitCounter
 {
     private const int MaxRemembered = 50_000;
     private static readonly TimeSpan Grace = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan PruneEvery = TimeSpan.FromSeconds(10);
-
-    // KEYS: las cuotas. ARGV, de a tres por cuota: tope, vencimiento en milisegundos Unix y piso.
-    private const string AdmitScript = """
-        local admitted = 1
-        local counts = {}
-        for i = 1, #KEYS do
-          local current = tonumber(redis.call('GET', KEYS[i]) or '0')
-          local floor = tonumber(ARGV[3 * i])
-          if floor > current then
-            redis.call('SET', KEYS[i], floor, 'PXAT', ARGV[3 * i - 1])
-            current = floor
-          end
-          counts[i] = current
-          if current >= tonumber(ARGV[3 * i - 2]) then admitted = 0 end
-        end
-        if admitted == 1 then
-          for i = 1, #KEYS do
-            counts[i] = redis.call('INCR', KEYS[i])
-            redis.call('PEXPIREAT', KEYS[i], ARGV[3 * i - 1])
-          end
-        end
-        table.insert(counts, 1, admitted)
-        return counts
-        """;
 
     private readonly ConcurrentDictionary<string, Seen> _seen = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<RateLimitProfile, long> _recoveringUntilTicks = new();
@@ -61,18 +36,11 @@ internal sealed partial class RedisRateLimitCounter(RedisConnection connection, 
         try
         {
             var floors = await DurableFloorsAsync(buckets, nowUtc, cancellationToken);
-            var redis = (await connection.GetAsync()).GetDatabase();
-            var keys = buckets.Select(bucket => (RedisKey)(options.Value.KeyPrefix + "{rl}:" + bucket.Key)).ToArray();
-            var values = buckets.SelectMany((bucket, index) => new RedisValue[]
-            {
-                bucket.Quota.PermitLimit,
-                new DateTimeOffset(bucket.Window.EndUtc + Grace).ToUnixTimeMilliseconds(),
-                floors[index],
-            }).ToArray();
-            var result = (RedisResult[])(await redis.ScriptEvaluateAsync(AdmitScript, keys, values))!;
-            int[] counts = [.. result.Skip(1).Select(count => (int)count)];
-            Remember(buckets, counts, nowUtc);
-            return new RateLimitTally((int)result[0] == 1, counts);
+            var windows = buckets.Select((bucket, index) =>
+                new RedisWindowQuotaBucket(bucket.Key, bucket.Quota.PermitLimit, bucket.Window.EndUtc + Grace, floors[index])).ToArray();
+            var tally = await counter.AdmitAsync(windows, 1);
+            Remember(buckets, tally.Counts, nowUtc);
+            return tally;
         }
         catch (Exception exception) when (exception is RedisException or TimeoutException)
         {
@@ -126,7 +94,7 @@ internal sealed partial class RedisRateLimitCounter(RedisConnection connection, 
         return floors;
     }
 
-    private void Remember(IReadOnlyList<RateLimitBucket> buckets, int[] counts, DateTime nowUtc)
+    private void Remember(IReadOnlyList<RateLimitBucket> buckets, IReadOnlyList<int> counts, DateTime nowUtc)
     {
         if (_seen.Count >= MaxRemembered && nowUtc.Ticks - Interlocked.Read(ref _prunedAtTicks) > PruneEvery.Ticks)
         {

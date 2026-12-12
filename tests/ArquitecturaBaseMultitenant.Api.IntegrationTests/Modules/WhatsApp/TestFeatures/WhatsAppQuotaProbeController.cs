@@ -19,13 +19,13 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures;
 /// <summary>Probe del filtro HTTP real alrededor de una reserva durable, sin ruta productiva extra.</summary>
 [ApiController, Route("test/whatsapp-quota"), AllowAnonymous]
 public sealed class WhatsAppQuotaProbeController(IUnitOfWork unit, IWhatsAppCodeQuotaRepository quotas, TimeProvider clock,
-    ProblemDetailsFactory problems, ILoginMethodReader methods, IServiceProvider provider, IRequestInfo requestInfo, IWhatsAppQuotaIpHasher hasher) : ControllerBase
+    ProblemDetailsFactory problems, ILoginMethodReader methods, IServiceProvider provider, IRequestInfo requestInfo, IPrivacyKeyHasher hasher) : ControllerBase
 {
     [HttpPost("{numberId}"), Idempotent]
     public async Task<IActionResult> Post(string numberId, CancellationToken ct)
     {
         var issuer = new WhatsAppCodeQuotaIssuer(quotas, new Settings(numberId), clock, methods,
-            provider.GetRequiredService<LoginMethodAvailabilityPolicy>(), requestInfo, hasher, provider.GetRequiredService<MessageQuotaGuard>(), provider.GetRequiredService<IMessageQuotaKeyHasher>());
+            provider.GetRequiredService<LoginMethodAvailabilityPolicy>(), requestInfo, hasher, provider.GetRequiredService<MessageQuotaGuard>());
         var result = await unit.ExecuteInTransactionAsync(c => issuer.ReserveAsync(
             LoginCodeDestination.ForPhone(PhoneNumber.Create("+5491134567890").Value, "whatsapp"), LoginCodePurpose.Signup, null, c), CommitPolicy.OnSuccess, ct);
         if (result.IsFailure)

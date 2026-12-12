@@ -18,8 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppCodeQuotaIssuer(IWhatsAppCodeQuotaRepository quotas, IWhatsAppChannelSettings settings,
     TimeProvider clock, ILoginMethodReader methods, LoginMethodAvailabilityPolicy availability,
-    IRequestInfo request, IWhatsAppQuotaIpHasher ipHasher, MessageQuotaGuard accountQuota,
-    IMessageQuotaKeyHasher accountKeys) : ILoginCodeAdmission
+    IRequestInfo request, IPrivacyKeyHasher keys, MessageQuotaGuard accountQuota) : ILoginCodeAdmission
 {
     public string Channel => "whatsapp";
     public async Task<Result> ReserveAsync(LoginCodeDestination destination, LoginCodePurpose purpose, Guid? ownerId, CancellationToken ct)
@@ -49,7 +48,7 @@ internal sealed class WhatsAppCodeQuotaIssuer(IWhatsAppCodeQuotaRepository quota
         var quota = await quotas.GetAsync(phoneNumberId, dayUtc, ct);
         var isNew = quota is null;
         quota ??= WhatsAppCodeQuota.Create(phoneNumberId, dayUtc);
-        var ipKey = protectedLogin ? null : ipHasher.Hash(request.IpAddress, phoneNumberId, dayUtc);
+        var ipKey = protectedLogin ? null : keys.ForWhatsAppCodeAddress(request.IpAddress, phoneNumberId, dayUtc);
         var ip = ipKey is null ? null : await quotas.GetIpAsync(quota.Id, ipKey, ct);
         var (limit, newLimit, ipNewCount, ipLimit) = (settings.DailyAuthCodeLimit, settings.DailyNewAuthCodeLimit,
             ip?.ReservedCount ?? 0, settings.DailyNewAuthCodeIpLimit);
@@ -76,7 +75,7 @@ internal sealed class WhatsAppCodeQuotaIssuer(IWhatsAppCodeQuotaRepository quota
     {
         if (purpose != LoginCodePurpose.VerifyDestination || ownerId is not { } accountId) return null;
         var key = new MessageQuotaKey(MessageQuotaScope.WhatsAppCodeAccount,
-            accountKeys.ForSubject(MessageQuotaScope.WhatsAppCodeAccount, accountId));
+            keys.ForSubject(MessageQuotaScope.WhatsAppCodeAccount, accountId));
         return await accountQuota.CheckAsync([new MessageQuotaLimit(key, settings.DailyAccountCodeLimit)], ct);
     }
 }

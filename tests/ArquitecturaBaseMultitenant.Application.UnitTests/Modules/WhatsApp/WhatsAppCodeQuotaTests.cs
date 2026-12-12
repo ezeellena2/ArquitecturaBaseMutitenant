@@ -149,11 +149,8 @@ public sealed class WhatsAppCodeQuotaTests
         Assert.All(f.Quotas.Rows.Values, row => Assert.Equal(1, row.ReservedCount));
     }
 
-    private static FixtureHasher Hasher() => new();
-    private sealed class FixtureHasher : IWhatsAppQuotaIpHasher
-    {
-        public string Hash(string? ip, string number, DateOnly day) => Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ip ?? "unknown")));
-    }
+    private static FakePrivacyKeyHasher Hasher() => new();
+
     private sealed class Fixture
     {
         public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 8, 23, 59, 58, TimeSpan.Zero));
@@ -164,7 +161,7 @@ public sealed class WhatsAppCodeQuotaTests
         {
             var availability = new LoginMethodAvailabilityPolicy([new Channel()], new Google(), Memberships);
             return new WhatsAppCodeQuotaIssuer(Quotas, Settings, Clock, Methods, availability, Request, Hasher(),
-                new MessageQuotaGuard(Accounts, Clock), new FakeMessageQuotaKeyHasher()).ReserveAsync(Destination, purpose, owner, Ct);
+                new MessageQuotaGuard(Accounts, Clock)).ReserveAsync(Destination, purpose, owner, Ct);
         }
     }
     internal sealed class Settings : IWhatsAppChannelSettings
