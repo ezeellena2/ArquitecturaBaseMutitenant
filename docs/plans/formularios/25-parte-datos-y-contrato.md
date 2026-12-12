@@ -25,6 +25,10 @@ Atender esa bandeja se revisa en el servicio, con `IStructuredInboxAccess`, porq
 
 El detalle agrega `attachmentFieldId?` y `attachmentBytes?` cuando la pregunta sellada conserva el original. El formulario agrega `readingTemplate?` con `{id, version, name?}` para indicar su origen. El nombre se omite si ya no es visible para quien consulta.
 
+El detalle de una respuesta agrega `sourceDocument?: {id, fileName, reviewedBy?}` según los permisos vigentes. Un mensaje de WhatsApp con `assistantActionId` puede incluir `documentAction?: Proposed | Asked` para rotular el botón. El GET del porqué devuelve `documentReason?: {recognized?, read?, uncertain?, verified?}` junto al `why` según el acceso al chat y al documento. El hilo recibe solo el discriminante.
+
+El historial y el SSE agregan `turnId?` a la propuesta de autoría activa cuando se revalidó su dueño y el turno terminó. La creación envía `{turnId, proposalId}`. El estado del asistente ofrece `audioRecording?: {mediaTypes, maxBytes}` en el acceso de organización cuando el permiso, la aceptación del aviso, el almacenamiento y la transcripción permiten grabar. Los formatos publicados corresponden a los que admite el servidor en ese momento.
+
 **La Configuración de Formularios** (270 y 272) es la de la E18, que suma la zona «Documentos recibidos». Cada valor tiene su valor por defecto, su mínimo y su máximo; la organización lo elige dentro de su tope, que da el resolvedor de topes ([0069](../../decisions/0069-modulos-y-suscripciones.md)): Formularios declara cada valor con el máximo que fija la plataforma en la suya y lo lee por él, y en cada uso vale el menor de los dos:
 
 | Valor | Campo | Por defecto | Rango | Qué hace |
