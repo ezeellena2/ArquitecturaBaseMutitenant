@@ -116,7 +116,7 @@ internal sealed partial class MemberDirectoryReader(ApplicationDbContext context
     public async Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, IReadOnlyCollection<Guid> userIds,
         CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(search);
+        ArgumentNullException.ThrowIfNull(search);
         ArgumentNullException.ThrowIfNull(userIds);
         if (userIds.Count == 0) return [];
         var tenantId = tenantContext.RequiredTenantId;

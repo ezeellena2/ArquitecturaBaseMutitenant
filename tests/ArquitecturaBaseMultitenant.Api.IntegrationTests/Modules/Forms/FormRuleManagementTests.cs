@@ -47,6 +47,10 @@ public sealed class FormRuleManagementTests(ApiFactory factory)
         using var saved = await owner.PutAsJsonAsync(url, new { revision = 0, rules }, ct);
         saved.EnsureSuccessStatusCode();
         Assert.Equal(1, (await saved.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("revision").GetInt32());
+        var revisions = await owner.GetFromJsonAsync<JsonElement>($"{url}/revisions", ct);
+        var revision = Assert.Single(revisions.GetProperty("items").EnumerateArray());
+        Assert.Equal(1, revision.GetProperty("revision").GetInt32());
+        Assert.False(string.IsNullOrWhiteSpace(revision.GetProperty("savedBy").GetString()));
         using var unchanged = await owner.PutAsJsonAsync(url, new { revision = 1, rules }, ct);
         unchanged.EnsureSuccessStatusCode();
         Assert.Equal(1, (await unchanged.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("revision").GetInt32());

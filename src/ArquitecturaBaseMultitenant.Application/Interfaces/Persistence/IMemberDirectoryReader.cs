@@ -41,8 +41,8 @@ public interface IMemberDirectoryReader
 
     /// <summary>
     /// De esas cuentas, las de quienes son o fueron miembros de la organización (también los que se fueron) cuyo nombre contiene el
-    /// texto, por nombre y con el id de la cuenta (E15, B5): se busca entre quienes cargaron, no entre los primeros de la
-    /// organización. Una cuenta cuya baja empezó no entra. Lee con el timeout corto.
+    /// texto, por nombre y con el id de la cuenta (E15, B5). Un texto vacío conserva todos los ids del pedido. Una cuenta
+    /// cuya baja empezó no entra. Lee con el timeout corto.
     /// </summary>
     Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, IReadOnlyCollection<Guid> userIds,
         CancellationToken ct);
