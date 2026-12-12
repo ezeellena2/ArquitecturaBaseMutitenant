@@ -157,3 +157,13 @@ La revisión, con su lista de control; el recorrido, en la prueba integral; y un
 | Back | Compilación limpia, suite con PostgreSQL y regresiones dirigidas. |
 | Front | TypeScript, lint, suite y 765 ejemplos de contrato verificados. |
 | Revisión | Visibilidad de versiones, aislamiento de copias, reintentos de uso, permisos y migraciones revisados. |
+
+## Verificada
+
+| Control | Resultado |
+| --- | --- |
+| Contrato | 765 ejemplos verificados contra OpenAPI. |
+| Prueba aislada con PostgreSQL y el canal simulado | Pasaron la publicación de la copia, el conteo en dos organizaciones y el retiro sin alterar la copia. |
+| Recorrido | 17 pasos a 1440 px y 17 pasos a 390 px. |
+| Galería | 45 comparaciones a 1440, 390 y 320 px. |
+| Meta real | Pendiente en I1 de E10, con el número de prueba de una organización y un teléfono. |
