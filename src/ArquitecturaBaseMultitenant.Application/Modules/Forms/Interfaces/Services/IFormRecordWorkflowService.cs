@@ -5,5 +5,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Servi
 
 public interface IFormRecordWorkflowService
 {
-    Task<Result<FormRecordWorkflowResponse>> GetAsync(Guid formId, Guid recordId, CancellationToken ct);
+    Task<Result<FormRecordWorkflowResponse>> GetAsync(Guid formId, Guid recordId,
+        FormWorkflowDeliveryHistoryRequest history, CancellationToken ct);
 }

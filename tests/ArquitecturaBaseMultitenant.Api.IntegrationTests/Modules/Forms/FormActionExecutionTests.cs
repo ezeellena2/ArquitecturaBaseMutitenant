@@ -21,8 +21,11 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
@@ -383,8 +386,10 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
     }
 
-    [Fact]
-    public async Task Recipient_retry_requires_whatsapp_review_and_preserves_the_completed_execution()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Recipient_retry_requires_whatsapp_review_and_preserves_the_completed_execution(bool observeReview)
     {
         var channel = new ProbeRecipientChannel();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -395,6 +400,11 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         }));
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Reintento de aviso");
         using var http = client;
+        using var retrier = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var retryActor = await AccountJourney.RegisterAsync(host, retrier, Ct);
+        var retryMember = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, retryActor.UserId, Ct);
+        await FormsTestData.GrantAsync(factory, tenantId, retryMember, Permissions.Forms.RulesManage, Permissions.Forms.RecordsRead);
+        await AccountJourney.AuthorizeAsync(retrier, "business", Ct, tenantId);
         var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
         var captured = await AsCaptureScopeAsync(host.Services, tenantId,
             services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
@@ -422,16 +432,97 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
 
         channel.ReviewedBy = ownerId;
         channel.ReviewedAtUtc = DateTime.UnixEpoch;
+        if (observeReview)
+        {
+            await InTenantAsync(host.Services, tenantId, provider => provider.GetRequiredService<IUnitOfWork>()
+                .ExecuteInTransactionAsync(async ct =>
+                {
+                    var observer = provider.GetRequiredService<IStructuredActionSettlementObserver>();
+                    var review = new StructuredActionState(channel.MessageId, StructuredActionDeliveryState.Unconfirmed,
+                        null, ownerId, channel.ReviewedAtUtc);
+                    await observer.ObserveAsync(review, ct);
+                    await observer.ObserveAsync(review, ct);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, Ct));
+        }
         var reviewed = await ReadRecipientAsync();
+        version = reviewed.GetProperty("version").GetUInt32();
         Assert.True(reviewed.GetProperty("canRetry").GetBoolean());
         Assert.False(string.IsNullOrWhiteSpace(reviewed.GetProperty("review").GetProperty("by").GetString()));
-        using var retried = await FormsTestData.PostIdempotentAsync(http, actionPath, new { version });
+        using var retried = await FormsTestData.PostIdempotentAsync(retrier, actionPath, new { version });
         Assert.True(retried.IsSuccessStatusCode, await retried.Content.ReadAsStringAsync(Ct));
-        Assert.NotEqual(version, (await retried.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("version").GetUInt32());
+        var retryVersion = (await retried.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("version").GetUInt32();
+        Assert.NotEqual(version, retryVersion);
         Assert.Equal(1, channel.RetryCount);
         var current = (await ActionsAsync(host.Services, tenantId, captured.Value.RecordId))[1];
         Assert.Equal(FormActionExecutionState.Done, current.State);
         Assert.Equal(FormExecutionLastRequestKind.RetryRecipient, current.LastRequestKind);
+        var retryAtUtc = Assert.IsType<DateTime>(current.LastRequestedAtUtc);
+        Assert.False((await ReadRecipientAsync()).TryGetProperty("review", out var obsoleteReview) && obsoleteReview.ValueKind != JsonValueKind.Null);
+        var after = await http.GetFromJsonAsync<JsonElement>($"{path}/workflow", Ct);
+        var history = after.GetProperty("deliveryHistory");
+        var events = history.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Collection(events,
+            retry => AssertEvent(retry, "RetryRecipient", retryAtUtc),
+            review => AssertEvent(review, "Review", channel.ReviewedAtUtc.Value));
+        var actors = await InTenantAsync(host.Services, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>()
+            .Set<FormActionDeliveryEvent>().AsNoTracking().Where(row => row.RecordId == captured.Value.RecordId)
+            .ToDictionaryAsync(row => row.Kind, row => row.ActorUserId, Ct));
+        Assert.Equal(retryActor.UserId, actors[FormActionDeliveryEventKind.RetryRecipient]);
+        Assert.Equal(ownerId, actors[FormActionDeliveryEventKind.Review]);
+
+        var firstPage = (await http.GetFromJsonAsync<JsonElement>($"{path}/workflow?deliveryLimit=1", Ct)).GetProperty("deliveryHistory");
+        Assert.True(firstPage.GetProperty("hasMore").GetBoolean());
+        Assert.Equal(events[0].GetProperty("id").GetGuid(), Assert.Single(firstPage.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        var next = firstPage.GetProperty("nextCursor").GetString();
+        var nextPage = (await http.GetFromJsonAsync<JsonElement>($"{path}/workflow?deliveryLimit=1&deliveryAfter={next}", Ct)).GetProperty("deliveryHistory");
+        Assert.False(nextPage.GetProperty("hasMore").GetBoolean());
+        Assert.Equal(events[1].GetProperty("id").GetGuid(), Assert.Single(nextPage.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        using var invalidCursor = await http.GetAsync($"{path}/workflow?deliveryAfter=xx", Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCursor.StatusCode);
+
+        var (foreignClient, foreignTenant, _) = await FormsTestData.BusinessAsync(factory, host, "Otro historial");
+        using var foreign = foreignClient;
+        using var denied = await foreign.GetAsync($"{path}/workflow?deliveryAfter={next}", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        var foreignRows = await InTenantAsync(host.Services, foreignTenant, provider => provider.GetRequiredService<ApplicationDbContext>()
+            .Database.SqlQuery<int>($"""SELECT count(*)::integer AS "Value" FROM tenant."FormActionDeliveryEvents" WHERE "RecordId" = {captured.Value.RecordId}""")
+            .SingleAsync(Ct));
+        Assert.Equal(0, foreignRows);
+
+        var legacyRequestUtc = DateTime.UnixEpoch.AddDays(2);
+        if (observeReview)
+        {
+            // Una réplica con la versión anterior registra solamente el último pedido en la ejecución.
+            await InTenantAsync(host.Services, tenantId, provider => provider.GetRequiredService<IUnitOfWork>()
+                .ExecuteInTransactionAsync(async ct =>
+                {
+                    var previous = await provider.GetRequiredService<IFormActionRepository>().LockAsync(current.Id, ct);
+                    Assert.NotNull(previous);
+                    previous.RecordRecipientRetry(ownerId, legacyRequestUtc);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, Ct));
+        }
+        channel.ReviewedAtUtc = DateTime.UnixEpoch.AddDays(3);
+        channel.ReviewedBy = retryActor.UserId;
+        using var retriedAgain = await FormsTestData.PostIdempotentAsync(http, actionPath, new { version = retryVersion });
+        Assert.True(retriedAgain.IsSuccessStatusCode, await retriedAgain.Content.ReadAsStringAsync(Ct));
+        var finalHistory = (await http.GetFromJsonAsync<JsonElement>($"{path}/workflow", Ct)).GetProperty("deliveryHistory");
+        var finalEvents = finalHistory.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(observeReview ? 5 : 4, finalEvents.Length);
+        Assert.Single(finalEvents, item => item.GetProperty("atUtc").GetDateTime() == retryAtUtc);
+        if (observeReview)
+            Assert.Equal("RetryRecipient", Assert.Single(finalEvents, item => item.GetProperty("atUtc").GetDateTime() == legacyRequestUtc)
+                .GetProperty("kind").GetString());
+
+        void AssertEvent(JsonElement item, string kind, DateTime atUtc)
+        {
+            Assert.Equal(kind, item.GetProperty("kind").GetString());
+            Assert.Equal(actions[1].Id, item.GetProperty("executionId").GetGuid());
+            Assert.Equal(recipient.Id, item.GetProperty("recipientId").GetGuid());
+            Assert.Equal(atUtc, item.GetProperty("atUtc").GetDateTime());
+            Assert.False(string.IsNullOrWhiteSpace(item.GetProperty("by").GetString()));
+        }
 
         async Task<JsonElement> ReadRecipientAsync()
         {
@@ -519,6 +610,52 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Delivery_history_migration_reverts_only_while_empty_and_preserves_forced_rls()
+    {
+        const string previous = "20261212142201_WhatsAppFormNoticeIndexes";
+        const string current = "20261212142202_FormActionDeliveryEvents";
+        const string table = "tenant.\"FormActionDeliveryEvents\"";
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new TenantContext());
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync(previous, Ct);
+        Assert.False(await db.Database.SqlQuery<bool>($"""
+            SELECT to_regclass({table}) IS NOT NULL AS "Value"
+            """).SingleAsync(Ct));
+        await migrator.MigrateAsync(current, Ct);
+
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(isolated, "Reversión de historial");
+        using var http = client;
+        var capture = await PrepareCaptureAsync(isolated.Services, tenantId, ownerId);
+        var saved = await AsCaptureScopeAsync(isolated.Services, tenantId,
+            services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
+        Assert.True(saved.IsSuccess);
+        var execution = (await ActionsAsync(isolated.Services, tenantId, saved.Value.RecordId))[0];
+        var entry = FormActionDeliveryEvent.Retry(execution, recipientId: null, FormExecutionLastRequestKind.Retry,
+            ownerId, capture.SubmittedAtUtc);
+        var recorded = await InTenantAsync(isolated.Services, tenantId, provider => provider.GetRequiredService<IUnitOfWork>()
+            .ExecuteInTransactionAsync(_ =>
+            {
+                provider.GetRequiredService<IFormActionDeliveryEventRepository>().Add(entry);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.True(recorded.IsSuccess);
+
+        var refusal = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, refusal.SqlState);
+        Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(Ct));
+        Assert.True(await db.Database.SqlQuery<bool>($"""
+            SELECT relforcerowsecurity AS "Value" FROM pg_class WHERE oid = to_regclass({table})
+            """).SingleAsync(Ct));
+        Assert.True(await InTenantAsync(isolated.Services, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>()
+            .Set<FormActionDeliveryEvent>().AnyAsync(row => row.Id == entry.Id, Ct)));
+    }
+
     private static Task<FormActionExecution[]> ActionsAsync(IServiceProvider services, Guid tenantId, Guid recordId) =>
         InTenantAsync(services, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<FormActionExecution>()
             .AsNoTracking().Where(action => action.RecordId == recordId).OrderBy(action => action.Position).ToArrayAsync(Ct));
@@ -604,7 +741,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         public int RetryCount { get; private set; }
 
         public Task<FormActionRecipientDeliveryRow> ReadDeliveryAsync(FormActionRecipient recipient, CancellationToken ct) =>
-            Task.FromResult(new FormActionRecipientDeliveryRow(FormActionRecipientState.Unconfirmed, null, ReviewedAtUtc));
+            Task.FromResult(new FormActionRecipientDeliveryRow(FormActionRecipientState.Unconfirmed, null, ReviewedAtUtc, ReviewedBy));
 
         public Task<Result<Guid>> EnqueueRetryAsync(FormActionContext context, FormActionRecipient recipient, CancellationToken ct)
         {

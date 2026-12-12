@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
@@ -11,15 +12,18 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormRecordWorkflowService(IFormRecordWorkflowReader reader, IFormRuleRepository rules,
     IFormActionRecipientRepository recipients, IStructuredRecordActionChannel whatsApp, FormRecordWorkflowBuilder builder,
-    TimeProvider clock, ILogger<FormRecordWorkflowService> logger) : IFormRecordWorkflowService
+    IRequestValidator validator, TimeProvider clock, ILogger<FormRecordWorkflowService> logger) : IFormRecordWorkflowService
 {
-    public Task<Result<FormRecordWorkflowResponse>> GetAsync(Guid formId, Guid recordId, CancellationToken ct) =>
+    public Task<Result<FormRecordWorkflowResponse>> GetAsync(Guid formId, Guid recordId,
+        FormWorkflowDeliveryHistoryRequest history, CancellationToken ct) =>
         OperationLog.RunAsync<FormRecordWorkflowResponse>(logger, clock, "GetFormRecordWorkflow", async () =>
         {
+            if (await validator.ValidateAsync(history, ct) is { } invalid) return invalid;
             if (await reader.FindAsync(formId, recordId, ct) is not { } row) return FormRecordErrors.NotFound;
             var revision = row.Record.RuleSetId is { } id ? await rules.FindByIdAsync(id, ct) : null;
             var deliveries = await ReadDeliveriesAsync(row.Recipients, ct);
-            return await builder.BuildAsync(row, revision, deliveries, ct);
+            var events = await reader.ListDeliveryEventsAsync(recordId, history, ct);
+            return await builder.BuildAsync(row, revision, deliveries, events, ct);
         });
 
     private async Task<IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow>> ReadDeliveriesAsync(

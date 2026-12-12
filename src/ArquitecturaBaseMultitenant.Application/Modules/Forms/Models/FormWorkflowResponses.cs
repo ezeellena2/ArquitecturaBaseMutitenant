@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -94,8 +95,14 @@ public sealed record FormWorkflowActivityResponse(FormWorkflowMoment Moment, Dat
 
 public sealed record FormWorkflowPdfResponse(DateTime CreatedAtUtc);
 
+public sealed record FormWorkflowDeliveryEventResponse(Guid Id, FormActionDeliveryEventKind Kind, FormWorkflowMoment Moment,
+    Guid ExecutionId, Guid? RecipientId, string By, DateTime AtUtc);
+
 public sealed record FormRecordWorkflowResponse(int? RuleRevision, FormWorkflowApprovalResponse? Approval,
-    IReadOnlyList<FormWorkflowActivityResponse> Activity, FormWorkflowPdfResponse? Pdf);
+    IReadOnlyList<FormWorkflowActivityResponse> Activity, FormWorkflowPdfResponse? Pdf)
+{
+    public CursorResult<FormWorkflowDeliveryEventResponse>? DeliveryHistory { get; init; }
+}
 
 public sealed record FormRecordHistoryResponse(Guid Id, DateTime? CorrectedAtUtc, string? CorrectedBy, string? Reason,
     bool Superseded);

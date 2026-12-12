@@ -44,6 +44,7 @@ public static class FormsModule
         services.AddScoped<IFormApprovalRepository, FormApprovalRepository>();
         services.AddScoped<IFormApprovalReader, FormApprovalReader>();
         services.AddScoped<IFormRecordWorkflowReader, FormRecordWorkflowReader>();
+        services.AddScoped<IFormActionDeliveryEventRepository, FormActionDeliveryEventRepository>();
         services.AddScoped<IFormRuleNoticeReader, FormRuleNoticeReader>();
         services.AddScoped<IFormRecordFileReader, FormRecordFileReader>();
         services.AddScoped<IFormRecordFileRepository, FormRecordFileRepository>();

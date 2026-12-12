@@ -12,7 +12,8 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormActionRetryService(IFormActionRepository executions, IFormRecordRepository records,
-    FormActionDefinitionResolver definitions, FormActionRetryGuard guard, FormActionPlanBuilder plan, IUnitOfWork unitOfWork,
+    FormActionDefinitionResolver definitions, FormActionRetryGuard guard, FormActionPlanBuilder plan,
+    FormActionDeliveryHistoryWriter history, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<FormActionRetryService> logger) : IFormActionRetryService
 {
     public Task<Result<VersionResponse>> RetryAsync(Guid definitionId, Guid recordId, Guid executionId, uint version, CancellationToken ct) =>
@@ -33,7 +34,9 @@ internal sealed class FormActionRetryService(IFormActionRepository executions, I
                     return FormActionExecutionErrors.NotRetryable;
 
                 var reconcile = action.State == FormActionExecutionState.Uncertain;
-                action.RequestRetry(FormExecutionLastRequestKind.Retry, userId, clock.GetUtcNow().UtcDateTime);
+                var nowUtc = clock.GetUtcNow().UtcDateTime;
+                await history.RecordRetryAsync(action, recipientId: null, userId, nowUtc, token);
+                action.RequestRetry(FormExecutionLastRequestKind.Retry, userId, nowUtc);
                 if (reconcile) action.Start();
                 await plan.EnqueueAsync(new FormActionReadyRow(action.Id, action.State), token);
                 return action;
@@ -71,9 +74,13 @@ internal sealed class FormActionRetryService(IFormActionRepository executions, I
                 var (_, definition) = await definitions.ResolveAsync(action, record, token);
                 var queued = await channel.EnqueueRetryAsync(new FormActionContext(action, record, definition), recipient, token);
                 if (queued.IsFailure) return FormActionExecutionErrors.NotRetryable;
+                var nowUtc = clock.GetUtcNow().UtcDateTime;
+                if (recipient.Channel == FormActionRecipientChannel.WhatsApp)
+                    await history.RecordReviewAsync(recipient, delivery, token);
+                await history.RecordRetryAsync(action, recipient.Id, userId, nowUtc, token);
                 recipient.SetOutboxMessage(queued.Value);
                 recipient.UpdateDelivery(FormActionRecipientState.Pending);
-                action.RecordRecipientRetry(userId, clock.GetUtcNow().UtcDateTime);
+                action.RecordRecipientRetry(userId, nowUtc);
                 return recipient;
             }, CommitPolicy.OnSuccess, ct);
             return VersionResponse.Of(saved);

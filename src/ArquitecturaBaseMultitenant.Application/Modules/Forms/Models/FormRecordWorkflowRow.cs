@@ -7,3 +7,6 @@ public sealed record FormRecordWorkflowRow(FormRecord Record, FormApprovalTask? 
 {
     public override string ToString() => nameof(FormRecordWorkflowRow);
 }
+
+public sealed record FormWorkflowDeliveryEventRow(Guid Id, FormActionDeliveryEventKind Kind, Guid ExecutionId, Guid? RecipientId,
+    Guid? ActorUserId, DateTime AtUtc, FormRuleEvent Event);

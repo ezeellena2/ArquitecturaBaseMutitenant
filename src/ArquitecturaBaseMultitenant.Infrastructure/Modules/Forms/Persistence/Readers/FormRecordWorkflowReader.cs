@@ -1,15 +1,31 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
 internal sealed class FormRecordWorkflowReader(ApplicationDbContext db, ITenantContext tenant) : IFormRecordWorkflowReader
 {
+    public async Task<CursorResult<FormWorkflowDeliveryEventRow>> ListDeliveryEventsAsync(Guid recordId,
+        FormWorkflowDeliveryHistoryRequest request, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var events = from row in db.Set<FormActionDeliveryEvent>().AsNoTracking()
+                     where row.TenantId == tenantId && row.RecordId == recordId
+                     join execution in db.Set<FormActionExecution>().AsNoTracking()
+                         on new { row.TenantId, Id = row.ExecutionId } equals new { execution.TenantId, execution.Id }
+                     select new { row.Id, row.Kind, row.ExecutionId, row.RecipientId, row.ActorUserId, row.AtUtc, execution.Event };
+        var page = await events.ToCursorResultAsync(request, row => row.AtUtc, row => row.Id, ct);
+        return new CursorResult<FormWorkflowDeliveryEventRow>([.. page.Items.Select(row => new FormWorkflowDeliveryEventRow(
+            row.Id, row.Kind, row.ExecutionId, row.RecipientId, row.ActorUserId, row.AtUtc, row.Event))], page.NextCursor, page.HasMore);
+    }
+
     public async Task<FormRecordWorkflowRow?> FindAsync(Guid formId, Guid recordId, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;

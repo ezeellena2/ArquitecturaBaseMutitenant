@@ -15,12 +15,18 @@ public sealed partial class BusinessFormRecordsController
     [HttpGet("{id:guid}/records/{recordId:guid}/workflow")]
     [HasPermission(Permissions.Forms.RecordsRead)]
     [ProducesResponseType<FormRecordWorkflowResponse>(200)]
+    [ProducesProblem(400)]
     [ProducesProblem(401)]
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    public async Task<IActionResult> GetWorkflow([FromRoute] Guid id, [FromRoute] Guid recordId, CancellationToken ct) =>
-        (await workflow.GetAsync(id, recordId, ct)).ToActionResult(this);
+    public async Task<IActionResult> GetWorkflow([FromRoute] Guid id, [FromRoute] Guid recordId,
+        [FromQuery] string? deliveryAfter, [FromQuery] int? deliveryLimit, CancellationToken ct) =>
+        (await workflow.GetAsync(id, recordId, new FormWorkflowDeliveryHistoryRequest
+        {
+            After = deliveryAfter,
+            Limit = deliveryLimit ?? CursorRequest.DefaultLimit,
+        }, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/records/{recordId:guid}/pdf")]
     [HasPermission(Permissions.Forms.RecordsRead)]

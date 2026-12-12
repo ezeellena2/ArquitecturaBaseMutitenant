@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -11,10 +12,11 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
     FormActionRetryGuard retry, FormApprovalAccessGuard approvals, ICurrentUser viewer, IPayloadProtector protector)
 {
     internal async Task<FormRecordWorkflowResponse> BuildAsync(FormRecordWorkflowRow row, FormRuleSet? revision,
-        IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow> deliveries, CancellationToken ct)
+        IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow> deliveries, CursorResult<FormWorkflowDeliveryEventRow> events,
+        CancellationToken ct)
     {
         var definitions = (revision?.ReadRules() ?? []).SelectMany(rule => rule.Actions).ToDictionary(action => action.Id, action => action.Definition);
-        var context = await LoadContextAsync(row, definitions, deliveries, ct);
+        var context = await LoadContextAsync(row, definitions, deliveries, events.Items, ct);
         var approval = await DescribeApprovalAsync(row, context, ct);
         var activity = new List<FormWorkflowActivityResponse>(row.Executions.Count + 3);
         AddDecisions(row, approval, context, activity);
@@ -22,15 +24,21 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
             activity.Add(await DescribeActionAsync(row.Record, execution, definitions.GetValueOrDefault(execution.ActionId), context, ct));
 
         var latestPdf = row.Documents.Count == 0 ? null : new FormWorkflowPdfResponse(row.Documents[0].CreatedAtUtc);
-        return new FormRecordWorkflowResponse(revision?.Revision, approval, [.. activity.OrderBy(item => item.AtUtc)], latestPdf);
+        return new FormRecordWorkflowResponse(revision?.Revision, approval, [.. activity.OrderBy(item => item.AtUtc)], latestPdf)
+        {
+            DeliveryHistory = new CursorResult<FormWorkflowDeliveryEventResponse>([.. events.Items.Select(item =>
+                new FormWorkflowDeliveryEventResponse(item.Id, item.Kind, MomentOf(item.Event),
+                    item.ExecutionId, item.RecipientId, Actor(context, item.ActorUserId), item.AtUtc))], events.NextCursor, events.HasMore),
+        };
     }
 
     private async Task<WorkflowContext> LoadContextAsync(FormRecordWorkflowRow row, IReadOnlyDictionary<Guid, FormRuleAction> definitions,
-        IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow> deliveries, CancellationToken ct)
+        IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow> deliveries, IReadOnlyList<FormWorkflowDeliveryEventRow> events,
+        CancellationToken ct)
     {
         var roleIds = definitions.Values.Select(RoleId).Prepend(row.Approval?.RoleId).OfType<Guid>().Distinct().ToArray();
         var roleRows = roleIds.Length == 0 ? [] : await roles.ListByIdsAsync(roleIds, ct);
-        var names = await respondents.FindNamesAsync(NamesToRead(row, deliveries), ct);
+        var names = await respondents.FindNamesAsync(NamesToRead(row, deliveries, events), ct);
         var canRetry = FormActionRetryGuard.IsCurrent(row.Record) && await retry.FindActorAsync(ct) is not null
             && await retry.IsModuleEnabledAsync(ct);
         return new WorkflowContext(roleRows.ToDictionary(role => role.Id, role => role.Name), names, deliveries,
@@ -58,14 +66,8 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
             || (FormActionRetryGuard.IsFailedApproval(execution) && await retry.HasApprovalDecidersAsync(record, definition, ct)));
         var last = execution.LastRequestKind is { } kind && execution.LastRequestedAtUtc is { } requestedAt
             ? new FormExecutionLastRequestResponse(kind, Actor(context, execution.LastRequestedByUserId), requestedAt) : null;
-        var moment = execution.Event switch
-        {
-            FormRuleEvent.Approved => FormWorkflowMoment.Approved,
-            FormRuleEvent.Rejected => FormWorkflowMoment.Rejected,
-            _ => FormWorkflowMoment.Received,
-        };
         var roleName = definition is not null && RoleId(definition) is { } id ? context.RoleNames.GetValueOrDefault(id) : null;
-        return new FormWorkflowActivityResponse(moment, execution.CreatedAtUtc, FormWorkflowActivityKind.Action, null, null,
+        return new FormWorkflowActivityResponse(MomentOf(execution.Event), execution.CreatedAtUtc, FormWorkflowActivityKind.Action, null, null,
             execution.Id, execution.Kind, execution.State, execution.FailureCode, canRetry, execution.Version, last,
             [.. context.Recipients[execution.Id].Select(recipient => DescribeRecipient(recipient, context))],
             context.Documents[execution.Id].FirstOrDefault()?.Id, roleName);
@@ -109,15 +111,23 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
         new(moment, atUtc, kind, actor, reason, null, null, null, null, false, null, null, [], null, roleName);
 
     private static IEnumerable<(FormRespondentKind Kind, Guid? Id)> NamesToRead(FormRecordWorkflowRow row,
-        IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow> deliveries)
+        IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow> deliveries, IReadOnlyList<FormWorkflowDeliveryEventRow> events)
     {
         var accounts = row.Executions.Select(action => action.LastRequestedByUserId)
             .Concat(deliveries.Values.Select(delivery => delivery.ReviewedBy))
+            .Concat(events.Select(item => item.ActorUserId))
             .Concat([row.Approval?.DecidedByUserId, row.Record.CorrectedByUserId, row.Record.VoidedByUserId])
             .Concat(row.Recipients.Select(recipient => recipient.UserId));
         return accounts.Select(id => (FormRespondentKind.Member, id))
             .Concat(row.Recipients.Select(recipient => (FormRespondentKind.Contact, recipient.ContactId)));
     }
+
+    private static FormWorkflowMoment MomentOf(FormRuleEvent @event) => @event switch
+    {
+        FormRuleEvent.Approved => FormWorkflowMoment.Approved,
+        FormRuleEvent.Rejected => FormWorkflowMoment.Rejected,
+        _ => FormWorkflowMoment.Received,
+    };
 
     private static Guid? RoleId(FormRuleAction action) => action.RoleId ?? action.EmailRecipient?.RoleId;
     private static string UnknownName() => FormsTexts.Get("RecordExport.Respondent.Unknown");

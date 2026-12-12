@@ -39,6 +39,7 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormPdfDesigns"] = Kept("la revisión sellada de un diseño conserva la autoría igual que las versiones"),
         ["tenant.FormApprovalTasks"] = Kept("la decisión conserva la autoría para la actividad y la auditoría"),
         ["tenant.FormActionExecutions"] = Kept("la ejecución y la autoría del último pedido de reintento se conservan para la actividad y la auditoría"),
+        ["tenant.FormActionDeliveryEvents"] = Kept("la actividad conserva la referencia técnica al envío y el id de quien revisó o pidió un reintento, como la auditoría"),
         ["tenant.FormActionRecipients"] = Purged("AccountDeletionJob", "FormsAccountDeletionParticipant limpia el destinatario, su dirección y texto. Quita también la ubicación atribuida a esa cuenta en avisos para otra persona y retira las entregas pendientes. La ejecución se conserva"),
         ["tenant.FormRecordDocuments"] = Purged("AccountDeletionJob", "la baja retira el vínculo y el uso del archivo que copió la ubicación atribuida a la cuenta"),
         ["tenant.FormRecordValues"] = Kept("los valores de la respuesta se conservan (decisión 23). FormsAccountDeletionParticipant elimina las coordenadas de tipo Location guardadas en NumberValue si pertenecen a la cuenta dada de baja"),

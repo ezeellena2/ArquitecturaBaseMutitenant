@@ -10,6 +10,7 @@ internal static class FormRecordWorkflowRegistration
     {
         services.AddScoped<FormRuleReferenceGuard>();
         services.AddScoped<FormActionRetryGuard>();
+        services.AddScoped<FormActionDeliveryHistoryWriter>();
         services.AddScoped<IFormActionRetryService, FormActionRetryService>();
         services.AddScoped<FormRecordWorkflowBuilder>();
         services.AddScoped<IFormRecordWorkflowService, FormRecordWorkflowService>();

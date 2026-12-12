@@ -5,6 +5,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 
 public interface IFormActionRecipientRepository
 {
+    Task<IReadOnlyList<FormActionRecipient>> LockWhatsAppDeliveriesAsync(Guid messageId, CancellationToken ct);
     void Add(FormActionRecipient recipient);
     Task<bool> HasRecipientsAsync(Guid executionId, CancellationToken ct);
     Task<FormActionRecipientDeliveryRow> ReadEmailDeliveryAsync(FormActionRecipient recipient, CancellationToken ct);

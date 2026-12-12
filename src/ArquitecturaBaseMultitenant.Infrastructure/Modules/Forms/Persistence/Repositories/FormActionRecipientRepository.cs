@@ -11,6 +11,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 
 internal sealed class FormActionRecipientRepository(ApplicationDbContext context, ITenantContext tenant) : IFormActionRecipientRepository
 {
+    public async Task<IReadOnlyList<FormActionRecipient>> LockWhatsAppDeliveriesAsync(Guid messageId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        var channel = nameof(FormActionRecipientChannel.WhatsApp);
+        return await context.Set<FormActionRecipient>().FromSqlInterpolated($"""
+            SELECT *, xmin FROM tenant."FormActionRecipients"
+            WHERE "TenantId" = {tenantId} AND "Channel" = {channel} AND "OutboxMessageId" = {messageId}
+            ORDER BY "Id" FOR NO KEY UPDATE
+            """).ToArrayAsync(ct);
+    }
+
     public void Add(FormActionRecipient recipient) => context.Set<FormActionRecipient>().Add(recipient);
 
     public Task<bool> HasRecipientsAsync(Guid executionId, CancellationToken ct)
