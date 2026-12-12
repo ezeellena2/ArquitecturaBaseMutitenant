@@ -1,6 +1,6 @@
 # E21 · Reglas, aprobación, PDF y avisos: corregir y anular (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E21](21-reglas-y-aprobacion.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · código listo · parte de la [spec de la E21](21-reglas-y-aprobacion.md), que dice qué leer y cómo se cierra.
 
 ## Corregir y anular (91 a 93, 166 y 266)
 

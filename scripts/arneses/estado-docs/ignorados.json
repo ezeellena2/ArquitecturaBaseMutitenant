@@ -178,5 +178,30 @@
     "id": "estados|back|docs/plans/formularios/20-parte-errores-y-celular.md|por-retirar|retiro",
     "motivo": "Parte de la spec cerrada de E20: conserva casos, decisiones del recorrido y la prueba física pendiente.",
     "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/21-parte-corregir-y-anular.md|por-retirar|retiro",
+    "motivo": "Conserva los contratos, tableros y reglas de E21 necesarios en la verificación y etapas siguientes.",
+    "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/21-parte-datos-y-contrato.md|por-retirar|retiro",
+    "motivo": "Conserva los contratos, tableros y reglas de E21 necesarios en la verificación y etapas siguientes.",
+    "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/21-parte-modelo.md|por-retirar|retiro",
+    "motivo": "Conserva los contratos, tableros y reglas de E21 necesarios en la verificación y etapas siguientes.",
+    "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/21-parte-pasos-y-verificar.md|por-retirar|retiro",
+    "motivo": "Conserva los contratos, tableros y reglas de E21 necesarios en la verificación y etapas siguientes.",
+    "fecha": "2026-12-12"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/21-reglas-y-aprobacion.md|por-retirar|retiro",
+    "motivo": "Conserva los contratos, tableros y reglas de E21 necesarios en la verificación y etapas siguientes.",
+    "fecha": "2026-12-12"
   }
 ]

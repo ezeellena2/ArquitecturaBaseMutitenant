@@ -97,6 +97,18 @@ En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el �
 - **Publicación:** un formulario para miembros puede publicarse solo en la app. Las listas dependientes se completan en la web. Si falta un número conectado al publicar para miembros y clientes, queda disponible la opción de publicarlo en la app para miembros.
 - **Ubicación:** se toma a pedido de la persona. La planilla filtra por presencia y abre el punto de una respuesta únicamente con el permiso de lectura que le corresponda. La [entrega por WhatsApp](whatsapp.md#pedido-de-ubicación-antes-del-formulario-e20) usa el mismo campo de la respuesta.
 
+## Reglas, aprobaciones y comprobantes (E21)
+
+Quien tiene `formrules.manage` guarda reglas por revisión. Una respuesta conserva la revisión con la que se creó. El motor encadena acciones de una misma regla y persiste las ejecuciones con la respuesta. Wolverine despierta las pendientes y la cola de salida conserva el estado de cada destinatario. Citar respuestas, adjuntar el PDF o tomar de la respuesta el correo de destino requiere además `formrecords.read`.
+
+El permiso `formapprovals.decide` y el rol asignado habilitan «Por aprobar», su aviso en Inicio y la campana. Las respuestas y sus personas se muestran a quien tiene `formrecords.read`. La aprobación o el rechazo actualizan el estado en la misma transacción que registra quién decidió. Se valida la versión y el permiso vigente. Si la regla pide un motivo al rechazar, el autor lo ve en «Mis respuestas».
+
+El diseño del PDF tiene su propia revisión y vista previa. El motor compartido genera una copia fija en español y otra en inglés, con sus vínculos privados a `StoredFiles`. «Actividad» conserva la aprobación y el PDF de la respuesta anterior al corregir, y pagina los reintentos y las revisiones de entrega con fecha y autor. «Mis respuestas» muestra la decisión anterior sin identificar a quien decidió. Los envíos de correo usan la cola de salida y resuelven el adjunto dentro de la organización al despachar. La baja de una cuenta retira los documentos y avisos que copiaron su ubicación y conserva las respuestas y sus ejecuciones.
+
+Corregir crea una revisión con el mismo número y vuelve a aplicar las reglas sobre los valores que se guardan. Anular cierra la aprobación pendiente. El permiso `formrecords.correct` junto con `formrecords.read` habilita estas operaciones para la organización. Las rutas propias se limitan al autor con `formrecords.create` y a estados que admiten cambio. La planilla y el Excel muestran las vigentes por defecto. La pregunta «Correo» guarda una dirección canónica para validar, filtrar y usar en un aviso.
+
+El Asistente prepara `formrecords.void@1` por formulario y número de respuesta. La persona confirma el motivo en el diálogo habitual. La baja, la corrección, la aprobación y los reintentos identifican a la persona que los confirma. Los borradores de reglas y de diseño de PDF se escriben como definiciones completas desde su pantalla. [Acciones del Asistente](asistente.md#acciones-crear-editar-y-eliminar-etapa-acciones-del-asistente) · [Avisos por WhatsApp](whatsapp.md#avisos-de-formularios-y-vínculo-personal-e21).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
@@ -121,4 +133,5 @@ En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el �
 - El ciclo de vida (E17): `FormDefinitionStateTests`, `StoredInstantTests`, `FormDefinitionActionSourceTests`, `FormRetirementBuilderTests` y `StructuredRetirementRulesTests`; en la API, `FormLifecycleTests` (con la concurrencia y cada ruta), `FormCopyTests` y los ejemplos del ciclo de vida en `FormsContractExamplesTests`; el retiro de los Flows, en [WhatsApp](whatsapp.md) (`WhatsAppFlowDeprecationTests`).
 - Arquitectura: `FormsContractExamplesCoverageTests`, `FormsPersonalDataPurgeTests`, `ModuleControllersTests`, `ApplicationServicesTests` y `VersionedContractTests` de Forms, y, de las respuestas, `SensitiveToStringLoggingTests` y `GrowingCollectionContractTests`.
 - Carga web (E20): `FormEntryHttpContractTests`, `FormEntryMigrationTests`, `FormRecordIsolationTests` y `FormsContractExamplesTests`. El front cubre la carga y la adopción de versión en `LoadResponsePage.test.tsx` y la planilla en `FormRecordsPage.test.tsx`.
+- Reglas y aprobación (E21): `FormRuleManagementTests`, `FormActionExecutionTests`, `FormRecordsTests`, `FormPdfDesignTests`, `FormEmailActionTests`, `FormRecordIsolationTests`, `FormsAccountDeletionTests` y el escenario `formrecords.void@1` de `AssistantActionContractTests`. El recorrido verifica el trabajo de quien configura reglas, quien carga y quien decide.
 - Front: los tests de `src/modules/forms` (páginas, `lib/` y `registration`) y `contracts:check`, que valida cada ejemplo de `forms.json` contra `openapi.json`.

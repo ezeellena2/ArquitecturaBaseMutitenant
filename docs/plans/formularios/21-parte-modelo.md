@@ -1,6 +1,6 @@
 # E21 · Reglas, aprobación, PDF y avisos: modelo y puertos (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E21](21-reglas-y-aprobacion.md), con el [contrato HTTP](21-parte-datos-y-contrato.md#contrato).
+**Estado:** cerrado · código listo · parte de la [spec de la E21](21-reglas-y-aprobacion.md), con el [contrato HTTP](21-parte-datos-y-contrato.md#contrato).
 
 ## Datos
 

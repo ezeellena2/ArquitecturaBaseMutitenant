@@ -1,6 +1,6 @@
 # E21 · Reglas, aprobación, PDF y avisos: datos y contrato (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E21](21-reglas-y-aprobacion.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · código listo · parte de la [spec de la E21](21-reglas-y-aprobacion.md), que dice qué leer y cómo se cierra.
 
 ## El bloque en las reglas (146 y 177)
 

@@ -166,6 +166,12 @@ Lo que allá quedó para más adelante, o que acá se decide al planificar:
 - **Una pausa de 6 s entre mensajes de un chat** (H12): antes de traerla, ver si la salida de acá ya ordena por chat.
 - **Quitar WhatsApp y el respaldo** (H22 y H15): la [guía de quitar](../guides/quitar-whatsapp.md) cuenta otra vez las tablas cuando la E14 a la E25 sumen las suyas, y el [runbook](../operations/runbook.md) dice que una base restaurada sin el certificado lee vacío el contenido de los chats.
 
+## Avisos de Formularios y vínculo personal (E21)
+
+Las reglas de Formularios pueden emitir avisos por WhatsApp. Se conserva el origen en la bandeja de la organización. Un texto o un PDF directo necesita una ventana de atención abierta. Fuera de esa ventana se usa una plantilla vigente y, si corresponde, un encabezado con documento. El despacho comprueba el destino, el consentimiento, la vigencia y el acceso al comprobante. La bandeja permite resolver un envío cuya recepción quedó sin confirmar antes de solicitar otro.
+
+«Mi cuenta» permite vincular un chat existente mediante un código enviado al número de ese chat. La solicitud comparte el cupo de códigos de WhatsApp y la confirmación se limita al vínculo que la originó. El vínculo da acceso a las copias personales según el alcance de la cuenta. El alta de plantillas con PDF y el envío de documentos requieren imágenes compatibles para actualizar y revertir, y la verificación operativa con Meta de I1 de la E10. [Reglas, aprobaciones y comprobantes](formularios.md#reglas-aprobaciones-y-comprobantes-e21) · [Verificación con Meta](../plans/formularios/21-parte-pasos-y-verificar.md#la-prueba-real-con-meta-en-la-i1-de-la-10).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |

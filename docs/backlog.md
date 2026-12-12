@@ -468,3 +468,9 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 - **Android físico:** en la carga, tomar una foto con la cámara, completar dos ítems en sus recuadros y tomar la ubicación. El recorrido usa [la guía para probar en el celular](guides/probar-en-el-celular.md). La geolocalización en navegador y el ancho móvil ya se verificaron en el corte aislado.
 - **Meta real (I1 de E10):** comprobar el pedido y la recepción de la ubicación de WhatsApp con un número de prueba, antes de habilitar el canal.
+
+## Verificación de la etapa 21-reglas-y-aprobacion
+
+- **E2E real** (`F/scripts/test-e2e-real-reglas-y-aprobacion.mjs` [E12]): armar las reglas, recibir, aprobar desde la lista y desde «Para resolver», rechazar, corregir en el lugar una aprobada, anular una por aprobar, el PDF, un correo con adjunto en la carpeta de correos y los pasos 10 y 11 de «Cómo se cierra».
+- **Recorrido:** `armar-las-reglas` y `aprobar-o-rechazar`, en `F/scripts/recorrido-usuario-reglas-y-aprobacion.mjs`.
+- **Galería** (`scripts/capturas/etapa-21.json`): los tableros de la etapa.
