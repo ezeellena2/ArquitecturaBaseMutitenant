@@ -157,6 +157,12 @@ public sealed class AssistantConversationAgentTests
         var configuration = await existing.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal(0, configuration.GetProperty("revision").GetInt32());
         Assert.Empty(configuration.GetProperty("rules").EnumerateArray());
+        var quota = configuration.GetProperty("conversationQuota");
+        Assert.Equal(1, quota.GetProperty("used").GetInt32());
+        Assert.Equal(1, quota.GetProperty("limit").GetInt32());
+        Assert.Equal(AssistantTurnTestSession.TestTimeZoneId, quota.GetProperty("timeZoneId").GetString());
+        Assert.False(quota.GetProperty("monthlyExhausted").GetBoolean());
+        Assert.Equal(1, probe.Calls);
     }
 
     private static async Task ExpireBeforeProviderAsync(IServiceProvider provider, Guid tenantId, ConversationTurn turn)

@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
@@ -14,8 +15,8 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormRuleService(IFormRuleRepository revisions, IFormPublicationRepository publications, IFormReader forms,
-    FormRuleOptionsBuilder options, FormRuleAccessGuard access, FormRuleReferenceGuard references, FormTemplateRuleSuggestionsBuilder suggestions, IUnitOfWork unitOfWork,
-    TimeProvider clock, ILogger<FormRuleService> logger)
+    FormRuleOptionsBuilder options, FormRuleAccessGuard access, FormRuleReferenceGuard references, FormTemplateRuleSuggestionsBuilder suggestions,
+    IConversationAgentReader assistant, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<FormRuleService> logger)
     : IFormRuleService
 {
     public Task<Result<FormRulesResponse>> GetAsync(Guid formId, CancellationToken ct) =>
@@ -24,9 +25,12 @@ internal sealed class FormRuleService(IFormRuleRepository revisions, IFormPublic
             var form = await CheckFormAsync(formId, ct);
             if (form.IsFailure) return form.Error;
             var current = await revisions.FindCurrentAsync(formId, ct);
-            var questions = await ReadQuestionsAsync(form.Value, ct);
-            var response = await options.DescribeAsync(form.Value.Name, current, questions, form.Value.ActiveVersion is not null, ct);
-            return current is null ? await suggestions.ApplyAsync(form.Value, questions, response, ct) : response;
+            var fields = await FormRuleQuestionsResolver.ReadSetAsync(forms, form.Value, ct);
+            var response = await options.DescribeAsync(form.Value.Name, current, fields.Questions, form.Value.ActiveVersion is not null, ct);
+            if (current is null) response = await suggestions.ApplyAsync(form.Value, fields.Questions, response, ct);
+            return form.Value.DeactivatedAtUtc is null && !fields.AppOnly
+                ? response with { ConversationQuota = await assistant.ReadQuotaAsync(ct) }
+                : response;
         });
 
     public Task<Result<FormRuleRevisionUpdatedResponse>> UpdateAsync(Guid formId, int revision, IReadOnlyList<FormRule>? rules, CancellationToken ct) =>
