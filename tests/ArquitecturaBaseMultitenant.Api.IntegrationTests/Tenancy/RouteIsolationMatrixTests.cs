@@ -565,8 +565,12 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
     }
 
     private static string Placeholder(string template) => "/" + System.Text.RegularExpressions.Regex.Replace(template,
-        @"\{(?<name>[a-z]+)(:guid)?\}", match => match.Groups[0].Value.Contains(":guid", StringComparison.Ordinal)
-            ? Guid.NewGuid().ToString("D") : "matriz");
+        @"\{[a-z]+(?::(?<type>guid|int))?\}", match => match.Groups["type"].Value switch
+        {
+            "guid" => Guid.NewGuid().ToString("D"),
+            "int" => "1",
+            _ => "matriz",
+        });
 
     private HttpClient Client(string baseAddress) =>
         factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(baseAddress), AllowAutoRedirect = false });

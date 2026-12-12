@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,6 +24,7 @@ public sealed partial class FormRecordsTests
 {
     private const string RecordsRead = Permissions.Forms.RecordsRead;
     private const string RecordsExport = Permissions.Forms.RecordsExport;
+    private const string WorkflowPdfPath = "/{id}/records/{recordId}/pdf";
 
     private static readonly string TooLongSearch = new('b', 101);
 
@@ -34,6 +37,9 @@ public sealed partial class FormRecordsTests
         ("POST", "/{id}/records/facets", RecordsRead, new { dimensions = new[] { "company" } }, new { filters = new { search = TooLongSearch } }),
         ("POST", "/{id}/records/facet-options", RecordsRead, new { dimension = "company" }, new { dimension = "company", pageSize = 7 }),
         ("GET", "/{id}/records/{recordId}", RecordsRead, null, null),
+        ("GET", "/{id}/records/{recordId}/workflow", RecordsRead, null, "?deliveryLimit=0"),
+        ("GET", WorkflowPdfPath, RecordsRead, null, "?documentId=inválido"),
+        ("GET", "/{id}/records/{recordId}/history", RecordsRead, null, "?pageSize=7"),
         ("GET", "/{id}/records/{recordId}/files/{fileId}/thumbnail", RecordsRead, null, null),
         ("GET", "/{id}/records/{recordId}/files/{fileId}/content", RecordsRead, null, null),
         ("POST", "/{id}/records/{recordId}/navigation", RecordsRead, new { }, new { filters = new { search = TooLongSearch } }),
@@ -51,11 +57,21 @@ public sealed partial class FormRecordsTests
         foreach (var action in actions)
         {
             var parameters = action.GetParameters().Where(parameter => parameter.ParameterType != typeof(CancellationToken)).ToArray();
-            Assert.All(parameters, parameter => Assert.True(parameter.IsDefined(typeof(FromRouteAttribute)) || parameter.IsDefined(typeof(FromBodyAttribute)),
-                $"{action.Name}.{parameter.Name} no viaja en la ruta ni en el cuerpo"));
+            Assert.All(parameters, parameter => Assert.True(parameter.IsDefined(typeof(FromRouteAttribute))
+                || parameter.IsDefined(typeof(FromBodyAttribute)) || IsDocumentOrPageQuery(action.Name, parameter),
+                $"{action.Name}.{parameter.Name} tiene un origen no previsto"));
             Assert.True(action.IsDefined(typeof(HttpGetAttribute)) || parameters.Count(parameter => parameter.IsDefined(typeof(FromBodyAttribute))) == 1,
                 $"{action.Name} no lleva su cuerpo");
         }
+
+        static bool IsDocumentOrPageQuery(string action, ParameterInfo parameter) =>
+            parameter.IsDefined(typeof(FromQueryAttribute)) && ((action, parameter.Name) switch
+            {
+                (nameof(BusinessFormRecordsController.GetWorkflow), "deliveryAfter" or "deliveryLimit") => true,
+                (nameof(BusinessFormRecordsController.GetPdf), "documentId") => true,
+                (nameof(BusinessFormRecordsController.GetHistory), "query") => parameter.ParameterType == typeof(FormWorkflowPageHttpQuery),
+                _ => false,
+            });
     }
 
     [Fact]
@@ -91,8 +107,9 @@ public sealed partial class FormRecordsTests
             var path = FormsTestData.Forms + route.Replace("{id}", world.FormId.ToString("D"), StringComparison.Ordinal)
                 .Replace("{recordId}", world.Id(1).ToString("D"), StringComparison.Ordinal)
                 .Replace("{fileId}", Guid.NewGuid().ToString("D"), StringComparison.Ordinal);
-            // El vínculo legítimo y sus bytes se prueban en FormRecordIsolationTests. Acá se inventa un archivo.
-            var authorized = route.Contains("{fileId}", StringComparison.Ordinal) ? HttpStatusCode.NotFound : Success(method);
+            // Las pruebas de archivos y comprobantes cubren los vínculos legítimos. Este registro de prueba no tiene adjuntos.
+            var missingFile = route.Contains("{fileId}", StringComparison.Ordinal) || route == WorkflowPdfPath;
+            var authorized = missingFile ? HttpStatusCode.NotFound : Success(method);
             var name = $"{method} {route}";
             await ExpectAsync(anonymous, HttpStatusCode.Unauthorized, "sin sesión");
             await ExpectAsync(off, HttpStatusCode.NotFound, "con Formularios apagado");
@@ -107,7 +124,8 @@ public sealed partial class FormRecordsTests
             var problem = await rejected.Content.ReadAsStringAsync(Ct);
             Assert.True(rejected.StatusCode == HttpStatusCode.BadRequest, $"{name} mal formado: {(int)rejected.StatusCode} {problem}");
             using var document = JsonDocument.Parse(problem);
-            Assert.Equal("Validation.Failed", document.RootElement.GetProperty("code").GetString());
+            Assert.Equal(route == WorkflowPdfPath ? ApiErrorCodes.InvalidRequest : "Validation.Failed",
+                document.RootElement.GetProperty("code").GetString());
 
             async Task ExpectAsync(HttpClient client, HttpStatusCode expected, string who)
             {
