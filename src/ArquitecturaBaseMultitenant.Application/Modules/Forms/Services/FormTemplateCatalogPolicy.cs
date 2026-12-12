@@ -91,8 +91,9 @@ internal static class FormTemplateCatalogPolicy
 
     private static Result<ManualCatalog> BuildManual(FormTemplateCatalog source, Dictionary<Guid, FormCatalog> all, string path)
     {
+        // Como en la E12, un campo «elegir de otro catálogo» solo sale de un catálogo a mano: los de miembros y contactos no tienen opciones propias.
         if (source.Fields.Any(field => field is null || field.SourceCatalogRef is { } id &&
-            (id == source.CatalogRef || !all.ContainsKey(id))))
+            (id == source.CatalogRef || !all.TryGetValue(id, out var origin) || origin.Source != FormCatalogSource.Manual)))
             return Invalid(path + ".fields");
         var catalog = all[source.CatalogRef];
         var fields = catalog.SetTemplateFields([.. source.Fields.Select(field => new FormCatalogFieldDraft(field.Id,

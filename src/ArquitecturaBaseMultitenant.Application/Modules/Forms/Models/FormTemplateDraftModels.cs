@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -21,6 +22,13 @@ public sealed record FormTemplateDraft(string? Name, string? Description, string
 
     public FormTemplatePackage ToPackage() =>
         FormTemplatePackage.Read(JsonSerializer.Serialize(this with { Name = Name?.Trim() }, StoredJson));
+
+    /// <summary>
+    /// El borrador entra entero en un solo pedido y no pasa por la limpieza de los <c>*HttpInput</c>: cada texto, a cualquier
+    /// profundidad, se limpia como uno de un pedido antes de comprobarlo y guardarlo (textos-libres, nivel 1).
+    /// </summary>
+    public FormTemplateDraft Clean() =>
+        Read(TextNormalizer.CleanJson(JsonSerializer.SerializeToElement(this, StoredJson)).GetRawText());
 
     public static FormTemplateDraft Read(string json) =>
         JsonSerializer.Deserialize<FormTemplateDraft>(json, StoredJson)

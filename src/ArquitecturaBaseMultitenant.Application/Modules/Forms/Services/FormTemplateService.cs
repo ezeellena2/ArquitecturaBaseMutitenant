@@ -75,9 +75,10 @@ internal sealed class FormTemplateService(IFormTemplateRepository repository, IF
         {
             if (FormTemplateWriteGuard.CheckVersionInput(request.Version) is { } invalid) return invalid;
             if (request.CategoryId == Guid.Empty) return FieldErrors.Validation("categoryId", ValidationTexts.Required);
-            var checkedDraft = await publication.CheckShapeAsync(request.Draft, ct);
+            var draft = request.Draft.Clean();
+            var checkedDraft = await publication.CheckShapeAsync(draft, ct);
             if (checkedDraft.IsFailure) return checkedDraft.Error;
-            var package = request.Draft.ToPackage();
+            var package = draft.ToPackage();
             var saved = await unitOfWork.ExecuteInTransactionAsync<Result<FormTemplate>>(async token =>
             {
                 await repository.LockCategoriesAsync(token);
