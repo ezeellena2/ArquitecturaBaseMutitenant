@@ -69,9 +69,11 @@ Aprobados y publicados en el lienzo v168, con sus tres recorridos guiados: el co
 | Parecidos | Cómo se mide que dos documentos se parecen. | Por la clasificación que devuelve la IA. |
 | Allá | «La IA arma, etapas 2 y 3» y la revisión de la IA, que llegaron con el traspaso 15 sin la prueba integral de allá. | Están en esta spec (215 a 223 y la 0064); al planificar se contrasta con `origin/main`, por si el traspaso 16 cambió algo. El pedido vago ya está decidido acá (192). |
 
-**La prueba con Meta del archivo precargado** (K0 del plan), del usuario, con la cuenta de desarrollo de la 11 (`WhatsApp:BusinessAccountId`). El chat deja en `.local/` un Flow JSON de `r13` con un `DocumentPicker` obligatorio, visible por `${data.mostrar_selector}`, y un `TextBody` «Adjuntamos tu documento», visible por `${data.adjunto}`:
+**La prueba con Meta del archivo precargado** (I1 de E10) usa la cuenta de desarrollo de la 11 (`WhatsApp:BusinessAccountId`). K0 de E25 prepara en `.local/` un Flow JSON de `r13` con un `DocumentPicker` obligatorio, visible por `${data.mostrar_selector}`, y un `TextBody` «Adjuntamos tu documento», visible por `${data.adjunto}`. El recorrido local usa ese Flow y una devolución simulada sin adjunto (O38):
 1. En «WhatsApp Manager» de esa cuenta: «Herramientas de la cuenta» › «Flows» › «Crear Flow», nombre «Prueba documento adjunto», categoría «Otro», plantilla predeterminada › «Crear».
 2. Reemplazá el JSON del editor por el de prueba y tocá «Guardar»: sin errores.
 3. Sumale al `Form` un `init-values` para el selector y guardá: da «"init-values" property should not contain a value…». Deshacelo.
 4. En la vista previa interactiva, con `adjunto: true` y `mostrar_selector: false` en el `__example__`, se ve «Adjuntamos tu documento» sin selector y el botón final termina; al revés, el selector pide un archivo.
 5. Sin publicarlo, borrá el borrador desde el ⋮ y mandá una captura de cada caso.
+
+Para comprobar O38 antes de habilitar el canal, completá el envío controlado de un Flow de prueba y verificá que la recepción trate la omisión de Meta con la copia guardada para esa sesión. La vista previa comprueba los dos estados visibles.

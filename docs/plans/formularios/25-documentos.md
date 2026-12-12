@@ -1,6 +1,6 @@
 # E25 · Documentos por WhatsApp (spec)
 
-**Estado:** pendiente · spec de la etapa 25, la última del bloque (decisiones 34, 41, 78, 99, 102, 146, 154 a 156, 165, 167, 171, 177, 181, 182, 192, 215 a 218, 221 a 223, 230 y 238, y de los traspasos 16 a 18, 261 a 264, 266 a 272 y 275 a 278), con el [formato](plantilla.md) de las etapas. En ArquitecturaBase, los documentos están decididos, con su ADR 0022 y sus tableros, y sin programar; la IA que arma formularios y catálogos tiene programada su etapa 1, con texto y audio (ADR 0024). **Antes de programar,** en la K0 del plan, se prueba con Meta si un Flow acepta un archivo precargado: es el mayor riesgo técnico. Allá se precarga, pero Meta no devuelve ese archivo en la respuesta (O38, en [Qué verificar](25-parte-pantallas-y-verificar.md#qué-verificar-al-arrancar)). `/plan-etapa` la contrasta con el código real después de la E24. Rigen las ADR [0056](../../decisions/0056-lectura-de-documentos-con-ia.md), la lectura de documentos, y [0057](../../decisions/0057-la-ia-propone-y-una-persona-crea.md), la IA que arma.
+**Estado:** pendiente · spec de la etapa 25, la última del bloque (decisiones 34, 41, 78, 99, 102, 146, 154 a 156, 165, 167, 171, 177, 181, 182, 192, 215 a 218, 221 a 223, 230 y 238, y de los traspasos 16 a 18, 261 a 264, 266 a 272 y 275 a 278), con el [formato](plantilla.md) de las etapas. En ArquitecturaBase, los documentos están decididos, con su ADR 0022 y sus tableros, y sin programar; la IA que arma formularios y catálogos tiene programada su etapa 1, con texto y audio (ADR 0024). **En K0**, la fixture de Meta reproduce la respuesta del Flow que omite el archivo precargado (O38). Se valida el flujo con Meta real antes de habilitarlo en I1 de E10 ([Qué verificar](25-parte-pantallas-y-verificar.md#qué-verificar-al-arrancar)). `/plan-etapa` la contrasta con el código real después de la E24. Rigen las ADR [0056](../../decisions/0056-lectura-de-documentos-con-ia.md), la lectura de documentos, y [0057](../../decisions/0057-la-ia-propone-y-una-persona-crea.md), la IA que arma.
 
 **Partes.** Esta spec no entra en un solo archivo, así que sigue en otros, con las mismas secciones. Lo que no está en la tabla está acá.
 
@@ -131,4 +131,4 @@ La revisión, con su lista de control; el recorrido, en la prueba integral. Ante
 ## Requisitos previos
 
 - La E24 cerrada.
-- La prueba con Meta del archivo precargado en un Flow, antes de programar, en la K0 del plan; que su respuesta llega sin el archivo (O38) lo confirma la prueba real.
+- K0 reproduce con la fixture la respuesta sin archivo (O38). I1 de E10 comprueba el archivo precargado en un Flow con Meta real.
