@@ -157141,6 +157141,7 @@
             ]
           },
           "states": {
+            "maxItems": 6,
             "type": [
               "null",
               "array"
@@ -158448,6 +158449,7 @@
             "type": "boolean"
           },
           "sections": {
+            "maxItems": 40,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormPdfSection"
@@ -158557,6 +158559,7 @@
             ]
           },
           "fieldIds": {
+            "maxItems": 41,
             "type": "array",
             "items": {
               "type": "string",
@@ -159918,12 +159921,14 @@
             "format": "int64"
           },
           "questions": {
+            "maxItems": 41,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormEntryQuestionResponse"
             }
           },
           "titles": {
+            "maxItems": 40,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormSectionTitleResponse"
@@ -159943,6 +159948,7 @@
             }
           },
           "files": {
+            "maxItems": 10,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StructuredRecordFileResponse"
@@ -161171,6 +161177,7 @@
             ]
           },
           "activity": {
+            "maxItems": 203,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormWorkflowActivityResponse"
@@ -161383,6 +161390,7 @@
             "type": "string"
           },
           "values": {
+            "maxItems": 100,
             "type": "array",
             "items": {
               "type": "string"
@@ -161510,6 +161518,7 @@
             "format": "uuid"
           },
           "choices": {
+            "maxItems": 50,
             "type": [
               "null",
               "array"
@@ -161591,24 +161600,28 @@
         "type": "object",
         "properties": {
           "roles": {
+            "maxItems": 200,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormRuleRoleOptionResponse"
             }
           },
           "members": {
+            "maxItems": 200,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormRuleMemberOptionResponse"
             }
           },
           "templates": {
+            "maxItems": 200,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormRuleTemplateOptionResponse"
             }
           },
           "questionOptions": {
+            "maxItems": 20000,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormRuleSelectedQuestionOptionResponse"
@@ -161667,6 +161680,7 @@
             }
           },
           "questions": {
+            "maxItems": 41,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormRuleQuestionResponse"

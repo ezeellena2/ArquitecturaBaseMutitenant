@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -253,11 +254,32 @@ internal sealed partial class FormsContractContributor
 
     private static void DescribeWorkflowSchemas(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
     {
-        foreach (var name in new[] { nameof(FormRulesUpdateHttpRequest), nameof(FormRulesResponse) })
-            if (Property(schemas, name, "rules") is { } rules) rules.MaxItems = FormRuleSet.MaxRules;
-        foreach (var property in new[] { "conditions", "actions" })
-            if (Property(schemas, nameof(FormRule), property) is { } steps) steps.MaxItems = FormRuleSet.MaxSteps;
-        if (Property(schemas, nameof(FormPdfDesign), "signatures") is { } signatures) signatures.MaxItems = 3;
+        const int ruleSteps = FormRuleSet.MaxRules * FormRuleSet.MaxSteps;
+        (string Schema, string Property, int MaxItems)[] bounds =
+        [
+            (nameof(FormRulesUpdateHttpRequest), "rules", FormRuleSet.MaxRules),
+            (nameof(FormRulesResponse), "rules", FormRuleSet.MaxRules),
+            (nameof(FormRulesResponse), "questions", FormDraft.MaxQuestions + 1),
+            (nameof(FormRuleQuestionResponse), "choices", FormLimits.MaxQuestionOptions),
+            (nameof(FormRule), "conditions", FormRuleSet.MaxSteps),
+            (nameof(FormRule), "actions", FormRuleSet.MaxSteps),
+            (nameof(FormRuleCondition), "values", FormRecordCondition.MaxValues),
+            (nameof(FormRuleSelectedOptionsResponse), "members", ruleSteps),
+            (nameof(FormRuleSelectedOptionsResponse), "roles", ruleSteps),
+            (nameof(FormRuleSelectedOptionsResponse), "templates", ruleSteps),
+            (nameof(FormRuleSelectedOptionsResponse), "questionOptions", ruleSteps * FormRecordCondition.MaxValues),
+            (nameof(FormPdfDesign), "sections", FormDraft.MaxTitles),
+            (nameof(FormPdfDesign), "signatures", 3),
+            (nameof(FormPdfSection), "fieldIds", FormDraft.MaxQuestions + 1),
+            (nameof(FormRecordCorrectionResponse), "files", StructuredRecordFileResponse.MaxFilesPerResponse),
+            (nameof(FormRecordCorrectionResponse), "questions", FormDraft.MaxQuestions + 1),
+            (nameof(FormRecordCorrectionResponse), "titles", FormDraft.MaxTitles),
+            (nameof(FormRecordWorkflowResponse), "activity", ruleSteps + 3),
+            (nameof(FormDashboardResponse), "states", Enum.GetValues<FormRecordState>().Length),
+            (nameof(FormApprovalContinuationResponse), "items", FormApprovalContinuationRequest.MaxLimit),
+        ];
+        foreach (var (schema, property, maxItems) in bounds)
+            if (Property(schemas, schema, property) is { } value) value.MaxItems = maxItems;
         foreach (var name in new[] { nameof(FormApprovalDecisionHttpRequest), nameof(FormRecordVoidHttpRequest) })
             if (Property(schemas, name, "reason") is { } reason) reason.MaxLength = ReasonLength;
         if (Property(schemas, nameof(FormRecordCorrectionResponse), "answers") is { } answers)
@@ -267,7 +289,6 @@ internal sealed partial class FormsContractContributor
             rows.Items = new OpenApiSchemaReference(RowItemName, document);
             rows.MaxItems = Domain.Forms.FormDraftLogic.MaxRows;
         }
-        if (Property(schemas, nameof(FormApprovalContinuationResponse), "items") is { } tasks) tasks.MaxItems = 10;
     }
 
     private static void DescribeWorkflowChanges(OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation)
