@@ -51,6 +51,7 @@ public static class FormsModule
         services.AddScoped<IFormReader, FormReader>();
         services.AddScoped<IFormRuleRepository, FormRuleRepository>();
         services.AddScoped<IFormEntryReader, FormEntryReader>();
+        services.AddScoped<IFormRecordActionReader, FormRecordActionReader>();
         services.AddScoped<FormRecordReader>();
         services.AddScoped<IFormRecordReader>(provider => provider.GetRequiredService<FormRecordReader>());
         services.AddScoped<IFormRecordCardFileReader>(provider => provider.GetRequiredService<FormRecordReader>());

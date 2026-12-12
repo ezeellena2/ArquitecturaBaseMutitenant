@@ -24,4 +24,6 @@ public enum AssistantActionScreen
     Forms,
     /// <summary>La configuración de Formularios de la organización (E18).</summary>
     FormSettings,
+    /// <summary>El detalle de una respuesta y su confirmación de anulación (E21).</summary>
+    FormRecord,
 }

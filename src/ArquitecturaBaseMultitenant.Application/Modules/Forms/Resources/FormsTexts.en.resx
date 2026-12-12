@@ -314,4 +314,8 @@
   <data name="RecordExport.State.Approved" xml:space="preserve"><value>Approved</value></data>
   <data name="RecordExport.State.Rejected" xml:space="preserve"><value>Rejected</value></data>
   <data name="RecordExport.State.Voided" xml:space="preserve"><value>Voided</value></data>
+  <data name="Action.formrecords.void@1.Name" xml:space="preserve"><value>Void a response</value></data>
+  <data name="Action.formrecords.void@1.Description" xml:space="preserve"><value>Prepare to void a current form response by its full number. Ask for the reason if it is missing.</value></data>
+  <data name="Action.formrecords.void@1.Field.formId" xml:space="preserve"><value>Form</value></data>
+  <data name="Action.formrecords.void@1.Field.reason" xml:space="preserve"><value>Reason</value></data>
 </root>

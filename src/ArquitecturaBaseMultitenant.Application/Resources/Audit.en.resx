@@ -41,6 +41,7 @@
   <data name="AuditSummary.FormPersonDataValues.Deleted" xml:space="preserve"><value>Deleted a person's data</value></data>
   <data name="AuditSummary.FormDefinition.Deactivated" xml:space="preserve"><value>Deactivated the form {0}</value></data>
   <data name="AuditSummary.FormDefinition.Reactivated" xml:space="preserve"><value>Reactivated the form {0}</value></data>
+  <data name="AuditSummary.FormRecord.Voided" xml:space="preserve"><value>Voided a response</value></data>
   <data name="Location.Organization" xml:space="preserve"><value>Entire organization</value></data>
   <data name="Entity.Member" xml:space="preserve"><value>a user</value></data>
   <data name="Entity.Invitation" xml:space="preserve"><value>an invitation</value></data>
@@ -52,6 +53,7 @@
   <data name="Entity.TenantDomain" xml:space="preserve"><value>an email domain</value></data>
   <data name="Entity.PublicPage" xml:space="preserve"><value>the public page</value></data>
   <data name="Entity.Tenant" xml:space="preserve"><value>the organization</value></data>
+  <data name="Entity.FormRecord" xml:space="preserve"><value>a response</value></data>
   <data name="Actor.User" xml:space="preserve"><value>Person</value></data>
   <data name="Actor.PlatformOperator" xml:space="preserve"><value>Platform</value></data>
   <data name="Actor.System" xml:space="preserve"><value>System</value></data>

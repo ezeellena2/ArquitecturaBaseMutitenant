@@ -17,7 +17,7 @@ public sealed class CapabilityCoverageTests
         var exemptions = Exemptions();
 
         Assert.NotEmpty(covered);
-        var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).ToHashSet(Routes);
+        var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes()).ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions.Keys, Routes));
         Assert.True(exemptions.Keys.Except(httpOnlyRoutes, Routes).Count() <= 105,
             "The historical MCP exception list may only shrink.");
@@ -70,6 +70,21 @@ public sealed class CapabilityCoverageTests
         "POST api/organization/forms/{id}/own-records/facets",
         "POST api/organization/forms/{id}/own-records/facet-options",
         "POST api/organization/forms/{id}/own-records/{recordid}/navigation",
+    ];
+
+    // E21: las definiciones son estructuras completas y el flujo de respuestas conserva a la persona que toma la decisión.
+    private static IReadOnlyList<string> FormWorkflowRoutes() =>
+    [
+        "PUT api/organization/forms/{id}/rules",
+        "PUT api/organization/forms/{id}/pdf-design",
+        "POST api/organization/forms/{id}/pdf-design/preview",
+        "POST api/organization/forms/{id}/records/{recordid}/decision",
+        "POST api/organization/forms/{id}/records/{recordid}/corrections",
+        "POST api/organization/forms/{id}/records/{recordid}/void",
+        "POST api/organization/forms/{id}/own-records/{recordid}/corrections",
+        "POST api/organization/forms/{id}/own-records/{recordid}/void",
+        "POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/retry",
+        "POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/recipients/{recipientid}/retry",
     ];
 
     // Las pendientes se eliminan cuando entra el writer de la acción. Las exclusiones tienen un motivo de canal.

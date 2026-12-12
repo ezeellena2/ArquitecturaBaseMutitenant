@@ -15,7 +15,7 @@ internal sealed partial class FormRecordCorrectionService
     {
         if (requestContext.Request is not { } durable)
             throw new InvalidOperationException("A record correction needs a durable request scope.");
-        var reason = FormRecordMutationGuard.ValidateReason(request.Reason);
+        var reason = FormRecordMutationPolicy.ValidateReason(request.Reason);
         if (reason.IsFailure) return reason.Error;
         if (request.Files.Sum(file => file.Length) > StructuredAnswerRules.MaxFileBytesPerResponse) return FormEntryErrors.TooLarge;
         if (request.Files.Count + request.KeepFileIds.Count > StructuredAnswerRules.MaxFilesPerResponse

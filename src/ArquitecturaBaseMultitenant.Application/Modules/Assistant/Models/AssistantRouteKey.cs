@@ -23,6 +23,7 @@ public enum AssistantRouteKey
     [JsonStringEnumMemberName("business.forms.persondata")] BusinessFormPersonData,
     [JsonStringEnumMemberName("business.forms")] BusinessForms,
     [JsonStringEnumMemberName("business.forms.settings")] BusinessFormSettings,
+    [JsonStringEnumMemberName("business.forms.records")] BusinessFormRecords,
 }
 
 /// <summary>
@@ -42,6 +43,7 @@ public static class AssistantActionScreenRoutes
         AssistantActionScreen.MemberData => AssistantRouteKey.BusinessUsers,
         AssistantActionScreen.Forms => AssistantRouteKey.BusinessForms,
         AssistantActionScreen.FormSettings => AssistantRouteKey.BusinessFormSettings,
+        AssistantActionScreen.FormRecord => AssistantRouteKey.BusinessFormRecords,
         _ => throw new ArgumentOutOfRangeException(nameof(screen), screen, "Pantalla sin traducción."),
     };
 }

@@ -314,4 +314,8 @@
   <data name="RecordExport.State.Approved" xml:space="preserve"><value>Aprobada</value></data>
   <data name="RecordExport.State.Rejected" xml:space="preserve"><value>Rechazada</value></data>
   <data name="RecordExport.State.Voided" xml:space="preserve"><value>Anulada</value></data>
+  <data name="Action.formrecords.void@1.Name" xml:space="preserve"><value>Anular una respuesta</value></data>
+  <data name="Action.formrecords.void@1.Description" xml:space="preserve"><value>Prepara la anulación de una respuesta vigente por su número completo en un formulario. Preguntá el motivo si falta.</value></data>
+  <data name="Action.formrecords.void@1.Field.formId" xml:space="preserve"><value>Formulario</value></data>
+  <data name="Action.formrecords.void@1.Field.reason" xml:space="preserve"><value>Motivo</value></data>
 </root>

@@ -53,6 +53,7 @@ public static class FormsModule
         services.AddScoped<IAssistantActionSource, FormPersonDataActionSource>();
         services.AddScoped<IAssistantActionSource, FormDefinitionActionSource>();
         services.AddScoped<IAssistantActionSource, FormSettingsActionSource>();
+        services.AddScoped<IAssistantActionSource, FormRecordActionSource>();
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();
         services.AddScoped<IReadCapabilitySource, FormReadSource>();
         services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();

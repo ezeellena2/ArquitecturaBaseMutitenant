@@ -152248,7 +152248,8 @@
           "business.forms.catalogs",
           "business.forms.persondata",
           "business.forms",
-          "business.forms.settings"
+          "business.forms.settings",
+          "business.forms.records"
         ],
         "type": "string"
       },

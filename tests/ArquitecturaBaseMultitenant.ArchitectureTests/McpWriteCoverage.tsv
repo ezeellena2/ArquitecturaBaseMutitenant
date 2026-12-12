@@ -54,6 +54,16 @@ POST api/organization/forms/{id}/own-records/search	E20: la planilla propia iden
 POST api/organization/forms/{id}/own-records/facets	E20: los conteos propios identifican al miembro autenticado; una API key no tiene ese usuario.
 POST api/organization/forms/{id}/own-records/facet-options	E20: las opciones de filtros propios identifican al miembro autenticado; una API key no tiene ese usuario.
 POST api/organization/forms/{id}/own-records/{recordid}/navigation	E20: la navegación propia identifica al miembro autenticado; una API key no tiene ese usuario.
+PUT api/organization/forms/{id}/rules	E21: guardar las reglas cambia una definición completa con condiciones, referencias y acciones que se validan en conjunto.
+PUT api/organization/forms/{id}/pdf-design	E21: guardar el diseño cambia una definición completa con secciones y campos del formulario.
+POST api/organization/forms/{id}/pdf-design/preview	E21: la vista previa lee el diseño en borrador y devuelve un archivo binario.
+POST api/organization/forms/{id}/records/{recordid}/decision	E21: la decisión queda atribuida a una persona del rol vigente y aplica la guarda de aprobación propia.
+POST api/organization/forms/{id}/records/{recordid}/corrections	E21: la corrección es multipart, conserva adjuntos y atribuye el reemplazo a la persona que lo confirma.
+POST api/organization/forms/{id}/records/{recordid}/void	E21: la anulación queda atribuida a la persona que la confirma en el diálogo, incluso cuando el Asistente prepara la propuesta.
+POST api/organization/forms/{id}/own-records/{recordid}/corrections	E21: la corrección propia requiere al autor autenticado y procesa los adjuntos de la versión.
+POST api/organization/forms/{id}/own-records/{recordid}/void	E21: la anulación propia requiere al autor autenticado de la respuesta.
+POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/retry	E21: la decisión de volver a ejecutar conserva quién la solicitó y vuelve a comprobar los permisos y la versión.
+POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/recipients/{recipientid}/retry	E21: reintentar un destinatario conserva quién lo solicitó y respeta la revisión de entrega ambigua.
 POST api/organization/integrations	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/integrations/{id}/revoke	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/integrations/{id}/rotate	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
