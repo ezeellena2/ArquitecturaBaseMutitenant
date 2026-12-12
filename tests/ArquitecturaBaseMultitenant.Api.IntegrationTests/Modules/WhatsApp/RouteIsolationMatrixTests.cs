@@ -1,8 +1,11 @@
+using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -56,6 +59,7 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"POST {root}/broadcasts/{{id:guid}}/cancel"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}/cancel", new { version = 1 }));
         cases[$"POST {root}/broadcasts/{{id:guid}}/resume"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}/resume", new { version = 1 }));
         AddTeamCases(cases, root, Caller.Business);
+        AddAssistantDirectoryCases(cases, root);
         AddTeamCases(cases, "/api/platform/whatsapp", Caller.Platform);
         AddConversationCases(cases, $"{root}/customers", Caller.Business, "whatsapp.customer-chat", "whatsapp.customer-message", "member");
         AddConversationCases(cases, $"{root}/internal", Caller.Business, "whatsapp.internal-chat", "whatsapp.internal-message", "member");
@@ -81,6 +85,23 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"PUT {root}/teams/{{id:guid}}"] = Foreign(w => new Probe(caller, $"{root}/teams/{w.B("whatsapp.team")}",
             new { name = "Matriz", memberIds = Array.Empty<Guid>(), notifyAfterMinutes = (int?)null, version = 1 }));
         cases[$"DELETE {root}/teams/{{id:guid}}"] = Foreign(w => new Probe(caller, $"{root}/teams/{w.B("whatsapp.team")}?version=1"));
+    }
+
+    private static void AddAssistantDirectoryCases(Dictionary<string, RouteCase> cases, string root)
+    {
+        var agents = root + "/assistant/agents";
+        string Active(World world) => $"{agents}/{world.B("whatsapp.agent")}";
+        string Inactive(World world) => $"{agents}/{world.B("whatsapp.inactive-agent")}";
+        var inboxLimits = new ConversationAgentInboxLimits(240, 1, 1, null);
+        cases[$"GET {agents}/{{id:guid}}"] = Foreign(w => Business(Active(w)));
+        cases[$"PUT {agents}/{{id:guid}}"] = Foreign(w => Business(Active(w),
+            new { cases = Array.Empty<object>(), limits = new ConversationAgentLimits(inboxLimits, inboxLimits), version = 1 }));
+        cases[$"POST {agents}/{{id:guid}}/deactivation"] = Foreign(w => Business(Active(w) + "/deactivation", new { version = 1 }));
+        cases[$"POST {agents}/{{id:guid}}/reactivation"] = Foreign(w => Business(Inactive(w) + "/reactivation", new { version = 1 }));
+        cases[$"POST {agents}/{{id:guid}}/test"] = Foreign(w => Business(Active(w) + "/test",
+            new { inbox = nameof(WhatsAppInbox.Customers), messages = new[] { "Hola" } }));
+        cases[$"PUT {root}/teams/{{id:guid}}/assistant"] = Foreign(w => Business($"{root}/teams/{w.B("whatsapp.team")}/assistant",
+            new { assistantId = w.A("whatsapp.agent"), version = 1 }));
     }
 
     /// <summary>
@@ -194,9 +215,30 @@ public sealed partial class RouteIsolationMatrixTests
         world.Foreign["whatsapp.link"] = link.Id;
 
         await SeedAgentChatsAsync(world, nowUtc, customerChat.Id, internalChat.Id);
+        await SeedAssistantDirectoryAsync(world);
         world.OpenDoors.AddRange([(Caller.Business, "/api/organization/whatsapp/numbers"), (Caller.Consumer, "/api/me/whatsapp/conversations")]);
         world.SeededTables.AddRange(["identity.WhatsAppChannels", "tenant.WhatsAppChats", "tenant.WhatsAppCustomers",
-            "tenant.WhatsAppBroadcasts", "engagement.WhatsAppConversationLinks", "tenant.WhatsAppChatMessages", "tenant.WhatsAppChatFiles"]);
+            "tenant.WhatsAppBroadcasts", "engagement.WhatsAppConversationLinks", "tenant.WhatsAppChatMessages", "tenant.WhatsAppChatFiles",
+            "tenant.AssistantAgents", "tenant.WhatsAppTeams"]);
+    }
+
+    private static async Task SeedAssistantDirectoryAsync(World world)
+    {
+        const string agents = "/api/organization/whatsapp/assistant/agents";
+        var own = world.Client(Caller.Business);
+        var foreign = world.ForeignClients[Caller.Business];
+        world.Own["whatsapp.agent"] = await CreatedIdAsync(own, agents, new { name = "Asistente propio de matriz" }, "id");
+        world.Foreign["whatsapp.agent"] = await CreatedIdAsync(foreign, agents, new { name = world.OrganizationMark + " activo" }, "id");
+        var inactive = await CreatedIdAsync(foreign, agents, new { name = world.OrganizationMark + " inactivo" }, "id");
+        world.Foreign["whatsapp.inactive-agent"] = inactive;
+        var endpoint = $"{agents}/{inactive}";
+        var (detailStatus, body) = await SendAsync(foreign, "GET", endpoint, null);
+        Assert.Equal(HttpStatusCode.OK, detailStatus);
+        using var detail = JsonDocument.Parse(body);
+        var version = detail.RootElement.GetProperty("version").GetUInt32();
+        var (deactivated, _) = await SendAsync(foreign, "POST", endpoint + "/deactivation", new { version });
+        Assert.Equal(HttpStatusCode.OK, deactivated);
+        world.OpenDoors.Add((Caller.Business, $"{agents}/{world.A("whatsapp.agent")}"));
     }
 
     private static async Task SeedAgentChatsAsync(World world, DateTime nowUtc, Guid foreignCustomer, Guid foreignInternal)

@@ -46,7 +46,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
             if (Property(schemas, schema, field) is { } property) property.MaxItems = limit;
     }
 
-    private static bool DescribeAgentRoute(OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation)
+    private bool DescribeAgentRoute(OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation)
     {
         if (!path.StartsWith(AgentPrefix, StringComparison.Ordinal)) return false;
         var route = path[AgentPrefix.Length..];
@@ -105,7 +105,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
             Add(409, WhatsAppErrors.SuggestionVersionChangedCode);
         }
 
-        if (management) AddAgentManagementErrors(path, method, errors, Add);
+        if (management) AddAgentManagementErrors(path, method, Add);
 
         var send = suggestions && route.EndsWith("/send", StringComparison.Ordinal);
         if (send) Add(400, WhatsAppErrors.SuggestionInvalidSelectionCode);
@@ -128,9 +128,12 @@ internal sealed partial class WhatsAppAttentionContractContributor
         return true;
 
         void Add(int status, string code, string? field = null) => errors.Add(new HttpContractError(status, code, field,
-            Resources.GetString(code, CultureInfo.GetCultureInfo("es")) ?? code,
-            Resources.GetString(code, CultureInfo.GetCultureInfo("en")) ?? code));
+            AgentErrorText(code, CultureInfo.GetCultureInfo("es")), AgentErrorText(code, CultureInfo.GetCultureInfo("en"))));
     }
+
+    private string AgentErrorText(string code, CultureInfo culture) =>
+        Resources.GetString(code, culture) ?? errorTextSources.Select(source => source.Find(code, culture))
+            .FirstOrDefault(text => text is not null) ?? code;
 
     private static void DescribeFormOptionsPagination(OpenApiOperation operation)
     {

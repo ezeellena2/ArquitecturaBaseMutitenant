@@ -41,7 +41,8 @@ public sealed class WhatsAppAttentionContractTests(ApiFactory factory)
                 else Assert.Single(permissions);
 
                 var requiresAssistant = assistantMode || path.StartsWith(organization + "assistant/", StringComparison.Ordinal)
-                    || path == organization + "attention" || path == organization + "unanswered-topics"
+                    || path == organization + "attention" || path == organization + "teams/{id}/assistant"
+                    || path == organization + "unanswered-topics"
                     || path.StartsWith(organization + "unanswered-topics/", StringComparison.Ordinal);
                 var gate = access == "platform" ? "installed-management"
                     : "feature:" + WhatsAppFeature.Key + (requiresAssistant ? "+assistant" : string.Empty);

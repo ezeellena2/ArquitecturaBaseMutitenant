@@ -224,7 +224,7 @@ public sealed partial class ProductionSeedTests
         WebApplicationFactory<Program> NewHost(string ownerEmail) =>
             new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Production");
+            builder.UseEnvironment("Production").IsolateHangfire();
             // En dotnet test no corre el paso de imagen con codegen write (E10): los adaptadores de Wolverine compilan en memoria.
             builder.UseSetting("Queues:TypeLoadMode", "Dynamic");
             builder.UseSetting("ConnectionStrings:appdb", runtime);

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Resources;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -14,7 +15,7 @@ using Microsoft.OpenApi;
 namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp;
 
 /// <summary>Documenta las rutas de atención (E11, y los formularios por WhatsApp de la E14): acceso, permiso, módulo, errores y topes de las listas anidadas.</summary>
-internal sealed partial class WhatsAppAttentionContractContributor : IHttpContractContributor
+internal sealed partial class WhatsAppAttentionContractContributor(IEnumerable<IErrorTextSource> errorTextSources) : IHttpContractContributor
 {
     private static readonly ResourceManager Resources = new("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources.WhatsAppTexts", typeof(WhatsAppWebhookRequest).Assembly);
 

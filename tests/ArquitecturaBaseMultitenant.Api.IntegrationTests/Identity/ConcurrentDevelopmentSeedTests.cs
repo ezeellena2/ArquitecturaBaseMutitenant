@@ -63,7 +63,7 @@ public sealed class ConcurrentDevelopmentSeedTests
         WebApplicationFactory<Program> NewHost(int replica) =>
             new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             {
-                builder.UseEnvironment("Testing");
+                builder.UseEnvironment("Testing").IsolateHangfire();
                 builder.UseSetting("ConnectionStrings:postgres-bootstrap", bootstrap);
                 builder.UseSetting("ConnectionStrings:appdb-admin", admin);
                 builder.UseSetting("ConnectionStrings:appdb", runtime);

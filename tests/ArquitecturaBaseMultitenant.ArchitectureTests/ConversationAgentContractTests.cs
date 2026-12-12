@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
@@ -76,6 +77,24 @@ public sealed class ConversationAgentContractTests
         var recordOrigin = schemas.GetProperty("FormRecordSentByResponse").GetProperty("properties");
         Assert.True(recordOrigin.TryGetProperty("byAssistant", out _));
         Assert.True(recordOrigin.TryGetProperty("assistantName", out _));
+    }
+
+    [Theory]
+    [InlineData("", "post", ConversationAgentErrors.NameDuplicateCode)]
+    [InlineData("/{id}", "get", ConversationAgentErrors.NotFoundCode)]
+    [InlineData("/{id}/deactivation", "post", ConversationAgentErrors.PrimaryRequiredCode)]
+    public void Agent_management_exports_localized_module_errors(string suffix, string method, string code)
+    {
+        using var contract = ReadContract();
+        var errors = contract.RootElement.GetProperty("paths").GetProperty(Org + "/whatsapp/assistant/agents" + suffix)
+            .GetProperty(method).GetProperty("x-error-codes");
+        var error = Assert.Single(errors.EnumerateArray(), item => item.GetProperty("code").GetString() == code);
+        foreach (var culture in new[] { "es", "en" })
+        {
+            var text = error.GetProperty(culture).GetString();
+            Assert.False(string.IsNullOrWhiteSpace(text));
+            Assert.NotEqual(code, text);
+        }
     }
 
     [Fact]

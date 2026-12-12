@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
-using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -67,8 +66,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
             Append(assignment, "La asignación requiere Asistente habilitado. AssistantId nulo desvincula al asistente; el equipo usa el principal.");
     }
 
-    private static void AddAgentManagementErrors(string path, HttpMethod method, List<HttpContractError> errors,
-        Action<int, string, string?> add)
+    private static void AddAgentManagementErrors(string path, HttpMethod method, Action<int, string, string?> add)
     {
         if (path == AgentAssignmentPath)
         {
@@ -79,12 +77,12 @@ internal sealed partial class WhatsAppAttentionContractContributor
         if (!IsAgentManagementPath(path)) return;
 
         if (path.Contains("/{id}", StringComparison.Ordinal))
-            errors.Add(HttpContractDocumentation.CoreError(404, ConversationAgentErrors.NotFoundCode));
+            add(404, ConversationAgentErrors.NotFoundCode, null);
         if (path == AgentsPath && method == HttpMethod.Post)
-            errors.Add(HttpContractDocumentation.CoreError(400, ConversationAgentErrors.NameDuplicateCode, "name"));
+            add(400, ConversationAgentErrors.NameDuplicateCode, "name");
         if (path == AgentsPath + "/{id}" && method == HttpMethod.Put)
-            errors.Add(HttpContractDocumentation.CoreError(400, ConversationAgentErrors.NameDuplicateCode, "profile.name"));
+            add(400, ConversationAgentErrors.NameDuplicateCode, "profile.name");
         if (path.EndsWith("/deactivation", StringComparison.Ordinal))
-            errors.Add(HttpContractDocumentation.CoreError(409, ConversationAgentErrors.PrimaryRequiredCode));
+            add(409, ConversationAgentErrors.PrimaryRequiredCode, null);
     }
 }

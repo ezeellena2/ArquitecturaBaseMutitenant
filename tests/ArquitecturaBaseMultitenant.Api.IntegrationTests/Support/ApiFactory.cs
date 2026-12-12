@@ -148,7 +148,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment("Testing").IsolateHangfire();
         // Aísla los hosts Development de Phone personal; una fixture puede sobrescribirlo explícitamente.
         builder.UseSetting("Seed:PlatformOwner:Phone", string.Empty);
         builder.UseSetting("Email:Delivery", "PickupDirectory");

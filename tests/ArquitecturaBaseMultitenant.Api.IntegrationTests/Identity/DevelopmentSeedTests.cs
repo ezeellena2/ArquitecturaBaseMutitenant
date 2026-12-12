@@ -135,7 +135,7 @@ public sealed class DevelopmentSeedTests
         WebApplicationFactory<Program> NewHost() =>
             new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             {
-                builder.UseEnvironment("Testing");
+                builder.UseEnvironment("Testing").IsolateHangfire();
                 builder.UseSetting("ConnectionStrings:postgres-bootstrap", bootstrap);
                 builder.UseSetting("ConnectionStrings:appdb-admin", admin);
                 builder.UseSetting("ConnectionStrings:appdb", runtime);
