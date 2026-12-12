@@ -123,9 +123,30 @@ internal sealed class SharedCache(
             memo = current;
         }
 
+        return await ReadMemoizedAsync(memo, requiredTags,
+            () => memo.Prefetched
+                ? [.. requiredTags.Where(tag => !memo.Versions.ContainsKey(tag)).Distinct(StringComparer.Ordinal)]
+                : BuildPrefetchTagSet(httpContext, requiredTags),
+            toFetch => PopulateMemoAsync(memo, toFetch, cancellationToken),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Espera la carga en curso del pedido o arranca otra con lo que falta. Una carga terminada nunca cuenta como en curso:
+    /// si termina sincrónica, su <c>finally</c> limpia <see cref="RequestGenerationMemo.InFlight"/> antes de volver, y
+    /// guardarla después dejaba el memo con una tarea terminada que nadie reemplazaba (un bucle sin fin en la lectura
+    /// siguiente con otros tags).
+    /// </summary>
+    internal static async Task<string> ReadMemoizedAsync(
+        RequestGenerationMemo memo,
+        string[] requiredTags,
+        Func<string[]> nextFetch,
+        Func<string[], Task> load,
+        CancellationToken cancellationToken)
+    {
         while (true)
         {
-            Task? wait;
+            Task wait;
             lock (memo.Sync)
             {
                 if (requiredTags.All(memo.Versions.ContainsKey))
@@ -133,14 +154,15 @@ internal sealed class SharedCache(
                     return CacheKeyFormat.Generations([.. requiredTags.Select(tag => memo.Versions[tag])]);
                 }
 
-                wait = memo.InFlight;
-                if (wait is null)
+                if (memo.InFlight is { IsCompleted: false } inFlight)
                 {
-                    var toFetch = memo.Prefetched
-                        ? [.. requiredTags.Where(tag => !memo.Versions.ContainsKey(tag)).Distinct(StringComparer.Ordinal)]
-                        : BuildPrefetchTagSet(httpContext, requiredTags);
-                    wait = PopulateMemoAsync(memo, toFetch, cancellationToken);
-                    memo.InFlight = wait;
+                    wait = inFlight;
+                }
+                else
+                {
+                    var started = load(nextFetch());
+                    memo.InFlight = started.IsCompleted ? null : started;
+                    wait = started;
                 }
             }
 
@@ -236,7 +258,7 @@ internal sealed class SharedCache(
         return CacheKeyFormat.Generations([.. tags.Select(tag => versions.GetValueOrDefault(tag))]);
     }
 
-    private sealed class RequestGenerationMemo
+    internal sealed class RequestGenerationMemo
     {
         public Lock Sync { get; } = new();
 
