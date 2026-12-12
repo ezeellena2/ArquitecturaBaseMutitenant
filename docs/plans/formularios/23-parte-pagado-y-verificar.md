@@ -1,6 +1,6 @@
 # E23 · El asistente, con Casos: lo que ya se pagó allá y qué verificar (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E23](23-asistente.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · código listo el 2026-12-12 · parte de la [spec de la E23](23-asistente.md), que dice qué leer y cómo se cierra.
 
 ## Lo que ya se pagó allá (no repetir)
 

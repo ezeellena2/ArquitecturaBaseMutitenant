@@ -485,3 +485,11 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 ## Para después de la etapa 22-biblioteca
 
 - **Meta real (I1 de E10).** Publicar una copia en el número de la organización, enviarla desde Internos y responderla en un teléfono.
+
+## Verificación de la etapa 23-asistente
+
+- **E2E local.** Configurar, probar y tomar un chat, comprobar la derivación, ofrecer un formulario, alcanzar el tope, procesar un audio y armar una regla a partir de un texto. Los escenarios están en `F/scripts/test-e2e-real-whatsapp.mjs`.
+- **Latencia.** Medir el tiempo de texto y audio hasta el envío.
+- **Recorrido.** Completar `los-casos-del-asistente` a 1440 y 390 con `F/scripts/recorrido-usuario-whatsapp.mjs`.
+- **Galería.** Comparar los tableros nuevos de F2 a F9 a 1440, 390 y 320 con `F/scripts/capturas/etapa-23.json`.
+- **Proveedor real.** Evaluar los casos de B13 con la clave configurada cuando el usuario habilite la corrida. Meta real queda para la I1 de E10.

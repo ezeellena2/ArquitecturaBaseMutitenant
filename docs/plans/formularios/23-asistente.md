@@ -1,6 +1,6 @@
 # E23 · El asistente, con Casos (spec)
 
-**Estado:** pendiente · spec de la etapa 23 del bloque (decisiones 34, 39, 51, 52, 63, 65 a 67, 78, 165, 169, 202, 219, 230, 261 a 264, 270, 271 y 278; la 278 precisa la 66), con el [formato](plantilla.md) de las etapas. Junta la etapa 5 de ArquitecturaBase, en piloto, con sus Casos del asistente, decididos y sin programar. `/plan-etapa` la contrasta con el código real después de la E22.
+**Estado:** cerrado · código listo el 2026-12-12 · Atención con Casos, ofertas, sugerencias y audio en la organización. La [verificación operativa](../../backlog.md#verificación-de-la-etapa-23-asistente) queda pendiente.
 
 **Partes.** Lo que no figura en esta tabla está acá.
 

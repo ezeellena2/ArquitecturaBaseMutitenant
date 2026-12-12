@@ -1,6 +1,6 @@
 # E23 · El asistente, con Casos: datos y contrato (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E23](23-asistente.md), que dice qué leer y cómo se cierra. Tiene también cómo responde el asistente y los pasos.
+**Estado:** cerrado · código listo el 2026-12-12 · parte de la [spec de la E23](23-asistente.md), que dice qué leer y cómo se cierra. Tiene también cómo responde el asistente y los pasos.
 
 ## Cómo responde
 
