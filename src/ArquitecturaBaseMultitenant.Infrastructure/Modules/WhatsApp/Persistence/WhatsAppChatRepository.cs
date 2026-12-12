@@ -96,6 +96,15 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
         return Outbound(outboxMessageId).SingleOrDefaultAsync(ct);
     }
 
+    public Task<WhatsAppChatMessage?> GetLastInboundAsync(Guid chatId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(message => message.TenantId == tenantId && message.ChatId == chatId && message.Direction == WhatsAppMessageDirection.Inbound)
+            .OrderByDescending(message => message.CreatedAtUtc).ThenByDescending(message => message.Id).FirstOrDefaultAsync(ct);
+    }
+
     public Task<WhatsAppChatMessage?> GetAudioForCaptionAsync(Guid outboxMessageId, CancellationToken ct)
     {
         context.RequireTransaction();

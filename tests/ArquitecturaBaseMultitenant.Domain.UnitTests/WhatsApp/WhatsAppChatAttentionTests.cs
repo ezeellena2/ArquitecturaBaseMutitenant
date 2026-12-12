@@ -151,6 +151,33 @@ public sealed class WhatsAppChatAttentionTests
         Assert.Null(chat.TurnDueAtUtc);
     }
 
+    [Fact]
+    public void The_team_menu_is_reminded_once_and_the_reminder_is_forgotten_when_the_menu_ends()
+    {
+        var chat = Open();
+        chat.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+        Assert.False(chat.AwaitsAssistantTeamMenuReminder);
+        var menu = Guid.NewGuid();
+        chat.AwaitAssistantTeamMenu(menu);
+        Assert.True(chat.AwaitsAssistantTeamMenuReminder);
+
+        var reminder = Guid.NewGuid();
+        chat.AwaitAssistantTeamMenu(reminder, reminder: true);
+        Assert.Equal<Guid?>(reminder, chat.AssistantTeamMenuOutboxId);
+        Assert.False(chat.AwaitsAssistantTeamMenuReminder);
+        Assert.Throws<InvalidOperationException>(() => chat.AwaitAssistantTeamMenu(Guid.NewGuid(), reminder: true));
+
+        chat.CompleteAssistantTeamMenu();
+        Assert.Null(chat.AssistantTeamMenuOutboxId);
+        Assert.Null(chat.AssistantTeamMenuReminderOutboxId);
+        Assert.False(chat.AwaitsAssistantTeamMenuReminder);
+        Assert.Throws<InvalidOperationException>(() => chat.AwaitAssistantTeamMenu(Guid.NewGuid(), reminder: true));
+
+        // Un menú nuevo (otra conversación) vuelve a admitir un recordatorio.
+        chat.AwaitAssistantTeamMenu(Guid.NewGuid());
+        Assert.True(chat.AwaitsAssistantTeamMenuReminder);
+    }
+
     private static WhatsAppChat Open() =>
         WhatsAppChat.ForCustomer(Guid.NewGuid(), PhoneNumber.Create("+5491155550123").Value, Guid.NewGuid(), StartUtc);
 }

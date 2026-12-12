@@ -65,6 +65,27 @@ public sealed class WhatsAppAssistantMenuGuardTests
         Assert.False(await guard.CanRouteAsync(Open(WhatsAppInbox.Customers), true, NowUtc.AddSeconds(-1), ct));
     }
 
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public async Task An_option_chosen_after_the_menu_ended_routes_only_while_the_chat_has_no_team(bool hasTeam, bool multiple,
+        bool expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var chat = Open(WhatsAppInbox.Customers);
+        if (hasTeam) chat.RouteToTeam(Guid.NewGuid());
+        var agents = InterfaceStub.Of<IConversationAgentReader>(new()
+        {
+            [nameof(IConversationAgentReader.HasMultipleActiveAsync)] = _ => Task.FromResult(multiple),
+        });
+        var guard = new WhatsAppAssistantMenuGuard(agents, InterfaceStub.Of<IWhatsAppChatRepository>([]), new FakeTimeProvider(NowUtc));
+
+        Assert.False(await guard.CanRouteAsync(chat, false, NowUtc, ct));
+        Assert.Equal(expected, await guard.CanRouteAsync(chat, false, NowUtc, ct, choosesOption: true));
+        Assert.Null(chat.AssistantTeamMenuOutboxId);
+    }
+
     private static WhatsAppChat Open(WhatsAppInbox inbox)
     {
         var phone = PhoneNumber.Create("+5491155550123").Value;

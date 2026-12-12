@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, IWhatsAppAssistantActionRepository actions,
     IWhatsAppChatRepository chats, WhatsAppAssistantCounterGuard counter, IConversationAgentReader settings,
-    WhatsAppHandoffWriter handoff, TimeProvider clock)
+    WhatsAppHandoffWriter handoff, WhatsAppAssistantTurnIssuer turns, TimeProvider clock)
 {
     internal async Task RecordAsync(Guid outboxMessageId, bool expired, CancellationToken ct)
     {
@@ -25,5 +25,25 @@ internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, I
         var config = await settings.GetRuntimeAsync(action.AgentId, ct);
         await handoff.WriteAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed,
             config.IsSuccess ? config.Value.Profile?.HandoffMessage : null, nowUtc, ct);
+    }
+
+    /// <summary>
+    /// El menú de equipos que el chat espera no salió (falló o se descartó en la cola, E24): deja de esperar y el último
+    /// mensaje de la persona, el que lo disparó o el que pidió el recordatorio, lo contesta el asistente principal. Bajo el lock
+    /// de la entrada de ese chat, así no se cruza con un mensaje que llega a la vez.
+    /// </summary>
+    internal async Task RecordMenuAsync(WhatsAppChatMessage outbound, CancellationToken ct)
+    {
+        // El menú lo manda el bot: sin autor y como texto. Lo demás no se consulta.
+        if (tenant.TenantId is not { } organizationId || outbound.OutboxMessageId is not { } menuId || outbound.AuthorUserId is not null ||
+            outbound.Kind != WhatsAppChatMessageKind.Text ||
+            await chats.FindForAssistantTurnAsync(outbound.ChatId, ct) is not { } found || found.AssistantTeamMenuOutboxId != menuId) return;
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (await chats.HasAvailableAssistantMenuAsync(menuId, nowUtc, ct)) return;
+        await chats.LockAsync(found.ChannelId, found.WaId, ct);
+        if (await chats.GetByIdForUpdateAsync(found.Id, ct) is not { } chat || chat.AssistantTeamMenuOutboxId != menuId) return;
+        chat.CompleteAssistantTeamMenu();
+        if (await chats.GetLastInboundAsync(chat.Id, ct) is { } inbound && inbound.CreatedAtUtc == chat.LastInboundAtUtc)
+            await turns.ScheduleAsync(organizationId, chat, inbound, nowUtc, ct);
     }
 }

@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -17,6 +18,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -69,12 +71,62 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         var (started, _, initialMessages) = await CustomerChatAsync(host, tenant, customer);
         var menuId = Assert.IsType<Guid>(started.AssistantTeamMenuOutboxId);
         Assert.Contains(initialMessages, message => message.OutboxMessageId == menuId);
+        Assert.Null(started.AssistantBurstMessageId);
+        // Un texto libre en vez de elegir: el bot reenvía el menú una vez, con su recordatorio, y nadie más contesta.
         await InboundAsync(host, visitor, numberId, customer, Text("Quiero consultar"));
-        Assert.Equal(menuId, (await CustomerChatAsync(host, tenant, customer)).Chat.AssistantTeamMenuOutboxId);
+        var (reminded, _, remindedMessages) = await CustomerChatAsync(host, tenant, customer);
+        var reminderId = Assert.IsType<Guid>(reminded.AssistantTeamMenuOutboxId);
+        Assert.NotEqual(menuId, reminderId);
+        Assert.Equal(reminderId, reminded.AssistantTeamMenuReminderOutboxId);
+        Assert.Null(reminded.AssistantBurstMessageId);
+        Assert.Equal("Elegí una opción de la lista para que te atienda el equipo indicado.",
+            remindedMessages.Single(message => message.OutboxMessageId == reminderId).Text);
+        Assert.Equal(["Ventas", "Horarios"], (await OutboxAsync(host, customer))[^1].ListRows!.Select(row => row.Title));
         await InboundAsync(host, visitor, numberId, customer, Choice("list_reply", salesChoice, "Ventas"));
         var (routed, _, _) = await CustomerChatAsync(host, tenant, customer);
         Assert.Equal(sales, routed.TeamId);
         Assert.Null(routed.AssistantTeamMenuOutboxId);
+        Assert.Null(routed.AssistantTeamMenuReminderOutboxId);
+
+        // Una opción que ya no existe cuenta como texto libre; al segundo, el chat deja de esperar sin equipo y lo contesta el
+        // principal; una opción elegida después todavía lo pasa a ese equipo.
+        var insistent = NewPhone();
+        await InboundAsync(host, visitor, numberId, insistent, Text("Hola"));
+        await InboundAsync(host, visitor, numberId, insistent, Choice("list_reply", BotButtons.Option(Guid.NewGuid()), "Vieja"));
+        var (oldOption, _, _) = await CustomerChatAsync(host, tenant, insistent);
+        Assert.NotNull(oldOption.AssistantTeamMenuReminderOutboxId);
+        Assert.Equal(oldOption.AssistantTeamMenuReminderOutboxId, oldOption.AssistantTeamMenuOutboxId);
+        var help = await InboundAsync(host, visitor, numberId, insistent, Text("Necesito ayuda"));
+        var (released, _, releasedMessages) = await CustomerChatAsync(host, tenant, insistent);
+        Assert.Null(released.AssistantTeamMenuOutboxId);
+        Assert.Null(released.AssistantTeamMenuReminderOutboxId);
+        Assert.Null(released.TeamId);
+        Assert.Equal(releasedMessages.Single(message => message.Wamid == help).Id, released.AssistantBurstMessageId);
+        Assert.Equal(2, (await OutboxAsync(host, insistent)).Count);
+        await InboundAsync(host, visitor, numberId, insistent, Choice("list_reply", salesChoice, "Ventas"));
+        Assert.Equal(sales, (await CustomerChatAsync(host, tenant, insistent)).Chat.TeamId);
+
+        // Un menú que no salió: el mensaje siguiente lo contesta el principal.
+        var unsent = NewPhone();
+        await InboundAsync(host, visitor, numberId, unsent, Text("Hola"));
+        await FailOutboxAsync(host, Assert.IsType<Guid>((await CustomerChatAsync(host, tenant, unsent)).Chat.AssistantTeamMenuOutboxId));
+        var anyone = await InboundAsync(host, visitor, numberId, unsent, Text("¿Hay alguien?"));
+        var (answered, _, answeredMessages) = await CustomerChatAsync(host, tenant, unsent);
+        Assert.Null(answered.AssistantTeamMenuOutboxId);
+        Assert.Equal(answeredMessages.Single(message => message.Wamid == anyone).Id, answered.AssistantBurstMessageId);
+
+        // Y al asentarse la falla en la cola, el «Hola» que pidió el menú ya no espera otro mensaje.
+        var settled = NewPhone();
+        var hello = await InboundAsync(host, visitor, numberId, settled, Text("Hola"));
+        var failedMenu = Assert.IsType<Guid>((await CustomerChatAsync(host, tenant, settled)).Chat.AssistantTeamMenuOutboxId);
+        await FailOutboxAsync(host, failedMenu);
+        await using (var settlement = host.Services.CreateAsyncScope())
+        using (settlement.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant))
+            Assert.True((await settlement.ServiceProvider.GetRequiredService<IOutboxDispatchService>()
+                .RecordSettlementAsync("whatsapp", failedMenu, Ct)).IsSuccess);
+        var (settledChat, _, settledMessages) = await CustomerChatAsync(host, tenant, settled);
+        Assert.Null(settledChat.AssistantTeamMenuOutboxId);
+        Assert.Equal(settledMessages.Single(message => message.Wamid == hello).Id, settledChat.AssistantBurstMessageId);
 
         var general = NewPhone();
         await InboundAsync(host, visitor, numberId, general, Text("Hola"));
@@ -456,6 +508,24 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
             .SingleAsync(value => value.Wamid == wamid, Ct);
+    }
+
+    /// <summary>
+    /// El envío quedó fallido sin más intentos. Sin lease ni próximo intento, una entrega en curso ya no lo pisa ni se vuelve a
+    /// tomar.
+    /// </summary>
+    private static async Task FailOutboxAsync(WebApplicationFactory<Program> host, Guid outboxId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        await using var connection = new NpgsqlConnection(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.GetConnectionString());
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            UPDATE platform."OutboxMessages" SET "Status" = 'Failed', "LastErrorCode" = 'WhatsApp.Send.Undeliverable',
+                "NextAttemptAtUtc" = NULL, "LeaseId" = NULL, "LeaseExpiresAtUtc" = NULL
+            WHERE "Id" = @id
+            """, connection);
+        command.Parameters.AddWithValue("id", outboxId);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
     }
 
     private static Dictionary<string, object> Merge(Dictionary<string, object> message, object content)

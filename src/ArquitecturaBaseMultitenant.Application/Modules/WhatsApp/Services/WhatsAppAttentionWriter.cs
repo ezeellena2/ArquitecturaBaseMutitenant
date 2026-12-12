@@ -31,7 +31,8 @@ internal sealed class WhatsAppAttentionWriter(IWhatsAppAttentionRepository setti
     internal async Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer,
         bool startsWithBot, DateTime occurredAtUtc, bool unsubscribe, bool enablesMenu, CancellationToken ct)
     {
-        var assistantMenu = !enablesMenu && await menu.CanRouteAsync(chat, startsWithBot, occurredAtUtc, ct);
+        var assistantMenu = !enablesMenu && await menu.CanRouteAsync(chat, startsWithBot, occurredAtUtc, ct,
+            BotButtons.ParseOption(context.Message.ReplyId) is not null);
         await bot.RespondAsync(context, chat, customer, startsWithBot, occurredAtUtc, unsubscribe, ct, enablesMenu, assistantMenu);
     }
 

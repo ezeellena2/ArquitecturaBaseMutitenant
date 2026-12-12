@@ -29,6 +29,8 @@ public interface IWhatsAppChatRepository
     /// </summary>
     Task<bool> HasPhoneEchoSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct);
     Task<WhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct);
+    /// <summary>El último mensaje que mandó la persona en esa conversación, sin tracking.</summary>
+    Task<WhatsAppChatMessage?> GetLastInboundAsync(Guid chatId, CancellationToken ct);
     /// <summary>Lee el audio para separar el epígrafe, bajo el mismo lock del autor que toma la baja de su cuenta.</summary>
     Task<WhatsAppChatMessage?> GetAudioForCaptionAsync(Guid outboxMessageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppChat>> ListByTeamAsync(Guid teamId, CancellationToken ct);

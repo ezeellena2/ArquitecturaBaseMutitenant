@@ -379,6 +379,8 @@ public sealed class WhatsAppAttentionParityUnitTests
             throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct) =>
             throw new NotSupportedException();
+        public Task<WhatsAppChatMessage?> GetLastInboundAsync(Guid chatId, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetAudioForCaptionAsync(Guid outboxMessageId, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppChat>> ListByTeamAsync(Guid teamId, CancellationToken ct) =>

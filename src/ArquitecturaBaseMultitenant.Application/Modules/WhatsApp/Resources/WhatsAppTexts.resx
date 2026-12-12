@@ -240,6 +240,9 @@
   <data name="Import.SheetName" xml:space="preserve">
     <value>Contactos</value>
   </data>
+  <data name="Bot.AssistantMenuReminder" xml:space="preserve">
+    <value>Elegí una opción de la lista para que te atienda el equipo indicado.</value>
+  </data>
   <data name="Bot.LinkOffer" xml:space="preserve">
     <value>¿Querés ver esta conversación en «Mensajes» de tu cuenta?</value>
   </data>

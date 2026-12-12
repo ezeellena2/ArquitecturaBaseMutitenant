@@ -7239,6 +7239,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AssistantTeamMenuOutboxId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AssistantTeamMenuReminderOutboxId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("AttentionMode")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

@@ -72,7 +72,13 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
             await FinishAsync(turn, bot, customer, context, ct);
             return;
         }
-        if (!newConversation) return;
+        if (!newConversation)
+        {
+            // Un texto libre, o una opción que ya no está, mientras espera el menú (E24): se le reenvía una vez; al siguiente
+            // deja de esperar y lo contesta el asistente principal, porque la entrada encola su turno sin menú pendiente.
+            if (assistantMenu && chat.AssistantTeamMenuOutboxId is not null) await RemindAssistantMenuAsync(turn, bot, ct);
+            return;
+        }
         var body = bot.IsOpenAt(zones.ConvertToLocal(nowUtc, bot.TimeZoneId)) ? bot.Welcome : bot.OutOfHours;
         if (bot.Options.Count > 0)
         {
@@ -84,6 +90,16 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         if (assistantMenu) return;
         await SendAsync(turn, body, ct);
         await FinishAsync(turn, bot, customer, context, ct);
+    }
+
+    private async Task RemindAssistantMenuAsync(Turn turn, WhatsAppBot bot, CancellationToken ct)
+    {
+        var chat = turn.Chat;
+        if (chat.AwaitsAssistantTeamMenuReminder && bot.Options.Count > 0 &&
+            await SendAsync(turn, WhatsAppTexts.Get("Bot.AssistantMenuReminder", turn.Profile), ct,
+                rows: [.. WhatsAppBotReplyBuilder.Rows(bot.Options)]) is { } reminderId)
+            chat.AwaitAssistantTeamMenu(reminderId, reminder: true);
+        else chat.CompleteAssistantTeamMenu();
     }
 
     private async Task<WhatsAppBot> ReadBotAsync(Guid channelId, CancellationToken ct) =>

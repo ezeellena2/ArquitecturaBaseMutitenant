@@ -10,6 +10,8 @@ public sealed partial class WhatsAppChat
     public DateTime? ResolvedAtUtc { get; private set; }
     public DateTime? TurnDueAtUtc { get; private set; }
     public Guid? AssistantTeamMenuOutboxId { get; private set; }
+    /// <summary>El menú que se reenvió como recordatorio; solo cuenta si es el que se espera (otra versión no lo limpia).</summary>
+    public Guid? AssistantTeamMenuReminderOutboxId { get; private set; }
 
     public void SetInitialAttention(WhatsAppAttentionMode mode)
     {
@@ -77,16 +79,30 @@ public sealed partial class WhatsAppChat
 
     public void PinAttention(bool pinned) => Pinned = pinned;
 
-    public void AwaitAssistantTeamMenu(Guid outboxId)
+    public void AwaitAssistantTeamMenu(Guid outboxId, bool reminder = false)
     {
         if (outboxId == Guid.Empty || AttentionMode != WhatsAppAttentionMode.Assistant || Inbox != WhatsAppInbox.Customers || IsAttended)
             throw new InvalidOperationException("Only an unattended assistant conversation can wait for a team menu.");
+        if (reminder && !AwaitsAssistantTeamMenuReminder)
+            throw new InvalidOperationException("Only a menu still waiting and not yet reminded can be sent again.");
         AssistantTeamMenuOutboxId = outboxId;
+        AssistantTeamMenuReminderOutboxId = reminder ? outboxId : null;
         TurnDueAtUtc = null;
         ClearAssistantBurst();
     }
 
-    public void CompleteAssistantTeamMenu() => AssistantTeamMenuOutboxId = null;
+    /// <summary>
+    /// Espera el menú y todavía no se le recordó: un texto libre lo reenvía una vez. Con el recordatorio ya enviado, el
+    /// siguiente texto libre deja de esperar (<see cref="CompleteAssistantTeamMenu"/>) y lo contesta el asistente principal.
+    /// </summary>
+    public bool AwaitsAssistantTeamMenuReminder =>
+        AssistantTeamMenuOutboxId is { } menuId && AssistantTeamMenuReminderOutboxId != menuId;
+
+    public void CompleteAssistantTeamMenu()
+    {
+        AssistantTeamMenuOutboxId = null;
+        AssistantTeamMenuReminderOutboxId = null;
+    }
 
     public void ResolveAttention(DateTime nowUtc)
     {
