@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -30,11 +31,10 @@ public sealed partial class BusinessFormRecordsController
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetPdf([FromRoute] Guid id,
+    public async Task<IActionResult> GetPdf([FromRoute] Guid id,
         [FromRoute] Guid recordId,
-        [FromQuery] Guid? documentId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromQuery] Guid? documentId, CancellationToken ct) =>
+        (await pdf.OpenAsync(id, recordId, documentId, own: false, ct)).ToFileResult(this);
 
     [HttpGet("{id:guid}/records/{recordId:guid}/history")]
     [HasPermission(Permissions.Forms.RecordsRead)]

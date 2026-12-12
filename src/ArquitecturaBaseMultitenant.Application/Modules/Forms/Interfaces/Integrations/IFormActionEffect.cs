@@ -13,6 +13,9 @@ public interface IFormActionEffect
 
 public interface IFormPreparedAction
 {
+    /// <summary>Toma los locks externos a la respuesta, antes de que el motor la bloquee.</summary>
+    Task LockAsync(CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>Confirma los datos preparados o escribe una salida durable dentro de la UoW del consumidor.</summary>
     Task<FormActionOutcome> ApplyAsync(FormRecord record, FormActionExecution execution, CancellationToken ct);
 

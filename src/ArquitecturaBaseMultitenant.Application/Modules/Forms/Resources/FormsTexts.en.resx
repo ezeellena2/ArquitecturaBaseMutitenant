@@ -303,4 +303,9 @@
   <data name="Forms.Record.ReasonTooLong" xml:space="preserve"><value>Up to 500 characters.</value></data>
   <data name="Forms.Record.PdfNotFound" xml:space="preserve"><value>This response has no PDF.</value></data>
   <data name="Forms.Execution.NotRetryable" xml:space="preserve"><value>This notice can't be retried.</value></data>
+  <data name="Pdf.Unanswered" xml:space="preserve"><value>No answer</value></data>
+  <data name="Pdf.Example" xml:space="preserve"><value>Example</value></data>
+  <data name="Pdf.Map" xml:space="preserve"><value>View on map</value></data>
+  <data name="Pdf.ApprovedBy" xml:space="preserve"><value>Approved by {0}</value></data>
+  <data name="Pdf.PhotoCount" xml:space="preserve"><value>Attached photos: {0}</value></data>
 </root>

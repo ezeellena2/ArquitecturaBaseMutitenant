@@ -1,0 +1,72 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
+
+internal sealed class FormRecordDocumentRepository(ApplicationDbContext db, ITenantContext tenant) : IFormRecordDocumentRepository
+{
+    public Task<FormRecordDocument?> FindDownloadAsync(Guid formId, Guid recordId, Guid? documentId, string culture,
+        Guid? ownerUserId, CancellationToken ct)
+    {
+        var recordDocs = ForRecord(formId, recordId, ownerUserId);
+        if (documentId is { } id)
+        {
+            var executions = recordDocs.Where(document => document.Id == id).Select(document => document.ExecutionId);
+            recordDocs = recordDocs.Where(document => executions.Contains(document.ExecutionId));
+        }
+        return recordDocs.Where(document => document.Culture == culture).OrderByDescending(document => document.CreatedAtUtc)
+            .ThenByDescending(document => document.Id).FirstOrDefaultAsync(ct);
+    }
+
+    public Task<FormRecordDocument?> FindLinkedFileAsync(Guid formId, Guid recordId, Guid fileId, Guid? ownerUserId, CancellationToken ct) =>
+        ForRecord(formId, recordId, ownerUserId).SingleOrDefaultAsync(document => document.FileId == fileId, ct);
+
+    public Task<FormRecordDocument?> FindByFileAsync(Guid fileId, CancellationToken ct) =>
+        Documents().SingleOrDefaultAsync(document => document.FileId == fileId, ct);
+
+    public Task<FormRecordDocument?> FindAttachmentAsync(FormActionExecution notice, string culture, CancellationToken ct)
+    {
+        var predecessor = db.Set<FormActionExecution>().AsNoTracking().Where(execution => execution.TenantId == tenant.RequiredTenantId
+            && execution.RecordId == notice.RecordId && execution.RuleSetId == notice.RuleSetId && execution.RuleId == notice.RuleId
+            && execution.Event == notice.Event && execution.Position < notice.Position && execution.Kind == FormRuleActionKind.BuildPdf)
+            .OrderByDescending(execution => execution.Position).Take(1)
+            .Where(execution => execution.State == FormActionExecutionState.Done).Select(execution => execution.Id);
+        return Documents().SingleOrDefaultAsync(document => document.RecordId == notice.RecordId
+            && predecessor.Contains(document.ExecutionId) && document.Culture == culture, ct);
+    }
+
+    public async Task<IReadOnlyList<FormRecordDocument>> ListByExecutionAsync(Guid executionId, CancellationToken ct) =>
+        await Documents().Where(document => document.ExecutionId == executionId).ToArrayAsync(ct);
+
+    public Task<Guid?> FindApproverAsync(Guid recordId, CancellationToken ct) =>
+        db.Set<FormApprovalTask>().AsNoTracking().Where(task => task.TenantId == tenant.RequiredTenantId
+                && task.RecordId == recordId && task.State == FormApprovalState.Approved)
+            .OrderByDescending(task => task.DecidedAtUtc).ThenByDescending(task => task.Id)
+            .Select(task => task.DecidedByUserId).FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<FormRecordDocument>> ListByLocationAccountAsync(Guid userId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        return await db.Set<FormRecordDocument>().Where(document => document.TenantId == tenant.RequiredTenantId
+            && document.LocationAccountId == userId).OrderBy(document => document.Id).ToArrayAsync(ct);
+    }
+
+    public void Add(FormRecordDocument document) => db.Add(document);
+    public void Remove(FormRecordDocument document) => db.Remove(document);
+
+    private IQueryable<FormRecordDocument> Documents() => db.Set<FormRecordDocument>().AsNoTracking()
+        .Where(document => document.TenantId == tenant.RequiredTenantId);
+
+    private IQueryable<FormRecordDocument> ForRecord(Guid formId, Guid recordId, Guid? ownerUserId)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var records = db.Set<FormRecord>().Where(record => record.TenantId == tenantId && record.Id == recordId
+            && record.DefinitionId == formId && (ownerUserId == null || record.RespondentUserId == ownerUserId)
+            && db.Set<FormDefinition>().Any(definition => definition.TenantId == tenantId && definition.Id == formId));
+        return Documents().Where(document => records.Any(record => record.Id == document.RecordId));
+    }
+}

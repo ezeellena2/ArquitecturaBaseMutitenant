@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
@@ -18,11 +19,10 @@ public sealed partial class BusinessFormEntryController
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnPdf([FromRoute] Guid id,
+    public async Task<IActionResult> GetOwnPdf([FromRoute] Guid id,
         [FromRoute] Guid recordId,
-        [FromQuery] Guid? documentId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromQuery] Guid? documentId, CancellationToken ct) =>
+        (await pdf.OpenAsync(id, recordId, documentId, own: true, ct)).ToFileResult(this);
 
     [HttpGet("{id:guid}/own-records/{recordId:guid}/history")]
     [ProducesResponseType<PagedResult<FormRecordHistoryResponse>>(200)]

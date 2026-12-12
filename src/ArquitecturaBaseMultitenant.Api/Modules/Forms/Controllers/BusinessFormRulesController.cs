@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
@@ -23,7 +24,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RulesManage)]
-public sealed class BusinessFormRulesController(IFormRuleService rules) : ControllerBase
+public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdfDesignService pdf) : ControllerBase
 {
     [HttpGet("{id:guid}/rules")]
     [ProducesResponseType<FormRulesResponse>(200)]
@@ -118,9 +119,8 @@ public sealed class BusinessFormRulesController(IFormRuleService rules) : Contro
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetPdfDesign([FromRoute] Guid id) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetPdfDesign([FromRoute] Guid id, CancellationToken ct) =>
+        (await pdf.GetAsync(id, ct)).ToActionResult(this);
 
     [HttpPut("{id:guid}/pdf-design")]
     [ProducesResponseType<FormRuleRevisionUpdatedResponse>(200)]
@@ -130,9 +130,9 @@ public sealed class BusinessFormRulesController(IFormRuleService rules) : Contro
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult UpdatePdfDesign([FromRoute] Guid id, [FromBody] FormPdfDesignUpdateHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> UpdatePdfDesign([FromRoute] Guid id, [FromBody] FormPdfDesignUpdateHttpRequest request,
+        CancellationToken ct) =>
+        (await pdf.UpdateAsync(id, request.Revision, request.Design, ct)).ToActionResult(this);
 
     [HttpPost("{id:guid}/pdf-design/preview")]
     [ProducesResponseType<byte[]>(200, "application/pdf")]
@@ -141,9 +141,8 @@ public sealed class BusinessFormRulesController(IFormRuleService rules) : Contro
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult PreviewPdf([FromRoute] Guid id, [FromBody] FormPdfDesignPreviewHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> PreviewPdf([FromRoute] Guid id, [FromBody] FormPdfDesignPreviewHttpRequest request,
+        CancellationToken ct) => (await pdf.PreviewAsync(id, request.Design, ct)).ToFileResult(this);
 
     [HttpPost("{id:guid}/records/{recordId:guid}/executions/{executionId:guid}/retry")]
     [Idempotent]

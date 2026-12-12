@@ -204,6 +204,7 @@ internal sealed class FormActionService(
         {
             var result = await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async token =>
             {
+                if (prepared is not null) await prepared.LockAsync(token);
                 // La corrección, anulación y decisión también toman la respuesta antes de sus trabajos.
                 var record = await records.LockAsync(candidate.RecordId, token);
                 var action = await executions.LockAsync(candidate.Id, token);

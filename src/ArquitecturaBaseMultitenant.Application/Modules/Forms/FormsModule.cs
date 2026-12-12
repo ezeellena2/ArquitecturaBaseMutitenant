@@ -20,6 +20,7 @@ public static class FormsModule
 {
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
+        services.AddFormPdfServices();
         services.AddOptions<FormsOptions>().BindConfiguration(FormsOptions.SectionName)
             .Validate(FormsOptions.IsValid, "Forms needs at least one file operation per organization, room for one organization in the installation and time limits within the barrier's life.")
             .ValidateOnStart();

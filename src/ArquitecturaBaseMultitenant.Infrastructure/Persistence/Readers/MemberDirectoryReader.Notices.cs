@@ -9,6 +9,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 
 internal sealed partial class MemberDirectoryReader
 {
+    public Task<MemberDocumentPreferencesRow?> FindDocumentPreferencesAsync(Guid userId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return (from member in context.Members.AsNoTracking()
+                join user in context.Users.AsNoTracking() on member.UserId equals user.Id
+                where member.TenantId == tenantId && member.UserId == userId && user.DeletedAtUtc == null
+                    && user.DeletionLeaseId == null && !user.IsPlatformOperator
+                select new MemberDocumentPreferencesRow(user.DisplayName, user.TimeZoneId)).SingleOrDefaultAsync(ct);
+    }
+
     public async Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
     {
         if (userIds.Count == 0) return [];

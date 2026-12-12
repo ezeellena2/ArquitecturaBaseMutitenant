@@ -24,6 +24,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
@@ -219,6 +220,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         var applied = new ConcurrentQueue<FormRuleActionKind>();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<IFormActionEffect>();
             AddEffect(services, FormRuleActionKind.BuildPdf, applied, FormActionOutcome.Done);
             AddEffect(services, FormRuleActionKind.NotifySubmitter, applied, FormActionOutcome.Done);
         }));
@@ -275,6 +277,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         var applied = new ConcurrentQueue<FormRuleActionKind>();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<IFormActionEffect>();
             AddEffect(services, FormRuleActionKind.BuildPdf, applied, new(FormActionExecutionState.Uncertain));
             AddEffect(services, FormRuleActionKind.NotifySubmitter, applied, FormActionOutcome.Done);
         }));
@@ -324,7 +327,10 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
     {
         var applied = new ConcurrentQueue<FormRuleActionKind>();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            AddEffect(services, FormRuleActionKind.BuildPdf, applied, FormActionOutcome.Done)));
+        {
+            services.RemoveAll<IFormActionEffect>();
+            AddEffect(services, FormRuleActionKind.BuildPdf, applied, FormActionOutcome.Done);
+        }));
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Reglas pausadas");
         using var http = client;
         var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
@@ -409,6 +415,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         var notices = new ConcurrentQueue<StructuredActionMessage>();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<IFormActionEffect>();
             AddEffect(services, FormRuleActionKind.BuildPdf, effects, new(FormActionExecutionState.Failed, "ExecutionFailed"));
             AddEffect(services, FormRuleActionKind.NotifySubmitter, effects, FormActionOutcome.Done);
             services.AddScoped<IStructuredRecordActionChannel>(provider => new ProbeNoticeChannel(notices, openWindow,
