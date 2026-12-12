@@ -348,6 +348,9 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 break;
 
             case ("tenant.FormWorkLeases", "form_work_lease_capacity"):
+            case ("tenant.FormActionExecutions", "form_action_wakeup_discovery"):
+            case ("tenant.FormActionRecipients", "form_action_wakeup_discovery"):
+            case ("tenant.FormRecords", "form_action_wakeup_discovery"):
             case ("tenant.WhatsAppTeams", "whatsapp_waiting_notice_discovery"):
             case ("tenant.WhatsAppChats", "whatsapp_waiting_notice_discovery"):
             case ("tenant.WhatsAppTeamNotices", "whatsapp_waiting_notice_discovery"):

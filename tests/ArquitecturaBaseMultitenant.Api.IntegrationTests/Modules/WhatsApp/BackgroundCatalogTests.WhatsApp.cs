@@ -44,6 +44,10 @@ public sealed partial class BackgroundCatalogTests
             "whatsapp.check-waiting-notices",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
             runsAsPlatform: false));
+        messages.Add(ExpectedQueuedMessage.For<CopyWhatsAppFormActionNotice>(
+            "whatsapp.copy-form-action-notice",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "whatsapp", runsAsPlatform: false));
     }
 
     [Fact]

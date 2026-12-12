@@ -2,7 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
-/// <summary>Trabajos recurrentes y mensajes durables aportados por el módulo Formularios (KAN-398).</summary>
+/// <summary>Catálogo cerrado del módulo Formularios, desde la publicación hasta las acciones y sus avisos.</summary>
 public sealed partial class BackgroundCatalogTests
 {
     static partial void ContributeFormsCatalog(
@@ -15,6 +15,24 @@ public sealed partial class BackgroundCatalogTests
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             queue: "forms",
             executionTimeout: TimeSpan.FromMinutes(30)));
+        messages.Add(ExpectedQueuedMessage.For<ExecuteFormAction>(
+            "forms.execute-action",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            queue: "forms",
+            runsAsPlatform: false));
+        messages.Add(ExpectedQueuedMessage.For<ReconcileFormAction>(
+            "forms.reconcile-action",
+            [
+                TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(4),
+                TimeSpan.FromMinutes(8), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15),
+            ],
+            queue: "forms",
+            runsAsPlatform: false));
+        messages.Add(ExpectedQueuedMessage.For<NotifyStalledFormAction>(
+            "forms.notify-stalled-action",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            queue: "forms",
+            runsAsPlatform: false));
     }
 
     /// <summary>
