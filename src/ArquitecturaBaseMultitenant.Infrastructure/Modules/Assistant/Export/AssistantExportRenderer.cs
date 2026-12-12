@@ -3,16 +3,14 @@ using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
+using ArquitecturaBaseMultitenant.Infrastructure.Pdf;
 using MigraDoc.DocumentObjectModel;
-using MigraDoc.Rendering;
-using PdfSharp.Fonts;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Export;
 
 internal sealed class AssistantExportRenderer : IAssistantExportRenderer
 {
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(250);
-    private static readonly object FontLock = new();
 
     public AssistantFileResponse Render(AssistantConversationSummaryResponse conversation, IReadOnlyList<AssistantMessageResponse> messages,
         AssistantExportFormat format, IReadOnlyList<string>? redactedLabels = null)
@@ -33,14 +31,7 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
             }
             return new AssistantFileResponse(new MemoryStream(Encoding.UTF8.GetBytes(text.ToString()), writable: false), "text/markdown; charset=utf-8", "conversation.md");
         }
-        lock (FontLock) GlobalFontSettings.FontResolver ??= new AssistantFontResolver();
-        var document = new Document();
-        document.Info.Title = sanitizedPlainTitle;
-        document.Styles[StyleNames.Normal]!.Font.Name = "AssistantSans";
-        document.Styles[StyleNames.Normal]!.Font.Size = 10;
-        document.Styles[StyleNames.Normal]!.ParagraphFormat.SpaceAfter = Unit.FromPoint(6);
-        var section = document.AddSection();
-        section.PageSetup.PageFormat = PageFormat.A4;
+        var (document, section) = PdfRenderer.CreateA4Document(sanitizedPlainTitle);
         section.PageSetup.TopMargin = Unit.FromCentimeter(2);
         section.PageSetup.BottomMargin = Unit.FromCentimeter(2);
         section.PageSetup.LeftMargin = Unit.FromCentimeter(2);
@@ -64,12 +55,7 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
         var footer = section.Footers.Primary.AddParagraph();
         footer.Format.Alignment = ParagraphAlignment.Center;
         footer.AddPageField();
-        var renderer = new PdfDocumentRenderer { Document = document };
-        renderer.RenderDocument();
-        var output = new MemoryStream();
-        renderer.PdfDocument.Save(output, closeStream: false);
-        output.Position = 0;
-        return new AssistantFileResponse(output, "application/pdf", "conversation.pdf");
+        return new AssistantFileResponse(PdfRenderer.Render(document), "application/pdf", "conversation.pdf");
     }
 
     private static Regex? BuildRedactionPattern(IReadOnlyList<string>? redactedLabels)
@@ -129,17 +115,4 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
         .Replace("`", "\\`", StringComparison.Ordinal)
         .Replace("<", "&lt;", StringComparison.Ordinal)
         .Replace(">", "&gt;", StringComparison.Ordinal);
-}
-
-internal sealed class AssistantFontResolver : IFontResolver
-{
-    public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic) => new("AssistantSans", bold, italic);
-    public byte[]? GetFont(string faceName)
-    {
-        using var resource = typeof(AssistantFontResolver).Assembly.GetManifestResourceStream("AssistantExport.NotoSans.ttf")
-            ?? throw new InvalidOperationException("The embedded export font is missing.");
-        using var output = new MemoryStream();
-        resource.CopyTo(output);
-        return output.ToArray();
-    }
 }

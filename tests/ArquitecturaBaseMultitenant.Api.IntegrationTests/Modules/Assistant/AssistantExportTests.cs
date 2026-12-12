@@ -3,6 +3,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Export;
+using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
@@ -25,7 +26,21 @@ public sealed class AssistantExportTests(ApiFactory factory)
         using (var reader = new StreamReader(markdown.Content)) Assert.Contains("Información del árbol y Ñandú", reader.ReadToEnd());
         var pdf = renderer.Render(conversation, messages, AssistantExportFormat.Pdf);
         using (pdf.Content)
-        using (var parsed = PdfReader.Open(pdf.Content, PdfDocumentOpenMode.Import)) Assert.True(parsed.PageCount > 1);
+        {
+            Assert.Equal("application/pdf", pdf.MediaType);
+            Assert.Equal("conversation.pdf", pdf.FileName);
+            Assert.Equal(0L, pdf.Content.Position);
+            using var parsed = PdfReader.Open(pdf.Content, PdfDocumentOpenMode.Import);
+            Assert.Equal(conversation.Title, parsed.Info.Title);
+            Assert.True(parsed.PageCount > 1);
+            Assert.InRange(parsed.Pages[0].Width.Point, 595d, 596d);
+            Assert.InRange(parsed.Pages[0].Height.Point, 841d, 843d);
+            Assert.Contains(parsed.Internals.GetAllObjects().OfType<PdfDictionary>(),
+                dictionary => dictionary.Elements.ContainsKey("/FontFile2"));
+        }
+
+        var license = Path.Combine(AppContext.BaseDirectory, "Pdf", "Fonts", "LICENSE.txt");
+        Assert.Contains("Copyright 2018 The Noto Project Authors", File.ReadAllText(license), StringComparison.Ordinal);
     }
 
     [Fact]
