@@ -182,6 +182,12 @@ Las reglas de Formularios pueden emitir avisos por WhatsApp. Se conserva el orig
 
 «Mi cuenta» permite vincular un chat existente mediante un código enviado al número de ese chat. La solicitud comparte el cupo de códigos de WhatsApp y la confirmación se limita al vínculo que la originó. El vínculo da acceso a las copias personales según el alcance de la cuenta. El alta de plantillas con PDF y el envío de documentos requieren imágenes compatibles para actualizar y revertir, y la verificación operativa con Meta de I1 de la E10. [Reglas, aprobaciones y comprobantes](formularios.md#reglas-aprobaciones-y-comprobantes-e21) · [Verificación con Meta](../plans/formularios/21-parte-pasos-y-verificar.md#la-prueba-real-con-meta-en-la-i1-de-la-10).
 
+## Asistentes por equipo (E24)
+
+Cada equipo puede elegir un asistente de la organización o usar el principal. En Clientes, con varios asistentes activos, el menú permite elegir equipo al iniciar un chat. En Internos se conserva la derivación de la bandeja. Cuando un chat pasa de equipo, la siguiente ráfaga usa el asistente del destino con el mismo historial.
+
+La baja de un asistente secundario vuelve a resolver sus equipos y sus próximos turnos con el principal. Si la baja se confirma durante una respuesta del secundario, esa respuesta se descarta y el chat continúa en modo Asistente. La asignación al equipo valida el estado confirmado del asistente antes de guardar. [Configuración de asistentes](asistente.md#asistentes-por-equipo-e24) · [Spec de E24](../plans/formularios/24-varios-asistentes.md).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |

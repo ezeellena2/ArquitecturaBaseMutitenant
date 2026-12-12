@@ -1,6 +1,6 @@
 # E24 · Varios asistentes, uno por equipo (spec)
 
-**Estado:** en curso · spec de la etapa 24 del bloque (decisiones 68, 69, 77, 78, 261 a 264, 270 y 278). Las dependencias de E23 se verificaron en `main`. [Plan de E24](../2026-11-08-etapa-24-varios-asistentes.md).
+**Estado:** código listo el 2026-12-12. Los equipos de WhatsApp pueden asignar su asistente. El [recorrido operativo](../../backlog.md#verificación-de-la-etapa-24-varios-asistentes) queda pendiente.
 
 ## Qué leer
 

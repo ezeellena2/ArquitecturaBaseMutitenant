@@ -281,6 +281,12 @@ El turno automático usa el modelo calificado de `Assistant:Channel:ProviderMode
 
 Con el mismo modelo, «Armar desde un texto» prepara un borrador de regla. La persona lo revisa y lo guarda desde el editor. Los temas de preguntas sin respuesta revisados se incluyen como carencias conocidas y quedan fuera del conocimiento confirmado. [Atención y turnos de WhatsApp](whatsapp.md#modo-de-atención-e23) · [Sugerencias de formularios](formularios.md#sugerencias-y-reglas-asistidas-e23).
 
+## Asistentes por equipo (E24)
+
+En **WhatsApp › Asistentes**, una persona con `whatsapp.manage` puede dar de alta, probar, editar, dar de baja y reactivar asistentes secundarios. El alta copia el perfil, los casos y los límites del principal. El conocimiento confirmado se comparte en la organización. El principal siempre queda activo.
+
+El chat muestra el asistente que responde. «Por qué respondió esto» conserva el nombre asociado a esa respuesta. [Asignación por equipo y continuidad](whatsapp.md#asistentes-por-equipo-e24) · [Spec de E24](../plans/formularios/24-varios-asistentes.md).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |

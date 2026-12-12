@@ -495,6 +495,15 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 | Galería | 90 comparaciones con el lienzo, incluidas las variantes a 320 px. |
 | Proveedores reales | La prueba con Meta corresponde a I1 de E10. La calificación con el proveedor de IA se ejecuta con la clave y autorización de la corrida real. |
 
+## Verificación de la etapa 24-varios-asistentes
+
+| Comprobación | Resultado |
+| --- | --- |
+| Contrato del corte | Tipos generados, errores bilingües y 837 ejemplos verificados. |
+| E2E local y recorrido | Pendiente a 1440 y 390 px. Comprueba dos equipos, atribución en el chat, historial al pasar de equipo y uso del principal al dar de baja un secundario. |
+| Galería | 20 comparaciones con los tableros vigentes, incluidas variantes a 320 px. Se ajustaron la ayuda del selector y la toma manual. |
+| Meta | La recepción y el envío con Meta real quedan en I1 de E10. |
+
 ## De la revisión de seguridad del borde (2026-12-12)
 
 - **Passkeys (WebAuthn) como método de ingreso.** Lo más resistente al phishing; se suma a código y Google sin sacar ninguno. Dónde: `docs/features/identidad.md`, ADR 0033 y una etapa propia.
