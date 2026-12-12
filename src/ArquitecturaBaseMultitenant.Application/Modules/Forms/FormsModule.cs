@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -82,6 +83,8 @@ public static class FormsModule
         services.AddScoped<FormActionDefinitionResolver>();
         services.AddScoped<FormActionModuleGuard>();
         services.AddScoped<FormActionRoleGuard>();
+        services.AddScoped<IFormActionEffect, FormApprovalEffect>();
+        services.AddScoped<IFormApprovalService, FormApprovalService>();
         services.AddScoped<FormActionStallNotifier>();
         services.AddScoped<IFormActionService, FormActionService>();
         services.AddScoped<IFormActionStallService, FormActionStallService>();

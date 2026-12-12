@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -21,7 +22,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.ApprovalsDecide)]
-public sealed class BusinessFormApprovalsController : ControllerBase
+public sealed class BusinessFormApprovalsController(IFormApprovalService approvals) : ControllerBase
 {
     [HttpGet("pending")]
     [ProducesResponseType<PagedResult<PendingFormApprovalsResponse>>(200)]
@@ -78,9 +79,9 @@ public sealed class BusinessFormApprovalsController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult Decide([FromRoute] Guid id,
+    public async Task<IActionResult> Decide([FromRoute] Guid id,
         [FromRoute] Guid recordId,
-        [FromBody] FormApprovalDecisionHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromBody] FormApprovalDecisionHttpRequest request,
+        CancellationToken ct) =>
+        (await approvals.DecideAsync(id, recordId, new(request.Decision, request.Reason, request.Version), ct)).ToActionResult(this);
 }

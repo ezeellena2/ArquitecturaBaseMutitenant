@@ -7,6 +7,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <summary>Comprueba un rol de organización y sus decisores con los permisos vigentes.</summary>
 internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader members)
 {
+    internal async Task<IReadOnlyList<Guid>?> ApprovalRolesAsync(Guid userId, CancellationToken ct)
+    {
+        var held = await roles.ListOrganizationRoleIdsAsync(userId, ct);
+        var grants = await roles.ListPermissionsByRoleAsync(held, ct);
+        return grants.Values.Any(permissions => permissions.Contains(Permissions.Forms.ApprovalsDecide, StringComparer.Ordinal))
+            ? held
+            : null;
+    }
+
     internal async Task<string?> ApprovalFailureAsync(Guid roleId, FormRecord record, bool submitterMayDecide, CancellationToken ct)
     {
         if (await roles.FindByIdAsync(roleId, ct) is not { Scope: RoleScope.Organization })

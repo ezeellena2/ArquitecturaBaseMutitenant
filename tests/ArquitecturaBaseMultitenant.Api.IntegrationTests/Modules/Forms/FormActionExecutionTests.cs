@@ -33,6 +33,88 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Approval_opens_once_and_rejects_with_the_sealed_requirements_even_when_the_form_is_deactivated(bool reasonRequired)
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Aprobación sellada");
+        using var http = client;
+        var root = factory.Services;
+        var roleId = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<Role>()
+            .Where(role => role.IsSystemRole && role.Name == SystemRoles.TenantAdmin).Select(role => role.Id).SingleAsync(Ct));
+        var capture = await PrepareCaptureAsync(root, tenantId, ownerId,
+        [
+            new(FormRuleEvent.Received, [],
+            [
+                new(FormRuleActionKind.RequestApproval) { RoleId = roleId, SubmitterMayDecide = true, RejectReasonRequired = reasonRequired },
+            ]),
+            new(FormRuleEvent.Rejected, [], [new(FormRuleActionKind.NotifySubmitter)]),
+        ]);
+        var stored = await AsCaptureScopeAsync(root, tenantId,
+            services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
+        Assert.True(stored.IsSuccess, stored.Error.Code);
+        var recordId = stored.Value.RecordId;
+        var action = Assert.Single(await ActionsAsync(root, tenantId, recordId));
+        var delivery = new ExecuteFormAction(tenantId, action.Id);
+        await Task.WhenAll(DeliverAsync(root, tenantId, delivery), DeliverAsync(root, tenantId, delivery));
+
+        var task = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<FormApprovalTask>()
+            .AsNoTracking().SingleAsync(row => row.RecordId == recordId, Ct));
+        Assert.True(task.SubmitterMayDecide);
+        Assert.Equal(reasonRequired, task.RejectReasonRequired);
+        Assert.Equal(FormApprovalState.Open, task.State);
+        Assert.Equal(roleId, task.RoleId);
+
+        var deactivated = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<IUnitOfWork>()
+            .ExecuteInTransactionAsync(async ct =>
+            {
+                var db = provider.GetRequiredService<ApplicationDbContext>();
+                var state = await db.Set<FormDefinitionState>().SingleAsync(row => row.DefinitionId == capture.DefinitionId, ct);
+                var nowUtc = root.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+                var revised = FormRuleSet.Seal(capture.DefinitionId, 2,
+                [
+                    new(FormRuleEvent.Received, [],
+                    [
+                        new(FormRuleActionKind.RequestApproval) { RoleId = roleId, SubmitterMayDecide = false, RejectReasonRequired = !reasonRequired },
+                    ]),
+                ], ownerId, nowUtc);
+                db.Add(revised);
+                state.ActivateRules(revised.Id);
+                return state.Deactivate(ownerId, nowUtc);
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.True(deactivated.IsSuccess);
+
+        if (reasonRequired)
+        {
+            using var missingReason = await DecideAsync(null);
+            Assert.Equal(HttpStatusCode.BadRequest, missingReason.StatusCode);
+            var problem = await missingReason.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal("Forms.Approval.ReasonRequired", problem.GetProperty("code").GetString());
+        }
+
+        var reason = reasonRequired ? "Falta una firma" : null;
+        var decisions = await Task.WhenAll(DecideAsync(reason), DecideAsync(reason));
+        using var success = Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.OK);
+        using var raced = Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.Conflict);
+        var body = await success.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("Rejected", body.GetProperty("state").GetString());
+        Assert.NotEqual(task.Version, body.GetProperty("version").GetUInt32());
+        var conflict = await raced.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("Forms.Approval.AlreadyDecided", conflict.GetProperty("code").GetString());
+        Assert.Single(await ActionsAsync(root, tenantId, recordId), run => run.Event == FormRuleEvent.Rejected);
+
+        async Task<HttpResponseMessage> DecideAsync(string? reason)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{capture.DefinitionId:D}/records/{recordId:D}/decision")
+            {
+                Content = JsonContent.Create(new { decision = "Reject", reason, version = task.Version }),
+            };
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            return await http.SendAsync(request, Ct);
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Capture_seals_its_rule_revision_and_redelivered_messages_confirm_each_effect_once_in_order(bool fromWeb)
@@ -301,7 +383,8 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         InTenantAsync(services, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<FormActionExecution>()
             .AsNoTracking().Where(action => action.RecordId == recordId).OrderBy(action => action.Position).ToArrayAsync(Ct));
 
-    private static async Task<StructuredRecordCapture> PrepareCaptureAsync(IServiceProvider services, Guid tenantId, Guid ownerId)
+    private static async Task<StructuredRecordCapture> PrepareCaptureAsync(IServiceProvider services, Guid tenantId, Guid ownerId,
+        IReadOnlyList<FormRule>? rules = null)
     {
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var question = new FormDraftQuestionInput(null, FormQuestionType.ShortText, "Cliente", null, false, 80,
@@ -311,7 +394,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         var version = FormVersion.Seal(definition, 1, ownerId, nowUtc).Value;
         var questionId = version.ReadQuestions()[0].FieldId;
         var revision = FormRuleSet.Seal(definition.Id, 1,
-            [new(FormRuleEvent.Received, [new(questionId, FormConditionOperators.EqualTo, ["ÁNA"])],
+            rules ?? [new(FormRuleEvent.Received, [new(questionId, FormConditionOperators.EqualTo, ["ÁNA"])],
                 [new(FormRuleActionKind.BuildPdf), new(FormRuleActionKind.NotifySubmitter)])],
             ownerId, nowUtc);
         var publication = FormPublication.Create(definition.Id, version.Id, ownerId, nowUtc);
