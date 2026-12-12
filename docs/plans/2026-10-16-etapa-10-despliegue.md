@@ -20,7 +20,7 @@ Contrato primero en ambos repos, Back y Front en paralelo y una `/puerta` al fin
 ### Antes de programarla (revisión del 2026-12-12)
 
 En orden, por lo que bloquea primero:
-1. Cerrar la E24: el código está en `main`; falta la revisión de «Código listo» y su verificación. Arreglo encontrado en la revisión: `WhatsAppConfigurationMcpWriter` está registrado dos veces en `Api/Modules/WhatsApp/WhatsAppApiModule.cs` (líneas 16 y 30, commit `22326228`), y `McpActionInvoker` usa `SingleOrDefault`: las escrituras MCP de agentes, equipos y atención de WhatsApp fallarían.
+1. Cerrar la E24: el código está en `main`; falta la revisión de «Código listo» y su verificación. Arreglo encontrado en la revisión: `WhatsAppConfigurationMcpWriter` está registrado dos veces en `Api/Modules/WhatsApp/WhatsAppApiModule.cs` (líneas 16 y 30, commit `22326228`), y `McpActionInvoker` usa `SingleOrDefault`: las escrituras MCP de agentes, equipos y atención de WhatsApp fallaban. **Arreglado** en `79206d86`, con `McpActionWriterRegistrationTests`.
 2. Programar la E25.
 3. Las verificaciones pendientes: la de la E23 y la de la base de Wolverine y Hangfire con la migración de los trabajos.
 4. La revisión de arquitectura de Formularios ([ADR 0059](../decisions/0059-revision-de-arquitectura.md)).
