@@ -15,4 +15,12 @@ public sealed class IdempotencyOptions
     /// <summary>Ventana de retención técnica de vínculos <c>DurableReference</c> del núcleo (ADR 0077 §3, KAN-457).</summary>
     [Range(1, 365)]
     public int DurableRetentionDays { get; init; } = 30;
+
+    /// <summary>
+    /// Una reserva <c>DurableReference</c> en curso, sin respuesta y sin vínculo, más vieja que esto, quedó de una copia que
+    /// murió antes del commit: el reintento la retoma en vez de esperar a que venza. Tiene que superar lo que tarda el pedido
+    /// más largo (la subida, su cola y la transacción).
+    /// </summary>
+    [Range(5, 1440)]
+    public int StaleReservationMinutes { get; init; } = 15;
 }

@@ -6,6 +6,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using Microsoft.Extensions.Time.Testing;
 
@@ -208,6 +209,30 @@ public sealed class IdempotencyTests(ApiFactory factory)
         Assert.All(new[] { anonymousA, anonymousB, tenantA }, reservation =>
             Assert.Equal(IdempotencyReservationState.Reserved, reservation.State));
         Assert.Equal(3, new[] { anonymousA.Id, anonymousB.Id, tenantA.Id }.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task A_stale_reservation_left_by_a_dead_copy_is_taken_over_once_and_fences_the_old_one()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var store = new IdempotencyStore(factory.ConnectionString, clock);
+        var ct = TestContext.Current.CancellationToken;
+        var reservation = await store.ReserveAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "hash", "/route", ct);
+        var cutoff = clock.GetUtcNow().UtcDateTime.AddMinutes(-15);
+
+        Assert.Null(await store.TakeOverStaleAsync(reservation.Id, cutoff, ct));
+        clock.Advance(TimeSpan.FromMinutes(16));
+        cutoff = clock.GetUtcNow().UtcDateTime.AddMinutes(-15);
+        var taken = await store.TakeOverStaleAsync(reservation.Id, cutoff, ct);
+        Assert.NotNull(taken);
+        Assert.NotEqual(reservation.Id, taken);
+        Assert.Null(await store.TakeOverStaleAsync(reservation.Id, cutoff, ct));
+        Assert.Null(await store.TakeOverStaleAsync(taken.Value, cutoff, ct));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.CompleteReferenceAsync(reservation.Id, new IdempotentReference("probe", Guid.NewGuid(), 201, null), ct));
+        await store.CompleteReferenceAsync(taken.Value, new IdempotentReference("probe", Guid.NewGuid(), 201, null), ct);
+        Assert.Null(await store.TakeOverStaleAsync(taken.Value, clock.GetUtcNow().UtcDateTime, ct));
     }
 
     [Fact]

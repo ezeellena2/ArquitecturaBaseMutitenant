@@ -184,6 +184,24 @@ public sealed class IdempotencyStore : IIdempotencyStore
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task<Guid?> TakeOverStaleAsync(Guid id, DateTime createdBeforeUtc, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE platform."IdempotencyKeys"
+            SET "Id" = @next, "CreatedAtUtc" = @now
+            WHERE "Id" = @id AND "ResponseStatusCode" IS NULL AND "CreatedAtUtc" <= @before AND "ExpiresAtUtc" > @now
+            RETURNING "Id"
+            """;
+        command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("next", Guid.NewGuid());
+        command.Parameters.AddWithValue("before", createdBeforeUtc);
+        command.Parameters.AddWithValue("now", _timeProvider.GetUtcNow().UtcDateTime);
+        return await command.ExecuteScalarAsync(cancellationToken) is Guid taken ? taken : null;
+    }
+
     /// <summary>Lee una clave vigente sin reservarla; vencida no cuenta, porque la próxima reserva la borra.</summary>
     public async Task<IdempotencyKeyState?> FindAsync(Guid? tenantId, Guid userId, Guid key, CancellationToken cancellationToken)
     {

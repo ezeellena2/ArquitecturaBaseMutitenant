@@ -44,6 +44,13 @@ public interface IIdempotencyStore
 
     Task ReleaseAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Retoma una reserva en curso, sin respuesta, creada antes de <paramref name="createdBeforeUtc"/>: le cambia el
+    /// identificador (así la copia vieja ya no la completa) y devuelve el nuevo; si otra la tomó, terminó o es reciente, null.
+    /// </summary>
+    Task<Guid?> TakeOverStaleAsync(Guid id, DateTime createdBeforeUtc, CancellationToken cancellationToken) =>
+        Task.FromResult<Guid?>(null);
+
     /// <summary>La clave de esa persona en ese alcance, si sigue vigente; vencida, null, porque el almacén la puede volver a reservar.</summary>
     Task<IdempotencyKeyState?> FindAsync(Guid? tenantId, Guid userId, Guid key, CancellationToken cancellationToken) =>
         throw new NotSupportedException("This store does not read keys.");
