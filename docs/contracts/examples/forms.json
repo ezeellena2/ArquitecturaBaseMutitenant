@@ -2935,6 +2935,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 25,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -2964,6 +2965,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 25,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -3132,6 +3134,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 25,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -6926,6 +6929,7 @@
           "deprecatedAtUtc": "2026-11-27T12:00:00Z"
         },
         "maxFileMiB": 25,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -7085,6 +7089,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 25,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -7263,6 +7268,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 25,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -7769,6 +7775,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 7,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -8126,6 +8133,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 7,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -8388,6 +8396,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 7,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -9491,6 +9500,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 7,
+        "readingTemplate": null,
         "whatsAppConnected": true
       }
     },
@@ -16868,6 +16878,7 @@
         "hasRecords": false,
         "retirement": null,
         "maxFileMiB": 7,
+        "readingTemplate": null,
         "whatsAppConnected": false
       }
     },

@@ -54,6 +54,10 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         ("POST", "/previews", Read),
         ("POST", "/{id:guid}/offer-previews", Read),
         ("POST", "/{id:guid}/offer-maximums", Read),
+        // Las del asistente (E25, BusinessFormAuthoringController): proponer pide los dos permisos, y aprobar y descartar, manage.
+        ("POST", "/assistant-proposals", Manage),
+        ("POST", "/{id:guid}/approval", Manage),
+        ("DELETE", "/{id:guid}", Manage),
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

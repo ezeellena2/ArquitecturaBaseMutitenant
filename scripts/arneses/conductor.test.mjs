@@ -375,7 +375,7 @@ test('conductor: los tres cazadores de bugs corren siempre, en la revisión, con
   }
   assert.match(promptDe(llamadas, 'revisión · Lo que se rompe al usarlo'), /un campo obligatorio que el front no manda.*El conflicto 409.*Paginar, buscar o filtrar con cambios sin guardar.*El doble clic/s);
   assert.match(promptDe(llamadas, 'revisión · Entradas hostiles e ingreso'), /Archivos: .*un correo o un método revocado o desvinculado que sigue sirviendo para entrar.*Enumeración/s);
-  assert.match(promptDe(llamadas, 'revisión · Volumen y escala'), /Lecturas que traen todo.*N\+1.*cuadráticos.*Colas y prioridades.*Locks y barreras que vencen/s);
+  assert.match(promptDe(llamadas, 'revisión · Volumen y escala'), /Las preguntas de escala.*caso KAN-469.*ADR 0080.*locks y barreras que vencen.*Lecturas que traen todo.*N\+1.*cuadráticos/s);
   assert.match(promptDe(llamadas, 'arreglos · front'), /\[alta\] lo editado en otra página se pierde \(CatalogEditor\.tsx:88\).*Lo vio: Lo que se rompe al usarlo/);
   assert.deepEqual(resultado.revision.revisores.map((r) => r.titulo), DE_SIEMPRE, 'sin fichas ni temas de riesgo, quedan los transversales y los cazadores');
 });
