@@ -14,6 +14,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// </summary>
 internal sealed partial class FormRecordReader
 {
+    public Task<int?> CountUnresolvedAsync(Guid formId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var actions = context.Set<FormActionExecution>().AsNoTracking().Where(action => action.TenantId == tenantId
+            && action.DefinitionId == formId && action.State != FormActionExecutionState.NotApplicable);
+        var current = context.Set<FormRecord>().AsNoTracking().Where(record => record.TenantId == tenantId
+            && record.DefinitionId == formId && record.SupersededAtUtc == null && record.VoidedAtUtc == null);
+        var unresolved = FormRecordQueryFilters.UnresolvedRecordIds(context, tenantId, formId).Distinct()
+            .Join(current, id => id, record => record.Id, (id, _) => id);
+        return context.Set<FormDefinition>().AsNoTracking().Where(form => form.TenantId == tenantId && form.Id == formId)
+            .Select(form => actions.Any() ? (int?)unresolved.Count() : null).SingleOrDefaultAsync(ct);
+    }
+
     public Task<int> CountAsync(FormRecordQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);

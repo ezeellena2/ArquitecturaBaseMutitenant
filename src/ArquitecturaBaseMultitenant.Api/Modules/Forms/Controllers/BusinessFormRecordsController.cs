@@ -141,7 +141,10 @@ public sealed partial class BusinessFormRecordsController(IFormRecordQueryServic
     public async Task<IActionResult> Export([FromRoute] Guid id, [FromBody] ExportFormRecordsHttpRequest request,
         CancellationToken cancellationToken) =>
         (await exports.ExportAsync(id, new ExportFormRecordsRequest(request.Filters.ToFilters(), request.Sort, request.SortFieldId,
-            request.SortCatalogFieldId, request.Columns, request.VisibleKeys, request.RowsPer), cancellationToken)).ToFileResult(this);
+            request.SortCatalogFieldId, request.Columns, request.VisibleKeys, request.RowsPer)
+        {
+            IncludeVoided = request.IncludeVoided == true,
+        }, cancellationToken)).ToFileResult(this);
 
     [HttpPost("{id:guid}/records/dashboard")]
     [HasPermission(Permissions.Forms.RecordsRead)]

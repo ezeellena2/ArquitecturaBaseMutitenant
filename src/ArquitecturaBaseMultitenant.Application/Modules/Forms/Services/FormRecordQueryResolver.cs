@@ -49,12 +49,19 @@ internal sealed class FormRecordQueryResolver(IFormRecordReader reader, FormReco
     public async Task<Result<FormRecordDecidedQuery>> DecideAsync(FormRecordSchema schema, FormRecordFiltersInput? filters,
         SearchFormRecordsRequest? sort, bool zoneWanted, CancellationToken ct)
     {
+        if (filters?.UnresolvedActions is not null && !await CanResolveRulesAsync(schema, ct))
+            return Error.Forbidden("Http.Forbidden", "You do not have permission to view the unresolved queue.");
         var timeZone = await ViewerTimeZoneAsync(filters?.Received?.Preset is not null || zoneWanted, ct);
         if (timeZone.IsFailure) return timeZone.Error;
         var query = filtersPolicy.Decide(schema, filters, sort?.Sort, sort?.SortFieldId, sort?.SortCatalogFieldId, timeZone.Value);
         return query.IsFailure ? query.Error : new FormRecordDecidedQuery(
             query.Value with { OwnRespondentUserId = schema.OwnRespondentUserId }, timeZone.Value);
     }
+
+    public Task<bool> CanResolveRulesAsync(FormRecordSchema schema, CancellationToken ct) =>
+        schema.OwnRespondentUserId is null && user.UserId is { } me
+            ? permissions.HasPermissionAsync(me, Permissions.Forms.RulesManage, ct)
+            : Task.FromResult(false);
 
     private Task<bool> CanReadDesignAsync(CancellationToken ct) => user.UserId is { } me
         ? permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct)

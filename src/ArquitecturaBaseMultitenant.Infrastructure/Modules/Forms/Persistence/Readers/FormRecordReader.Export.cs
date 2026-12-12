@@ -20,7 +20,7 @@ internal sealed partial class FormRecordReader
 
         var tenantId = tenantContext.RequiredTenantId;
         var records = FormRecordQueryFilters.Filter(context, tenantId, query)
-            .Order(context, tenantId, query.Sort)
+            .Order(context, tenantId, query)
             .Take(limit);
         if (blockIds.Count == 0)
             return await records.Select(record => new FormRecordExportIdRow(record.Id, record.RespondentKind, 0)).ToListAsync(ct);
@@ -44,7 +44,7 @@ internal sealed partial class FormRecordReader
         Guid[] ids = [.. recordIds];
         var rows = await FormRecordQueryFilters.Records(context, tenantId, query)
             .Where(record => ids.Contains(record.Id))
-            .Select(PageRow)
+            .Select(PageRow(tenantId, query.DefinitionId))
             .ToListAsync(ct);
         if (rows.Count == 0) return new FormRecordExportBatchResponse([], []);
 

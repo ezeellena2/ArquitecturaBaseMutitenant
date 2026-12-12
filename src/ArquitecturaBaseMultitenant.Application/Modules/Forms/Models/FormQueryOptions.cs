@@ -19,6 +19,7 @@ public enum FormStatusFilter
     Published,
     Drafts,
     Deactivated,
+    [JsonStringEnumMemberName("pendingApproval")]
     PendingApproval,
 }
 
@@ -29,6 +30,7 @@ public enum FormOverviewStatusFilter
 {
     Active,
     Deactivated,
+    [JsonStringEnumMemberName("pendingApproval")]
     PendingApproval,
 }
 

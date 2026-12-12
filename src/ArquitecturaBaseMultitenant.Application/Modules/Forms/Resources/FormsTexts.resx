@@ -308,4 +308,10 @@
   <data name="Pdf.Map" xml:space="preserve"><value>Ver en el mapa</value></data>
   <data name="Pdf.ApprovedBy" xml:space="preserve"><value>Aprobó {0}</value></data>
   <data name="Pdf.PhotoCount" xml:space="preserve"><value>Fotos adjuntas: {0}</value></data>
+  <data name="RecordExport.Header.State" xml:space="preserve"><value>Estado</value></data>
+  <data name="RecordExport.State.Received" xml:space="preserve"><value>Recibida</value></data>
+  <data name="RecordExport.State.PendingApproval" xml:space="preserve"><value>Por aprobar</value></data>
+  <data name="RecordExport.State.Approved" xml:space="preserve"><value>Aprobada</value></data>
+  <data name="RecordExport.State.Rejected" xml:space="preserve"><value>Rechazada</value></data>
+  <data name="RecordExport.State.Voided" xml:space="preserve"><value>Anulada</value></data>
 </root>

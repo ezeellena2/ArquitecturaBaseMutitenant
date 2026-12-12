@@ -31,19 +31,19 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
 
         using var workbook = new XLWorkbook(await response.Content.ReadAsStreamAsync(Ct));
         var sheet = Assert.Single(workbook.Worksheets);
-        Assert.Equal(["N°", "Recibida", "Cargó", "Canal", "Empresas", "Pedido", "Nota", "Ítem", "Cantidad", "Total (ARS)"], Headers(sheet));
-        Assert.Equal("—", sheet.Cell(2, 8).GetString());
+        Assert.Equal(["N°", "Recibida", "Cargó", "Canal", "Estado", "Empresas", "Pedido", "Nota", "Ítem", "Cantidad", "Total (ARS)"], Headers(sheet));
+        Assert.Equal("—", sheet.Cell(2, 9).GetString());
         Assert.Equal(FormRecord.FormatDisplayNumber("PED", 2), sheet.Cell(3, 1).GetString());
         Assert.Equal(sheet.Cell(3, 1).GetString(), sheet.Cell(4, 1).GetString());
-        Assert.Equal("Pedido nuevo", sheet.Cell(4, 6).GetString());
-        Assert.Equal("No se mostró", sheet.Cell(3, 7).GetString());
-        Assert.Equal(1, sheet.Cell(3, 8).GetValue<int>());
-        Assert.Equal(2, sheet.Cell(4, 8).GetValue<int>());
-        Assert.Equal(5, sheet.Cell(3, 9).GetValue<int>());
-        Assert.True(sheet.Cell(4, 9).IsEmpty());
-        Assert.Equal(12.25m, sheet.Cell(3, 10).GetValue<decimal>());
-        Assert.Equal("#,##0.00", sheet.Cell(3, 10).Style.NumberFormat.Format);
-        Assert.True(sheet.Cell(5, 8).IsEmpty());
+        Assert.Equal("Pedido nuevo", sheet.Cell(4, 7).GetString());
+        Assert.Equal("No se mostró", sheet.Cell(3, 8).GetString());
+        Assert.Equal(1, sheet.Cell(3, 9).GetValue<int>());
+        Assert.Equal(2, sheet.Cell(4, 9).GetValue<int>());
+        Assert.Equal(5, sheet.Cell(3, 10).GetValue<int>());
+        Assert.True(sheet.Cell(4, 10).IsEmpty());
+        Assert.Equal(12.25m, sheet.Cell(3, 11).GetValue<decimal>());
+        Assert.Equal("#,##0.00", sheet.Cell(3, 11).Style.NumberFormat.Format);
+        Assert.True(sheet.Cell(5, 9).IsEmpty());
         Assert.Equal(5, sheet.LastRowUsed()!.RowNumber());
 
         using var onePerResponse = await world.Client.PostAsJsonAsync(world.Export, new { rowsPer = "record" }, Ct);

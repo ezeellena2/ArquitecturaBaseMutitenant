@@ -32,6 +32,9 @@ internal static class FormRecordQueryFilters
         [FormRecordSortFields.SubmittedAtUtc] = row => row.Record.SubmittedAtUtc,
         [FormRecordSortFields.RespondentKind] = row => row.Record.RespondentKind,
         [FormRecordSortFields.Channel] = row => row.Record.Channel,
+        [FormRecordSortFields.State] = row => row.StateRank,
+        [FormRecordSortFields.Corrected] = row => row.Record.CorrectedAtUtc != null,
+        [FormRecordSortFields.UnresolvedActions] = row => row.HasUnresolvedActions,
         [TextKey] = row => row.Text,
         [NumberKey] = row => row.Number,
         [DateKey] = row => row.Date,
@@ -49,14 +52,16 @@ internal static class FormRecordQueryFilters
     /// Las respuestas del formulario en las versiones fijas del pedido, sin ningún filtro: de acá salen las opciones históricas de cada
     /// faceta (E15, B6).
     /// </summary>
-    public static IQueryable<FormRecord> Records(ApplicationDbContext context, Guid tenantId, FormRecordQuery query)
+    public static IQueryable<FormRecord> Records(ApplicationDbContext context, Guid tenantId, FormRecordQuery query,
+        bool includeSuperseded = false)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(query);
         var definitionId = query.DefinitionId;
         Guid[] versionIds = [.. query.VersionIds];
         var records = context.Set<FormRecord>().AsNoTracking()
-            .Where(record => record.TenantId == tenantId && record.DefinitionId == definitionId && versionIds.Contains(record.VersionId));
+            .Where(record => record.TenantId == tenantId && record.DefinitionId == definitionId && versionIds.Contains(record.VersionId)
+                && (includeSuperseded || record.SupersededAtUtc == null));
         return query.OwnRespondentUserId is { } ownerId ? records.Where(record => record.RespondentUserId == ownerId) : records;
     }
 
@@ -69,6 +74,22 @@ internal static class FormRecordQueryFilters
         FormRecordFacetDimension? except = null)
     {
         var records = Records(context, tenantId, query);
+        if (query.States.Count > 0)
+        {
+            FormRecordState[] states = [.. query.States];
+            records = records.Where(record => states.Contains(record.State));
+        }
+        else if (!query.IncludeVoided)
+        {
+            records = records.Where(record => record.VoidedAtUtc == null);
+        }
+
+        if (query.UnresolvedActions is { } unresolved)
+        {
+            var unresolvedIds = UnresolvedRecordIds(context, tenantId, query.DefinitionId);
+            records = records.Where(record => unresolvedIds.Any(id => id == record.Id) == unresolved);
+        }
+
         var skipped = except?.Kind;
         if (query.FilterVersionIds is { } chosen && skipped != FormRecordFacetKind.Version)
         {
@@ -95,6 +116,17 @@ internal static class FormRecordQueryFilters
         return FilterConditions(records, context, tenantId, conditions);
     }
 
+    internal static IQueryable<Guid> UnresolvedRecordIds(ApplicationDbContext context, Guid tenantId, Guid definitionId)
+    {
+        var recipients = context.Set<FormActionRecipient>().AsNoTracking().Where(recipient => recipient.TenantId == tenantId
+            && (recipient.State == FormActionRecipientState.Failed || recipient.State == FormActionRecipientState.Unconfirmed));
+        return context.Set<FormActionExecution>().AsNoTracking().Where(execution => execution.TenantId == tenantId
+            && execution.DefinitionId == definitionId && (execution.State == FormActionExecutionState.Failed
+                || execution.State == FormActionExecutionState.Uncertain
+                || (execution.State == FormActionExecutionState.Done && recipients.Any(recipient => recipient.ExecutionId == execution.Id))))
+            .Select(execution => execution.RecordId);
+    }
+
     internal static IQueryable<FormRecord> FilterConditions(IQueryable<FormRecord> records, ApplicationDbContext context,
         Guid tenantId, IReadOnlyList<FormRecordConditionFilter> conditions)
     {
@@ -119,12 +151,12 @@ internal static class FormRecordQueryFilters
     /// su tipo (un número como número), los dos por una sola unión izquierda; <c>respondentKind</c>, por el orden de su enum.
     /// </summary>
     public static IQueryable<FormRecord> Order(this IQueryable<FormRecord> records, ApplicationDbContext context, Guid tenantId,
-        FormRecordSort sort)
+        FormRecordQuery query)
     {
         ArgumentNullException.ThrowIfNull(records);
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(sort);
-        return Keyed(records, context, tenantId, sort).ApplySort(Descriptor(sort), Sort, DefaultSort, TieBreaker)
+        ArgumentNullException.ThrowIfNull(query);
+        return Keyed(records, context, tenantId, query).ApplySort(Descriptor(query.Sort), Sort, DefaultSort, TieBreaker)
             .Select(row => row.Record);
     }
 
@@ -137,7 +169,7 @@ internal static class FormRecordQueryFilters
         Guid recordId)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var rows = Keyed(Filter(context, tenantId, query), context, tenantId, query.Sort);
+        var rows = Keyed(Filter(context, tenantId, query), context, tenantId, query);
         var sort = Descriptor(query.Sort);
         var precedes = QueryableExtensions.SortPrecedes(sort, Sort, DefaultSort, TieBreaker);
         var current = Expression.Parameter(typeof(FormRecordSortRow), "current");
@@ -366,13 +398,31 @@ internal static class FormRecordQueryFilters
 
     // Cada respuesta con el valor por el que se ordena: el de su pregunta, su dato sellado o ninguno.
     private static IQueryable<FormRecordSortRow> Keyed(IQueryable<FormRecord> records, ApplicationDbContext context, Guid tenantId,
-        FormRecordSort sort) => sort switch
+        FormRecordQuery query) => query.Sort switch
         {
             { Key: FormRecordSortKey.Field, FieldId: { } fieldId } => ByAnswer(records, context, tenantId, fieldId),
             { Key: FormRecordSortKey.CatalogField, FieldId: { } fieldId, CatalogFieldId: { } catalogFieldId } =>
                 BySealedField(records, context, tenantId, fieldId, catalogFieldId),
+            { Key: FormRecordSortKey.UnresolvedActions } => OrderByUnresolved(records, context, tenantId, query.DefinitionId),
+            { Key: FormRecordSortKey.State } => records.Select(record => new FormRecordSortRow
+            {
+                Record = record,
+                StateRank = record.State == FormRecordState.Received ? 0 : record.State == FormRecordState.PendingApproval ? 1
+                    : record.State == FormRecordState.Approved ? 2 : record.State == FormRecordState.Rejected ? 3 : 4,
+            }),
             _ => records.Select(record => new FormRecordSortRow { Record = record }),
         };
+
+    private static IQueryable<FormRecordSortRow> OrderByUnresolved(IQueryable<FormRecord> records, ApplicationDbContext context,
+        Guid tenantId, Guid definitionId)
+    {
+        var unresolvedIds = UnresolvedRecordIds(context, tenantId, definitionId);
+        return records.Select(record => new FormRecordSortRow
+        {
+            Record = record,
+            HasUnresolvedActions = unresolvedIds.Any(id => id == record.Id),
+        });
+    }
 
     private static SortDescriptor Descriptor(FormRecordSort sort) => new(SortField(sort), sort.Descending);
 
@@ -398,6 +448,9 @@ internal static class FormRecordQueryFilters
         FormRecordSortKey.Number => FormRecordSortFields.Number,
         FormRecordSortKey.RespondentKind => FormRecordSortFields.RespondentKind,
         FormRecordSortKey.Channel => FormRecordSortFields.Channel,
+        FormRecordSortKey.State => FormRecordSortFields.State,
+        FormRecordSortKey.Corrected => FormRecordSortFields.Corrected,
+        FormRecordSortKey.UnresolvedActions => FormRecordSortFields.UnresolvedActions,
         FormRecordSortKey.Field or FormRecordSortKey.CatalogField => sort.ValueType switch
         {
             FormRecordSortValueType.Number => NumberKey,
@@ -416,6 +469,8 @@ internal static class FormRecordQueryFilters
         public decimal? Number { get; init; }
         public DateOnly? Date { get; init; }
         public bool? Bool { get; init; }
+        public int StateRank { get; init; }
+        public bool HasUnresolvedActions { get; init; }
     }
 
     /// <summary>El valor sellado de un dato de catálogo en la opción elegida de una respuesta, como texto y como número.</summary>

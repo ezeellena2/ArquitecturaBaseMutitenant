@@ -21,6 +21,8 @@ public sealed record ExportFormRecordsRequest(
     public const string ItemRows = "item";
     public const string RecordRows = "record";
 
+    public bool IncludeVoided { get; init; }
+
     /// <summary>La planilla que se exporta: sus filtros y su orden se validan y se deciden como los de la planilla.</summary>
     public SearchFormRecordsRequest Sheet => new()
     {

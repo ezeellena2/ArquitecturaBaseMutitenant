@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
@@ -17,13 +18,32 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// </summary>
 internal sealed partial class FormRecordReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormRecordReader, IFormRecordCardFileReader
 {
-    // La única proyección de una respuesta a su fila de la planilla: la usan la página (en SQL) y el detalle (en memoria).
-    private static readonly Expression<Func<FormRecord, FormRecordPageRow>> PageRow = record => new FormRecordPageRow(record.Id,
-        record.VersionId, record.Number, record.SubmittedAtUtc, record.Channel, record.RespondentKind, record.RespondentUserId,
-        record.RespondentContactId, record.RespondentCompanyIds) { HiddenFieldIds = record.HiddenFieldIds };
-
-    // Compilada una vez y en este archivo, después de PageRow: entre archivos parciales, el orden de los campos estáticos no está fijo.
-    private static readonly Func<FormRecord, FormRecordPageRow> ToPageRow = PageRow.Compile();
+    private Expression<Func<FormRecord, FormRecordPageRow>> PageRow(Guid tenantId, Guid definitionId)
+    {
+        var documents = from document in context.Set<FormRecordDocument>().AsNoTracking()
+                        where document.TenantId == tenantId
+                        join file in context.Set<StoredFile>().AsNoTracking().Where(file => file.TenantId == tenantId
+                            && file.ReleasedAtUtc == null) on document.FileId equals file.Id
+                        select document.RecordId;
+        var unresolvedIds = FormRecordQueryFilters.UnresolvedRecordIds(context, tenantId, definitionId);
+        return record => new FormRecordPageRow
+        {
+            Id = record.Id,
+            VersionId = record.VersionId,
+            Number = record.Number,
+            SubmittedAtUtc = record.SubmittedAtUtc,
+            Channel = record.Channel,
+            RespondentKind = record.RespondentKind,
+            RespondentUserId = record.RespondentUserId,
+            RespondentContactId = record.RespondentContactId,
+            CompanyIds = record.RespondentCompanyIds,
+            HiddenFieldIds = record.HiddenFieldIds,
+            State = record.State,
+            Corrected = record.CorrectedAtUtc != null,
+            HasPdf = documents.Any(id => id == record.Id),
+            HasUnresolvedActions = unresolvedIds.Any(id => id == record.Id),
+        };
+    }
 
     public async Task<FormRecordSchemaSourceRow?> FindSchemaSourceAsync(Guid formId, CancellationToken ct, Guid? ownRespondentUserId = null)
     {
@@ -38,6 +58,10 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
                             where ownRespondentUserId == null || state.ActiveVersionId != null
                                 && (state.DeactivatedAtUtc == null || ownRecords.Any())
                             select new { form.Name, form.Prefix, state.ActiveVersionId, state.DeactivatedAtUtc,
+                                ActiveRules = context.Set<FormRuleSet>().AsNoTracking().FirstOrDefault(rules => rules.TenantId == tenantId
+                                    && rules.DefinitionId == formId && rules.Id == state.ActiveRuleSetId),
+                                HasApprovalHistory = context.Set<FormApprovalTask>().Any(task => task.TenantId == tenantId
+                                    && task.DefinitionId == formId),
                                 ActiveAudience = context.Set<FormVersion>().Where(version => version.TenantId == tenantId
                                     && version.Id == state.ActiveVersionId).Select(version => (FormAudience?)version.Audience).FirstOrDefault() })
             .SingleOrDefaultAsync(ct);
@@ -67,6 +91,8 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
         {
             DeactivatedAtUtc = header.DeactivatedAtUtc,
             ActiveAudience = header.ActiveAudience,
+            Approvals = header.HasApprovalHistory || (header.ActiveRules?.ReadRules()
+                .Any(rule => rule.Actions.Any(action => action.Definition.Kind == FormRuleActionKind.RequestApproval)) ?? false),
         };
     }
 
@@ -78,8 +104,8 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
 
         var tenantId = tenantContext.RequiredTenantId;
         var rows = await FormRecordQueryFilters.Filter(context, tenantId, query)
-            .Order(context, tenantId, query.Sort)
-            .Select(PageRow)
+            .Order(context, tenantId, query)
+            .Select(PageRow(tenantId, query.DefinitionId))
             .ToPagedResultAsync(page, ct);
         if (rows.Items.Count == 0) return new FormRecordPageResponse(rows, []);
 

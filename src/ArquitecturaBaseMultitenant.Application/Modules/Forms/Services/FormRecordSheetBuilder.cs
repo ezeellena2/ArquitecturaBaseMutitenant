@@ -118,6 +118,8 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
             yield return new(texts.Get("RecordExport.Header.Channel"),
                 row => new FormRecordCell(FormsTexts.Find("RecordExport.Channel." + row.Response.Channel, texts.Profile)
                     ?? row.Response.Channel));
+        yield return new(texts.Get("RecordExport.Header.State"),
+            row => row.Response.State is { } state ? new FormRecordCell(texts.Get("RecordExport.State." + state)) : FormRecordCell.Blank);
         if (shows(CompaniesKey))
             yield return new(texts.Get("RecordExport.Header.Companies"),
                 row => Joined(row.Response.Companies.Select(company => company.Name)));

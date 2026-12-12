@@ -52,6 +52,10 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
             LocationRequested = origin?.LocationRequested,
             LocationReceived = origin?.LocationReceived,
             LocationSkipped = origin?.LocationSkipped,
+            State = row.State,
+            Corrected = row.Corrected,
+            HasPdf = row.HasPdf,
+            SupersededBy = detail.SupersededBy,
         };
     }
 

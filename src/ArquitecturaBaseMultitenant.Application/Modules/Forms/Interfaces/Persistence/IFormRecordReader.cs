@@ -37,6 +37,8 @@ public interface IFormRecordReader
     /// <summary>Cuántas respuestas cumplen todos los filtros de <paramref name="query"/>.</summary>
     Task<int> CountAsync(FormRecordQuery query, CancellationToken ct);
 
+    Task<int?> CountUnresolvedAsync(Guid formId, CancellationToken ct);
+
     /// <summary>
     /// Una página de las empresas, las personas o las opciones de una pregunta de catálogo que aparecen en alguna respuesta del
     /// formulario, cada una con cuántas respuestas la tienen ignorando el filtro de su dimensión: primero «Sin empresa», después las

@@ -567,8 +567,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             .Select(reference => reference.FormId);
 
     // Los filtros de la lista y de overview, en una sola función (E15, B10, precisión 3): los formularios de la organización activa,
-    // con la búsqueda sobre el nombre que muestra cada ruta, el estado pedido y, en la misma consulta paginada, la última respuesta (la
-    // de Number = LastRecordNumber, por el índice único de FormRecords). La lista busca por el nombre del borrador; overview, por el de
+    // con la búsqueda sobre el nombre que muestra cada ruta, el estado pedido y, en la misma consulta paginada, la última respuesta
+    // vigente. La lista busca por el nombre del borrador; overview, por el de
     // la versión activa, y trae solo los publicados: con su búsqueda, la versión activa queda solo si su nombre coincide. Ese nombre
     // no tiene índice trigram: una organización tiene pocos formularios, como dice la precisión 3 de sus órdenes.
     private IQueryable<FormSortRow> ListRows(Guid tenantId, string? search, FormStatusFilter? status, FormApprovalViewer? viewer, bool overview)
@@ -578,7 +578,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         if (overview) versions = versions.ApplySearch(search, version => version.Name);
         else definitions = definitions.ApplySearch(search, form => form.Name);
 
-        var records = context.Set<FormRecord>().AsNoTracking().Where(record => record.TenantId == tenantId);
+        var current = context.Set<FormRecord>().AsNoTracking().Where(record => record.TenantId == tenantId
+            && record.SupersededAtUtc == null && record.VoidedAtUtc == null);
         var approvalRows = viewer is null ? context.Set<FormApprovalTask>().Where(_ => false)
             : FormApprovalQueryFilters.Pending(context, tenantId, viewer);
         var rows = from form in definitions
@@ -587,9 +588,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                    from state in stateGroup.DefaultIfEmpty()
                    join version in versions on state.ActiveVersionId equals version.Id into versionGroup
                    from version in versionGroup.DefaultIfEmpty()
-                   join record in records on new { DefinitionId = form.Id, Number = state.LastRecordNumber }
-                       equals new { record.DefinitionId, record.Number } into recordGroup
-                   from last in recordGroup.DefaultIfEmpty()
+                   from last in current.Where(record => record.DefinitionId == form.Id)
+                       .OrderByDescending(record => record.Number).Take(1).DefaultIfEmpty()
                    join counts in QuestionCounts(tenantId) on form.Id equals counts.Id
                    select new FormSortRow
                    {
@@ -609,10 +609,10 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                        UpdatedAtUtc = form.ModifiedAtUtc ?? form.CreatedAtUtc,
                        ActiveVersionId = state != null ? state.ActiveVersionId : null,
                        HasRecords = state != null && state.LastRecordNumber > 0,
-                       RecordCount = state != null && state.LastRecordNumber > 0 ? state.LastRecordNumber : null,
-                       LastRecordNumber = last != null ? (int?)last.Number : null,
-                       LastRecordId = last != null ? (Guid?)last.Id : null,
-                       LastRecordAtUtc = last != null ? (DateTime?)last.SubmittedAtUtc : null,
+                       RecordCount = current.Count(record => record.DefinitionId == form.Id),
+                       LastRecordNumber = (int?)last.Number,
+                       LastRecordId = (Guid?)last.Id,
+                       LastRecordAtUtc = (DateTime?)last.SubmittedAtUtc,
                        Pending = viewer != null ? approvalRows.Count(task => task.DefinitionId == form.Id) : null,
                    };
 

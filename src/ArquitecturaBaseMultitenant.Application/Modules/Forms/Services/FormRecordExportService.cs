@@ -55,7 +55,8 @@ internal sealed class FormRecordExportService(
             if (lease.IsFailure) return lease.Error;
             await using (lease.Value)
             {
-                return await WriteAsync(schema, decided.Value, request, cancellationToken);
+                var query = decided.Value.Query with { IncludeVoided = request.IncludeVoided };
+                return await WriteAsync(schema, decided.Value with { Query = query }, request, cancellationToken);
             }
         });
     }

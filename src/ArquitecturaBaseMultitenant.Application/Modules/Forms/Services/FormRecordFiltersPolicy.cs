@@ -38,6 +38,9 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
         if (received.IsFailure) return received.Error;
         var order = DecideSort(schema, sort, sortFieldId, sortCatalogFieldId);
         if (order.IsFailure) return order.Error;
+        if (filters?.State is { } states && (states.Count > (int)FormRecordState.Superseded
+            || states.Any(state => !Enum.IsDefined(state) || state == FormRecordState.Superseded)))
+            return FormRecordFilterErrors.FieldInvalid("state");
 
         return new FormRecordQuery(
             schema.DefinitionId,
@@ -54,6 +57,8 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
             order.Value)
         {
             Channels = filters?.Channel ?? [],
+            States = filters?.State ?? [],
+            UnresolvedActions = filters?.UnresolvedActions,
         };
     }
 
@@ -243,6 +248,9 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
             FormRecordSortFields.SubmittedAtUtc => new FormRecordSort(FormRecordSortKey.SubmittedAtUtc, descending),
             FormRecordSortFields.RespondentKind => new FormRecordSort(FormRecordSortKey.RespondentKind, descending),
             FormRecordSortFields.Channel => new FormRecordSort(FormRecordSortKey.Channel, descending),
+            FormRecordSortFields.State => new FormRecordSort(FormRecordSortKey.State, descending),
+            FormRecordSortFields.Corrected => new FormRecordSort(FormRecordSortKey.Corrected, descending),
+            FormRecordSortFields.UnresolvedActions => new FormRecordSort(FormRecordSortKey.UnresolvedActions, descending),
             FormRecordSortFields.Field => DecideFieldSort(schema, descending, sortFieldId),
             FormRecordSortFields.CatalogField => DecideCatalogFieldSort(schema, descending, sortFieldId, sortCatalogFieldId),
             _ => FormRecordFilterErrors.FieldInvalid(SortField),

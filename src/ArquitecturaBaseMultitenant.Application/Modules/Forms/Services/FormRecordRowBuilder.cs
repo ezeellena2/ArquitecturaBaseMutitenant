@@ -85,7 +85,13 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         row.Channel,
         people.Names.Respondent(row.RespondentKind, row.RespondentId),
         [.. row.CompanyIds.Where(people.Companies.ContainsKey).Select(id => new FormRecordCompanyResponse(id, people.Companies[id]))],
-        BuildValues(schema, row.VersionId, values, files, row.HiddenFieldIds, itemValues));
+        BuildValues(schema, row.VersionId, values, files, row.HiddenFieldIds, itemValues))
+    {
+        State = row.State,
+        Corrected = row.Corrected,
+        HasPdf = row.HasPdf,
+        HasUnresolvedActions = row.HasUnresolvedActions,
+    };
 
     /// <summary>
     /// Los valores de una respuesta en la forma de su versión: cada pregunta de esa versión con su valor, o <c>null</c> si quedó sin

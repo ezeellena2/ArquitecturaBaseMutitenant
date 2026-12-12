@@ -34,7 +34,11 @@ internal sealed class FormRecordQueryService(
         OperationLog.RunAsync<FormRecordColumnsResponse>(logger, clock, "GetFormRecordColumns", async () =>
         {
             var schema = await resolver.ResolveSchemaAsync(formId, scope, cancellationToken);
-            return schema.IsFailure ? schema.Error : schema.Value.Response;
+            if (schema.IsFailure) return schema.Error;
+            var response = schema.Value.Response;
+            return await resolver.CanResolveRulesAsync(schema.Value, cancellationToken)
+                ? response with { UnresolvedActionCount = await reader.CountUnresolvedAsync(formId, cancellationToken) }
+                : response;
         });
 
     public Task<Result<PagedResult<FormRecordRowResponse>>> SearchAsync(Guid formId, SearchFormRecordsRequest request,

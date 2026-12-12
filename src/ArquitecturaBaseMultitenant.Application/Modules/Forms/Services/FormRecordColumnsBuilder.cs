@@ -195,6 +195,7 @@ internal static class FormRecordColumnsBuilder
             CanLoad = FormAvailabilityPolicy.IsAvailable(source.ActiveVersionId, source.DeactivatedAtUtc)
                 && source.ActiveAudience is FormAudience.Employees or FormAudience.Both,
             DeactivatedAtUtc = source.DeactivatedAtUtc,
+            Approvals = source.Approvals ? true : null,
         };
 
         return new FormRecordSchema(

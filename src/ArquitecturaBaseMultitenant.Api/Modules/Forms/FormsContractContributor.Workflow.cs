@@ -279,7 +279,11 @@ internal sealed partial class FormsContractContributor
             if (document.Components?.Schemas is { } schemas)
                 foreach (var name in new[] { "FormStatusFilter", "FormOverviewStatusFilter" })
                     if (LogicSchema(schemas, name) is { } status)
+                    {
+                        status.Enum = [.. (status.Enum ?? []).Where(value => value is not JsonValue literal
+                            || literal.GetValue<string>() != "pendingApproval")];
                         ExtendLogicEnum(status, "pendingApproval");
+                    }
             if (operation.Parameters?.OfType<OpenApiParameter>().FirstOrDefault(parameter =>
                 string.Equals(parameter.Name, "sort", StringComparison.OrdinalIgnoreCase)) is { } sort)
                 sort.Description += " pending y -pending cuentan tareas que puede decidir quien consulta. Ese orden y pendingApproval devuelven 403 sin formapprovals.decide.";

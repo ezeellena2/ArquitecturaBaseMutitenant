@@ -14,17 +14,27 @@ internal sealed partial class FormRecordReader
     {
         ArgumentNullException.ThrowIfNull(query);
         var tenantId = tenantContext.RequiredTenantId;
-        var found = await (from record in FormRecordQueryFilters.Records(context, tenantId, query)
-                           where record.Id == recordId
+        var current = FormRecordQueryFilters.Records(context, tenantId, query);
+        var records = FormRecordQueryFilters.Records(context, tenantId, query, includeSuperseded: true).Where(record => record.Id == recordId);
+        var found = await (from record in records
+                           join row in records.Select(PageRow(tenantId, query.DefinitionId)) on record.Id equals row.Id
                            join version in context.Set<FormVersion>().AsNoTracking().Where(version => version.TenantId == tenantId)
                                on record.VersionId equals version.Id
-                           select new { Record = record, version.TitlesJson })
+                           select new
+                           {
+                               Row = row,
+                               record.SourceKey,
+                               version.TitlesJson,
+                               SupersededBy = record.SupersededAtUtc == null ? null : current.Where(latest => latest.Number == record.Number)
+                                   .Select(latest => (Guid?)latest.Id).FirstOrDefault(),
+                           })
             .SingleOrDefaultAsync(ct);
         if (found is null) return null;
 
         var values = await ValuesAsync(tenantId, [recordId], ct);
-        return new FormRecordDetailRow(ToPageRow(found.Record), found.Record.SourceKey, found.TitlesJson, values)
+        return new FormRecordDetailRow(found.Row, found.SourceKey, found.TitlesJson, values)
         {
+            SupersededBy = found.SupersededBy,
             Files = await FilesAsync(tenantId, [recordId], ct),
             ItemValues = values.Any(value => value.Type == FormQuestionType.Rows)
                 ? await ListRowValuesByRecordIdsAsync(tenantId, [recordId], ct)

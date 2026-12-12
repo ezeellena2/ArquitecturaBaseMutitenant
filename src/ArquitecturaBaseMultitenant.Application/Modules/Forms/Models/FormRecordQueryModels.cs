@@ -20,6 +20,8 @@ public sealed record FormRecordFiltersInput(
     public const string WithoutCompany = "none";
 
     public IReadOnlyList<string>? Channel { get; init; }
+    public IReadOnlyList<FormRecordState>? State { get; init; }
+    public bool? UnresolvedActions { get; init; }
 
     public override string ToString() => nameof(FormRecordFiltersInput);
 }
@@ -45,7 +47,8 @@ public sealed record SearchFormRecordsRequest : PagedRequest
 {
     public static readonly IReadOnlyCollection<string> SortableFields =
         [FormRecordSortFields.Number, FormRecordSortFields.SubmittedAtUtc, FormRecordSortFields.RespondentKind,
-            FormRecordSortFields.Channel, FormRecordSortFields.Field, FormRecordSortFields.CatalogField];
+            FormRecordSortFields.Channel, FormRecordSortFields.Field, FormRecordSortFields.CatalogField,
+            FormRecordSortFields.State, FormRecordSortFields.Corrected, FormRecordSortFields.UnresolvedActions];
 
     public FormRecordFiltersInput? Filters { get; init; }
 
@@ -65,6 +68,9 @@ public static class FormRecordSortFields
     public const string Channel = "channel";
     public const string Field = "field";
     public const string CatalogField = "catalogField";
+    public const string State = "state";
+    public const string Corrected = "corrected";
+    public const string UnresolvedActions = "unresolvedActions";
 }
 
 /// <summary>Por qué ordena la planilla, ya decidido contra las columnas (E15, decisión 264).</summary>
@@ -76,6 +82,9 @@ public enum FormRecordSortKey
     Channel,
     Field,
     CatalogField,
+    State,
+    Corrected,
+    UnresolvedActions,
 }
 
 /// <summary>Con qué tipo se compara una pregunta o un dato sellado al ordenar: un número como número (decisión 264).</summary>
@@ -147,6 +156,9 @@ public sealed record FormRecordQuery(
     public Guid? OwnRespondentUserId { get; init; }
 
     public IReadOnlyList<string> Channels { get; init; } = [];
+    public IReadOnlyList<FormRecordState> States { get; init; } = [];
+    public bool? UnresolvedActions { get; init; }
+    public bool IncludeVoided { get; init; }
 
     public bool FiltersCompanies => CompanyIds.Count > 0 || WithoutCompany;
 
@@ -156,18 +168,23 @@ public sealed record FormRecordQuery(
 }
 
 /// <summary>Una respuesta de una página de la planilla, sin nombres ni valores (E15, B4).</summary>
-public sealed record FormRecordPageRow(
-    Guid Id,
-    Guid VersionId,
-    int Number,
-    DateTime SubmittedAtUtc,
-    string Channel,
-    FormRespondentKind RespondentKind,
-    Guid? RespondentUserId,
-    Guid? RespondentContactId,
-    IReadOnlyList<Guid> CompanyIds)
+public sealed record FormRecordPageRow
 {
+    public required Guid Id { get; init; }
+    public required Guid VersionId { get; init; }
+    public required int Number { get; init; }
+    public required DateTime SubmittedAtUtc { get; init; }
+    public required string Channel { get; init; }
+    public required FormRespondentKind RespondentKind { get; init; }
+    public Guid? RespondentUserId { get; init; }
+    public Guid? RespondentContactId { get; init; }
+    public IReadOnlyList<Guid> CompanyIds { get; init; } = [];
+
     public Guid[] HiddenFieldIds { get; init; } = [];
+    public FormRecordState State { get; init; }
+    public bool Corrected { get; init; }
+    public bool HasPdf { get; init; }
+    public bool HasUnresolvedActions { get; init; }
 
     /// <summary>La cuenta del empleado o el contacto del cliente, según <see cref="RespondentKind"/> (precisión 6).</summary>
     public Guid? RespondentId => RespondentKind == FormRespondentKind.Member ? RespondentUserId : RespondentContactId;
@@ -256,6 +273,7 @@ public sealed record FormRecordDetailRow(
     string? TitlesJson,
     IReadOnlyList<FormRecordValueRow> Values)
 {
+    public Guid? SupersededBy { get; init; }
     public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
     public IReadOnlyList<FormRecordRowValueRow> ItemValues { get; init; } = [];
 

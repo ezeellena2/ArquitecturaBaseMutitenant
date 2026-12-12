@@ -53,7 +53,7 @@ public sealed class FormRecordExportTests(ApiFactory factory)
         {
             var sheet = Assert.Single(workbook.Worksheets);
             Assert.Equal("Respuestas", sheet.Name);
-            Assert.Equal(["N°", "Recibida", "Cargó", "Es cliente", "Canal", "Empresas", "Nombre", "Litros", "Urgente", "Fallas", "Visita"],
+            Assert.Equal(["N°", "Recibida", "Cargó", "Es cliente", "Canal", "Estado", "Empresas", "Nombre", "Litros", "Urgente", "Fallas", "Visita"],
                 Headers(sheet));
             // Las más nuevas primero: R2 (un cliente) y R1.
             var (r2, r1) = (sheet.Row(2), sheet.Row(3));
@@ -64,21 +64,22 @@ public sealed class FormRecordExportTests(ApiFactory factory)
             Assert.Equal("Sí", r2.Cell(4).GetString());
             Assert.Equal("—", r1.Cell(4).GetString());
             Assert.Equal("WhatsApp", r1.Cell(5).GetString());
-            Assert.True(r1.Cell(6).IsEmpty());
+            Assert.Equal("Recibida", r1.Cell(6).GetString());
+            Assert.True(r1.Cell(7).IsEmpty());
             // Un texto con «=» queda literal, sin fórmula.
-            Assert.False(r1.Cell(7).HasFormula);
-            Assert.Equal("=SUMA(A1)", r1.Cell(7).GetString());
-            Assert.Equal(XLDataType.Number, r1.Cell(8).DataType);
-            Assert.Equal(12.5, r1.Cell(8).GetDouble());
+            Assert.False(r1.Cell(8).HasFormula);
+            Assert.Equal("=SUMA(A1)", r1.Cell(8).GetString());
+            Assert.Equal(XLDataType.Number, r1.Cell(9).DataType);
+            Assert.Equal(12.5, r1.Cell(9).GetDouble());
             // 16 cifras no entran en un número de Excel: van como texto, sin perder ninguna.
-            Assert.Equal(XLDataType.Text, r2.Cell(8).DataType);
-            Assert.Equal("1234567890123456", r2.Cell(8).GetString());
-            Assert.Equal(XLDataType.Boolean, r1.Cell(9).DataType);
-            Assert.True(r1.Cell(9).GetBoolean());
-            Assert.True(r2.Cell(9).IsEmpty());
-            Assert.Equal("Frío; Ruido", r1.Cell(10).GetString());
-            Assert.Equal(XLDataType.DateTime, r1.Cell(11).DataType);
-            Assert.Equal(new DateTime(2026, 11, 30), r1.Cell(11).GetDateTime());
+            Assert.Equal(XLDataType.Text, r2.Cell(9).DataType);
+            Assert.Equal("1234567890123456", r2.Cell(9).GetString());
+            Assert.Equal(XLDataType.Boolean, r1.Cell(10).DataType);
+            Assert.True(r1.Cell(10).GetBoolean());
+            Assert.True(r2.Cell(10).IsEmpty());
+            Assert.Equal("Frío; Ruido", r1.Cell(11).GetString());
+            Assert.Equal(XLDataType.DateTime, r1.Cell(12).DataType);
+            Assert.Equal(new DateTime(2026, 11, 30), r1.Cell(12).GetDateTime());
             Assert.Null(sheet.Row(4).FirstCellUsed());
         }
 
@@ -94,8 +95,9 @@ public sealed class FormRecordExportTests(ApiFactory factory)
         {
             var sheet = Assert.Single(workbook.Worksheets);
             Assert.Equal("Responses", sheet.Name);
-            Assert.Equal(["No.", "Customer", "Channel", "Litros"], Headers(sheet));
+            Assert.Equal(["No.", "Customer", "Channel", "Status", "Litros"], Headers(sheet));
             Assert.Equal("Yes", sheet.Cell(2, 2).GetString());
+            Assert.Equal("Received", sheet.Cell(2, 4).GetString());
         }
 
         // Visible sin claves es un pedido inválido.

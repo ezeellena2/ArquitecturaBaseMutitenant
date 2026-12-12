@@ -26,14 +26,15 @@ internal sealed class FormEntryReader(ApplicationDbContext context, ITenantConte
     {
         var tenantId = tenant.RequiredTenantId;
         var ownRecords = context.Set<FormRecord>().AsNoTracking()
-            .Where(record => record.TenantId == tenantId && record.RespondentUserId == memberUserId);
+            .Where(record => record.TenantId == tenantId && record.RespondentUserId == memberUserId && record.SupersededAtUtc == null);
+        var current = ownRecords.Where(record => record.VoidedAtUtc == null);
         var deactivated = request.Status == ListFormEntriesRequest.Deactivated;
         var forms = deactivated
             ? FormAvailabilityQueryFilters.Published(context, tenantId).Where(row => row.DeactivatedAtUtc != null
                 && ownRecords.Any(record => record.DefinitionId == row.Form.Id))
             : FormAvailabilityQueryFilters.Available(context, tenantId);
         var rows = from form in forms
-                   from last in ownRecords.Where(record => record.DefinitionId == form.Form.Id)
+                   from last in current.Where(record => record.DefinitionId == form.Form.Id)
                        .OrderByDescending(record => record.Number).Take(1).DefaultIfEmpty()
                    select new EntryRow
                    {
@@ -42,7 +43,7 @@ internal sealed class FormEntryReader(ApplicationDbContext context, ITenantConte
                        Prefix = form.Form.Prefix,
                        Audience = form.Version.Audience,
                        DeactivatedAtUtc = form.DeactivatedAtUtc,
-                       OwnCount = ownRecords.Count(record => record.DefinitionId == form.Form.Id),
+                       OwnCount = current.Count(record => record.DefinitionId == form.Form.Id),
                        LastId = (Guid?)last.Id,
                        LastNumber = (int?)last.Number,
                        LastAtUtc = (DateTime?)last.SubmittedAtUtc,

@@ -48,5 +48,7 @@ internal static class FormRecordRequestMapping
                 .ToArray())
         {
             Channel = filters.Channel,
+            State = filters.State,
+            UnresolvedActions = filters.UnresolvedActions,
         };
 }

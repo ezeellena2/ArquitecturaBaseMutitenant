@@ -115,6 +115,8 @@ public sealed record FormDashboardSourceResponse(
     IReadOnlyList<FormDashboardSumRow> AnsweredSums,
     IReadOnlyList<FormDashboardRespondentRow> Respondents)
 {
+    public IReadOnlyList<FormDashboardStateResponse> States { get; init; } = [];
+
     public override string ToString() => nameof(FormDashboardSourceResponse);
 }
 

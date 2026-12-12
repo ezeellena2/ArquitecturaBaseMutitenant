@@ -157,6 +157,7 @@ public sealed record FormRecordSchemaSourceRow(
     public DateTime? DeactivatedAtUtc { get; init; }
 
     public FormAudience? ActiveAudience { get; init; }
+    public bool Approvals { get; init; }
 
     public override string ToString() => nameof(FormRecordSchemaSourceRow);
 }

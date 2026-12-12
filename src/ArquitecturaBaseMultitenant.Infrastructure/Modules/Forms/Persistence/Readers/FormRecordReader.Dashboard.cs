@@ -90,9 +90,14 @@ internal sealed partial class FormRecordReader
                 row.LastUtc))
             .ToListAsync(ct);
 
+        var states = await matching.GroupBy(record => record.State)
+            .Select(group => new FormDashboardStateResponse(group.Key, group.Count())).ToArrayAsync(ct);
         return new FormDashboardSourceResponse(counts, numbers, [.. received, .. totals], options, answeredCounts,
             [.. answeredSums.Select(sum => new FormDashboardSumRow(new FormDashboardRowKey(FieldId: sum.FieldId), sum.NumberFieldId, sum.Sum))],
-            respondents);
+            respondents)
+        {
+            States = [.. states.OrderBy(state => state.State)],
+        };
     }
 
     public async Task<FormDashboardBreakdownResponse> ListDashboardBreakdownAsync(FormRecordQuery query, FormDashboardShownQuery shown,

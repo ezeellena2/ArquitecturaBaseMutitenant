@@ -70,7 +70,10 @@ internal sealed class FormDashboardBuilder(IFormRecordReader reader, FormRecordR
                 [.. starts.Select(start => (start, tally.Total(question.FieldId, start)))]))],
             [.. choices.Select(question => tally.ChoiceCard(question, options[question.FieldId]))],
             [.. people.Rows.Select(person => tally.PersonRow(person, names.Respondent(person.Kind, person.RespondentId).Name))],
-            people.HasOthers ? tally.OtherPeopleRow(people.Rows) : null);
+            people.HasOthers ? tally.OtherPeopleRow(people.Rows) : null)
+        {
+            States = source.States,
+        };
     }
 
     /// <summary>
