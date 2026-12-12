@@ -52,7 +52,7 @@ public sealed partial class WhatsAppBrowserControl
             "orgProcess" => await OrganizationProcessAsync(number, scenario, ct),
             "orgDeliver" => await OrganizationDeliverAsync(number, scenario, ct),
             "orgFormReply" => new { status = await OrganizationFormReplyAsync(request, number, scenario, client, nowUtc, ct) },
-            "orgInboundPhoto" => new { status = await OrganizationInboundPhotoAsync(number, scenario, client, nowUtc, ct) },
+            "orgInboundPhoto" or "orgInboundAudio" => new { status = await OrganizationInboundMediaAsync(number, scenario, request.Kind, client, nowUtc, ct) },
             "orgLostFormReply" => new { status = await OrganizationLostFormReplyAsync(number, scenario, client, nowUtc, ct) },
             _ => await OrganizationOutboundAsync(number, scenario, ct),
         };
@@ -67,6 +67,13 @@ public sealed partial class WhatsAppBrowserControl
         var tenantId = request.TenantId!.Value;
         if (_organizationNumbers.TryGetValue(request.Scenario, out var known))
             return known.TenantId == tenantId ? known.ChannelId : throw new InvalidOperationException("Fixture scenario owns another organization.");
+        if (request.ReuseScenario is { } source)
+        {
+            if (!_organizationNumbers.TryGetValue(source, out var existingNumber) || existingNumber.TenantId != tenantId)
+                throw new InvalidOperationException("Only the number of a scenario in the same fixture organization can be reused.");
+            _organizationNumbers.Add(request.Scenario, existingNumber);
+            return existingNumber.ChannelId;
+        }
         var phoneNumberId = OrganizationNumberPrefix + request.Scenario;
         var wabaId = OrganizationWabaId(request.Scenario);
         await using var scope = _services.CreateAsyncScope();

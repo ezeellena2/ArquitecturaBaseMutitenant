@@ -17,6 +17,9 @@ public sealed class RecorridoWhatsAppMediaClient : IWhatsAppMediaClient
     private static readonly byte[] PhotoAlt = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAIAAAAW4yFwAAAAEElEQVR4nGNQSDjAoJBwAAAIyAKBGdbgRAAAAABJRU5ErkJggg==");
     private static readonly Lazy<byte[]> Document = new(CreatePdf);
+    // Ogg Opus mono de 80 ms de silencio, generado con FFmpeg. La transcripción la provee la fixture Testing.
+    private static readonly byte[] Audio = Convert.FromBase64String(
+        "T2dnUwACAAAAAAAAAAB7rQdgAAAAAHqU4DYBE09wdXNIZWFkAQE4AUAfAAAAAABPZ2dTAAAAAAAAAAAAAHutB2ABAAAA5DLyZAE8T3B1c1RhZ3MMAAAATGF2ZjYzLjEuMTAwAQAAABwAAABlbmNvZGVyPUxhdmM2My4xLjEwMCBsaWJvcHVzT2dnUwAEOBAAAAAAAAB7rQdgAgAAAIC2dYwFBwYGBgYIC+Y7I6tgCAissw7GCAissw7GCAissw7GCAissw7G");
     private readonly ConcurrentDictionary<(string PhoneNumberId, string MediaId), FixtureMedia> _media = new();
     private long _nextId;
 
@@ -36,6 +39,7 @@ public sealed class RecorridoWhatsAppMediaClient : IWhatsAppMediaClient
             "photo" or "badPhotoHash" or "unavailablePhoto" => ("frente.png", FileMediaTypes.Png, Photo),
             "photoAlt" => ("detalle.png", FileMediaTypes.Png, PhotoAlt),
             "document" => ("comprobante.pdf", FileMediaTypes.Pdf, Document.Value),
+            "audio" => ("consulta.ogg", FileMediaTypes.AudioOgg, Audio),
             _ => throw new InvalidOperationException("Unknown synthetic WhatsApp medium."),
         };
         var id = NextId();

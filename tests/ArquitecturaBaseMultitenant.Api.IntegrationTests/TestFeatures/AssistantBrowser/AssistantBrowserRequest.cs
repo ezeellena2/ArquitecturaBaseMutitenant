@@ -22,11 +22,12 @@ public sealed record AssistantBrowserRequest(Guid Id, string Kind, JsonElement A
             "clock" => ["email", "access", "tenantId", "retentionExpired"],
             "unreadableKey" => ["email", "access", "tenantId"],
             "providerCounters" => [],
+            "channelReady" => [],
             _ => throw new InvalidOperationException("Unsupported private assistant command."),
         };
         if (request.Args.EnumerateObject().Any(property => !allowed.Contains(property.Name, StringComparer.Ordinal)))
             throw new InvalidOperationException("Private assistant parameters invalid.");
-        if (request.Kind == "providerCounters") return request;
+        if (request.Kind is "providerCounters" or "channelReady") return request;
         var email = Email.Create(request.Args.GetProperty("email").GetString());
         if (email.IsFailure || !email.Value.Value.EndsWith("@example.test", StringComparison.OrdinalIgnoreCase)
             || request.Args.GetProperty("access").GetString() is not ("business" or "consumer" or "platform"))

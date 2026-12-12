@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsApp
 public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string Phone, string? Ticket = null,
     Guid? RecoveryId = null, string? Email = null, Guid? MethodId = null, Guid? TenantId = null, string? Text = null,
     WhatsAppBrowserReply? Reply = null, IReadOnlyDictionary<string, JsonElement>? Answers = null, int? FlowIndex = null,
-    IReadOnlyDictionary<Guid, IReadOnlyList<string>>? Files = null)
+    IReadOnlyDictionary<Guid, IReadOnlyList<string>>? Files = null, string? ReuseScenario = null)
 {
     /// <summary>El PhoneNumberId de un número de organización lleva el escenario y no pasa del tope de Meta (60).</summary>
     public const int MaxOrganizationScenario = 40;
@@ -20,7 +20,7 @@ public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string
 
     public bool IsValid() => Kind is "begin" or "code" or "operatorCode" or "inbound" or "bot" or "events" or "expireTicket" or "recoveryNotice" or "methodEmailCode"
             or "orgNumber" or "orgInbound" or "orgProcess" or "orgOutbound" or "orgDeliver" or "orgFormReply"
-            or "orgInboundPhoto" or "orgLostFormReply"
+            or "orgInboundPhoto" or "orgInboundAudio" or "orgLostFormReply"
         && Scenario is { Length: > 0 and <= 80 } && Scenario.All(value => char.IsAsciiLetterOrDigit(value) || value is '-' or '_')
         && Phone is { Length: 14 } && Phone.StartsWith("+54911345678", StringComparison.Ordinal) && Phone[1..].All(char.IsAsciiDigit)
         && (Kind != "operatorCode" || Phone == WhatsAppBrowserControl.OperatorPhone)
@@ -31,6 +31,9 @@ public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string
         && (Kind != "expireTicket" || ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security.ISecureTokenGenerator.HasTokenFormat(Ticket))
         && (Kind is "begin" || !Kind.StartsWith("org", StringComparison.Ordinal) || Scenario.Length <= MaxOrganizationScenario)
         && (Kind == "orgNumber" ? TenantId is { } tenantId && tenantId != Guid.Empty : TenantId is null)
+        && (ReuseScenario is null || Kind == "orgNumber" && ReuseScenario != Scenario
+            && ReuseScenario.Length is > 0 and <= MaxOrganizationScenario
+            && ReuseScenario.All(value => char.IsAsciiLetterOrDigit(value) || value is '-' or '_'))
         && (Kind == "orgInbound" ? (Text is null) != (Reply is null) && (Text is null || IsPlainText(Text)) && (Reply is null || Reply.IsValid())
             : Text is null && Reply is null)
         && (Kind == "orgFormReply"

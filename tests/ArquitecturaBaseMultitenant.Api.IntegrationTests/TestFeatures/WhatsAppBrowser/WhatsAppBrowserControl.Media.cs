@@ -21,17 +21,19 @@ public sealed partial class WhatsAppBrowserControl
         }
     }
 
-    private Task<int> OrganizationInboundPhotoAsync(OrganizationNumber number, ScenarioCursor scenario,
-        HttpClient client, DateTime nowUtc, CancellationToken ct)
+    private Task<int> OrganizationInboundMediaAsync(OrganizationNumber number, ScenarioCursor scenario,
+        string kind, HttpClient client, DateTime nowUtc, CancellationToken ct)
     {
-        var file = _services.GetRequiredService<RecorridoWhatsAppMediaClient>().Stage(number.PhoneNumberId, "photo");
+        var audio = kind == "orgInboundAudio";
+        var type = audio ? "audio" : "image";
+        var file = _services.GetRequiredService<RecorridoWhatsAppMediaClient>().Stage(number.PhoneNumberId, audio ? "audio" : "photo");
         var message = new Dictionary<string, object>
         {
             ["from"] = scenario.Phone[1..],
-            ["id"] = "wamid.fixture.photo." + Guid.NewGuid().ToString("N"),
+            ["id"] = $"wamid.fixture.{type}." + Guid.NewGuid().ToString("N"),
             ["timestamp"] = MessageTimestamp(nowUtc),
-            ["type"] = "image",
-            ["image"] = new { id = file.Id, mime_type = file.MimeType, sha256 = file.Sha256 },
+            ["type"] = type,
+            [type] = new { id = file.Id, mime_type = file.MimeType, sha256 = file.Sha256 },
         };
         return PostOrganizationWebhookAsync(number, message, client, ct);
     }

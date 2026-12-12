@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Recorrido;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -70,6 +71,12 @@ public sealed class AssistantFileBridge
         }
         await using var scope = _services.CreateAsyncScope();
         var services = scope.ServiceProvider;
+        var channelFixture = services.GetService<IAssistantChannelProvider>() is RecorridoChannelProvider;
+        if (request.Kind == "channelReady") return new
+        {
+            simulated = channelFixture,
+            speechSimulated = services.GetService<IAssistantSpeechClient>() is RecorridoSpeechClient,
+        };
         var db = services.GetRequiredService<ApplicationDbContext>();
         var email = Email.Create(request.Args.GetProperty("email").GetString()).Value.Value;
         var userId = await db.LoginMethods.Where(row => row.Value == email && row.VerifiedAtUtc != null)
@@ -116,7 +123,7 @@ public sealed class AssistantFileBridge
                 var settings = await db.Set<AssistantPlatformSettings>().SingleAsync(token);
                 var model = await db.Set<AssistantModelPrice>().Where(row => row.IsEnabled && row.Technical != null
                     && row.Technical.SupportsText && row.Technical.SupportsTools && row.Technical.SupportsImages
-                    && row.Technical.SupportsPdf && row.Technical.LowEffort)
+                    && row.Technical.SupportsPdf && row.Technical.LowEffort && (!channelFixture || row.ProviderModelId == RecorridoChannelProvider.ModelId))
                     .OrderBy(row => row.InputPrice.Amount).FirstAsync(token);
                 settings.Update(model.Id, [model.Id], "Low", 50, Usd(1000m), true, 30);
                 // La clave Fake ya está en las opciones del host aislado. El bridge no es una sesión de operador.
