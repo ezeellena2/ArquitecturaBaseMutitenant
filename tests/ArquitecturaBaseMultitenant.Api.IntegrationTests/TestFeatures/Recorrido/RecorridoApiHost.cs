@@ -50,6 +50,7 @@ public static class RecorridoApiHost
                     ["Authentication:Google:ClientSecret"] = "e2e-synthetic-google-secret",
                     ["Email:Delivery"] = "PickupDirectory",
                     ["Email:PickupDirectory"] = pickup,
+                    ["Forms:EnableDocumentNotices"] = "true",
                     ["Seed:PlatformOwner:Email"] = "e2e-operator@example.test",
                     ["Seed:PlatformOwner:FirstName"] = "Operador",
                     ["Seed:PlatformOwner:LastName"] = "E2E",
