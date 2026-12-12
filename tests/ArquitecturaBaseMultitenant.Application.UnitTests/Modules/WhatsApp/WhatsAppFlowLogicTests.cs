@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -107,6 +107,24 @@ public sealed class WhatsAppFlowLogicTests
         var heading = Children(screens[0]!)[0]!;
         Assert.Equal(("TextSubheading", label), ((string?)heading["type"], (string?)heading["text"]));
         Assert.DoesNotContain(Children(screens[1]!), control => (string?)control?["text"] == label);
+    }
+
+    [Fact]
+    public void Section_title_after_a_block_and_a_location_stays_with_its_question()
+    {
+        // Start cuenta solo las preguntas de primer nivel: [Bloque, Ubicación, Comentario] pone «Cierre» antes de Comentario.
+        var block = Question(StructuredQuestionType.Rows, "Productos") with { Rows = new(1, 1) };
+        var item = Question(StructuredQuestionType.ShortText, "Producto") with { RowsOf = block.FieldId };
+        var other = Question(StructuredQuestionType.ShortText, "Detalle") with { RowsOf = block.FieldId };
+        var location = Question(StructuredQuestionType.Location, "Dónde");
+        var comment = Question(StructuredQuestionType.ShortText, "Comentario");
+        var version = Version(block, item, other, location, comment) with { Titles = [new(Guid.NewGuid(), "Cierre", 2)] };
+
+        var screens = JsonNode.Parse(WhatsAppFlowBuilder.Build(version).FlowJson)!["screens"]!.AsArray();
+
+        var withTitle = Assert.Single(screens, screen => screen!.ToJsonString().Contains("\"Cierre\"", StringComparison.Ordinal));
+        var json = withTitle!.ToJsonString();
+        Assert.InRange(json.IndexOf("\"Cierre\"", StringComparison.Ordinal), 0, json.IndexOf("\"Comentario\"", StringComparison.Ordinal));
     }
 
     [Theory]

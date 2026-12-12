@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -392,14 +392,19 @@ internal static partial class WhatsAppFlowBuilder
     private static StructuredFormVersion WithoutQuestions(StructuredFormVersion version, Func<StructuredFormQuestion, bool> remove)
     {
         if (!version.Questions.Any(remove)) return version;
-        var capturedBefore = new int[version.Questions.Count + 1];
+        // Start cuenta las preguntas de primer nivel: las de un bloque no corren los títulos.
+        var keptBefore = new List<int> { 0 };
+        var kept = 0;
         var questions = new List<StructuredFormQuestion>();
-        for (var index = 0; index < version.Questions.Count; index++)
+        foreach (var question in version.Questions)
         {
-            if (!remove(version.Questions[index])) questions.Add(version.Questions[index]);
-            capturedBefore[index + 1] = questions.Count;
+            var removed = remove(question);
+            if (!removed) questions.Add(question);
+            if (question.RowsOf is not null) continue;
+            if (!removed) kept++;
+            keptBefore.Add(kept);
         }
-        var titles = version.Titles.Select(title => title with { Start = capturedBefore[Math.Clamp(title.Start, 0, version.Questions.Count)] }).ToArray();
+        var titles = version.Titles.Select(title => title with { Start = keptBefore[Math.Clamp(title.Start, 0, keptBefore.Count - 1)] }).ToArray();
         return version with { Questions = questions, Titles = titles };
     }
 
