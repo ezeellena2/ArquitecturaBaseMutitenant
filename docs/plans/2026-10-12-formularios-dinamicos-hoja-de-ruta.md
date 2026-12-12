@@ -954,6 +954,8 @@ La 303 a la 305 son la tanda 5 (WhatsApp, Soporte e integraciones), del 2026-11-
 314. **La E18 espera también la migración de los 23 `PeriodicWorker`** (decisión del usuario del 2026-12-07; cambia la 310): para no arrastrar problemas, antes de la E18 se migran los 23 trabajos de fondo que consultan la base sin parar, con la épica KAN-398 (KAN-399 a KAN-404, con KAN-422 para el outbox de correo y WhatsApp). Cada uno pasa a Wolverine, si lo dispara un hecho, o a Hangfire, si corre por reloj, y se borran su lease, su `FOR UPDATE SKIP LOCKED` y su lugar de `IExclusiveSlots`. La E18 se contrasta con el código después de esa migración, porque su captura con archivos y su bajada de Meta nacen sobre lo migrado.
 315. **En «Mostrar si», «Fue respondida» y «Sin responder» sobre una pregunta anterior de Foto o Documento valen en el borrador y en la app, y en WhatsApp frenan con `ConditionNotSupported` (`reason: "file"`)** (decisión del usuario del 2026-12-08, de la revisión de la E19; sigue la 235): en Flow JSON 7.3 `PhotoPicker` y `DocumentPicker` devuelven un arreglo de objetos, no texto, así que el validador de Meta rechaza compararlos contra `''`, igual que en «Elegir varias» (`CheckboxGroup`). En lugar de quitar Foto y Documento de «Mostrar si», se pueden usar con `answered` y `unanswered` en el borrador, en la web y en la app (E20); en WhatsApp se frena con `WhatsApp.Flow.ConditionNotSupported` (`reason: "file"`), igual que «Elegir varias», con el aviso debajo de la condición y la salida «Pasar a «Solo en la app»» desde la E20. El usuario la confirmó el 2026-12-08 (KAN-465) frente a dos alternativas que se descartaron: mostrar siempre en WhatsApp la pregunta que depende del archivo, sin obligatoriedad, y que el servidor descarte la respuesta que no corresponde; y pasar a Flows con endpoint (`data_exchange`), con un par de claves por número, un endpoint público de menos de 10 s y estado entre pantallas. `data_exchange` queda para después de la E25, junto con las listas dependientes (191).
 
+316. **El importe de una transferencia debe ser positivo** (O47, E25). La validación fija `Amount` exige un monto mayor a cero. Un negativo o cero se marca para revisión y no permite la carga automática. Se conserva el signo leído y la persona puede corregirlo antes de confirmar. Se aplica cuando la pregunta usa `Amount` y preserva las reglas de las demás preguntas numéricas.
+
 **Condición del usuario para todas:** ninguna decisión copiada de ArquitecturaBase pasa por encima de [AGENTS.md](../../AGENTS.md) ni de [docs/rules](../rules/README.md); si una choca con una regla de acá, manda la regla de acá.
 
 ## 6. Qué tomar de ArquitecturaBase
@@ -1005,7 +1007,7 @@ Repo `C:\Users\ezequ\source\repos\ArquitecturaBase` y su front `ArquitecturaBase
 
 ## 7. Decisiones pendientes
 
-- **El monto negativo de un débito (O47, E25):** en una transferencia el monto es siempre positivo y un negativo resta en el tablero; queda por confirmar si la validación fija `Amount` exige monto positivo para dejar un negativo marcado y sin carga automática ([plan E25](2026-11-08-etapa-25-documentos.md#para-decidir), [spec E25](formularios/25-documentos.md)).
+Ninguna.
 
 Las de los traspasos 16 y 17, del 2026-11-23, pasaron a la §5 como decisiones 260 a 269, las de la tanda 1 del traspaso 18, del mismo día, como 270 a 273, las de su tanda 2 como 274 y 275, la de su tanda 3 como 276, las de su tanda 4 como 277 y 278, y la de su tanda 5, de ARCA, como 279, en su hoja de ruta.
 

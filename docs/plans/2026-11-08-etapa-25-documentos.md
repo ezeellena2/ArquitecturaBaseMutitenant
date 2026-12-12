@@ -158,4 +158,4 @@ Después de esta verificación van la revisión de arquitectura de Formularios (
 
 ## Para decidir
 
-- **El monto negativo de un débito** (O47 de allá, importante): un comprobante de débito muestra el importe con signo menos, y en una transferencia el monto es siempre positivo; un negativo resta en el tablero. Recomendada: la validación fija `Amount` pide un monto positivo, así un negativo queda marcado y no se carga solo.
+La decisión 316 resuelve O47. B1 valida `Amount > 0` y mantiene a la vista el valor leído si requiere corrección. Las pruebas de calificación y carga automática cubren negativos, cero y positivos.
