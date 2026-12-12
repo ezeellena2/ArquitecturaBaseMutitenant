@@ -35,7 +35,7 @@
 - `OpsDashboardTests` (E17, KAN-437), `MessagingSchemaDriftTests` (E17, KAN-439), `MessagingCodegenTests` (E17, KAN-439), `MetricTagsTests` (E9), `MessageQueueOutboxTests` (E17, KAN-439)
 - `QueuedMessageRunnerTests` (E17, KAN-439), `QueuedMessageShapeTests` (E17, KAN-439), `MessagingSchemaMigrationTests` (E17, KAN-439)
 - `DrainGateTests` (E17, KAN-422), `OutboxDrainSignalTests` (E17, KAN-401), `OutboxRescueTests` (E17, KAN-401), `FormPublicationExecutionTests` (E17, KAN-427)
-- `ScheduledJobDiscoveryArchitectureTests` (E18), `ScheduledJobFrequencyArchitectureTests` (E18) y `BannedSymbols.txt` (E18)
+- `ScheduledJobDiscoveryArchitectureTests` (E18), `ScheduledJobFrequencyArchitectureTests` (E18), `ExternalWaitQueueTests` (KAN-469) y `BannedSymbols.txt` (E18)
 
 ## Detalle
 [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) · [concurrencia](concurrencia.md) · [guardado](guardado.md) · [multitenancy](multitenancy.md)

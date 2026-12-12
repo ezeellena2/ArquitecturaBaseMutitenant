@@ -36,7 +36,7 @@
 
 ## Lo verifica
 - `SortIndexTests` (E2), `SearchIndexTests` (E2) y `GrowingCollectionContractTests` (E0)
-- `NoSyncOverAsyncTests` (E18), `QueryIndexPlanTests` (E18) y `ConstantQueryCountTests` (E18)
+- `NoSyncOverAsyncTests` (E18), `QueryIndexPlanTests` (E18), `ConstantQueryCountTests` (E18), `ExternalWaitQueueTests` (KAN-469) y `NoExternalCallInsideTransactionTests` (KAN-469)
 - `datos-y-api-guard.test.ts` (E18) y `LiveNoticesMultiCopyTests` (E18)
 
 ## Detalle

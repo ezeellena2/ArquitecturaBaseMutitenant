@@ -170,7 +170,7 @@ public sealed class QueuedMessageShapeTests
             .Select(definition => definition.Identity),
     ];
 
-    private static ServiceCollection BuildApplicationAndModuleServices()
+    internal static ServiceCollection BuildApplicationAndModuleServices()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
