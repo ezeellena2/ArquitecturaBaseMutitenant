@@ -295,6 +295,12 @@ public sealed record FormRecordDetailResponse(
     public Guid? PreviousRevisionId { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormPreviousApprovalResponse? PreviousApproval { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PreviousHasPdf { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CorrectionReason { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -317,6 +323,8 @@ public sealed record FormRecordDetailResponse(
 
     public override string ToString() => nameof(FormRecordDetailResponse);
 }
+
+public sealed record FormPreviousApprovalResponse(string? Name, DateTime AtUtc);
 
 /// <summary>Una pregunta de la versión sellada con que se cargó la respuesta, para su lectura como formulario (E15, 266).</summary>
 public sealed record FormRecordVersionQuestionResponse(

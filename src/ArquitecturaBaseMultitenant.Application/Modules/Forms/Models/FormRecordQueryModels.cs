@@ -275,6 +275,8 @@ public sealed record FormRecordDetailRow(
 {
     public Guid? SupersededBy { get; init; }
     public Guid? PreviousRevisionId { get; init; }
+    public FormPreviousApprovalRow? PreviousApproval { get; init; }
+    public bool PreviousHasPdf { get; init; }
     public string? CorrectionReason { get; init; }
     public uint Version { get; init; }
     public Guid? CorrectedByUserId { get; init; }
@@ -288,3 +290,5 @@ public sealed record FormRecordDetailRow(
 
     public override string ToString() => nameof(FormRecordDetailRow);
 }
+
+public sealed record FormPreviousApprovalRow(Guid? UserId, DateTime AtUtc);

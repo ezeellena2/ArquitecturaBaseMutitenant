@@ -33795,7 +33795,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Http.NotFound; Forms.Approval.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33822,23 +33822,23 @@
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Forms.Definition.NotFound.es": {
+                  "Forms.Approval.NotFound.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 404,
-                      "detail": "No encontramos el formulario.",
-                      "code": "Forms.Definition.NotFound",
+                      "detail": "No encontramos esa aprobación.",
+                      "code": "Forms.Approval.NotFound",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Forms.Definition.NotFound.en": {
+                  "Forms.Approval.NotFound.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 404,
-                      "detail": "We couldn't find the form.",
-                      "code": "Forms.Definition.NotFound",
+                      "detail": "We couldn't find that approval.",
+                      "code": "Forms.Approval.NotFound",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -33971,10 +33971,10 @@
           },
           {
             "status": 404,
-            "code": "Forms.Definition.NotFound",
+            "code": "Forms.Approval.NotFound",
             "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
+            "es": "No encontramos esa aprobación.",
+            "en": "We couldn't find that approval."
           },
           {
             "status": 429,
@@ -34128,7 +34128,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Forms.Approval.NotFound",
+            "description": "Not Found; Http.NotFound; Forms.Approval.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34152,26 +34152,6 @@
                       "status": 404,
                       "detail": "We couldn't find what you're looking for.",
                       "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos el formulario.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find the form.",
-                      "code": "Forms.Definition.NotFound",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -34314,13 +34294,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 404,
-            "code": "Forms.Definition.NotFound",
-            "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
           },
           {
             "status": 404,
@@ -34528,7 +34501,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Forms.Approval.NotFound",
+            "description": "Not Found; Http.NotFound; Forms.Approval.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34552,26 +34525,6 @@
                       "status": 404,
                       "detail": "We couldn't find what you're looking for.",
                       "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos el formulario.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find the form.",
-                      "code": "Forms.Definition.NotFound",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -34724,13 +34677,6 @@
           },
           {
             "status": 404,
-            "code": "Forms.Definition.NotFound",
-            "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
-          },
-          {
-            "status": 404,
             "code": "Forms.Approval.NotFound",
             "field": null,
             "es": "No encontramos esa aprobación.",
@@ -34827,7 +34773,7 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Approval.ReasonRequired; Forms.Record.ReasonTooLong",
+            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Request.Invalid; Forms.Approval.ReasonRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34874,6 +34820,26 @@
                       "traceId": "example-trace-id"
                     }
                   },
+                  "Request.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  },
                   "Forms.Approval.ReasonRequired.es": {
                     "value": {
                       "type": "about:blank",
@@ -34900,36 +34866,6 @@
                       "errors": {
                         "reason": [
                           "Write the reason for the rejection."
-                        ]
-                      }
-                    }
-                  },
-                  "Forms.Record.ReasonTooLong.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 400,
-                      "detail": "Hasta 500 caracteres.",
-                      "code": "Forms.Record.ReasonTooLong",
-                      "traceId": "example-trace-id",
-                      "errors": {
-                        "reason": [
-                          "Hasta 500 caracteres."
-                        ]
-                      }
-                    }
-                  },
-                  "Forms.Record.ReasonTooLong.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 400,
-                      "detail": "Up to 500 characters.",
-                      "code": "Forms.Record.ReasonTooLong",
-                      "traceId": "example-trace-id",
-                      "errors": {
-                        "reason": [
-                          "Up to 500 characters."
                         ]
                       }
                     }
@@ -35063,7 +34999,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Record.NotFound; Forms.Approval.NotFound",
+            "description": "Not Found; Http.NotFound; Forms.Approval.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35087,26 +35023,6 @@
                       "status": 404,
                       "detail": "We couldn't find what you're looking for.",
                       "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos esa respuesta.",
-                      "code": "Forms.Record.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find that response.",
-                      "code": "Forms.Record.NotFound",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -35401,17 +35317,17 @@
           },
           {
             "status": 404,
-            "code": "Forms.Record.NotFound",
-            "field": null,
-            "es": "No encontramos esa respuesta.",
-            "en": "We couldn't find that response."
-          },
-          {
-            "status": 404,
             "code": "Forms.Approval.NotFound",
             "field": null,
             "es": "No encontramos esa aprobación.",
             "en": "We couldn't find that approval."
+          },
+          {
+            "status": 400,
+            "code": "Request.Invalid",
+            "field": null,
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 409,
@@ -35440,13 +35356,6 @@
             "field": "reason",
             "es": "Escribí el motivo del rechazo.",
             "en": "Write the reason for the rejection."
-          },
-          {
-            "status": 400,
-            "code": "Forms.Record.ReasonTooLong",
-            "field": "reason",
-            "es": "Hasta 500 caracteres.",
-            "en": "Up to 500 characters."
           },
           {
             "status": 429,
@@ -45239,7 +45148,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45283,6 +45192,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -45343,33 +45272,13 @@
             }
           },
           "409": {
-            "description": "Conflict; Forms.Record.NotCorrectable; Forms.Record.Superseded; Forms.Record.AlreadyVoided",
+            "description": "Conflict; Forms.Record.Superseded; Forms.Record.AlreadyVoided; Forms.Definition.NotPublished",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Forms.Record.NotCorrectable.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "Esta respuesta ya no se puede corregir.",
-                      "code": "Forms.Record.NotCorrectable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.NotCorrectable.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "This response can no longer be corrected.",
-                      "code": "Forms.Record.NotCorrectable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Record.Superseded.es": {
                     "value": {
                       "type": "about:blank",
@@ -45407,6 +45316,26 @@
                       "status": 409,
                       "detail": "This response is already void.",
                       "code": "Forms.Record.AlreadyVoided",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotPublished.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Este formulario no tiene una versión publicada.",
+                      "code": "Forms.Definition.NotPublished",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotPublished.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "This form has no published version.",
+                      "code": "Forms.Definition.NotPublished",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -45539,13 +45468,6 @@
           },
           {
             "status": 409,
-            "code": "Forms.Record.NotCorrectable",
-            "field": null,
-            "es": "Esta respuesta ya no se puede corregir.",
-            "en": "This response can no longer be corrected."
-          },
-          {
-            "status": 409,
             "code": "Forms.Record.Superseded",
             "field": null,
             "es": "Esta versión ya se reemplazó.",
@@ -45557,6 +45479,20 @@
             "field": null,
             "es": "Esta respuesta ya está anulada.",
             "en": "This response is already void."
+          },
+          {
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
+            "field": null,
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Definition.NotPublished",
+            "field": null,
+            "es": "Este formulario no tiene una versión publicada.",
+            "en": "This form has no published version."
           },
           {
             "status": 429,
@@ -45881,33 +45817,13 @@
             }
           },
           "409": {
-            "description": "Conflict; Forms.Record.NotCorrectable; Forms.Record.Superseded; Forms.Record.AlreadyVoided; Forms.Definition.NotPublished; Forms.Offer.CatalogUnavailable; Forms.Offer.PresentationInvalid; Forms.Offer.FilterUnavailable; Forms.Offer.RecipientDataMissing",
+            "description": "Conflict; Forms.Record.Superseded; Forms.Record.AlreadyVoided; Forms.Definition.NotPublished; Forms.Offer.CatalogUnavailable; Forms.Offer.PresentationInvalid; Forms.Offer.FilterUnavailable; Forms.Offer.RecipientDataMissing",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Forms.Record.NotCorrectable.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "Esta respuesta ya no se puede corregir.",
-                      "code": "Forms.Record.NotCorrectable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.NotCorrectable.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "This response can no longer be corrected.",
-                      "code": "Forms.Record.NotCorrectable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Record.Superseded.es": {
                     "value": {
                       "type": "about:blank",
@@ -46184,13 +46100,6 @@
           },
           {
             "status": 409,
-            "code": "Forms.Record.NotCorrectable",
-            "field": null,
-            "es": "Esta respuesta ya no se puede corregir.",
-            "en": "This response can no longer be corrected."
-          },
-          {
-            "status": 409,
             "code": "Forms.Record.Superseded",
             "field": null,
             "es": "Esta versión ya se reemplazó.",
@@ -46391,30 +46300,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong; Request.Invalid; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid; Users.Email.Invalid",
+            "description": "Bad Request; Request.Invalid; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid; Users.Email.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -46496,26 +46405,6 @@
                           "Up to 500 characters."
                         ]
                       }
-                    }
-                  },
-                  "Request.Invalid.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 400,
-                      "detail": "La solicitud tiene un formato inválido.",
-                      "code": "Request.Invalid",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Request.Invalid.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 400,
-                      "detail": "The request has an invalid format.",
-                      "code": "Request.Invalid",
-                      "traceId": "example-trace-id"
                     }
                   },
                   "Forms.Entry.UploadTimedOut.es": {
@@ -46789,11 +46678,210 @@
             }
           },
           "409": {
-            "description": "Conflict; Request.InProgress; General.ConcurrencyConflict; Forms.Record.NotCorrectable; Forms.Record.Superseded; Forms.Record.AlreadyVoided; Forms.Definition.NotPublished; Forms.Entry.VersionChanged; Forms.Record.ReplayConflict; Forms.Record.OptionWithdrawn; Forms.Offer.RecipientDataMissing",
+            "description": "Conflict; Request.InProgress; General.ConcurrencyConflict; Forms.Record.Superseded; Forms.Record.AlreadyVoided; Forms.Definition.NotPublished; Forms.Entry.VersionChanged; Forms.Record.OptionWithdrawn; Forms.Offer.RecipientDataMissing",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "required": [
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "instance": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "retryAfter": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "attemptsLeft": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "dailyLimit": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "dailyResetAtUtc": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "date-time"
+                    },
+                    "monthlyResetAtUtc": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "date-time"
+                    },
+                    "n": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "uses": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "invalidCount": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "invalidRows": {
+                      "maxItems": 50,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "required": [
+                          "position",
+                          "itemId",
+                          "text",
+                          "reason"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer",
+                            "format": "int32"
+                          },
+                          "itemId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "enum": [
+                              "required",
+                              "range",
+                              "length",
+                              "invalid"
+                            ],
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "length": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "publicationId": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "uuid"
+                    },
+                    "forms": {
+                      "maxItems": 3,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/FormCatalogFieldUsage"
+                      }
+                    },
+                    "issues": {
+                      "maxItems": 200,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/FormPublicationIssueResponse"
+                      }
+                    },
+                    "count": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "dataName": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "fieldLabel": {
+                      "type": "string",
+                      "description": "Etiqueta de la pregunta cuya opción fue retirada, si está disponible."
+                    }
+                  }
                 },
                 "examples": {
                   "Request.InProgress.es": {
@@ -46844,26 +46932,6 @@
                           "Someone else changed this. Review the latest version before saving."
                         ]
                       }
-                    }
-                  },
-                  "Forms.Record.NotCorrectable.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "Esta respuesta ya no se puede corregir.",
-                      "code": "Forms.Record.NotCorrectable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.NotCorrectable.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "This response can no longer be corrected.",
-                      "code": "Forms.Record.NotCorrectable",
-                      "traceId": "example-trace-id"
                     }
                   },
                   "Forms.Record.Superseded.es": {
@@ -46943,26 +47011,6 @@
                       "status": 409,
                       "detail": "The form has a new version. Switch to it to send: what you entered is kept.",
                       "code": "Forms.Entry.VersionChanged",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.ReplayConflict.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "La respuesta llegó otra vez, distinta.",
-                      "code": "Forms.Record.ReplayConflict",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.ReplayConflict.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The response arrived again, different.",
-                      "code": "Forms.Record.ReplayConflict",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -47256,10 +47304,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 400,
@@ -47298,13 +47346,6 @@
           },
           {
             "status": 409,
-            "code": "Forms.Record.NotCorrectable",
-            "field": null,
-            "es": "Esta respuesta ya no se puede corregir.",
-            "en": "This response can no longer be corrected."
-          },
-          {
-            "status": 409,
             "code": "Forms.Record.Superseded",
             "field": null,
             "es": "Esta versión ya se reemplazó.",
@@ -47316,20 +47357,6 @@
             "field": null,
             "es": "Esta respuesta ya está anulada.",
             "en": "This response is already void."
-          },
-          {
-            "status": 400,
-            "code": "Forms.Record.ReasonRequired",
-            "field": "reason",
-            "es": "Escribí el motivo.",
-            "en": "Write the reason."
-          },
-          {
-            "status": 400,
-            "code": "Forms.Record.ReasonTooLong",
-            "field": "reason",
-            "es": "Hasta 500 caracteres.",
-            "en": "Up to 500 characters."
           },
           {
             "status": 403,
@@ -47347,10 +47374,17 @@
           },
           {
             "status": 400,
-            "code": "Request.Invalid",
-            "field": null,
-            "es": "La solicitud tiene un formato inválido.",
-            "en": "The request has an invalid format."
+            "code": "Forms.Record.ReasonRequired",
+            "field": "reason",
+            "es": "Escribí el motivo.",
+            "en": "Write the reason."
+          },
+          {
+            "status": 400,
+            "code": "Forms.Record.ReasonTooLong",
+            "field": "reason",
+            "es": "Hasta 500 caracteres.",
+            "en": "Up to 500 characters."
           },
           {
             "status": 409,
@@ -47358,13 +47392,6 @@
             "field": null,
             "es": "El formulario tiene una versión nueva. Pasá a ella para enviar: lo que cargaste se conserva.",
             "en": "The form has a new version. Switch to it to send: what you entered is kept."
-          },
-          {
-            "status": 409,
-            "code": "Forms.Record.ReplayConflict",
-            "field": null,
-            "es": "La respuesta llegó otra vez, distinta.",
-            "en": "The response arrived again, different."
           },
           {
             "status": 409,
@@ -47520,30 +47547,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong",
+            "description": "Bad Request; Request.Invalid; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -47664,7 +47691,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -47708,6 +47735,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -47768,7 +47815,7 @@
             }
           },
           "409": {
-            "description": "Conflict; Request.InProgress; General.ConcurrencyConflict; Forms.Record.NotCorrectable; Forms.Record.Superseded; Forms.Record.AlreadyVoided",
+            "description": "Conflict; Request.InProgress; General.ConcurrencyConflict; Forms.Record.Superseded; Forms.Record.AlreadyVoided",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -47823,26 +47870,6 @@
                           "Someone else changed this. Review the latest version before saving."
                         ]
                       }
-                    }
-                  },
-                  "Forms.Record.NotCorrectable.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "Esta respuesta ya no se puede corregir.",
-                      "code": "Forms.Record.NotCorrectable",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.NotCorrectable.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "This response can no longer be corrected.",
-                      "code": "Forms.Record.NotCorrectable",
-                      "traceId": "example-trace-id"
                     }
                   },
                   "Forms.Record.Superseded.es": {
@@ -48039,10 +48066,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 400,
@@ -48081,13 +48108,6 @@
           },
           {
             "status": 409,
-            "code": "Forms.Record.NotCorrectable",
-            "field": null,
-            "es": "Esta respuesta ya no se puede corregir.",
-            "en": "This response can no longer be corrected."
-          },
-          {
-            "status": 409,
             "code": "Forms.Record.Superseded",
             "field": null,
             "es": "Esta versión ya se reemplazó.",
@@ -48099,6 +48119,13 @@
             "field": null,
             "es": "Esta respuesta ya está anulada.",
             "en": "This response is already void."
+          },
+          {
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
+            "field": null,
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 400,
@@ -54182,30 +54209,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed",
+            "description": "Bad Request; Request.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -54299,10 +54326,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 404,
@@ -54807,7 +54834,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -54851,6 +54878,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -54911,7 +54958,7 @@
             }
           },
           "409": {
-            "description": "Conflict; Forms.Record.NotCorrectable; Forms.Record.Superseded; Forms.Record.AlreadyVoided",
+            "description": "Conflict; Forms.Record.NotCorrectable; Forms.Record.Superseded; Forms.Record.AlreadyVoided; Forms.Definition.NotPublished",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -54975,6 +55022,26 @@
                       "status": 409,
                       "detail": "This response is already void.",
                       "code": "Forms.Record.AlreadyVoided",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotPublished.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Este formulario no tiene una versión publicada.",
+                      "code": "Forms.Definition.NotPublished",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotPublished.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "This form has no published version.",
+                      "code": "Forms.Definition.NotPublished",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -55125,6 +55192,20 @@
             "field": null,
             "es": "Esta respuesta ya está anulada.",
             "en": "This response is already void."
+          },
+          {
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
+            "field": null,
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Definition.NotPublished",
+            "field": null,
+            "es": "Este formulario no tiene una versión publicada.",
+            "en": "This form has no published version."
           },
           {
             "status": 429,
@@ -55959,30 +56040,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong; Request.Invalid; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid; Users.Email.Invalid",
+            "description": "Bad Request; Request.Invalid; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong; Forms.Entry.UploadTimedOut; Forms.Entry.AnswersInvalid; Forms.Record.LocationInvalid; Users.Email.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -56064,26 +56145,6 @@
                           "Up to 500 characters."
                         ]
                       }
-                    }
-                  },
-                  "Request.Invalid.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 400,
-                      "detail": "La solicitud tiene un formato inválido.",
-                      "code": "Request.Invalid",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Request.Invalid.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 400,
-                      "detail": "The request has an invalid format.",
-                      "code": "Request.Invalid",
-                      "traceId": "example-trace-id"
                     }
                   },
                   "Forms.Entry.UploadTimedOut.es": {
@@ -56357,11 +56418,210 @@
             }
           },
           "409": {
-            "description": "Conflict; Request.InProgress; General.ConcurrencyConflict; Forms.Record.NotCorrectable; Forms.Record.Superseded; Forms.Record.AlreadyVoided; Forms.Definition.NotPublished; Forms.Entry.VersionChanged; Forms.Record.ReplayConflict; Forms.Record.OptionWithdrawn; Forms.Offer.RecipientDataMissing",
+            "description": "Conflict; Request.InProgress; General.ConcurrencyConflict; Forms.Record.NotCorrectable; Forms.Record.Superseded; Forms.Record.AlreadyVoided; Forms.Definition.NotPublished; Forms.Entry.VersionChanged; Forms.Record.OptionWithdrawn; Forms.Offer.RecipientDataMissing",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "required": [
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "instance": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "retryAfter": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "attemptsLeft": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "dailyLimit": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "dailyResetAtUtc": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "date-time"
+                    },
+                    "monthlyResetAtUtc": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "date-time"
+                    },
+                    "n": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "uses": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "invalidCount": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "invalidRows": {
+                      "maxItems": 50,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "required": [
+                          "position",
+                          "itemId",
+                          "text",
+                          "reason"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer",
+                            "format": "int32"
+                          },
+                          "itemId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "enum": [
+                              "required",
+                              "range",
+                              "length",
+                              "invalid"
+                            ],
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "length": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "publicationId": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "format": "uuid"
+                    },
+                    "forms": {
+                      "maxItems": 3,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/FormCatalogFieldUsage"
+                      }
+                    },
+                    "issues": {
+                      "maxItems": 200,
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/FormPublicationIssueResponse"
+                      }
+                    },
+                    "count": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "dataName": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "fieldLabel": {
+                      "type": "string",
+                      "description": "Etiqueta de la pregunta cuya opción fue retirada, si está disponible."
+                    }
+                  }
                 },
                 "examples": {
                   "Request.InProgress.es": {
@@ -56511,26 +56771,6 @@
                       "status": 409,
                       "detail": "The form has a new version. Switch to it to send: what you entered is kept.",
                       "code": "Forms.Entry.VersionChanged",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.ReplayConflict.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "La respuesta llegó otra vez, distinta.",
-                      "code": "Forms.Record.ReplayConflict",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Record.ReplayConflict.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The response arrived again, different.",
-                      "code": "Forms.Record.ReplayConflict",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -56824,10 +57064,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 400,
@@ -56886,20 +57126,6 @@
             "en": "This response is already void."
           },
           {
-            "status": 400,
-            "code": "Forms.Record.ReasonRequired",
-            "field": "reason",
-            "es": "Escribí el motivo.",
-            "en": "Write the reason."
-          },
-          {
-            "status": 400,
-            "code": "Forms.Record.ReasonTooLong",
-            "field": "reason",
-            "es": "Hasta 500 caracteres.",
-            "en": "Up to 500 characters."
-          },
-          {
             "status": 403,
             "code": "Forms.Record.NotAllowed",
             "field": null,
@@ -56915,10 +57141,17 @@
           },
           {
             "status": 400,
-            "code": "Request.Invalid",
-            "field": null,
-            "es": "La solicitud tiene un formato inválido.",
-            "en": "The request has an invalid format."
+            "code": "Forms.Record.ReasonRequired",
+            "field": "reason",
+            "es": "Escribí el motivo.",
+            "en": "Write the reason."
+          },
+          {
+            "status": 400,
+            "code": "Forms.Record.ReasonTooLong",
+            "field": "reason",
+            "es": "Hasta 500 caracteres.",
+            "en": "Up to 500 characters."
           },
           {
             "status": 409,
@@ -56926,13 +57159,6 @@
             "field": null,
             "es": "El formulario tiene una versión nueva. Pasá a ella para enviar: lo que cargaste se conserva.",
             "en": "The form has a new version. Switch to it to send: what you entered is kept."
-          },
-          {
-            "status": 409,
-            "code": "Forms.Record.ReplayConflict",
-            "field": null,
-            "es": "La respuesta llegó otra vez, distinta.",
-            "en": "The response arrived again, different."
           },
           {
             "status": 409,
@@ -57088,30 +57314,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong",
+            "description": "Bad Request; Request.Invalid; Request.IdempotencyKeyRequired; Forms.Record.ReasonRequired; Forms.Record.ReasonTooLong",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -57232,7 +57458,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Record.NotAllowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -57276,6 +57502,26 @@
                       "status": 403,
                       "detail": "Accept the current terms to continue.",
                       "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Ya no puede responder formularios.",
+                      "code": "Forms.Record.NotAllowed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Record.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "They can no longer answer forms.",
+                      "code": "Forms.Record.NotAllowed",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -57607,10 +57853,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 400,
@@ -57667,6 +57913,13 @@
             "field": null,
             "es": "Esta respuesta ya está anulada.",
             "en": "This response is already void."
+          },
+          {
+            "status": 403,
+            "code": "Forms.Record.NotAllowed",
+            "field": null,
+            "es": "Ya no puede responder formularios.",
+            "en": "They can no longer answer forms."
           },
           {
             "status": 400,
@@ -66023,7 +66276,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Revisión aplicada, tarea, actividad de la respuesta y copia PDF si ya quedó confirmada.",
+        "description": "Revisión aplicada, tarea, actividad y copia PDF confirmada. Los reintentos y las revisiones de entrega se devuelven por cursor, de los más nuevos a los más viejos.",
         "parameters": [
           {
             "name": "id",
@@ -66042,6 +66295,25 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "deliveryAfter",
+            "in": "query",
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string",
+              "description": "Cursor opaco de la página anterior del historial de entregas."
+            }
+          },
+          {
+            "name": "deliveryLimit",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 10
+            }
           }
         ],
         "responses": {
@@ -66057,6 +66329,58 @@
                     "value": {
                       "ruleRevision": 1,
                       "activity": [ ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed; Request.Invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
                     }
                   }
                 }
@@ -66314,6 +66638,20 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 400,
+            "code": "Request.Invalid",
+            "field": null,
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 404,
@@ -66597,30 +66935,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed",
+            "description": "Bad Request; Request.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -66714,10 +67052,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 404,
@@ -67520,30 +67858,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Forms.Rules.Invalid; Forms.Rules.TooMany; Forms.Rules.PlaceholderInvalid; Forms.Rules.OptionUnavailable",
+            "description": "Bad Request; Request.Invalid; Forms.Rules.Invalid; Forms.Rules.TooMany; Forms.Rules.PlaceholderInvalid; Forms.Rules.OptionUnavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -67987,10 +68325,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 409,
@@ -70756,30 +71094,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Forms.PdfDesign.Invalid",
+            "description": "Bad Request; Request.Invalid; Forms.PdfDesign.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -71113,10 +71451,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 409,
@@ -71228,30 +71566,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Forms.PdfDesign.Invalid",
+            "description": "Bad Request; Request.Invalid; Forms.PdfDesign.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -71543,10 +71881,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 404,
@@ -71661,30 +71999,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired",
+            "description": "Bad Request; Request.Invalid; Request.IdempotencyKeyRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -72080,10 +72418,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 400,
@@ -72236,30 +72574,30 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired",
+            "description": "Bad Request; Request.Invalid; Request.IdempotencyKeyRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -72655,10 +72993,10 @@
           },
           {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 400,
@@ -154525,6 +154863,31 @@
         },
         "description": "Resultado por cursor, sin conteo total sobre tablas que solo crecen."
       },
+      "CursorResultOfFormWorkflowDeliveryEventResponse": {
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormWorkflowDeliveryEventResponse"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "description": "Resultado por cursor, sin conteo total sobre tablas que solo crecen."
+      },
       "CursorResultOfOrganizationAuditEntryResponse": {
         "required": [
           "items",
@@ -154735,6 +155098,14 @@
           }
         },
         "description": "Exportación de hasta 10.000 respuestas filtradas y ordenadas a Excel (E15)."
+      },
+      "FormActionDeliveryEventKind": {
+        "enum": [
+          "Retry",
+          "RetryRecipient",
+          "Review"
+        ],
+        "type": "string"
       },
       "FormActionExecutionState": {
         "enum": [
@@ -158878,6 +159249,24 @@
         },
         "description": "El enlace interactivo temporal de la vista oficial de Meta (E14, §5 y decisión 176)."
       },
+      "FormPreviousApprovalResponse": {
+        "required": [
+          "atUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "atUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "FormPublicationAcceptedResponse": {
         "required": [
           "publicationId",
@@ -159937,7 +160326,14 @@
           "answers": {
             "type": "object",
             "additionalProperties": {
-              "$ref": "#/components/schemas/FormRecordValueResponse"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FormRecordValueResponse"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "rows": {
@@ -160112,6 +160508,19 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "previousApproval": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormPreviousApprovalResponse"
+              }
+            ]
+          },
+          "previousHasPdf": {
+            "type": "boolean"
           },
           "correctionReason": {
             "type": [
@@ -161192,6 +161601,16 @@
                 "$ref": "#/components/schemas/FormWorkflowPdfResponse"
               }
             ]
+          },
+          "deliveryHistory": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CursorResultOfFormWorkflowDeliveryEventResponse"
+              }
+            ]
           }
         }
       },
@@ -162167,6 +162586,47 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "FormWorkflowDeliveryEventResponse": {
+        "required": [
+          "id",
+          "kind",
+          "moment",
+          "executionId",
+          "by",
+          "atUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FormActionDeliveryEventKind"
+          },
+          "moment": {
+            "$ref": "#/components/schemas/FormWorkflowMoment"
+          },
+          "executionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipientId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "by": {
+            "type": "string"
+          },
+          "atUtc": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

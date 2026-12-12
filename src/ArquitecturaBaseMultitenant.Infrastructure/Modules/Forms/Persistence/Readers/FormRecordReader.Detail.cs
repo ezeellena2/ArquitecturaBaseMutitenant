@@ -17,10 +17,15 @@ internal sealed partial class FormRecordReader
         var current = FormRecordQueryFilters.Records(context, tenantId, query with { IncludeVoided = true });
         var revisions = FormRecordQueryFilters.Records(context, tenantId, query, includeSuperseded: true);
         var records = revisions.Where(record => record.Id == recordId);
+        var approvals = context.Set<FormApprovalTask>().AsNoTracking()
+            .Where(task => task.TenantId == tenantId && task.DefinitionId == query.DefinitionId && task.DecidedAtUtc != null);
+        var documents = DocumentRecordIds(tenantId);
         var found = await (from record in records
                            join row in records.Select(PageRow(tenantId, query.DefinitionId)) on record.Id equals row.Id
                            join version in context.Set<FormVersion>().AsNoTracking().Where(version => version.TenantId == tenantId)
                                on record.VersionId equals version.Id
+                           let previousId = revisions.Where(previous => previous.Id == record.CorrectionOfRecordId
+                               && previous.Number == record.Number).Select(previous => (Guid?)previous.Id).FirstOrDefault()
                            select new
                            {
                                Row = row,
@@ -36,12 +41,14 @@ internal sealed partial class FormRecordReader
                                version.TitlesJson,
                                SupersededBy = record.SupersededAtUtc == null ? null : current.Where(latest => latest.Number == record.Number)
                                    .Select(latest => (Guid?)latest.Id).FirstOrDefault(),
-                               PreviousRevisionId = query.OwnRespondentUserId == null ? record.CorrectionOfRecordId
-                                   : revisions.Where(previous => previous.Id == record.CorrectionOfRecordId && previous.Number == record.Number)
-                                       .Select(previous => (Guid?)previous.Id).FirstOrDefault(),
-                               Rejection = query.OwnRespondentUserId == null ? null : context.Set<FormApprovalTask>().AsNoTracking()
-                                   .Where(task => task.TenantId == tenantId && task.DefinitionId == record.DefinitionId && task.RecordId == record.Id
-                                       && task.State == FormApprovalState.Rejected && task.DecidedAtUtc != null)
+                               PreviousRevisionId = previousId,
+                               PreviousApproval = approvals.Where(task => task.RecordId == previousId && task.State == FormApprovalState.Approved)
+                                   .OrderByDescending(task => task.DecidedAtUtc).ThenByDescending(task => task.Id)
+                                   .Select(task => new FormPreviousApprovalRow(query.OwnRespondentUserId == null ? task.DecidedByUserId : null,
+                                       task.DecidedAtUtc!.Value)).FirstOrDefault(),
+                               PreviousHasPdf = documents.Any(id => id == previousId),
+                               Rejection = query.OwnRespondentUserId == null ? null : approvals
+                                   .Where(task => task.RecordId == record.Id && task.State == FormApprovalState.Rejected)
                                    .OrderByDescending(task => task.DecidedAtUtc).ThenByDescending(task => task.Id)
                                    .Select(task => new FormOwnRejectionResponse(task.Reason, task.DecidedAtUtc!.Value)).FirstOrDefault(),
                            })
@@ -57,6 +64,8 @@ internal sealed partial class FormRecordReader
         {
             SupersededBy = found.SupersededBy,
             PreviousRevisionId = found.PreviousRevisionId,
+            PreviousApproval = found.PreviousApproval,
+            PreviousHasPdf = found.PreviousHasPdf,
             CorrectionReason = found.CorrectionReason,
             Version = found.Version,
             CorrectedByUserId = found.CorrectedByUserId,

@@ -26,7 +26,7 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
         var isWeb = detail.Record.Channel == FormRecord.WebChannel;
         var origin = isWeb ? null : await origins.FindAsync(detail.SourceKey, ct);
         var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, detail.Files,
-            [origin?.SentByUserId, detail.CorrectedByUserId, detail.VoidedByUserId],
+            [origin?.SentByUserId, detail.CorrectedByUserId, detail.VoidedByUserId, detail.PreviousApproval?.UserId],
             detail.ItemValues, ct);
         var canChange = await mutation.CanChangeAsync(detail.Record.RespondentUserId, detail.Record.State,
             schema.OwnRespondentUserId is not null, ct);
@@ -61,6 +61,10 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
             HasPdf = row.HasPdf,
             SupersededBy = detail.SupersededBy,
             PreviousRevisionId = detail.PreviousRevisionId,
+            PreviousApproval = detail.PreviousApproval is { } previous
+                ? new FormPreviousApprovalResponse(schema.OwnRespondentUserId is null ? ActorName(names, previous.UserId) : null, previous.AtUtc)
+                : null,
+            PreviousHasPdf = detail.PreviousHasPdf,
             CorrectionReason = detail.CorrectionReason,
             Version = detail.Version,
             CanCorrect = canChange,

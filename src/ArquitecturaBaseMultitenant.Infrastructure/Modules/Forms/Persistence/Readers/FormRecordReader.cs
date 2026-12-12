@@ -20,11 +20,7 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
 {
     private Expression<Func<FormRecord, FormRecordPageRow>> PageRow(Guid tenantId, Guid definitionId)
     {
-        var documents = from document in context.Set<FormRecordDocument>().AsNoTracking()
-                        where document.TenantId == tenantId
-                        join file in context.Set<StoredFile>().AsNoTracking().Where(file => file.TenantId == tenantId
-                            && file.ReleasedAtUtc == null) on document.FileId equals file.Id
-                        select document.RecordId;
+        var documents = DocumentRecordIds(tenantId);
         var unresolvedIds = FormRecordQueryFilters.UnresolvedRecordIds(context, tenantId, definitionId);
         return record => new FormRecordPageRow
         {
@@ -44,6 +40,13 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
             HasUnresolvedActions = unresolvedIds.Any(id => id == record.Id),
         };
     }
+
+    private IQueryable<Guid> DocumentRecordIds(Guid tenantId) =>
+        from document in context.Set<FormRecordDocument>().AsNoTracking()
+        where document.TenantId == tenantId
+        join file in context.Set<StoredFile>().AsNoTracking().Where(file => file.TenantId == tenantId
+            && file.ReleasedAtUtc == null) on document.FileId equals file.Id
+        select document.RecordId;
 
     public async Task<FormRecordSchemaSourceRow?> FindSchemaSourceAsync(Guid formId, CancellationToken ct, Guid? ownRespondentUserId = null)
     {

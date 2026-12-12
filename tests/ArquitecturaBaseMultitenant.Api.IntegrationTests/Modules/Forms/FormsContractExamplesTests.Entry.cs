@@ -102,14 +102,19 @@ public sealed partial class FormsContractExamplesTests
         await RecordEntryReadExamplesAsync(formId, ids[0], unpublished, customer);
         var record = await RecordEntrySubmitExamplesAsync(host.Services, tenantId, ownerId, formId, version, ids);
         await RecordOwnEntryExamplesAsync(formId, record);
-        await RecordEntryCatalogErrorsAsync(host.Services, tenantId, customer, channel);
-        await RecordEntryPresentationErrorAsync(host.Services, tenantId, formId, version, ids[0]);
-        await RecordEntryUnavailableExamplesAsync(unpublished, customer, formId, version, ids[0]);
+        await RecordEntryCatalogErrorsAsync(host.Services, tenantId, ownerId, customer, channel);
         await RecordEntryLocationExamplesAsync(channel);
 
         var permissions = host.Services.GetRequiredService<EntryExamplePermissions>();
         permissions.RevokeAfterAuthorization = true;
         await RecordEntryAccessChangedAsync(formId, version, ids[0], record);
+        permissions.RevokeAfterAuthorization = false;
+        await RecordCorrectionExamplesAsync(host.Services, tenantId, ownerId, formId, version, record, ids);
+        await RecordActionRetryExamplesAsync(host.Services, tenantId, ownerId, formId, version);
+        await RecordCorrectionAccessErrorsAsync(host, tenantId, formId, version, ids[0]);
+        await RecordEntryPresentationErrorAsync(host.Services, tenantId, ownerId, formId, version, ids[0]);
+        await RecordEntryUnavailableExamplesAsync(unpublished, customer, formId, version, ids[0]);
+        await RecordUnpublishedCorrectionExamplesAsync(host.Services, tenantId, ownerId, formId, version, ids[0]);
     }
 
     private async Task RecordEntryLocationExamplesAsync(FormPublicationsTests.FakeFormChannel channel)
@@ -136,6 +141,12 @@ public sealed partial class FormsContractExamplesTests
         Assert.Equal("location", point.GetProperty("kind").GetString());
         Assert.Equal(-34.603723m, point.GetProperty("latitude").GetDecimal());
         Assert.Equal(-58.381593m, point.GetProperty("longitude").GetDecimal());
+        foreach (var own in new[] { true, false })
+        {
+            var malformed = await CorrectionExampleAsync(new WorkflowExample(form, record, own), "Corregir con una ubicación fuera de rango",
+                version, detail.GetProperty("version").GetUInt32(), [new { fieldId, value = new { latitude = 90.01m, longitude = -58m } }]);
+            AssertContractCode(malformed, FormRecordErrors.LocationInvalidCode);
+        }
     }
 
     private async Task<JsonElement> CreateEntryExampleFormAsync(string name, string prefix, string audience, object[] questions)
@@ -256,7 +267,7 @@ public sealed partial class FormsContractExamplesTests
         return record;
     }
 
-    private async Task RecordEntryCatalogErrorsAsync(IServiceProvider services, Guid tenantId, Guid customer,
+    private async Task RecordEntryCatalogErrorsAsync(IServiceProvider services, Guid tenantId, Guid ownerId, Guid customer,
         FormPublicationsTests.FakeFormChannel channel)
     {
         var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"));
@@ -282,6 +293,14 @@ public sealed partial class FormsContractExamplesTests
         var option = await GetAsync("Opciones de carga sin el dato de la persona", EntryOptions, EntryOptionsUrl(form, field));
         AssertContractCode(option, FormOfferErrors.RecipientDataMissingCode);
         await SendEntryExampleAsync("Enviar una opción sin el dato de la persona", form, version, [new { fieldId = field, value = Guid.NewGuid() }]);
+        var record = await AddExampleRecordAsync(services, tenantId, ownerId, form, version);
+        foreach (var own in new[] { true, false })
+        {
+            var sample = new WorkflowExample(form, record.Id, own);
+            await WorkflowGetAsync(sample, "Opciones de corrección sin el dato de la persona", CorrectionsOptions, OptionsUrl(field));
+            await CorrectionExampleAsync(sample, "Corregir una opción sin el dato de la persona", version, record.Version,
+                [new { fieldId = field, value = Guid.NewGuid() }]);
+        }
 
         await using var scope = services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
@@ -294,12 +313,18 @@ public sealed partial class FormsContractExamplesTests
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         await GetAsync("Opciones de carga con un filtro de persona retirado", EntryOptions, EntryOptionsUrl(form, field));
+        foreach (var own in new[] { true, false })
+            await WorkflowGetAsync(new WorkflowExample(form, record.Id, own), "Opciones de corrección con un filtro retirado",
+                CorrectionsOptions, OptionsUrl(field));
         await work.ExecuteInTransactionAsync(async ct =>
         {
             (await db.Set<FormCatalog>().SingleAsync(item => item.Id == providers.Id, ct)).Deactivate();
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         await GetAsync("Opciones de carga de un catálogo retirado", EntryOptions, EntryOptionsUrl(form, field));
+        foreach (var own in new[] { true, false })
+            await WorkflowGetAsync(new WorkflowExample(form, record.Id, own), "Opciones de corrección de un catálogo retirado",
+                CorrectionsOptions, OptionsUrl(field));
     }
 
     private async Task RecordCustomerDependentListErrorAsync(Guid customer, Guid zones, Guid providers, Guid field)
@@ -321,7 +346,7 @@ public sealed partial class FormsContractExamplesTests
         AssertContractCode(error, FormDraftErrors.DependentListForCustomersCode);
     }
 
-    private async Task RecordEntryPresentationErrorAsync(IServiceProvider services, Guid tenantId, Guid form, Guid version, Guid field)
+    private async Task RecordEntryPresentationErrorAsync(IServiceProvider services, Guid tenantId, Guid ownerId, Guid form, Guid version, Guid field)
     {
         await using var inner = services.CreateAsyncScope();
         var provider = inner.ServiceProvider;
@@ -338,7 +363,12 @@ public sealed partial class FormsContractExamplesTests
             db.Entry(published).Property(item => item.QuestionsJson).CurrentValue = questions.ToJsonString();
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
-        await GetAsync("Opciones de carga con una presentación de catálogo anterior inválida", EntryOptions, EntryOptionsUrl(form, field));
+        var entry = await GetAsync("Opciones de carga con una presentación de catálogo anterior inválida", EntryOptions, EntryOptionsUrl(form, field));
+        AssertContractCode(entry, FormOfferErrors.PresentationInvalidCode);
+        var record = await AddExampleRecordAsync(services, tenantId, ownerId, form, version);
+        foreach (var own in new[] { true, false })
+            await WorkflowGetAsync(new WorkflowExample(form, record.Id, own), "Opciones de corrección con una presentación anterior inválida",
+                CorrectionsOptions, OptionsUrl(field));
     }
 
     private async Task RecordOwnEntryExamplesAsync(Guid formId, Guid recordId)
@@ -433,6 +463,7 @@ public sealed partial class FormsContractExamplesTests
     private sealed class EntryExamplePermissions
     {
         public bool RevokeAfterAuthorization { get; set; }
+        public Guid? StaleRecordPermissionsFor { get; set; }
     }
 
     private sealed class EntryExampleUploadTimeout : IStartupFilter
@@ -480,6 +511,8 @@ public sealed partial class FormsContractExamplesTests
         public async Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid tenantId, Guid userId, CancellationToken ct)
         {
             var permissions = await inner.GetOrganizationPermissionsAsync(tenantId, userId, ct);
+            if (probe.StaleRecordPermissionsFor == userId)
+                return [.. permissions, Permissions.Forms.RecordsCreate, Permissions.Forms.RecordsRead, Permissions.Forms.RecordsCorrect];
             return probe.RevokeAfterAuthorization && ++_reads > 1
                 ? [.. permissions.Where(permission => permission != Permissions.Forms.RecordsCreate)]
                 : permissions;

@@ -581,6 +581,8 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
 
         await RecordFormLogicExamplesAsync();
         await RecordFormEntryExamplesAsync();
+        await RecordApprovalExamplesAsync();
+        await RecordRuleDesignExamplesAsync();
 
         _recorder.Publish();
     }

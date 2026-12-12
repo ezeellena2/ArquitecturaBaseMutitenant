@@ -2993,7 +2993,8 @@
             "retirement": null,
             "canLoad": false,
             "appOnly": false,
-            "whatsAppConnected": true
+            "whatsAppConnected": true,
+            "pending": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000021",
@@ -3014,7 +3015,8 @@
             "retirement": null,
             "canLoad": false,
             "appOnly": false,
-            "whatsAppConnected": true
+            "whatsAppConnected": true,
+            "pending": 0
           }
         ],
         "page": 1,
@@ -4322,7 +4324,8 @@
             "deactivatedAtUtc": null,
             "canLoad": true,
             "appOnly": false,
-            "whatsAppConnected": true
+            "whatsAppConnected": true,
+            "pending": 0
           }
         ],
         "page": 1,
@@ -4533,7 +4536,8 @@
               "00000000-0000-4000-8000-000000000029": null,
               "00000000-0000-4000-8000-000000000023": null,
               "00000000-0000-4000-8000-000000000031": null
-            }
+            },
+            "state": "Received"
           },
           {
             "id": "00000000-0000-4000-8000-000000000038",
@@ -4590,7 +4594,8 @@
                   }
                 ]
               }
-            }
+            },
+            "state": "Received"
           },
           {
             "id": "00000000-0000-4000-8000-000000000040",
@@ -4672,7 +4677,8 @@
                   }
                 ]
               }
-            }
+            },
+            "state": "Received"
           }
         ],
         "page": 1,
@@ -4770,7 +4776,8 @@
                   }
                 ]
               }
-            }
+            },
+            "state": "Received"
           },
           {
             "id": "00000000-0000-4000-8000-000000000038",
@@ -4827,7 +4834,8 @@
                   }
                 ]
               }
-            }
+            },
+            "state": "Received"
           }
         ],
         "page": 1,
@@ -5308,7 +5316,11 @@
         },
         "sentBy": null,
         "conversationId": null,
-        "conversationInbox": null
+        "conversationInbox": null,
+        "state": "Received",
+        "canCorrect": true,
+        "canVoid": true,
+        "version": 16
       }
     },
     {
@@ -5512,7 +5524,13 @@
             "kind": "Contact"
           }
         ],
-        "respondentsOthers": null
+        "respondentsOthers": null,
+        "states": [
+          {
+            "state": "Received",
+            "count": 3
+          }
+        ]
       }
     },
     {
@@ -5546,7 +5564,8 @@
           }
         ],
         "respondents": [],
-        "respondentsOthers": null
+        "respondentsOthers": null,
+        "states": []
       }
     },
     {
@@ -5903,7 +5922,7 @@
         "usedBy": [],
         "usedByCount": 0,
         "valueCount": 0,
-        "version": 16
+        "version": 17
       }
     },
     {
@@ -5922,7 +5941,7 @@
         "usedBy": [],
         "usedByCount": 0,
         "valueCount": 0,
-        "version": 17
+        "version": 18
       }
     },
     {
@@ -6026,7 +6045,7 @@
       "path": "/api/organization/forms/person-data/{id}",
       "status": 200,
       "body": {
-        "version": 18
+        "version": 19
       }
     },
     {
@@ -6132,7 +6151,7 @@
             "usedBy": [],
             "usedByCount": 0,
             "valueCount": 0,
-            "version": 16
+            "version": 17
           },
           {
             "id": "00000000-0000-4000-8000-000000000044",
@@ -6145,7 +6164,7 @@
             "usedBy": [],
             "usedByCount": 0,
             "valueCount": 0,
-            "version": 18
+            "version": 19
           }
         ],
         "page": 1,
@@ -6295,7 +6314,7 @@
       "path": "/api/organization/forms/person-data/members/{memberId}",
       "status": 200,
       "body": {
-        "version": 19
+        "version": 20
       }
     },
     {
@@ -6394,7 +6413,7 @@
             "inactive": false
           }
         },
-        "version": 19
+        "version": 20
       }
     },
     {
@@ -6421,7 +6440,7 @@
                 "inactive": false
               }
             },
-            "version": 19
+            "version": 20
           },
           {
             "memberId": "00000000-0000-4000-8000-000000000047",
@@ -6609,6 +6628,8 @@
         "recordCount": 2,
         "retirement": null,
         "hasFiles": false,
+        "pendingApprovals": 0,
+        "hasWorkflow": false,
         "appOnly": false,
         "loadsInApp": true
       }
@@ -6627,6 +6648,8 @@
           "deprecatedAtUtc": null
         },
         "hasFiles": false,
+        "pendingApprovals": 0,
+        "hasWorkflow": false,
         "appOnly": false,
         "loadsInApp": true
       }
@@ -6645,6 +6668,8 @@
           "deprecatedAtUtc": null
         },
         "hasFiles": false,
+        "pendingApprovals": 0,
+        "hasWorkflow": false,
         "appOnly": false,
         "loadsInApp": true
       }
@@ -6663,6 +6688,8 @@
           "deprecatedAtUtc": "2026-11-27T12:00:00Z"
         },
         "hasFiles": false,
+        "pendingApprovals": 0,
+        "hasWorkflow": false,
         "appOnly": false,
         "loadsInApp": true
       }
@@ -6681,6 +6708,8 @@
           "deprecatedAtUtc": null
         },
         "hasFiles": false,
+        "pendingApprovals": 0,
+        "hasWorkflow": false,
         "appOnly": false,
         "loadsInApp": true
       }
@@ -6731,7 +6760,8 @@
             },
             "canLoad": false,
             "appOnly": false,
-            "whatsAppConnected": true
+            "whatsAppConnected": true,
+            "pending": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000052",
@@ -6758,7 +6788,8 @@
             },
             "canLoad": false,
             "appOnly": false,
-            "whatsAppConnected": true
+            "whatsAppConnected": true,
+            "pending": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000053",
@@ -6785,7 +6816,8 @@
             },
             "canLoad": false,
             "appOnly": false,
-            "whatsAppConnected": true
+            "whatsAppConnected": true,
+            "pending": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000054",
@@ -6812,7 +6844,8 @@
             },
             "canLoad": false,
             "appOnly": false,
-            "whatsAppConnected": true
+            "whatsAppConnected": true,
+            "pending": 0
           }
         ],
         "page": 1,
@@ -6872,7 +6905,7 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
-        "version": 20,
+        "version": 21,
         "deactivated": {
           "byName": "Laura Ríos",
           "atUtc": "2026-11-27T12:00:00Z"
@@ -7037,7 +7070,7 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": "Laura Ríos",
-        "version": 21,
+        "version": 22,
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
@@ -7215,7 +7248,7 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": "Laura Ríos",
-        "version": 22,
+        "version": 23,
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
@@ -7360,7 +7393,8 @@
                   }
                 ]
               }
-            }
+            },
+            "state": "Received"
           }
         ],
         "page": 1,
@@ -7423,7 +7457,11 @@
         },
         "sentBy": null,
         "conversationId": null,
-        "conversationInbox": null
+        "conversationInbox": null,
+        "state": "Received",
+        "canCorrect": true,
+        "canVoid": true,
+        "version": 24
       }
     },
     {
@@ -7437,6 +7475,8 @@
         "recordCount": 1,
         "retirement": null,
         "hasFiles": true,
+        "pendingApprovals": 0,
+        "hasWorkflow": false,
         "appOnly": false,
         "loadsInApp": true
       }
@@ -7477,7 +7517,7 @@
       "body": {
         "maxFileMiB": 25,
         "platformMaxFileMiB": 25,
-        "version": 23
+        "version": 25
       }
     },
     {
@@ -7487,7 +7527,7 @@
       "status": 200,
       "body": {
         "maxFileMiB": 25,
-        "version": 23
+        "version": 25
       }
     },
     {
@@ -7538,7 +7578,7 @@
       "path": "/api/organization/forms/settings",
       "status": 200,
       "body": {
-        "version": 24
+        "version": 26
       }
     },
     {
@@ -7547,7 +7587,7 @@
       "path": "/api/platform/forms/settings",
       "status": 200,
       "body": {
-        "version": 25
+        "version": 27
       }
     },
     {
@@ -7558,7 +7598,7 @@
       "body": {
         "maxFileMiB": 18,
         "platformMaxFileMiB": 7,
-        "version": 24
+        "version": 26
       }
     },
     {
@@ -7568,7 +7608,7 @@
       "status": 200,
       "body": {
         "maxFileMiB": 7,
-        "version": 25
+        "version": 27
       }
     },
     {
@@ -7712,7 +7752,7 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
-        "version": 26,
+        "version": 28,
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
@@ -7741,7 +7781,7 @@
       "path": "/api/organization/forms/{id}/draft",
       "status": 200,
       "body": {
-        "version": 27,
+        "version": 29,
         "questions": [
           {
             "fieldId": "00000000-0000-4000-8000-000000000070",
@@ -8069,7 +8109,7 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
-        "version": 28,
+        "version": 30,
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
@@ -8331,7 +8371,7 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
-        "version": 27,
+        "version": 29,
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
@@ -8488,7 +8528,8 @@
                 "amount": 12.2400000000,
                 "currency": "ARS"
               }
-            }
+            },
+            "state": "Received"
           }
         ],
         "page": 1,
@@ -8657,7 +8698,11 @@
         },
         "sentBy": null,
         "conversationId": null,
-        "conversationInbox": null
+        "conversationInbox": null,
+        "state": "Received",
+        "canCorrect": true,
+        "canVoid": true,
+        "version": 31
       }
     },
     {
@@ -8738,7 +8783,13 @@
             "kind": "Member"
           }
         ],
-        "respondentsOthers": null
+        "respondentsOthers": null,
+        "states": [
+          {
+            "state": "Received",
+            "count": 1
+          }
+        ]
       }
     },
     {
@@ -9423,7 +9474,7 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
-        "version": 29,
+        "version": 32,
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
@@ -10529,7 +10580,11 @@
         "enteredBy": {
           "name": null,
           "atUtc": "2026-11-27T12:00:00Z"
-        }
+        },
+        "state": "Received",
+        "canCorrect": true,
+        "canVoid": true,
+        "version": 33
       }
     },
     {
@@ -10627,7 +10682,8 @@
                   }
                 ]
               }
-            }
+            },
+            "state": "Received"
           }
         ],
         "page": 1,
@@ -10955,7 +11011,7 @@
         "usedBy": [],
         "usedByCount": 0,
         "valueCount": 0,
-        "version": 30
+        "version": 34
       }
     },
     {
@@ -11004,9 +11060,107 @@
       }
     },
     {
+      "name": "Opciones de corrección sin el dato de la persona (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "A quien lo recibe le falta un dato.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.RecipientDataMissing",
+        "dataName": "Zona para cargas"
+      }
+    },
+    {
+      "name": "Corregir una opción sin el dato de la persona (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "A quien lo recibe le falta un dato.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.RecipientDataMissing",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000152": [
+            "A quien lo recibe le falta un dato."
+          ]
+        },
+        "dataName": "Zona para cargas"
+      }
+    },
+    {
+      "name": "Opciones de corrección sin el dato de la persona (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "A quien lo recibe le falta un dato.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.RecipientDataMissing",
+        "dataName": "Zona para cargas"
+      }
+    },
+    {
+      "name": "Corregir una opción sin el dato de la persona (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "A quien lo recibe le falta un dato.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.RecipientDataMissing",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000152": [
+            "A quien lo recibe le falta un dato."
+          ]
+        },
+        "dataName": "Zona para cargas"
+      }
+    },
+    {
       "name": "Opciones de carga con un filtro de persona retirado",
       "method": "GET",
       "path": "/api/organization/forms/{id}/entry/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El filtro dejó de funcionar. Avisale a quien administra los formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.FilterUnavailable"
+      }
+    },
+    {
+      "name": "Opciones de corrección con un filtro retirado (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El filtro dejó de funcionar. Avisale a quien administra los formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.FilterUnavailable"
+      }
+    },
+    {
+      "name": "Opciones de corrección con un filtro retirado (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
       "status": 409,
       "body": {
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
@@ -11032,115 +11186,31 @@
       }
     },
     {
-      "name": "Opciones de carga con una presentación de catálogo anterior inválida",
+      "name": "Opciones de corrección de un catálogo retirado (lo propio)",
       "method": "GET",
-      "path": "/api/organization/forms/{id}/entry/questions/{fieldId}/options",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
       "status": 409,
       "body": {
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
         "title": "Conflicto",
         "status": 409,
-        "detail": "Una opción queda vacía o no entra.",
+        "detail": "El catálogo ya no se puede usar.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Offer.PresentationInvalid"
+        "code": "Forms.Offer.CatalogUnavailable"
       }
     },
     {
-      "name": "Enviar a un formulario sin publicar",
-      "method": "POST",
-      "path": "/api/organization/forms/{id}/records",
-      "status": 409,
-      "body": {
-        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-        "title": "Conflicto",
-        "status": 409,
-        "detail": "Este formulario no tiene una versión publicada.",
-        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Definition.NotPublished"
-      }
-    },
-    {
-      "name": "Enviar a un formulario solo para clientes",
-      "method": "POST",
-      "path": "/api/organization/forms/{id}/records",
-      "status": 409,
-      "body": {
-        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-        "title": "Conflicto",
-        "status": 409,
-        "detail": "El formulario es solo para clientes: se responde por WhatsApp.",
-        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Entry.NotForEmployees"
-      }
-    },
-    {
-      "name": "Carga de un formulario dado de baja",
+      "name": "Opciones de corrección de un catálogo retirado (organización)",
       "method": "GET",
-      "path": "/api/organization/forms/{id}/entry",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
       "status": 409,
       "body": {
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
         "title": "Conflicto",
         "status": 409,
-        "detail": "El formulario se dio de baja y ya no se puede cargar.",
+        "detail": "El catálogo ya no se puede usar.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Entry.Deactivated"
-      }
-    },
-    {
-      "name": "Opciones de un formulario dado de baja",
-      "method": "GET",
-      "path": "/api/organization/forms/{id}/entry/questions/{fieldId}/options",
-      "status": 409,
-      "body": {
-        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-        "title": "Conflicto",
-        "status": 409,
-        "detail": "El formulario se dio de baja y ya no se puede cargar.",
-        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Entry.Deactivated"
-      }
-    },
-    {
-      "name": "Enviar a un formulario dado de baja",
-      "method": "POST",
-      "path": "/api/organization/forms/{id}/records",
-      "status": 409,
-      "body": {
-        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-        "title": "Conflicto",
-        "status": 409,
-        "detail": "El formulario se dio de baja y ya no se puede cargar.",
-        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Entry.Deactivated"
-      }
-    },
-    {
-      "name": "Formularios dados de baja donde ya cargué",
-      "method": "GET",
-      "path": "/api/organization/forms/entry",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "00000000-0000-4000-8000-000000000135",
-            "name": "Pedido en la app",
-            "deactivatedAtUtc": "2026-11-27T12:00:00Z",
-            "canLoad": false,
-            "ownCount": 1,
-            "lastOwn": {
-              "id": "00000000-0000-4000-8000-000000000145",
-              "displayNumber": "APW-000001",
-              "submittedAtUtc": "2026-11-27T12:00:00Z"
-            }
-          }
-        ],
-        "page": 1,
-        "pageSize": 10,
-        "totalCount": 1,
-        "totalPages": 1,
-        "hasPrevious": false,
-        "hasNext": false
+        "code": "Forms.Offer.CatalogUnavailable"
       }
     },
     {
@@ -11227,6 +11297,48 @@
         "enteredBy": {
           "name": null,
           "atUtc": "2026-11-27T12:00:00Z"
+        },
+        "state": "Received",
+        "canCorrect": true,
+        "canVoid": true,
+        "version": 35
+      }
+    },
+    {
+      "name": "Corregir con una ubicación fuera de rango (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá la ubicación y volvé a pedirla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.LocationInvalid",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000154": [
+            "Revisá la ubicación y volvé a pedirla."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Corregir con una ubicación fuera de rango (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá la ubicación y volvé a pedirla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.LocationInvalid",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000154": [
+            "Revisá la ubicación y volvé a pedirla."
+          ]
         }
       }
     },
@@ -11368,6 +11480,3742 @@
         "detail": "Ya no puede responder formularios.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Preparar la corrección (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction",
+      "status": 200,
+      "body": {
+        "versionId": "00000000-0000-4000-8000-000000000136",
+        "versionNumber": 1,
+        "name": "Pedido en la app",
+        "submitLabel": "Enviar",
+        "maxFileBytes": 7340032,
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000137",
+            "type": "Choice",
+            "label": "Proveedor",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": "00000000-0000-4000-8000-000000000138",
+            "presentation": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "options": {
+              "total": 2,
+              "single": null,
+              "missingData": null
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000139",
+            "type": "Rows",
+            "label": "Productos",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "rows": {
+              "minRows": 1,
+              "maxRows": 2
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000140",
+            "type": "Number",
+            "label": "Cantidad",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": 3,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000139"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000141",
+            "type": "Calculation",
+            "label": "Importe",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000140"
+                }
+              ],
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000139"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000142",
+            "type": "Photo",
+            "label": "Remito",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "photoSource": "CameraOrGallery",
+            "minFiles": 0,
+            "maxFiles": 2
+          }
+        ],
+        "titles": [],
+        "answers": {
+          "00000000-0000-4000-8000-000000000137": null,
+          "00000000-0000-4000-8000-000000000142": null
+        },
+        "rows": [
+          {
+            "position": 0,
+            "values": {
+              "00000000-0000-4000-8000-000000000140": null,
+              "00000000-0000-4000-8000-000000000141": null
+            }
+          },
+          {
+            "position": 1,
+            "values": {
+              "00000000-0000-4000-8000-000000000140": {
+                "kind": "number",
+                "number": "2.205"
+              },
+              "00000000-0000-4000-8000-000000000141": {
+                "kind": "number",
+                "number": "2.2"
+              }
+            }
+          }
+        ],
+        "files": [
+          {
+            "id": "00000000-0000-4000-8000-000000000148",
+            "fieldId": "00000000-0000-4000-8000-000000000142",
+            "name": "remito.png",
+            "kind": "Image",
+            "mediaType": "image/png",
+            "size": 107,
+            "hasThumbnail": true
+          }
+        ],
+        "version": 33
+      }
+    },
+    {
+      "name": "Preparar corrección de una respuesta que no existe (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Leer historial de una respuesta que no existe (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/history",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Descargar PDF de una respuesta que no existe (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/pdf",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Historial con tamaño de página inválido (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/history",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "PDF con identificador mal formado (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/pdf",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "La respuesta aún no tiene PDF (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/pdf",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esta respuesta no tiene PDF.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.PdfNotFound"
+      }
+    },
+    {
+      "name": "Opciones para corregir una lista (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000143",
+            "text": "Acme",
+            "detail": null,
+            "fields": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000144",
+            "text": "Beta",
+            "detail": null,
+            "fields": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 50,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Opciones con tamaño inválido (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página.",
+            "Elegí un filtro de la lista."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Opciones para una pregunta que no existe (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esa pregunta no es de este formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.QuestionNotFound"
+      }
+    },
+    {
+      "name": "Opciones para una respuesta que no existe (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Corregir una respuesta que no existe (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Corregir con una versión mal formada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Corregir una fila que cambió (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Corregir sin motivo (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Corregir con un motivo demasiado largo (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 500 caracteres.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.ReasonTooLong",
+        "errors": {
+          "reason": [
+            "Hasta 500 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Corregir con una versión anterior del formulario (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El formulario tiene una versión nueva. Pasá a ella para enviar: lo que cargaste se conserva.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.VersionChanged"
+      }
+    },
+    {
+      "name": "Corregir con una opción retirada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Eligió una opción que se dio de baja.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.OptionWithdrawn",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000137": [
+            "Eligió una opción que se dio de baja."
+          ]
+        },
+        "fieldLabel": "Proveedor"
+      }
+    },
+    {
+      "name": "Corregir con respuestas inválidas (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá las respuestas marcadas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.AnswersInvalid"
+      }
+    },
+    {
+      "name": "Anular una respuesta que no existe (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Anular con una versión mal formada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Anular una fila que cambió (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Anular sin motivo (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Anular con un motivo demasiado largo (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 500 caracteres.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.ReasonTooLong",
+        "errors": {
+          "reason": [
+            "Hasta 500 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar la corrección (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 200,
+      "body": {
+        "recordId": "00000000-0000-4000-8000-000000000156",
+        "displayNumber": "APW-000001",
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "calculations": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000141",
+            "value": {
+              "kind": "number",
+              "number": "3.5"
+            },
+            "rowIndex": 0
+          }
+        ],
+        "version": 36
+      }
+    },
+    {
+      "name": "Historial de la respuesta corregida (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000156",
+            "correctedAtUtc": "2026-11-27T12:00:00Z",
+            "correctedBy": null,
+            "reason": "Completar la nota del pedido",
+            "superseded": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000145",
+            "correctedAtUtc": null,
+            "correctedBy": null,
+            "reason": null,
+            "superseded": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Preparar corrección de una respuesta reemplazada (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta versión ya se reemplazó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.Superseded"
+      }
+    },
+    {
+      "name": "Opciones para corregir una respuesta reemplazada (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta versión ya se reemplazó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.Superseded"
+      }
+    },
+    {
+      "name": "Corregir una respuesta reemplazada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta versión ya se reemplazó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.Superseded"
+      }
+    },
+    {
+      "name": "Anular una respuesta reemplazada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta versión ya se reemplazó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.Superseded"
+      }
+    },
+    {
+      "name": "Anular la respuesta corregida (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 200,
+      "body": {
+        "version": 37
+      }
+    },
+    {
+      "name": "Preparar corrección de una respuesta anulada (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya está anulada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.AlreadyVoided"
+      }
+    },
+    {
+      "name": "Opciones para corregir una respuesta anulada (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya está anulada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.AlreadyVoided"
+      }
+    },
+    {
+      "name": "Corregir una respuesta anulada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya está anulada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.AlreadyVoided"
+      }
+    },
+    {
+      "name": "Anular una respuesta anulada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya está anulada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.AlreadyVoided"
+      }
+    },
+    {
+      "name": "Preparar la corrección (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction",
+      "status": 200,
+      "body": {
+        "versionId": "00000000-0000-4000-8000-000000000136",
+        "versionNumber": 1,
+        "name": "Pedido en la app",
+        "submitLabel": "Enviar",
+        "maxFileBytes": 7340032,
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000137",
+            "type": "Choice",
+            "label": "Proveedor",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": "00000000-0000-4000-8000-000000000138",
+            "presentation": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "options": {
+              "total": 2,
+              "single": null,
+              "missingData": null
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000139",
+            "type": "Rows",
+            "label": "Productos",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "rows": {
+              "minRows": 1,
+              "maxRows": 2
+            }
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000140",
+            "type": "Number",
+            "label": "Cantidad",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": 3,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000139"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000141",
+            "type": "Calculation",
+            "label": "Importe",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000140"
+                }
+              ],
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000139"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000142",
+            "type": "Photo",
+            "label": "Remito",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "photoSource": "CameraOrGallery",
+            "minFiles": 0,
+            "maxFiles": 2
+          }
+        ],
+        "titles": [],
+        "answers": {
+          "00000000-0000-4000-8000-000000000137": null,
+          "00000000-0000-4000-8000-000000000142": null
+        },
+        "rows": [],
+        "files": [],
+        "version": 38
+      }
+    },
+    {
+      "name": "Preparar corrección de una respuesta que no existe (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Leer historial de una respuesta que no existe (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/history",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Descargar PDF de una respuesta que no existe (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/pdf",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Historial con tamaño de página inválido (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/history",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "PDF con identificador mal formado (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/pdf",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "La respuesta aún no tiene PDF (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/pdf",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esta respuesta no tiene PDF.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.PdfNotFound"
+      }
+    },
+    {
+      "name": "Opciones para corregir una lista (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000143",
+            "text": "Acme",
+            "detail": null,
+            "fields": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000144",
+            "text": "Beta",
+            "detail": null,
+            "fields": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 50,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Opciones con tamaño inválido (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página.",
+            "Elegí un filtro de la lista."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Opciones para una pregunta que no existe (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esa pregunta no es de este formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.QuestionNotFound"
+      }
+    },
+    {
+      "name": "Opciones para una respuesta que no existe (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Corregir una respuesta que no existe (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Corregir con una versión mal formada (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Corregir una fila que cambió (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Corregir sin motivo (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Corregir con un motivo demasiado largo (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 500 caracteres.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.ReasonTooLong",
+        "errors": {
+          "reason": [
+            "Hasta 500 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Corregir con una versión anterior del formulario (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El formulario tiene una versión nueva. Pasá a ella para enviar: lo que cargaste se conserva.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.VersionChanged"
+      }
+    },
+    {
+      "name": "Corregir con una opción retirada (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Eligió una opción que se dio de baja.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.OptionWithdrawn",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000137": [
+            "Eligió una opción que se dio de baja."
+          ]
+        },
+        "fieldLabel": "Proveedor"
+      }
+    },
+    {
+      "name": "Corregir con respuestas inválidas (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá las respuestas marcadas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.AnswersInvalid"
+      }
+    },
+    {
+      "name": "Anular una respuesta que no existe (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Anular con una versión mal formada (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Anular una fila que cambió (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Anular sin motivo (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Anular con un motivo demasiado largo (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 500 caracteres.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.ReasonTooLong",
+        "errors": {
+          "reason": [
+            "Hasta 500 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar la corrección (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 200,
+      "body": {
+        "recordId": "00000000-0000-4000-8000-000000000157",
+        "displayNumber": "APW-000004",
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "calculations": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000141",
+            "value": {
+              "kind": "number",
+              "number": "3.5"
+            },
+            "rowIndex": 0
+          }
+        ],
+        "version": 39
+      }
+    },
+    {
+      "name": "Historial de la respuesta corregida (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000157",
+            "correctedAtUtc": "2026-11-27T12:00:00Z",
+            "correctedBy": null,
+            "reason": "Completar la nota del pedido",
+            "superseded": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000158",
+            "correctedAtUtc": null,
+            "correctedBy": null,
+            "reason": null,
+            "superseded": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Preparar corrección de una respuesta reemplazada (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta versión ya se reemplazó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.Superseded"
+      }
+    },
+    {
+      "name": "Opciones para corregir una respuesta reemplazada (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta versión ya se reemplazó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.Superseded"
+      }
+    },
+    {
+      "name": "Corregir una respuesta reemplazada (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta versión ya se reemplazó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.Superseded"
+      }
+    },
+    {
+      "name": "Anular una respuesta reemplazada (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta versión ya se reemplazó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.Superseded"
+      }
+    },
+    {
+      "name": "Anular la respuesta corregida (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 200,
+      "body": {
+        "version": 40
+      }
+    },
+    {
+      "name": "Preparar corrección de una respuesta anulada (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya está anulada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.AlreadyVoided"
+      }
+    },
+    {
+      "name": "Opciones para corregir una respuesta anulada (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya está anulada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.AlreadyVoided"
+      }
+    },
+    {
+      "name": "Corregir una respuesta anulada (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya está anulada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.AlreadyVoided"
+      }
+    },
+    {
+      "name": "Anular una respuesta anulada (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya está anulada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.AlreadyVoided"
+      }
+    },
+    {
+      "name": "Preparar corrección de una respuesta aprobada (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya no se puede corregir.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotCorrectable"
+      }
+    },
+    {
+      "name": "Opciones para corregir una respuesta aprobada (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya no se puede corregir.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotCorrectable"
+      }
+    },
+    {
+      "name": "Corregir una respuesta aprobada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya no se puede corregir.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotCorrectable"
+      }
+    },
+    {
+      "name": "Anular una respuesta aprobada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta respuesta ya no se puede corregir.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotCorrectable"
+      }
+    },
+    {
+      "name": "Corregir una respuesta aprobada desde la organización (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 200,
+      "body": {
+        "recordId": "00000000-0000-4000-8000-000000000159",
+        "displayNumber": "APW-000003",
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "calculations": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000141",
+            "value": {
+              "kind": "number",
+              "number": "3.5"
+            },
+            "rowIndex": 0
+          }
+        ],
+        "version": 41
+      }
+    },
+    {
+      "name": "Corrección con la aprobación anterior (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000159",
+        "displayNumber": "APW-000003",
+        "versionNumber": 1,
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "channel": "web",
+        "respondent": {
+          "kind": "Member",
+          "id": "00000000-0000-4000-8000-000000000147",
+          "name": null
+        },
+        "companies": [],
+        "formName": "Pedido en la app",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000137",
+            "type": "Choice",
+            "label": "Proveedor",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": []
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000139",
+            "type": "Rows",
+            "label": "Productos",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000140",
+            "type": "Number",
+            "label": "Cantidad",
+            "maxLength": null,
+            "decimals": 3,
+            "catalogFields": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000139"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000141",
+            "type": "Calculation",
+            "label": "Importe",
+            "maxLength": null,
+            "decimals": 2,
+            "catalogFields": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000140"
+                }
+              ],
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000139"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000142",
+            "type": "Photo",
+            "label": "Remito",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          }
+        ],
+        "titles": [],
+        "values": {
+          "00000000-0000-4000-8000-000000000137": null,
+          "00000000-0000-4000-8000-000000000139": {
+            "kind": "rows",
+            "count": 1,
+            "rows": [
+              {
+                "position": 0,
+                "values": {
+                  "00000000-0000-4000-8000-000000000140": {
+                    "kind": "number",
+                    "number": "3.5"
+                  },
+                  "00000000-0000-4000-8000-000000000141": {
+                    "kind": "number",
+                    "number": "3.5"
+                  }
+                }
+              }
+            ]
+          },
+          "00000000-0000-4000-8000-000000000142": null
+        },
+        "sentBy": null,
+        "conversationId": null,
+        "conversationInbox": null,
+        "enteredBy": {
+          "name": null,
+          "atUtc": "2026-11-27T12:00:00Z"
+        },
+        "state": "Received",
+        "corrected": true,
+        "correctedBy": {
+          "name": "Persona sin información",
+          "atUtc": "2026-11-27T12:00:00Z"
+        },
+        "previousRevisionId": "00000000-0000-4000-8000-000000000160",
+        "previousApproval": {
+          "name": "Persona sin información",
+          "atUtc": "2026-11-27T12:00:00Z"
+        },
+        "correctionReason": "Completar la nota del pedido",
+        "canCorrect": true,
+        "canVoid": true,
+        "version": 41
+      }
+    },
+    {
+      "name": "Corrección propia con la aprobación anterior (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000159",
+        "displayNumber": "APW-000003",
+        "versionNumber": 1,
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "channel": "web",
+        "respondent": {
+          "kind": "Member",
+          "id": "00000000-0000-4000-8000-000000000147",
+          "name": null
+        },
+        "companies": [],
+        "formName": "Pedido en la app",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000137",
+            "type": "Choice",
+            "label": "Proveedor",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": []
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000139",
+            "type": "Rows",
+            "label": "Productos",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000140",
+            "type": "Number",
+            "label": "Cantidad",
+            "maxLength": null,
+            "decimals": 3,
+            "catalogFields": null,
+            "rowsOf": "00000000-0000-4000-8000-000000000139"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000141",
+            "type": "Calculation",
+            "label": "Importe",
+            "maxLength": null,
+            "decimals": 2,
+            "catalogFields": null,
+            "calculation": {
+              "tokens": [
+                {
+                  "kind": "question",
+                  "fieldId": "00000000-0000-4000-8000-000000000140"
+                }
+              ],
+              "decimals": 2
+            },
+            "rowsOf": "00000000-0000-4000-8000-000000000139"
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000142",
+            "type": "Photo",
+            "label": "Remito",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          }
+        ],
+        "titles": [],
+        "values": {
+          "00000000-0000-4000-8000-000000000137": null,
+          "00000000-0000-4000-8000-000000000139": {
+            "kind": "rows",
+            "count": 1,
+            "rows": [
+              {
+                "position": 0,
+                "values": {
+                  "00000000-0000-4000-8000-000000000140": {
+                    "kind": "number",
+                    "number": "3.5"
+                  },
+                  "00000000-0000-4000-8000-000000000141": {
+                    "kind": "number",
+                    "number": "3.5"
+                  }
+                }
+              }
+            ]
+          },
+          "00000000-0000-4000-8000-000000000142": null
+        },
+        "sentBy": null,
+        "conversationId": null,
+        "conversationInbox": null,
+        "enteredBy": {
+          "name": null,
+          "atUtc": "2026-11-27T12:00:00Z"
+        },
+        "state": "Received",
+        "corrected": true,
+        "correctedBy": {
+          "name": "Persona sin información",
+          "atUtc": "2026-11-27T12:00:00Z"
+        },
+        "previousRevisionId": "00000000-0000-4000-8000-000000000160",
+        "previousApproval": {
+          "name": null,
+          "atUtc": "2026-11-27T12:00:00Z"
+        },
+        "correctionReason": "Completar la nota del pedido",
+        "canCorrect": true,
+        "canVoid": true,
+        "version": 41
+      }
+    },
+    {
+      "name": "Corrección con un cuerpo demasiado grande (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 413,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+        "title": "Datos inválidos",
+        "status": 413,
+        "detail": "Lo que mandás pasa de 100 MiB. Sacá algún archivo y volvé a enviar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.TooLarge"
+      }
+    },
+    {
+      "name": "Corregir mientras hay otro envío propio (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Ya estás enviando una respuesta. Esperá a que termine.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadBusy",
+        "retryAfter": 1
+      }
+    },
+    {
+      "name": "Corregir con la cola de envíos llena (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Se están enviando muchas respuestas. Probá de nuevo en un momento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadQueueFull",
+        "retryAfter": 1
+      }
+    },
+    {
+      "name": "Corrección cuyo cuerpo no llegó en plazo (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La respuesta tardó demasiado en subir. Volvé a enviarla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadTimedOut"
+      }
+    },
+    {
+      "name": "Corrección con un cuerpo demasiado grande (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 413,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+        "title": "Datos inválidos",
+        "status": 413,
+        "detail": "Lo que mandás pasa de 100 MiB. Sacá algún archivo y volvé a enviar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.TooLarge"
+      }
+    },
+    {
+      "name": "Corregir mientras hay otro envío propio (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Ya estás enviando una respuesta. Esperá a que termine.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadBusy",
+        "retryAfter": 1
+      }
+    },
+    {
+      "name": "Corregir con la cola de envíos llena (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Se están enviando muchas respuestas. Probá de nuevo en un momento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadQueueFull",
+        "retryAfter": 1
+      }
+    },
+    {
+      "name": "Corrección cuyo cuerpo no llegó en plazo (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La respuesta tardó demasiado en subir. Volvé a enviarla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadTimedOut"
+      }
+    },
+    {
+      "name": "Actividad con PDF en duda y aviso pendiente (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/workflow",
+      "status": 200,
+      "body": {
+        "ruleRevision": 1,
+        "approval": null,
+        "activity": [
+          {
+            "moment": "Received",
+            "atUtc": "2026-11-27T12:00:00Z",
+            "kind": "Action",
+            "actor": null,
+            "reason": null,
+            "executionId": "00000000-0000-4000-8000-000000000161",
+            "actionKind": "BuildPdf",
+            "state": "Uncertain",
+            "failureCode": null,
+            "canRetry": true,
+            "version": 42,
+            "lastRequest": null,
+            "recipients": [],
+            "documentId": null,
+            "roleName": null
+          },
+          {
+            "moment": "Received",
+            "atUtc": "2026-11-27T12:00:00Z",
+            "kind": "Action",
+            "actor": null,
+            "reason": null,
+            "executionId": "00000000-0000-4000-8000-000000000162",
+            "actionKind": "SendEmail",
+            "state": "Done",
+            "failureCode": null,
+            "canRetry": false,
+            "version": 42,
+            "lastRequest": null,
+            "recipients": [
+              {
+                "id": "00000000-0000-4000-8000-000000000163",
+                "executionId": "00000000-0000-4000-8000-000000000162",
+                "kind": "Address",
+                "channel": "Email",
+                "name": null,
+                "address": "avisos@example.test",
+                "state": "Pending",
+                "failureCode": null,
+                "review": null,
+                "canRetry": false,
+                "version": 42
+              }
+            ],
+            "documentId": null,
+            "roleName": null
+          }
+        ],
+        "pdf": null,
+        "deliveryHistory": {
+          "items": [],
+          "nextCursor": null,
+          "hasMore": false
+        }
+      }
+    },
+    {
+      "name": "Actividad de una respuesta que no existe (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/workflow",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Cursor de entregas inválido (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/workflow",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "after": [
+            "El cursor de la lista no es válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Formato inválido del límite de entregas (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/workflow",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Reintentar una acción con versión inválida (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/retry",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Reintentar una acción que no existe (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/retry",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Reintentar una acción que ya terminó (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/retry",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este aviso no se puede reintentar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Execution.NotRetryable"
+      }
+    },
+    {
+      "name": "Reintentar una acción en duda (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/retry",
+      "status": 200,
+      "body": {
+        "version": 43
+      }
+    },
+    {
+      "name": "Reintentar una acción cuya fila cambió (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/retry",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Reintentar un aviso con versión inválida (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/recipients/{recipientId}/retry",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Reintentar un aviso que no existe (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/recipients/{recipientId}/retry",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Reintentar un aviso todavía pendiente (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/recipients/{recipientId}/retry",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este aviso no se puede reintentar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Execution.NotRetryable"
+      }
+    },
+    {
+      "name": "Reintentar un correo sin confirmar (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/recipients/{recipientId}/retry",
+      "status": 200,
+      "body": {
+        "version": 44
+      }
+    },
+    {
+      "name": "Reintentar un aviso cuya fila cambió (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/executions/{executionId}/recipients/{recipientId}/retry",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Primer reintento en el historial de entregas (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/workflow",
+      "status": 200,
+      "body": {
+        "ruleRevision": 1,
+        "approval": null,
+        "activity": [
+          {
+            "moment": "Received",
+            "atUtc": "2026-11-27T12:00:00Z",
+            "kind": "Action",
+            "actor": null,
+            "reason": null,
+            "executionId": "00000000-0000-4000-8000-000000000161",
+            "actionKind": "BuildPdf",
+            "state": "InProgress",
+            "failureCode": null,
+            "canRetry": false,
+            "version": 43,
+            "lastRequest": {
+              "kind": "Retry",
+              "by": "Persona sin información",
+              "atUtc": "2026-11-27T12:00:00Z"
+            },
+            "recipients": [],
+            "documentId": null,
+            "roleName": null
+          },
+          {
+            "moment": "Received",
+            "atUtc": "2026-11-27T12:00:00Z",
+            "kind": "Action",
+            "actor": null,
+            "reason": null,
+            "executionId": "00000000-0000-4000-8000-000000000162",
+            "actionKind": "SendEmail",
+            "state": "Done",
+            "failureCode": null,
+            "canRetry": false,
+            "version": 44,
+            "lastRequest": {
+              "kind": "RetryRecipient",
+              "by": "Persona sin información",
+              "atUtc": "2026-11-27T12:00:00Z"
+            },
+            "recipients": [
+              {
+                "id": "00000000-0000-4000-8000-000000000163",
+                "executionId": "00000000-0000-4000-8000-000000000162",
+                "kind": "Address",
+                "channel": "Email",
+                "name": null,
+                "address": "avisos@example.test",
+                "state": "Pending",
+                "failureCode": null,
+                "review": null,
+                "canRetry": false,
+                "version": 44
+              }
+            ],
+            "documentId": null,
+            "roleName": null
+          }
+        ],
+        "pdf": null,
+        "deliveryHistory": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000164",
+              "kind": "RetryRecipient",
+              "moment": "Received",
+              "executionId": "00000000-0000-4000-8000-000000000162",
+              "recipientId": "00000000-0000-4000-8000-000000000163",
+              "by": "Persona sin información",
+              "atUtc": "2026-11-27T12:00:00Z"
+            }
+          ],
+          "nextCursor": "AQjfTH32fmAAAAAAAAAAAECAAAAAAAABZA",
+          "hasMore": true
+        }
+      }
+    },
+    {
+      "name": "Siguiente reintento en el historial de entregas (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/workflow",
+      "status": 200,
+      "body": {
+        "ruleRevision": 1,
+        "approval": null,
+        "activity": [
+          {
+            "moment": "Received",
+            "atUtc": "2026-11-27T12:00:00Z",
+            "kind": "Action",
+            "actor": null,
+            "reason": null,
+            "executionId": "00000000-0000-4000-8000-000000000161",
+            "actionKind": "BuildPdf",
+            "state": "InProgress",
+            "failureCode": null,
+            "canRetry": false,
+            "version": 43,
+            "lastRequest": {
+              "kind": "Retry",
+              "by": "Persona sin información",
+              "atUtc": "2026-11-27T12:00:00Z"
+            },
+            "recipients": [],
+            "documentId": null,
+            "roleName": null
+          },
+          {
+            "moment": "Received",
+            "atUtc": "2026-11-27T12:00:00Z",
+            "kind": "Action",
+            "actor": null,
+            "reason": null,
+            "executionId": "00000000-0000-4000-8000-000000000162",
+            "actionKind": "SendEmail",
+            "state": "Done",
+            "failureCode": null,
+            "canRetry": false,
+            "version": 44,
+            "lastRequest": {
+              "kind": "RetryRecipient",
+              "by": "Persona sin información",
+              "atUtc": "2026-11-27T12:00:00Z"
+            },
+            "recipients": [
+              {
+                "id": "00000000-0000-4000-8000-000000000163",
+                "executionId": "00000000-0000-4000-8000-000000000162",
+                "kind": "Address",
+                "channel": "Email",
+                "name": null,
+                "address": "avisos@example.test",
+                "state": "Pending",
+                "failureCode": null,
+                "review": null,
+                "canRetry": false,
+                "version": 44
+              }
+            ],
+            "documentId": null,
+            "roleName": null
+          }
+        ],
+        "pdf": null,
+        "deliveryHistory": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000165",
+              "kind": "Retry",
+              "moment": "Received",
+              "executionId": "00000000-0000-4000-8000-000000000161",
+              "recipientId": null,
+              "by": "Persona sin información",
+              "atUtc": "2026-11-27T12:00:00Z"
+            }
+          ],
+          "nextCursor": null,
+          "hasMore": false
+        }
+      }
+    },
+    {
+      "name": "Preparar corrección sin el permiso vigente (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Opciones de corrección sin el permiso vigente (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Corregir sin el permiso vigente (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Anular sin el permiso vigente (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/void",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Preparar corrección sin el permiso vigente (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Opciones de corrección sin el permiso vigente (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Corregir sin el permiso vigente (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Anular sin el permiso vigente (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/void",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Opciones de carga con una presentación de catálogo anterior inválida",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/entry/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Una opción queda vacía o no entra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.PresentationInvalid"
+      }
+    },
+    {
+      "name": "Opciones de corrección con una presentación anterior inválida (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Una opción queda vacía o no entra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.PresentationInvalid"
+      }
+    },
+    {
+      "name": "Opciones de corrección con una presentación anterior inválida (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Una opción queda vacía o no entra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.PresentationInvalid"
+      }
+    },
+    {
+      "name": "Enviar a un formulario sin publicar",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario no tiene una versión publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotPublished"
+      }
+    },
+    {
+      "name": "Enviar a un formulario solo para clientes",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El formulario es solo para clientes: se responde por WhatsApp.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.NotForEmployees"
+      }
+    },
+    {
+      "name": "Carga de un formulario dado de baja",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/entry",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El formulario se dio de baja y ya no se puede cargar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.Deactivated"
+      }
+    },
+    {
+      "name": "Opciones de un formulario dado de baja",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/entry/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El formulario se dio de baja y ya no se puede cargar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.Deactivated"
+      }
+    },
+    {
+      "name": "Enviar a un formulario dado de baja",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El formulario se dio de baja y ya no se puede cargar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.Deactivated"
+      }
+    },
+    {
+      "name": "Formularios dados de baja donde ya cargué",
+      "method": "GET",
+      "path": "/api/organization/forms/entry",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000135",
+            "name": "Pedido en la app",
+            "deactivatedAtUtc": "2026-11-27T12:00:00Z",
+            "canLoad": false,
+            "ownCount": 3,
+            "lastOwn": {
+              "id": "00000000-0000-4000-8000-000000000166",
+              "displayNumber": "APW-000007",
+              "submittedAtUtc": "2026-11-27T12:00:00Z"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Preparar corrección sin una versión publicada (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario no tiene una versión publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotPublished"
+      }
+    },
+    {
+      "name": "Opciones de corrección sin una versión publicada (lo propio)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario no tiene una versión publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotPublished"
+      }
+    },
+    {
+      "name": "Corregir sin una versión publicada (lo propio)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/own-records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario no tiene una versión publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotPublished"
+      }
+    },
+    {
+      "name": "Preparar corrección sin una versión publicada (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario no tiene una versión publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotPublished"
+      }
+    },
+    {
+      "name": "Opciones de corrección sin una versión publicada (organización)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}/correction/questions/{fieldId}/options",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario no tiene una versión publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotPublished"
+      }
+    },
+    {
+      "name": "Corregir sin una versión publicada (organización)",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/corrections",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario no tiene una versión publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotPublished"
+      }
+    },
+    {
+      "name": "Formularios por aprobar",
+      "method": "GET",
+      "path": "/api/organization/forms/pending",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000167",
+            "name": "Visita a cliente",
+            "pending": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Buscar aprobaciones con página inválida",
+      "method": "GET",
+      "path": "/api/organization/forms/pending",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "page": [
+            "La página debe estar entre 1 y 1000000."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cola por aprobar sin ver los datos de la respuesta",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "taskId": "00000000-0000-4000-8000-000000000168",
+            "recordId": "00000000-0000-4000-8000-000000000169",
+            "displayNumber": "APR-000001",
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "roleName": "Supervisor de visitas",
+            "respondent": null
+          },
+          {
+            "taskId": "00000000-0000-4000-8000-000000000170",
+            "recordId": "00000000-0000-4000-8000-000000000171",
+            "displayNumber": "APR-000002",
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "roleName": "Supervisor de visitas",
+            "respondent": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Cola con página inválida",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "page": [
+            "La página debe estar entre 1 y 1000000."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cola en un formulario que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa aprobación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Approval.NotFound"
+      }
+    },
+    {
+      "name": "Detalle de una tarea por aprobar",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals/{taskId}",
+      "status": 200,
+      "body": {
+        "taskId": "00000000-0000-4000-8000-000000000168",
+        "recordId": "00000000-0000-4000-8000-000000000169",
+        "displayNumber": "APR-000001",
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "roleName": "Supervisor de visitas",
+        "respondent": null,
+        "version": 45,
+        "reasonRequired": true,
+        "formName": "Visita a cliente"
+      }
+    },
+    {
+      "name": "Tarea que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals/{taskId}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa aprobación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Approval.NotFound"
+      }
+    },
+    {
+      "name": "Siguiente tarea por aprobar",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals/{taskId}/continuation",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "taskId": "00000000-0000-4000-8000-000000000170",
+            "recordId": "00000000-0000-4000-8000-000000000171",
+            "displayNumber": "APR-000002",
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "roleName": "Supervisor de visitas",
+            "respondent": null
+          }
+        ],
+        "position": 1,
+        "total": 2
+      }
+    },
+    {
+      "name": "Continuación con dirección inválida",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals/{taskId}/continuation",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "direction": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Continuación desde una tarea que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals/{taskId}/continuation",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa aprobación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Approval.NotFound"
+      }
+    },
+    {
+      "name": "Aprobación sin decisión",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "decision": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Aprobación con decisión de tipo inválido",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Decidir una respuesta que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa aprobación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Approval.NotFound"
+      }
+    },
+    {
+      "name": "Decidir una respuesta propia",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No podés decidir una respuesta que cargaste o corregiste.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Approval.OwnRecord"
+      }
+    },
+    {
+      "name": "Decidir sin el rol de la tarea",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No tenés el rol que la decide.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Approval.RoleRequired"
+      }
+    },
+    {
+      "name": "Decidir con una versión vieja",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Rechazar sin el motivo obligatorio",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo del rechazo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Approval.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo del rechazo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Rechazar con un motivo demasiado largo",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "reason": [
+            "Ingresá como máximo 500 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Aprobar una respuesta",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 200,
+      "body": {
+        "version": 46,
+        "state": "Approved"
+      }
+    },
+    {
+      "name": "Decidir una tarea ya resuelta",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona ya la decidió.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Approval.AlreadyDecided"
+      }
+    },
+    {
+      "name": "Tarea que todavía espera una decisión",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals/{taskId}",
+      "status": 200,
+      "body": {
+        "taskId": "00000000-0000-4000-8000-000000000170",
+        "recordId": "00000000-0000-4000-8000-000000000171",
+        "displayNumber": "APR-000002",
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "roleName": "Supervisor de visitas",
+        "respondent": null,
+        "version": 45,
+        "reasonRequired": true,
+        "formName": "Visita a cliente"
+      }
+    },
+    {
+      "name": "Rechazar una respuesta con un motivo",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/decision",
+      "status": 200,
+      "body": {
+        "version": 47,
+        "state": "Rejected"
+      }
+    },
+    {
+      "name": "Cola de aprobaciones vacía",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/approvals",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E21 · Opciones de una pregunta con catálogo",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/questions/{fieldId}/options",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000172",
+            "label": "Proveedor norte"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E21 · Roles disponibles para una regla",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/roles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000173",
+            "name": "Supervisor de visitas"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E21 · Miembros disponibles para una regla",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/members",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "userId": "00000000-0000-4000-8000-000000000174",
+            "name": "Ana Gómez"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E21 · Plantillas disponibles cuando no hay aprobadas",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/templates",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E21 · Reglas de un formulario sin revisiones",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 200,
+      "body": {
+        "name": "Visita a cliente",
+        "revision": 0,
+        "rules": [],
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000175",
+            "type": "Choice",
+            "label": "Proveedor",
+            "rowsOf": null,
+            "choices": null,
+            "hasCatalogOptions": true,
+            "contactCatalog": null
+          }
+        ],
+        "selectedOptions": {
+          "roles": [],
+          "members": [],
+          "templates": [],
+          "questionOptions": []
+        },
+        "hasPublishedVersion": false
+      }
+    },
+    {
+      "name": "E21 · Guardar la primera revisión de reglas",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 200,
+      "body": {
+        "revision": 1
+      }
+    },
+    {
+      "name": "E21 · Reglas vigentes con su catálogo",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 200,
+      "body": {
+        "name": "Visita a cliente",
+        "revision": 1,
+        "rules": [
+          {
+            "event": "Received",
+            "conditions": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000175",
+                "operator": "in",
+                "values": [
+                  "00000000-0000-4000-8000-000000000172"
+                ]
+              }
+            ],
+            "actions": [
+              {
+                "kind": "BuildPdf",
+                "roleId": null,
+                "userId": null,
+                "fieldId": null,
+                "text": null,
+                "template": null,
+                "emailRecipient": null,
+                "attachPdf": null,
+                "submitterMayDecide": null,
+                "rejectReasonRequired": null
+              }
+            ]
+          }
+        ],
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000175",
+            "type": "Choice",
+            "label": "Proveedor",
+            "rowsOf": null,
+            "choices": null,
+            "hasCatalogOptions": true,
+            "contactCatalog": null
+          }
+        ],
+        "selectedOptions": {
+          "roles": [],
+          "members": [],
+          "templates": [],
+          "questionOptions": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000175",
+              "id": "00000000-0000-4000-8000-000000000172",
+              "label": "Proveedor norte",
+              "available": true
+            }
+          ]
+        },
+        "hasPublishedVersion": false
+      }
+    },
+    {
+      "name": "E21 · Historial paginado de reglas",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/revisions",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "revision": 1,
+            "savedAtUtc": "2026-11-27T12:00:00Z",
+            "savedBy": "Persona sin información"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E21 · Detalle de una revisión anterior",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/revisions/{revision}",
+      "status": 200,
+      "body": {
+        "name": "Visita a cliente",
+        "revision": 1,
+        "rules": [
+          {
+            "event": "Received",
+            "conditions": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000175",
+                "operator": "in",
+                "values": [
+                  "00000000-0000-4000-8000-000000000172"
+                ]
+              }
+            ],
+            "actions": [
+              {
+                "kind": "BuildPdf",
+                "roleId": null,
+                "userId": null,
+                "fieldId": null,
+                "text": null,
+                "template": null,
+                "emailRecipient": null,
+                "attachPdf": null,
+                "submitterMayDecide": null,
+                "rejectReasonRequired": null
+              }
+            ]
+          }
+        ],
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000175",
+            "type": "Choice",
+            "label": "Proveedor",
+            "rowsOf": null,
+            "choices": null,
+            "hasCatalogOptions": true,
+            "contactCatalog": null
+          }
+        ],
+        "selectedOptions": {
+          "roles": [],
+          "members": [],
+          "templates": [],
+          "questionOptions": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000175",
+              "id": "00000000-0000-4000-8000-000000000172",
+              "label": "Proveedor norte",
+              "available": true
+            }
+          ]
+        },
+        "hasPublishedVersion": false
+      }
+    },
+    {
+      "name": "E21 · La revisión de las reglas cambió",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "E21 · El formulario de las reglas no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · El formulario de las reglas no existe (revisions)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/revisions",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · El formulario de las reglas no existe (revisions/{revision})",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/revisions/{revision}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · El formulario de las reglas no existe (options/roles)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/roles",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · El formulario de las reglas no existe (options/members)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/members",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · El formulario de las reglas no existe (options/templates)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/templates",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · El formulario de las reglas no existe (questions/{fieldId}/options)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/questions/{fieldId}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · Paginado inválido de reglas (revisions)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/revisions",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · Paginado inválido de reglas (options/roles)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/roles",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · Paginado inválido de reglas (options/members)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/members",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · Paginado inválido de reglas (options/templates)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/options/templates",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · Paginado inválido de reglas (questions/{fieldId}/options)",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/questions/{fieldId}/options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · La revisión de reglas no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/revisions/{revision}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa revisión.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.RevisionNotFound"
+      }
+    },
+    {
+      "name": "E21 · La pregunta de la regla no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/rules/questions/{fieldId}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa pregunta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.QuestionNotFound"
+      }
+    },
+    {
+      "name": "E21 · Guardar reglas en un formulario inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · La revisión de reglas no es un número",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "E21 · Una regla requiere una acción",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta parte de la regla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.Invalid",
+        "errors": {
+          "rules.0": [
+            "Revisá esta parte de la regla."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · Demasiadas reglas en el formulario",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 20 reglas, con 10 condiciones y 10 acciones cada una.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.TooMany",
+        "errors": {
+          "rules": [
+            "Hasta 20 reglas, con 10 condiciones y 10 acciones cada una."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · El mensaje menciona una pregunta inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Pregunta no disponible: quitala del mensaje.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.PlaceholderInvalid",
+        "errors": {
+          "rules.0.actions.0.text": [
+            "Pregunta no disponible: quitala del mensaje."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · La opción ya no pertenece al catálogo",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La opción «{0}» ya no está: elegí otra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.OptionUnavailable",
+        "errors": {
+          "rules.0.conditions.0": [
+            "La opción «00000000-0000-4000-8000-000000000176» ya no está: elegí otra."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · Se necesita permiso para leer valores en un aviso",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/rules",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No se guardaron las reglas: un aviso que cita preguntas o adjunta el PDF pide también «Ver respuestas».",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.RecordsReadRequired"
+      }
+    },
+    {
+      "name": "E21 · Diseño inicial del PDF",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/pdf-design",
+      "status": 200,
+      "body": {
+        "design": {
+          "name": "Visita a cliente",
+          "style": "Classic",
+          "color": null,
+          "includeOrganizationHeader": true,
+          "sections": [
+            {
+              "title": null,
+              "fieldIds": [
+                "00000000-0000-4000-8000-000000000175"
+              ]
+            }
+          ],
+          "includePhotos": false,
+          "includeApprover": false,
+          "signatures": [],
+          "footer": null
+        },
+        "revision": 0,
+        "organization": {
+          "name": "Ejemplos de reglas y PDF",
+          "logoDataUri": null,
+          "contact": null
+        }
+      }
+    },
+    {
+      "name": "E21 · No hay diseño PDF para un formulario inexistente",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/pdf-design",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · Guardar un diseño PDF",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/pdf-design",
+      "status": 200,
+      "body": {
+        "revision": 1
+      }
+    },
+    {
+      "name": "E21 · Diseño PDF con secciones y firma",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/pdf-design",
+      "status": 200,
+      "body": {
+        "design": {
+          "name": "Informe de visita",
+          "style": "Classic",
+          "color": null,
+          "includeOrganizationHeader": true,
+          "sections": [
+            {
+              "title": "Información",
+              "fieldIds": [
+                "00000000-0000-4000-8000-000000000175"
+              ]
+            }
+          ],
+          "includePhotos": false,
+          "includeApprover": true,
+          "signatures": [
+            "Firma de supervisión"
+          ],
+          "footer": "Contacto comercial"
+        },
+        "revision": 1,
+        "organization": {
+          "name": "Ejemplos de reglas y PDF",
+          "logoDataUri": null,
+          "contact": null
+        }
+      }
+    },
+    {
+      "name": "E21 · La revisión del diseño PDF cambió",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/pdf-design",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "E21 · La revisión del diseño PDF no es un número",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/pdf-design",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "E21 · El formulario del diseño PDF no existe",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/pdf-design",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · El diseño PDF necesita un nombre",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/pdf-design",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta parte del diseño.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PdfDesign.Invalid",
+        "errors": {
+          "design": [
+            "Revisá esta parte del diseño."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E21 · El diseño de la vista previa no es un objeto",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/pdf-design/preview",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "E21 · El formulario de la vista previa no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/pdf-design/preview",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E21 · La vista previa del PDF menciona una pregunta inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/pdf-design/preview",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta parte del diseño.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PdfDesign.Invalid",
+        "errors": {
+          "design.sections": [
+            "Revisá esta parte del diseño."
+          ]
+        }
       }
     }
   ]

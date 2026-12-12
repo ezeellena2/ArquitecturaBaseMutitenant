@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 
@@ -88,6 +89,9 @@ internal sealed partial class ContractExampleRecorder(string fileName)
                 return value;
             case JsonValue value when value.TryGetValue<string>(out var text):
                 if (property == "traceId") return FixedTraceId;
+                if (property == "nextCursor" && CursorCodec.TryDecode(text, out var position))
+                    return CursorCodec.Encode(DateTime.Parse(FixedDate, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AdjustToUniversal), Stable(position.Id));
                 if (Guid.TryParseExact(text, "D", out var id)) return Stable(id).ToString("D");
                 if (DateTimeShape().IsMatch(text)) return FixedDate;
                 // Un id dentro de un texto, como field:{id} de la presentación de un catálogo, sigue al mismo id estable.

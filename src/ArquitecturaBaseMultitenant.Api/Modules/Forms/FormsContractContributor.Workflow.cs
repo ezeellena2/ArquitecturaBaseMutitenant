@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -51,7 +52,7 @@ internal sealed partial class FormsContractContributor
                 var correction = sharedPath == WorkflowRecordPath + "/corrections";
                 var idempotent = method == HttpMethod.Post && sharedPath != FormPath + "/pdf-design/preview";
                 HttpContractDocumentation.Describe(document, path, method, WorkflowDescription(path, method),
-                    WorkflowErrors(sharedPath, method, idempotent, operation), idempotent, authenticated: true);
+                    WorkflowErrors(sharedPath, method, idempotent, operation, path != sharedPath), idempotent, authenticated: true);
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
                 operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create("business")!);
                 operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray(JsonValue.Create(permission)));
@@ -60,7 +61,10 @@ internal sealed partial class FormsContractContributor
                     operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(
                         correction ? nameof(Idempotency.IdempotencyMode.DurableReference) : "BufferedJson")!);
                 if (correction)
+                {
                     DescribeEntryUpload(document, operation, correction: true);
+                    DescribeEntryConflict(document, operation);
+                }
                 if (sharedPath.EndsWith("/pdf", StringComparison.Ordinal) || sharedPath == FormPath + "/pdf-design/preview")
                     DescribeWorkflowPdf(operation);
                 DescribeWorkflowQuery(operation);
@@ -95,7 +99,7 @@ internal sealed partial class FormsContractContributor
             FormPath + "/approvals/{taskId}" => "Tarea que puede decidir quien consulta: nombre del formulario, versión requerida al decidir y si el rechazo exige motivo. Sin permiso de leer respuestas, respondent es null. Nunca incluye valores.",
             FormPath + "/approvals/{taskId}/continuation" => "Hasta diez tareas desde la indicada, y la posición dentro de la cola.",
             WorkflowRecordPath + "/decision" => "Aprueba o rechaza una tarea; al rechazar, el motivo es obligatorio si lo exige la regla sellada.",
-            WorkflowRecordPath + "/workflow" => "Revisión aplicada, tarea, actividad de la respuesta y copia PDF si ya quedó confirmada.",
+            WorkflowRecordPath + "/workflow" => "Revisión aplicada, tarea, actividad y copia PDF confirmada. Los reintentos y las revisiones de entrega se devuelven por cursor, de los más nuevos a los más viejos.",
             WorkflowRecordPath + "/executions/{executionId}/retry" => "Reintenta solo una ejecución recuperable.",
             WorkflowRecordPath + "/executions/{executionId}/recipients/{recipientId}/retry" => "Reintenta el aviso solo para ese destinatario.",
             WorkflowRecordPath + "/pdf" => "Copia PDF confirmada, en el idioma de la cuenta." + own,
@@ -108,7 +112,7 @@ internal sealed partial class FormsContractContributor
         };
     }
 
-    private static List<HttpContractError> WorkflowErrors(string path, HttpMethod method, bool idempotent, OpenApiOperation operation)
+    private static List<HttpContractError> WorkflowErrors(string path, HttpMethod method, bool idempotent, OpenApiOperation operation, bool own)
     {
         var errors = new List<HttpContractError>
         {
@@ -123,7 +127,14 @@ internal sealed partial class FormsContractContributor
         if (operation.Responses?.ContainsKey("501") == true)
             errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
         if (operation.Responses?.ContainsKey("400") == true)
-            errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
+        {
+            var bindingError = path is WorkflowRecordPath + "/pdf" or WorkflowRecordPath + "/corrections" or WorkflowRecordPath + "/void"
+                or FormPath + "/rules" or FormPath + "/pdf-design" or FormPath + "/pdf-design/preview"
+                || path.EndsWith("/retry", StringComparison.Ordinal);
+            errors.Add(HttpContractDocumentation.CoreError(400, bindingError ? ApiErrorCodes.InvalidRequest : "Validation.Failed"));
+        }
+        if (path == WorkflowRecordPath + "/workflow" && operation.Responses?.ContainsKey("400") == true)
+            errors.Add(HttpContractDocumentation.CoreError(400, ApiErrorCodes.InvalidRequest));
         if (idempotent)
             errors.AddRange([HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"),
                 HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"),
@@ -132,7 +143,10 @@ internal sealed partial class FormsContractContributor
             errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict",
                 path == FormPath + "/rules" || path == FormPath + "/pdf-design" ? "revision" : "version"));
 
-        if (path.StartsWith(WorkflowRecordPath, StringComparison.Ordinal))
+        if (path == WorkflowRecordPath + "/decision" || path == FormPath + "/approvals"
+            || path.StartsWith(FormPath + "/approvals/", StringComparison.Ordinal))
+            Add(404, "Forms.Approval.NotFound");
+        else if (path.StartsWith(WorkflowRecordPath, StringComparison.Ordinal))
             Add(404, "Forms.Record.NotFound");
         else if (path.StartsWith(FormPath, StringComparison.Ordinal))
             Add(404, "Forms.Definition.NotFound");
@@ -150,15 +164,13 @@ internal sealed partial class FormsContractContributor
             Add(404, "Forms.Rules.QuestionNotFound");
         if (path == FormPath + "/pdf-design/preview" || path == FormPath + "/pdf-design" && method == HttpMethod.Put)
             Add(400, "Forms.PdfDesign.Invalid", "design");
-        if (path.StartsWith(FormPath + "/approvals/{taskId}", StringComparison.Ordinal) || path == WorkflowRecordPath + "/decision")
-            Add(404, "Forms.Approval.NotFound");
         if (path == WorkflowRecordPath + "/decision")
         {
+            errors.Add(HttpContractDocumentation.CoreError(400, ApiErrorCodes.InvalidRequest));
             Add(409, "Forms.Approval.AlreadyDecided");
             Add(403, "Forms.Approval.OwnRecord");
             Add(403, "Forms.Approval.RoleRequired");
             Add(400, "Forms.Approval.ReasonRequired", "reason");
-            Add(400, "Forms.Record.ReasonTooLong", "reason");
         }
         if (path.EndsWith("/retry", StringComparison.Ordinal))
             Add(409, "Forms.Execution.NotRetryable");
@@ -166,9 +178,11 @@ internal sealed partial class FormsContractContributor
             Add(404, "Forms.Record.PdfNotFound");
         if (path is WorkflowRecordPath + CorrectionOptions or WorkflowRecordPath + "/corrections" or WorkflowRecordPath + "/correction" or WorkflowRecordPath + "/void")
         {
-            Add(409, "Forms.Record.NotCorrectable");
+            if (own) Add(409, "Forms.Record.NotCorrectable");
             Add(409, "Forms.Record.Superseded");
             Add(409, "Forms.Record.AlreadyVoided");
+            Add(403, FormRecordErrors.NotAllowedCode);
+            if (path != WorkflowRecordPath + "/void") Add(409, FormDefinitionErrors.NotPublishedCode);
             if (method == HttpMethod.Post)
             {
                 Add(400, "Forms.Record.ReasonRequired", "reason");
@@ -180,7 +194,7 @@ internal sealed partial class FormsContractContributor
             var entryErrors = new List<HttpContractError>();
             AddEntryErrors(EntrySubmitPath, method, entryErrors);
             var seen = errors.Select(error => (error.Status, error.Code)).ToHashSet();
-            errors.AddRange(entryErrors.Where(error => error.Code is not ("Forms.Entry.Deactivated" or "Forms.Entry.NotForEmployees")
+            errors.AddRange(entryErrors.Where(error => error.Code is not ("Forms.Entry.Deactivated" or "Forms.Entry.NotForEmployees" or "Forms.Record.ReplayConflict")
                 && seen.Add((error.Status, error.Code))));
         }
         if (path == WorkflowRecordPath + CorrectionOptions)
@@ -222,6 +236,19 @@ internal sealed partial class FormsContractContributor
         DescribeEntryQuery(operation, "documentId", LogicFieldId("Copia de una acción confirmada en la actividad de esta respuesta."));
         DescribeEntryQuery(operation, "direction", LogicEnum("next", "previous"));
         DescribeEntryQuery(operation, "limit", LogicInteger("1", "10"));
+        DescribeEntryQuery(operation, "deliveryAfter", new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Pattern = "^[A-Za-z0-9_-]+$",
+            Description = "Cursor opaco de la página anterior del historial de entregas.",
+        });
+        DescribeEntryQuery(operation, "deliveryLimit", new OpenApiSchema
+        {
+            Type = JsonSchemaType.Integer,
+            Minimum = "1",
+            Maximum = "100",
+            Default = JsonValue.Create(CursorRequest.DefaultLimit),
+        });
     }
 
     private static void DescribeWorkflowExample(string path, HttpMethod method, OpenApiOperation operation)
@@ -283,7 +310,10 @@ internal sealed partial class FormsContractContributor
         foreach (var name in new[] { nameof(FormApprovalDecisionHttpRequest), nameof(FormRecordVoidHttpRequest) })
             if (Property(schemas, name, "reason") is { } reason) reason.MaxLength = ReasonLength;
         if (Property(schemas, nameof(FormRecordCorrectionResponse), "answers") is { } answers)
-            answers.AdditionalProperties = new OpenApiSchemaReference(RecordValueName, document);
+            answers.AdditionalProperties = new OpenApiSchema
+            {
+                AnyOf = [new OpenApiSchemaReference(RecordValueName, document), new OpenApiSchema { Type = JsonSchemaType.Null }],
+            };
         if (Property(schemas, nameof(FormRecordCorrectionResponse), "rows") is { } rows)
         {
             rows.Items = new OpenApiSchemaReference(RowItemName, document);
