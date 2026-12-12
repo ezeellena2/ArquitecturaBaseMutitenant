@@ -4,7 +4,7 @@
 
 ## Datos
 
-Siete migraciones de datos en orden: `<fecha>_SystemRoleFormRulesPermissions.cs` (K1), `<fecha>_FormRules.cs`, `<fecha>_FormRecordCorrections.cs` y `<fecha>_EnableFormRecordCorrections.cs` (B2), y en WhatsApp, `<fecha>_WhatsAppChatMessageOrigin.cs` (B9), `<fecha>_WhatsAppTemplateHeader.cs` (B10) y `<fecha>_WhatsAppFormActions.cs` (B17). Las de B2 agregan las columnas y restricciones, crean los índices concurrentemente, y luego retiran los índices que reemplazan. Los valores nuevos (los estados de `FormRecords`, de la tarea y de las ejecuciones, el tipo `Email` y `Linked` y `Unlinked`) se agregan y se escriben en el mismo despliegue por la excepción de la [0060](../../decisions/0060-dos-versiones-conviven.md), anotada en cada migración, porque todavía no hay despliegue (123). Todo el modelo de Formularios de esta etapa es `ITenantOwned`, esquema `tenant`, con RLS. Wolverine guarda el trabajo técnico.
+Ocho migraciones de datos en orden: `<fecha>_SystemRoleFormRulesPermissions.cs` (K1), `<fecha>_FormRules.cs`, `<fecha>_FormRecordCorrections.cs` y `<fecha>_EnableFormRecordCorrections.cs` (B2), `<fecha>_FormActionWakeupDiscovery.cs` (B4) y, en WhatsApp, `<fecha>_WhatsAppTemplateHeader.cs` (B10), `<fecha>_WhatsAppFormActions.cs` (B17) y `<fecha>_WhatsAppChatMessageOrigin.cs` (B9). Las de B2 agregan las columnas y restricciones, crean los índices concurrentemente, y luego retiran los índices que reemplazan. Los valores nuevos (los estados de `FormRecords`, de la tarea y de las ejecuciones, el tipo `Email` y `Linked` y `Unlinked`) se agregan y se escriben en el mismo despliegue por la excepción de la [0060](../../decisions/0060-dos-versiones-conviven.md), anotada en cada migración, porque todavía no hay despliegue (123). Todo el modelo de Formularios de esta etapa es `ITenantOwned`, esquema `tenant`, con RLS. Wolverine guarda el trabajo técnico.
 
 | Tabla | Qué guarda | Regla |
 | --- | --- | --- |
@@ -20,7 +20,8 @@ La señal por ejecución se guarda con el outbox de Wolverine en la misma unidad
 **Columnas nuevas:**
 - `FormDefinitionStates`: `ActiveRuleSetId` y `ActivePdfDesignId`, por T7;
 - `FormRecords`: `RuleSetId?`, `State` (`Received` para las que ya existen), `Version` (`IVersioned`), `CorrectionOfRecordId?`, `CorrectionReason?`, `CorrectedByUserId?`, `CorrectedAtUtc?`, `SupersededAtUtc?`, y `VoidedAtUtc?`, `VoidedByUserId?` y `VoidReason?`. **El índice único `(DefinitionId, Number)` pasa a filtrar `SupersededAtUtc IS NULL`,** y la planilla, los conteos, la navegación, el Excel y el tablero filtran las vigentes;
-- en WhatsApp, las plantillas suman `HeaderFormat` (B10), y el mensaje de chat, el origen «acción de formulario» (B9).
+- en WhatsApp, las plantillas suman `HeaderFormat` (B10), y el mensaje de chat, el origen «acción de formulario» (B9);
+- `engagement.WhatsAppConversationLinks` suma `State`, `LastInboundAtUtc?` y `PendingCodeId?` (B17). `PendingCodeId` guarda solo el identificador de la prueba emitida para ese vínculo. Los vínculos existentes arrancan `Linked` y recuperan la última entrada solo cuando su cuenta era titular verificada del número al recibirla. La reversión rechaza vínculos `Unlinked` o con un código pendiente para conservar su privacidad.
 
 ## Puertos neutrales
 

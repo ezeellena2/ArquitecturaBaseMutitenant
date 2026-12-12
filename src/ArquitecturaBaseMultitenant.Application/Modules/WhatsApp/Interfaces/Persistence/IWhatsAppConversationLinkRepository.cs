@@ -8,9 +8,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 /// </summary>
 public interface IWhatsAppConversationLinkRepository
 {
-    /// <summary>El vínculo vigente de una conversación de la organización, si hay.</summary>
+    /// <summary>El vínculo de una conversación de la organización, bajo lock hasta el commit.</summary>
     Task<WhatsAppConversationLink?> GetByChatAsync(Guid chatId, CancellationToken ct);
-    /// <summary>Un vínculo visible para la parte activa.</summary>
+    /// <summary>Un vínculo visible para la parte activa, bajo lock hasta el commit.</summary>
     Task<WhatsAppConversationLink?> GetAsync(Guid id, CancellationToken ct);
     void Add(WhatsAppConversationLink link);
     void Add(WhatsAppLinkedMessage message);
@@ -20,6 +20,8 @@ public interface IWhatsAppConversationLinkRepository
     Task<IReadOnlyList<WhatsAppConversationLink>> ListForConsumerAsync(Guid consumerTenantId, CancellationToken ct);
     /// <summary>Borra los vínculos de esa cuenta para ese teléfono en su espacio personal, con sus copias.</summary>
     Task RemoveByAccountAndPhoneAsync(Guid consumerTenantId, Guid accountId, string waId, CancellationToken ct);
-    /// <summary>Desvincular borra el vínculo y sus copias.</summary>
+    /// <summary>Retira las copias de un vínculo bloqueado con GetAsync.</summary>
+    Task RemoveCopiesAsync(Guid linkId, CancellationToken ct);
+    /// <summary>Elimina un vínculo y sus copias al retirar la cuenta o su teléfono.</summary>
     void Remove(WhatsAppConversationLink link);
 }

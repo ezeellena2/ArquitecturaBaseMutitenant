@@ -1,4 +1,13 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+
+public sealed record PersonalWhatsAppChatListRequest : PagedRequest;
+
+public sealed record VerifyPersonalWhatsAppChatRequest(string? Code)
+{
+    public override string ToString() => nameof(VerifyPersonalWhatsAppChatRequest);
+}
 
 public enum PersonalWhatsAppOrganizationStatus { Active, Suspended }
 

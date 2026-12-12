@@ -743,4 +743,5 @@
   <data name="Flow.ResendMessage" xml:space="preserve"><value>I didn't get your response to the form "{0}". Please fill it in again.</value></data>
 
   <data name="WhatsApp.ChatLink.NotFound" xml:space="preserve"><value>We couldn't find that chat.</value></data>
+  <data name="WhatsApp.ChatLink.AlreadyLinked" xml:space="preserve"><value>This chat is already linked.</value></data>
 </root>

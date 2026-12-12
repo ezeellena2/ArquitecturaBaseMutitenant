@@ -169,6 +169,11 @@ public static class WhatsAppModule
         // Los mismos topes para cada invitación por WhatsApp que emite el núcleo, como un reenvío desde Usuarios (B9).
         services.AddScoped<IInvitationAdmission>(provider => provider.GetRequiredService<WhatsAppPhoneImportQuotaGuard>());
         services.AddScoped<IPersonalWhatsAppService, PersonalWhatsAppService>();
+        services.AddScoped<IPersonalWhatsAppAccountService, PersonalWhatsAppAccountService>();
+        services.AddScoped<IPersonalWhatsAppChatLinkService, PersonalWhatsAppChatLinkService>();
+        services.AddScoped<PersonalWhatsAppMembershipReader>();
+        services.AddScoped<PersonalWhatsAppChatLinkGuard>();
+        services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;
     }
 }

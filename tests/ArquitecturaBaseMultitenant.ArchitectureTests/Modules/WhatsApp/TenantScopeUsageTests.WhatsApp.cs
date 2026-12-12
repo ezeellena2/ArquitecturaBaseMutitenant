@@ -6,6 +6,10 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed partial class TenantScopeUsageTests
 {
+    // B17: el teléfono de un chat con vínculo propio y membresía activa se lee desde otro scope, sin mover el de la cuenta.
+    static partial void ContributeTenantScopeCallers(HashSet<string> declared) =>
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence.PersonalWhatsAppChatReader");
+
     static partial void ContributeAccessInitializerCallers(HashSet<string> declared) =>
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundDrain");
 

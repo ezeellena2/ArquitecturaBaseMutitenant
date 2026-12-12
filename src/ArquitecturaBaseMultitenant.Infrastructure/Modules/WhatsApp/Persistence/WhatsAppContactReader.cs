@@ -218,7 +218,7 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
         ConsentChangedAtUtc = customer.ConsentChangedAtUtc,
         LastConversationAtUtc = customer.LastConversationAtUtc,
         Version = customer.Version,
-        Linked = context.Set<WhatsAppConversationLink>().Any(link => context.Set<WhatsAppChat>()
+        Linked = context.Set<WhatsAppConversationLink>().Any(link => link.State == WhatsAppConversationLinkState.Linked && context.Set<WhatsAppChat>()
             .Any(chat => chat.TenantId == customer.TenantId && chat.CustomerId == customer.Id && chat.Id == link.ChatId)),
         LatestConversationId = context.Set<WhatsAppChat>().Where(chat => chat.TenantId == customer.TenantId && chat.CustomerId == customer.Id)
             .OrderByDescending(chat => chat.LastMessageAtUtc).ThenByDescending(chat => chat.Id).Select(chat => (Guid?)chat.Id).FirstOrDefault(),

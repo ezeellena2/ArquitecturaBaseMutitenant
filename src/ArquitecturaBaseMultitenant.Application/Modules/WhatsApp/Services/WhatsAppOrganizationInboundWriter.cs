@@ -33,9 +33,11 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         if (message.IsEcho) await ConsumeEchoAsync(channel, entry, message, ct);
         var location = !message.IsEcho && await ConsumeInboundAsync(context, channel, entry, nowUtc, ct);
         var chat = entry.Chat!;
+        if (!message.IsEcho)
+            await links.RecordInboundAsync(chat, context, entry.OccurredAtUtc, location, ct);
         if (!location)
             await links.CopyAsync(chat.Id, message.Direction, entry.Text, entry.Media, entry.OccurredAtUtc,
-                message.IsEcho ? null : message.OriginalUserId, ct);
+                !message.IsEcho && context.OriginalMethodOwned ? message.OriginalUserId : null, ct);
         if (!message.IsEcho && !location)
         {
             // Una difusión: la baja por su botón, por mensaje completo de baja o la respuesta del contacto (B6, KAN-52).

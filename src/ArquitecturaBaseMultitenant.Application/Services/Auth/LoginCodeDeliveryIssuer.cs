@@ -40,4 +40,22 @@ internal sealed class LoginCodeDeliveryIssuer(IUserRepository users, ILoginMetho
         issued.LoginCode.MarkSent(issued.IssuedAtUtc);
         return Result.Success();
     }
+
+    /// <summary>Emite, admite y encola una prueba de posesión solicitada por la cuenta en la UoW del llamador.</summary>
+    internal async Task<Result<IssuedLoginCode>> EnqueueVerificationAsync(LoginCodeDestination destination, Guid userId,
+        string culture, CancellationToken ct)
+    {
+        var channel = channels.FirstOrDefault(value => value.Key == destination.Channel);
+        if (channel is null || !await channel.IsAvailableAsync(ct)) return LoginChannelErrors.Unavailable;
+        var issued = await issuer.IssueAccountCodeAsync(destination, LoginCodePurpose.VerifyDestination, userId, ct);
+        if (issued.IsFailure) return issued.Error;
+
+        var code = issued.Value;
+        var profile = await cultures.ResolveAsync(culture, null, ct);
+        var admitted = await issuer.AdmitAsync(destination, code, ct);
+        if (admitted.IsFailure) return admitted.Error;
+        await channel.EnqueueVerificationAsync(userId, destination.Value, code.Code, code.LifetimeMinutes, profile, ct);
+        code.LoginCode.MarkSent(code.IssuedAtUtc);
+        return code;
+    }
 }

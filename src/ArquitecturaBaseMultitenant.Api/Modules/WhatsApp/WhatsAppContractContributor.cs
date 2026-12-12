@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using Microsoft.OpenApi;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp;
@@ -11,7 +12,9 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp;
 /// <summary>El módulo aporta sus ejemplos, países y errores; el núcleo no conoce su clave.</summary>
 internal sealed class WhatsAppContractContributor : IHttpContractContributor
 {
-    private static readonly string[] CodePaths = ["/api/auth/login-code", "/api/auth/signup", "/api/auth/business-signup/code", "/api/me/login-methods", "/api/me/login-methods/{methodId}/code", "/api/account-recovery/code"];
+    private const string ChatLinkCodePath = "/api/me/whatsapp/chats/{linkId}/code";
+    private const string ChatLinkPath = "/api/me/whatsapp/chats/{linkId}/link";
+    private static readonly string[] CodePaths = ["/api/auth/login-code", "/api/auth/signup", "/api/auth/business-signup/code", "/api/me/login-methods", "/api/me/login-methods/{methodId}/code", "/api/account-recovery/code", ChatLinkCodePath];
     private static readonly string[] ResendPaths = ["/api/users/invitations/{invitationId}/resend", "/api/companies/{companyId}/invitations/{invitationId}/resend"];
     private static readonly string[] NewDestinationPaths = ["/api/auth/signup", "/api/auth/signup/verify", "/api/auth/business-signup/code", "/api/auth/business-signup/verify", "/api/me/login-methods", "/api/account-recovery/code", "/api/account-recovery/verify", "/api/account-recovery"];
 
@@ -22,10 +25,17 @@ internal sealed class WhatsAppContractContributor : IHttpContractContributor
                 "WhatsApp: cuota diaria persistente de códigos por UTC, una reserva por operación; replay no vuelve a gastar cuota. Error de entrega posterior a 202 se maneja en outbox.",
                 [E(429, "WhatsApp.LoginCode.DailyLimit")]);
         // Desde Mi cuenta, cada cuenta pide hasta 10 códigos por WhatsApp en las últimas 24 horas (B3).
-        foreach (var path in new[] { "/api/me/login-methods", "/api/me/login-methods/{methodId}/code" })
+        foreach (var path in new[] { "/api/me/login-methods", "/api/me/login-methods/{methodId}/code", ChatLinkCodePath })
             HttpContractDocumentation.Describe(document, path, HttpMethod.Post,
                 "WhatsApp: tope por cuenta de las últimas 24 horas, por horas; al llegar, 429 WhatsApp.LoginCode.AccountDailyLimit con retryAfter y Retry-After.",
                 [E(429, WhatsAppCodeErrors.AccountDailyLimitCode)]);
+        HttpContractDocumentation.AddErrors(document, ChatLinkCodePath, HttpMethod.Post,
+            [E(409, WhatsAppErrors.ChatAlreadyLinkedCode), HttpContractDocumentation.CoreError(400, LoginChannelErrors.UnavailableCode),
+                HttpContractDocumentation.CoreError(429, LoginCodeErrors.ResendTooSoonCode),
+                HttpContractDocumentation.CoreError(429, LoginCodeErrors.TooManyRequestsCode)]);
+        HttpContractDocumentation.AddErrors(document, ChatLinkPath, HttpMethod.Post,
+            [HttpContractDocumentation.CoreError(400, LoginCodeErrors.InvalidCode), HttpContractDocumentation.CoreError(400, LoginCodeErrors.ExpiredCode),
+                HttpContractDocumentation.CoreError(400, LoginCodeErrors.AlreadyUsedCode), HttpContractDocumentation.CoreError(400, LoginCodeErrors.TooManyAttemptsCode)]);
         // B9: reenviar una invitación por WhatsApp emite otra plantilla desde el número de Plataforma y cuenta en los topes de
         // «Cargar teléfonos». Las rutas son del núcleo y piden sesión: se suma el texto y el error sin tocar su seguridad.
         foreach (var path in ResendPaths)

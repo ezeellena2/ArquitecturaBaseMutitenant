@@ -865,6 +865,7 @@ public sealed partial class WhatsAppFormSendServiceTests
         public Task RemoveByAccountAndPhoneAsync(Guid consumerTenantId, Guid accountId, string waId, CancellationToken ct) => throw new NotSupportedException();
         public void Add(WhatsAppConversationLink link) => throw new NotSupportedException();
         public void Add(WhatsAppLinkedMessage message) => throw new NotSupportedException();
+        public Task RemoveCopiesAsync(Guid linkId, CancellationToken ct) => throw new NotSupportedException();
         public void Remove(WhatsAppConversationLink link) => throw new NotSupportedException();
     }
 

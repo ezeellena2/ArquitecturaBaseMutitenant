@@ -9,5 +9,4 @@ public interface IPersonalWhatsAppService
 {
     Task<Result<PagedResult<PersonalWhatsAppConversationResponse>>> ListAsync(PersonalWhatsAppConversationListRequest request, CancellationToken cancellationToken);
     Task<Result<PersonalWhatsAppConversationDetailResponse>> GetAsync(Guid id, WhatsAppConversationMessagesRequest request, CancellationToken cancellationToken);
-    Task<Result> UnlinkAsync(Guid id, CancellationToken cancellationToken);
 }

@@ -20,6 +20,7 @@ internal sealed class WhatsAppConversationLinkConfiguration : IEntityTypeConfigu
         // La copia vinculada lleva el propósito de su esquema, sin la organización: la persona la lee desde su espacio (ADR 0065).
         builder.Property(value => value.LastMessagePreview).HasConversion(WhatsAppChatContentConverter.Linked).HasColumnType("bytea");
         builder.Property(value => value.LastFormName).HasMaxLength(WhatsAppFlowLimits.ScreenTitle);
+        builder.Property(value => value.State).HasConversion<short>().HasDefaultValue(WhatsAppConversationLinkState.Linked);
         builder.HasIndex(value => new { value.BusinessTenantId, value.ChatId }).IsUnique();
         builder.HasIndex(value => new { value.ConsumerTenantId, value.LastMessageAtUtc, value.Id });
         // KAN-456: descubrimiento y purga de vistas previas vinculadas retenidas; CONCURRENTLY en migración.

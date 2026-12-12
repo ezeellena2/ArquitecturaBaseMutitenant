@@ -18,14 +18,22 @@ internal sealed class WhatsAppConversationLinkRepository(ApplicationDbContext co
     {
         context.RequireTransaction();
         // Un vínculo recién creado copia ya el mensaje que lo confirma, antes de guardar.
+        var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppConversationLink>().Local.SingleOrDefault(value => value.ChatId == chatId)
-            ?? await context.Set<WhatsAppConversationLink>().SingleOrDefaultAsync(value => value.ChatId == chatId, ct);
+            ?? await context.Set<WhatsAppConversationLink>().FromSqlInterpolated($"""
+                SELECT * FROM engagement."WhatsAppConversationLinks"
+                WHERE "BusinessTenantId" = {tenantId} AND "ChatId" = {chatId} FOR UPDATE
+                """).SingleOrDefaultAsync(ct);
     }
 
     public Task<WhatsAppConversationLink?> GetAsync(Guid id, CancellationToken ct)
     {
         context.RequireTransaction();
-        return context.Set<WhatsAppConversationLink>().SingleOrDefaultAsync(value => value.Id == id, ct);
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<WhatsAppConversationLink>().FromSqlInterpolated($"""
+            SELECT * FROM engagement."WhatsAppConversationLinks"
+            WHERE "ConsumerTenantId" = {tenantId} AND "Id" = {id} FOR UPDATE
+            """).SingleOrDefaultAsync(ct);
     }
 
     public async Task<string?> FindChatWaIdAsync(Guid chatId, CancellationToken ct)
@@ -128,6 +136,14 @@ internal sealed class WhatsAppConversationLinkRepository(ApplicationDbContext co
     public void Add(WhatsAppConversationLink link) { context.RequireTransaction(); context.Set<WhatsAppConversationLink>().Add(link); }
     public void Add(WhatsAppLinkedMessage message) { context.RequireTransaction(); context.Set<WhatsAppLinkedMessage>().Add(message); }
     public void Remove(WhatsAppConversationLink link) { context.RequireTransaction(); context.Set<WhatsAppConversationLink>().Remove(link); }
+
+    public async Task RemoveCopiesAsync(Guid linkId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        await context.Set<WhatsAppLinkedMessage>().Where(message => message.ConsumerTenantId == tenantId && message.LinkId == linkId)
+            .ExecuteDeleteAsync(ct);
+    }
 
 #pragma warning disable CA1812 // Proyección de SqlQuery de EF.
     private sealed class LinkCandidate

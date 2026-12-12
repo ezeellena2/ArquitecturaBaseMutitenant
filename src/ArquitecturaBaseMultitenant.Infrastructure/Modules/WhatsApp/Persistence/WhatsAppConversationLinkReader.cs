@@ -12,17 +12,17 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 internal sealed class WhatsAppConversationLinkReader(ApplicationDbContext context) : IWhatsAppConversationLinkReader
 {
     public Task<PagedResult<WhatsAppConversationLinkRow>> ListAsync(PagedRequest request, CancellationToken ct) =>
-        Rows(context.Set<WhatsAppConversationLink>().AsNoTracking()
+        Rows(Linked()
                 .OrderByDescending(link => link.LastMessageAtUtc ?? link.LinkedAtUtc).ThenByDescending(link => link.Id))
             .ToPagedResultAsync(request, ct);
 
     public Task<WhatsAppConversationLinkRow?> FindAsync(Guid id, CancellationToken ct) =>
-        Rows(context.Set<WhatsAppConversationLink>().AsNoTracking().Where(link => link.Id == id)).SingleOrDefaultAsync(ct);
+        Rows(Linked().Where(link => link.Id == id)).SingleOrDefaultAsync(ct);
 
     public async Task<PagedResult<WhatsAppChatMessageResponse>> ListMessagesAsync(Guid linkId, PagedRequest request, CancellationToken ct)
     {
         var page = await context.Set<WhatsAppLinkedMessage>().AsNoTracking()
-            .Where(message => message.LinkId == linkId)
+            .Where(message => message.LinkId == linkId && Linked().Any(link => link.Id == message.LinkId))
             .OrderByDescending(message => message.CreatedAtUtc)
             .ThenByDescending(message => message.Id)
             .Select(message => new LinkedMessageProjection(
@@ -78,6 +78,9 @@ internal sealed class WhatsAppConversationLinkReader(ApplicationDbContext contex
             Form = form,
         };
     }
+
+    private IQueryable<WhatsAppConversationLink> Linked() => context.Set<WhatsAppConversationLink>().AsNoTracking()
+        .Where(link => link.State == WhatsAppConversationLinkState.Linked);
 
     private static IQueryable<WhatsAppConversationLinkRow> Rows(IQueryable<WhatsAppConversationLink> links) =>
         links.Select(link => new WhatsAppConversationLinkRow(link.Id, link.BusinessTenantId, link.OrganizationName, link.LinkedAtUtc,

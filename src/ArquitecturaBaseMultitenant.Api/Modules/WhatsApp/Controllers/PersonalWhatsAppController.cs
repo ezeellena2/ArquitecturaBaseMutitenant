@@ -18,7 +18,9 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 [Tags("WhatsApp Personal")]
 [Access(Access.Consumer)]
 [FeatureGate(WhatsAppFeature.Key)]
-public sealed partial class PersonalWhatsAppController(IPersonalWhatsAppService service) : ControllerBase
+public sealed partial class PersonalWhatsAppController(IPersonalWhatsAppService service, IPersonalWhatsAppAccountService accountChats,
+    IPersonalWhatsAppChatLinkService chatLinks)
+    : ControllerBase
 {
     [HttpGet("conversations")]
     [ProducesResponseType<PagedResult<PersonalWhatsAppConversationResponse>>(200)]
@@ -56,5 +58,5 @@ public sealed partial class PersonalWhatsAppController(IPersonalWhatsAppService 
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Unlink([FromRoute] Guid id, CancellationToken cancellationToken) =>
-        (await service.UnlinkAsync(id, cancellationToken)).ToActionResult(this);
+        (await chatLinks.UnlinkAsync(id, cancellationToken)).ToActionResult(this);
 }

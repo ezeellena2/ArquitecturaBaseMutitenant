@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
@@ -20,9 +19,12 @@ public sealed partial class PersonalWhatsAppController
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListChats([FromQuery] PersonalWhatsAppChatsHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListChats([FromQuery] PersonalWhatsAppChatsHttpQuery query, CancellationToken ct) =>
+        (await accountChats.ListAsync(new PersonalWhatsAppChatListRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+        }, ct)).ToActionResult(this);
 
     [HttpPost("chats/{linkId:guid}/code")]
     [Idempotent]
@@ -34,9 +36,8 @@ public sealed partial class PersonalWhatsAppController
     [ProducesProblem(409)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult SendChatLinkCode([FromRoute] Guid linkId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> SendChatLinkCode([FromRoute] Guid linkId, CancellationToken ct) =>
+        (await chatLinks.SendCodeAsync(linkId, ct)).ToAcceptedResult(this);
 
     [HttpPost("chats/{linkId:guid}/link")]
     [Idempotent]
@@ -48,7 +49,6 @@ public sealed partial class PersonalWhatsAppController
     [ProducesProblem(409)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult LinkChat([FromRoute] Guid linkId, [FromBody] VerifyLoginMethodHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> LinkChat([FromRoute] Guid linkId, [FromBody] VerifyLoginMethodHttpRequest request, CancellationToken ct) =>
+        (await chatLinks.LinkAsync(linkId, new VerifyPersonalWhatsAppChatRequest(request.Code), ct)).ToActionResult(this);
 }

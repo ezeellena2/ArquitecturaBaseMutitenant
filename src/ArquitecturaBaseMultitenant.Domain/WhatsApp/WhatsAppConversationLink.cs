@@ -5,7 +5,8 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 /// <summary>
 /// Una conversación de la organización vinculada con la cuenta de quien escribe (ADR 0038, D2): un dato compartido. La
 /// persona la ve en «Mensajes» desde que la vinculó (D5) y puede desvincularla; la organización ve que está vinculada y el
-/// nombre de la cuenta. Se crea del lado de la organización, cuando la persona toca el botón del bot.
+/// nombre de la cuenta. Un mensaje de un teléfono verificado registra el vínculo mínimo; la persona lo confirma
+/// desde «Mi cuenta» o con el botón del bot.
 /// </summary>
 public sealed class WhatsAppConversationLink : Entity, IConsumerBusinessShared, IAuditable
 {
@@ -22,6 +23,11 @@ public sealed class WhatsAppConversationLink : Entity, IConsumerBusinessShared, 
     [NotAudited]
     public string? ConsumerName { get; private set; }
     public DateTime LinkedAtUtc { get; private set; }
+    public WhatsAppConversationLinkState State { get; private set; }
+    [NotAudited]
+    public DateTime? LastInboundAtUtc { get; private set; }
+    [NotAudited]
+    public Guid? PendingCodeId { get; private set; }
     [NotAudited]
     public DateTime? LastMessageAtUtc { get; private set; }
     [NotAudited]
@@ -47,11 +53,52 @@ public sealed class WhatsAppConversationLink : Entity, IConsumerBusinessShared, 
             ConsumerTenantId = consumerTenantId,
             ChatId = chatId,
             AccountId = accountId,
-            ConsumerName = consumerName?.Length > TextLimits.PersonDisplayName ? consumerName[..TextLimits.PersonDisplayName] : consumerName,
+            ConsumerName = TrimName(consumerName),
             OrganizationName = organizationName.Length > TextLimits.OrganizationName ? organizationName[..TextLimits.OrganizationName] : organizationName,
             DisplayNumber = displayNumber,
             LinkedAtUtc = nowUtc,
         };
+    }
+
+    public static WhatsAppConversationLink CreateUnlinked(Guid consumerTenantId, Guid chatId, Guid accountId,
+        string organizationName, string displayNumber, DateTime atUtc)
+    {
+        var link = Create(consumerTenantId, chatId, accountId, null, organizationName, displayNumber, atUtc);
+        link.State = WhatsAppConversationLinkState.Unlinked;
+        link.RecordInbound(atUtc);
+        return link;
+    }
+
+    public void RecordInbound(DateTime atUtc)
+    {
+        if (atUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(atUtc));
+        if (LastInboundAtUtc is null || atUtc > LastInboundAtUtc) LastInboundAtUtc = atUtc;
+    }
+
+    public void RequestLinkCode(Guid codeId)
+    {
+        if (State != WhatsAppConversationLinkState.Unlinked || codeId == Guid.Empty)
+            throw new InvalidOperationException("An unlinked conversation and its issued code are required.");
+        PendingCodeId = codeId;
+    }
+
+    public void Link(string? consumerName, DateTime atUtc)
+    {
+        if (atUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(atUtc));
+        if (State == WhatsAppConversationLinkState.Linked) return;
+        State = WhatsAppConversationLinkState.Linked;
+        LinkedAtUtc = atUtc;
+        ConsumerName = TrimName(consumerName);
+        PendingCodeId = null;
+    }
+
+    public void Unlink()
+    {
+        State = WhatsAppConversationLinkState.Unlinked;
+        ConsumerName = null;
+        LastMessageAtUtc = null;
+        PendingCodeId = null;
+        ClearPreview();
     }
 
     public void RecordMessage(DateTime atUtc, string? preview)
@@ -89,4 +136,6 @@ public sealed class WhatsAppConversationLink : Entity, IConsumerBusinessShared, 
         LastMessagePreview = null;
         LastFormName = null;
     }
+
+    private static string? TrimName(string? name) => name?.Length > TextLimits.PersonDisplayName ? name[..TextLimits.PersonDisplayName] : name;
 }

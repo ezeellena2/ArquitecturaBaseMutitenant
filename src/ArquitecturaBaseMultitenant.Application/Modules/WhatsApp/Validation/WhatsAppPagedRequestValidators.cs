@@ -63,6 +63,8 @@ internal sealed class WhatsAppTagListRequestValidator() : PagedRequestValidator<
 
 internal sealed class PersonalWhatsAppConversationListRequestValidator() : PagedRequestValidator<PersonalWhatsAppConversationListRequest>([]);
 
+internal sealed class PersonalWhatsAppChatListRequestValidator() : PagedRequestValidator<PersonalWhatsAppChatListRequest>([]);
+
 internal sealed class WhatsAppContactListRequestValidator : PagedRequestValidator<WhatsAppContactListRequest>
 {
     public WhatsAppContactListRequestValidator() : base(WhatsAppContactListRequest.SortableFields)

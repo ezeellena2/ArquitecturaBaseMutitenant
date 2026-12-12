@@ -26,7 +26,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// desvincular; nadie más ve su vínculo.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppConversationLinkTests(ApiFactory factory)
+public sealed partial class WhatsAppConversationLinkTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

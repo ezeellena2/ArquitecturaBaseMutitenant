@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
@@ -15,8 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Identity;
 /// servicio. Rechaza la propiedad verificada antes de emitir; una reserva pendiente ajena se recupera por posesión.
 /// </summary>
 internal sealed class LoginMethodIssuer(LoginMethodGuard guard, ILoginMethodRepository methods,
-    IUserLookup lookup, LoginCodeIssuer codes,
-    IEnumerable<ILoginCodeChannel> channels, UserCultureResolver cultures,
+    IUserLookup lookup, LoginCodeIssuer codes, LoginCodeDeliveryIssuer delivery,
     TimeProvider timeProvider, LoginMethodLinker linker, LoginDestinationResolver destinations)
 {
     internal Task<Result<LoginCodeDestination>> ResolveAsync(AddLoginMethodRequest request, CancellationToken ct) =>
@@ -102,18 +100,7 @@ internal sealed class LoginMethodIssuer(LoginMethodGuard guard, ILoginMethodRepo
     {
         var resolved = await destinations.FromMethodAsync(method, ct);
         if (resolved.IsFailure) return resolved.Error;
-        var channel = channels.FirstOrDefault(value => value.Key == resolved.Value.Channel);
-        if (channel is null || !await channel.IsAvailableAsync(ct)) return LoginChannelErrors.Unavailable;
-        var issued = await codes.IssueAccountCodeAsync(resolved.Value,
-            LoginCodePurpose.VerifyDestination, userId, ct);
-        if (issued.IsFailure) return issued.Error;
-        var code = issued.Value;
-        var profile = await cultures.ResolveAsync(culture, null, ct);
-        var admitted = await codes.AdmitAsync(resolved.Value, code, ct);
-        if (admitted.IsFailure) return admitted.Error;
-        await channel.EnqueueVerificationAsync(userId, method.Value, code.Code, code.LifetimeMinutes,
-            profile, ct);
-        code.LoginCode.MarkSent(code.IssuedAtUtc);
-        return new LoginMethodCodeResponse(method.Id, code.ResendCooldownSeconds);
+        var issued = await delivery.EnqueueVerificationAsync(resolved.Value, userId, culture, ct);
+        return issued.IsSuccess ? new LoginMethodCodeResponse(method.Id, issued.Value.ResendCooldownSeconds) : issued.Error;
     }
 }

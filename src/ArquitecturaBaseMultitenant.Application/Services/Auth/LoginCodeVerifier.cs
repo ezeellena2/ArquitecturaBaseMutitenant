@@ -18,14 +18,14 @@ internal sealed class LoginCodeVerifier(
     // consume en falso, el correcto no se gasta (B4: la cuenta está bloqueada).
     public async Task<Result> VerifyAsync(LoginCodeDestination destination, LoginCodePurpose purpose,
         Guid? requestedByUserId, string code, CancellationToken cancellationToken, bool usable = true,
-        bool consume = true)
+        bool consume = true, Guid? requiredCodeId = null)
     {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         await loginCodes.LockDestinationAsync(destination, cancellationToken);
 
         var row = await loginCodes.GetLatestAsync(destination, purpose, requestedByUserId, cancellationToken);
-        if (row is null)
+        if (row is null || requiredCodeId is { } expected && row.Id != expected)
         {
             return LoginCodeErrors.Invalid(attemptsLeft: null);
         }

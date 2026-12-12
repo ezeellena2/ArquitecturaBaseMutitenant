@@ -21,20 +21,40 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
 {
     /// <summary>Si a quien escribe se le puede ofrecer vincular esta conversación: es la dueña verificada y no está vinculada.</summary>
     internal async Task<bool> CanLinkAsync(WhatsAppChat chat, WhatsAppInboundContext context, CancellationToken ct) =>
-        chat.Inbox == WhatsAppInbox.Customers && Owner(context) is { } account && await PersonalSpaceAsync(account, ct) is not null
-        && await links.GetByChatAsync(chat.Id, ct) is null;
+        chat.Inbox == WhatsAppInbox.Customers && Owner(context) is { } account && await links.GetByChatAsync(chat.Id, ct) is
+            { State: WhatsAppConversationLinkState.Unlinked, AccountId: var owner } && owner == account;
 
     internal async Task<bool> LinkAsync(WhatsAppChat chat, WhatsAppInboundContext context, DateTime nowUtc, CancellationToken ct)
     {
-        if (chat.Inbox != WhatsAppInbox.Customers || Owner(context) is not { } account || await links.GetByChatAsync(chat.Id, ct) is not null
-            || await PersonalSpaceAsync(account, ct) is not { } personal) return false;
-        var organization = (await settings.FindCurrentAsync(ct))?.TenantName;
-        var channel = await channels.GetAsync(chat.ChannelId, ct);
-        if (string.IsNullOrWhiteSpace(organization) || channel?.DisplayNumber is not { } number) return false;
-        var link = WhatsAppConversationLink.Create(personal, chat.Id, account, context.OriginalAccount!.DisplayName, organization, number, nowUtc);
-        links.Add(link);
+        if (chat.Inbox != WhatsAppInbox.Customers || Owner(context) is not { } account
+            || await links.GetByChatAsync(chat.Id, ct) is not { State: WhatsAppConversationLinkState.Unlinked } link
+            || link.AccountId != account) return false;
+        link.Link(context.OriginalAccount!.DisplayName, nowUtc);
         liveNotices.Personal(link.AccountId, link.Id);
         return true;
+    }
+
+    /// <summary>Solo una entrada de quien tiene el número verificado puede registrar actividad o preparar su vínculo.</summary>
+    internal async Task RecordInboundAsync(WhatsAppChat chat, WhatsAppInboundContext context, DateTime atUtc, bool location, CancellationToken ct)
+    {
+        if (Owner(context) is not { } account) return;
+        var existing = await links.GetByChatAsync(chat.Id, ct);
+        if (existing?.AccountId == account)
+        {
+            existing.RecordInbound(atUtc);
+            // Los mensajes comunes avisan al copiarse. La ubicación no tiene copia personal, pero reabre la ventana.
+            if (location && existing.State == WhatsAppConversationLinkState.Linked) liveNotices.Personal(account, existing.Id);
+            return;
+        }
+        if (existing is { State: WhatsAppConversationLinkState.Linked }
+            || await PersonalSpaceAsync(account, ct) is not { } personal) return;
+        var organization = (await settings.FindCurrentAsync(ct))?.TenantName;
+        var channel = await channels.GetAsync(chat.ChannelId, ct);
+        if (string.IsNullOrWhiteSpace(organization) || channel?.DisplayNumber is not { } number) return;
+        if (existing is not null) links.Remove(existing);
+        var link = WhatsAppConversationLink.CreateUnlinked(personal, chat.Id, account, organization, number, atUtc);
+        links.Add(link);
+        liveNotices.Personal(account, link.Id);
     }
 
     /// <summary>Copia un mensaje que se dijo con la persona solo mientras el número del chat siga verificado en la cuenta vinculada.</summary>
@@ -79,7 +99,9 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
     internal async Task CopyFormReplyAsync(Guid chatId, Guid sessionId, StructuredRecordCard card, DateTime atUtc, Guid? senderAccountId,
         CancellationToken ct)
     {
-        if (await FindVerifiedInboundLinkAsync(chatId, senderAccountId, ct) is not { } link) return;
+        // Un Flow puede terminar en otra UoW, después de que la cuenta haya quitado su teléfono.
+        if (senderAccountId is null || await FindVerifiedOutboundLinkAsync(chatId, ct) is not { } link
+            || link.AccountId != senderAccountId) return;
         var savedCard = WhatsAppFormCardBuilder.ToSavedCard(sessionId, card);
         links.Add(WhatsAppLinkedMessage.CopyForm(
             link,
@@ -92,10 +114,10 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
     }
 
     private async Task<WhatsAppConversationLink?> FindVerifiedInboundLinkAsync(Guid chatId, Guid? senderAccountId, CancellationToken ct) =>
-        await links.GetByChatAsync(chatId, ct) is { } link && senderAccountId == link.AccountId ? link : null;
+        await links.GetByChatAsync(chatId, ct) is { State: WhatsAppConversationLinkState.Linked } link && senderAccountId == link.AccountId ? link : null;
 
     private async Task<WhatsAppConversationLink?> FindVerifiedOutboundLinkAsync(Guid chatId, CancellationToken ct) =>
-        await links.GetByChatAsync(chatId, ct) is { } link
+        await links.GetByChatAsync(chatId, ct) is { State: WhatsAppConversationLinkState.Linked } link
             && await links.FindChatWaIdAsync(chatId, ct) is { } waId
             && await accounts.FindVerifiedUserIdAsync(LoginMethodType.Phone, waId, ct) == link.AccountId
             ? link

@@ -222,7 +222,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                    AssigneeMemberId = member == null ? null : member.Id,
                    LastInboundAtUtc = chat.LastInboundAtUtc,
                    ChannelId = channel.Id,
-                   Linked = context.Set<WhatsAppConversationLink>().Any(link => link.ChatId == chat.Id),
+                   Linked = context.Set<WhatsAppConversationLink>().Any(link => link.ChatId == chat.Id && link.State == WhatsAppConversationLinkState.Linked),
                    ChannelNumber = channel.DisplayNumber,
                    ChannelStatus = channel.Status,
                    ChannelRestrictedUntilUtc = channel.RestrictedUntilUtc,

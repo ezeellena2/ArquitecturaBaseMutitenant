@@ -53,6 +53,8 @@ public static class WhatsAppErrors
     public const string ImportInvalidFileCode = "WhatsApp.Import.InvalidFile";
     public const string ImportTooManyRowsCode = "WhatsApp.Import.TooManyRows";
     public const string LinkNotFoundCode = "WhatsApp.Link.NotFound";
+    public const string ChatLinkNotFoundCode = "WhatsApp.ChatLink.NotFound";
+    public const string ChatAlreadyLinkedCode = "WhatsApp.ChatLink.AlreadyLinked";
     public const string PhoneImportConsentRequiredCode = "WhatsApp.PhoneImport.ConsentRequired";
     public const string PhoneImportDailyLimitCode = "WhatsApp.PhoneImport.DailyLimit";
     public const string PhoneImportTooManyInvitationsCode = "WhatsApp.PhoneImport.TooManyInvitations";
@@ -151,6 +153,8 @@ public static class WhatsAppErrors
     public static readonly Error ImportInvalidFile = Field(ImportInvalidFileCode, "Upload an .xlsx or .csv file like the sample.", "file", ErrorType.Validation);
     public static readonly Error ImportTooManyRows = Field(ImportTooManyRowsCode, "The file has more than 5,000 rows.", "file", ErrorType.Validation);
     public static readonly Error LinkNotFound = Error.NotFound(LinkNotFoundCode, "Link not found.");
+    public static readonly Error ChatLinkNotFound = Error.NotFound(ChatLinkNotFoundCode, "Chat link not found.");
+    public static readonly Error ChatAlreadyLinked = Error.Conflict(ChatAlreadyLinkedCode, "The chat is already linked.");
     /// <summary>«Cargar teléfonos» invita solo si quien carga confirma que la persona aceptó los mensajes (decisión 179).</summary>
     public static readonly Error PhoneImportConsentRequired = Field(PhoneImportConsentRequiredCode,
         "Confirm that the person agreed to receive WhatsApp messages.", "consentConfirmed", ErrorType.Validation);

@@ -90,6 +90,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppContactReader, WhatsAppContactReader>();
         services.AddScoped<IWhatsAppConversationLinkRepository, WhatsAppConversationLinkRepository>();
         services.AddScoped<IWhatsAppConversationLinkReader, WhatsAppConversationLinkReader>();
+        services.AddScoped<IPersonalWhatsAppChatReader, PersonalWhatsAppChatReader>();
         services.AddScoped<IWhatsAppFlowBindingRepository, WhatsAppFlowBindingRepository>();
         services.AddScoped<IWhatsAppFlowBindingReader, WhatsAppFlowBindingReader>();
         services.AddScoped<IWhatsAppFlowSessionRepository, WhatsAppFlowSessionRepository>();

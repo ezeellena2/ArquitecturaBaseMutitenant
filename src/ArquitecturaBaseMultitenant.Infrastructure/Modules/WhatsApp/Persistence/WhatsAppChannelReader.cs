@@ -36,7 +36,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         (status is { } shown ? Organization().Where(Shows(shown, clock.GetUtcNow().UtcDateTime)) : Organization()).CountAsync(ct);
 
     /// <summary><see cref="WhatsAppChannel.ResolveStatus"/> en SQL: el estado que muestra cada número, sin traer las filas.</summary>
-    private static Expression<Func<WhatsAppChannel, bool>> Shows(WhatsAppNumberStatus status, DateTime nowUtc) => status switch
+    internal static Expression<Func<WhatsAppChannel, bool>> Shows(WhatsAppNumberStatus status, DateTime nowUtc) => status switch
     {
         WhatsAppNumberStatus.Disconnected or WhatsAppNumberStatus.ReconnectRequired => value => value.Status == status,
         WhatsAppNumberStatus.Restricted => value => value.Status != WhatsAppNumberStatus.Disconnected
