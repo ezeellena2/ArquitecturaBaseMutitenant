@@ -1,6 +1,6 @@
 ---
 name: ticket
-description: Toma un ticket de Jira del proyecto KAN (un error, una mejora o una decisión) y lo trabaja en su propio chat. Primero lo vuelve a analizar contra el código de hoy, lo muestra fallando en vivo en la app cuando se puede (en un entorno aislado, fuera de main) y explica en lenguaje llano qué pasa, si es real, qué tan probable es y con qué otros tickets se cruza. Después recomienda arreglarlo, dejarlo para más adelante o descartarlo, y con el visto bueno del usuario lo programa con su test y lo deja en In Review. También hace un repaso rápido de varios tickets, para encontrar los que casi nunca pasan o están mal analizados. Usala cuando pidan tomar, analizar, arreglar o repasar un ticket KAN-….
+description: Toma un ticket de Jira del proyecto KAN (un error, una mejora o una decisión) y lo trabaja en su propio chat. Primero lo vuelve a analizar contra el código de hoy, lo muestra fallando en vivo en la app cuando se puede (en un entorno aislado, fuera de main) y explica en lenguaje llano qué pasa, si es real, qué tan probable es y con qué otros tickets se cruza. Plantea las premisas del proyecto que toca y decide si además del arreglo hace falta un freno (test de arquitectura, guardarraíl o arnés). Después recomienda arreglarlo, dejarlo para más adelante o descartarlo, y con el visto bueno del usuario lo programa con su test y lo deja en In Review. También hace un repaso rápido de varios tickets, para encontrar los que casi nunca pasan o están mal analizados. Usala cuando pidan tomar, analizar, arreglar o repasar un ticket KAN-….
 ---
 
 # /ticket KAN-<n> · /ticket repaso <filtro>
@@ -36,6 +36,21 @@ No te fíes del ticket: el código cambia cada hora, y la revisión que generó 
 3. **Si no queda claro,** escribí el test que lo reproduce y corrélo con el test dirigido de `AGENTS.md`. En rojo, prueba que es real. No lo commitees todavía.
 4. **Medí qué tan probable es en la vida real:** quién tiene que hacer qué, cada cuánto pasa, y si hace falta alguien con mala intención, datos raros o un proveedor que falle.
 5. **Buscá piezas existentes y la capa correcta para el arreglo:** antes de redactar «Arreglo sugerido», revisá con `rg` qué helpers, value objects, validadores, builders/readers o utilidades ya existen en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/` o `src/shared/`, para que la recomendación reutilice o centralice en lugar de proponer un parche `private` duplicado o lógica de negocio en controllers, `Api/Contracts`, infraestructura o UI.
+6. **Planteá las premisas del proyecto que toca** (pedido del usuario del 2026-12-12). Antes de proponer un arreglo, escribí cuáles aplican y qué exige cada una, con su ficha o ADR:
+   - aislamiento entre organizaciones (RLS, `ITenantScope`, 404 para lo ajeno) y accesos B2C, B2B y Plataforma;
+   - varias copias de la Api y dos versiones a la vez (ADR 0060): qué pasa si el arreglo convive con la versión anterior;
+   - escala: las cinco preguntas de [rendimiento](../../../docs/rules/rendimiento.md#las-preguntas-de-escala);
+   - concurrencia, idempotencia, guardado en una sola transacción y efectos después del commit;
+   - las decisiones de producto ya tomadas: un arreglo técnico nunca cambia lo que una persona ve o puede hacer sin preguntar.
+
+   Un arreglo que rompe una premisa no sirve, aunque cierre el ticket.
+7. **Decidí si necesita un freno, además del arreglo** (pedido del usuario del 2026-12-12). La pregunta es si el mismo error puede volver a programarse en otro lado:
+   - **Es una clase de error** (una cola, un patrón de consulta, una forma de guardar): va un test de arquitectura o de convención que lo frene en todo el código, con una línea base que solo baja para lo que ya existe. Copiá de `ExternalWaitQueueTests` o `ConstantQueryRouteInventoryTests`.
+   - **Hace falta un tope en la app** (un tiempo máximo, una cuota, un tamaño, un cupo): va un guardarraíl en el código, con su test de conducta.
+   - **Se repite como tarea de mantenimiento** (realinear, detectar, medir): va un arnés en `scripts/arneses/` ([agregar-un-arnes](../../../docs/guides/agregar-un-arnes.md)).
+   - **Es un caso único:** alcanza con el test dirigido del arreglo. Decilo con el motivo.
+
+   El freno se suma a la ficha de `docs/rules/` que corresponda, en «Lo verifica».
 
 ## 3. Mostrarlo en vivo, cuando se pueda
 
@@ -78,6 +93,8 @@ Mostrale al usuario en el chat, en lenguaje llano, sin jerga y con un ejemplo de
 - **¿Es real?** Sí, en parte o no, con la prueba: el `archivo:línea` o el test en rojo.
 - **¿Qué tan probable es?** Frecuente, posible, rara o casi imposible, y por qué.
 - **Con qué se cruza:** los tickets y las tareas que tocan lo mismo, y si conviene arreglarlos juntos.
+- **Premisas:** las que toca y cómo las respeta el arreglo (paso 2.6).
+- **Freno:** test de arquitectura, guardarraíl, arnés o ninguno, y por qué (paso 2.7).
 - **Qué hacer,** con la opción recomendada primero: arreglar ahora, dejarlo para más adelante o descartarlo. Si es arreglar, el cambio en dos o tres líneas y el test que lo prueba.
 
 Dejá lo mismo como comentario en el ticket, con el título «Análisis del <fecha>». Después frená y esperá la respuesta del usuario.
@@ -95,6 +112,7 @@ Dejá lo mismo como comentario en el ticket, con el título «Análisis del <fec
   3. **Programalo** con `AGENTS.md` y la tarea del plan, si hay una:
      - **chequeo obligatorio de reutilización y ubicación (antes de escribir código):** buscá con `rg` si ya existe un helper, value object, validador, reader/builder o componente compartido en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/` o `src/shared/`. No dupliques lógica en métodos `private` si corresponde a una pieza compartida (ni invoques helpers estáticos de otro `*Service`), ni metas lógica de negocio o armado ad-hoc de errores en controllers, `Api/Contracts`, infraestructura o componentes/hooks de UI;
      - el test dirigido en rojo, el código y el test en verde;
+     - el freno que se decidió en el paso 2.7, con su línea en la ficha;
      - el build de la solución; en el front, `npx tsc -b` y el lint de lo que tocaste;
      - sin suites enteras: corren en el PR / revisión.
   4. **Guardá y mostrá la evidencia del «después» (obligatorio en cada ticket):**
@@ -129,6 +147,10 @@ Cómo se arma la rama sin cambiar de rama, se prueba en una copia, se abre, se e
 2. Con el aviso del usuario, **Claude Code** crea la rama con solo esas rutas (cuidando que no haya otra sesión editando `main` en ese mismo directorio, o usando su propia copia/worktree), arma el PR con **Claude Ship**, analiza/revisa el PR con los cambios realizados y pasa el ticket a «In Review». Como parte obligatoria de esa revisión de PR, debe comprobar explícitamente:
    - que no se duplicó lógica ya existente en otro módulo/área ni se dejó en métodos `private`/locales lo que corresponde centralizar en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/` o `src/shared/`;
    - que no hay acoplamiento entre servicios hermanos (`*Service` llamando helpers estáticos de otro `*Service`) ni lógica de negocio o validaciones filtradas a controllers, `Api/Contracts`, infraestructura o componentes/hooks de UI.
-3. Si la revisión del PR está bien (incluido el chequeo de reutilización y ubicación entre capas), se aprueba/mergea y el revisor lo pasa a «Done» con su comentario. Si encuentra un hallazgo o un parche duplicado/mal ubicado, comenta exactamente qué pieza reutilizar o dónde centralizarlo y devuelve el ticket a «In Progress».
+   - que el arreglo respeta las premisas que el análisis nombró y que el freno decidido existe y falla sin el arreglo.
+3. **Revisión cruzada** (pedido del usuario del 2026-12-12): con el ticket en «In Review», lo revisa otro chat, nunca el que lo programó. Cuando se trabajan varios tickets a la vez, cada chat de ticket revisa el de otro. El revisor lee el ticket, el análisis y el diff, no la conclusión de quien programó, y deja sus hallazgos como comentario en Jira, con el título «Revisión cruzada (<chat o ticket que revisa>)».
+4. Si la revisión del PR está bien (incluido el chequeo de reutilización y ubicación entre capas), se aprueba/mergea y el revisor lo pasa a «Done» con su comentario. Si encuentra un hallazgo o un parche duplicado/mal ubicado, comenta exactamente qué pieza reutilizar o dónde centralizarlo y devuelve el ticket a «In Progress».
+
+**Las columnas mandan:** «To Do» hasta que un chat lo toma; «In Progress» mientras se analiza y se programa; «In Review» con el PR abierto y la revisión cruzada en curso; «Done» solo con el PR aprobado y mergeado, o descartado con su etiqueta. Ningún chat saltea una columna ni mueve un ticket que tiene otro chat.
 
 Las tareas de un plan de etapa con conductor se revisan juntas con `etapa.js` en modo `cerrar`.
