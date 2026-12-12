@@ -9,8 +9,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 
 internal sealed class FormRecordDocumentRepository(ApplicationDbContext db, ITenantContext tenant) : IFormRecordDocumentRepository
 {
-    public Task<FormRecordDocument?> FindDownloadAsync(Guid formId, Guid recordId, Guid? documentId, string culture,
-        Guid? ownerUserId, CancellationToken ct)
+    public async Task<FormRecordDocument?> FindDownloadAsync(Guid formId, Guid recordId, Guid? documentId,
+        IReadOnlyList<string> cultures, Guid? ownerUserId, CancellationToken ct)
     {
         var recordDocs = ForRecord(formId, recordId, ownerUserId);
         if (documentId is { } id)
@@ -18,8 +18,7 @@ internal sealed class FormRecordDocumentRepository(ApplicationDbContext db, ITen
             var executions = recordDocs.Where(document => document.Id == id).Select(document => document.ExecutionId);
             recordDocs = recordDocs.Where(document => executions.Contains(document.ExecutionId));
         }
-        return recordDocs.Where(document => document.Culture == culture).OrderByDescending(document => document.CreatedAtUtc)
-            .ThenByDescending(document => document.Id).FirstOrDefaultAsync(ct);
+        return Preferred(await InCultures(recordDocs, cultures, ct), cultures);
     }
 
     public Task<FormRecordDocument?> FindLinkedFileAsync(Guid formId, Guid recordId, Guid fileId, Guid? ownerUserId, CancellationToken ct) =>
@@ -28,11 +27,24 @@ internal sealed class FormRecordDocumentRepository(ApplicationDbContext db, ITen
     public Task<FormRecordDocument?> FindByFileAsync(Guid fileId, CancellationToken ct) =>
         Documents().SingleOrDefaultAsync(document => document.FileId == fileId, ct);
 
-    public Task<FormRecordDocument?> FindAttachmentAsync(FormActionExecution notice, string culture, CancellationToken ct) =>
-        AttachmentSources(notice).SingleOrDefaultAsync(document => document.Culture == culture, ct);
+    public async Task<FormRecordDocument?> FindAttachmentAsync(FormActionExecution notice, IReadOnlyList<string> cultures,
+        CancellationToken ct) => Preferred(await InCultures(AttachmentSources(notice), cultures, ct), cultures);
 
     public Task<bool> HasAttachmentSourceAsync(FormActionExecution notice, CancellationToken ct) =>
         AttachmentSources(notice).AnyAsync(ct);
+
+    // Las copias se sellan con las culturas habilitadas al armarlas: una cultura habilitada después usa su cadena de respaldo.
+    private static async Task<FormRecordDocument[]> InCultures(IQueryable<FormRecordDocument> documents, IReadOnlyList<string> cultures,
+        CancellationToken ct)
+    {
+        var codes = cultures.ToArray();
+        return await documents.Where(document => codes.Contains(document.Culture))
+            .OrderByDescending(document => document.CreatedAtUtc).ThenByDescending(document => document.Id).ToArrayAsync(ct);
+    }
+
+    private static FormRecordDocument? Preferred(IReadOnlyList<FormRecordDocument> documents, IReadOnlyList<string> cultures) =>
+        cultures.Select(culture => documents.FirstOrDefault(document => document.Culture == culture))
+            .FirstOrDefault(document => document is not null);
 
     private IQueryable<FormRecordDocument> AttachmentSources(FormActionExecution notice)
     {

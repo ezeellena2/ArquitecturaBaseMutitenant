@@ -137,6 +137,40 @@ public sealed class FormPdfDesignTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_culture_without_its_sealed_copy_downloads_the_copy_of_its_fallback_chain()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Comprobante sin su idioma");
+        using var owner = client;
+        var submittedAtUtc = new DateTime(2026, 12, 12, 15, 30, 0, DateTimeKind.Utc);
+        var (formId, _, records) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Visita sin copia", "PDF", 1,
+            submittedAtUtc, "Respuesta");
+        var recordId = Assert.Single(records);
+        var execution = await PlanAsync(tenantId, ownerId, formId, recordId, submittedAtUtc);
+        var signal = new ExecuteFormAction(tenantId, execution.Id);
+        Assert.True((await ExecuteAsync()).IsSuccess);
+
+        // Como una cultura habilitada después de sellar el PDF: la cuenta pide en-US y esa copia no existe.
+        var spanish = await InTenantAsync(tenantId, async services =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            await db.Set<FormRecordDocument>().Where(row => row.ExecutionId == execution.Id && row.Culture == "en-US").ExecuteDeleteAsync(Ct);
+            await db.Users.Where(user => user.Id == ownerId).ExecuteUpdateAsync(user => user.SetProperty(row => row.Culture, "en-US"), Ct);
+            return await db.Set<FormRecordDocument>().AsNoTracking().SingleAsync(row => row.ExecutionId == execution.Id, Ct);
+        });
+        Assert.Equal("es-AR", spanish.Culture);
+
+        using var download = await owner.GetAsync($"{FormsTestData.Forms}/{formId:D}/records/{recordId:D}/pdf", Ct);
+        Assert.True(download.IsSuccessStatusCode, download.IsSuccessStatusCode ? null : await download.Content.ReadAsStringAsync(Ct));
+        Assert.True((await ExecuteAsync()).IsSuccess);
+        var saved = await InTenantAsync(tenantId, services => services.GetRequiredService<ApplicationDbContext>()
+            .Set<FormActionExecution>().AsNoTracking().SingleAsync(row => row.Id == execution.Id, Ct));
+        Assert.Equal(FormActionExecutionState.Done, saved.State);
+
+        Task<Result> ExecuteAsync() => InTenantAsync(tenantId,
+            services => services.GetRequiredService<IFormActionService>().ConsumeAsync(signal, Ct));
+    }
+
+    [Fact]
     public async Task Pdf_content_keeps_catalog_data_and_rows_but_omits_hidden_fields_and_a_fenced_location()
     {
         await using var scope = factory.Services.CreateAsyncScope();

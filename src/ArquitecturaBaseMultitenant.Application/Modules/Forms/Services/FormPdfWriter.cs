@@ -20,11 +20,11 @@ internal sealed class FormPdfWriter(IFormRecordDocumentRepository documents, IFo
     {
         var cultures = await SupportedCultures.LoadAsync(cultureCatalog, ct);
         if ((await documents.ListByExecutionAsync(context.Execution.Id, ct)).Count > 0)
-            return new ExistingPdf(documents, cultures.Codes);
+            return new ExistingPdf(documents);
 
         var revision = await designs.FindCurrentAsync(context.Record.DefinitionId, ct);
         var source = await records.BuildAsync(context.Record, revision, ct);
-        if (source is null) return new ExistingPdf(documents, cultures.Codes);
+        if (source is null) return new ExistingPdf(documents);
 
         var includedLocation = await privacy.AllowsAsync(context.Record.LocationAccountId, ct);
         var prepared = await issuer.IssueAsync(source, cultures.Codes, includedLocation, ct);
@@ -32,8 +32,8 @@ internal sealed class FormPdfWriter(IFormRecordDocumentRepository documents, IFo
         return new PreparedPdf(this, privacy, source.TimeZoneId, revision?.Id, attribution, cultures.Codes, prepared.Files);
     }
 
-    public async Task<IFormPreparedAction> ReconcileAsync(FormActionContext context, CancellationToken ct) =>
-        new ExistingPdf(documents, (await SupportedCultures.LoadAsync(cultureCatalog, ct)).Codes);
+    public Task<IFormPreparedAction> ReconcileAsync(FormActionContext context, CancellationToken ct) =>
+        Task.FromResult<IFormPreparedAction>(new ExistingPdf(documents));
 
     private async Task<Guid> DefaultDesignAsync(Guid formId, DateTime utc, CancellationToken ct)
     {
@@ -52,7 +52,8 @@ internal sealed class FormPdfWriter(IFormRecordDocumentRepository documents, IFo
         Action markLinked, CancellationToken ct)
     {
         var existing = await documents.ListByExecutionAsync(execution.Id, ct);
-        if (existing.Count != 0) return HasCultures(existing, cultures) ? FormActionOutcome.Done : Missing;
+        // Las copias se vinculan juntas en un commit: si hay alguna, están las de las culturas habilitadas al armarla.
+        if (existing.Count != 0) return FormActionOutcome.Done;
         if (candidates.Count != cultures.Count) return Missing;
         if (attribution is not null && record.LocationAccountId != attribution)
             return FormActionOutcome.NotApplicable;
@@ -68,13 +69,10 @@ internal sealed class FormPdfWriter(IFormRecordDocumentRepository documents, IFo
         return FormActionOutcome.Done;
     }
 
-    private static bool HasCultures(IReadOnlyList<FormRecordDocument> documents, IReadOnlyList<string> cultures) =>
-        cultures.All(culture => documents.Any(document => document.Culture == culture));
-
-    private sealed class ExistingPdf(IFormRecordDocumentRepository documents, IReadOnlyList<string> cultures) : IFormPreparedAction
+    private sealed class ExistingPdf(IFormRecordDocumentRepository documents) : IFormPreparedAction
     {
         public async Task<FormActionOutcome> ApplyAsync(FormRecord record, FormActionExecution execution, CancellationToken ct) =>
-            HasCultures(await documents.ListByExecutionAsync(execution.Id, ct), cultures) ? FormActionOutcome.Done : Missing;
+            (await documents.ListByExecutionAsync(execution.Id, ct)).Count != 0 ? FormActionOutcome.Done : Missing;
     }
 
     private sealed class PreparedPdf(FormPdfWriter owner, FormPdfPrivacyGuard privacy, string timeZoneId, Guid? designId, Guid? attribution,

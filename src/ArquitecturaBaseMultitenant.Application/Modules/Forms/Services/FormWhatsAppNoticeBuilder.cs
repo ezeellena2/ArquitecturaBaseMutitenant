@@ -21,7 +21,7 @@ internal sealed class FormWhatsAppNoticeBuilder(IFormRecordDocumentRepository do
         if (FormRulesPolicy.AttachesPdf(action))
         {
             if (!options.Value.EnableDocumentNotices
-                || await documents.FindAttachmentAsync(context.Execution, culture.Profile.Entry.Code, ct) is not { } selected)
+                || await documents.FindAttachmentAsync(context.Execution, culture.Profile.TranslationOrder, ct) is not { } selected)
                 return FormWhatsAppNoticeContent.Invalid(message.FormName, FormActionRetryGuard.NoPdfCode);
             document = new(selected.FileId, FormPdfFieldsPolicy.FileName(message.DisplayNumber), selected.LocationAccountId);
         }

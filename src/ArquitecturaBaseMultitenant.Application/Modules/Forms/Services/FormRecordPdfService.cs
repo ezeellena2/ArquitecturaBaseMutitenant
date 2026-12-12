@@ -26,7 +26,7 @@ internal sealed class FormRecordPdfService(FormPdfDownloadGuard access, IFormRec
                 return FormRecordErrors.NotFound;
             var culture = await accountCultures.FindByUserIdAsync(allowed.Value, ct);
             var profile = await new CultureProfiles(cultures).LoadAsync(culture, ct);
-            var doc = await documents.FindDownloadAsync(formId, recordId, documentId, profile.Entry.Code, own ? allowed.Value : null, ct);
+            var doc = await documents.FindDownloadAsync(formId, recordId, documentId, profile.TranslationOrder, own ? allowed.Value : null, ct);
             return doc is null ? FormPdfDesignErrors.PdfNotFound
                 : await storedFiles.OpenAsync(FormPdfFileUseContributor.Use,
                     new StoredFileReadTarget(doc.FileId, recordId, formId) { OwnResourceOnly = own }, StoredFileVariant.Content, ct);
