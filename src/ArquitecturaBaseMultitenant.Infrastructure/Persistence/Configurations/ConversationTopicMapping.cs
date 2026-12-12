@@ -14,6 +14,7 @@ internal static class ConversationTopicMapping
         builder.HasKey(topic => new { topic.TenantId, topic.Id });
         builder.HasOne<TenantEntity>().WithMany().HasForeignKey(topic => topic.TenantId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(topic => topic.Version).IsRowVersion();
+        builder.Property(topic => topic.CreatedAtUtc).HasDefaultValueSql("now()");
         builder.Property(topic => topic.Topic).HasMaxLength(TextLimits.OrganizationName);
         builder.Property(topic => topic.TopicKey).HasMaxLength(TextLimits.OrganizationName);
         builder.Property(topic => topic.Description).HasMaxLength(TextLimits.Description);

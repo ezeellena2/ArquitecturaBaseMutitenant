@@ -1,3 +1,7 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -11,7 +15,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
 /// <summary>Proyecta formularios de la organización activa con orden estable y búsqueda sin acentos (E14, B3).</summary>
-internal sealed class FormReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormReader
+internal sealed class FormReader(ApplicationDbContext context, ITenantContext tenantContext,
+    IPlatformTenantFeatureAvailability? moduleAvailability = null) : IFormReader, IConversationAgentFormReader
 {
     // Los órdenes por las respuestas cuentan las vigentes: sin respuestas, la clave queda al final en los dos sentidos.
     // El estado ordena por su lugar en el circuito, con los dados de baja después de los activos (E17, 264).
@@ -587,6 +592,43 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             .OrderBy(row => row.Version.Name).ThenBy(row => row.Form.Id)
             .Select(row => new FormOfferOptionRow(row.Form.Id, row.Version.Name, row.Version.Audience))
             .ToPagedResultAsync(page, ct);
+
+    async Task<PagedResult<ConversationAgentFormOptionRow>> IConversationAgentFormReader.ListAsync(
+        PagedRequest page, ConversationCaseAudience? audience, CancellationToken ct)
+    {
+        if (!await IsOfferingAvailableAsync(ct)) return PagedResult.Empty<ConversationAgentFormOptionRow>(page);
+        var offered = OfferCandidateRows();
+        if (audience is { } required)
+            offered = offered.Where(row => row.Version.Audience == FormAudience.Both
+                || required == ConversationCaseAudience.Customers && row.Version.Audience == FormAudience.Customers
+                || required == ConversationCaseAudience.Internal && row.Version.Audience == FormAudience.Employees);
+        var rows = await offered.ApplySearch(page.Search, row => row.Version.Name)
+            .OrderBy(row => row.Version.Name).ThenBy(row => row.Form.Id)
+            .Select(row => new FormOfferOptionRow(row.Form.Id, row.Version.Name, row.Version.Audience))
+            .ToPagedResultAsync(page, ct);
+        return rows.Map(ToAgentOption);
+    }
+
+    async Task<IReadOnlyList<ConversationAgentFormOptionRow>> IConversationAgentFormReader.ListByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0 || !await IsOfferingAvailableAsync(ct)) return [];
+        var rows = await OfferCandidateRows().Where(row => ids.Contains(row.Form.Id))
+            .Select(row => new FormOfferOptionRow(row.Form.Id, row.Version.Name, row.Version.Audience)).ToArrayAsync(ct);
+        return rows.Select(ToAgentOption).ToArray();
+    }
+
+    private Task<bool> IsOfferingAvailableAsync(CancellationToken ct) =>
+        moduleAvailability is not null && tenantContext.TenantId is { } id
+            ? moduleAvailability.IsBusinessModuleEnabledAsync(id, "forms", ct) : Task.FromResult(false);
+
+    private static ConversationAgentFormOptionRow ToAgentOption(FormOfferOptionRow row) =>
+        new(row.Id, row.Name, row.Audience switch
+        {
+            FormAudience.Customers => StructuredFormAudience.Customers,
+            FormAudience.Employees => StructuredFormAudience.Employees,
+            _ => StructuredFormAudience.Both,
+        });
 
     private IQueryable<FormAvailabilityQueryFilters.FormAvailableRow> OfferCandidateRows() =>
         FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)

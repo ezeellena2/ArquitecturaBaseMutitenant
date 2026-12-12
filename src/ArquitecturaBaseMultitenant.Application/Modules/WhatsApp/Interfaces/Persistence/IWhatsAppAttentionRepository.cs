@@ -2,7 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 
-public interface IWhatsAppAttentionRepository
+public interface IWhatsAppAttentionRepository : IWhatsAppAttentionReader
 {
     Task<IReadOnlyList<WhatsAppInboxAttention>> ListAsync(CancellationToken ct);
     Task<WhatsAppInboxAttention?> FindAsync(WhatsAppInbox inbox, CancellationToken ct);

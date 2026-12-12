@@ -6,6 +6,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 
 public interface IWhatsAppSuggestionService
 {
-    Task<Result<SendWhatsAppFormResponse>> SendAsync(WhatsAppInbox inbox, Guid chatId, Guid suggestionId, CancellationToken ct);
+    Task<Result<SendWhatsAppFormResponse>> SendAsync(WhatsAppInbox inbox, Guid chatId, Guid suggestionId,
+        IReadOnlyList<Guid>? fieldIds, CancellationToken ct);
     Task<Result> DismissAsync(WhatsAppInbox inbox, Guid chatId, Guid suggestionId, CancellationToken ct);
 }

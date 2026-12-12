@@ -151,7 +151,30 @@ public sealed record WhatsAppConversationResponse(WhatsAppConversationRowRespons
     public IReadOnlyList<WhatsAppFormSuggestionResponse>? Suggestions { get; init; }
 }
 
-public sealed record WhatsAppFormSuggestionResponse(Guid Id, Guid DefinitionId, Guid VersionId, string Name);
+public sealed record WhatsAppFormSuggestionResponse(Guid Id, Guid DefinitionId, Guid VersionId, string Name)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? VersionNumber { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WhatsAppFormSuggestionPrefillResponse>? Prefill { get; init; }
+
+    public override string ToString() => nameof(WhatsAppFormSuggestionResponse);
+}
+
+public sealed record WhatsAppFormSuggestionPrefillResponse(Guid FieldId, string Label, WhatsAppFormSuggestionValueResponse Value)
+{
+    public override string ToString() => nameof(WhatsAppFormSuggestionPrefillResponse);
+}
+
+public sealed record WhatsAppFormSuggestionValueResponse(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Number,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? Date,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Bool,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ChoiceLabel)
+{
+    public override string ToString() => nameof(WhatsAppFormSuggestionValueResponse);
+}
 
 public sealed record WhatsAppAssistantDraftResponse(Guid SourceMessageId, string Text)
 {

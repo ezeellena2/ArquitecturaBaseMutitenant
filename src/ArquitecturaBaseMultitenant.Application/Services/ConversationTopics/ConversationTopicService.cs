@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
 
 internal abstract class ConversationTopicService<TTopic>(IConversationTopicRepository<TTopic> topics, IUserDisplayNameReader names,
     IUserStatusReader users, ICurrentUser current, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
-    ILogger logger, Error notFound)
+    ILogger logger, Error notFound, IPermissionService permissions, ITenantContext tenant, string dismissPermission)
     : IConversationTopicService where TTopic : ConversationTopic
 {
     public Task<Result<PagedResult<UnansweredTopicResponse>>> ListAsync(ConversationTopicListRequest request, CancellationToken ct) =>
@@ -44,26 +44,42 @@ internal abstract class ConversationTopicService<TTopic>(IConversationTopicRepos
 
     public Task<Result<VersionResponse>> ReviewAsync(Guid id, uint version, CancellationToken ct) =>
         OperationLog.RunAsync<VersionResponse>(logger, clock, "ConversationTopicReview", () => ChangeAsync(id, version,
-            (topic, reviewer, nowUtc, _) => Task.FromResult(topic.Review(reviewer, nowUtc)), ct));
+            (topic, reviewer, nowUtc, _) => Task.FromResult(reviewer is { } operatorId ? topic.Review(operatorId, nowUtc)
+                : Result.Failure(AccessErrors.Wrong)), allowCredential: false, ct));
 
     public Task<Result<VersionResponse>> DismissAsync(Guid id, uint version, CancellationToken ct) =>
         OperationLog.RunAsync<VersionResponse>(logger, clock, "ConversationTopicDismiss", () => ChangeAsync(id, version,
             async (topic, reviewer, nowUtc, inner) => topic.Dismiss(reviewer, nowUtc,
-                (await names.FindAsync([reviewer], inner)).GetValueOrDefault(reviewer)), ct));
+                reviewer is { } operatorId ? (await names.FindAsync([operatorId], inner)).GetValueOrDefault(operatorId) : null),
+            allowCredential: true, ct));
 
     private async Task<Result<VersionResponse>> ChangeAsync(Guid id, uint version,
-        Func<TTopic, Guid, DateTime, CancellationToken, Task<Result>> change, CancellationToken ct)
+        Func<TTopic, Guid?, DateTime, CancellationToken, Task<Result>> change, bool allowCredential, CancellationToken ct)
     {
-        if (current.UserId is not { } reviewer) return AccessErrors.Wrong;
+        var reviewer = current.UserId;
         var saved = await unitOfWork.ExecuteInTransactionAsync<Result<TTopic>>(async inner =>
         {
-            await topics.LockReviewerAsync(reviewer, inner);
-            if (await users.GetStatusAsync(reviewer, inner) != UserStatus.Active) return AccessErrors.Wrong;
+            if (!await CanChangeAsync(reviewer, allowCredential, inner)) return AccessErrors.Wrong;
             if (await topics.FindAsync(id, inner) is not { } topic) return notFound;
             if (topic.Version != version) return RequestErrors.ConcurrencyConflict;
             var updated = await change(topic, reviewer, clock.GetUtcNow().UtcDateTime, inner);
             return updated.IsSuccess ? topic : updated.Error;
         }, CommitPolicy.OnSuccess, ct);
         return VersionResponse.Of(saved);
+    }
+
+    private async Task<bool> CanChangeAsync(Guid? reviewer, bool allowCredential, CancellationToken ct)
+    {
+        if (reviewer is { } userId)
+        {
+            await topics.LockReviewerAsync(userId, ct);
+            return await users.GetStatusAsync(userId, ct) == UserStatus.Active;
+        }
+
+        if (!allowCredential || current.Access != Access.Business || current.IntegrationCredentialId is not { } credential
+            || tenant.TenantKind != TenantKind.Business || tenant.TenantId is not { } organization) return false;
+
+        var granted = await permissions.GetIntegrationPermissionsAsync(credential, ct);
+        return granted.TenantId == organization && granted.Assigned.Contains(dismissPermission, StringComparer.Ordinal);
     }
 }

@@ -243,6 +243,9 @@ public static class WhatsAppErrors
     public const string SuggestionConversationChangedCode = "WhatsApp.Suggestion.ConversationChanged";
     public const string SuggestionVersionChangedCode = "WhatsApp.Suggestion.VersionChanged";
     public const string SuggestionFormNameKey = "formName";
+    public const string SuggestionInvalidSelectionCode = "WhatsApp.Suggestion.InvalidSelection";
+    public static readonly Error SuggestionInvalidSelection = Error.Validation(SuggestionInvalidSelectionCode,
+        "Some selected fields are not part of this suggestion.");
     public static readonly Error SuggestionConversationChanged = Error.Conflict(SuggestionConversationChangedCode,
         "The conversation was taken after the suggestion was prepared. Refresh the chat before sending it.");
     public static Error SuggestionVersionChanged(string formName) => Error.Conflict(SuggestionVersionChangedCode,

@@ -17,7 +17,8 @@ public sealed class CapabilityCoverageTests
         var exemptions = Exemptions();
 
         Assert.NotEmpty(covered);
-        var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes()).ToHashSet(Routes);
+        var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes())
+            .Concat(AssistantChannelRoutes()).ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions.Keys, Routes));
         Assert.True(exemptions.Keys.Except(httpOnlyRoutes, Routes).Count() <= 105,
             "The historical MCP exception list may only shrink.");
@@ -87,6 +88,24 @@ public sealed class CapabilityCoverageTests
         "POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/recipients/{recipientid}/retry",
         "POST api/organization/forms/templates/{id}/use",
     ];
+
+    private static IEnumerable<string> AssistantChannelRoutes()
+    {
+        yield return "POST api/organization/whatsapp/assistant/agent/test";
+        yield return "POST api/organization/whatsapp/unanswered-topics/{id}/review";
+        yield return "POST api/organization/forms/missing/{id}/review";
+        yield return "POST api/organization/forms/{id}/rules/proposals";
+        yield return "PUT api/organization/forms/{id}/suggestions";
+        foreach (var inbox in new[] { "customers", "internal" })
+        {
+            var conversation = $"POST api/organization/whatsapp/{inbox}/conversations/{{id}}";
+            yield return conversation + "/assistant-mode";
+            yield return conversation + "/pin";
+            yield return conversation + "/resolve";
+            yield return conversation + "/suggestions/{suggestionid}/send";
+            yield return conversation + "/suggestions/{suggestionid}/dismiss";
+        }
+    }
 
     // Las pendientes se eliminan cuando entra el writer de la acción. Las exclusiones tienen un motivo de canal.
     private static Dictionary<string, string> Exemptions() =>

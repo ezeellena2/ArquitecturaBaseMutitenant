@@ -6,10 +6,13 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -52,9 +55,18 @@ public sealed partial class WhatsAppFormSendTests
             var unitOfWork = services.GetRequiredService<IUnitOfWork>();
             var actionRepository = services.GetRequiredService<IWhatsAppAssistantActionRepository>();
             var chatRepository = services.GetRequiredService<IWhatsAppChatRepository>();
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var version = await db.Set<FormVersion>().AsNoTracking().SingleAsync(row => row.Id == form.VersionId, Ct);
+            var field = Assert.Single(FormDraft.QuestionsFromJson(version.QuestionsJson));
+            const string proposed = "Revisar en el taller";
             var sealedPayload = new WhatsAppAssistantActionDetails(null, null, null)
             {
-                FormSuggestion = new WhatsAppFormSuggestionPayload(form.VersionId, formName, StructuredSuggestionMode.Always, []),
+                FormSuggestion = new WhatsAppFormSuggestionPayload(form.VersionId, formName, StructuredSuggestionMode.Always,
+                    [new StructuredCapturedValue(field.FieldId, Text: proposed)])
+                {
+                    VersionNumber = version.Number,
+                    PrefillLabels = new Dictionary<Guid, string> { [field.FieldId] = field.Label },
+                },
             }.Write();
             var beforeTaking = WhatsAppAssistantAction.SuggestForm(chatId, Guid.CreateVersion7(), 0, WhatsAppFormSuggestionKind.Operator,
                 form.FormId, sealedPayload, now.AddMinutes(-2));
@@ -77,19 +89,28 @@ public sealed partial class WhatsAppFormSendTests
             var reader = services.GetRequiredService<IWhatsAppAssistantTurnReader>();
             var visible = await reader.ListFormSuggestionsAsync(WhatsAppInbox.Customers, chatId, WhatsAppFormSuggestionKind.Operator, now.AddHours(-1), Ct);
             Assert.DoesNotContain(visible, row => row.Id == beforeTaking.Id);
-            Assert.Contains(visible, row => row.Id == afterTaking.Id);
+            var preview = Assert.Single(visible, row => row.Id == afterTaking.Id);
+            Assert.Equal(version.Number, preview.VersionNumber);
+            var previewField = Assert.Single(preview.Prefill!);
+            Assert.Equal(field.FieldId, previewField.FieldId);
+            Assert.Equal(field.Label, previewField.Label);
+            Assert.Equal(proposed, previewField.Value.Text);
 
             var suggestions = services.GetRequiredService<IWhatsAppSuggestionService>();
-            var staleChat = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, beforeTaking.Id, Ct);
+            var staleChat = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, beforeTaking.Id, fieldIds: null, Ct);
             Assert.Equal(WhatsAppErrors.SuggestionConversationChangedCode, staleChat.Error.Code);
-            var sent = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, afterTaking.Id, Ct);
+            var outside = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, afterTaking.Id, [Guid.CreateVersion7()], Ct);
+            Assert.Equal(WhatsAppErrors.SuggestionInvalidSelectionCode, outside.Error.Code);
+            var sent = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, afterTaking.Id, [], Ct);
             Assert.True(sent.IsSuccess, sent.Error.Code);
+            var session = await db.Set<WhatsAppFlowSession>().AsNoTracking().SingleAsync(row => row.Id == sent.Value.SessionId, Ct);
+            Assert.Null(session.ProtectedPrefill);
             Assert.Equal(WhatsAppErrors.SuggestionAlreadyHandled.Code,
-                (await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, afterTaking.Id, Ct)).Error.Code);
+                (await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, afterTaking.Id, fieldIds: null, Ct)).Error.Code);
             await MarkChatOutboxMessagesSentAsync(host.Services, tenantId, chatId);
 
             await FormsTestData.PublishWithRecordsAsync(factory, tenantId, form.FormId, actor.UserId, 0, now, (_, _) => []);
-            var staleVersion = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, beforePublishing.Id, Ct);
+            var staleVersion = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, beforePublishing.Id, fieldIds: null, Ct);
             Assert.Equal(WhatsAppErrors.SuggestionVersionChangedCode, staleVersion.Error.Code);
             Assert.Equal(formName, staleVersion.Error.Metadata?[WhatsAppErrors.SuggestionFormNameKey]);
         }

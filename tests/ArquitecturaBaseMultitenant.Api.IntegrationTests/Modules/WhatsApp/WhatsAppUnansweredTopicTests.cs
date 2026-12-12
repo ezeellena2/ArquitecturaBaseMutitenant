@@ -4,11 +4,19 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -64,6 +72,9 @@ public sealed class WhatsAppUnansweredTopicTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         using var dismissed = await client.PostAsJsonAsync(row + "/dismiss", new { version }, Ct);
         Assert.Equal(HttpStatusCode.OK, dismissed.StatusCode);
+        var audit = await AssertTopicAuditAsync(services, opened.Id, AuditActorKind.User, owner.UserId);
+        Assert.DoesNotContain("Trámites", audit.Changes, StringComparison.Ordinal);
+        Assert.DoesNotContain(reporter.ToString(), audit.Changes, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(await topics.ListReviewedAsync(10, Ct));
 
         await WriteQuestionAsync(factory.Services, tenantId, Guid.NewGuid(), time.GetUtcNow().UtcDateTime.AddSeconds(1));
@@ -79,6 +90,86 @@ public sealed class WhatsAppUnansweredTopicTests(ApiFactory factory)
                    (SELECT count(*) FROM tenant."WhatsAppUnansweredTopicReporters");
             """, unrelated);
         Assert.Equal(0L, await query.ExecuteScalarAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_credential_needs_current_organization_permission_to_dismiss_and_is_audited_as_the_actor()
+    {
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var organization = await OrganizationJourney.StageAsync(factory, owner, "Temas por integración", Ct);
+        var other = await OrganizationJourney.StageAsync(factory, owner, "Otra organización", Ct);
+        await EnableAsync(organization);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await WriteQuestionAsync(factory.Services, organization, Guid.NewGuid(), nowUtc);
+        var actorId = Guid.NewGuid();
+        var grant = new TopicCredentialGrant(actorId, organization);
+        await using var credentialHost = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddScoped<ICurrentUser>(_ => new TopicCredential(actorId));
+            services.AddScoped<IIntegrationPermissionReader>(provider =>
+                new TopicCredentialPermissions(provider.GetRequiredService<ITenantContext>(), grant));
+        }));
+
+        await using var scope = credentialHost.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var scopes = services.GetRequiredService<ITenantScope>();
+        var service = services.GetRequiredService<IWhatsAppUnansweredTopicService>();
+        using var current = scopes.Enter(organization, TenantKind.Business);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var topic = await db.Set<WhatsAppUnansweredTopic>().AsNoTracking().SingleAsync(Ct);
+
+        var forbidden = await service.DismissAsync(topic.Id, topic.Version, Ct);
+        Assert.Equal(AccessErrors.Wrong.Code, forbidden.Error.Code);
+        grant.CanDismiss = true;
+        await using (var separate = credentialHost.Services.CreateAsyncScope())
+        {
+            var isolated = separate.ServiceProvider;
+            using var unrelated = isolated.GetRequiredService<ITenantScope>().Enter(other, TenantKind.Business);
+            var foreignService = isolated.GetRequiredService<IWhatsAppUnansweredTopicService>();
+            Assert.Equal(AccessErrors.Wrong.Code, (await foreignService.DismissAsync(topic.Id, topic.Version, Ct)).Error.Code);
+        }
+        var dismissed = await service.DismissAsync(topic.Id, topic.Version, Ct);
+        Assert.True(dismissed.IsSuccess, dismissed.Error.Code);
+        var stored = await db.Set<WhatsAppUnansweredTopic>().AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(ConversationTopicState.Dismissed, stored.State);
+        Assert.Null(stored.DismissedByUserId);
+        Assert.Null(stored.DismissedBySort);
+        await AssertTopicAuditAsync(services, topic.Id, AuditActorKind.Integration, actorId);
+    }
+
+    private static async Task<AuditEntry> AssertTopicAuditAsync(IServiceProvider services, Guid id, AuditActorKind actor, Guid actorId)
+    {
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var rows = await db.Set<AuditEntry>().AsNoTracking()
+            .Where(entry => entry.EntityId == id && entry.EntityType == nameof(WhatsAppUnansweredTopic)
+                && entry.ActorKind == actor && entry.ActorId == actorId)
+            .OrderByDescending(entry => entry.OccurredAtUtc).ThenByDescending(entry => entry.Id).ToArrayAsync(Ct);
+        Assert.NotEmpty(rows);
+        using var changes = JsonDocument.Parse(rows[0].Changes);
+        Assert.Equal(nameof(ConversationTopic.State), Assert.Single(changes.RootElement.EnumerateObject()).Name);
+        return rows[0];
+    }
+
+    private sealed class TopicCredential(Guid id) : ICurrentUser
+    {
+        public Guid? UserId => null;
+        public Access? Access => Domain.Users.Access.Business;
+        public Guid? IntegrationCredentialId => id;
+    }
+
+    private sealed class TopicCredentialGrant(Guid credential, Guid organization)
+    {
+        public Guid Credential { get; } = credential;
+        public Guid Organization { get; } = organization;
+        public bool CanDismiss { get; set; }
+    }
+
+    private sealed class TopicCredentialPermissions(ITenantContext tenant, TopicCredentialGrant grant) : IIntegrationPermissionReader
+    {
+        public Task<IntegrationPermissionGrantsRow?> FindActiveGrantsAsync(Guid credentialId, CancellationToken ct) =>
+            Task.FromResult<IntegrationPermissionGrantsRow?>(credentialId == grant.Credential && tenant.TenantId == grant.Organization
+                ? new(grant.CanDismiss ? [Permissions.WhatsApp.Manage] : [], new Dictionary<Guid, IReadOnlyList<string>>()) : null);
     }
 
     private static async Task<UnansweredTopicResponse> ReadOneAsync(HttpClient client, string status) =>

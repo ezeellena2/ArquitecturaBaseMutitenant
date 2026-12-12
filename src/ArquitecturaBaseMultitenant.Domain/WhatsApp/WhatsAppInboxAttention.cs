@@ -10,7 +10,7 @@ public enum WhatsAppAttentionReturnRule { Idle, Resolved, Never }
 public enum WhatsAppNeedsPersonReason { AssistantFailed, DailyReplyLimit, DailyOfferLimit, MonthlyLimit, RequestedPerson, AudioTranscriptionFailed }
 
 /// <summary>La política de atención de una bandeja de la organización.</summary>
-public sealed class WhatsAppInboxAttention : Entity, ITenantOwned, IVersioned
+public sealed class WhatsAppInboxAttention : Entity, ITenantOwned, IAuditable, IVersioned
 {
     public const int MinimumIdleMinutes = 5;
     public const int MaximumIdleMinutes = 1440;
@@ -24,6 +24,10 @@ public sealed class WhatsAppInboxAttention : Entity, ITenantOwned, IVersioned
     public WhatsAppAttentionReturnRule ReturnRule { get; private set; } = WhatsAppAttentionReturnRule.Never;
     public int? IdleMinutes { get; private set; }
     public uint Version { get; private set; }
+    public DateTime CreatedAtUtc { get; private set; }
+    public Guid? CreatedBy { get; private set; }
+    public DateTime? ModifiedAtUtc { get; private set; }
+    public Guid? ModifiedBy { get; private set; }
 
     public static WhatsAppInboxAttention Create(WhatsAppInbox inbox)
     {

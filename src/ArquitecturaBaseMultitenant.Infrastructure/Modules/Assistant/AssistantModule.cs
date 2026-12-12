@@ -27,7 +27,9 @@ public static class AssistantModule
     public static IServiceCollection AddAssistantModule(this IServiceCollection services)
     {
         services.AddSingleton<IPersistenceModelContributor, AssistantModelContributor>();
-        services.AddScoped<IAssistantSettingsReader, AssistantSettingsReader>();
+        services.AddScoped<AssistantSettingsReader>();
+        services.AddScoped<IAssistantSettingsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
+        services.AddScoped<IAssistantAgentLimitsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
         services.AddScoped<IAssistantTurnRepository, AssistantTurnRepository>();
         services.AddScoped<AssistantTurnStore, TenantAssistantTurnStore>();
         services.AddScoped<AssistantTurnStore, PlatformAssistantTurnStore>();
@@ -54,7 +56,9 @@ public static class AssistantModule
         services.AddScoped<IAssistantAccountDeletionCleanupRepository, AssistantAccountDeletionCleanupRepository>();
         services.AddScoped<IPlatformAssistantConversationRepository, PlatformAssistantConversationRepository>();
         services.AddScoped<IAssistantSettingsRepository, AssistantSettingsRepository>();
-        services.AddScoped<IAssistantAgentRepository, AssistantAgentRepository>();
+        services.AddScoped<AssistantAgentRepository>();
+        services.AddScoped<IAssistantAgentRepository>(provider => provider.GetRequiredService<AssistantAgentRepository>());
+        services.AddScoped<IAssistantAgentSnapshotReader>(provider => provider.GetRequiredService<AssistantAgentRepository>());
         services.AddScoped<IAssistantChannelWorkRepository, AssistantChannelWorkRepository>();
         services.AddScoped<IAssistantChannelProvider, AnthropicAssistantChannelProvider>();
         services.AddScoped<IChannelCapabilityReadOnlyScope, CapabilityReadOnlyScope>();

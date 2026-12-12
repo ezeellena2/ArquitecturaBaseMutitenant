@@ -49,9 +49,20 @@ internal sealed class FormSuggestionRuntimeBuilder(IFormSuggestionRepository sug
 
             var choice = answer.ChoiceId is { } choiceId && answer.ChoiceLabel is { } label
                 ? new StructuredChosenOption(choiceId, label, answer.CatalogId) : null;
+            if (to.Type == FormQuestionType.Choice && (choice is null || !CanPrefillChoice(to, choice))) continue;
             proposed.Add(new(to.FieldId, answer.TextValue, answer.NumberValue, answer.DateValue, answer.BoolValue, choice is null ? null : [choice]));
         }
         var mode = assistant && item.Mode == FormSuggestionMode.Assistant ? StructuredSuggestionMode.Assistant : StructuredSuggestionMode.Always;
-        return new(target.Id, target.ActiveVersionId!.Value, mode, proposed) { SuggestionId = item.Id, Name = target.Name };
+        return new(target.Id, target.ActiveVersionId!.Value, mode, proposed)
+        {
+            SuggestionId = item.Id,
+            Name = target.Name,
+            VersionNumber = target.VersionNumber,
+            PrefillLabels = proposed.ToDictionary(value => value.FieldId, value => targetFields[value.FieldId].Label),
+        };
     }
+
+    private static bool CanPrefillChoice(FormDraftQuestion field, StructuredChosenOption choice) => field.CatalogId is { } catalogId
+        ? choice.CatalogId == catalogId
+        : field.Options.Any(option => option.ChoiceId == choice.ChoiceId);
 }

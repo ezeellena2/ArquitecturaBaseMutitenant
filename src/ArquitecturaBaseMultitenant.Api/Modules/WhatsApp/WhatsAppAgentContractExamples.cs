@@ -20,6 +20,7 @@ internal static class WhatsAppAgentContractExamples
                 """{"profile":null,"cases":[],"limits":""" + Limits + ""","version":1,"knowledge":null,"knowledgeVersion":null}""",
             "assistant/agent/test" => """{"messages":["¿Cuándo abren hoy?"],"inbox":"Customers"}""",
             "attention" when method == HttpMethod.Put => Attention,
+            _ when route.Contains("/suggestions/{suggestionId}/send", StringComparison.Ordinal) => """{"fieldIds":[]}""",
             _ when route.EndsWith("/assistant-mode", StringComparison.Ordinal)
                 || route.EndsWith("/pin", StringComparison.Ordinal) => """{"pinned":true,"version":1}""",
             _ when route.EndsWith("/resolve", StringComparison.Ordinal)

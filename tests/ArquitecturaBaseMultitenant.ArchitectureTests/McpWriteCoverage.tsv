@@ -122,3 +122,20 @@ PUT api/organization/whatsapp/numbers/{id}/bot	KAN-334: nivelación de acciones 
 PUT api/organization/whatsapp/settings	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 PUT api/organization/whatsapp/teams/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 PUT api/users/{memberid}/status	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+
+# E23: simulaciones, confirmaciones del chat y acciones de pantalla que la spec excluye de la delegación.
+POST api/organization/forms/{id}/rules/proposals	E23: la persona pide una propuesta, que usa el cupo diario y nunca guarda la regla.
+PUT api/organization/forms/{id}/suggestions	E23: revisiones con condiciones y mapeos que se eligen en el editor.
+POST api/organization/forms/missing/{id}/review	E23: revisión en un clic, sin confirmación para el asistente.
+POST api/organization/whatsapp/assistant/agent/test	E23: simulación interactiva con la bandeja y el cupo de quien la pide.
+POST api/organization/whatsapp/unanswered-topics/{id}/review	E23: revisión en un clic, sin confirmación para el asistente.
+POST api/organization/whatsapp/customers/conversations/{id}/assistant-mode	E23: transferencia interactiva de la atención del chat.
+POST api/organization/whatsapp/customers/conversations/{id}/pin	E23: fija el modo en el chat que la persona está atendiendo.
+POST api/organization/whatsapp/customers/conversations/{id}/resolve	E23: marca resuelto en un clic desde la conversación.
+POST api/organization/whatsapp/customers/conversations/{id}/suggestions/{suggestionid}/send	E23: envía a Meta después de que la persona revisa los datos prellenados.
+POST api/organization/whatsapp/customers/conversations/{id}/suggestions/{suggestionid}/dismiss	E23: descarta la tarjeta en un clic desde la conversación.
+POST api/organization/whatsapp/internal/conversations/{id}/assistant-mode	E23: transferencia interactiva de la atención del chat.
+POST api/organization/whatsapp/internal/conversations/{id}/pin	E23: fija el modo en el chat que la persona está atendiendo.
+POST api/organization/whatsapp/internal/conversations/{id}/resolve	E23: marca resuelto en un clic desde la conversación.
+POST api/organization/whatsapp/internal/conversations/{id}/suggestions/{suggestionid}/send	E23: envía a Meta después de que la persona revisa los datos prellenados.
+POST api/organization/whatsapp/internal/conversations/{id}/suggestions/{suggestionid}/dismiss	E23: descarta la tarjeta en un clic desde la conversación.

@@ -29,6 +29,8 @@ public sealed record WhatsAppAssistantActionDetails(string? Text, string? Why, I
 public sealed record WhatsAppFormSuggestionPayload(Guid VersionId, string Name, StructuredSuggestionMode Mode,
     IReadOnlyList<StructuredCapturedValue> Prefill)
 {
+    public int? VersionNumber { get; init; }
+    public IReadOnlyDictionary<Guid, string>? PrefillLabels { get; init; }
     public override string ToString() => nameof(WhatsAppFormSuggestionPayload);
 }
 

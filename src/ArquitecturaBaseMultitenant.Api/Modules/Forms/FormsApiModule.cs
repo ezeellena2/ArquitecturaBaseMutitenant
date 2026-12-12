@@ -20,6 +20,7 @@ public static class FormsApiModule
         services.AddSingleton<FormsEntryUploadQueue>();
         services.AddScoped<IMcpActionWriter, FormCatalogMcpWriter>();
         services.AddScoped<IMcpActionWriter, FormSettingsMcpWriter>();
+        services.AddScoped<IMcpActionWriter, FormMissingTopicMcpWriter>();
         services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();
         services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddSource(FormActionTracing.SourceName));
         services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<FormsOptions>>((timeouts, forms) =>

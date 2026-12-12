@@ -23,6 +23,8 @@ public sealed record UpdateWhatsAppPinHttpRequest(bool Pinned, uint Version);
 
 public sealed record ConversationVersionHttpRequest(uint Version);
 
+public sealed record SendWhatsAppSuggestionHttpRequest(IReadOnlyList<Guid>? FieldIds);
+
 public sealed record WhatsAppAssistantActionResponse(string? CaseName, ConversationActionKind Kind,
     string? Why, IReadOnlyList<ConversationAgentUsedField> Used, string? Text, DateTime CreatedAtUtc)
 {

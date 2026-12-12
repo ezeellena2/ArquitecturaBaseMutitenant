@@ -43,6 +43,7 @@ public static class WhatsAppModule
         services.AddScoped<IQueuedMessageConsumer<Models.RunWhatsAppAssistantTurn>>(provider =>
             provider.GetRequiredService<IWhatsAppAssistantTurnService>());
         services.AddScoped<WhatsAppAssistantActionWriter>();
+        services.AddScoped<IWhatsAppAssistantActionReadService, WhatsAppAssistantActionReadService>();
         services.AddScoped<WhatsAppHandoffWriter>();
         services.AddScoped<IWhatsAppAssistantDeliveryService, WhatsAppAssistantDeliveryService>();
         services.AddScoped<WhatsAppAssistantSettlementWriter>();
@@ -71,7 +72,10 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppAttentionBotWriter>();
         services.AddScoped<WhatsAppAttentionWriter>();
         services.AddScoped<IWhatsAppAttentionService, WhatsAppAttentionService>();
+        services.AddScoped<IAssistantActionSource, WhatsAppAttentionActionSource>();
+        services.AddScoped<IAssistantActionSource, WhatsAppAgentActionSource>();
         services.AddScoped<IWhatsAppUnansweredTopicService, WhatsAppUnansweredTopicService>();
+        services.AddScoped<IAssistantActionSource, WhatsAppUnansweredTopicActionSource>();
         services.AddScoped<ConversationTopicWriter<WhatsAppUnansweredTopic>>();
         services.AddScoped<INotificationSource, WhatsAppUnansweredNotificationSource>();
         services.AddScoped<PlatformWhatsAppBotWriter>();

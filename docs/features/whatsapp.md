@@ -52,6 +52,10 @@ Las rutas de atención están en el [contrato](../contracts/openapi.json).
 - Cada bandeja de organización tiene su modo inicial y su regla de retorno. La inactividad y la resolución se evalúan al llegar un mensaje. Una conversación fijada conserva su modo.
 - Tomar o responder cambia el chat a atención manual, quita «Necesita una persona» e invalida el turno que estaba pendiente. Pasar a Asistente requiere `whatsapp.manage` además del permiso de atender la bandeja. El menú del bot se usa en Clientes en atención manual.
 - El historial de cambios de modo conserva la fecha, el motivo y la cuenta cuando intervino una persona. La baja de cuenta borra esa atribución. El historial vence con el plazo de retención de la organización y se purga en el mismo trabajo que el contenido del chat.
+- Los mensajes entrantes agrupan la ráfaga y guardan su señal en la misma transacción. El consumidor comprueba la ventana, el módulo, el modo y la entrada que abrió la ráfaga. Una respuesta del asistente se valida y encola una vez. Si una persona tomó el chat mientras tanto, el texto queda como borrador para esa bandeja.
+- Los topes de respuestas y ofrecimientos se cuentan por chat y día, en la zona de la organización. El tope mensual de IA es de la organización. Cada derivación muestra su motivo. Los audios se transcriben antes de evaluar el caso y el texto vence junto al chat. La descarga y la transcripción se muestran por separado.
+- El detalle de una acción y la revisión de una sugerencia requieren atender la conversación de la organización. Quien revisa una sugerencia elige qué campos enviar. La API comprueba el modo, la ventana, la versión publicada y el estado de la sugerencia antes de enviarla.
+- «Preguntas sin respuesta» agrupa los temas sin publicar nombres ni mensajes. Una persona con `whatsapp.manage` revisa o descarta cada tema con su versión. Una consulta posterior puede reabrir un tema descartado. [Configuración de los casos y límites](asistente.md#casos-de-whatsapp-e23).
 
 ## Fotos y documentos del chat (E18)
 

@@ -33,6 +33,8 @@ public sealed record StructuredRecordSuggestion(Guid DefinitionId, Guid VersionI
 {
     public Guid SuggestionId { get; init; }
     public string? Name { get; init; }
+    public int? VersionNumber { get; init; }
+    public IReadOnlyDictionary<Guid, string>? PrefillLabels { get; init; }
     public override string ToString() => nameof(StructuredRecordSuggestion);
 }
 

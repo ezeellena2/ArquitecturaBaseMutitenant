@@ -28,6 +28,35 @@ public sealed class AssistantAiBoundaryTests
     }
 
     [Theory]
+    [InlineData("Application")]
+    [InlineData("Infrastructure")]
+    [InlineData("Api")]
+    public void Only_assistant_can_resolve_the_chat_client_factory(string layer)
+    {
+        var assembly = Assembly.Load("ArquitecturaBaseMultitenant." + layer);
+        const string factory = AssistantNamespace + ".Interfaces.Integrations.IChatClientFactory";
+        var module = $"ArquitecturaBaseMultitenant.{layer}.Modules.Assistant";
+        Assert.DoesNotContain(CallSites.TypeUses(assembly), use => use.Type == factory
+            && !use.Owner.StartsWith(module + ".", StringComparison.Ordinal));
+        Assert.DoesNotContain(assembly.GetTypes().Where(type => type.Namespace?.StartsWith(module + ".", StringComparison.Ordinal) != true),
+            type => type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Any(ctor => ctor.GetParameters().Any(parameter => parameter.ParameterType.FullName == factory)));
+    }
+
+    [Fact]
+    public void Read_only_assistant_tools_cannot_receive_or_resolve_a_unit_of_work()
+    {
+        var assembly = Assembly.Load("ArquitecturaBaseMultitenant.Application");
+        const string tools = AssistantNamespace + ".Tools.";
+        const string unitOfWork = "ArquitecturaBaseMultitenant.Application.Interfaces.Persistence.IUnitOfWork";
+        Assert.DoesNotContain(CallSites.TypeUses(assembly), use => use.Owner.StartsWith(tools, StringComparison.Ordinal)
+            && use.Type == unitOfWork);
+        Assert.DoesNotContain(assembly.GetTypes().Where(type => type.FullName?.StartsWith(tools, StringComparison.Ordinal) == true),
+            type => type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Any(ctor => ctor.GetParameters().Any(parameter => parameter.ParameterType.FullName == unitOfWork)));
+    }
+
+    [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]
     [InlineData("Api")]

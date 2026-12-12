@@ -18,7 +18,11 @@ public sealed class OrganizationWhatsAppCustomerConversationsController(
     IWhatsAppConversationService service,
     IWhatsAppFormSendService formSendService,
     IWhatsAppChatFileReadService files,
-    IWhatsAppChatUploadService uploads) : OrganizationWhatsAppConversationsControllerBase(service, formSendService, files, uploads)
+    IWhatsAppChatUploadService uploads,
+    IWhatsAppAttentionService attention,
+    IWhatsAppAssistantActionReadService actions,
+    IWhatsAppSuggestionService suggestions) : OrganizationWhatsAppConversationsControllerBase(service, formSendService, files, uploads,
+        attention, actions, suggestions)
 {
     protected override WhatsAppInbox? Inbox => WhatsAppInbox.Customers;
 }
@@ -32,7 +36,11 @@ public sealed class OrganizationWhatsAppInternalConversationsController(
     IWhatsAppConversationService service,
     IWhatsAppFormSendService formSendService,
     IWhatsAppChatFileReadService files,
-    IWhatsAppChatUploadService uploads) : OrganizationWhatsAppConversationsControllerBase(service, formSendService, files, uploads)
+    IWhatsAppChatUploadService uploads,
+    IWhatsAppAttentionService attention,
+    IWhatsAppAssistantActionReadService actions,
+    IWhatsAppSuggestionService suggestions) : OrganizationWhatsAppConversationsControllerBase(service, formSendService, files, uploads,
+        attention, actions, suggestions)
 {
     protected override WhatsAppInbox? Inbox => WhatsAppInbox.Internal;
 }

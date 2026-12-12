@@ -27,6 +27,9 @@ public sealed class AssistantStoredLinksTests
     [InlineData(13, AssistantRouteKey.BusinessFormPersonData)]
     [InlineData(14, AssistantRouteKey.BusinessForms)]
     [InlineData(15, AssistantRouteKey.BusinessFormSettings)]
+    [InlineData(16, AssistantRouteKey.BusinessFormRecords)]
+    [InlineData(17, AssistantRouteKey.BusinessWhatsAppAgent)]
+    [InlineData(18, AssistantRouteKey.BusinessWhatsAppAttention)]
     public void A_stored_link_keeps_its_route(int stored, AssistantRouteKey route)
     {
         var json = $$"""[{"RouteKey":{{stored}},"Parameters":{},"Query":{},"LabelKey":"label"}]""";

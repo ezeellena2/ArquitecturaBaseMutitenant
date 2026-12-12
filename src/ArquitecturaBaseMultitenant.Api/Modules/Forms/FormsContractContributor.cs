@@ -93,6 +93,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("FormSuggestionSourceResponse", "questions", FormLimits.MaxQuestions + 1),
         ("FormSuggestionSelectionResponse", "selectedQuestions", FormLimits.MaxQuestions + 1),
         ("FormSuggestionQuestionsResponse", "questions", FormLimits.MaxQuestions + 1),
+        ("FormSuggestionQuestionResponse", "sourceQuestionIds", FormLimits.MaxQuestions),
     ];
 
     // Los topes de una opción y del borrador de un formulario (269): la pantalla los lee del contrato.

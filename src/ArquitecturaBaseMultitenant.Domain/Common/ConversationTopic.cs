@@ -5,7 +5,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Common;
 public enum ConversationTopicState { Unreviewed, Open, Dismissed }
 
 /// <summary>Un tema agregado. No conserva quién preguntó ni el mensaje que originó el tema.</summary>
-public abstract class ConversationTopic : Entity, ITenantOwned, IVersioned
+public abstract class ConversationTopic : Entity, ITenantOwned, IAuditable, IVersioned
 {
     protected ConversationTopic() { }
 
@@ -18,19 +18,23 @@ public abstract class ConversationTopic : Entity, ITenantOwned, IVersioned
     }
 
     public Guid TenantId { get; private set; }
-    public string Topic { get; private set; } = null!;
-    public string TopicKey { get; private set; } = null!;
-    public string Description { get; private set; } = null!;
-    public int Questions { get; private set; }
-    public int People { get; private set; }
-    public DateTime LastAtUtc { get; private set; }
+    public DateTime CreatedAtUtc { get; private set; }
+    public Guid? CreatedBy { get; private set; }
+    public DateTime? ModifiedAtUtc { get; private set; }
+    public Guid? ModifiedBy { get; private set; }
+    [NotAudited] public string Topic { get; private set; } = null!;
+    [NotAudited] public string TopicKey { get; private set; } = null!;
+    [NotAudited] public string Description { get; private set; } = null!;
+    [NotAudited] public int Questions { get; private set; }
+    [NotAudited] public int People { get; private set; }
+    [NotAudited] public DateTime LastAtUtc { get; private set; }
     public ConversationTopicState State { get; private set; }
-    public Guid? ReviewedByUserId { get; private set; }
-    public DateTime? ReviewedAtUtc { get; private set; }
-    public Guid? DismissedByUserId { get; private set; }
-    public string? DismissedBySort { get; private set; }
-    public DateTime? DismissedAtUtc { get; private set; }
-    public uint Version { get; private set; }
+    [NotAudited] public Guid? ReviewedByUserId { get; private set; }
+    [NotAudited] public DateTime? ReviewedAtUtc { get; private set; }
+    [NotAudited] public Guid? DismissedByUserId { get; private set; }
+    [NotAudited] public string? DismissedBySort { get; private set; }
+    [NotAudited] public DateTime? DismissedAtUtc { get; private set; }
+    [NotAudited] public uint Version { get; private set; }
 
     public static string KeyFor(string topic) => IdentifierNormalizer.FoldDiacritics(topic, collapseWhitespace: true);
 
@@ -59,7 +63,7 @@ public abstract class ConversationTopic : Entity, ITenantOwned, IVersioned
         return Result.Success();
     }
 
-    public Result Dismiss(Guid reviewerId, DateTime nowUtc, string? displayName = null)
+    public Result Dismiss(Guid? reviewerId, DateTime nowUtc, string? displayName = null)
     {
         if (State == ConversationTopicState.Dismissed) return RequestErrors.ConcurrencyConflict;
         State = ConversationTopicState.Dismissed;

@@ -273,6 +273,14 @@ Las herramientas de lectura salen del catálogo de capacidades ([ADR 0074](../de
 - **`report`** `{dataset: "members@1", query: {filters, groupBy, metrics, sort}}` devuelve `AssistantReportToolData`: `{outcome: "accepted", reportId, columns: [{key, type, label}], rows, totalRows, truncated}`, con 50 filas agregadas como mucho (`AssistantTechnicalLimits.ReportRows`), o `{outcome: "rejected", code, errors: [{path, code}]}` con los `Reports.Query.*` de cada campo. Uno por turno: el segundo vuelve con `Assistant.Report.OnePerTurn`.
 - **`message.report`** referencia el reporte por `{id, dataset, version}`. La tarjeta lo lee con `GET reports/{reportId}` y lo descarga con `POST reports/{reportId}/export` si conserva el permiso vigente de exportación. El dataset de respuestas de Formularios resuelve los campos tipados de la versión sellada a partir de una consulta autorizada. El reporte guardado y la receta para sumar un dataset están en [Reportes](reportes.md).
 
+## Casos de WhatsApp (E23)
+
+La organización configura el perfil, el conocimiento confirmado, los casos y los límites por bandeja con `whatsapp.manage`. «Probar» usa lo guardado y acepta hasta cinco mensajes. Requiere atender la bandeja elegida. El permiso `formrecords.read` habilita el porqué, los campos usados y la vista previa de los datos propuestos. La prueba consume presupuesto mensual y cupo diario de la persona en la organización, según su zona horaria.
+
+El turno automático usa el modelo calificado de `Assistant:Channel:ProviderModelId`. Tiene presupuesto mensual de la organización y se ejecuta en un alcance de lectura con su tenant, sin cuenta de persona. WhatsApp valida las acciones propuestas antes de efectuar cualquier envío. La evaluación del modelo real está separada de las pruebas locales simuladas y se ejecuta explícitamente en un entorno aislado.
+
+Con el mismo modelo, «Armar desde un texto» prepara un borrador de regla. La persona lo revisa y lo guarda desde el editor. Los temas de preguntas sin respuesta revisados se incluyen como carencias conocidas y quedan fuera del conocimiento confirmado. [Atención y turnos de WhatsApp](whatsapp.md#modo-de-atención-e23) · [Sugerencias de formularios](formularios.md#sugerencias-y-reglas-asistidas-e23).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |

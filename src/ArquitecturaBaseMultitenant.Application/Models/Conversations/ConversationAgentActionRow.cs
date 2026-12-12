@@ -1,0 +1,3 @@
+namespace ArquitecturaBaseMultitenant.Application.Models.Conversations;
+
+public sealed record ConversationAgentActionRow(ConversationAgentConfig Configuration);

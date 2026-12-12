@@ -1,0 +1,99 @@
+{
+  "examples": [
+    {
+      "name": "La prueba pide atender la bandeja elegida",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agent/test",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Este acceso no permite realizar la acción.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Access.Wrong"
+      }
+    },
+    {
+      "name": "Prueba sin el permiso de leer respuestas",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agent/test",
+      "status": 200,
+      "body": {
+        "actions": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000001",
+            "why": null,
+            "used": null,
+            "preview": {
+              "kind": "OfferForm",
+              "text": null,
+              "buttons": null,
+              "form": {
+                "id": "00000000-0000-4000-8000-000000000002",
+                "name": "Revisión de servicio",
+                "prefill": null
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Prueba de cinco mensajes con acceso a respuestas",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agent/test",
+      "status": 200,
+      "body": {
+        "actions": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000003",
+            "why": "La consulta coincide con la oferta de revisión.",
+            "used": [
+              {
+                "formId": "00000000-0000-4000-8000-000000000004",
+                "fieldId": "00000000-0000-4000-8000-000000000005",
+                "label": "Motivo"
+              }
+            ],
+            "preview": {
+              "kind": "OfferForm",
+              "text": null,
+              "buttons": null,
+              "form": {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "name": "Revisión de servicio",
+                "prefill": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000005",
+                    "label": "Motivo",
+                    "value": "Revisión de prueba"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "La prueba admite hasta cinco mensajes",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/assistant/agent/test",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá este dato del asistente.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Assistant.Agent.Invalid",
+        "errors": {
+          "messages": [
+            "Revisá este dato del asistente."
+          ]
+        }
+      }
+    }
+  ]
+}

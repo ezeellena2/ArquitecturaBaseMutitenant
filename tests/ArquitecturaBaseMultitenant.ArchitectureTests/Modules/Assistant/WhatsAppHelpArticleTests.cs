@@ -20,6 +20,8 @@ public sealed class WhatsAppHelpArticleTests
         ["/org/whatsapp/equipos"] = "whatsapp.admin",
         ["/org/whatsapp/plantillas"] = "whatsapp.admin",
         ["/org/whatsapp/configuracion"] = "whatsapp.admin",
+        ["/org/whatsapp/asistente"] = "whatsapp.assistant",
+        ["/org/whatsapp/preguntas"] = "whatsapp.assistant",
         ["/plataforma/whatsapp"] = "whatsapp.platform.consultations",
         ["/plataforma/whatsapp/consultas"] = "whatsapp.platform.consultations",
         ["/plataforma/whatsapp/numero"] = "whatsapp.platform.admin",

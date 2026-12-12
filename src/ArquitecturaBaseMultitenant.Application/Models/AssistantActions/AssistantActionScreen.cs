@@ -26,4 +26,10 @@ public enum AssistantActionScreen
     FormSettings,
     /// <summary>El detalle de una respuesta y su confirmación de anulación (E21).</summary>
     FormRecord,
+    WhatsAppAgent,
+    WhatsAppAttention,
+    /// <summary>La confirmación de descartar en Preguntas sin respuesta.</summary>
+    WhatsAppUnansweredTopics,
+    /// <summary>La confirmación de descartar en Formularios que faltan.</summary>
+    MissingForms,
 }

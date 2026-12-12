@@ -10,3 +10,12 @@ public sealed record WhatsAppInboxAttentionSettings(WhatsAppAttentionMode Mode, 
 }
 
 public sealed record WhatsAppAttentionSettings(WhatsAppInboxAttentionSettings Customers, WhatsAppInboxAttentionSettings Internal);
+
+public sealed record WhatsAppAttentionSettingsRow(WhatsAppInboxAttentionSettings Customers, WhatsAppInboxAttentionSettings Internal)
+{
+    public static WhatsAppAttentionSettingsRow From(IReadOnlyList<WhatsAppInboxAttention> rows) =>
+        new(Find(rows, WhatsAppInbox.Customers), Find(rows, WhatsAppInbox.Internal));
+
+    private static WhatsAppInboxAttentionSettings Find(IReadOnlyList<WhatsAppInboxAttention> rows, WhatsAppInbox inbox) =>
+        WhatsAppInboxAttentionSettings.From(rows.SingleOrDefault(row => row.Inbox == inbox) ?? WhatsAppInboxAttention.Create(inbox));
+}

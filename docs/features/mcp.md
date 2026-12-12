@@ -208,6 +208,30 @@ Cambia el tamaño máximo por archivo de Formularios de la organización de la c
 
 Llamada `{"name":"forms_settings_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"maxFileMiB":12}}`. Respuesta `{"version":1}`.
 
+### `assistant_agent_edit_v1`
+
+Configura el perfil, el conocimiento, los casos o los límites con `whatsapp.manage` y ambos módulos habilitados. En `target` va el `activeTenantId` de la organización de la credencial. Leé `version` y `knowledgeVersion` en `GET /api/organization/whatsapp/assistant/agent` y enviá la más reciente de las dos. Antes del primer guardado es 0. Los casos y las preguntas frecuentes usan operaciones de fila. Para cambiar o quitar una fila, usá su identificador exacto como `key`.
+
+Llamada `{"name":"assistant_agent_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"name":"Atención comercial"}}`. Respuesta `{"version":108,"knowledgeVersion":0}`.
+
+### `whatsappattention_edit_v1`
+
+Configura la atención de Clientes e Internos con `whatsapp.manage` y ambos módulos habilitados. Usá el `activeTenantId` de la organización como `target`. Enviá la versión más reciente de las dos bandejas consultadas en `GET /api/organization/whatsapp/attention`, o 0 antes del primer guardado. Los campos `customersMode` e `internalMode` usan `Person` o `Assistant`. La vuelta usa `Idle`, `Resolved` o `Never`. Los minutos corresponden a `Idle`.
+
+Llamada `{"name":"whatsappattention_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"customersMode":"Assistant","customersReturnRule":"Resolved"}}`. Respuesta `{"customers":{"mode":"Assistant","returnRule":"Resolved","idleMinutes":null,"version":109},"internal":{"mode":"Person","returnRule":"Never","idleMinutes":null,"version":109}}`.
+
+### `unansweredtopics_dismiss_v1`
+
+Descarta un tema de preguntas sin respuesta de la organización de la credencial. Requiere Asistente y WhatsApp habilitados y `whatsapp.manage`. Usá el identificador y la versión que devuelve `GET /api/organization/whatsapp/unanswered-topics`.
+
+Llamada `{"name":"unansweredtopics_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
+
+### `missingforms_dismiss_v1`
+
+Descarta un tema de formularios que faltan de la organización de la credencial. Requiere Asistente y Formularios habilitados y `forms.manage`. Usá el identificador y la versión que devuelve `GET /api/organization/forms/missing`.
+
+Llamada `{"name":"missingforms_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
+
 ### `submit_feedback_v1`
 
 Recibe comentarios sin permiso adicional para una credencial válida. `kind` admite `missing`, `unexpected`, `error`, `unclear` u `other`. `detail` admite entre 1 y 500 caracteres. Si enviás `tool`, tiene que ser una de tus herramientas en vivo. `traceId` es opcional.

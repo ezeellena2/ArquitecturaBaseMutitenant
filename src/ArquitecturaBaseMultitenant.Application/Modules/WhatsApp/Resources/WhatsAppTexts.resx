@@ -761,4 +761,81 @@
   <data name="WhatsApp.Suggestion.AlreadyHandled" xml:space="preserve"><value>La sugerencia ya se mandó o se descartó.</value></data>
   <data name="WhatsApp.Suggestion.ConversationChanged" xml:space="preserve"><value>Tomaron la conversación después de preparar esta sugerencia. Actualizá el chat antes de enviarla.</value></data>
   <data name="WhatsApp.Suggestion.VersionChanged" xml:space="preserve"><value>Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.</value></data>
+  <data name="WhatsApp.Suggestion.InvalidSelection" xml:space="preserve"><value>Algunos campos elegidos no forman parte de esta sugerencia.</value></data>
+  <data name="Action.whatsappattention.edit@1.Name" xml:space="preserve"><value>Cambiar la atención de WhatsApp</value></data>
+  <data name="Action.whatsappattention.edit@1.Description" xml:space="preserve"><value>Prepara cambios de quién atiende y cuándo vuelve el asistente en Clientes e Internos.</value></data>
+  <data name="Action.whatsappattention.edit@1.Target" xml:space="preserve"><value>Atención de WhatsApp</value></data>
+  <data name="Action.whatsappattention.edit@1.Field.customersMode" xml:space="preserve"><value>Quién atiende a clientes</value></data>
+  <data name="Action.whatsappattention.edit@1.Field.customersReturnRule" xml:space="preserve"><value>Cuándo vuelve en Clientes</value></data>
+  <data name="Action.whatsappattention.edit@1.Field.customersIdleMinutes" xml:space="preserve"><value>Minutos sin actividad en Clientes</value></data>
+  <data name="Action.whatsappattention.edit@1.Field.internalMode" xml:space="preserve"><value>Quién atiende al equipo</value></data>
+  <data name="Action.whatsappattention.edit@1.Field.internalReturnRule" xml:space="preserve"><value>Cuándo vuelve en Internos</value></data>
+  <data name="Action.whatsappattention.edit@1.Field.internalIdleMinutes" xml:space="preserve"><value>Minutos sin actividad en Internos</value></data>
+  <data name="Action.whatsappattention.edit@1.Option.Person" xml:space="preserve"><value>Una persona</value></data>
+  <data name="Action.whatsappattention.edit@1.Option.Assistant" xml:space="preserve"><value>El asistente</value></data>
+  <data name="Action.whatsappattention.edit@1.Option.Idle" xml:space="preserve"><value>Después de un tiempo sin actividad</value></data>
+  <data name="Action.whatsappattention.edit@1.Option.Resolved" xml:space="preserve"><value>Al marcar como resuelta</value></data>
+  <data name="Action.whatsappattention.edit@1.Option.Never" xml:space="preserve"><value>Nunca</value></data>
+  <data name="Action.assistant.agent.edit@1.Name" xml:space="preserve"><value>Editar el asistente de WhatsApp</value></data>
+  <data name="Action.assistant.agent.edit@1.Description" xml:space="preserve"><value>Prepara cambios del perfil, el conocimiento, los casos y los límites de las bandejas.</value></data>
+  <data name="Action.assistant.agent.edit@1.Target" xml:space="preserve"><value>Asistente de WhatsApp</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.presentation" xml:space="preserve"><value>Presentación</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.tone" xml:space="preserve"><value>Tono</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.scope" xml:space="preserve"><value>Alcance</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.boundaries" xml:space="preserve"><value>Límites del perfil</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.unknownResponse" xml:space="preserve"><value>Respuesta cuando no sabe</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.handoffMessage" xml:space="preserve"><value>Mensaje al derivar</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.businessName" xml:space="preserve"><value>Nombre del negocio</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.businessDescription" xml:space="preserve"><value>Descripción del negocio</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.locationKind" xml:space="preserve"><value>Tipo de ubicación</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.locationAddress" xml:space="preserve"><value>Dirección</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.locationReference" xml:space="preserve"><value>Referencia de la ubicación</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.locationArea" xml:space="preserve"><value>Zona de atención</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.products" xml:space="preserve"><value>Productos y servicios</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.policies" xml:space="preserve"><value>Políticas y condiciones</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.faq" xml:space="preserve"><value>Preguntas frecuentes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.faq.question" xml:space="preserve"><value>Pregunta</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.faq.answer" xml:space="preserve"><value>Respuesta</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases" xml:space="preserve"><value>Casos</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases.name" xml:space="preserve"><value>Nombre del caso</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases.when" xml:space="preserve"><value>Cuándo se aplica</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases.audience" xml:space="preserve"><value>Para quién</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases.input" xml:space="preserve"><value>Tipo de entrada</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases.action" xml:space="preserve"><value>Qué hacer</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases.text" xml:space="preserve"><value>Texto de respuesta</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases.form" xml:space="preserve"><value>Formulario</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.cases.active" xml:space="preserve"><value>Activo</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits" xml:space="preserve"><value>Límites</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits.inbox" xml:space="preserve"><value>Bandeja</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits.maxReplyLength" xml:space="preserve"><value>Largo máximo de la respuesta en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits.repliesPerDay" xml:space="preserve"><value>Respuestas por conversación y día en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits.formOffersPerDay" xml:space="preserve"><value>Ofertas de formularios por conversación y día en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits.reofferDeclinedAfterDays" xml:space="preserve"><value>Días para volver a ofrecer en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits.reofferDeclined" xml:space="preserve"><value>Volver a ofrecer un formulario rechazado en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits.restrictedTopics" xml:space="preserve"><value>Temas que no responde en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.limits.forbiddenPromises" xml:space="preserve"><value>Lo que no puede prometer en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.customersAllowedActions" xml:space="preserve"><value>Acciones que puede usar en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Field.internalAllowedActions" xml:space="preserve"><value>Acciones que puede usar en Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Unknown" xml:space="preserve"><value>Sin ubicación</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Physical" xml:space="preserve"><value>Dirección</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Area" xml:space="preserve"><value>Zona</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Customers" xml:space="preserve"><value>Clientes</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Internal" xml:space="preserve"><value>Internos</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Both" xml:space="preserve"><value>Ambas bandejas</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Any" xml:space="preserve"><value>Cualquier entrada</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Text" xml:space="preserve"><value>Texto</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.OfferForm" xml:space="preserve"><value>Mandar un formulario</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.ExactReply" xml:space="preserve"><value>Responder con texto exacto</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.AnswerFromKnowledge" xml:space="preserve"><value>Responder con lo que sabe</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.AskButtons" xml:space="preserve"><value>Preguntar con botones</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Handoff" xml:space="preserve"><value>Derivar a una persona</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Ignore" xml:space="preserve"><value>No responder</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.Never" xml:space="preserve"><value>Nunca</value></data>
+  <data name="Action.assistant.agent.edit@1.Option.AfterDays" xml:space="preserve"><value>Después de los días indicados</value></data>
+  <data name="Action.unansweredtopics.dismiss@1.Name" xml:space="preserve"><value>Descartar una pregunta sin respuesta</value></data>
+  <data name="Action.unansweredtopics.dismiss@1.Description" xml:space="preserve"><value>Descarta un tema de preguntas sin respuesta, después de confirmar cuál es.</value></data>
+  <data name="WhatsApp.AssistantAction.NotFound" xml:space="preserve"><value>No encontramos esa acción del asistente.</value></data>
+  <data name="WhatsApp.UnansweredTopic.NotFound" xml:space="preserve"><value>No encontramos ese tema.</value></data>
 </root>

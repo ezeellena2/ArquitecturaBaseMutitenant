@@ -337,4 +337,6 @@
   <data name="Forms.Suggestions.Invalid" xml:space="preserve"><value>Check this suggestion.</value></data>
   <data name="Forms.Suggestions.RevisionNotFound" xml:space="preserve"><value>We couldn't find that revision.</value></data>
   <data name="Forms.Definition.OfferWhenTooLong" xml:space="preserve"><value>The offer description is too long.</value></data>
+  <data name="Action.missingforms.dismiss@1.Name" xml:space="preserve"><value>Dismiss a missing form topic</value></data>
+  <data name="Action.missingforms.dismiss@1.Description" xml:space="preserve"><value>Dismisses a topic that needs a form after confirming the selected topic.</value></data>
 </root>

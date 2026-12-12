@@ -18,7 +18,11 @@ internal sealed class WhatsAppSuggestionWriter(IWhatsAppAssistantActionRepositor
 
             var details = new WhatsAppAssistantActionDetails(null, null, null)
             {
-                FormSuggestion = new WhatsAppFormSuggestionPayload(suggestion.VersionId, suggestion.Name, suggestion.Mode, suggestion.Prefill),
+                FormSuggestion = new WhatsAppFormSuggestionPayload(suggestion.VersionId, suggestion.Name, suggestion.Mode, suggestion.Prefill)
+                {
+                    VersionNumber = suggestion.VersionNumber,
+                    PrefillLabels = suggestion.PrefillLabels,
+                },
             };
             actions.Add(WhatsAppAssistantAction.SuggestForm(chatId, receipt.RecordId, index, WhatsAppFormSuggestionKind.For(suggestion.Mode),
                 suggestion.DefinitionId, details.Write(), nowUtc));
@@ -51,11 +55,20 @@ internal sealed class WhatsAppSuggestionWriter(IWhatsAppAssistantActionRepositor
         return issued;
     }
 
-    internal async Task<Result<SendWhatsAppFormResponse>> IssueOperatorAsync(WhatsAppLockedFormSend chat, WhatsAppLockedSuggestion available, DateTime nowUtc,
-        CancellationToken ct)
+    internal async Task<Result<SendWhatsAppFormResponse>> IssueOperatorAsync(WhatsAppLockedFormSend chat, WhatsAppLockedSuggestion available,
+        IReadOnlyList<Guid>? fieldIds, DateTime nowUtc, CancellationToken ct)
     {
+        var prefill = available.Payload.Prefill;
+        if (fieldIds is not null)
+        {
+            if (fieldIds.Count > prefill.Count) return WhatsAppErrors.SuggestionInvalidSelection;
+            var requested = fieldIds.ToHashSet();
+            prefill = [.. prefill.Where(value => requested.Contains(value.FieldId))];
+            if (prefill.Count != fieldIds.Count) return WhatsAppErrors.SuggestionInvalidSelection;
+        }
+
         var issued = await offers.IssueOperatorSuggestionAsync(chat, available.DefinitionId, available.Payload.VersionId,
-            available.Payload.Name, available.Payload.Prefill, available.Action.TurnId, ct);
+            available.Payload.Name, prefill, available.Action.TurnId, ct);
         if (issued.IsSuccess) available.Action.TryConsolidate(nowUtc);
         return issued;
     }

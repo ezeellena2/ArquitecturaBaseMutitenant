@@ -14,7 +14,8 @@ internal sealed class WhatsAppSuggestionService(WhatsAppFormIssuer forms, WhatsA
     WhatsAppLiveNoticeIssuer notices, IFeatureService features, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<WhatsAppSuggestionService> logger) : IWhatsAppSuggestionService
 {
-    public Task<Result<SendWhatsAppFormResponse>> SendAsync(WhatsAppInbox inbox, Guid chatId, Guid suggestionId, CancellationToken ct) =>
+    public Task<Result<SendWhatsAppFormResponse>> SendAsync(WhatsAppInbox inbox, Guid chatId, Guid suggestionId,
+        IReadOnlyList<Guid>? fieldIds, CancellationToken ct) =>
         OperationLog.RunAsync<SendWhatsAppFormResponse>(logger, clock, "SendWhatsAppFormSuggestion", () =>
             unitOfWork.ExecuteInTransactionAsync<Result<SendWhatsAppFormResponse>>(async token =>
             {
@@ -25,7 +26,7 @@ internal sealed class WhatsAppSuggestionService(WhatsAppFormIssuer forms, WhatsA
                 if (suggestion.IsFailure) return suggestion.Error;
                 if (chat.Value.TakenAtUtc > suggestion.Value.Action.DecidedAtUtc) return WhatsAppErrors.SuggestionConversationChanged;
                 var verified = await forms.VerifyAttendanceLockedAsync(chat.Value, token);
-                return verified.IsFailure ? verified.Error : await suggestions.IssueOperatorAsync(verified.Value, suggestion.Value, now, token);
+                return verified.IsFailure ? verified.Error : await suggestions.IssueOperatorAsync(verified.Value, suggestion.Value, fieldIds, now, token);
             }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result> DismissAsync(WhatsAppInbox inbox, Guid chatId, Guid suggestionId, CancellationToken ct) =>

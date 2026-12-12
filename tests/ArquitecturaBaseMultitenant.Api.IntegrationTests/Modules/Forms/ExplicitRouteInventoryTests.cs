@@ -15,6 +15,7 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/organization/forms/{id:guid}/suggestions/revisions/{revision:int}",
         "GET /api/organization/forms/{id:guid}/suggestions/options/forms",
         "GET /api/organization/forms/{id:guid}/suggestions/options/forms/{destinationid:guid}/questions",
+        "GET /api/organization/forms/{id:guid}/suggestions/options/questions/{fieldid:guid}/options",
         "POST /api/organization/forms/{id:guid}/rules/proposals",
         "GET /api/organization/forms/{id:guid}/rules",
         "PUT /api/organization/forms/{id:guid}/rules",

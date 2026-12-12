@@ -16,6 +16,14 @@ internal sealed class WhatsAppAssistantActionRepository(ApplicationDbContext db,
         db.Add(action);
     }
 
+    public Task<WhatsAppAssistantAction?> FindAsync(WhatsAppInbox inbox, Guid chatId, Guid actionId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleOrDefaultAsync(action =>
+            action.TenantId == tenantId && action.ChatId == chatId && action.Id == actionId &&
+            db.Set<WhatsAppChat>().Any(chat => chat.TenantId == tenantId && chat.Id == action.ChatId && chat.Inbox == inbox), ct);
+    }
+
     public async Task<WhatsAppAssistantAction?> GetDeliveryForUpdateAsync(Guid outboxMessageId, CancellationToken ct)
     {
         db.RequireTransaction();

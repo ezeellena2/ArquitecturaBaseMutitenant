@@ -64,11 +64,14 @@ internal abstract class ConversationTopicRepository<TTopic, TReporter>(Applicati
         db.RequireTransaction();
         await LockReviewerAsync(reviewerId, ct);
         await db.Set<TTopic>().Where(topic => topic.TenantId == tenant.RequiredTenantId &&
-            (topic.ReviewedByUserId == reviewerId || topic.DismissedByUserId == reviewerId))
+            (topic.ReviewedByUserId == reviewerId || topic.DismissedByUserId == reviewerId
+                || topic.CreatedBy == reviewerId || topic.ModifiedBy == reviewerId))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(topic => topic.ReviewedByUserId, topic => topic.ReviewedByUserId == reviewerId ? null : topic.ReviewedByUserId)
                 .SetProperty(topic => topic.DismissedByUserId, topic => topic.DismissedByUserId == reviewerId ? null : topic.DismissedByUserId)
-                .SetProperty(topic => topic.DismissedBySort, topic => topic.DismissedByUserId == reviewerId ? null : topic.DismissedBySort), ct);
+                .SetProperty(topic => topic.DismissedBySort, topic => topic.DismissedByUserId == reviewerId ? null : topic.DismissedBySort)
+                .SetProperty(topic => topic.CreatedBy, topic => topic.CreatedBy == reviewerId ? null : topic.CreatedBy)
+                .SetProperty(topic => topic.ModifiedBy, topic => topic.ModifiedBy == reviewerId ? null : topic.ModifiedBy), ct);
     }
 
     public async Task<TTopic?> LockForQuestionAsync(string key, CancellationToken ct)

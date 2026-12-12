@@ -9,6 +9,16 @@ public sealed partial class ExplicitRouteInventoryTests
             "GET /webhooks/whatsapp",
             "POST /webhooks/whatsapp",
             "GET /api/organization/whatsapp/numbers",
+            "GET /api/organization/whatsapp/assistant/agent",
+            "PUT /api/organization/whatsapp/assistant/agent",
+            "GET /api/organization/whatsapp/assistant/agent/form-options",
+            "POST /api/organization/whatsapp/assistant/agent/test",
+            "GET /api/organization/whatsapp/attention",
+            "PUT /api/organization/whatsapp/attention",
+            "GET /api/organization/whatsapp/unanswered-topics",
+            "GET /api/organization/whatsapp/unanswered-topics/filter-counts",
+            "POST /api/organization/whatsapp/unanswered-topics/{id:guid}/dismiss",
+            "POST /api/organization/whatsapp/unanswered-topics/{id:guid}/review",
             "POST /api/organization/whatsapp/numbers",
             "GET /api/organization/whatsapp/numbers/{id:guid}",
             "GET /api/organization/whatsapp/numbers/company-options",
@@ -96,6 +106,12 @@ public sealed partial class ExplicitRouteInventoryTests
             routes.AddRange(
             [
                 $"GET {prefix}/conversations/{{id:guid}}/forms",
+                $"POST {prefix}/conversations/{{id:guid}}/assistant-mode",
+                $"POST {prefix}/conversations/{{id:guid}}/pin",
+                $"POST {prefix}/conversations/{{id:guid}}/resolve",
+                $"GET {prefix}/conversations/{{id:guid}}/actions/{{actionid:guid}}",
+                $"POST {prefix}/conversations/{{id:guid}}/suggestions/{{suggestionid:guid}}/send",
+                $"POST {prefix}/conversations/{{id:guid}}/suggestions/{{suggestionid:guid}}/dismiss",
                 $"POST {prefix}/conversations/{{id:guid}}/forms",
             ]);
     }

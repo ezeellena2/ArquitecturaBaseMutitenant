@@ -1,6 +1,260 @@
 {
   "actions": [
     {
+      "id": "assistant.agent.edit",
+      "version": 1,
+      "kind": "edit",
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "module": "whatsapp",
+      "saveRoute": "PUT api/organization/whatsapp/assistant/agent",
+      "confirmation": "page",
+      "screen": "whatsAppAgent",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/whatsapp/assistant/agent"
+      },
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": false,
+          "maxLength": 120
+        },
+        {
+          "name": "presentation",
+          "type": "longText",
+          "required": false,
+          "maxLength": 4000
+        },
+        {
+          "name": "tone",
+          "type": "longText",
+          "required": false,
+          "maxLength": 4000
+        },
+        {
+          "name": "scope",
+          "type": "longText",
+          "required": false,
+          "maxLength": 4000
+        },
+        {
+          "name": "boundaries",
+          "type": "longText",
+          "required": false,
+          "maxLength": 4000
+        },
+        {
+          "name": "unknownResponse",
+          "type": "longText",
+          "required": false,
+          "maxLength": 8000
+        },
+        {
+          "name": "handoffMessage",
+          "type": "longText",
+          "required": false,
+          "maxLength": 8000
+        },
+        {
+          "name": "businessName",
+          "type": "text",
+          "required": false,
+          "maxLength": 120
+        },
+        {
+          "name": "businessDescription",
+          "type": "longText",
+          "required": false,
+          "maxLength": 500
+        },
+        {
+          "name": "locationKind",
+          "type": "choice",
+          "required": false
+        },
+        {
+          "name": "locationAddress",
+          "type": "text",
+          "required": false,
+          "maxLength": 500
+        },
+        {
+          "name": "locationReference",
+          "type": "text",
+          "required": false,
+          "maxLength": 500
+        },
+        {
+          "name": "locationArea",
+          "type": "text",
+          "required": false,
+          "maxLength": 500
+        },
+        {
+          "name": "products",
+          "type": "longText",
+          "required": false,
+          "maxLength": 4000
+        },
+        {
+          "name": "policies",
+          "type": "longText",
+          "required": false,
+          "maxLength": 4000
+        },
+        {
+          "name": "faq",
+          "type": "items",
+          "required": false,
+          "maxItems": 20,
+          "itemKey": "question",
+          "itemFields": [
+            {
+              "name": "question",
+              "type": "text",
+              "required": false,
+              "maxLength": 500
+            },
+            {
+              "name": "answer",
+              "type": "longText",
+              "required": false,
+              "maxLength": 4000
+            }
+          ]
+        },
+        {
+          "name": "cases",
+          "type": "items",
+          "required": false,
+          "maxItems": 50,
+          "itemKey": "name",
+          "itemFields": [
+            {
+              "name": "name",
+              "type": "text",
+              "required": false,
+              "maxLength": 120
+            },
+            {
+              "name": "when",
+              "type": "longText",
+              "required": false,
+              "maxLength": 4000
+            },
+            {
+              "name": "audience",
+              "type": "choice",
+              "required": false
+            },
+            {
+              "name": "input",
+              "type": "choice",
+              "required": false
+            },
+            {
+              "name": "action",
+              "type": "choice",
+              "required": false
+            },
+            {
+              "name": "form",
+              "type": "record",
+              "required": false,
+              "dependsOn": "audience"
+            },
+            {
+              "name": "text",
+              "type": "longText",
+              "required": false,
+              "maxLength": 8000
+            },
+            {
+              "name": "active",
+              "type": "boolean",
+              "required": false
+            }
+          ]
+        },
+        {
+          "name": "limits",
+          "type": "items",
+          "required": false,
+          "maxItems": 2,
+          "itemKey": "inbox",
+          "itemFields": [
+            {
+              "name": "inbox",
+              "type": "choice",
+              "required": false
+            },
+            {
+              "name": "maxReplyLength",
+              "type": "integer",
+              "required": false,
+              "minimum": 100,
+              "maximum": 1000
+            },
+            {
+              "name": "repliesPerDay",
+              "type": "integer",
+              "required": false,
+              "minimum": 1,
+              "maximum": 50
+            },
+            {
+              "name": "formOffersPerDay",
+              "type": "integer",
+              "required": false,
+              "minimum": 1,
+              "maximum": 50
+            },
+            {
+              "name": "reofferDeclinedAfterDays",
+              "type": "integer",
+              "required": false,
+              "minimum": 1,
+              "maximum": 365
+            },
+            {
+              "name": "reofferDeclined",
+              "type": "choice",
+              "required": false
+            },
+            {
+              "name": "restrictedTopics",
+              "type": "longText",
+              "required": false,
+              "maxLength": 4000
+            },
+            {
+              "name": "forbiddenPromises",
+              "type": "longText",
+              "required": false,
+              "maxLength": 4000
+            }
+          ]
+        },
+        {
+          "name": "customersAllowedActions",
+          "type": "choices",
+          "required": false,
+          "maxItems": 6
+        },
+        {
+          "name": "internalAllowedActions",
+          "type": "choices",
+          "required": false,
+          "maxItems": 6
+        }
+      ]
+    },
+    {
       "id": "catalogoptions.edit",
       "version": 1,
       "kind": "edit",
@@ -217,6 +471,25 @@
       ]
     },
     {
+      "id": "missingforms.dismiss",
+      "version": 1,
+      "kind": "other",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "module": "forms",
+      "saveRoute": "POST api/organization/forms/missing/{id}/dismiss",
+      "confirmation": "removeConfirmation",
+      "screen": "missingForms",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/forms/missing"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
       "id": "roles.create",
       "version": 1,
       "kind": "create",
@@ -316,6 +589,25 @@
       "fields": []
     },
     {
+      "id": "unansweredtopics.dismiss",
+      "version": 1,
+      "kind": "other",
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "module": "whatsapp",
+      "saveRoute": "POST api/organization/whatsapp/unanswered-topics/{id}/dismiss",
+      "confirmation": "removeConfirmation",
+      "screen": "whatsAppUnansweredTopics",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/whatsapp/unanswered-topics"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
       "id": "users.edit",
       "version": 1,
       "kind": "edit",
@@ -405,6 +697,60 @@
       },
       "fieldsFromTarget": false,
       "fields": []
+    },
+    {
+      "id": "whatsappattention.edit",
+      "version": 1,
+      "kind": "edit",
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "module": "whatsapp",
+      "saveRoute": "PUT api/organization/whatsapp/attention",
+      "confirmation": "page",
+      "screen": "whatsAppAttention",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/whatsapp/attention"
+      },
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "customersMode",
+          "type": "choice",
+          "required": false
+        },
+        {
+          "name": "customersReturnRule",
+          "type": "choice",
+          "required": false
+        },
+        {
+          "name": "customersIdleMinutes",
+          "type": "integer",
+          "required": false,
+          "minimum": 5,
+          "maximum": 1440
+        },
+        {
+          "name": "internalMode",
+          "type": "choice",
+          "required": false
+        },
+        {
+          "name": "internalReturnRule",
+          "type": "choice",
+          "required": false
+        },
+        {
+          "name": "internalIdleMinutes",
+          "type": "integer",
+          "required": false,
+          "minimum": 5,
+          "maximum": 1440
+        }
+      ]
     }
   ]
 }

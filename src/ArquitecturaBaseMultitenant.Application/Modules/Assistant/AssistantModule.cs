@@ -1,4 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -67,6 +69,9 @@ public static class AssistantModule
         services.AddScoped<AssistantNoticeWriter>();
         services.AddScoped<IAssistantSettingsService, AssistantSettingsService>();
         services.AddScoped<AssistantAgentService>();
+        services.AddScoped<AssistantAgentActionResolver>();
+        services.AddScoped<IConversationAgentActionReader>(provider => provider.GetRequiredService<AssistantAgentActionResolver>());
+        services.AddScoped<IConversationAgentConfigurationPolicy>(provider => provider.GetRequiredService<AssistantAgentActionResolver>());
         services.AddScoped<IConversationAgent, ConversationAgentService>();
         services.AddScoped<AssistantChannelContextResolver>();
         services.AddScoped<AssistantChannelModelPolicy>();

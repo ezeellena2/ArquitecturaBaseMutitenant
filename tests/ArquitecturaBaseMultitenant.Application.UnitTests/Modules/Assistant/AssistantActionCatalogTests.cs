@@ -168,6 +168,34 @@ public sealed class AssistantActionCatalogTests
     }
 
     [Fact]
+    public async Task Read_action_allows_a_declared_record_inside_a_row_and_rejects_other_paths()
+    {
+        var definition = Invite with
+        {
+            Fields =
+            [
+                new()
+                {
+                    Name = "cases", Type = AssistantActionFieldType.Items, ItemKey = "name", MaxItems = 2,
+                    ItemFields =
+                    [
+                        new() { Name = "name", Type = AssistantActionFieldType.Text },
+                        new() { Name = "form", Type = AssistantActionFieldType.Record },
+                    ],
+                },
+            ],
+        };
+        var source = new FakeSource(definition);
+        var tools = new AssistantActionTools(Catalog([Qualified(definition)], out _, sources: [source]));
+        var turn = new AssistantActionTurn([definition.Key], FakeModel, false);
+        var allowed = await tools.ReadAsync(Json(new { action = definition.Key, field = "cases.form" }), turn, Spanish, Ct);
+        var rejected = await tools.ReadAsync(Json(new { action = definition.Key, field = "cases.form.secret" }), turn, Spanish, Ct);
+
+        Assert.NotEmpty(allowed.Choices!);
+        Assert.Equal(AssistantErrors.ActionInvalidCode, rejected.Code);
+    }
+
+    [Fact]
     public async Task A_rule_of_the_source_comes_back_with_its_path_without_cutting_the_turn()
     {
         var source = new FakeSource(Invite)

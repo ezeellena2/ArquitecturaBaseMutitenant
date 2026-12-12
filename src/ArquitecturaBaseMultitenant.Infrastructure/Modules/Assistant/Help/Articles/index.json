@@ -404,6 +404,23 @@
     }
   },
   {
+    "topicKey": "whatsapp.assistant",
+    "routeKey": "business.whatsapp.agent",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "whatsapp.manage",
+    "module": "whatsapp",
+    "titles": {
+      "es": "Asistente de WhatsApp",
+      "en": "WhatsApp assistant"
+    },
+    "files": {
+      "es": "whatsapp/asistente.es.md",
+      "en": "whatsapp/asistente.en.md"
+    }
+  },
+  {
     "topicKey": "whatsapp.contacts",
     "routeKey": "business.whatsapp.contacts",
     "accesses": [

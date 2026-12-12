@@ -14,6 +14,7 @@ internal sealed class WhatsAppInboxAttentionConfiguration : IEntityTypeConfigura
         builder.ToTable("WhatsAppInboxAttention", Schemas.Tenant);
         builder.HasKey(row => new { row.TenantId, row.Id });
         builder.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(row => row.CreatedAtUtc).HasDefaultValueSql("now()");
         builder.Property(row => row.Inbox).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(row => row.Mode).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(row => row.ReturnRule).HasConversion<string>().HasMaxLength(TextLimits.ShortName);

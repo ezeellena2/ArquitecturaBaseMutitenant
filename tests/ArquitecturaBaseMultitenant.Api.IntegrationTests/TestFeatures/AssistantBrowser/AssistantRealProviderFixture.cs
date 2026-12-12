@@ -33,7 +33,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBrowser;
 
 /// <summary>Probe opt-in del proveedor real, con PostgreSQL propio y salida sin contenido privado.</summary>
-public static class AssistantRealProviderFixture
+public static partial class AssistantRealProviderFixture
 {
     private const string Root = "/api/organization/assistant";
     private const string OperatorEmail = "assistant-real-operator@example.test";

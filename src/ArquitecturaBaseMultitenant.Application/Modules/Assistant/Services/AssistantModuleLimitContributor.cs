@@ -18,7 +18,7 @@ internal sealed class AssistantModuleLimitContributor(IAssistantSettingsReader s
     internal const string RepliesPerDayKey = "assistant.repliesPerDay";
     internal const string FormOffersPerDayKey = "assistant.formOffersPerDay";
 
-    public IReadOnlyList<ModuleLimitDefinition> Limits { get; } =
+    internal static IReadOnlyList<ModuleLimitDefinition> Definitions { get; } =
     [
         new(DailyMessagesKey, ModuleLimitKind.Count, null, 1),
         new(MonthlyBudgetKey, ModuleLimitKind.Amount, null, null),
@@ -26,6 +26,8 @@ internal sealed class AssistantModuleLimitContributor(IAssistantSettingsReader s
         new(RepliesPerDayKey, ModuleLimitKind.Count, AssistantAgentLimits.RepliesPerDay, AssistantAgentLimits.MinCount),
         new(FormOffersPerDayKey, ModuleLimitKind.Count, AssistantAgentLimits.FormOffersPerDay, AssistantAgentLimits.MinCount),
     ];
+
+    public IReadOnlyList<ModuleLimitDefinition> Limits => Definitions;
 
     public async Task<ModuleLimitValue> ReadPlatformMaximumAsync(string key, CancellationToken cancellationToken)
     {

@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -9,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
-using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -25,7 +23,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantAgentService(IAssistantAgentRepository repository, ModuleLimitResolver limits,
     ITenantContext tenant, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantAgentService> logger,
     IRequestValidator validator, ICapabilityReadOnlyScope readOnly,
-    IAssistantAgentSimulation? simulation = null, AssistantChannelAvailabilityGuard? availability = null) : IAssistantAgentService
+    IAssistantAgentSimulation? simulation = null, AssistantChannelAvailabilityGuard? availability = null,
+    IConversationAgentFormReader? offerForms = null) : IAssistantAgentService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -85,19 +84,8 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
         var agent = await repository.FindPrimaryAsync(false, ct);
         var knowledge = await repository.FindKnowledgeAsync(false, ct);
         var ceilings = await ReadLimitCeilingsAsync(ct);
-        var choices = agent is null ? null : JsonSerializer.Deserialize<ConversationAgentLimits>(agent.Limits, Json);
-        var selected = new ConversationAgentLimits(ceilings.For(choices?.Customers, runtime), ceilings.For(choices?.Internal, runtime));
-        var cases = ConversationCasePolicy.KeepFallback(ReadCases(agent));
-        cases[^1] = cases[^1] with { Name = AssistantTexts.Get("Assistant.Agent.Fallback") };
-        return new ConversationAgentConfig(
-            agent?.Profile is { } profile ? JsonSerializer.Deserialize<ConversationAgentProfile>(profile, Json) : null,
-            cases,
-            selected, agent?.Version ?? 0,
-            knowledge is null ? null : JsonSerializer.Deserialize<ConversationAgentKnowledge>(knowledge.Sections, Json), knowledge?.Version)
-        {
-            Maximums = new(ceilings.Maximums.MaxReplyLength, ceilings.Maximums.RepliesPerDay, ceilings.Maximums.FormOffersPerDay),
-            ConversationQuota = runtime ? null : await ReadQuotaCoreAsync(ct),
-        };
+        var config = AssistantAgentDefinitionBuilder.Build(agent, knowledge, ceilings, runtime);
+        return runtime ? config : config with { ConversationQuota = await ReadQuotaCoreAsync(ct) };
     }
 
     private Task<ConversationQuotaResponse?> ReadQuotaCoreAsync(CancellationToken ct) =>
@@ -112,8 +100,11 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
         if (draft.Knowledge is not null && (knowledge?.Version ?? 0) != (request.KnowledgeVersion ?? 0))
             return RequestErrors.ConcurrencyConflict;
 
-        var previousFallback = ReadCases(agent).FirstOrDefault(item => item.IsFallback == true);
+        var previousCases = AssistantAgentDefinitionBuilder.ReadCases(agent);
+        var previousFallback = previousCases.FirstOrDefault(item => item.IsFallback == true);
         var cases = ConversationCasePolicy.KeepFallback(request.Cases, previousFallback);
+        if (!await ConversationAgentFormAudiencePolicy.ChangedTargetsAreOfferedAsync(offerForms, cases, previousCases, ct))
+            return FieldErrors.On(AssistantAgentErrors.Invalid, "cases");
         if (agent is null) repository.Add(agent = AssistantAgent.CreatePrimary());
         agent.Update(request.Profile?.Name.Trim() ?? string.Empty, draft.Profile, JsonSerializer.Serialize(cases, Json), draft.Limits);
         if (draft.Knowledge is not null)
@@ -124,13 +115,10 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
         return new SavedAgent(agent, knowledge);
     }
 
-    private async Task<LimitCeilings> ReadLimitCeilingsAsync(CancellationToken ct) =>
+    private async Task<AssistantAgentDefinitionBuilder.LimitCeilings> ReadLimitCeilingsAsync(CancellationToken ct) =>
         new(await limits.ResolveAsync(AssistantModuleLimitContributor.ReplyLengthKey, tenant.TenantId, ct),
             await limits.ResolveAsync(AssistantModuleLimitContributor.RepliesPerDayKey, tenant.TenantId, ct),
             await limits.ResolveAsync(AssistantModuleLimitContributor.FormOffersPerDayKey, tenant.TenantId, ct));
-
-    private static ConversationAgentCase[] ReadCases(AssistantAgent? agent) =>
-        agent is null ? [] : JsonSerializer.Deserialize<ConversationAgentCase[]>(agent.Cases, Json) ?? [];
 
     private static SealedAgent Seal(ConversationAgentConfig request) =>
         new(request.Profile is null ? null : JsonSerializer.Serialize(request.Profile, Json),
@@ -144,22 +132,4 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
 
     private sealed record SavedAgent(AssistantAgent Agent, AssistantKnowledge? Knowledge);
 
-    private sealed record LimitCeilings(ModuleLimitCeiling Length, ModuleLimitCeiling Replies, ModuleLimitCeiling Offers)
-    {
-        internal ConversationAgentInboxLimits Maximums => new(Length.Count!.Value, Replies.Count!.Value, Offers.Count!.Value, null);
-
-        internal ConversationAgentInboxLimits For(ConversationAgentInboxLimits? value, bool runtime) =>
-            (value ?? new ConversationAgentInboxLimits(0, 0, 0, null)) with
-            {
-                MaxReplyLength = Select(Length, value?.MaxReplyLength, runtime),
-                RepliesPerDay = Select(Replies, value?.RepliesPerDay, runtime),
-                FormOffersPerDay = Select(Offers, value?.FormOffersPerDay, runtime),
-            };
-
-        private static int Select(ModuleLimitCeiling ceiling, int? value, bool runtime)
-        {
-            var stored = value is > 0 ? value : null;
-            return runtime || stored is null ? ceiling.Effective(stored) : stored.Value;
-        }
-    }
 }

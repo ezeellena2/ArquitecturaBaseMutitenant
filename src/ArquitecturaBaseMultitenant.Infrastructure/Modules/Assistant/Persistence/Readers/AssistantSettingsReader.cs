@@ -9,8 +9,13 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
-internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITenantContext tenant, IOptions<AssistantOptions> options) : IAssistantSettingsReader
+internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITenantContext tenant, IOptions<AssistantOptions> options) : IAssistantSettingsReader, IAssistantAgentLimitsReader
 {
+    public Task<AssistantAgentMaximumsRow?> ReadMaximumsAsync(CancellationToken ct) =>
+        context.Set<AssistantPlatformSettings>().AsNoTracking().Where(row => row.Id == AssistantPlatformSettings.SingletonId)
+            .Select(row => new AssistantAgentMaximumsRow(row.MaxReplyLength, row.MaxRepliesPerDay, row.MaxFormOffersPerDay))
+            .SingleOrDefaultAsync(ct);
+
     public Task<bool> IsPersonalEnabledAsync(CancellationToken ct) => context.Set<AssistantPlatformSettings>().AsNoTracking().AnyAsync(value => value.Id == AssistantPlatformSettings.SingletonId && value.PersonalEnabled, ct);
     public async Task<PlatformAssistantSettingsResponse> FindPlatformAsync(CancellationToken ct)
     {

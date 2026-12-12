@@ -35,12 +35,13 @@
 | `POST …/conversations/{id}/assistant-mode` | atender esa bandeja y `whatsapp.manage` | `{pinned, version}` | 200 `{version}` |
 | `POST …/conversations/{id}/pin` y `resolve` | atender esa bandeja | `pin` recibe `{pinned, version}` y `resolve` recibe `{version}` | 200 `{version}` |
 | `GET …/conversations/{id}/actions/{actionId}` | atender esa bandeja | — | el porqué |
-| `POST …/conversations/{id}/suggestions/{suggestionId}/send` y `dismiss` | atender esa bandeja | `send`, con `[Idempotent]` | 202 y 204 |
+| `POST …/conversations/{id}/suggestions/{suggestionId}/send` y `dismiss` | atender esa bandeja | `send`, con `[Idempotent]`, acepta `{fieldIds[]}` para elegir los campos propuestos. Omitir el cuerpo mantiene la selección completa. Una lista vacía envía el formulario sin esos datos. | 202 y 204. Si cambió la versión publicada o tomaron el chat después de preparar la sugerencia, 409. |
 | `GET /api/organization/whatsapp/unanswered-topics`, `…/filter-counts`, `POST …/{id}/dismiss` y `POST …/{id}/review` | `whatsapp.manage` | `page`, `pageSize`, `sort`, `search` y `status` (`pending`, la de entrada, que junta sin revisar y abiertos; `unreviewed`, `open` o `dismissed`); `review` y `dismiss`, con `{version}` | `PagedResult<{id, topic, description, questions, people, lastAtUtc, state, reviewedBy?, reviewedAtUtc?, dismissedBy?, dismissedAtUtc?, version}>`; `sort` por cada columna, con `state` por el circuito y `-lastAtUtc` de entrada (264); los conteos dan temas y preguntas por estado, para la banda, porque el filtro no lleva cantidades (262); `review` da 200 `{version}` o el 409 (219) |
 | `GET /api/organization/forms/missing`, `…/filter-counts`, `POST …/{id}/dismiss` y `POST …/{id}/review` | `forms.manage` | lo mismo | lo mismo |
 | `GET` y `PUT /api/organization/forms/{id}/suggestions` | `formsuggestions.manage` | `{revision, suggestions[]}` | `{revision}` |
 | `GET /api/organization/forms/{id}/suggestions/options/forms` | `formsuggestions.manage` | `page`, `pageSize`, `search` | `PagedResult<{id, name}>` de destinos compatibles y disponibles |
 | `GET /api/organization/forms/{id}/suggestions/options/forms/{destinationId}/questions` | `formsuggestions.manage` | destino elegido | `{questions:[{id, label, type}]}`, acotadas por el tope de preguntas del formulario |
+| `GET /api/organization/forms/{id}/suggestions/options/questions/{fieldId}/options` | `formsuggestions.manage` | `page`, `pageSize` y `search` | página de opciones de la pregunta origen para configurar condiciones |
 | `POST /api/organization/forms/{id}/rules/proposals` | `formrules.manage` | `{text}` | `{rule}`; no guarda |
 
 El `GET …/assistant/agent` y el `GET /api/organization/forms/{id}/rules` pueden devolver `conversationQuota?` con `used`, `limit`, `resetsAtUtc`, `timeZoneId` y `monthlyExhausted`. Es el cupo de quien consulta en esa organización, con su permiso de lectura y con Assistant habilitado. El estado mensual se expone sin montos.

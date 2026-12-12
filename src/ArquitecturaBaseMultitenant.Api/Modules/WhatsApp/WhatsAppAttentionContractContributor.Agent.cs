@@ -3,9 +3,11 @@ using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.OpenApi;
 
@@ -35,6 +37,9 @@ internal sealed partial class WhatsAppAttentionContractContributor
             (nameof(ConversationKnowledgeHours), "specialDates", ConversationAgentContractLimits.MaxSpecialDates),
             (nameof(ConversationCaseAction), "buttons", ConversationAgentContractLimits.MaxButtons),
             (nameof(WhatsAppAssistantActionResponse), "used", ConversationAgentContractLimits.MaxUsedFields),
+            (nameof(WhatsAppConversationResponse), "suggestions", StructuredRecordSuggestionLimits.PerRecord),
+            (nameof(WhatsAppFormSuggestionResponse), "prefill", WhatsAppFeature.MaxFlowQuestions),
+            (nameof(SendWhatsAppSuggestionHttpRequest), "fieldIds", WhatsAppFeature.MaxFlowQuestions),
         })
             if (Property(schemas, schema, field) is { } property) property.MaxItems = limit;
     }
@@ -76,11 +81,29 @@ internal sealed partial class WhatsAppAttentionContractContributor
             errors.Add(new HttpContractError(400, "Assistant.Knowledge.Invalid", "knowledge",
                 "Revisá este dato de la información del negocio.", "Check this business information field."));
         }
+        if (route == "assistant/agent/test")
+        {
+            errors.Add(HttpContractDocumentation.CoreError(403, AccessErrors.WrongCode));
+            errors.Add(new HttpContractError(400, "Assistant.Agent.Invalid", "messages",
+                "Revisá este dato del asistente.", "Check this assistant setting."));
+            errors.Add(new HttpContractError(429, "Assistant.Limit.DailyReached", null,
+                "Ya usaste tus consultas de hoy en esta organización.", "You've used today's queries in this organization."));
+            errors.Add(new HttpContractError(429, "Assistant.Limit.MonthlyReached", null,
+                "La organización llegó al tope de uso del asistente de este mes.", "The organization reached its assistant usage limit this month."));
+            errors.Add(new HttpContractError(503, "Assistant.Provider.Unavailable", null,
+                "El asistente no está disponible en este momento.", "The assistant is currently unavailable."));
+        }
         if (topics && method == HttpMethod.Post) Add(404, "WhatsApp.UnansweredTopic.NotFound");
         if (actions) Add(404, "WhatsApp.AssistantAction.NotFound");
         if (suggestions) Add(409, "WhatsApp.Suggestion.AlreadyHandled");
 
         var send = suggestions && route.EndsWith("/send", StringComparison.Ordinal);
+        if (send)
+        {
+            Add(400, "WhatsApp.Suggestion.InvalidSelection");
+            Add(409, "WhatsApp.Suggestion.ConversationChanged");
+            Add(409, "WhatsApp.Suggestion.VersionChanged");
+        }
         HttpContractDocumentation.Describe(document, path, method, AgentDescription(route), errors, idempotent: send,
             authenticated: true, examples: WhatsAppAgentContractExamples.Request(route, method));
         if (topics && method == HttpMethod.Get) HttpContractDocumentation.CamelCaseQueryParameters(operation);

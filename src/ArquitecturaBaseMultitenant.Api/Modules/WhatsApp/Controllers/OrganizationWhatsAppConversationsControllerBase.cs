@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.FeatureManagement.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
@@ -23,7 +24,10 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     IWhatsAppConversationService service,
     IWhatsAppFormSendService formSendService,
     IWhatsAppChatFileReadService files,
-    IWhatsAppChatUploadService uploads)
+    IWhatsAppChatUploadService uploads,
+    IWhatsAppAttentionService attention,
+    IWhatsAppAssistantActionReadService actions,
+    IWhatsAppSuggestionService suggestions)
     : WhatsAppConversationsControllerBase(service, files, uploads)
 {
     [HttpGet("conversations/{id:guid}/forms")]
@@ -69,10 +73,10 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     [ProducesProblem(503)]
-    public IActionResult SetAssistantMode([FromRoute] Guid id, [FromBody] UpdateWhatsAppPinHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    [ResponseVersion("Version")]
+    public async Task<IActionResult> SetAssistantMode([FromRoute] Guid id, [FromBody] UpdateWhatsAppPinHttpRequest request,
+        CancellationToken ct) => (await attention.SwitchToAssistantAsync(RequiredInbox, id, request.Pinned, request.Version, ct)).ToActionResult(this);
 
     [HttpPost("conversations/{id:guid}/pin")]
     [ProducesResponseType<VersionResponse>(200)]
@@ -81,9 +85,9 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult PinConversation([FromRoute] Guid id, [FromBody] UpdateWhatsAppPinHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    [ResponseVersion("Version")]
+    public async Task<IActionResult> PinConversation([FromRoute] Guid id, [FromBody] UpdateWhatsAppPinHttpRequest request,
+        CancellationToken ct) => (await attention.PinAsync(RequiredInbox, id, request.Pinned, request.Version, ct)).ToActionResult(this);
 
     [HttpPost("conversations/{id:guid}/resolve")]
     [ProducesResponseType<VersionResponse>(200)]
@@ -92,9 +96,9 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ResolveConversation([FromRoute] Guid id, [FromBody] ConversationVersionHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    [ResponseVersion("Version")]
+    public async Task<IActionResult> ResolveConversation([FromRoute] Guid id, [FromBody] ConversationVersionHttpRequest request,
+        CancellationToken ct) => (await attention.ResolveAsync(RequiredInbox, id, request.Version, ct)).ToActionResult(this);
 
     [HttpGet("conversations/{id:guid}/actions/{actionId:guid}")]
     [ProducesResponseType<WhatsAppAssistantActionResponse>(200)]
@@ -102,9 +106,9 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetAssistantAction([FromRoute] Guid id, [FromRoute] Guid actionId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetAssistantAction([FromRoute] Guid id, [FromRoute] Guid actionId, CancellationToken ct) =>
+        (await actions.GetAsync(RequiredInbox, id, actionId, ct)).ToActionResult(this, action =>
+            new WhatsAppAssistantActionResponse(action.CaseName, action.Kind, action.Why, action.Used, action.Text, action.CreatedAtUtc));
 
     [HttpPost("conversations/{id:guid}/suggestions/{suggestionId:guid}/send")]
     [Idempotent]
@@ -116,9 +120,12 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(409)]
     [ProducesProblem(422)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult SendAssistantSuggestion([FromRoute] Guid id, [FromRoute] Guid suggestionId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> SendAssistantSuggestion([FromRoute] Guid id, [FromRoute] Guid suggestionId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SendWhatsAppSuggestionHttpRequest? request, CancellationToken ct)
+    {
+        Result sent = await suggestions.SendAsync(RequiredInbox, id, suggestionId, request?.FieldIds, ct);
+        return sent.ToAcceptedResult(this);
+    }
 
     [HttpPost("conversations/{id:guid}/suggestions/{suggestionId:guid}/dismiss")]
     [ProducesResponseType(204)]
@@ -127,9 +134,8 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult DismissAssistantSuggestion([FromRoute] Guid id, [FromRoute] Guid suggestionId) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> DismissAssistantSuggestion([FromRoute] Guid id, [FromRoute] Guid suggestionId, CancellationToken ct) =>
+        (await suggestions.DismissAsync(RequiredInbox, id, suggestionId, ct)).ToActionResult(this);
 
     private WhatsAppInbox RequiredInbox => Inbox ?? throw new InvalidOperationException("The organization inbox is required.");
 }

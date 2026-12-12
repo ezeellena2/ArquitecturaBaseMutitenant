@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
@@ -70,15 +71,53 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
                          && (action.Kind != WhatsAppFormSuggestionKind.Assistant || !current.Any(decision =>
                              decision.State == WhatsAppAssistantActionState.Applied && decision.DecidedAtUtc > action.DecidedAtUtc))
                      orderby action.DecidedAtUtc descending, action.Id descending
-                     select new { action.Id, action.DefinitionId, action.Details };
+                     select new { action.Id, action.DefinitionId, action.Details, chat.ChannelId };
         var rows = await scoped.Take(StructuredRecordSuggestionLimits.PerRecord).ToArrayAsync(ct);
-        var visible = new List<WhatsAppFormSuggestionResponse>(rows.Length);
+        var visible = new List<(Guid Id, Guid DefinitionId, WhatsAppFormSuggestionPayload Payload)>(rows.Length);
         foreach (var row in rows)
             if (WhatsAppAssistantActionDetails.Read(row.Details)?.FormSuggestion is { } payload)
-                visible.Add(new WhatsAppFormSuggestionResponse(row.Id, row.DefinitionId!.Value, payload.VersionId, payload.Name));
+                visible.Add((row.Id, row.DefinitionId!.Value, payload));
         if (visible.Count == 0) return [];
-        var available = (await forms.ListAvailableSuggestionVersionsAsync([.. visible.Select(row => row.VersionId).Distinct()], ct)).ToHashSet();
-        return [.. visible.Where(row => available.Contains(row.VersionId))];
+        var available = (await forms.ListAvailableSuggestionVersionsAsync([.. visible.Select(row => row.Payload.VersionId).Distinct()], ct)).ToArray();
+        if (available.Length == 0) return [];
+        var operatorPreview = kind == WhatsAppFormSuggestionKind.Operator;
+        var prefillable = operatorPreview && visible.Any(row => row.Payload is { Prefill.Count: > 0, PrefillLabels: not null })
+            ? await ListPrefillVersionsAsync(rows[0].ChannelId, available, ct) : [];
+        return [.. visible.Where(row => available.Contains(row.Payload.VersionId)).Select(row =>
+            new WhatsAppFormSuggestionResponse(row.Id, row.DefinitionId, row.Payload.VersionId, row.Payload.Name)
+            {
+                VersionNumber = operatorPreview ? row.Payload.VersionNumber : null,
+                Prefill = prefillable.Contains(row.Payload.VersionId) ? ToPreview(row.Payload) : null,
+            })];
+    }
+
+    private async Task<HashSet<Guid>> ListPrefillVersionsAsync(Guid channelId, Guid[] versions, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var ids = await (from channel in db.Set<WhatsAppChannel>().AsNoTracking()
+                         where channel.OrganizationId == tenantId && channel.Id == channelId
+                         join binding in db.Set<WhatsAppFlowBinding>().AsNoTracking().Where(binding => binding.TenantId == tenantId)
+                             on channel.WabaId equals binding.WabaId
+                         where versions.Contains(binding.VersionId) && binding.State == WhatsAppFlowBindingState.Published
+                             && binding.DeprecationState == null && binding.Profile == WhatsAppFlowLimits.PrefillProfile
+                         select binding.VersionId).ToArrayAsync(ct);
+        return ids.ToHashSet();
+    }
+
+    private static List<WhatsAppFormSuggestionPrefillResponse>? ToPreview(WhatsAppFormSuggestionPayload payload)
+    {
+        if (payload.PrefillLabels is not { } labels) return null;
+        var preview = new List<WhatsAppFormSuggestionPrefillResponse>();
+        foreach (var value in payload.Prefill)
+        {
+            if (!labels.TryGetValue(value.FieldId, out var label)) continue;
+            var presented = new WhatsAppFormSuggestionValueResponse(value.Text,
+                value.Number is { } number ? VersionWireFormatter.FormatCanonicalDecimal(number) : null,
+                value.Date, value.Bool, value.Choices is { Count: > 0 } choices ? choices[0].Label : null);
+            if (presented is { Text: null, Number: null, Date: null, Bool: null, ChoiceLabel: null }) continue;
+            preview.Add(new WhatsAppFormSuggestionPrefillResponse(value.FieldId, label, presented));
+        }
+        return preview.Count == 0 ? null : preview;
     }
 
     public async Task<IReadOnlySet<Guid>> ListDeclinedFormsAsync(Guid chatId, Guid[] definitionIds, DateTime? cutoffUtc, CancellationToken ct)

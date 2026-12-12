@@ -107,7 +107,7 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
         if (fields is null) return rejected!;
         if (read.Field is { } name)
         {
-            if (fields.SingleOrDefault(field => field.Name == name) is not { Type: AssistantActionFieldType.Choice or AssistantActionFieldType.Choices })
+            if (!CanListOptions(fields, name))
                 return AssistantActionToolData.Reject(AssistantErrors.ActionInvalidCode, [new(name, AssistantErrors.ActionInvalidCode)]);
             var page = await entry.Source.ListChoicesAsync(new AssistantActionChoiceRequest(entry.Action, name, read.Search, 1, null), ct);
             if (page.IsFailure) return AssistantActionToolData.Reject(AssistantErrors.ActionNotAvailableCode);
@@ -122,6 +122,17 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
                 entry.Action.Kind.ToString(), entry.Action.Target is not null || entry.Action.FieldsFromTarget,
                 fields.Where(field => field.Type != AssistantActionFieldType.Consent).Select(field => Describe(entry.Action, field, culture)).ToArray()),
         };
+    }
+
+    private static bool CanListOptions(IReadOnlyList<AssistantActionField> fields, string name)
+    {
+        var separator = name.IndexOf('.', StringComparison.Ordinal);
+        if (separator < 0)
+            return fields.SingleOrDefault(field => field.Name == name) is { Type: AssistantActionFieldType.Choice or AssistantActionFieldType.Choices };
+
+        return fields.SingleOrDefault(field => field.Name == name[..separator] && field.Type == AssistantActionFieldType.Items)
+            ?.ItemFields?.SingleOrDefault(field => field.Name == name[(separator + 1)..])
+            is { Type: AssistantActionFieldType.Choice or AssistantActionFieldType.Record };
     }
 
     /// <summary>

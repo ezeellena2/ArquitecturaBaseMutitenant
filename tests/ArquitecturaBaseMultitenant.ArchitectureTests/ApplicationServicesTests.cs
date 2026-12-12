@@ -119,7 +119,7 @@ public sealed partial class ApplicationServicesTests
         var helpers = Helpers();
 
         var unused = ClosedHelperSuffixes()
-            .Where(suffix => !helpers.Any(helper => helper.Name.EndsWith(suffix, StringComparison.Ordinal)));
+            .Where(suffix => !helpers.Any(helper => HasClosedSuffix(helper, [suffix])));
 
         Assert.Empty(unused);
     }
@@ -127,6 +127,10 @@ public sealed partial class ApplicationServicesTests
     [Fact]
     public void Detector_rejects_a_helper_whose_suffix_is_not_in_the_list() =>
         Assert.False(HasClosedSuffix(typeof(PaymentCoordinator), ["Guard", "Policy"]));
+
+    [Fact]
+    public void Generic_arity_is_not_part_of_the_helper_suffix() =>
+        Assert.True(HasClosedSuffix(typeof(GenericPolicy<>), ["Policy"]));
 
     [Fact]
     public void Detector_inspects_helpers_registered_with_factory_or_instance()
@@ -271,8 +275,13 @@ public sealed partial class ApplicationServicesTests
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
 
-    private static bool HasClosedSuffix(Type helper, IEnumerable<string> suffixes) =>
-        suffixes.Any(suffix => helper.Name.EndsWith(suffix, StringComparison.Ordinal));
+    private static bool HasClosedSuffix(Type helper, IEnumerable<string> suffixes)
+    {
+        var name = helper.Name;
+        var arity = name.IndexOf('`', StringComparison.Ordinal);
+        if (arity >= 0) name = name[..arity];
+        return suffixes.Any(suffix => name.EndsWith(suffix, StringComparison.Ordinal));
+    }
 
     private static bool HasServiceContract(Type service) =>
         service.GetInterfaces().Any(ApplicationNamespaceShape.IsServiceContract);
@@ -284,6 +293,7 @@ public sealed partial class ApplicationServicesTests
     private sealed class UncontractedService;
 
     private sealed class PaymentCoordinator;
+    private sealed class GenericPolicy<T>;
 #pragma warning restore CA1812
 }
 

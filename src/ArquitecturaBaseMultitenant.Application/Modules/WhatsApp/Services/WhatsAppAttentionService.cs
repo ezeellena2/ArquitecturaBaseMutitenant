@@ -1,14 +1,18 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
 
@@ -16,7 +20,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAttentionService(IWhatsAppAttentionRepository settings, IWhatsAppChatRepository chats,
     WhatsAppAttendancePolicy attendance, WhatsAppLiveNoticeIssuer notices, ICurrentUser user, IPermissionService permissions,
-    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAttentionService> logger) : IWhatsAppAttentionService
+    IUnitOfWork unitOfWork, IConversationAgentReader agent, IConversationAgentSettings agentSettings,
+    TimeProvider clock, ILogger<WhatsAppAttentionService> logger) : IWhatsAppAttentionService
 {
     public Task<Result<WhatsAppAttentionSettings>> GetAsync(CancellationToken ct) =>
         OperationLog.RunAsync<WhatsAppAttentionSettings>(logger, clock, "WhatsAppAttentionGet", async () =>
@@ -43,20 +48,35 @@ internal sealed class WhatsAppAttentionService(IWhatsAppAttentionRepository sett
 
     public Task<Result<VersionResponse>> SwitchToAssistantAsync(WhatsAppInbox inbox, Guid id, bool pinned, uint version, CancellationToken ct) =>
         OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAttentionSwitch", async () =>
-            await ChangeChatAsync(inbox, id, version, requireManage: true, (chat, member, nowUtc) =>
+            await ChangeChatAsync(inbox, id, version, assistantMode: true, (chat, member, nowUtc) =>
             {
                 if (chat.ChangeAttention(WhatsAppAttentionMode.Assistant, pinned, member, nowUtc) is { } change) chats.Add(change);
             }, ct));
 
+    public Task<Result<ConversationAgentTestResult>> TestAgentAsync(WhatsAppInbox inbox, IReadOnlyList<string> messages, CancellationToken ct) =>
+        OperationLog.RunAsync<ConversationAgentTestResult>(logger, clock, "WhatsAppAttentionTestAgent", async () =>
+        {
+            if (user.UserId is not { } member || Enum.IsDefined(inbox) && !await attendance.CanAttendAsync(member, inbox, ct))
+                return AccessErrors.Wrong;
+            var simulated = await agentSettings.TestAsync(new ConversationAgentTest(messages, (StructuredConversationInbox)inbox), ct);
+            if (simulated.IsFailure || await permissions.HasPermissionAsync(member, Permissions.Forms.RecordsRead, ct)) return simulated;
+            return new ConversationAgentTestResult([.. simulated.Value.Actions.Select(action => action with
+            {
+                Why = null,
+                Used = null,
+                Preview = action.Preview with { Form = action.Preview.Form is { } form ? form with { Prefill = null } : null },
+            })]);
+        });
+
     public Task<Result<VersionResponse>> PinAsync(WhatsAppInbox inbox, Guid id, bool pinned, uint version, CancellationToken ct) =>
         OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAttentionPin", async () =>
-            await ChangeChatAsync(inbox, id, version, requireManage: false, (chat, _, _) => chat.PinAttention(pinned), ct));
+            await ChangeChatAsync(inbox, id, version, assistantMode: false, (chat, _, _) => chat.PinAttention(pinned), ct));
 
     public Task<Result<VersionResponse>> ResolveAsync(WhatsAppInbox inbox, Guid id, uint version, CancellationToken ct) =>
         OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAttentionResolve", async () =>
-            await ChangeChatAsync(inbox, id, version, requireManage: false, (chat, _, nowUtc) => chat.ResolveAttention(nowUtc), ct));
+            await ChangeChatAsync(inbox, id, version, assistantMode: false, (chat, _, nowUtc) => chat.ResolveAttention(nowUtc), ct));
 
-    private async Task<Result<VersionResponse>> ChangeChatAsync(WhatsAppInbox inbox, Guid id, uint version, bool requireManage,
+    private async Task<Result<VersionResponse>> ChangeChatAsync(WhatsAppInbox inbox, Guid id, uint version, bool assistantMode,
         Action<WhatsAppChat, Guid, DateTime> update, CancellationToken ct)
     {
         var member = user.UserId ?? throw new InvalidOperationException("An authenticated user is required.");
@@ -64,9 +84,11 @@ internal sealed class WhatsAppAttentionService(IWhatsAppAttentionRepository sett
         {
             await chats.LockAssigneesAsync([member], inner);
             if (!await attendance.CanAttendAsync(member, inbox, inner)
-                || requireManage && !await permissions.HasPermissionAsync(member, Permissions.WhatsApp.Manage, inner))
+                || assistantMode && !await permissions.HasPermissionAsync(member, Permissions.WhatsApp.Manage, inner))
                 return WhatsAppErrors.ConversationNotFound;
             if (await chats.GetForUpdateAsync(id, inbox, version, inner) is not { } chat) return WhatsAppErrors.ConversationNotFound;
+            if (assistantMode && await agent.CheckCanTakeChatAsync((StructuredConversationInbox)inbox, inner) is { IsFailure: true } unavailable)
+                return unavailable.Error;
             update(chat, member, clock.GetUtcNow().UtcDateTime);
             await notices.ChatAsync(chat, inner);
             return chat;

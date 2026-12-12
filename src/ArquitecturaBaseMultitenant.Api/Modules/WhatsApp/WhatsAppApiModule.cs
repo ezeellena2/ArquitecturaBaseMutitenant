@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.Features;
+using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp;
@@ -12,6 +13,7 @@ public static class WhatsAppApiModule
     public static IServiceCollection AddWhatsAppModule(this IServiceCollection services)
     {
         services.AddScoped<Filters.WhatsAppWebhookFilter>();
+        services.AddScoped<IMcpActionWriter, WhatsAppConfigurationMcpWriter>();
         services.AddOptions<Filters.WhatsAppChatUploadOptions>()
             .BindConfiguration(Filters.WhatsAppChatUploadOptions.Section)
             .Validate(Filters.WhatsAppChatUploadOptions.IsValid, "Invalid WhatsApp chat upload options.")
@@ -22,6 +24,7 @@ public static class WhatsAppApiModule
         services.AddSingleton<ArquitecturaBaseMultitenant.Api.OpenApi.IHttpContractContributor, WhatsAppContractContributor>();
         services.AddSingleton<ArquitecturaBaseMultitenant.Api.OpenApi.IHttpContractContributor, WhatsAppAttentionContractContributor>();
         services.AddSingleton<IInstalledModuleRouteAvailability>(new RouteAvailability(ManagementRoute, true));
+        services.AddScoped<IMcpActionWriter, WhatsAppUnansweredTopicMcpWriter>();
         // E9: el SDK y los marcos de Meta para el alta embebida entran a la CSP sólo con el módulo.
         services.AddSingleton<ArquitecturaBaseMultitenant.Api.Hosting.IContentSecurityPolicySource, Hosting.MetaContentSecurityPolicySource>();
         return services;

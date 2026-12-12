@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
@@ -9,6 +10,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 internal sealed class WhatsAppAttentionRepository(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppAttentionRepository
 {
+    public async Task<WhatsAppAttentionSettingsRow> ReadAsync(CancellationToken ct) =>
+        WhatsAppAttentionSettingsRow.From(await ListAsync(ct));
+
     public async Task<IReadOnlyList<WhatsAppInboxAttention>> ListAsync(CancellationToken ct) =>
         await Settings().AsNoTracking().ToArrayAsync(ct);
 
@@ -26,7 +30,13 @@ internal sealed class WhatsAppAttentionRepository(ApplicationDbContext context, 
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
-        // Es la baja de una cuenta: se conserva el historial técnico y se elimina solo quién cambió el modo.
+        // Conserva la política de la bandeja y el historial de modos al retirar el vínculo con la cuenta.
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE tenant."WhatsAppInboxAttention"
+            SET "CreatedBy" = CASE WHEN "CreatedBy" = {userId} THEN NULL ELSE "CreatedBy" END,
+                "ModifiedBy" = CASE WHEN "ModifiedBy" = {userId} THEN NULL ELSE "ModifiedBy" END
+            WHERE "TenantId" = {tenantId} AND ("CreatedBy" = {userId} OR "ModifiedBy" = {userId})
+            """, ct);
         await context.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE tenant."WhatsAppChatModeChanges" SET "ChangedByUserId" = NULL
             WHERE "TenantId" = {tenantId} AND "ChangedByUserId" = {userId}

@@ -115,6 +115,12 @@ En Organización, **Desde una plantilla** abre `/org/formularios/biblioteca` con
 
 En Plataforma, `platform.formtemplates.manage` permite administrar categorías y plantillas. Las escrituras piden confirmar la identidad y registran el motivo cuando corresponde. Publicar valida el paquete y el perfil de WhatsApp sin comunicarse con Meta. Las versiones publicadas quedan selladas. Retirar una plantilla impide crear copias nuevas y conserva las existentes. Las reglas sugeridas se aplican cuando una persona las revisa, elige los roles locales y guarda las reglas del formulario.
 
+## Sugerencias y reglas asistidas (E23)
+
+El editor configura cuándo puede ofrecerse un formulario publicado y qué formularios sugerir después de recibir una respuesta. Las sugerencias se guardan por revisión. El destino tiene que seguir disponible y la cadena evita volver a un formulario que ya apareció en ella. La planilla y el detalle muestran el origen y los campos de una propuesta que la persona corrigió al completar.
+
+«Armar desde un texto» prepara una regla y la deja para revisión. El editor la guarda por el contrato habitual de reglas. «Formularios que faltan» requiere `forms.manage` y Asistente habilitado. Muestra temas agrupados y permite revisarlos o descartarlos con control de concurrencia. La administración de plantillas mantiene su propio conjunto de pestañas. [Configuración y presupuesto del Asistente](asistente.md#casos-de-whatsapp-e23).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
