@@ -38,7 +38,7 @@ public sealed partial class WhatsAppChat
         ResolvedAtUtc = null;
         if (mode == WhatsAppAttentionMode.Assistant)
         {
-            RestartWithBot();
+            ReleaseToAssistant();
             ClearNeedsPerson();
         }
         return change;

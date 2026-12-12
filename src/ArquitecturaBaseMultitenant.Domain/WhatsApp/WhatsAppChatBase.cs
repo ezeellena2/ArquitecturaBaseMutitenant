@@ -136,7 +136,16 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     /// </summary>
     public void RestartWithBot()
     {
-        TeamId = null; AssigneeUserId = null; TakenAtUtc = null; WaitingSinceUtc = null;
+        TeamId = null;
+        ReleaseToAssistant();
+    }
+
+    /// <summary>
+    /// Vuelve al asistente: se suelta a quien la tenía, pero el equipo queda, porque decide qué asistente contesta (E24).
+    /// </summary>
+    public void ReleaseToAssistant()
+    {
+        AssigneeUserId = null; TakenAtUtc = null; WaitingSinceUtc = null;
     }
 
     /// <summary>Lo toma una persona; si ya lo tomó otra, no cambia.</summary>

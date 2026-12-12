@@ -36,6 +36,41 @@ public sealed class WhatsAppChatAttentionTests
     }
 
     [Fact]
+    public void Returning_to_the_assistant_releases_the_person_but_keeps_the_team_that_chooses_who_answers()
+    {
+        var chat = Open();
+        var sales = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        chat.ChangeAttention(WhatsAppAttentionMode.Assistant, false, null, StartUtc);
+        chat.RouteToTeam(sales);
+        chat.HandoffAttention(WhatsAppNeedsPersonReason.DailyOfferLimit, StartUtc.AddMinutes(1));
+        chat.BeginManualAttention(owner, StartUtc.AddMinutes(2));
+        Assert.True(chat.Take(owner, StartUtc.AddMinutes(2)).IsSuccess);
+
+        chat.ChangeAttention(WhatsAppAttentionMode.Assistant, false, owner, StartUtc.AddMinutes(3));
+
+        Assert.Equal(sales, chat.TeamId);
+        Assert.Null(chat.AssigneeUserId);
+        Assert.Null(chat.TakenAtUtc);
+    }
+
+    [Fact]
+    public void The_automatic_return_to_the_assistant_keeps_the_team()
+    {
+        var chat = Open();
+        var sales = Guid.NewGuid();
+        chat.ChangeAttention(WhatsAppAttentionMode.Person, false, Guid.NewGuid(), StartUtc);
+        chat.RouteToTeam(sales);
+        var settings = WhatsAppInboxAttention.Create(WhatsAppInbox.Customers);
+        settings.Configure(WhatsAppAttentionMode.Assistant, WhatsAppAttentionReturnRule.Idle, 30);
+
+        Assert.NotNull(chat.ReturnAttention(settings, StartUtc.AddMinutes(30)));
+
+        Assert.Equal(WhatsAppAttentionMode.Assistant, chat.AttentionMode);
+        Assert.Equal(sales, chat.TeamId);
+    }
+
+    [Fact]
     public void A_human_take_invalidates_the_pending_turn_and_clears_a_handoff_once()
     {
         var chat = Open();
