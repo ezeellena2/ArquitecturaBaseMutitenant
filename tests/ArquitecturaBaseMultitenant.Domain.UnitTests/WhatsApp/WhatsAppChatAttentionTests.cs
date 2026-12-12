@@ -69,6 +69,21 @@ public sealed class WhatsAppChatAttentionTests
         Assert.Null(chat.ReturnAttention(settings, StartUtc.AddMinutes(40)));
     }
 
+    [Theory]
+    [InlineData(WhatsAppNeedsPersonReason.DailyReplyLimit, 20, 20)]
+    [InlineData(WhatsAppNeedsPersonReason.DailyOfferLimit, 2, 2)]
+    [InlineData(WhatsAppNeedsPersonReason.AssistantFailed, 20, null)]
+    public void Only_daily_quota_handoffs_keep_the_effective_limit(WhatsAppNeedsPersonReason reason,
+        int effectiveLimit, int? expected)
+    {
+        var chat = Open();
+        chat.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+
+        chat.HandoffAttention(reason, StartUtc.AddSeconds(5), effectiveLimit);
+
+        Assert.Equal(expected, chat.NeedsPersonReplyLimit);
+    }
+
     [Fact]
     public void Reapplying_the_same_pin_preserves_mode_and_the_pending_turn()
     {

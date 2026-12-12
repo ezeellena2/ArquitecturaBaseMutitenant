@@ -39,7 +39,7 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
 
         var admitted = await counter.TryReserveAsync(chat.Id, prepared.TimeZoneId, plan.Value, limits, ct);
         if (admitted.LimitReached is { } reason)
-            return await HandoffAsync(chat, reason, config.Profile?.HandoffMessage, nowUtc, ct, limits.RepliesPerDay);
+            return await HandoffAsync(chat, reason, config.Profile?.HandoffMessage, nowUtc, ct, admitted.RejectedLimit);
 
         var saved = await actions.WriteAsync(chat, turn.TurnId, plan.Value, window, admitted.Reservations, nowUtc, ct);
         if (saved.IsFailure)

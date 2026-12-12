@@ -68,7 +68,8 @@ public sealed partial class WhatsAppChat
         var change = UpdateAttention(WhatsAppAttentionMode.Person, Pinned, WhatsAppChatModeChangeReason.Handoff, changedBy: null, nowUtc);
         NeedsPersonAtUtc = nowUtc;
         NeedsPersonReason = reason;
-        NeedsPersonReplyLimit = reason == WhatsAppNeedsPersonReason.DailyReplyLimit ? replyLimit : null;
+        NeedsPersonReplyLimit = reason is WhatsAppNeedsPersonReason.DailyReplyLimit or WhatsAppNeedsPersonReason.DailyOfferLimit
+            ? replyLimit : null;
         return change;
     }
 

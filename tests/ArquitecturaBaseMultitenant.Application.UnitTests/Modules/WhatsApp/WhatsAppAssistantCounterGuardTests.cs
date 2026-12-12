@@ -65,6 +65,7 @@ public sealed class WhatsAppAssistantCounterGuardTests
         ], new ConversationAgentInboxLimits(200, 20, 2, null), ct);
 
         Assert.Equal(WhatsAppNeedsPersonReason.DailyOfferLimit, result.LimitReached);
+        Assert.Equal(2, result.RejectedLimit);
         Assert.Empty(result.Reservations);
         Assert.Equal([WindowQuotaPurpose.AssistantReply, WindowQuotaPurpose.AssistantFormOffer], attempted.Select(bucket => bucket.Key.Purpose));
         Assert.All(attempted, bucket => Assert.Equal(start.AddDays(1), bucket.ExpiresAtUtc));

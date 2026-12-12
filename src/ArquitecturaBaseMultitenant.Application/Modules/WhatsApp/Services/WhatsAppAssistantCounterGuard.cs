@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed record WhatsAppAssistantReservation(WindowQuotaKey Key, int Amount);
 
 internal sealed record WhatsAppAssistantAdmission(IReadOnlyDictionary<WhatsAppConversationCharge, WhatsAppAssistantReservation> Reservations,
-    WhatsAppNeedsPersonReason? LimitReached);
+    WhatsAppNeedsPersonReason? LimitReached, int? RejectedLimit = null);
 
 /// <summary>Reserva el costo completo del plan dentro de la transacción que escribe los mensajes de salida.</summary>
 internal sealed class WhatsAppAssistantCounterGuard(ITenantContext tenant, IPrivacyKeyHasher hashes,
@@ -39,7 +39,7 @@ internal sealed class WhatsAppAssistantCounterGuard(ITenantContext tenant, IPriv
                 // Estos cubos siguen bloqueados por la UoW. Ningún otro turno observa una admisión parcial.
                 foreach (var reservation in reservations.Values) await ReleaseAsync(reservation, ct);
                 reservations.Clear();
-                return new(reservations, rejection);
+                return new(reservations, rejection, limit);
             }
             reservations.Add(group.Key, new(key, amount));
         }
