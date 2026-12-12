@@ -155,6 +155,10 @@ Después de esta verificación van la revisión de arquitectura de Formularios (
 
 ## Cambios al contrato
 
+- `POST …/documents/{id}/record` admite JSON y multipart en la misma operación. Solo multipart reserva el cupo de subida y usa las partes `file.<fieldId>` de E20.
+- El detalle de un documento devuelve `canReview` por fila. Los vínculos y duplicados usan el identificador, el formulario, el número y la fecha de la respuesta, con el permiso vigente.
+- K0 confirmó `flow-static-7.3-r12` en el código de base. Las pruebas de O38 esperan r13 de E23. La [documentación de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/media_upload) permite controlar `visible` con datos dinámicos y reserva la elección de un archivo al selector de medios. I1 comprueba una respuesta real que omite el archivo ya vinculado.
+- La grabación se habilita en los documentos HTML de Organización, también para la navegación interna hacia Inicio. La prueba de cabeceras comprueba que Persona, Plataforma y la API conservan su política de micrófono.
 
 ## Para decidir
 

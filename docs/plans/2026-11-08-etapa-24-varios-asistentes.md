@@ -144,6 +144,8 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
+- El detalle por id incluye nombre, condición de principal y estado. La ficha directa puede abrirse sin pedir el listado de asistentes.
+- Al preparar el contrato se verificaron los nombres de equipos y permisos en E11 y la procedencia de respuestas en E15. La publicación de K1 espera el contrato y los puertos de E23 en `main`. Los nueve endpoints nuevos deben conservar el cupo de su conversación aunque cambie el equipo.
 
 ## Para decidir
 
