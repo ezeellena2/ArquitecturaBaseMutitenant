@@ -81,11 +81,12 @@ Así es correcto aunque el origen no estuviera cerrado, y no depende de saber el
 ### 3.1 Decisiones
 
 - **Qué es:** el captcha de Cloudflare. En modo «managed» casi nunca muestra nada; a veces, una casilla para tildar. Es gratis y no usa el panel del proxy: funciona aunque Cloudflare no estuviera delante.
-- **Dónde:** las cinco acciones que **mandan** un código, que hoy llevan `[RateLimit(RateLimitProfile.LoginCode)]`:
-  - `POST /api/auth/login-code` (ingreso, por correo o WhatsApp);
-  - el pedido de código del alta de persona (`SignupController`);
-  - el pedido de código del alta de empresa (`BusinessSignupController`);
-  - los dos pedidos de `AccountRecoveryController`.
+- **Dónde:** las cinco acciones que hoy llevan `[RateLimit(RateLimitProfile.LoginCode)]`. Cuatro **mandan** un código y una **dice si una cuenta existe**, que un bot usaría para averiguar qué correos o teléfonos están registrados:
+  - `POST /api/auth/login-code` (ingreso, por correo o WhatsApp), desde `LoginPage` con `EmailCodeForm`;
+  - `POST /api/auth/signup` (alta de persona), desde `SignupPage`;
+  - `POST /api/auth/business-signup/code` (alta de empresa), desde `BusinessSignupPage`;
+  - `POST /api/account-recovery/code` (código de recuperación), desde `RecoverAccountPage`;
+  - `POST /api/account-recovery/preview` (no manda código: responde 204 si la cuenta anterior existe), desde `RecoverAccountPage`.
 - **Dónde no:** verificar el código (ya tiene `loginVerify` y el bloqueo por fallos), Google, las invitaciones (llevan un token propio), el webhook y `/mcp`.
 - **Reglas del back:**
   - sin token, o con uno inválido, vencido o ya usado → **400 `Security.HumanCheck.Failed`**, ProblemDetails con `code` y `traceId`, antes de tocar el negocio;
@@ -98,7 +99,7 @@ Así es correcto aunque el origen no estuviera cerrado, y no depende de saber el
 ### 3.2 Contrato (va en K1)
 
 - `GET /api/auth/methods` suma `humanCheckSiteKey`: texto, o `null` con Turnstile apagado. La clave del sitio es pública.
-- Las cinco acciones aceptan el encabezado `X-Human-Check` con el token.
+- Las cinco acciones de §3.1 aceptan el encabezado `X-Human-Check` con el token. Esto cambia cinco rutas existentes: es la excepción a «K1 no modifica rutas existentes» del plan, solo agregando un encabezado y un error, sin cambiar los cuerpos.
 - Error nuevo: 400 `Security.HumanCheck.Failed`, con textos es y en en `Resources` («No pudimos comprobar que sos una persona. Probá de nuevo.»).
 
 ### 3.3 Configuración
@@ -120,13 +121,13 @@ Con `Enabled = true`, `SiteKey` y `SecretKey` son obligatorias (`ValidateOnStart
 |---|---|
 | `Application/Interfaces/Integrations/Security/IHumanVerification.cs` (nuevo) | `VerifyAsync(token, remoteIp, ct)` → válido, inválido o no disponible |
 | `Infrastructure/Security/TurnstileHumanVerification.cs` y sus opciones (nuevos) | `HttpClient` tipado contra `siteverify`, con el tiempo de §3.3 y logs `[LoggerMessage]` sin el token |
-| `Api/Security/HumanCheckAttribute.cs` y su filtro (nuevos) | lee `X-Human-Check`; aplica §3.1 |
+| `Api/HumanCheck/HumanCheckAttribute.cs` y `HumanCheckFilter.cs` (carpeta nueva, como `Api/RateLimiting/`) | el atributo es metadato; el filtro es un `IAsyncResourceFilter` registrado con un orden **posterior** al de `IdempotencyFilter`, para que una repetición idempotente devuelva lo guardado sin validar; lee `X-Human-Check` y aplica §3.1. Las cuotas ya corrieron antes, en `RateLimitMiddleware` |
 | las cinco acciones de §3.1 | suman `[HumanCheck]` |
-| `Api/Security/TurnstileContentSecurityPolicySource.cs` (nuevo) | la CSP de §3.3 |
+| `Api/HumanCheck/TurnstileContentSecurityPolicySource.cs` (nuevo) | la CSP de §3.3 |
 | `LoginMethodsService` y su respuesta | `humanCheckSiteKey` |
-| `Domain/Security/` errores y `Resources/*.resx` + `.en.resx` | `Security.HumanCheck.Failed` |
+| `Domain/Settings/HumanCheckErrors.cs` (nuevo, junto a `RateLimitErrors.cs`) y `Resources/*.resx` + `.en.resx` | `Security.HumanCheck.Failed` |
 
-**Copiá de:** `Api/RateLimiting/RateLimitAttribute.cs` y su filtro para el atributo; `Api/Modules/WhatsApp/Hosting/MetaContentSecurityPolicySource.cs` para la CSP; un adaptador HTTP existente de `Infrastructure/` para el cliente tipado.
+**Copiá de:** `Api/RateLimiting/RateLimitAttribute.cs` para el atributo de metadato; `Api/Idempotency/IdempotencyFilter.cs` para el filtro de recurso y su orden; `Domain/Settings/RateLimitErrors.cs` para los errores; `Api/Modules/WhatsApp/Hosting/MetaContentSecurityPolicySource.cs` para la CSP; un adaptador HTTP existente de `Infrastructure/` para el cliente tipado.
 
 **Tests** (`HumanCheckTests`, nuevos; el adaptador con un `HttpMessageHandler` falso):
 - sin token, inválido, vencido y ya usado → 400 con el código;
@@ -140,7 +141,13 @@ Con `Enabled = true`, `SiteKey` y `SecretKey` son obligatorias (`ValidateOnStart
 
 ### 3.5 Front (F7): archivos, copiá de y tests
 
-- `src/areas/public/auth/components/EmailCodeForm.tsx`: si `GET /api/auth/methods` trae `humanCheckSiteKey`, muestra el widget en modo «managed» junto al botón y manda el token en `X-Human-Check`.
+- **Una pieza compartida** en `src/areas/public/auth/components/HumanCheck.tsx` (widget) y `useHumanCheck.ts` (hook que da el token y lo reinicia), usada por los **cuatro** formularios que llaman a las rutas de §3.1. Si `GET /api/auth/methods` trae `humanCheckSiteKey`, muestra el widget en modo «managed» junto al botón y el cliente manda el token en `X-Human-Check`:
+  - `EmailCodeForm.tsx` en `LoginPage.tsx` (ingreso);
+  - `SignupPage.tsx` (alta de persona);
+  - `BusinessSignupPage.tsx` (alta de empresa);
+  - `RecoverAccountPage.tsx` (la comprobación de la cuenta anterior y el pedido de código: un token para cada pedido);
+  - el reenvío de código de `AuthCodeStep.tsx`, si llama a una de esas rutas;
+  - los clientes `src/areas/public/auth/api/{signup,businessSignup,recovery}.ts` y el del ingreso suman el encabezado.
   - Un token nuevo por pedido, también al reenviar el código: el widget se reinicia después de cada envío.
   - Con `Security.HumanCheck.Failed`, reinicia el widget y muestra el texto del error.
   - Mientras el widget no dio el token, el botón queda en espera con su texto de siempre.
@@ -150,7 +157,7 @@ Con `Enabled = true`, `SiteKey` y `SecretKey` son obligatorias (`ValidateOnStart
 
 **Copiá de:** el formulario actual y `src/modules/whatsapp/numbers/signup/embeddedSignup.ts` para un script de terceros.
 
-**Tests** (`EmailCodeForm.test.tsx`): con y sin clave; el token va en el encabezado; reenviar pide uno nuevo; el error reinicia el widget; teclado y axe; ancho móvil.
+**Tests** (`HumanCheck.test.tsx` y uno por pantalla en `EmailCodeForm.test.tsx`, `SignupPage.test.tsx`, `BusinessSignupPage.test.tsx` y `RecoverAccountPage.test.tsx`): con y sin clave; el token va en el encabezado de cada ruta; reenviar pide uno nuevo; el error reinicia el widget; teclado y axe; ancho móvil.
 
 ## 4. Métricas y alertas (B10)
 
@@ -163,7 +170,7 @@ Con `Enabled = true`, `SiteKey` y `SecretKey` son obligatorias (`ValidateOnStart
   - picos de 5xx y `/health` en Degraded (ya pedido en el plan).
 - **Cloudflare:** el usuario prende en su panel las notificaciones de ataque que ofrezca el plan gratis; si no hay, el panel de eventos de seguridad se mira en la checklist semanal.
 
-**Archivos:** `Infrastructure/Security/SecurityMetrics.cs` (nuevo, copiá de `Infrastructure/Caching/CacheMetrics.cs`); el middleware de cuotas y el filtro de §3 la usan. **Tests:** las métricas se suman con su etiqueta, sin IP ni identidad.
+**Archivos:** `Infrastructure/Security/SecurityMetrics.cs` (nuevo, copiá de `Infrastructure/Caching/CacheMetrics.cs`), con su propio `Meter` (`ArquitecturaBaseMultitenant.Security`) **sumado con `AddMeter` en `ServiceDefaults/Extensions.cs`**, o no se exporta; el middleware de cuotas y el filtro de §3 la usan. **Tests:** las métricas se suman con su etiqueta, sin IP ni identidad.
 
 ## 5. Antes del primer despliegue (I1 y lanzamiento)
 
