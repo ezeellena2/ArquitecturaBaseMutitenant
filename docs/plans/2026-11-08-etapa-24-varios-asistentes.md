@@ -5,9 +5,11 @@
 | Parte | Tareas | Estado |
 | --- | --- | --- |
 | Contrato | K0 | Verificado contra E23 en `main` |
-| Contrato | K1 | En verificación |
-| Back | B1–B6 | Pendiente |
-| Front | F1–F3 | Pendiente |
+| Contrato | K1 | OpenAPI, catálogo de acciones y tipos en `main`. 837 ejemplos validados |
+| Back | B1–B6 | En `main` (`22326228`). Build y pruebas dirigidas en verde |
+| Front | F1–F3 | En `main` (`8b0af78c`). Tipos, lint y pruebas dirigidas en verde |
+| Revisión | Código listo | Suites integrales y revisión de la etapa en curso |
+| Verificación | Verificada | Pendiente de la revisión integral |
 
 ## Forma de trabajo
 
