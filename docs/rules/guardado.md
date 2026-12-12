@@ -41,6 +41,7 @@ El outbox reclama un lease durable con `SKIP LOCKED` y lo confirma antes de desc
   - `FormRecordRepository.SupersedeAsync` cambia solo el estado y la fecha de la respuesta bloqueada por organización, id y versión. El índice parcial libera su número antes de insertar el reemplazo en la misma UoW. La fila conserva sus valores y archivos, y no tiene auditoría ni borrado lógico. Lo verifica `FormRecordIsolationTests`.
   - `WhatsAppChatRepository.ClearReceivedLocationsAsync` vacía en la UoW de baja el contenido geográfico recibido del miembro, con RLS de su organización y un filtro por su chat interno. Conserva el mensaje y su actividad. Lo verifica `WhatsAppFlowSessionRetentionTests`.
   - `WhatsAppConversationLinkRepository.RemoveByAccountAndPhoneAsync` borra por SQL los vínculos de la persona y de sus organizaciones en la UoW de identidad. Entra a cada parte con `app.tenant_id` de la transacción y deja la misma `AuditEntry` que escribiría el interceptor. Lo verifica `WhatsAppPhoneLinkObserverTests`.
+  - `WhatsAppConversationLinkRepository.RemoveCopiesAsync` borra las copias sin auditoría propia ni borrado lógico al bloquear y desvincular el chat. El filtro exige el id del vínculo y el espacio personal activo. La UoW guarda también el estado del vínculo y el aviso. Lo verifica `WhatsAppConversationLinkTests`.
 - Abrir un límite para una consulta.
 - `[Transactional]`, `AutoApplyTransactions`, `SaveChangesAndFlushMessagesAsync` y encolar un `IQueuedMessage` fuera de la unidad de trabajo.
 

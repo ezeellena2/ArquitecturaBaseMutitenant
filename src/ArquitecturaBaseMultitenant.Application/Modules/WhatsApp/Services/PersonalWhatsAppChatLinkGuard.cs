@@ -15,7 +15,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class PersonalWhatsAppChatLinkGuard(ICurrentUser user, ITenantContext tenant, IPersonalWhatsAppChatReader reader,
-    PersonalWhatsAppMembershipReader memberships, LoginMethodLinker linker, LoginMethodGuard accounts, IUserLookup lookup,
+    PersonalWhatsAppMembershipResolver memberships, LoginMethodLinker linker, LoginMethodGuard accounts, IUserLookup lookup,
     IWhatsAppConversationLinkRepository links)
 {
     // El único dato privado de la organización que se lee es el teléfono de un chat ya visible para esa misma cuenta.

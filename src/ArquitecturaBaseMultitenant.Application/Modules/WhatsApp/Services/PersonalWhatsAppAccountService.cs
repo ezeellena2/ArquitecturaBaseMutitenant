@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>La zona de WhatsApp en «Mi cuenta», con los accesos de la cuenta autenticada.</summary>
-internal sealed class PersonalWhatsAppAccountService(ICurrentUser user, PersonalWhatsAppMembershipReader memberships,
+internal sealed class PersonalWhatsAppAccountService(ICurrentUser user, PersonalWhatsAppMembershipResolver memberships,
     IPersonalWhatsAppChatReader reader, IRequestValidator validator,
     TimeProvider clock, ILogger<PersonalWhatsAppAccountService> logger) : IPersonalWhatsAppAccountService
 {

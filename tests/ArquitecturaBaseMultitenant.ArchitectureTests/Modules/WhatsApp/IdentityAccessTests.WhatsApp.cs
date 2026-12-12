@@ -7,7 +7,7 @@ public sealed partial class IdentityAccessTests
         // E11: el vínculo de una conversación con una cuenta necesita el espacio personal de esa cuenta (D2).
         readers.Add("ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppConversationLinkWriter.cs");
         // E21: «Mi cuenta» usa únicamente las membresías de su cuenta para la lista de chats.
-        readers.Add("ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/PersonalWhatsAppMembershipReader.cs");
+        readers.Add("ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/PersonalWhatsAppMembershipResolver.cs");
         // KAN-82: después de suspender una cuenta, las organizaciones donde es miembro activo, para soltar sus chats tomados.
         readers.Add("ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppAccountSuspensionObserver.cs");
     }

@@ -171,7 +171,7 @@ public static class WhatsAppModule
         services.AddScoped<IPersonalWhatsAppService, PersonalWhatsAppService>();
         services.AddScoped<IPersonalWhatsAppAccountService, PersonalWhatsAppAccountService>();
         services.AddScoped<IPersonalWhatsAppChatLinkService, PersonalWhatsAppChatLinkService>();
-        services.AddScoped<PersonalWhatsAppMembershipReader>();
+        services.AddScoped<PersonalWhatsAppMembershipResolver>();
         services.AddScoped<PersonalWhatsAppChatLinkGuard>();
         services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;

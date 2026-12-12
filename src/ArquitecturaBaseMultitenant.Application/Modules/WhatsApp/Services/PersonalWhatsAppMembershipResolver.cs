@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class PersonalWhatsAppMembershipReader(IUserTenantAccessReader accesses, IPlatformTenantFeatureAvailability features)
+internal sealed class PersonalWhatsAppMembershipResolver(IUserTenantAccessReader accesses, IPlatformTenantFeatureAvailability features)
 {
     public async Task<IReadOnlyList<UserTenantAccessRow>> ListAsync(Guid accountId, CancellationToken ct)
     {
