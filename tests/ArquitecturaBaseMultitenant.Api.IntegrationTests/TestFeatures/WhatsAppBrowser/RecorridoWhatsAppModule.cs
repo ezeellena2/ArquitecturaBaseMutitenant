@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -63,11 +64,14 @@ public static class RecorridoWhatsAppModule
             services.AddSingleton<RecorridoWhatsAppMediaClient>();
             services.AddSingleton<IWhatsAppMediaClient>(provider => provider.GetRequiredService<RecorridoWhatsAppMediaClient>());
 
-            // orgProcess conserva el control del webhook. La descarga de sus adjuntos la ejecuta Wolverine.
-            var listenerDescriptor = services.Single(service =>
-                service.ImplementationInstance is QueuedMessageListenerRegistration { QueueName: "whatsapp" });
-            var listener = (QueuedMessageListenerRegistration)listenerDescriptor.ImplementationInstance!;
-            services[services.IndexOf(listenerDescriptor)] = ServiceDescriptor.Singleton(listener with { IsEnabled = null });
+            // orgProcess drena el webhook; Wolverine descarga adjuntos y procesa los turnos simulados.
+            foreach (var queue in new[] { "whatsapp", WhatsAppModule.AssistantQueueName })
+            {
+                var listenerDescriptor = services.Single(service =>
+                    service.ImplementationInstance is QueuedMessageListenerRegistration registration && registration.QueueName == queue);
+                var listener = (QueuedMessageListenerRegistration)listenerDescriptor.ImplementationInstance!;
+                services[services.IndexOf(listenerDescriptor)] = ServiceDescriptor.Singleton(listener with { IsEnabled = null });
+            }
         });
 }
 
