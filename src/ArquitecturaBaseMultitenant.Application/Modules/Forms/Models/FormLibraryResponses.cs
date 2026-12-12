@@ -3,8 +3,6 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
-public enum FormTemplateState { Draft, Published, Retired }
-
 public sealed record FormTemplateCategoryLabel(Guid Id, string Name);
 
 public sealed record FormTemplateListItemResponse(Guid Id, string Name, FormTemplateCategoryLabel Category,

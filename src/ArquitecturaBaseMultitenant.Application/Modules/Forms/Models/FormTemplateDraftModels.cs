@@ -10,6 +10,19 @@ public sealed record FormTemplateDraft(string? Name, string? Description, string
     IReadOnlyList<FormTemplateCatalog> Catalogs, IReadOnlyList<FormTemplateRule> Rules,
     FormTemplatePdfDesign? PdfDesign = null, int Format = FormTemplateLimits.Format)
 {
+    private static readonly JsonSerializerOptions StoredJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public FormTemplatePackage ToPackage() =>
+        FormTemplatePackage.Read(JsonSerializer.Serialize(this with { Name = Name?.Trim() }, StoredJson));
+
+    public static FormTemplateDraft Read(string json) =>
+        JsonSerializer.Deserialize<FormTemplateDraft>(json, StoredJson)
+        ?? throw new InvalidOperationException("The form template draft is empty.");
+
     public override string ToString() => nameof(FormTemplateDraft);
 }
 

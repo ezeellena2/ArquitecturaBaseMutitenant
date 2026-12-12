@@ -30,6 +30,8 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     public string Prefix { get; private set; } = string.Empty;
     public FormAudience Audience { get; private set; }
     public bool AppOnly { get; private set; }
+    public Guid? SourceTemplateId { get; private set; }
+    public int? SourceTemplateVersion { get; private set; }
     /// <summary>El borrador como jsonb (<see cref="FormDraft"/>).</summary>
     public string Draft { get; private set; } = FormDraft.Empty().ToJson();
 
@@ -59,6 +61,19 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         var cleanName = CleanName(name);
         if (!IsValidPrefix(prefix)) return FormDefinitionErrors.PrefixInvalid;
         return New(cleanName, prefix, draft.Audience, draft);
+    }
+
+    public static Result<FormDefinition> CreateFromTemplate(string? name, string prefix, FormDraft draft,
+        Guid templateId, int templateVersion)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (templateId == Guid.Empty) throw new ArgumentException("A template is required.", nameof(templateId));
+        ArgumentOutOfRangeException.ThrowIfLessThan(templateVersion, 1);
+        var created = CreateCopy(name, prefix, draft with { AppOnly = false });
+        if (created.IsFailure) return created.Error;
+        created.Value.SourceTemplateId = templateId;
+        created.Value.SourceTemplateVersion = templateVersion;
+        return created;
     }
 
     private static FormDefinition New(string name, string prefix, FormAudience audience, FormDraft draft)

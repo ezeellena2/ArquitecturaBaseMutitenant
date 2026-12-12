@@ -29,5 +29,6 @@ internal sealed class FormDefinitionConfiguration : IEntityTypeConfiguration<For
         builder.HasIndex(form => new { form.TenantId, form.Name, form.Id });
         builder.HasIndex(form => new { form.TenantId, form.ModifiedAtUtc, form.Id });
         builder.HasIndex(form => new { form.TenantId, form.CreatedAtUtc, form.Id });
+        builder.HasIndex(form => new { form.TenantId, form.SourceTemplateId });
     }
 }

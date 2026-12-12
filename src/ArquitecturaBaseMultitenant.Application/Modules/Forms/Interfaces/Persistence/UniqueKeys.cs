@@ -7,6 +7,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 /// </summary>
 public static class UniqueKeys
 {
+    public const string FormTemplateCategoryPosition = "AK_FormTemplateCategories_Position";
+    public const string FormTemplateVersionNumber = "IX_FormTemplateVersions_TemplateId_Number";
+
     /// <summary>El código de una opción, único por catálogo sin distinguir mayúsculas (<c>CodeNormalized</c>).</summary>
     public const string FormCatalogItemCode = "AK_FormCatalogItems_TenantId_CatalogId_CodeNormalized";
     /// <summary>La posición de una opción, única por catálogo; la maneja el servidor.</summary>

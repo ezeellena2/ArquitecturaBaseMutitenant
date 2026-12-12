@@ -17,6 +17,10 @@ internal sealed class FormsModelContributor : IPersistenceModelContributor
         [typeof(FormPublicationWork)] = Schemas.Platform,
         [typeof(FormMetaCallCounter)] = Schemas.Platform,
         [typeof(FormPlatformSettings)] = Schemas.Platform,
+        [typeof(FormTemplate)] = Schemas.Platform,
+        [typeof(FormTemplateCategory)] = Schemas.Platform,
+        [typeof(FormTemplateVersion)] = Schemas.Platform,
+        [typeof(FormTemplateUsage)] = Schemas.Platform,
     };
     public void Configure(ModelBuilder builder) => builder.ApplyConfigurationsFromAssembly(GetType().Assembly,
         type => type.Namespace == ConfigurationNamespace);
