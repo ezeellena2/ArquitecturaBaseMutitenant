@@ -61,6 +61,7 @@ internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets,
         var (prepared, _) = await issuer.PrepareAsync(context, message, target, await branding.BuildAsync(ct), culture, ct);
         if (prepared is null) return FormActionExecutionErrors.NotRetryable;
         recipient.ReplaceAddress(protector.Protect(prepared.To));
+        recipient.SetLocationAccount(prepared.NoticeLocation?.LocationAccountId);
         return await issuer.EnqueueAsync(prepared, target.UserId, ct);
     }
 
@@ -80,7 +81,10 @@ internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets,
             if (!canSend)
                 recipient.UpdateDelivery(FormActionRecipientState.NotApplicable, "NotMember");
             else if (item.Email is { } message)
+            {
                 recipient.SetOutboxMessage(await issuer.EnqueueAsync(message, target.UserId, ct));
+                recipient.SetLocationAccount(message.NoticeLocation?.LocationAccountId);
+            }
             else
             {
                 recipient.UpdateDelivery(FormActionRecipientState.Failed, item.Failure);

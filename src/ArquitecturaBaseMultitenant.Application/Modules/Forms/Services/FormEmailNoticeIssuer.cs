@@ -21,6 +21,7 @@ internal sealed class FormEmailNoticeIssuer(IEmailTemplateRenderer renderer, IOu
         if (target.Address is not { } address) return (null, target.FailureCode ?? "NoEmail");
         var hasLocation = message.UsesLocation(action.Action.Text);
         if (hasLocation && !options.Value.EnableDocumentNotices) return (null, "NoAnswer");
+        var locationAccount = hasLocation ? action.Record.LocationAccountId : null;
         EmailAttachment? attachment = null;
         if (action.Action.AttachPdf == true)
         {
@@ -28,6 +29,7 @@ internal sealed class FormEmailNoticeIssuer(IEmailTemplateRenderer renderer, IOu
                 || await documents.FindAttachmentAsync(action.Execution, culture.Profile.Entry.LanguageCode, ct) is not { } pdf)
                 return (null, "NoPdf");
             attachment = new EmailAttachment(pdf.FileId, FormPdfFieldsPolicy.FileName(message.DisplayNumber), FileMediaTypes.Pdf);
+            locationAccount ??= pdf.LocationAccountId;
         }
 
         var subject = message.FormName + " · " + message.DisplayNumber;
@@ -37,7 +39,7 @@ internal sealed class FormEmailNoticeIssuer(IEmailTemplateRenderer renderer, IOu
         return (rendered with
         {
             Attachments = attachment is null ? null : [attachment],
-            NoticeLocation = hasLocation ? new EmailNoticeLocation(action.Record.Id, action.Record.LocationAccountId) : null,
+            NoticeLocation = hasLocation || locationAccount.HasValue ? new EmailNoticeLocation(action.Record.Id, locationAccount) : null,
         }, null);
     }
 

@@ -19,7 +19,7 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
         if (userId == Guid.Empty) return [];
         var tenantId = tenant.RequiredTenantId;
         var rows = await db.Set<FormRecord>().FromSqlInterpolated($"""
-            SELECT * FROM tenant."FormRecords"
+            SELECT *, xmin FROM tenant."FormRecords"
             WHERE "TenantId" = {tenantId} AND ("RespondentUserId" = {userId} OR "LocationAccountId" = {userId})
             ORDER BY "Id" FOR UPDATE
             """).ToArrayAsync(ct);
@@ -31,6 +31,22 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
             }
         }
 
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<FormActionRecipient>> ListWorkflowRecipientsForDeletionAsync(Guid userId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        if (userId == Guid.Empty) return [];
+        var tenantId = tenant.RequiredTenantId;
+        var rows = await db.Set<FormActionRecipient>().FromSqlInterpolated($"""
+            SELECT *, xmin FROM tenant."FormActionRecipients"
+            WHERE "TenantId" = {tenantId} AND ("UserId" = {userId} OR "LocationAccountId" = {userId})
+            ORDER BY "Id" FOR UPDATE
+            """).ToArrayAsync(ct);
+        foreach (var row in rows)
+            if (db.Entry(row).State == EntityState.Unchanged)
+                await db.Entry(row).ReloadAsync(ct);
         return rows;
     }
 

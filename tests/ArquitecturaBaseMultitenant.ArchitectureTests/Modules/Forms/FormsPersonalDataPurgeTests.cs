@@ -39,7 +39,7 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormPdfDesigns"] = Kept("la revisión sellada de un diseño conserva la autoría igual que las versiones"),
         ["tenant.FormApprovalTasks"] = Kept("la decisión conserva la autoría para la actividad y la auditoría"),
         ["tenant.FormActionExecutions"] = Kept("la ejecución y la autoría del último pedido de reintento se conservan para la actividad y la auditoría"),
-        ["tenant.FormActionRecipients"] = Purged("AccountDeletionJob", "FormsAccountDeletionParticipant limpia el destinatario, la dirección y el texto que se armó para la cuenta. La ejecución se conserva"),
+        ["tenant.FormActionRecipients"] = Purged("AccountDeletionJob", "FormsAccountDeletionParticipant limpia el destinatario, su dirección y texto. Quita también la ubicación atribuida a esa cuenta en avisos para otra persona y retira las entregas pendientes. La ejecución se conserva"),
         ["tenant.FormRecordDocuments"] = Purged("AccountDeletionJob", "la baja retira el vínculo y el uso del archivo que copió la ubicación atribuida a la cuenta"),
         ["tenant.FormRecordValues"] = Kept("los valores de la respuesta se conservan (decisión 23). FormsAccountDeletionParticipant elimina las coordenadas de tipo Location guardadas en NumberValue si pertenecen a la cuenta dada de baja"),
         ["tenant.FormRecordRowValues"] = Kept("los valores sellados de los ítems se conservan con la respuesta del formulario (decisión 23)"),
@@ -93,7 +93,7 @@ public sealed class FormsPersonalDataPurgeTests
                 .SelectMany(ColumnsOf)
                 .Where(name => PersonalColumns.Any(hint => name.Contains(hint, StringComparison.Ordinal))
                     || ((table.Key is "tenant.FormOrganizationSettings" or "platform.FormPlatformSettings") && name is "CreatedBy" or "ModifiedBy")
-                    || ((table.Key is "tenant.FormRecords" or "tenant.FormRecordDocuments") && name == "LocationAccountId")
+                    || ((table.Key is "tenant.FormRecords" or "tenant.FormRecordDocuments" or "tenant.FormActionRecipients") && name == "LocationAccountId")
                     || (table.Key == "tenant.FormRecordFiles" && name == "FileId")
                     || (table.Key == "tenant.FormRecordValues" && name == "NumberValue"))
                 .Distinct(StringComparer.Ordinal)

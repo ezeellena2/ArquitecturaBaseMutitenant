@@ -31,7 +31,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// respuestas y todos sus <c>FormRecordValues</c> (incluido <c>ChoiceLabel</c>).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormsAccountDeletionTests(ApiFactory factory)
+public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
 {
     private const string FormsRoot = FormsTestData.Forms;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -318,6 +318,8 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
         var other = await CaptureAsync(otherCapture);
         Assert.True(captured.IsSuccess, captured.Error.Code);
         Assert.True(other.IsSuccess, other.Error.Code);
+        var workflow = await AddLocationWorkflowAsync(tenantId, definition.Id, captured.Value.RecordId, other.Value.RecordId,
+            ownerId, customer.UserId, nowUtc);
 
         await using (var account = factory.Services.CreateAsyncScope())
         {
@@ -365,6 +367,7 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
         Assert.False(await stored.Set<FormRecord>().AnyAsync(row => row.SourceKey == lateCapture.SourceKey, Ct));
         Assert.False(await stored.Set<FormRecordValue>().AnyAsync(row => row.RecordId == record.Id && row.FieldId == fieldId, Ct));
         Assert.True(await stored.Set<FormRecordValue>().AnyAsync(row => row.RecordId == other.Value.RecordId && row.FieldId == fieldId, Ct));
+        await AssertWorkflowPurgedAsync(verification, workflow, record.Id, customer.UserId);
     }
 
     [Fact]

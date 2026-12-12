@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Services.Files;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
@@ -11,10 +13,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// Participante de baja de cuenta en Formularios (E14, §6.9, B11 y decisión 23): dentro del alcance y la UoW del llamador, limpia
 /// <c>RespondentUserId</c> y retira las coordenadas atribuidas a la cuenta, también si respondió como cliente. Conserva las
 /// respuestas, retira barreras vigentes y borra sus ajustes del tablero (E15, B9). Los ítems conservan la opción sellada de un catálogo de miembros
-/// y limpian la etiqueta del miembro cuya cuenta se da de baja.
+/// y limpian la etiqueta del miembro cuya cuenta se da de baja. Retira también PDF y entregas que copiaron la ubicación.
 /// </summary>
 internal sealed class FormsAccountDeletionParticipant(
     IFormsAccountDeletionCleanupRepository cleanup,
+    IFormRecordDocumentRepository documents,
+    StoredFileWriter files,
+    IOutbox outbox,
     ITenantContext tenant) : IAccountDeletionParticipant
 {
     public Task<IReadOnlyList<Error>> CheckAsync(AccountDeletionContext context, CancellationToken ct) =>
@@ -45,6 +50,7 @@ internal sealed class FormsAccountDeletionParticipant(
                 }
 
                 await cleanup.RemoveUserLocationsAsync(context.UserId, ct);
+                await PurgeWorkflowAsync(context.UserId, ct);
                 await cleanup.ClearRowMemberLabelsAsync(context.UserId, ct);
 
                 var leases = await cleanup.ListWorkLeasesAsync(context.UserId, ct);
@@ -64,5 +70,22 @@ internal sealed class FormsAccountDeletionParticipant(
         {
             throw new InvalidOperationException("Global forms deletion requires the caller's global scope.");
         }
+    }
+
+    private async Task PurgeWorkflowAsync(Guid userId, CancellationToken ct)
+    {
+        var recipients = await cleanup.ListWorkflowRecipientsForDeletionAsync(userId, ct);
+        var messages = recipients.Where(row => row.UserId == userId || row.LocationAccountId == userId)
+            .Select(row => row.OutboxMessageId).OfType<Guid>().Distinct().ToArray();
+        foreach (var row in recipients)
+        {
+            if (row.UserId == userId) row.ForgetAccount();
+            if (row.LocationAccountId == userId) row.ForgetLocation();
+        }
+        if (messages.Length > 0) await outbox.WithdrawAsync(messages, ct);
+
+        var linked = await documents.ListByLocationAccountAsync(userId, ct);
+        foreach (var document in linked) documents.Remove(document);
+        if (linked.Count > 0) await files.ReleaseAsync([.. linked.Select(document => document.FileId)], ct);
     }
 }

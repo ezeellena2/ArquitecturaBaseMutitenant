@@ -9,6 +9,8 @@ public interface IFormsAccountDeletionCleanupRepository
 
     Task<IReadOnlyList<FormRecord>> ListRecordsInvolvingUserForUpdateAsync(Guid userId, CancellationToken ct);
 
+    Task<IReadOnlyList<FormActionRecipient>> ListWorkflowRecipientsForDeletionAsync(Guid userId, CancellationToken ct);
+
     Task ClearRowMemberLabelsAsync(Guid userId, CancellationToken ct);
 
     Task RemoveUserLocationsAsync(Guid userId, CancellationToken ct);
