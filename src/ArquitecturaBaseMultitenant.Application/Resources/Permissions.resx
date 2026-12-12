@@ -124,4 +124,7 @@
   <data name="PermissionDescription.formapprovals.decide" xml:space="preserve"><value>Decidir las respuestas que piden aprobación, según el rol de la regla; las que cargó o corrigió la misma persona, solo si la regla lo deja.</value></data>
   <data name="Permission.formrecords.correct" xml:space="preserve"><value>Corregir y anular respuestas</value></data>
   <data name="PermissionDescription.formrecords.correct" xml:space="preserve"><value>Corregir o anular cualquier respuesta, en cualquier momento.</value></data>
+  <data name="Area.platformFormTemplates" xml:space="preserve"><value>Biblioteca de formularios</value></data>
+  <data name="Permission.platform.formtemplates.manage" xml:space="preserve"><value>Administrar la biblioteca de formularios</value></data>
+  <data name="PermissionDescription.platform.formtemplates.manage" xml:space="preserve"><value>Crear, editar, publicar y retirar las plantillas de la biblioteca y sus categorías.</value></data>
 </root>

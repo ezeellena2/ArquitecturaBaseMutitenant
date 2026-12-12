@@ -124,4 +124,7 @@
   <data name="PermissionDescription.formapprovals.decide" xml:space="preserve"><value>Decide the responses that need approval, according to the rule's role; the ones the same person submitted or corrected, only if the rule allows it.</value></data>
   <data name="Permission.formrecords.correct" xml:space="preserve"><value>Correct and void responses</value></data>
   <data name="PermissionDescription.formrecords.correct" xml:space="preserve"><value>Correct or void any response at any time.</value></data>
+  <data name="Area.platformFormTemplates" xml:space="preserve"><value>Forms library</value></data>
+  <data name="Permission.platform.formtemplates.manage" xml:space="preserve"><value>Manage the forms library</value></data>
+  <data name="PermissionDescription.platform.formtemplates.manage" xml:space="preserve"><value>Create, edit, publish and retire the library templates and their categories.</value></data>
 </root>

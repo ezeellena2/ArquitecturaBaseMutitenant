@@ -321,4 +321,15 @@
   <data name="Action.formrecords.void@1.Description" xml:space="preserve"><value>Prepara la anulación de una respuesta vigente por su número completo en un formulario. Preguntá el motivo si falta.</value></data>
   <data name="Action.formrecords.void@1.Field.formId" xml:space="preserve"><value>Formulario</value></data>
   <data name="Action.formrecords.void@1.Field.reason" xml:space="preserve"><value>Motivo</value></data>
+  <data name="Forms.Template.NotFound" xml:space="preserve"><value>No encontramos la plantilla.</value></data>
+  <data name="Forms.Template.Incomplete" xml:space="preserve"><value>Completá este dato para publicar.</value></data>
+  <data name="Forms.Template.Invalid" xml:space="preserve"><value>Este dato no cumple las reglas de la plantilla.</value></data>
+  <data name="Forms.Template.ChannelIssues" xml:space="preserve"><value>WhatsApp no admite algunas preguntas como están.</value></data>
+  <data name="Forms.Template.NothingToPublish" xml:space="preserve"><value>No hay cambios para publicar.</value></data>
+  <data name="Forms.Template.NotPublished" xml:space="preserve"><value>La plantilla no está publicada.</value></data>
+  <data name="Forms.Template.ReasonRequired" xml:space="preserve"><value>Escribí el motivo.</value></data>
+  <data name="Forms.Template.CatalogPermissionRequired" xml:space="preserve"><value>Para usar esta plantilla necesitás administrar catálogos.</value></data>
+  <data name="Forms.TemplateCategory.NotFound" xml:space="preserve"><value>No encontramos la categoría.</value></data>
+  <data name="Forms.TemplateCategory.InUse" xml:space="preserve"><value>La categoría tiene plantillas y no se puede borrar.</value></data>
+  <data name="Forms.TemplateCategory.MoveOutOfRange" xml:space="preserve"><value>La categoría ya está en ese extremo.</value></data>
 </root>

@@ -17,7 +17,11 @@ public sealed record FormRuleQuestionChoiceResponse(Guid ChoiceId, string Label)
 public sealed record FormRuleQuestionOptionResponse(Guid Id, string Label);
 
 public sealed record FormRulesResponse(string Name, int Revision, IReadOnlyList<FormRule> Rules,
-    IReadOnlyList<FormRuleQuestionResponse> Questions, FormRuleSelectedOptionsResponse SelectedOptions, bool HasPublishedVersion);
+    IReadOnlyList<FormRuleQuestionResponse> Questions, FormRuleSelectedOptionsResponse SelectedOptions, bool HasPublishedVersion)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<FormTemplateRule>? SuggestedRules { get; init; }
+}
 
 public sealed record FormRuleSelectedOptionsResponse(IReadOnlyList<FormRuleRoleOptionResponse> Roles,
     IReadOnlyList<FormRuleMemberOptionResponse> Members, IReadOnlyList<FormRuleTemplateOptionResponse> Templates,

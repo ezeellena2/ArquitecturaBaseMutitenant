@@ -25,6 +25,25 @@ public sealed class ClosedStageNo501ContractTests
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
     {
+        ["GET /api/platform/forms/templates"] = 22,
+        ["GET /api/platform/forms/templates/filter-counts"] = 22,
+        ["POST /api/platform/forms/templates"] = 22,
+        ["GET /api/platform/forms/templates/{id}"] = 22,
+        ["GET /api/platform/forms/templates/{id}/versions"] = 22,
+        ["PUT /api/platform/forms/templates/{id}/draft"] = 22,
+        ["POST /api/platform/forms/templates/{id}/publication-checks"] = 22,
+        ["POST /api/platform/forms/templates/{id}/publish"] = 22,
+        ["POST /api/platform/forms/templates/{id}/retire"] = 22,
+        ["GET /api/platform/forms/template-categories"] = 22,
+        ["POST /api/platform/forms/template-categories"] = 22,
+        ["PUT /api/platform/forms/template-categories/{id}"] = 22,
+        ["POST /api/platform/forms/template-categories/{id}/move"] = 22,
+        ["DELETE /api/platform/forms/template-categories/{id}"] = 22,
+        ["GET /api/organization/forms/templates"] = 22,
+        ["GET /api/organization/forms/template-categories"] = 22,
+        ["GET /api/organization/forms/templates/{id}"] = 22,
+        ["GET /api/organization/forms/templates/{id}/use-proposal"] = 22,
+        ["POST /api/organization/forms/templates/{id}/use"] = 22,
     };
 
     private static readonly Lazy<HashSet<string>> TemporaryPlaceholderKeys = new(() =>

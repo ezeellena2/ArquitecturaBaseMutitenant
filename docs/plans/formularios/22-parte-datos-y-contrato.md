@@ -59,11 +59,12 @@ Búsqueda y orden ([paginado-y-busqueda](../../rules/paginado-y-busqueda.md)): `
 
 **`FormTemplateDraft`** (jsonb, `format: 1`):
 - `name`, `description` (≤300), `suggestedPrefix` y `submitLabel`, cada uno un solo texto (35), y `audience`: para quién es el formulario (50), que la copia conserva;
-- `questions[]`, en el formato del borrador de la E14;
+- `questions[]`, en el formato del borrador vigente, incluida la pregunta `Email` de la E21. El editor asigna los identificadores locales de preguntas, opciones, títulos, catálogos y campos antes de guardar;
 - en una pregunta de elegir con catálogo, `catalogRef` (id local de la plantilla) en lugar de `catalogId`;
 - en una pregunta de catálogo del bloque (E19), lo mismo: su `catalogRef`;
 - `catalogs[]`: `{catalogRef, name, source, valueType, fields[{id, key, …}], items[{code, text, detail?, value?, fields{}}]}`, donde `source` es `Manual`, `Members` o `Contacts`, y el `id` de cada campo es local a la plantilla y la copia lo conserva (B11). Solo los `Manual` llevan opciones, **hasta 200 por catálogo,** porque el borrador viaja entero en cada `GET` y cada `PUT`: una lista más larga es de cada organización. Los otros dos llegan sin filtros (64). Lo demás sigue los límites de la E12 y la E13. Un campo «elegir de otro catálogo» apunta a otro `catalogRef` de la misma plantilla;
-- `rules[]`: las reglas de ejemplo, en el formato de la E21 (un evento, hasta 10 condiciones y hasta 10 acciones), con tres diferencias:
+- Hasta 40 catálogos, como el tope de preguntas de catálogo del formulario.
+- `rules[]`: hasta 20 reglas de ejemplo, en el formato de la E21 (un evento, hasta 10 condiciones y hasta 10 acciones), con tres diferencias:
   - las condiciones apuntan a las preguntas y opciones de la plantilla (ids locales); en una pregunta de catálogo, a `catalogRef` más el código de la opción;
   - las acciones que piden un rol (pedir aprobación, avisar a un rol y mandar por correo a un rol) **no llevan rol**. Llevan un `roleHint` opcional: un texto que solo se muestra, como «Supervisor»;
   - **lo que es de cada organización tampoco viaja,** y se trata como el rol: «Lo elige cada organización». Son la persona de «Avisar a una persona» y de «Mandar por correo», la dirección fija de «Mandar por correo» (62) y la plantilla de WhatsApp para fuera de las 24 horas (61). Al usar la plantilla, el editor las pide como pide el rol;
@@ -78,7 +79,7 @@ Sigue la [spec de la E21](21-reglas-y-aprobacion.md). La regla: las reglas viaja
     - mientras el formulario no tenga ninguna revisión de reglas, la lectura de reglas de la E21 devuelve además las reglas de ejemplo de la versión de la que salió (B9). Se leen de `FormTemplateVersions.Snapshot`, que es inmutable y no se borra (B2), así que retirar la plantilla no las cambia;
     - el editor las muestra precargadas en «Cuando llega una respuesta», sin guardar, con «Elegí el rol» en cada acción que lo pide;
     - las preguntas y opciones coinciden porque la copia conserva sus ids (B11). Un ítem de catálogo se busca por el catálogo de la pregunta y su código;
-    - lo que apunta a una pregunta u opción que ya no está en el borrador se precarga marcado, y la persona lo corrige o lo borra antes de guardar;
+    - una condición cuya pregunta u opción ya no está en el borrador llega con `unavailable: true`. Cuando el código de catálogo sigue vigente, `values` contiene el identificador de la opción copiada y su rótulo llega en `selectedOptions.questionOptions`, como en la E21;
   - cuando la persona elige los roles y toca «Guardar reglas», se crea la revisión 1, con la regla de guardado de la E21. Desde la primera revisión, aunque esté vacía, las reglas de ejemplo dejan de mostrarse. Hasta entonces, el formulario se puede publicar sin reglas;
   - el diseño del PDF se copia como primera revisión del diseño, porque no tiene datos de la organización (decisión 31);
   - el `roleHint` se muestra en gris en el rol vacío («Sugerido: Supervisor») y, si hay un rol con ese nombre, como «Sugerido» en su opción (263), sin elegir ningún rol solo: las referencias van por id, nunca por nombre (decisión 32 y lección del 06 del traspaso).
@@ -137,7 +138,7 @@ Sigue la [spec de la E21](21-reglas-y-aprobacion.md). La regla: las reglas viaja
 | GET `/api/platform/forms/templates/{id}` | — | 200 `{id, state, category, draft, hasUnpublishedChanges, publishedVersion?{number, publishedAtUtc, publishedBy}, retired?{atUtc, by, reason}, usedByCount, version}` |
 | GET `/api/platform/forms/templates/{id}/versions` | `after?`, `limit?` (`CursorRequest`) | 200 `CursorResult<{number, publishedAtUtc, publishedBy, reason}>`, por fecha e Id descendentes, sin total |
 | PUT `/api/platform/forms/templates/{id}/draft` | `{draft, categoryId, version}` | 200 `VersionResponse` |
-| POST `/api/platform/forms/templates/{id}/publication-checks` | — | 200 `{canPublish, issues[], nextVersionNumber}`; no escribe ni lleva `version`, como en la E14 (T8): la comprobación que vale es la de publicar |
+| POST `/api/platform/forms/templates/{id}/publication-checks` | prueba reciente del segundo factor | 200 `{canPublish, issues[], nextVersionNumber, draftSavedAtUtc, changes[]}`; comprueba el borrador sin escribir ni llevar `version`. El servidor vuelve a comprobar al publicar |
 | POST `/api/platform/forms/templates/{id}/publish` | `{version, reason}` | 200 `{versionNumber, version}`. Sirve también para volver a publicar. |
 | POST `/api/platform/forms/templates/{id}/retire` | `{version, reason}` | 200 `VersionResponse` |
 | GET `/api/platform/forms/template-categories` | `page`, `pageSize`, `search` | 200 `PagedResult<{id, name, position, templateCount, version}>`, por posición e Id |

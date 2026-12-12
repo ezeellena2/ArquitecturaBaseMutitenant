@@ -16,6 +16,7 @@ public sealed class FormsContractExamplesCoverageTests
 {
     private const string Prefix = "/api/organization/forms";
     private const string PlatformSettings = "/api/platform/forms/settings";
+    private const string PlatformForms = "/api/platform/forms/";
     private const string ExamplesFile = "forms.json";
 
     /// <summary>
@@ -152,7 +153,9 @@ public sealed class FormsContractExamplesCoverageTests
         var missing = new List<string>();
         var placeholders = ClosedStageNo501ContractTests.TemporaryPlaceholdersWithoutLeadingSlash().ToHashSet(StringComparer.Ordinal);
         foreach (var path in openApi.GetProperty("paths").EnumerateObject()
-                     .Where(path => path.Name == Prefix || path.Name == PlatformSettings || path.Name.StartsWith(Prefix + "/", StringComparison.Ordinal)))
+                     .Where(path => path.Name == Prefix || path.Name == PlatformSettings || path.Name.StartsWith(Prefix + "/", StringComparison.Ordinal) ||
+                         path.Name.StartsWith(PlatformForms + "templates", StringComparison.Ordinal) ||
+                         path.Name.StartsWith(PlatformForms + "template-categories", StringComparison.Ordinal)))
             foreach (var operation in path.Value.EnumerateObject())
             {
                 var method = operation.Name.ToUpperInvariant();

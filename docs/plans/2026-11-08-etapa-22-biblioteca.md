@@ -22,7 +22,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | --- | --- | --- |
 | ADR 0050 | `IGlobalSecurityAudited` (`Domain/Common`) exige un `SecurityEvent` del mismo tipo y destino, con motivo, en la misma UoW; `AssistantPlatformSettings` lo usa con `PlatformSettingsChanged` y destino nulo, y `AssistantPersistenceTests` lo prueba | se copia tal cual; `FormTemplateUsages` queda técnica, sin la marca |
 | Permiso de plataforma | Las escrituras con un permiso de `PlatformPermissions.RequiringRecentProof` piden la prueba reciente del segundo factor (`RecentPlatformProof`) | `FormTemplates.Manage` entra en `All` y en `RequiringRecentProof`, como `Assistant.Configure` y `WhatsApp.Manage` |
-| Textos del permiso | van en `Application/Resources/Permissions.resx` y `.en.resx`; `PermissionTextsTests` recorre `Permissions.All` y `PlatformPermissions.All` | B2 los suma |
+| Textos del permiso | van en `Application/Resources/Permissions.resx` y `.en.resx`; `PermissionTextsTests` recorre `Permissions.All` y `PlatformPermissions.All` | K1 los publica y B2 migra las asignaciones |
 | `Cuenta-Plat` (78) | la lista sale de `usePlatformPermissionCatalog`: junta `permissions.platform` del `registration.ts` de cada módulo y sus locales (`AccountPermissionsTab.tsx`) | la segunda parte de la base la pasa a áreas plegables con `includes` (260); F7 lo declara en el módulo Forms, y `src/areas/platform/accounts` no se toca |
 | Migración de operadores | `20261010214712_PlatformOperatorAssistantPermissions.cs` suma las claves a quien tiene `platform.operators.manage`, con un `SecurityEvent` `PlatformOperatorPermissionsChanged` por cuenta | B2 la copia |
 | Rutas de Plataforma de un módulo | llevan `[InstalledModuleRoute(<Módulo>ApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]`, y el módulo registra su disponibilidad (`AssistantApiModule`) | se reutiliza `FormsApiModule.ManagementRoute` |
@@ -60,7 +60,7 @@ Los cuerpos y tipos son los de la §5 de la spec. Cambia esto, porque los tabler
 - **El listado de Plataforma ordena** (264): `sort` por `name`, el de entrada, `category`, `state` por el circuito, `usedByCount` o `lastPublishedAtUtc`, con lo vacío al final y el desempate por Id. `filter-counts` queda solo para el resumen, porque los filtros no llevan cantidades (262).
 - **Foto y Documento** entran en una plantilla, que no guarda archivos: publicarla no pide `form-files`; lo comprueba la organización al publicar su copia (E18).
 
-**Plataforma** (`/api/platform/forms`): `[Access(Access.Platform)]`, `[HasPlatformPermission(PlatformPermissions.FormTemplates.Manage)]` e `[InstalledModuleRoute(FormsApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]`. Las escrituras piden la prueba reciente del segundo factor. Todas cuentan solo en las cuotas generales.
+**Plataforma** (`/api/platform/forms`): `[Access(Access.Platform)]`, `[HasPlatformPermission(PlatformPermissions.FormTemplates.Manage)]` e `[InstalledModuleRoute(FormsApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]`. Las escrituras y el POST de comprobación piden la prueba reciente del segundo factor. F3 comprueba dentro de la misma interacción de publicar. Todas cuentan solo en las cuotas generales.
 
 | Ruta | Idempotencia y concurrencia | Errores |
 | --- | --- | --- |
@@ -183,6 +183,8 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
+- K0 confirmó `ActiveRuleSetId`, `ActivePdfDesignId`, la ruta de gestión de Forms y la auditoría global. La pregunta `Email` de la E21 también se ofrece en el editor de la Biblioteca.
+- K1 publica 19 rutas y amplía el GET de reglas vigente. El editor asigna los UUID locales antes de guardar. Un paquete admite hasta 40 catálogos y 20 reglas, con hasta 10 condiciones y 10 acciones por regla. Una sugerencia observada cuya referencia ya no existe devuelve `unavailable: true` en esa condición.
 
 ## Para decidir
 

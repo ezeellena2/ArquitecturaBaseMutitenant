@@ -321,4 +321,15 @@
   <data name="Action.formrecords.void@1.Description" xml:space="preserve"><value>Prepare to void a current form response by its full number. Ask for the reason if it is missing.</value></data>
   <data name="Action.formrecords.void@1.Field.formId" xml:space="preserve"><value>Form</value></data>
   <data name="Action.formrecords.void@1.Field.reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="Forms.Template.NotFound" xml:space="preserve"><value>We couldn't find the template.</value></data>
+  <data name="Forms.Template.Incomplete" xml:space="preserve"><value>Fill in this field to publish.</value></data>
+  <data name="Forms.Template.Invalid" xml:space="preserve"><value>This field doesn't meet the template rules.</value></data>
+  <data name="Forms.Template.ChannelIssues" xml:space="preserve"><value>WhatsApp doesn't support some questions as they are.</value></data>
+  <data name="Forms.Template.NothingToPublish" xml:space="preserve"><value>There are no changes to publish.</value></data>
+  <data name="Forms.Template.NotPublished" xml:space="preserve"><value>The template isn't published.</value></data>
+  <data name="Forms.Template.ReasonRequired" xml:space="preserve"><value>Enter the reason.</value></data>
+  <data name="Forms.Template.CatalogPermissionRequired" xml:space="preserve"><value>To use this template you need to manage catalogs.</value></data>
+  <data name="Forms.TemplateCategory.NotFound" xml:space="preserve"><value>We couldn't find the category.</value></data>
+  <data name="Forms.TemplateCategory.InUse" xml:space="preserve"><value>The category has templates and can't be deleted.</value></data>
+  <data name="Forms.TemplateCategory.MoveOutOfRange" xml:space="preserve"><value>The category is already at that end.</value></data>
 </root>
