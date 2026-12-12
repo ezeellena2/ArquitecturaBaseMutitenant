@@ -4006,6 +4006,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<Guid?>("PublishedCategoryId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("PublishedVersionId")
                         .HasColumnType("uuid");
 
@@ -4033,6 +4036,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("PublishedCategoryId");
 
                     b.HasIndex("LastPublishedAtUtc", "Id");
 
@@ -11637,6 +11642,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_FormTemplates_FormTemplateCategories_CategoryId");
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormTemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_FormTemplates_FormTemplateCategories_PublishedCategoryId");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormTemplateUsage", b =>

@@ -212,6 +212,32 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
         return active;
     }
 
+    /// <summary>Carga los campos de una plantilla en un catálogo nuevo manteniendo sus referencias locales.</summary>
+    public Result<IReadOnlyList<FormCatalogField>> SetTemplateFields(IReadOnlyList<FormCatalogFieldDraft> drafts)
+    {
+        ArgumentNullException.ThrowIfNull(drafts);
+        if (Source != FormCatalogSource.Manual || ReadFields().Count != 0) return FormCatalogErrors.FieldInvalid(0);
+        if (drafts.Count > FormCatalogField.MaxActive) return FormCatalogErrors.TooManyFields;
+
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var ids = new HashSet<Guid>();
+        var fields = new List<FormCatalogField>(drafts.Count);
+        for (var index = 0; index < drafts.Count; index++)
+        {
+            var draft = drafts[index];
+            if (draft is not { Id: { } id, Key: { } key } || id == Guid.Empty || !ids.Add(id)
+                || !FormCatalogField.IsValidKey(key) || FormCatalogField.ReservedKeys.Contains(key) || !keys.Add(key)
+                || string.IsNullOrWhiteSpace(draft.Name) || draft.Name.Trim().Length > FormsTextLimits.FieldName)
+                return FormCatalogErrors.FieldInvalid(index);
+            var field = BuildField(draft, id, key, index);
+            if (field is null) return FormCatalogErrors.FieldInvalid(index);
+            fields.Add(field);
+        }
+
+        if (fields.Count > 0) FieldsJson = FormCatalogField.ToJson(fields);
+        return fields;
+    }
+
     /// <summary>
     /// Cambia qué arma el título y la descripción en WhatsApp de uno a mano (E13): cada lugar existe (el valor, solo si es tipado, y
     /// un campo, solo si está activo), no se repite en su lista y el título tiene al menos uno. El lugar de un campo queda con su

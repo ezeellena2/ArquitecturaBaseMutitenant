@@ -46,13 +46,14 @@ Una categoría se borra solo si ninguna plantilla la usa (`Forms.TemplateCategor
 | Columna | Tipo | Regla |
 | --- | --- | --- |
 | `Id` | uuid | — |
-| `CategoryId` | uuid | FK |
+| `CategoryId` | uuid | FK de la categoría del borrador |
+| `PublishedCategoryId` | uuid? | FK de la categoría visible en Organización. La publicación la adopta junto con el contenido. |
 | `State` | texto | `Draft` (nunca publicada), `Published` o `Retired` |
 | `Draft` | jsonb | `FormTemplateDraft` (abajo) |
 | `Name` | texto | el `name` del borrador, que guarda `SaveDraft`, para buscar y ordenar en SQL |
 | `PublishedVersionId` | uuid? | la versión que ven las organizaciones |
 | `LastPublishedAtUtc` | timestamptz? | la última publicación, para ordenar |
-| `HasUnpublishedChanges` | bool | el borrador guardado difiere de la versión publicada; habilita «Publicar» y no se muestra |
+| `HasUnpublishedChanges` | bool | el contenido o la categoría del borrador guardado difieren de la publicación. Habilita «Publicar». |
 | auditoría | — | `IGlobalSecurityAudited` |
 
 Búsqueda y orden ([paginado-y-busqueda](../../rules/paginado-y-busqueda.md)): `IX_FormTemplates_Search_Name` e `IX_FormTemplateVersions_Search_Name`, y un `(campo, Id)` por cada campo del `SortMap` de Plataforma; la categoría y «La usaron» ordenan por una proyección, declarada en `SortIndexTests`.
@@ -135,7 +136,7 @@ Sigue la [spec de la E21](21-reglas-y-aprobacion.md). La regla: las reglas viaja
 | GET `/api/platform/forms/templates` | `page`, `pageSize`, `sort`, `search`, `state` (`all`, `draft`, `published`, `retired`), `categoryId?` | 200 `PagedResult<{id, name, category, state, usedByCount, lastPublishedAtUtc?}>`; `sort` por `name` (el de entrada), `category`, `state` por el circuito (borrador, publicada, retirada), `usedByCount` o `lastPublishedAtUtc`, con lo vacío al final y el desempate por Id (264) |
 | GET `/api/platform/forms/templates/filter-counts` | `search`, `categoryId?` | 200 `{all, draft, published, retired}`, solo para el resumen («4 plantillas · 2 publicadas»): los filtros no llevan cantidades (262) |
 | POST `/api/platform/forms/templates` | `{name, categoryId}` | 201 detalle |
-| GET `/api/platform/forms/templates/{id}` | — | 200 `{id, state, category, draft, hasUnpublishedChanges, publishedVersion?{number, publishedAtUtc, publishedBy}, retired?{atUtc, by, reason}, usedByCount, version}` |
+| GET `/api/platform/forms/templates/{id}` | — | 200 `{id, state, category, draft, hasUnpublishedChanges, publishedVersion?{number, publishedAtUtc, publishedBy}, lastPublishedAtUtc?, retired?{atUtc, by, reason}, usedByCount, version}`. La fecha de la versión se conserva al reactivar sin cambios. |
 | GET `/api/platform/forms/templates/{id}/versions` | `after?`, `limit?` (`CursorRequest`) | 200 `CursorResult<{number, publishedAtUtc, publishedBy, reason}>`, por fecha e Id descendentes, sin total |
 | PUT `/api/platform/forms/templates/{id}/draft` | `{draft, categoryId, version}` | 200 `VersionResponse` |
 | POST `/api/platform/forms/templates/{id}/publication-checks` | prueba reciente del segundo factor | 200 `{canPublish, issues[], nextVersionNumber, draftSavedAtUtc, changes[]}`; comprueba el borrador sin escribir ni llevar `version`. El servidor vuelve a comprobar al publicar |
@@ -155,7 +156,7 @@ Sigue la [spec de la E21](21-reglas-y-aprobacion.md). La regla: las reglas viaja
 | GET `/api/organization/forms/template-categories` | `page`, `pageSize`, `search` | 200 `PagedResult<{id, name, position}>`, solo categorías con al menos una plantilla publicada, por posición e Id |
 | GET `/api/organization/forms/templates/{id}` | — | 200 la versión publicada, para ver: preguntas, catálogos con sus opciones, las reglas de ejemplo con `roleHint` y sin rol, que se leen en pasos como en la E21, `usedIn?{id, name, count}` y si trae diseño del PDF |
 | GET `/api/organization/forms/templates/{id}/use-proposal` | — | 200 `{name, prefix}`, con el prefijo libre, como `copy-proposal` de la E17 |
-| POST `/api/organization/forms/templates/{id}/use` | `{name, prefix}` y `[Idempotent]` | 201 `FormDetailResponse` de la E14 + Location al formulario nuevo; valen `PrefixTaken` y `PrefixInvalid` |
+| POST `/api/organization/forms/templates/{id}/use` | `{name, prefix}` y `[Idempotent(Mode = DurableReference)]` | 201 `FormDetailResponse` de la E14 y `Location`. Repetir la clave recupera la copia de la organización después de autorizar. Devuelve 404 si esa copia se borró. |
 
 **En la lectura de reglas de un formulario (E21),** sin ruta nueva: la respuesta suma `suggestedRules?`, las reglas de ejemplo con `roleHint` y sin rol. Viene solo si el formulario salió de una plantilla y todavía no tiene ninguna revisión de reglas (decisión 30). La lee el mismo servicio de reglas, con un reader de Forms sobre la versión global de la plantilla.
 

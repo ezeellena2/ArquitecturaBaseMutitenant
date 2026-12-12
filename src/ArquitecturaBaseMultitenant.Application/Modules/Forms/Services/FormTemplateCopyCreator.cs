@@ -1,0 +1,67 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+internal sealed class FormTemplateCopyCreator(IFormTemplateRepository templates, IFormTemplateUsageRepository usage,
+    IFormDefinitionRepository definitions, IFormCatalogRepository catalogs, FormTemplateDraftBuilder drafts,
+    FormPrefixResolver prefixes, IFormPdfDesignRepository pdf, TimeProvider clock)
+{
+    internal async Task<Result<FormTemplateUseProposalResponse>> GetProposalAsync(Guid templateId, CancellationToken ct)
+    {
+        var version = await LoadPublishedVersionAsync(await templates.FindAsync(templateId, ct), ct);
+        if (version is null) return FormTemplateErrors.NotFound;
+        var proposed = FormTemplateDraft.Read(version.Snapshot).SuggestedPrefix ?? FormDefinition.SuggestPrefix(version.Name);
+        return new FormTemplateUseProposalResponse(version.Name, await prefixes.ProposeTemplateAsync(proposed, ct));
+    }
+
+    internal async Task<Result<CopyResult>> CopyAsync(UseFormTemplateRequest request, Guid actorId, bool canCopyCatalogs,
+        CancellationToken ct)
+    {
+        await usage.LockAsync(request.TemplateId, ct);
+        var version = await LoadPublishedVersionAsync(await templates.GetPublishedForShareAsync(request.TemplateId, ct), ct);
+        if (version is null) return FormTemplateErrors.NotFound;
+        var source = FormTemplateDraft.Read(version.Snapshot);
+        if (source.Catalogs.Count > 0 && !canCopyCatalogs) return FormTemplateErrors.CatalogPermissionRequired;
+
+        await definitions.LockPrefixAsync(ct);
+        var prefix = await prefixes.ResolveForCreateAsync(request.Name, request.Prefix, ct);
+        if (prefix.IsFailure) return prefix.Error;
+        var builtCatalogs = FormTemplateCatalogPolicy.BuildCopies(source);
+        if (builtCatalogs.IsFailure) return builtCatalogs.Error;
+        var draft = await drafts.BuildCopyAsync(source, builtCatalogs.Value, ct);
+        if (draft.IsFailure) return draft.Error;
+        var form = FormDefinition.CreateFromTemplate(request.Name, prefix.Value, draft.Value, request.TemplateId, version.Number);
+        if (form.IsFailure) return form.Error;
+
+        foreach (var copy in builtCatalogs.Value.Values)
+        {
+            catalogs.Add(copy.Catalog);
+            foreach (var item in copy.Items) catalogs.Add(item);
+        }
+
+        if (!await usage.HasOrganizationUseAsync(request.TemplateId, ct)) await usage.IncrementAsync(request.TemplateId, ct);
+        var state = FormDefinitionState.Create(form.Value.Id);
+        if (source.PdfDesign is { } design)
+        {
+            var content = new FormPdfDesign(design.Name, design.Style, null, design.IncludeOrganizationHeader,
+                design.Sections, design.IncludePhotos, design.IncludeApprover, design.Signatures, design.Footer);
+            var revision = FormPdfDesignRevision.Seal(form.Value.Id, 1, FormPdfDesignPolicy.Write(content), actorId,
+                clock.GetUtcNow().UtcDateTime);
+            pdf.Add(revision);
+            state.ActivatePdfDesign(revision.Id);
+        }
+
+        definitions.Add(form.Value);
+        definitions.AddState(state);
+        return new CopyResult(form.Value, builtCatalogs.Value.Values.ToDictionary(copy => copy.Catalog.Id, copy => copy.Catalog));
+    }
+
+    private Task<FormTemplateVersion?> LoadPublishedVersionAsync(FormTemplate? template, CancellationToken ct) =>
+        template is { State: FormTemplateState.Published, PublishedVersionId: { } versionId }
+            ? templates.FindVersionAsync(versionId, ct) : Task.FromResult<FormTemplateVersion?>(null);
+
+    internal sealed record CopyResult(FormDefinition Definition, IReadOnlyDictionary<Guid, FormCatalog> Catalogs);
+}

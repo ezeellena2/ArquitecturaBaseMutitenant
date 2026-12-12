@@ -58,9 +58,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     public static Result<FormDefinition> CreateCopy(string? name, string prefix, FormDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        var cleanName = CleanName(name);
-        if (!IsValidPrefix(prefix)) return FormDefinitionErrors.PrefixInvalid;
-        return New(cleanName, prefix, draft.Audience, draft);
+        return CreateDraftCopy(name, prefix, draft with { SourceTemplateCatalogs = null });
     }
 
     public static Result<FormDefinition> CreateFromTemplate(string? name, string prefix, FormDraft draft,
@@ -69,11 +67,17 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         ArgumentNullException.ThrowIfNull(draft);
         if (templateId == Guid.Empty) throw new ArgumentException("A template is required.", nameof(templateId));
         ArgumentOutOfRangeException.ThrowIfLessThan(templateVersion, 1);
-        var created = CreateCopy(name, prefix, draft with { AppOnly = false });
+        var created = CreateDraftCopy(name, prefix, draft with { AppOnly = false });
         if (created.IsFailure) return created.Error;
         created.Value.SourceTemplateId = templateId;
         created.Value.SourceTemplateVersion = templateVersion;
         return created;
+    }
+
+    private static Result<FormDefinition> CreateDraftCopy(string? name, string prefix, FormDraft draft)
+    {
+        var cleanName = CleanName(name);
+        return IsValidPrefix(prefix) ? New(cleanName, prefix, draft.Audience, draft) : FormDefinitionErrors.PrefixInvalid;
     }
 
     private static FormDefinition New(string name, string prefix, FormAudience audience, FormDraft draft)

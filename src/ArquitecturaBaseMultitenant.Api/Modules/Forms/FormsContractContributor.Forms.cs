@@ -206,7 +206,8 @@ internal sealed partial class FormsContractContributor
 
     private static bool IsFormDefinitionPath(string path) =>
         path == FormsPrefix || path.StartsWith(FormsPrefix + "/", StringComparison.Ordinal)
-            && !path.StartsWith(Prefix, StringComparison.Ordinal) && !IsPersonDataPath(path);
+            && !path.StartsWith(Prefix, StringComparison.Ordinal) && !IsPersonDataPath(path)
+            && !IsLibraryPath(path[FormsPrefix.Length..]);
 
     private static bool IsRecordFilePath(string path) => path.Contains("/records/{recordId}/files/{fileId}/", StringComparison.Ordinal);
 

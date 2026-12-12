@@ -58,6 +58,9 @@ public sealed class SearchIndexTests(ApiFactory factory)
     [
         new("Forms", Path.Combine("Persistence", "Readers"),
         [
+            new("platform", "FormTemplateCategories", "Name"),
+            new("platform", "FormTemplateVersions", "Name"),
+            new("platform", "FormTemplates", "Name"),
             new("tenant", "FormCatalogs", "Name"),
             new("tenant", "FormCatalogItems", "Text"),
             new("tenant", "FormCatalogItems", "Code"),

@@ -1,12 +1,12 @@
 # E22 · Biblioteca de plantillas y formularios estándar · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/22-biblioteca.md` y `22-parte-datos-y-contrato.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192. No hay decisión de producto pendiente.
+**Estado:** en curso · Spec: `docs/plans/formularios/22-biblioteca.md` y `22-parte-datos-y-contrato.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192. No hay decisión de producto pendiente.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0–K1 | Pendiente |
-| Back | B1–B8 | Pendiente |
-| Front | F1–F7 | Pendiente |
+| Contrato | K0–K1 | Hecho |
+| Back | B1–B8 | En revisión |
+| Front | F1–F7 | Hecho |
 
 ## Forma de trabajo
 
@@ -182,6 +182,10 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - **Front:** `/plataforma/formularios`, `/plataforma/formularios/:id` con sus pestañas, `/plataforma/formularios/categorias` y `/org/formularios/biblioteca`; el editor de la E14 y la sección de reglas de la E21 en modo plantilla.
 
 ## Cambios al contrato
+
+- `POST …/templates/{id}/use` guarda la referencia durable en la misma transacción que la copia. El historial de la clave conserva el identificador de la copia y se revalida el acceso al reconstruir la respuesta.
+- La categoría que ve Organización se fija al publicar. Cambiarla en el borrador conserva la categoría publicada hasta confirmar. El detalle de Plataforma suma `lastPublishedAtUtc` para mostrar cuándo se reactivó una plantilla sin cambiar la fecha de su versión sellada.
+- El listado de Organización proyecta descripción, audiencia y cantidades en SQL. El detalle conserva el paquete completo. El borrador copiado identifica sus catálogos originales para que las reglas de ejemplo nunca tomen una opción de un catálogo de reemplazo solo por coincidir el código.
 
 - K0 confirmó `ActiveRuleSetId`, `ActivePdfDesignId`, la ruta de gestión de Forms y la auditoría global. La pregunta `Email` de la E21 también se ofrece en el editor de la Biblioteca.
 - K1 publica 19 rutas y amplía el GET de reglas vigente. El editor asigna los UUID locales antes de guardar. Un paquete admite hasta 40 catálogos y 20 reglas, con hasta 10 condiciones y 10 acciones por regla. Una sugerencia observada cuya referencia ya no existe devuelve `unavailable: true` en esa condición.

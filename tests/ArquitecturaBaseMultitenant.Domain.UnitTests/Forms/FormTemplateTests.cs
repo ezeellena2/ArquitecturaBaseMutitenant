@@ -87,6 +87,32 @@ public sealed class FormTemplateTests
     }
 
     [Fact]
+    public void Changing_only_the_category_requires_publishing_and_returning_to_the_original_clears_the_flag()
+    {
+        var original = Guid.CreateVersion7();
+        var alternative = Guid.CreateVersion7();
+        var operatorId = Guid.CreateVersion7();
+        var template = FormTemplate.Create("Visita", original).Value;
+        var draft = FormTemplatePackage.Read(template.Draft);
+        var published = Assert.IsType<FormTemplateVersion>(template.Publish(null, "Primera versión", operatorId, FirstPublicationUtc)
+            .Value.VersionToAdd);
+
+        Assert.True(template.SaveDraft(draft, alternative, published).IsSuccess);
+        Assert.Equal(original, template.PublishedCategoryId);
+        Assert.True(template.HasUnpublishedChanges);
+        Assert.Equal(2, template.NextVersionNumber(published));
+
+        Assert.True(template.SaveDraft(draft, original, published).IsSuccess);
+        Assert.False(template.HasUnpublishedChanges);
+        Assert.Equal(1, template.NextVersionNumber(published));
+
+        Assert.True(template.SaveDraft(draft, alternative, published).IsSuccess);
+        Assert.Equal(2, template.Publish(published, "Nueva categoría", operatorId, FirstPublicationUtc.AddDays(1)).Value.Number);
+        Assert.Equal(alternative, template.PublishedCategoryId);
+        Assert.False(template.HasUnpublishedChanges);
+    }
+
+    [Fact]
     public void A_template_use_keeps_its_source_and_the_ordinary_form_copy_is_independent()
     {
         var templateId = Guid.CreateVersion7();

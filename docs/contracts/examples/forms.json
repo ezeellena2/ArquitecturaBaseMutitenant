@@ -15217,6 +15217,1708 @@
           ]
         }
       }
+    },
+    {
+      "name": "Alta de categoría Logística",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000177",
+        "name": "Logística",
+        "position": 1,
+        "templateCount": 0,
+        "version": 48
+      }
+    },
+    {
+      "name": "Alta de categoría Mantenimiento",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000178",
+        "name": "Mantenimiento",
+        "position": 2,
+        "templateCount": 0,
+        "version": 49
+      }
+    },
+    {
+      "name": "Alta sin motivo",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mover desde un extremo",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories/{id}/move",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "La categoría ya está en ese extremo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.TemplateCategory.MoveOutOfRange"
+      }
+    },
+    {
+      "name": "Subir categoría",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories/{id}/move",
+      "status": 200,
+      "body": {
+        "version": 50
+      }
+    },
+    {
+      "name": "Cambiar categoría con versión anterior",
+      "method": "PUT",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Cambiar categoría",
+      "method": "PUT",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 200,
+      "body": {
+        "version": 51
+      }
+    },
+    {
+      "name": "Listar categorías",
+      "method": "GET",
+      "path": "/api/platform/forms/template-categories",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000178",
+            "name": "Mantenimiento preventivo",
+            "position": 1,
+            "templateCount": 0,
+            "version": 51
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000177",
+            "name": "Logística",
+            "position": 2,
+            "templateCount": 0,
+            "version": 50
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Borrar categoría sin plantillas",
+      "method": "DELETE",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 204
+    },
+    {
+      "name": "Crear plantilla",
+      "method": "POST",
+      "path": "/api/platform/forms/templates",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000179",
+        "state": "Draft",
+        "category": {
+          "id": "00000000-0000-4000-8000-000000000177",
+          "name": "Logística"
+        },
+        "draft": {
+          "name": "Visita a cliente",
+          "description": null,
+          "suggestedPrefix": "VIS",
+          "submitLabel": null,
+          "audience": "Employees",
+          "questions": [],
+          "titles": [],
+          "catalogs": [],
+          "rules": [],
+          "pdfDesign": null,
+          "format": 1
+        },
+        "hasUnpublishedChanges": true,
+        "publishedVersion": null,
+        "retired": null,
+        "usedByCount": 0,
+        "version": 52
+      }
+    },
+    {
+      "name": "Intentar borrar una categoría en uso",
+      "method": "DELETE",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "La categoría tiene plantillas y no se puede borrar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.TemplateCategory.InUse"
+      }
+    },
+    {
+      "name": "Publicar sin completar",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Completá este dato para publicar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.Incomplete",
+        "errors": {
+          "submitLabel": [
+            "Completá este dato para publicar."
+          ],
+          "questions": [
+            "Completá este dato para publicar."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar una regla incompleta",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 200,
+      "body": {
+        "version": 53
+      }
+    },
+    {
+      "name": "Publicar una regla sin acciones",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este dato no cumple las reglas de la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.Invalid",
+        "errors": {
+          "rules.0": [
+            "Este dato no cumple las reglas de la plantilla."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador con dos ubicaciones",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 200,
+      "body": {
+        "version": 54
+      }
+    },
+    {
+      "name": "Comprobar dos ubicaciones",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "canPublish": false,
+        "nextVersionNumber": 1,
+        "draftSavedAtUtc": "2026-11-27T12:00:00Z",
+        "issues": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000180",
+            "titleId": null,
+            "choiceId": null,
+            "path": "questions.1",
+            "code": "WhatsApp.Flow.TooManyLocations",
+            "limit": null,
+            "length": null,
+            "whatsApp": true
+          }
+        ],
+        "changes": [
+          {
+            "kind": "added",
+            "target": "question",
+            "ref": "00000000-0000-4000-8000-000000000181",
+            "label": "Origen"
+          },
+          {
+            "kind": "added",
+            "target": "question",
+            "ref": "00000000-0000-4000-8000-000000000180",
+            "label": "Destino"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Rechazar publicación por el canal",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "WhatsApp no admite algunas preguntas como están.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.ChannelIssues"
+      }
+    },
+    {
+      "name": "Guardar borrador",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 200,
+      "body": {
+        "version": 55
+      }
+    },
+    {
+      "name": "Comprobación lista",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "canPublish": true,
+        "nextVersionNumber": 1,
+        "draftSavedAtUtc": "2026-11-27T12:00:00Z",
+        "issues": [],
+        "changes": [
+          {
+            "kind": "added",
+            "target": "question",
+            "ref": "00000000-0000-4000-8000-000000000182",
+            "label": "Dirección"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Publicar la primera versión",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 200,
+      "body": {
+        "versionNumber": 1,
+        "version": 56
+      }
+    },
+    {
+      "name": "Ver plantilla publicada",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000179",
+        "state": "Published",
+        "category": {
+          "id": "00000000-0000-4000-8000-000000000177",
+          "name": "Logística"
+        },
+        "draft": {
+          "name": "Visita a cliente",
+          "description": "Registra datos de una visita",
+          "suggestedPrefix": "VIS",
+          "submitLabel": "Cargar visita",
+          "audience": "Employees",
+          "questions": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000182",
+              "type": "ShortText",
+              "label": "Dirección",
+              "required": true,
+              "help": null,
+              "maxLength": null,
+              "decimals": null,
+              "minSelections": null,
+              "maxSelections": null,
+              "catalogRef": null,
+              "presentation": null,
+              "options": null,
+              "recipientFilters": null,
+              "photoSource": null,
+              "minFiles": null,
+              "maxFiles": null,
+              "visibleIf": null,
+              "calculation": null,
+              "rows": null,
+              "rowsOf": null
+            }
+          ],
+          "titles": [],
+          "catalogs": [],
+          "rules": [],
+          "pdfDesign": null,
+          "format": 1
+        },
+        "hasUnpublishedChanges": false,
+        "publishedVersion": {
+          "number": 1,
+          "publishedAtUtc": "2026-11-27T12:00:00Z",
+          "publishedBy": ""
+        },
+        "retired": null,
+        "usedByCount": 0,
+        "version": 56,
+        "lastPublishedAtUtc": "2026-11-27T12:00:00Z"
+      }
+    },
+    {
+      "name": "Publicación sin cambios",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "No hay cambios para publicar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NothingToPublish"
+      }
+    },
+    {
+      "name": "Retirar",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/retire",
+      "status": 200,
+      "body": {
+        "version": 57
+      }
+    },
+    {
+      "name": "Volver a publicar sin cambiar la versión",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 200,
+      "body": {
+        "versionNumber": 1,
+        "version": 58
+      }
+    },
+    {
+      "name": "Ver plantilla reactivada con la fecha de la última publicación",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000179",
+        "state": "Published",
+        "category": {
+          "id": "00000000-0000-4000-8000-000000000177",
+          "name": "Logística"
+        },
+        "draft": {
+          "name": "Visita a cliente",
+          "description": "Registra datos de una visita",
+          "suggestedPrefix": "VIS",
+          "submitLabel": "Cargar visita",
+          "audience": "Employees",
+          "questions": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000182",
+              "type": "ShortText",
+              "label": "Dirección",
+              "required": true,
+              "help": null,
+              "maxLength": null,
+              "decimals": null,
+              "minSelections": null,
+              "maxSelections": null,
+              "catalogRef": null,
+              "presentation": null,
+              "options": null,
+              "recipientFilters": null,
+              "photoSource": null,
+              "minFiles": null,
+              "maxFiles": null,
+              "visibleIf": null,
+              "calculation": null,
+              "rows": null,
+              "rowsOf": null
+            }
+          ],
+          "titles": [],
+          "catalogs": [],
+          "rules": [],
+          "pdfDesign": null,
+          "format": 1
+        },
+        "hasUnpublishedChanges": false,
+        "publishedVersion": {
+          "number": 1,
+          "publishedAtUtc": "2026-11-27T12:00:00Z",
+          "publishedBy": ""
+        },
+        "retired": null,
+        "usedByCount": 0,
+        "version": 58,
+        "lastPublishedAtUtc": "2026-11-27T12:00:00Z"
+      }
+    },
+    {
+      "name": "Guardar cambio de etiqueta",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 200,
+      "body": {
+        "version": 59
+      }
+    },
+    {
+      "name": "Comprobar cambio",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "canPublish": true,
+        "nextVersionNumber": 2,
+        "draftSavedAtUtc": "2026-11-27T12:00:00Z",
+        "issues": [],
+        "changes": [
+          {
+            "kind": "changed",
+            "target": "question",
+            "ref": "00000000-0000-4000-8000-000000000182",
+            "label": "Domicilio visitado"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Publicar segunda versión",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 200,
+      "body": {
+        "versionNumber": 2,
+        "version": 60
+      }
+    },
+    {
+      "name": "Primera página de versiones",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/{id}/versions",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "number": 2,
+            "publishedAtUtc": "2026-11-27T12:00:00Z",
+            "publishedBy": "",
+            "reason": "Actualizar etiqueta"
+          }
+        ],
+        "nextCursor": "AQjfTH32fmAAAAAAAAAAAECAAAAAAAABgw",
+        "hasMore": true
+      }
+    },
+    {
+      "name": "Segunda página de versiones",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/{id}/versions",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "number": 1,
+            "publishedAtUtc": "2026-11-27T12:00:00Z",
+            "publishedBy": "",
+            "reason": "Publicar visita"
+          }
+        ],
+        "nextCursor": null,
+        "hasMore": false
+      }
+    },
+    {
+      "name": "Listar plantillas por name",
+      "method": "GET",
+      "path": "/api/platform/forms/templates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000184",
+            "name": "Control de vehículo",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Draft",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000179",
+            "name": "Visita a cliente",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Published",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": "2026-11-27T12:00:00Z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Listar plantillas por category",
+      "method": "GET",
+      "path": "/api/platform/forms/templates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000184",
+            "name": "Control de vehículo",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Draft",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000179",
+            "name": "Visita a cliente",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Published",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": "2026-11-27T12:00:00Z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Listar plantillas por state",
+      "method": "GET",
+      "path": "/api/platform/forms/templates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000184",
+            "name": "Control de vehículo",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Draft",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000179",
+            "name": "Visita a cliente",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Published",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": "2026-11-27T12:00:00Z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Listar plantillas por usedByCount",
+      "method": "GET",
+      "path": "/api/platform/forms/templates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000184",
+            "name": "Control de vehículo",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Draft",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000179",
+            "name": "Visita a cliente",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Published",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": "2026-11-27T12:00:00Z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Listar plantillas por lastPublishedAtUtc",
+      "method": "GET",
+      "path": "/api/platform/forms/templates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000179",
+            "name": "Visita a cliente",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Published",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": "2026-11-27T12:00:00Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000184",
+            "name": "Control de vehículo",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Draft",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Listar plantillas por -lastPublishedAtUtc",
+      "method": "GET",
+      "path": "/api/platform/forms/templates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000179",
+            "name": "Visita a cliente",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Published",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": "2026-11-27T12:00:00Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000184",
+            "name": "Control de vehículo",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000177",
+              "name": "Logística"
+            },
+            "state": "Draft",
+            "usedByCount": 0,
+            "lastPublishedAtUtc": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Contar plantillas por estado",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/filter-counts",
+      "status": 200,
+      "body": {
+        "all": 2,
+        "draft": 1,
+        "published": 1,
+        "retired": 0
+      }
+    },
+    {
+      "name": "Error Validation.Failed en GET /api/platform/forms/templates",
+      "method": "GET",
+      "path": "/api/platform/forms/templates",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "sort": [
+            "No se puede ordenar por ese campo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Validation.Failed en GET /api/platform/forms/templates/filter-counts",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/filter-counts",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "search": [
+            "Ingresá como máximo 100 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Validation.Failed en POST /api/platform/forms/templates",
+      "method": "POST",
+      "path": "/api/platform/forms/templates",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Forms.TemplateCategory.NotFound en POST /api/platform/forms/templates",
+      "method": "POST",
+      "path": "/api/platform/forms/templates",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la categoría.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.TemplateCategory.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.Template.NotFound en GET /api/platform/forms/templates/{id}",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.Template.NotFound en GET /api/platform/forms/templates/{id}/versions",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/{id}/versions",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Error Validation.Failed en GET /api/platform/forms/templates/{id}/versions",
+      "method": "GET",
+      "path": "/api/platform/forms/templates/{id}/versions",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "limit": [
+            "La cantidad debe estar entre 1 y 100."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Forms.Template.NotFound en PUT /api/platform/forms/templates/{id}/draft",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.TemplateCategory.NotFound en PUT /api/platform/forms/templates/{id}/draft",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la categoría.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.TemplateCategory.NotFound"
+      }
+    },
+    {
+      "name": "Error Validation.Failed en PUT /api/platform/forms/templates/{id}/draft",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Forms.Template.Invalid en PUT /api/platform/forms/templates/{id}/draft",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este dato no cumple las reglas de la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.Invalid",
+        "errors": {
+          "draft": [
+            "Este dato no cumple las reglas de la plantilla."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error General.ConcurrencyConflict en PUT /api/platform/forms/templates/{id}/draft",
+      "method": "PUT",
+      "path": "/api/platform/forms/templates/{id}/draft",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Error Forms.Template.NotFound en POST /api/platform/forms/templates/{id}/publication-checks",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publication-checks",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.Template.NotFound en POST /api/platform/forms/templates/{id}/publish",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.Template.ReasonRequired en POST /api/platform/forms/templates/{id}/publish",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Validation.Failed en POST /api/platform/forms/templates/{id}/publish",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error General.ConcurrencyConflict en POST /api/platform/forms/templates/{id}/publish",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/publish",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Error Forms.Template.NotFound en POST /api/platform/forms/templates/{id}/retire",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/retire",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.Template.ReasonRequired en POST /api/platform/forms/templates/{id}/retire",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/retire",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Validation.Failed en POST /api/platform/forms/templates/{id}/retire",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/retire",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error General.ConcurrencyConflict en POST /api/platform/forms/templates/{id}/retire",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/retire",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Error Forms.Template.NotPublished en POST /api/platform/forms/templates/{id}/retire",
+      "method": "POST",
+      "path": "/api/platform/forms/templates/{id}/retire",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "La plantilla no está publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotPublished"
+      }
+    },
+    {
+      "name": "Error Validation.Failed en GET /api/platform/forms/template-categories",
+      "method": "GET",
+      "path": "/api/platform/forms/template-categories",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "page": [
+            "La página debe estar entre 1 y 1000000."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Validation.Failed en POST /api/platform/forms/template-categories",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Forms.TemplateCategory.NotFound en PUT /api/platform/forms/template-categories/{id}",
+      "method": "PUT",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la categoría.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.TemplateCategory.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.Template.ReasonRequired en PUT /api/platform/forms/template-categories/{id}",
+      "method": "PUT",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Validation.Failed en PUT /api/platform/forms/template-categories/{id}",
+      "method": "PUT",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error General.ConcurrencyConflict en PUT /api/platform/forms/template-categories/{id}",
+      "method": "PUT",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Error Forms.TemplateCategory.NotFound en POST /api/platform/forms/template-categories/{id}/move",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories/{id}/move",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la categoría.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.TemplateCategory.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.Template.ReasonRequired en POST /api/platform/forms/template-categories/{id}/move",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories/{id}/move",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Validation.Failed en POST /api/platform/forms/template-categories/{id}/move",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories/{id}/move",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error General.ConcurrencyConflict en POST /api/platform/forms/template-categories/{id}/move",
+      "method": "POST",
+      "path": "/api/platform/forms/template-categories/{id}/move",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Error Forms.TemplateCategory.NotFound en DELETE /api/platform/forms/template-categories/{id}",
+      "method": "DELETE",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la categoría.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.TemplateCategory.NotFound"
+      }
+    },
+    {
+      "name": "Error Forms.Template.ReasonRequired en DELETE /api/platform/forms/template-categories/{id}",
+      "method": "DELETE",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Escribí el motivo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.ReasonRequired",
+        "errors": {
+          "reason": [
+            "Escribí el motivo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error Validation.Failed en DELETE /api/platform/forms/template-categories/{id}",
+      "method": "DELETE",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error General.ConcurrencyConflict en DELETE /api/platform/forms/template-categories/{id}",
+      "method": "DELETE",
+      "path": "/api/platform/forms/template-categories/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Plantillas publicadas de una categoría",
+      "method": "GET",
+      "path": "/api/organization/forms/templates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000185",
+            "name": "Visita publicada de la biblioteca",
+            "description": "Relevamiento de prueba",
+            "category": {
+              "id": "00000000-0000-4000-8000-000000000186",
+              "name": "Inventario E22 publicado"
+            },
+            "audience": "Employees",
+            "questionCount": 1,
+            "catalogCount": 0,
+            "usedIn": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Biblioteca con página fuera de rango",
+      "method": "GET",
+      "path": "/api/organization/forms/templates",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "page": [
+            "La página debe estar entre 1 y 1000000."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Categorías de la biblioteca publicadas",
+      "method": "GET",
+      "path": "/api/organization/forms/template-categories",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000186",
+            "name": "Inventario E22 publicado",
+            "position": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Categorías de la biblioteca con tamaño fuera de rango",
+      "method": "GET",
+      "path": "/api/organization/forms/template-categories",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Versión publicada de una plantilla",
+      "method": "GET",
+      "path": "/api/organization/forms/templates/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000185",
+        "versionNumber": 1,
+        "name": "Visita publicada de la biblioteca",
+        "description": "Relevamiento de prueba",
+        "category": {
+          "id": "00000000-0000-4000-8000-000000000186",
+          "name": "Inventario E22 publicado"
+        },
+        "audience": "Employees",
+        "suggestedPrefix": "VIS",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000187",
+            "type": "ShortText",
+            "label": "Hallazgo",
+            "required": false,
+            "help": null,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogRef": null,
+            "presentation": null,
+            "options": null,
+            "recipientFilters": null,
+            "photoSource": null,
+            "minFiles": null,
+            "maxFiles": null,
+            "visibleIf": null,
+            "calculation": null,
+            "rows": null,
+            "rowsOf": null
+          }
+        ],
+        "titles": [],
+        "catalogs": [],
+        "rules": [],
+        "hasPdfDesign": false,
+        "usedIn": null
+      }
+    },
+    {
+      "name": "Plantilla retirada de la biblioteca",
+      "method": "GET",
+      "path": "/api/organization/forms/templates/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Biblioteca propone nombre y prefijo",
+      "method": "GET",
+      "path": "/api/organization/forms/templates/{id}/use-proposal",
+      "status": 200,
+      "body": {
+        "name": "Visita para copiar",
+        "prefix": "LBR"
+      }
+    },
+    {
+      "name": "Copiar plantilla con catálogo requiere permiso adicional",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Para usar esta plantilla necesitás administrar catálogos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.CatalogPermissionRequired"
+      }
+    },
+    {
+      "name": "Nombre de la copia obligatorio",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Prefijo de la copia inválido",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "De 1 a 12 mayúsculas o números, primero una letra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixInvalid",
+        "errors": {
+          "prefix": [
+            "De 1 a 12 mayúsculas o números, primero una letra."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear borrador desde una plantilla",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000188",
+        "name": "Mi visita",
+        "prefix": "LBR",
+        "prefixLocked": false,
+        "audience": "Employees",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000189",
+            "type": "Choice",
+            "label": "Tipo de visita",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": "00000000-0000-4000-8000-000000000190",
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          }
+        ],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": false,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 61,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null,
+        "maxFileMiB": 7,
+        "whatsAppConnected": false
+      }
+    },
+    {
+      "name": "Prefijo de la copia reservado",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otro formulario ya usa ese prefijo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixTaken",
+        "errors": {
+          "prefix": [
+            "Otro formulario ya usa ese prefijo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Intentar copiar una plantilla retirada",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "No se propone una plantilla retirada",
+      "method": "GET",
+      "path": "/api/organization/forms/templates/{id}/use-proposal",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Repetir la copia después de borrar el borrador",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
     }
   ]
 }

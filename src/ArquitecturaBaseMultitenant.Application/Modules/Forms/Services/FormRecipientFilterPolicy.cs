@@ -127,7 +127,7 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
     /// fijo en la cultura del pedido (el de su opción en uno «De un catálogo», también dada de baja). Sin filtros no lee nada.
     /// </summary>
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>>> DescribeAsync(
-        IReadOnlyList<FormDraftQuestion> questions, CancellationToken ct)
+        IReadOnlyList<FormDraftQuestion> questions, CancellationToken ct, IReadOnlyDictionary<Guid, FormCatalog>? newCatalogs = null)
     {
         ArgumentNullException.ThrowIfNull(questions);
         FormDraftQuestion[] filtered = [.. questions.Where(question => question.CatalogId is not null && question.RecipientFilters is { Count: > 0 })];
@@ -135,7 +135,9 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
 
         var fieldsByCatalog = new Dictionary<Guid, IReadOnlyDictionary<Guid, FormCatalogField>>();
         foreach (var catalogId in filtered.Select(question => question.CatalogId!.Value).Distinct())
-            fieldsByCatalog[catalogId] = await FieldsAsync(catalogId, ct);
+            fieldsByCatalog[catalogId] = newCatalogs is not null && newCatalogs.TryGetValue(catalogId, out var created)
+                ? created.ReadFields().ToDictionary(field => field.Id)
+                : await FieldsAsync(catalogId, ct);
         var described = filtered.SelectMany(question => question.RecipientFilters!.Select(filter =>
             (Filter: filter, Field: fieldsByCatalog[question.CatalogId!.Value].GetValueOrDefault(filter.FieldId)))).ToArray();
 

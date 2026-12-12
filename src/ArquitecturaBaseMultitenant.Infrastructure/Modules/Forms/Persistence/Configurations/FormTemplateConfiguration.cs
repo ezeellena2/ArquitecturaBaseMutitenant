@@ -15,6 +15,8 @@ internal sealed class FormTemplateConfiguration : IEntityTypeConfiguration<FormT
         builder.HasKey(template => template.Id);
         builder.HasOne<FormTemplateCategory>().WithMany().HasForeignKey(template => template.CategoryId)
             .HasConstraintName(FormsForeignKeys.FormTemplateCategory).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FormTemplateCategory>().WithMany().HasForeignKey(template => template.PublishedCategoryId)
+            .HasConstraintName(FormsForeignKeys.FormTemplatePublishedCategory).OnDelete(DeleteBehavior.Restrict);
         builder.Property(template => template.Draft).HasColumnType("jsonb");
         builder.Property(template => template.Name).HasMaxLength(FormsTextLimits.FormName);
         builder.Property(template => template.State).HasConversion<string>().HasMaxLength(TextLimits.ShortName);

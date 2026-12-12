@@ -85,6 +85,7 @@ public sealed class CapabilityCoverageTests
         "POST api/organization/forms/{id}/own-records/{recordid}/void",
         "POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/retry",
         "POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/recipients/{recipientid}/retry",
+        "POST api/organization/forms/templates/{id}/use",
     ];
 
     // Las pendientes se eliminan cuando entra el writer de la acción. Las exclusiones tienen un motivo de canal.

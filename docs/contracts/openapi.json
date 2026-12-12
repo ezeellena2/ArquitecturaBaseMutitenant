@@ -82219,7 +82219,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Solo plantillas publicadas. Si la organización tiene copias vigentes, incluye la última y cuántas tiene.",
+        "description": "Solo plantillas publicadas. Si la organización tiene copias vigentes, incluye la última y cuántas tiene.",
         "parameters": [
           {
             "name": "page",
@@ -82344,7 +82344,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized; Http.Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82376,7 +82376,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82428,7 +82428,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Http.NotFound",
+            "description": "Not Found; Http.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82460,7 +82460,7 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected; General.Unexpected",
+            "description": "Internal Server Error; General.Unexpected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82484,38 +82484,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -82608,55 +82576,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -82683,7 +82602,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Categorías con alguna plantilla publicada paginadas por posición e Id.",
+        "description": "Categorías con alguna plantilla publicada paginadas por posición e Id.",
         "parameters": [
           {
             "name": "page",
@@ -82792,7 +82711,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized; Http.Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82824,7 +82743,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82876,7 +82795,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Http.NotFound",
+            "description": "Not Found; Http.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82908,7 +82827,7 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected; General.Unexpected",
+            "description": "Internal Server Error; General.Unexpected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82932,38 +82851,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -83056,55 +82943,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -83131,7 +82969,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Última versión publicada, con preguntas, catálogos y reglas de ejemplo del paquete.",
+        "description": "Última versión publicada, con preguntas, catálogos y reglas de ejemplo del paquete.",
         "parameters": [
           {
             "name": "id",
@@ -83218,7 +83056,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized; Http.Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -83250,7 +83088,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -83302,7 +83140,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Http.NotFound; Forms.Template.NotFound",
+            "description": "Not Found; Http.NotFound; Forms.Template.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -83326,26 +83164,6 @@
                       "status": 404,
                       "detail": "We couldn't find what you're looking for.",
                       "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos el formulario.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find the form.",
-                      "code": "Forms.Definition.NotFound",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -83374,7 +83192,7 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected; General.Unexpected",
+            "description": "Internal Server Error; General.Unexpected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -83398,38 +83216,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -83523,62 +83309,6 @@
           },
           {
             "status": 404,
-            "code": "Forms.Definition.NotFound",
-            "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
-            "status": 404,
             "code": "Forms.Template.NotFound",
             "field": null,
             "es": "No encontramos la plantilla.",
@@ -83604,7 +83334,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Ofrece un prefijo libre en esta organización.",
+        "description": "Ofrece un prefijo libre en esta organización.",
         "parameters": [
           {
             "name": "id",
@@ -83636,7 +83366,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized; Http.Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -83668,7 +83398,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -83720,7 +83450,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Http.NotFound; Forms.Template.NotFound",
+            "description": "Not Found; Http.NotFound; Forms.Template.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -83744,26 +83474,6 @@
                       "status": 404,
                       "detail": "We couldn't find what you're looking for.",
                       "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos el formulario.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find the form.",
-                      "code": "Forms.Definition.NotFound",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -83792,7 +83502,7 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected; General.Unexpected",
+            "description": "Internal Server Error; General.Unexpected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -83816,38 +83526,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -83941,62 +83619,6 @@
           },
           {
             "status": 404,
-            "code": "Forms.Definition.NotFound",
-            "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
-            "status": 404,
             "code": "Forms.Template.NotFound",
             "field": null,
             "es": "No encontramos la plantilla.",
@@ -84022,7 +83644,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Crea el borrador en esta organización desde la versión publicada. Si trae catálogos pide además formcatalogs.manage.",
+        "description": "Crea el borrador en esta organización desde la versión publicada. Si trae catálogos pide además formcatalogs.manage.",
         "parameters": [
           {
             "name": "id",
@@ -84217,7 +83839,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized; Http.Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -84249,7 +83871,7 @@
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Http.Forbidden; Legal.AcceptanceRequired; Forms.Template.CatalogPermissionRequired",
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Template.CatalogPermissionRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -84321,7 +83943,7 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Http.NotFound; Forms.Template.NotFound",
+            "description": "Not Found; Http.NotFound; Forms.Template.NotFound; Forms.Definition.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -84348,26 +83970,6 @@
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Forms.Definition.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos el formulario.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find the form.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Template.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -84385,6 +83987,26 @@
                       "status": 404,
                       "detail": "We couldn't find the template.",
                       "code": "Forms.Template.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el formulario.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the form.",
+                      "code": "Forms.Definition.NotFound",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -84487,7 +84109,7 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected; General.Unexpected",
+            "description": "Internal Server Error; General.Unexpected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -84511,38 +84133,6 @@
                       "status": 500,
                       "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
                       "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -84635,62 +84225,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 404,
-            "code": "Forms.Definition.NotFound",
-            "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -84740,6 +84274,13 @@
             "en": "To use this template you need to manage catalogs."
           },
           {
+            "status": 404,
+            "code": "Forms.Definition.NotFound",
+            "field": null,
+            "es": "No encontramos el formulario.",
+            "en": "We couldn't find the form."
+          },
+          {
             "status": 409,
             "code": "Forms.Definition.PrefixTaken",
             "field": "prefix",
@@ -84759,7 +84300,7 @@
           "forms.manage"
         ],
         "x-module-gate": "feature:forms",
-        "x-idempotency-mode": "BufferedJson"
+        "x-idempotency-mode": "DurableReference"
       }
     },
     "/api/platform/forms/settings": {
@@ -85768,38 +85309,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -85883,13 +85392,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -86302,38 +85804,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -86417,13 +85887,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -86709,38 +86172,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -86824,13 +86255,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -87124,38 +86548,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -87239,13 +86631,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 404,
@@ -87537,38 +86922,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -87652,13 +87005,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -88117,38 +87463,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -88232,13 +87546,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -88544,38 +87851,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -88659,13 +87934,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 404,
@@ -89153,38 +88421,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -89268,13 +88504,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -89730,38 +88959,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -89845,13 +89042,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -90174,38 +89364,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -90289,13 +89447,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -90699,38 +89850,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -90814,13 +89933,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -91237,38 +90349,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -91352,13 +90432,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -91770,38 +90843,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -91885,13 +90926,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -92327,38 +91361,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -92442,13 +91444,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -172609,6 +171604,13 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "lastPublishedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -184180,6 +183182,7 @@
         "type": "object",
         "properties": {
           "name": {
+            "maxLength": 80,
             "type": [
               "null",
               "string"

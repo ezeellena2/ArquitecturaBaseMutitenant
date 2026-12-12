@@ -31,6 +31,8 @@ public static class FormsModule
         services.AddSingleton<IPersistenceModelContributor, FormsModelContributor>();
         services.AddScoped<IFormCatalogRepository, FormCatalogRepository>();
         services.AddScoped<IFormCatalogReader, FormCatalogReader>();
+        services.AddScoped<IFormTemplateRepository, FormTemplateRepository>();
+        services.AddScoped<IFormTemplateReader, FormTemplateReader>();
         services.AddReportDataset<FormCatalogDatasetSource>();
         services.AddReportDataset<FormSubmissionDatasetSource>();
         services.AddScoped<IFormPersonDataRepository, FormPersonDataRepository>();
@@ -52,6 +54,9 @@ public static class FormsModule
         services.AddScoped<IFormReader, FormReader>();
         services.AddScoped<IFormRuleRepository, FormRuleRepository>();
         services.AddScoped<IFormEntryReader, FormEntryReader>();
+        services.AddScoped<IFormTemplateLibraryReader, FormTemplateLibraryReader>();
+        services.AddScoped<IFormTemplateSuggestionReader, FormTemplateSuggestionReader>();
+        services.AddScoped<IFormTemplateUsageRepository, FormTemplateUsageRepository>();
         services.AddScoped<IFormRecordActionReader, FormRecordActionReader>();
         services.AddScoped<FormRecordReader>();
         services.AddScoped<IFormRecordReader>(provider => provider.GetRequiredService<FormRecordReader>());

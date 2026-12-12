@@ -10,6 +10,9 @@ public sealed record FormStoredDetailRow(Guid Id, string Name, string Prefix, bo
     string DraftJson, FormStoredActiveVersionRow? ActiveVersion, FormStoredPublicationRow? Publication, DateTime ModifiedAtUtc,
     Guid? ModifiedBy, uint Version, DateTime? DeactivatedAtUtc, Guid? DeactivatedByUserId, int LastRecordNumber)
 {
+    public Guid? SourceTemplateId { get; init; }
+    public int? SourceTemplateVersion { get; init; }
+
     /// <summary>Si tiene respuestas (<c>LastRecordNumber &gt; 0</c>): las respuestas no se borran.</summary>
     public bool HasRecords => LastRecordNumber > 0;
 

@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormRuleService(IFormRuleRepository revisions, IFormPublicationRepository publications, IFormReader forms,
-    FormRuleOptionsBuilder options, FormRuleAccessGuard access, FormRuleReferenceGuard references, IUnitOfWork unitOfWork,
+    FormRuleOptionsBuilder options, FormRuleAccessGuard access, FormRuleReferenceGuard references, FormTemplateRuleSuggestionsBuilder suggestions, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<FormRuleService> logger)
     : IFormRuleService
 {
@@ -24,7 +24,9 @@ internal sealed class FormRuleService(IFormRuleRepository revisions, IFormPublic
             var form = await CheckFormAsync(formId, ct);
             if (form.IsFailure) return form.Error;
             var current = await revisions.FindCurrentAsync(formId, ct);
-            return await options.DescribeAsync(form.Value.Name, current, await ReadQuestionsAsync(form.Value, ct), form.Value.ActiveVersion is not null, ct);
+            var questions = await ReadQuestionsAsync(form.Value, ct);
+            var response = await options.DescribeAsync(form.Value.Name, current, questions, form.Value.ActiveVersion is not null, ct);
+            return current is null ? await suggestions.ApplyAsync(form.Value, questions, response, ct) : response;
         });
 
     public Task<Result<FormRuleRevisionUpdatedResponse>> UpdateAsync(Guid formId, int revision, IReadOnlyList<FormRule>? rules, CancellationToken ct) =>
@@ -95,7 +97,7 @@ internal sealed class FormRuleService(IFormRuleRepository revisions, IFormPublic
         var catalogQuestions = await references.LockCatalogsAsync(normalized, questions, ct);
         var checkedOptions = await options.CheckReferencesAsync(normalized, questions, catalogQuestions, current?.ReadRules() ?? [], ct);
         if (checkedOptions.IsFailure) return checkedOptions.Error;
-        if (current?.HasSameRules(normalized) == true || (current is null && normalized.Count == 0))
+        if (current?.HasSameRules(normalized) == true || (current is null && normalized.Count == 0 && form.SourceTemplateId is null))
             return new FormRuleRevisionUpdatedResponse(expectedRevision);
 
         var saved = FormRuleSet.Seal(formId, checked(expectedRevision + 1), normalized, actor.Value, clock.GetUtcNow().UtcDateTime,

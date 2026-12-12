@@ -238,6 +238,36 @@
     }
   },
   {
+    "topicKey": "forms.library",
+    "routeKey": "business.forms",
+    "accesses": ["Business"],
+    "permission": "forms.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Biblioteca de formularios",
+      "en": "Form library"
+    },
+    "files": {
+      "es": "forms/library.es.md",
+      "en": "forms/library.en.md"
+    }
+  },
+  {
+    "topicKey": "platform.formTemplates",
+    "routeKey": "platform.formTemplates",
+    "accesses": ["Platform"],
+    "permission": "platform.formtemplates.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Plantillas de formularios",
+      "en": "Form templates"
+    },
+    "files": {
+      "es": "platform/form-templates.es.md",
+      "en": "platform/form-templates.en.md"
+    }
+  },
+  {
     "topicKey": "platform.operators",
     "routeKey": "platform.operators",
     "accesses": [

@@ -332,4 +332,5 @@
   <data name="Forms.TemplateCategory.NotFound" xml:space="preserve"><value>We couldn't find the category.</value></data>
   <data name="Forms.TemplateCategory.InUse" xml:space="preserve"><value>The category has templates and can't be deleted.</value></data>
   <data name="Forms.TemplateCategory.MoveOutOfRange" xml:space="preserve"><value>The category is already at that end.</value></data>
+  <data name="Forms.Template.ChangeRule" xml:space="preserve"><value>Rule {0}</value></data>
 </root>

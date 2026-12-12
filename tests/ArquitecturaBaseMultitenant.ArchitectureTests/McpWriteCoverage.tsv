@@ -64,6 +64,7 @@ POST api/organization/forms/{id}/own-records/{recordid}/corrections	E21: la corr
 POST api/organization/forms/{id}/own-records/{recordid}/void	E21: la anulación propia requiere al autor autenticado de la respuesta.
 POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/retry	E21: la decisión de volver a ejecutar conserva quién la solicitó y vuelve a comprobar los permisos y la versión.
 POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/recipients/{recipientid}/retry	E21: reintentar un destinatario conserva quién lo solicitó y respeta la revisión de entrega ambigua.
+POST api/organization/forms/templates/{id}/use	E22: la persona elige la plantilla, confirma el nombre y el prefijo y autoriza la copia de los catálogos en su organización.
 POST api/organization/integrations	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/integrations/{id}/revoke	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/integrations/{id}/rotate	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.

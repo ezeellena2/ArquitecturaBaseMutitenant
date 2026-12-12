@@ -11,7 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <summary>Reglas de forma, orden, condiciones y datos de mensajes. La existencia de las referencias se comprueba bajo bloqueo.</summary>
 internal static class FormRulesPolicy
 {
-    public static Result Check(IReadOnlyList<FormRule>? rules, IReadOnlyList<FormDraftQuestion> questions)
+    public static Result Check(IReadOnlyList<FormRule>? rules, IReadOnlyList<FormDraftQuestion> questions,
+        bool unresolvedOrganizationTargets = false)
     {
         if (rules is null) return FieldErrors.On(FormRuleErrors.Invalid, "rules");
         if (rules.Count > FormRuleSet.MaxRules || rules.Any(rule => rule?.Actions?.Count > FormRuleSet.MaxSteps
@@ -22,7 +23,7 @@ internal static class FormRulesPolicy
         var pdfEvent = hasApproval ? FormRuleEvent.Approved : FormRuleEvent.Received;
         for (var index = 0; index < rules.Count; index++)
         {
-            var result = CheckRule(rules[index], index, byField, pdfEvent);
+            var result = CheckRule(rules[index], index, byField, pdfEvent, unresolvedOrganizationTargets);
             if (result.IsFailure) return result;
         }
         return Result.Success();
@@ -40,7 +41,8 @@ internal static class FormRulesPolicy
     public static bool AttachesPdf(FormRuleAction action) => action.Kind == FormRuleActionKind.SendCustomerPdf
         || (RequiresMessage(action.Kind) && action.AttachPdf == true);
 
-    private static Result CheckRule(FormRule? rule, int index, IReadOnlyDictionary<Guid, FormDraftQuestion> questions, FormRuleEvent pdfEvent)
+    private static Result CheckRule(FormRule? rule, int index, IReadOnlyDictionary<Guid, FormDraftQuestion> questions, FormRuleEvent pdfEvent,
+        bool unresolvedOrganizationTargets)
     {
         var path = $"rules[{index}]";
         if (rule is null || !Enum.IsDefined(rule.Event) || rule.Conditions is null || rule.Actions is not { Count: > 0 })
@@ -59,7 +61,7 @@ internal static class FormRulesPolicy
             var action = rule.Actions[actionIndex];
             var actionPath = $"{path}.actions[{actionIndex}]";
             var isLast = actionIndex == rule.Actions.Count - 1;
-            var result = CheckAction(action, actionPath, questions, rule.Event, pdfEvent, builtPdf, isLast);
+            var result = CheckAction(action, actionPath, questions, rule.Event, pdfEvent, builtPdf, isLast, unresolvedOrganizationTargets);
             if (result.IsFailure) return result;
             builtPdf |= action.Kind == FormRuleActionKind.BuildPdf;
         }
@@ -73,9 +75,10 @@ internal static class FormRulesPolicy
     }
 
     private static Result CheckAction(FormRuleAction? action, string path, IReadOnlyDictionary<Guid, FormDraftQuestion> questions,
-        FormRuleEvent ruleEvent, FormRuleEvent pdfEvent, bool builtPdf, bool isLast)
+        FormRuleEvent ruleEvent, FormRuleEvent pdfEvent, bool builtPdf, bool isLast, bool unresolvedOrganizationTargets)
     {
-        if (action is null || !Enum.IsDefined(action.Kind) || !ValidTarget(action, questions)) return FieldErrors.On(FormRuleErrors.Invalid, path);
+        if (action is null || !Enum.IsDefined(action.Kind) || !ValidTarget(action, questions, unresolvedOrganizationTargets))
+            return FieldErrors.On(FormRuleErrors.Invalid, path);
         var attaches = AttachesPdf(action);
         if ((attaches || action.Kind == FormRuleActionKind.BuildPdf) && ruleEvent != pdfEvent || attaches && !builtPdf
             || action.Kind == FormRuleActionKind.RequestApproval && (!isLast || ruleEvent != FormRuleEvent.Received))
@@ -101,22 +104,24 @@ internal static class FormRulesPolicy
         return Result.Success();
     }
 
-    private static bool ValidTarget(FormRuleAction action, IReadOnlyDictionary<Guid, FormDraftQuestion> questions) => action.Kind switch
+    private static bool ValidTarget(FormRuleAction action, IReadOnlyDictionary<Guid, FormDraftQuestion> questions,
+        bool unresolvedOrganizationTargets) => action.Kind switch
     {
-        FormRuleActionKind.RequestApproval or FormRuleActionKind.NotifyRole => Supplied(action.RoleId),
-        FormRuleActionKind.NotifyMember => Supplied(action.UserId),
+        FormRuleActionKind.RequestApproval or FormRuleActionKind.NotifyRole => unresolvedOrganizationTargets || Supplied(action.RoleId),
+        FormRuleActionKind.NotifyMember => unresolvedOrganizationTargets || Supplied(action.UserId),
         FormRuleActionKind.SendCustomerPdf => action.FieldId is { } fieldId && questions.GetValueOrDefault(fieldId) is
             { CatalogId: not null, Type: FormQuestionType.Choice, RowsOf: null },
-        FormRuleActionKind.SendEmail => ValidEmailTarget(action.EmailRecipient, questions),
+        FormRuleActionKind.SendEmail => ValidEmailTarget(action.EmailRecipient, questions, unresolvedOrganizationTargets),
         _ => true,
     };
 
-    private static bool ValidEmailTarget(FormRuleEmailRecipient? recipient, IReadOnlyDictionary<Guid, FormDraftQuestion> questions) => recipient?.Kind switch
+    private static bool ValidEmailTarget(FormRuleEmailRecipient? recipient, IReadOnlyDictionary<Guid, FormDraftQuestion> questions,
+        bool unresolvedOrganizationTargets) => recipient?.Kind switch
     {
         FormEmailRecipientKind.Submitter => true,
-        FormEmailRecipientKind.Role => Supplied(recipient.RoleId),
-        FormEmailRecipientKind.Member => Supplied(recipient.UserId),
-        FormEmailRecipientKind.Address => Email.Create(recipient.Address).IsSuccess,
+        FormEmailRecipientKind.Role => unresolvedOrganizationTargets || Supplied(recipient.RoleId),
+        FormEmailRecipientKind.Member => unresolvedOrganizationTargets || Supplied(recipient.UserId),
+        FormEmailRecipientKind.Address => unresolvedOrganizationTargets || Email.Create(recipient.Address).IsSuccess,
         FormEmailRecipientKind.Answer => recipient.FieldId is { } id && questions.GetValueOrDefault(id) is { RowsOf: null, Type: FormQuestionType.Email },
         _ => false,
     };

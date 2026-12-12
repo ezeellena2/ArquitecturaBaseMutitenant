@@ -12,7 +12,11 @@ public sealed record FormTemplateFilterCountsResponse(int All, int Draft, int Pu
 
 public sealed record FormTemplateDetailResponse(Guid Id, FormTemplateState State, FormTemplateCategoryLabel Category,
     FormTemplateDraft Draft, bool HasUnpublishedChanges, FormTemplatePublishedResponse? PublishedVersion,
-    FormTemplateRetiredResponse? Retired, int UsedByCount, uint Version);
+    FormTemplateRetiredResponse? Retired, int UsedByCount, uint Version)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? LastPublishedAtUtc { get; init; }
+}
 
 public sealed record FormTemplatePublishedResponse(int Number, DateTime PublishedAtUtc, string PublishedBy);
 

@@ -24,6 +24,9 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
     /// <summary>Filtros por destinatario de una pregunta: uno por campo con papel «Filtro» (E16).</summary>
     public const int MaxRecipientFilters = FormCatalogField.MaxActive;
 
+    /// <summary>Catálogo de la plantilla a catálogo original de la copia. No forma parte de una publicación del formulario.</summary>
+    public IReadOnlyDictionary<Guid, Guid>? SourceTemplateCatalogs { get; init; }
+
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -34,7 +37,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         new(CurrentFormat, audience, submitLabel, [], []);
 
     public string ToJson() => JsonSerializer.Serialize(
-        new StoredDraft(Format, Audience, SubmitLabel, Questions, Titles.Count == 0 ? null : Titles, AppOnly), JsonOptions);
+        new StoredDraft(Format, Audience, SubmitLabel, Questions, Titles.Count == 0 ? null : Titles, AppOnly, SourceTemplateCatalogs), JsonOptions);
 
     public static FormDraft FromJson(string json)
     {
@@ -42,7 +45,10 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         var stored = JsonSerializer.Deserialize<StoredDraft>(json, JsonOptions)
             ?? throw new InvalidOperationException("The form draft JSON is empty.");
         return new FormDraft(stored.Format <= 0 ? CurrentFormat : stored.Format, stored.Audience,
-            stored.SubmitLabel ?? string.Empty, stored.Questions ?? [], stored.Titles ?? [], stored.AppOnly);
+            stored.SubmitLabel ?? string.Empty, stored.Questions ?? [], stored.Titles ?? [], stored.AppOnly)
+        {
+            SourceTemplateCatalogs = stored.SourceTemplateCatalogs,
+        };
     }
 
     public static IReadOnlyList<FormDraftQuestion> QuestionsFromJson(string json)
@@ -68,9 +74,14 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         return Convert.ToHexStringLower(digest);
     }
 
+    /// <summary>Valida un paquete de biblioteca con las identidades locales que van a conservar sus copias.</summary>
+    public static Result<FormDraft> FromTemplateInputs(FormAudience audience, string? submitLabel,
+        IReadOnlyList<FormDraftQuestionInput> questions, IReadOnlyList<FormDraftTitleInput> titles) =>
+        Build(null, audience, submitLabel, questions, titles, null, useLocalIdentities: true);
+
     internal static Result<FormDraft> Build(FormDraft? current, FormAudience audience, string? submitLabel,
         IReadOnlyList<FormDraftQuestionInput> questions, IReadOnlyList<FormDraftTitleInput> titles,
-        IReadOnlySet<Guid>? publishedFieldIds, bool appOnly = false)
+        IReadOnlySet<Guid>? publishedFieldIds, bool appOnly = false, bool useLocalIdentities = false)
     {
         ArgumentNullException.ThrowIfNull(questions);
         ArgumentNullException.ThrowIfNull(titles);
@@ -97,15 +108,16 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         for (var index = 0; index < questions.Count; index++)
         {
             var input = questions[index];
-            if (input is null) return FormDraftErrors.QuestionInvalid(index);
+            if (input is null || useLocalIdentities && input.FieldId is null) return FormDraftErrors.QuestionInvalid(index);
             FormDraftQuestion? previous = null;
             if (input.FieldId is { } existingId)
             {
-                if (existingId == Guid.Empty || !previousQuestions.TryGetValue(existingId, out previous) || !seenFieldIds.Add(existingId))
+                if (existingId == Guid.Empty || !seenFieldIds.Add(existingId)
+                    || !useLocalIdentities && !previousQuestions.TryGetValue(existingId, out previous))
                     return FormDraftErrors.QuestionInvalid(index);
             }
 
-            var builtQuestion = BuildQuestion(index, input, previous, publishedFieldIds);
+            var builtQuestion = BuildQuestion(index, input, previous, publishedFieldIds, useLocalIdentities);
             if (builtQuestion.IsFailure) return builtQuestion.Error;
             builtQuestions.Add(builtQuestion.Value);
         }
@@ -120,10 +132,12 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         for (var index = 0; index < titles.Count; index++)
         {
             var input = titles[index];
-            if (input is null) return InvalidField("Validation.Failed", "Invalid section title.", $"titles.{index}");
+            if (input is null || useLocalIdentities && input.TitleId is null)
+                return InvalidField("Validation.Failed", "Invalid section title.", $"titles.{index}");
             if (input.TitleId is { } existingTitleId)
             {
-                if (existingTitleId == Guid.Empty || !previousTitles.ContainsKey(existingTitleId) || !seenTitleIds.Add(existingTitleId))
+                if (existingTitleId == Guid.Empty || !seenTitleIds.Add(existingTitleId)
+                    || !useLocalIdentities && !previousTitles.ContainsKey(existingTitleId))
                     return InvalidField("Validation.Failed", "Invalid section title identity.", $"titles.{index}");
             }
 
@@ -135,11 +149,14 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
             builtTitles.Add(new FormDraftTitle(input.TitleId ?? Guid.CreateVersion7(), text, input.Start));
         }
 
-        return new FormDraft(CurrentFormat, audience, cleanSubmitLabel, builtQuestions, builtTitles, appOnly);
+        return new FormDraft(CurrentFormat, audience, cleanSubmitLabel, builtQuestions, builtTitles, appOnly)
+        {
+            SourceTemplateCatalogs = current?.SourceTemplateCatalogs,
+        };
     }
 
     private static Result<FormDraftQuestion> BuildQuestion(int index, FormDraftQuestionInput input,
-        FormDraftQuestion? previous, IReadOnlySet<Guid>? publishedFieldIds)
+        FormDraftQuestion? previous, IReadOnlySet<Guid>? publishedFieldIds, bool useLocalIdentities)
     {
         if (!Enum.IsDefined(input.Type) || !ValidateFileBounds(input))
             return FormDraftErrors.QuestionInvalid(index);
@@ -154,9 +171,9 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         var (decimals, minSelections, maxSelections, presentation) = constraints.Value;
 
         var reemitIdentity = ShouldReemitFieldIdentity(input, previous, publishedFieldIds);
-        var fieldId = reemitIdentity ? Guid.CreateVersion7() : previous!.FieldId;
+        var fieldId = useLocalIdentities ? input.FieldId!.Value : reemitIdentity ? Guid.CreateVersion7() : previous!.FieldId;
 
-        var builtOptions = BuildOptions(index, input.Options ?? [], previous, reemitIdentity);
+        var builtOptions = BuildOptions(index, input.Options ?? [], previous, reemitIdentity, useLocalIdentities);
         if (builtOptions.IsFailure) return builtOptions.Error;
 
         if (CheckRecipientFilters(index, input) is { } invalidFilter) return invalidFilter;
@@ -278,7 +295,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
     }
 
     private static Result<IReadOnlyList<FormDraftChoice>> BuildOptions(int index, IReadOnlyList<FormDraftChoiceInput> options,
-        FormDraftQuestion? previous, bool reemitIdentity)
+        FormDraftQuestion? previous, bool reemitIdentity, bool useLocalIdentities)
     {
         var previousOptions = previous?.Options.ToDictionary(option => option.ChoiceId) ?? [];
         var seenChoiceIds = new HashSet<Guid>();
@@ -286,9 +303,10 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
 
         foreach (var option in options)
         {
-            if (option is null) return FormDraftErrors.QuestionInvalid(index);
+            if (option is null || useLocalIdentities && option.ChoiceId is null) return FormDraftErrors.QuestionInvalid(index);
             if (option.ChoiceId is { } existingId
-                && (existingId == Guid.Empty || !previousOptions.ContainsKey(existingId) || !seenChoiceIds.Add(existingId)))
+                && (existingId == Guid.Empty || !seenChoiceIds.Add(existingId)
+                    || !useLocalIdentities && !previousOptions.ContainsKey(existingId)))
             {
                 return FormDraftErrors.QuestionInvalid(index);
             }
@@ -296,7 +314,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
             var label = (option.Label ?? string.Empty).Trim();
             if (label.Length > FormsTextLimits.ChoiceLabel) return FormDraftErrors.QuestionInvalid(index);
 
-            var choiceId = reemitIdentity || option.ChoiceId is null ? Guid.CreateVersion7() : option.ChoiceId.Value;
+            var choiceId = reemitIdentity && !useLocalIdentities || option.ChoiceId is null ? Guid.CreateVersion7() : option.ChoiceId.Value;
             built.Add(new FormDraftChoice(choiceId, label));
         }
 
@@ -340,7 +358,8 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
 
     private sealed record StoredDraft(int Format, FormAudience Audience, string SubmitLabel,
         IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly,
+        IReadOnlyDictionary<Guid, Guid>? SourceTemplateCatalogs);
 
     private sealed record CanonicalVersionContent(int Format, string Name, FormAudience Audience, string SubmitLabel,
         IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles,

@@ -109,6 +109,12 @@ Corregir crea una revisión con el mismo número y vuelve a aplicar las reglas s
 
 El Asistente prepara `formrecords.void@1` por formulario y número de respuesta. La persona confirma el motivo en el diálogo habitual. La baja, la corrección, la aprobación y los reintentos identifican a la persona que los confirma. Los borradores de reglas y de diseño de PDF se escriben como definiciones completas desde su pantalla. [Acciones del Asistente](asistente.md#acciones-crear-editar-y-eliminar-etapa-acciones-del-asistente) · [Avisos por WhatsApp](whatsapp.md#avisos-de-formularios-y-vínculo-personal-e21).
 
+## Biblioteca de formularios (E22)
+
+En Organización, **Desde una plantilla** abre `/org/formularios/biblioteca` con `forms.manage`. El listado y la vista previa leen la versión publicada. **Usar plantilla** crea un borrador y reserva su prefijo en una transacción. Si hay catálogos, también se necesita `formcatalogs.manage`. Cada organización ve sus propias copias y cuenta una sola vez en el total de organizaciones que usaron la plantilla.
+
+En Plataforma, `platform.formtemplates.manage` permite administrar categorías y plantillas. Las escrituras piden confirmar la identidad y registran el motivo cuando corresponde. Publicar valida el paquete y el perfil de WhatsApp sin comunicarse con Meta. Las versiones publicadas quedan selladas. Retirar una plantilla impide crear copias nuevas y conserva las existentes. Las reglas sugeridas se aplican cuando una persona las revisa, elige los roles locales y guarda las reglas del formulario.
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |

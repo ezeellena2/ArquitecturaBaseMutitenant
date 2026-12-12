@@ -30,7 +30,7 @@ public sealed class FormLibraryContractTests
         var paths = contract.RootElement.GetProperty("paths");
         var copy = paths.GetProperty(Business + "/templates/{id}/use").GetProperty("post");
         Assert.Equal(Permissions.Forms.Manage, Assert.Single(copy.GetProperty("x-permissions").EnumerateArray()).GetString());
-        Assert.Equal("BufferedJson", copy.GetProperty("x-idempotency-mode").GetString());
+        Assert.Equal("DurableReference", copy.GetProperty("x-idempotency-mode").GetString());
         var created = copy.GetProperty("responses").GetProperty("201");
         Assert.True(created.GetProperty("headers").TryGetProperty("Location", out _));
         Assert.EndsWith("/FormDetailResponse",

@@ -23,6 +23,7 @@ public sealed class FormTemplate : Entity, IGlobalSecurityAudited, IVersioned
     public FormTemplateState State { get; private set; }
     public string Draft { get; private set; } = null!;
     public Guid? PublishedVersionId { get; private set; }
+    public Guid? PublishedCategoryId { get; private set; }
     public DateTime? LastPublishedAtUtc { get; private set; }
     public bool HasUnpublishedChanges { get; private set; }
     public DateTime? RetiredAtUtc { get; private set; }
@@ -52,8 +53,10 @@ public sealed class FormTemplate : Entity, IGlobalSecurityAudited, IVersioned
         if (draft.Name.Length > FormsTextLimits.FormName) return FormTemplateErrors.Invalid;
         if (FormTemplatePackage.Read(Draft).ContentHash != draft.ContentHash) Draft = draft.Json;
         Name = draft.Name;
+        // Las plantillas publicadas antes de agregar la columna siguen mostrando su última categoría vigente.
+        if (current is not null) PublishedCategoryId ??= CategoryId;
         CategoryId = categoryId;
-        HasUnpublishedChanges = draft.ContentHash != current?.ContentHash;
+        HasUnpublishedChanges = draft.ContentHash != current?.ContentHash || CategoryId != PublishedCategoryId;
         return Result.Success();
     }
 
@@ -74,6 +77,7 @@ public sealed class FormTemplate : Entity, IGlobalSecurityAudited, IVersioned
         var version = current?.Number == number ? null
             : FormTemplateVersion.Seal(Id, number, FormTemplatePackage.Read(Draft), operatorId, reason.Trim(), atUtc);
         PublishedVersionId = version?.Id ?? current!.Id;
+        PublishedCategoryId = CategoryId;
         State = FormTemplateState.Published;
         LastPublishedAtUtc = atUtc;
         HasUnpublishedChanges = false;

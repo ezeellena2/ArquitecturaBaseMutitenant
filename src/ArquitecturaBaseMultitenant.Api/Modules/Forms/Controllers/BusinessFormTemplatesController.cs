@@ -5,12 +5,12 @@ using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using Microsoft.FeatureManagement.Mvc;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.FeatureManagement.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 
@@ -21,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.Manage)]
-public sealed class BusinessFormTemplatesController : ControllerBase
+public sealed class BusinessFormTemplatesController(IFormTemplateLibraryService library, IFormTemplateUseService usage) : ControllerBase
 {
     [HttpGet("templates")]
     [ProducesResponseType<PagedResult<FormLibraryItemResponse>>(200)]
@@ -30,8 +30,14 @@ public sealed class BusinessFormTemplatesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult List([FromQuery] FormLibraryListHttpQuery query) => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> List([FromQuery] FormLibraryListHttpQuery query, CancellationToken ct) =>
+        (await library.ListAsync(new FormLibraryListRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+            Search = query.Search,
+            CategoryId = query.CategoryId,
+        }, ct)).ToActionResult(this);
 
     [HttpGet("template-categories")]
     [ProducesResponseType<PagedResult<FormLibraryCategoryResponse>>(200)]
@@ -40,8 +46,13 @@ public sealed class BusinessFormTemplatesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListCategories([FromQuery] FormLibraryCategoryHttpQuery query) => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListCategories([FromQuery] FormLibraryCategoryHttpQuery query, CancellationToken ct) =>
+        (await library.ListCategoriesAsync(new FormLibraryCategoryRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+            Search = query.Search,
+        }, ct)).ToActionResult(this);
 
     [HttpGet("templates/{id:guid}")]
     [ProducesResponseType<FormLibraryDetailResponse>(200)]
@@ -49,8 +60,8 @@ public sealed class BusinessFormTemplatesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult Get([FromRoute] Guid id) => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken ct) =>
+        (await library.GetAsync(id, ct)).ToActionResult(this);
 
     [HttpGet("templates/{id:guid}/use-proposal")]
     [ProducesResponseType<FormTemplateUseProposalResponse>(200)]
@@ -58,11 +69,12 @@ public sealed class BusinessFormTemplatesController : ControllerBase
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetUseProposal([FromRoute] Guid id) => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetUseProposal([FromRoute] Guid id, CancellationToken ct) =>
+        (await usage.GetProposalAsync(id, ct)).ToActionResult(this);
 
     [HttpPost("templates/{id:guid}/use")]
-    [Idempotent(Mode = IdempotencyMode.BufferedJson)]
+    [IdempotencyDurable]
+    [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [ProducesResponseType<FormDetailResponse>(201)]
     [ProducesProblem(400)]
     [ProducesProblem(401)]
@@ -71,6 +83,7 @@ public sealed class BusinessFormTemplatesController : ControllerBase
     [ProducesProblem(409)]
     [ProducesProblem(422)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult Use([FromRoute] Guid id, [FromBody] UseFormTemplateHttpRequest request) => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Use([FromRoute] Guid id, [FromBody] UseFormTemplateHttpRequest request, CancellationToken ct) =>
+        (await usage.UseAsync(new UseFormTemplateRequest(id, request.Name, request.Prefix), ct))
+        .ToReferencedResult(this);
 }

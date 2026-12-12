@@ -33,6 +33,11 @@ public static class FormsModule
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
         services.AddSingleton<IAuditTextSource, FormsAuditTextSource>();
         services.AddScoped<IFormCatalogService, FormCatalogService>();
+        services.AddScoped<IFormTemplateCategoryService, FormTemplateCategoryService>();
+        services.AddScoped<IFormTemplateService, FormTemplateService>();
+        services.AddScoped<FormTemplateAuditWriter>();
+        services.AddScoped<FormTemplateDraftBuilder>();
+        services.AddScoped<FormTemplatePublicationPolicy>();
         services.AddScoped<FormCatalogItemEditor>();
         services.AddScoped<FormCatalogFieldEditor>();
         services.AddScoped<FormCatalogPositionGuard>();
@@ -60,6 +65,11 @@ public static class FormsModule
         services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();
         services.AddScoped<IFormSettingsService, FormSettingsService>();
         services.AddScoped<IFormRuleService, FormRuleService>();
+        services.AddScoped<IFormTemplateLibraryService, FormTemplateLibraryService>();
+        services.AddScoped<FormTemplateCopyCreator>();
+        services.AddScoped<FormTemplateRuleSuggestionsBuilder>();
+        services.AddScoped<IFormTemplateUseService, FormTemplateUseService>();
+        services.AddScoped<IDurableIdempotencyContributor, FormTemplateUseIdempotencyContributor>();
         services.AddScoped<FormRuleAccessGuard>();
         services.AddScoped<FormRuleOptionsBuilder>();
         services.AddScoped<FormSettingsResolver>();

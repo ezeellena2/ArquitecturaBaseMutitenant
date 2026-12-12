@@ -111,6 +111,12 @@ public sealed class SortIndexTests(ApiFactory factory)
         ],
         ["Forms"] =
         [
+            // E22: la categoría y el uso agregado salen de relaciones de Plataforma.
+            new("FormTemplateReader.Sort", "name", new("platform", "FormTemplates", "Name")),
+            new("FormTemplateReader.Sort", "category", null),
+            new("FormTemplateReader.Sort", "state", new("platform", "FormTemplates", "State")),
+            new("FormTemplateReader.Sort", "usedByCount", null),
+            new("FormTemplateReader.Sort", "lastPublishedAtUtc", new("platform", "FormTemplates", "LastPublishedAtUtc")),
             // Formularios (E12, §3): un catálogo cuenta sus opciones y resume su estado con ellas; el nombre, el origen y el tipo
             // son columnas de la tabla.
             new("FormCatalogReader.Sort", "name", new("tenant", "FormCatalogs", "Name")),

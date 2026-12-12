@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -16,6 +17,10 @@ internal sealed partial class FormsContractContributor
     private const string TemplatePath = "/templates/{id}";
     private const string CategoryPath = "/template-categories/{id}";
 
+    private static bool IsLibraryPath(string relative) => relative is "/templates" or "/template-categories"
+        || relative.StartsWith("/templates/", StringComparison.Ordinal)
+        || relative.StartsWith("/template-categories/", StringComparison.Ordinal);
+
     private static void DescribeLibraryOperations(OpenApiDocument document)
     {
         foreach (var (path, item) in document.Paths)
@@ -25,9 +30,7 @@ internal sealed partial class FormsContractContributor
             if (!path.StartsWith(scope + "/", StringComparison.Ordinal)) continue;
 
             var relative = path[scope.Length..];
-            if (relative is not ("/templates" or "/template-categories") &&
-                !relative.StartsWith("/templates/", StringComparison.Ordinal) &&
-                !relative.StartsWith("/template-categories/", StringComparison.Ordinal)) continue;
+            if (!IsLibraryPath(relative)) continue;
             foreach (var (method, operation) in item.Operations ?? [])
             {
                 var idempotent = method == HttpMethod.Post &&
@@ -42,7 +45,8 @@ internal sealed partial class FormsContractContributor
                 operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(
                     platform ? "installed-management" : "feature:forms")!);
                 if (idempotent)
-                    operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create("BufferedJson")!);
+                    operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(
+                        relative == TemplatePath + "/use" ? nameof(IdempotencyMode.DurableReference) : nameof(IdempotencyMode.BufferedJson))!);
                 DescribeLibraryQuery(operation);
                 FormLibraryContractExamples.Response(relative, method, platform, operation);
             }
@@ -112,6 +116,7 @@ internal sealed partial class FormsContractContributor
         {
             Add(400, FormDefinitionErrors.PrefixInvalid, "prefix");
             Add(403, FormTemplateErrors.CatalogPermissionRequired);
+            Add(404, FormDefinitionErrors.NotFound);
             Add(409, FormDefinitionErrors.PrefixTaken, "prefix");
         }
         return errors;

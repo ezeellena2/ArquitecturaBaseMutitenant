@@ -27,6 +27,12 @@ internal sealed class FormPrefixResolver(IFormReader reader)
     public async Task<string> ProposeCopyAsync(string originalPrefix, CancellationToken ct) =>
         FormDefinition.SuggestCopyPrefix(originalPrefix, await reader.ListPrefixesAsync(ct));
 
+    internal async Task<string> ProposeTemplateAsync(string preferred, CancellationToken ct)
+    {
+        var taken = await reader.ListPrefixesAsync(ct);
+        return taken.Contains(preferred) ? FormDefinition.SuggestCopyPrefix(preferred, taken) : preferred;
+    }
+
     public async Task<Result> ValidateChangeAsync(FormDefinition definition, string? requestedPrefix, bool isPrefixLocked,
         CancellationToken ct)
     {

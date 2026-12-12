@@ -177,7 +177,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             row.Version,
             AsUtc(row.DeactivatedAtUtc),
             row.DeactivatedByUserId,
-            row.LastRecordNumber);
+            row.LastRecordNumber)
+        {
+            SourceTemplateId = row.SourceTemplateId,
+            SourceTemplateVersion = row.SourceTemplateVersion,
+        };
     }
 
     // El prefijo de un formulario borrado sigue reservado (E17): las dos lecturas del prefijo ven también los borrados, como el
@@ -714,7 +718,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
              state != null ? state.DeactivatedAtUtc : null,
              state != null ? state.DeactivatedByUserId : null,
              state != null && state.LastRecordNumber > 0,
-             state != null ? state.LastRecordNumber : 0)).SingleOrDefaultAsync(ct);
+             state != null ? state.LastRecordNumber : 0,
+             form.SourceTemplateId,
+             form.SourceTemplateVersion)).SingleOrDefaultAsync(ct);
 
     private IQueryable<FormStoredPublicationRow> QueryPublications(Guid tenantId, Guid formId, Guid? publicationId) =>
         from publication in context.Set<FormPublication>().AsNoTracking()
@@ -859,7 +865,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
 
     private sealed record FormHeaderAndStateProjection(Guid Id, string Name, string Prefix, FormAudience Audience, string Draft,
         DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId, DateTime? DeactivatedAtUtc,
-        Guid? DeactivatedByUserId, bool HasRecords, int LastRecordNumber);
+        Guid? DeactivatedByUserId, bool HasRecords, int LastRecordNumber, Guid? SourceTemplateId, int? SourceTemplateVersion);
 
     private sealed class FormSortRow
     {
