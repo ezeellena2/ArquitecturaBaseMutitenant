@@ -308,7 +308,6 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Assistant/
 │   │   │   │   ├── Email/  los avisos del tope, con el armado común de avisos del núcleo
 │   │   │   │   ├── Export/  exportación Markdown/PDF del chat
-│   │   │   │   │   └── Fonts/  fuente y licencia del PDF
 │   │   │   │   ├── Help/  lector y artículos bilingües aportados por el módulo
 │   │   │   │   │   └── Articles/
 │   │   │   │   │       ├── assistant/
@@ -336,6 +335,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │       ├── ReferenceData/  tarifas oficiales de Meta por vigencia
 │   │   │       ├── Retention/
 │   │   │       └── Webhook/
+│   │   ├── Pdf/  generación común de PDF A4
+│   │   │   └── Fonts/  fuente incrustada y licencia
 │   │   ├── Persistence/
 │   │   │   ├── AccessIndex/
 │   │   │   ├── Configurations/  una IEntityTypeConfiguration<T> por entidad
