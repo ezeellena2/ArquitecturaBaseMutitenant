@@ -34,6 +34,7 @@ public sealed class PermissionInclusionsTests
             ["forms.manage"] = ["forms.read"],
             ["forms.publish"] = ["forms.read"],
             ["formrecords.export"] = ["formrecords.read"],
+            ["formrecords.correct"] = ["formrecords.read"],
             ["formcatalogs.manage"] = ["formcatalogs.read"],
         }, Permissions.All.Where(code => Permissions.Inclusions.Of(code).Count > 0)
             .ToDictionary(code => code, code => Permissions.Inclusions.Of(code).ToArray()));

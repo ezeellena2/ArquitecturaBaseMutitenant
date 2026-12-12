@@ -111,6 +111,8 @@ internal sealed partial class FormsContractContributor
         foreach (var (path, item) in document.Paths.Where(pair => IsFormDefinitionPath(pair.Key) || pair.Key == PlatformSettings))
             foreach (var (method, operation) in item.Operations ?? [])
             {
+                if (WorkflowPermission(path) is not null)
+                    continue;
                 var platform = path == PlatformSettings;
                 var idempotent = IsFormsIdempotent(path, method);
                 var sharedPath = SharedRecordPath(path);
@@ -156,6 +158,7 @@ internal sealed partial class FormsContractContributor
                 if (IsRecordFilePath(sharedPath))
                     HttpFileContractDocumentation.Describe(operation, thumbnail: path.EndsWith("/thumbnail", StringComparison.Ordinal));
                 DescribeEntryOperation(document, path, method, operation);
+                DescribeWorkflowChanges(document, path, method, operation);
                 foreach (var response in operation.Responses?.Values.AsEnumerable() ?? [])
                     if (response.Content?.ContainsKey("application/json") == true)
                     { response.Content.Remove("text/plain"); response.Content.Remove("text/json"); }

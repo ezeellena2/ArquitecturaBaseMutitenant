@@ -1,0 +1,52 @@
+using ArquitecturaBaseMultitenant.Api.Authorization;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
+
+public sealed partial class BusinessFormRecordsController
+{
+    [HttpGet("{id:guid}/records/{recordId:guid}/workflow")]
+    [HasPermission(Permissions.Forms.RecordsRead)]
+    [ProducesResponseType<FormRecordWorkflowResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetWorkflow([FromRoute] Guid id, [FromRoute] Guid recordId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/records/{recordId:guid}/pdf")]
+    [HasPermission(Permissions.Forms.RecordsRead)]
+    [ProducesResponseType<byte[]>(200, "application/pdf")]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetPdf([FromRoute] Guid id,
+        [FromRoute] Guid recordId,
+        [FromQuery] Guid? documentId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/records/{recordId:guid}/history")]
+    [HasPermission(Permissions.Forms.RecordsRead)]
+    [ProducesResponseType<PagedResult<FormRecordHistoryResponse>>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetHistory([FromRoute] Guid id,
+        [FromRoute] Guid recordId,
+        [FromQuery] FormWorkflowPageHttpQuery query) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+}

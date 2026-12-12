@@ -169,10 +169,12 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
                 DescribePersonDataProblemProperties(problem.Properties);
             }
             DescribeFormSchemas(document, schemas);
+            DescribeWorkflowSchemas(document, schemas);
             DescribePersonDataSchemas(schemas);
         }
 
         DescribeFormsOperations(document);
+        DescribeWorkflowOperations(document);
         DescribePersonDataOperations(document);
 
         foreach (var (path, item) in document.Paths.Where(pair => pair.Key.StartsWith(Prefix, StringComparison.Ordinal)))

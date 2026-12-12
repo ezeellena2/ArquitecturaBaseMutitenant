@@ -80,6 +80,13 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
                     "Atención por WhatsApp (ADR 0038). La organización sale del token y el número de Meta; nunca del cuerpo.",
                     errors, idempotent: method == HttpMethod.Post && IsCreation(path), authenticated: true);
                 Append(operation, Description(path));
+                if (path == "/api/me/whatsapp/chats")
+                    Append(operation, "Organizaciones de la cuenta, chats vinculados o pendientes y vigencia de su ventana de avisos.");
+                if (path == "/api/me/whatsapp/chats/{linkId}/code")
+                    Append(operation, "Envía un código al teléfono verificado de la cuenta y cuenta en su tope diario.");
+                if (path == "/api/me/whatsapp/chats/{linkId}/link")
+                    Append(operation, "Verifica el código y vincula el chat. El linkId de una fila vinculada se puede usar en DELETE /api/me/whatsapp/conversations/{id}/link.");
+                DescribePersonalChatContractExamples(path, operation);
                 if (method == HttpMethod.Get && path.EndsWith("/forms", StringComparison.Ordinal))
                     Append(operation, " En E19, optionCounts y offerProblems incluyen las preguntas de catálogo del bloque con sus filtros por destinatario.");
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
@@ -93,6 +100,22 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
             }
 
         DescribeCrossModuleFormErrors(document);
+    }
+
+    private static void DescribePersonalChatContractExamples(string path, OpenApiOperation operation)
+    {
+        var sample = path switch
+        {
+            "/api/me/whatsapp/chats" => """{"items":[],"page":1,"pageSize":50,"totalCount":0,"totalPages":0,"hasPrevious":false,"hasNext":false}""",
+            "/api/me/whatsapp/chats/{linkId}/code" => """{"resendAfterSeconds":60}""",
+            "/api/me/whatsapp/chats/{linkId}/link" =>
+                """{"organizationId":"10000000-0000-4000-8000-000000000001","organizationName":"Acme","organizationStatus":"Active","link":"Linked","noticesUntilUtc":"2026-12-01T13:00:00Z","linkId":"10000000-0000-4000-8000-000000000002","displayNumber":"+54 9 11 5555 0100"}""",
+            _ => null,
+        };
+        if (sample is null || operation.Responses?.TryGetValue(path.EndsWith("/code", StringComparison.Ordinal) ? "202" : "200", out var response) != true
+            || response?.Content?.TryGetValue("application/json", out var media) != true || media is null) return;
+        media.Examples ??= new Dictionary<string, IOpenApiExample>(StringComparer.Ordinal);
+        media.Examples.TryAdd("e21.contract", new OpenApiExample { Value = JsonNode.Parse(sample) });
     }
 
     private static bool IsOwnPath(string path) => path.StartsWith("/api/organization/whatsapp/", StringComparison.Ordinal)
@@ -128,6 +151,8 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
         void Add(int status, string code, string? field = null) => errors.Add(new HttpContractError(status, code, field,
             Resources.GetString(code, CultureInfo.GetCultureInfo("es")) ?? code, Resources.GetString(code, CultureInfo.GetCultureInfo("en")) ?? code));
         if (AddNumberErrors(path, method, Add)) return errors;
+        if (path.StartsWith("/api/me/whatsapp/chats/{linkId}/", StringComparison.Ordinal))
+            Add(404, "WhatsApp.ChatLink.NotFound");
         if (path.EndsWith("/bot", StringComparison.Ordinal) && method == HttpMethod.Put)
         {
             Add(400, WhatsAppErrors.BotTooManyOptionsCode, "menu");

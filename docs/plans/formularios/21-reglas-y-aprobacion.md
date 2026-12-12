@@ -2,11 +2,12 @@
 
 **Estado:** pendiente · spec de la etapa 21 del bloque (decisiones 34, 78, 82, 91 a 93, 100, 106, 113, 114, 158, 159, 161, 166, 170, 177, 228, 230, 236, 237, 239, 240, 261 a 264, 266, 267, 275, 276, 281 y 282; la 240 cambia la 80, y la 266, la 267 y la 276, la 25, la 139, la 166 y la 209), con el [formato](plantilla.md) de las etapas. Corresponde a la etapa 4 de ArquitecturaBase, a la 3 de su carga desde la app (corregir y anular) y a la 3 y la 4 de sus renglones (T12). «Por resolver», el aviso a quien cargó y lo demás del motor son de allá (T14).
 
-**Partes.** Esta spec no entra en un solo archivo, así que sigue en otros tres, con las mismas secciones. Lo que no está en la tabla está acá.
+**Partes.** La especificación se completa en estos cuatro documentos.
 
 | Secciones | Archivo |
 | --- | --- |
-| «Adjuntar el PDF», el bloque en las reglas, el motor de acciones, los avisos y los correos, el chat en «Mi cuenta», Contrato y Datos | [datos y contrato](21-parte-datos-y-contrato.md) |
+| «Adjuntar el PDF», el bloque en las reglas, el motor de acciones, los avisos y los correos, el chat en «Mi cuenta» y contrato HTTP | [datos y contrato](21-parte-datos-y-contrato.md) |
+| Entidades, migraciones y puertos | [modelo y puertos](21-parte-modelo.md) |
 | «Corregir y anular» | [corregir y anular](21-parte-corregir-y-anular.md) |
 | La pregunta «Correo», Pasos, el detalle de «Acciones del asistente», «Textos de los errores», «La prueba con Meta», «Qué verificar al arrancar» y «Lo que ya se pagó allá» | [pasos y qué verificar](21-parte-pasos-y-verificar.md) |
 
@@ -83,29 +84,27 @@ Antes de empezar, en este orden:
 
 ## Pantallas
 
-**Redibujados y aprobados el 2026-11-26** (lienzo v188; decisión 287).
+Los tableros se aprobaron el 26/11/2026 en v189 (decisión 287) y siguen vigentes en v192. Los recorridos son `armar-las-reglas` y `aprobar-o-rechazar`. El ejemplo «Visita a cliente», versión 4, pide aprobación al rol Supervisor. Las reglas con bloque usan «Pedido de materiales».
 
-Aprobados en v189 (287), vigentes en v192, con el armado del front real de ArquitecturaBase (126 y 135) y los recorridos guiados `armar-las-reglas` y `aprobar-o-rechazar`. El ejemplo es «Visita a cliente», versión 4, que pide aprobación al rol Supervisor, con tres por aprobar; las reglas con el bloque usan «Pedido de materiales». Muestran solo lo que existe hasta acá (78). Lo que falta dice «Se redibujan», con su decisión.
-
-| Tablero | Qué muestra | Estado |
-| --- | --- | --- |
-| `FRM-Formularios-21` y su teléfono | la lista de la 20, con «Cargar», «Por aprobar» y «Quien solo aprueba» | Se redibujan: «Estado» y «Dónde se completa» en lugar de «En WhatsApp» (229); «Por aprobar» solo para quien aprueba y «Con algo por aprobar» en «Estado» (275); «Cargar» en el ⋮ (261) y el encabezado que ordena (264) |
-| `FRM-Editor-Reglas`, `M-FRM-Reglas` | las reglas, como una pestaña más, con su historial, las siete acciones, «Adjuntar el PDF» (113) y la plantilla para fuera de las 24 horas | Redibujados en la v175 con el 403 de «Ver respuestas» (239). Se redibujan: una opción que ya no está, nombrada y con su condición marcada (239), lo que se elige, en la pieza (262), y «Pedir aprobación» con sus dos casillas (276) |
-| `FRM-Editor-Reglas-Bloque` y `M-FRM-Reglas-Bloque` | las reglas de «Pedido de materiales»: «Algún ítem de Productos con…», el bloque en «Agregar dato» y en «Así llega» | `FRM-Editor-Reglas-Bloque`, redibujado en la v175 con el 403 al guardar (239). Se redibujan: lo que se elige, en la pieza (262) |
-| `FRM-Pdf` | el diseño, con tres estilos: Clásico, Moderno y Compacto (59), el color, el encabezado de la página pública (82), secciones y firmas | Redibujado en la v175: las horas en la zona de quien cargó (236) y una «Ubicación» (230). Se redibuja: cada dato de una opción de catálogo en su renglón o su columna (263), y el estilo en la pieza (262) |
-| `FRM-Respuesta-Aprobacion` y su teléfono | la decisión, con «¿Aprobar VIS-000003?» (114 y 161), la actividad y el PDF | Redibujados en la v175: «No aplica» de quien dejó el rol, el rol sin personas, el último reintento (239) y el ⋮ (209). Se redibujan: «Sin confirmar», quién lo revisó y cuándo, y «Reintentar» después de revisarlo (240 y ADR 0066 §2), también en un correo; la respuesta como el formulario, con «Aprobar» y «Rechazar» arriba de las pestañas y «Corregir» a la vista (266); la actividad renglón por renglón, con su ⋮ (261 y 267); «Sin motivo» (276) y «1 de 2 por aprobar» |
-| `FRM-Respuestas-21` y su teléfono | sobre `FRM-Respuestas-20`: «Estado», su filtro con «Anulada», la marca del PDF, la cola desde la campana y «Quien solo aprueba» (100) | Redibujados en la v175: «Por resolver (N)», la columna «Reglas», la vista vacía, el Excel desde la vista (228) y «Es cliente» en la cola (206). Se redibujan: «Estado» por el circuito y «Reglas», que ordenan (264); el filtro «Estado» en la pieza (262), y «Revisar» en el ⋮ de la cola (261) |
-| `FRM-Tablero-21` y su teléfono | la tarjeta «Por estado» | Aprobados. Se redibujan: como `FRM-Tablero` de la E15, con la tabla de la tarjeta por el circuito (263 y 264) |
-| `FRM-Respuesta-Corregir` y su teléfono | corregir, lo de antes, «Corregida», la versión anterior y «Ver la actual» | Redibujados en la v175: «Corregir» en el ⋮, arriba de «Anular» (209). Se redibujan: corregir en el lugar, en la vista rápida, la pantalla completa y el teléfono, sin panel ni página (266), y sus renglones en la actividad (267) |
-| `FRM-Respuesta-Anular` y su teléfono | el ⋮ con «Anular», «¿Anular VIS-000127?», el filtro «Anulada» y el Excel con las anuladas | Aprobados en la v168 (144 y 166). Se redibujan: «Corregir» a la vista (266), el renglón «Anulada» con su motivo (267) y el filtro en la pieza (262) |
-| `FRM-Respuestas-Propias-21` y su teléfono | lo propio, con estado y PDF, y corregir lo suyo mientras se pueda | Redibujados en la v175: la columna «Reglas» (228). Se redibujan: «Corregir» a la vista (266), su actividad con la decisión y su motivo (267), y «Estado» y «Reglas», que ordenan (264) |
-| `Cuenta-21` y su teléfono | «Mi cuenta» con la zona «Chat de WhatsApp», con «Llegan hasta el …» y «Solo con plantilla» | Aprobados, nuevos en la v168 (159 y 170). Se redibujan: «Vincular» en el ⋮ de la organización (261) |
-| `FRM-Editor-21` y `FRM-Cargar-Respuesta-21`, con sus teléfonos | la pregunta «Correo» | Aprobados en la v168 (141 y 177); «Ubicación» en los tipos, en la v175 (230). Se redibuja `FRM-Editor-21`: «Dónde se completa» en «El formulario» (229) y el tipo en la pieza, con «Correo» apagado en el bloque (262); y `FRM-Cargar-Respuesta-21`, sobre la forma de la E20 (262 y 266) |
-| `Campana-21` y su teléfono | «3 respuestas por aprobar» y «No se pudo mandar el aviso de …» | Aprobados. Se redibuja `Campana-21`: la lista de atrás con «Estado» y «Dónde se completa» (229) |
-| `WA-Chats-Avisos` y su teléfono | los avisos, con «Sin plantilla aprobada» (61) | Redibujados en la v175 con el aviso a quien cargó cuando su regla se frena (237). Se redibujan: un aviso con una «Ubicación», con el punto y el enlace al mapa en el renglón siguiente (230) |
-| `WA-Plantilla-Nueva-21` y su teléfono | «Nueva plantilla» con «Encabezado»: «Sin encabezado» o «Documento (el PDF)», y «Así llega» con el documento arriba (201) | Aprobados, nuevos en la v170. Se redibujan: «Encabezado» en la pieza (262) |
-| `WA-Chats-Respuesta-21` y `M-WA-Conversacion-Respuesta-21` | la tarjeta de una respuesta que después se corrigió o se anuló, con su marca al pie | Aprobados, nuevos en la v168 (166) |
-| `FRM-Dar-De-Baja-21` y `FRM-Editor-Baja-21` | «Se conserva» suma el PDF y las aprobaciones, y lo que espera se sigue decidiendo | Aprobados; `FRM-Editor-Baja-21`, en la v169 (88, 175 y 177). Se redibuja `FRM-Dar-De-Baja-21`: «App · No se carga más» en «Deja de pasar» (229) |
+| Tablero | Qué muestra |
+| --- | --- |
+| `FRM-Formularios-21` y su teléfono | «Estado» y «Dónde se completa», «Con algo por aprobar», la columna para quien aprueba, «Cargar» en el ⋮ y el orden por encabezado |
+| `FRM-Editor-Reglas` y `M-FRM-Reglas` | Historial, acciones, adjuntos, plantillas, 403 de «Ver respuestas», opción retirada identificada y las dos casillas de aprobación |
+| `FRM-Editor-Reglas-Bloque` y `M-FRM-Reglas-Bloque` | «Algún ítem de Productos con…», el bloque en «Agregar dato» y «Así llega», y selectores dentro del Picker |
+| `FRM-Pdf` | Estilos, logo, secciones, firmas, hora de quien cargó, ubicación y datos de catálogo por renglón o columna |
+| `FRM-Respuesta-Aprobacion` y su teléfono | Decisión, navegación por cola, actividad por renglón, PDF, revisión y reintento de avisos, y motivo de rechazo |
+| `FRM-Respuestas-21` y su teléfono | «Por aprobar», «Por resolver», «Todas», «Estado» y «Reglas» ordenables, filtro «Anulada», PDF, Excel y «Revisar» en la cola |
+| `FRM-Tablero-21` y su teléfono | «Por estado», ordenado por el circuito |
+| `FRM-Respuesta-Corregir` y su teléfono | Corrección en la misma pantalla, valores anteriores, historial y «Ver la actual» |
+| `FRM-Respuesta-Anular` y su teléfono | Anulación en el ⋮, confirmación, motivo en actividad, filtro y Excel |
+| `FRM-Respuestas-Propias-21` y su teléfono | Estado, reglas, PDF, acciones propias y motivo de la decisión |
+| `Cuenta-21` y su teléfono | Chat de WhatsApp, vigencia y «Vincular» en el ⋮ de la organización |
+| `FRM-Editor-21` y `FRM-Cargar-Respuesta-21`, con sus teléfonos | «Dónde se completa», «Ubicación» y «Correo»; «Correo» apagado dentro del bloque |
+| `Campana-21` y su teléfono | Pendientes de aprobar y fallas de aviso, con la lista nueva detrás |
+| `WA-Chats-Avisos` y su teléfono | Aviso de regla frenada, «Sin plantilla aprobada» y el enlace al mapa |
+| `WA-Plantilla-Nueva-21` y su teléfono | Picker de encabezado y vista previa con documento |
+| `WA-Chats-Respuesta-21` y `M-WA-Conversacion-Respuesta-21` | Marca de corrección o anulación al pie de la tarjeta |
+| `FRM-Dar-De-Baja-21` y `FRM-Editor-Baja-21` | Se conservan PDF y aprobaciones; «App · No se carga más» |
 
 `FRM-Por-Aprobar` y `M-FRM-Por-Aprobar` están en el Archivo.
 

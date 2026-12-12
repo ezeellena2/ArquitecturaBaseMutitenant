@@ -66,13 +66,14 @@ Son rutas de `/api/organization/forms`, con `[Access(Access.Business)]` y `[Feat
 
 | Ruta | Permiso | Pide | Devuelve |
 | --- | --- | --- | --- |
-| `GET /{id}/rules` | `formrules.manage` | — | `{revision, rules[], questions[]}`: un mensaje guarda cada dato como `{FieldId}`, `{number}` o `{reason}`, y `questions[]` trae los nombres de hoy para las etiquetas. Las preguntas del bloque van debajo de él, con `rowsOf`: las condiciones con valor sobre ellas las cumple un mismo ítem, y en el mensaje el bloque es un solo dato, su `{FieldId}`; una de sus preguntas no es un dato. «Pedir aprobación» suma `submitterMayDecide` (false) y `rejectReasonRequired` (true), y se omiten con su valor por defecto (276) |
+| `GET /{id}/rules` | `formrules.manage` | — | `{name, revision, rules[], questions[], selectedOptions}`. La metadata de esta revisión se explica abajo. «Pedir aprobación» suma `submitterMayDecide` (false) y `rejectReasonRequired` (true), y se omiten con su valor por defecto (276) |
 | `PUT /{id}/rules` | `formrules.manage`, y `formrecords.read` si un aviso cita preguntas, adjunta el PDF o manda el PDF a un cliente | `{revision, rules[]}` | 200 `{revision}`, 409 si otro guardó; sin «Ver respuestas», 403 `Forms.Rules.RecordsReadRequired` (239) |
 | `GET /{id}/rules/revisions` y `GET /{id}/rules/revisions/{revision}` | `formrules.manage` | `page`, `pageSize` | la lista paginada y cada revisión |
 | `GET /{id}/rules/options/roles`, `GET /{id}/rules/options/members`, `GET /{id}/rules/options/templates` | `formrules.manage` | `page`, `pageSize`, `search` | `PagedResult` de cada una, sin correos |
+| `GET /{id}/rules/questions/{fieldId}/options` | `formrules.manage` | `page`, `pageSize`, `search` | `PagedResult<{id, label}>` del catálogo de esa pregunta. Una pregunta ajena o sin catálogo da 404 `Forms.Rules.QuestionNotFound` |
 | `GET /{id}/pdf-design` y `PUT /{id}/pdf-design`, `POST /{id}/pdf-design/preview` | `formrules.manage` | `{design, revision}` | el diseño, su revisión, `organization` y un PDF de ejemplo, que no guarda |
 | `GET /pending` | `formapprovals.decide` | `page`, `pageSize`, `search` | `PagedResult<{id, name, pending}>` |
-| `GET /{id}/approvals`, `GET /{id}/approvals/{taskId}` y `GET /{id}/approvals/{taskId}/continuation` | `formapprovals.decide` | `page`, `pageSize`; `direction` y `limit` | la cola, sin valores: `{taskId, recordId, displayNumber, submittedAtUtc, roleName, respondent?}`, de la más vieja a la más nueva; `respondent` es el `{kind, name?}` de la E15, que da «Cargó» y «Es cliente» (206), y es `null` sin `formrecords.read` |
+| `GET /{id}/approvals`, `GET /{id}/approvals/{taskId}` y `GET /{id}/approvals/{taskId}/continuation` | `formapprovals.decide` | `page`, `pageSize`; `direction` y `limit` | la cola, sin valores: `{taskId, recordId, displayNumber, submittedAtUtc, roleName, respondent}`, de la más vieja a la más nueva. El detalle agrega `version`, `reasonRequired` y `formName`. `respondent` es `{kind, name?}` o `null` sin `formrecords.read`. En `?vista=por-aprobar&respuesta=` se pasa `taskId`; en las otras vistas, `recordId` |
 | `POST /{id}/records/{recordId}/decision` | `formapprovals.decide` | `{decision, reason?, version}`, con `[Idempotent]`; `reason` es obligatorio al rechazar si la tarea lo exige (276) | 200 `{version, state}` |
 | `GET /{id}/records/{recordId}/workflow` | `formrecords.read` | — | `{ruleRevision?, approval?, activity[], pdf?}`; `approval.canDecide` dice si quien mira tiene el permiso y el rol de la tarea, y solo entonces el detalle la pide. Cada acción suma `lastRequest?{kind, by, atUtc}` y `canRetry`, y cada destinatario «Sin confirmar», `review?{by, atUtc}` (239 y 240; un correo no lo lleva, porque no tiene bandeja). Para los renglones (267): `approval` suma `reasonRequired`; cada «Armar el PDF» confirmado, `documentId`, y un aviso a un rol, `roleName`, el nombre actual del rol |
 | `POST /{id}/records/{recordId}/executions/{executionId}/recipients/{recipientId}/retry` | `formrules.manage` | `{version}`, la revisión del aviso, con `[Idempotent]`; si otra persona ya lo reintentó, 409 | 200; la actividad suma `canRetry` en cada destinatario, sea una cuenta, un contacto o una dirección (158) |
@@ -82,26 +83,14 @@ Son rutas de `/api/organization/forms`, con `[Access(Access.Business)]` y `[Feat
 | `GET /{id}/records/{recordId}/pdf` | `formrecords.read` | — | 200 PDF en el idioma de la cuenta de quien lo pide, `no-store`; con `documentId?`, el de ese renglón de la actividad (267) |
 | `GET /{id}/records/{recordId}/history` | `formrecords.read` | `page`, `pageSize` | `PagedResult<{id, correctedAtUtc?, correctedBy?, reason?, superseded}>`, de la más nueva a la más vieja |
 | `GET /{id}/records/{recordId}/correction` | `formrecords.correct` | — | la versión activa, con `answers` y `rows` y los archivos que ya estaban (`files[]`, como E18), para «Ya cargado · 86 KB»; la pide la misma pantalla al empezar a corregir en el lugar (266) |
+| `GET /{id}/records/{recordId}/correction/questions/{fieldId}/options` | `formrecords.correct` | `page`, `pageSize`, `search`, `dependsOn` | la página de opciones como en E20, con la autorización de corregir y los filtros de quien cargó la original |
 | `POST /{id}/records/{recordId}/corrections` | `formrecords.correct` | multipart: el de la E20, más `reason`, `version` y `keepFileIds[]`, con `[Idempotent(Mode = IdempotencyMode.DurableReference)]` y `[IdempotencyDurable(RememberMalformedMultipart = true)]` con la referencia `forms:correction` | 200 `{recordId, displayNumber, submittedAtUtc, calculations[], version}`, con `[ResponseVersion("Version")]` |
 | `POST /{id}/records/{recordId}/void` | `formrecords.correct` | `{reason, version}` | 200 `{version}` |
-| `GET /{id}/own-records/{recordId}/pdf`, `GET /{id}/own-records/{recordId}/history`, `GET /{id}/own-records/{recordId}/correction`, `POST /{id}/own-records/{recordId}/corrections` y `POST /{id}/own-records/{recordId}/void` | `formrecords.create` | lo mismo | lo mismo, solo con lo propio y mientras se pueda |
+| `GET /{id}/own-records/{recordId}/pdf`, `GET /{id}/own-records/{recordId}/history`, `GET /{id}/own-records/{recordId}/correction`, `GET /{id}/own-records/{recordId}/correction/questions/{fieldId}/options`, `POST /{id}/own-records/{recordId}/corrections` y `POST /{id}/own-records/{recordId}/void` | `formrecords.create` | lo mismo | lo mismo, solo con lo propio y mientras se pueda |
+
+Las reglas vigentes y el detalle de cada revisión devuelven los nombres de las preguntas, `choices?: [{choiceId, label}]` para alternativas fijas, `hasCatalogOptions?` para un catálogo y `contactCatalog?` si es de contactos. Las preguntas de un bloque conservan `rowsOf`; en el texto del aviso solo se puede nombrar el bloque entero. La acción de mandar el PDF a un cliente guarda el `fieldId` de la pregunta de contactos. `selectedOptions` solo resuelve referencias usadas en esa revisión: `roles`, `members`, `templates` y `questionOptions[{fieldId, id, label, available}]`. El PUT guarda reglas y revisión, sin metadata de los selectores.
 
 **Rutas que cambian:** `GET /` y `GET /overview` suman `pending?` (`null` sin `formapprovals.decide`), `status=pendingApproval`, «Con algo por aprobar» (275), y `sort=pending` (264). Sin `formapprovals.decide`, ese filtro y ese orden dan 403; el filtro trae los activos y los dados de baja, y su predicado, uno solo, cuenta también `pending`, `GET /overview`, «Para resolver» y la campana. `recordCount` cuenta las vigentes sin anular. `POST …/records/search`, `facets`, `navigation`, `export` y `dashboard` suman el filtro `state`, con `Voided`, y `includeVoided` en el Excel, y cada fila de `search` suma `state`, `corrected` y `hasPdf`, la marca de la copia PDF confirmada, también en lo propio; `sort` suma `state`, por el circuito, `corrected` y `unresolvedActions` (264). **Por resolver** (228): las mismas suman el filtro `unresolvedActions` (`true`, solo esas; `false`, las otras), cada fila suma `hasUnresolvedActions`, omitido en falso, también en lo propio, y `GET /{id}/records/columns` suma `unresolvedActionCount?`, solo para quien tiene `formrules.manage` y ve todas las respuestas, y solo si alguna ya corrió una acción. El Excel lleva «Estado» entre sus columnas fijas. El detalle suma `state`, `corrected`, `correctedBy?{name, atUtc}`, `supersededBy?`, `voided?`, `canCorrect`, `canVoid` y `version`, y el de lo propio, `rejection?{reason?, atUtc}`, sin quién decidió, porque lo propio no tiene `workflow`. `GET /{id}/records/columns` suma `approvals`.
-
-**Puertos neutrales:**
-
-```csharp
-// Forms → WhatsApp (implementa WhatsApp)
-public interface IStructuredRecordActionChannel
-{
-    Task<PagedResult<StructuredActionTemplate>> ListTemplatesAsync(PagedRequest page, CancellationToken ct);
-    Task<StructuredActionReach> GetReachAsync(StructuredRecipient recipient, CancellationToken ct);
-    Task<Result<StructuredActionReceipt>> SendAsync(StructuredActionMessage message, CancellationToken ct);
-    Task<IReadOnlyList<StructuredActionState>> ReadStatesAsync(IReadOnlyCollection<Guid> keys, CancellationToken ct);
-}
-```
-
-`StructuredActionMessage(Key, Recipient, Text, Template?, Document?)`. `Key` es el id de ejecución y destinatario. `ReadStatesAsync` suma «Sin confirmar» y quién lo revisó (240). La zona y el idioma de una cuenta llegan por `IMemberDirectoryReader`, y los de la organización, por `ITenantSettingsReader`: el módulo no lee `ApplicationUser` (236). Sin WhatsApp, `GetReachAsync` dice que no hay canal y `ListTemplatesAsync` devuelve una lista vacía. El correo usa `IOutbox`, con el canal de correos. `IStructuredRecordSource.ReadAsync` lee por id, también las reemplazadas, y `StructuredRecordCard` suma `Corrected` y `Voided`, con el número, para la marca al pie de la tarjeta (166).
 
 **La campana:** Forms aporta `formApprovals`, a quien puede decidir, y `ruleNoticeFailed`, a quien tiene `formrules.manage`, por `INotificationSource` (base de la 12).
 
@@ -115,6 +104,7 @@ public interface IStructuredRecordActionChannel
 | `Forms.Rules.RecordsReadRequired` | Forbidden | guardar una regla cuyo aviso cita preguntas, adjunta el PDF o manda el PDF a un cliente, sin «Ver respuestas» |
 | `Forms.Rules.PlaceholderInvalid` | Validation (`rules[i].actions[j]…`) | un dato del mensaje o de una variable que no es el número, el motivo al rechazar, una pregunta de la versión o el bloque: una pregunta que ya no está o una del bloque |
 | `Forms.Rules.RevisionNotFound` | NotFound | una revisión de las reglas que no existe |
+| `Forms.Rules.QuestionNotFound` | NotFound | la pregunta no existe, no pertenece al formulario o no tiene un catálogo |
 | `Forms.PdfDesign.Invalid` | Validation | nombre, pie, firmas o preguntas fuera de regla |
 | `Forms.Approval.NotFound` | NotFound | la tarea no existe o no se puede ver |
 | `Forms.Approval.AlreadyDecided` | Conflict | otro decidió antes |
@@ -136,20 +126,4 @@ public interface IStructuredRecordActionChannel
 
 ## Datos
 
-Seis migraciones: `<fecha>_FormRules.cs`, `<fecha>_FormRecordCorrections.cs` y `<fecha>_SystemRoleFormRulesPermissions.cs` (B2), y en WhatsApp, `<fecha>_WhatsAppChatMessageOrigin.cs` (B9), `<fecha>_WhatsAppTemplateHeader.cs` (B10) y `<fecha>_WhatsAppFormActions.cs` (B17), en ese orden. Los valores nuevos (los estados de `FormRecords`, de la tarea y de las ejecuciones, el tipo `Email` y `Linked` y `Unlinked`) se agregan y se escriben en el mismo despliegue: es la excepción de la [0060](../../decisions/0060-dos-versiones-conviven.md), anotada en cada migración, porque todavía no hay despliegue (123). Todo es `ITenantOwned`, esquema `tenant`, con RLS, salvo el registro de trabajo.
-
-| Tabla | Qué guarda | Regla |
-| --- | --- | --- |
-| **FormRuleSets** | `DefinitionId`, `Revision`, `Rules` jsonb, quién y cuándo | inmutable; único por los dos |
-| **FormPdfDesigns** | `DefinitionId`, `Revision`, `Design` jsonb, quién y cuándo | inmutable; único por los dos |
-| **FormApprovalTasks** (`IVersioned`) | `RecordId`, `DefinitionId`, `RoleId`, `State`, `RequestedAtUtc`, `SubmitterMayDecide`, `RejectReasonRequired`, decisión, motivo? | las dos casillas, copiadas al abrirse de la revisión con que llegó la respuesta (276); una abierta por respuesta, con índice único filtrado; índice por definición, rol, fecha e id |
-| **FormActionExecutions** | `RecordId`, `DefinitionId`, `RuleSetId`, `Event`, `RuleId`, `ActionId`, `Position`, `Kind`, `State`, `FailureCode?`, `StallNoticedAtUtc?`, `LastRequestKind?`, `LastRequestedByUserId?`, `LastRequestedAtUtc?` y `TraceParent?` | único por respuesta, evento, regla y acción, que sirve al `EXISTS` de la marca; índice `(TenantId, DefinitionId, RecordId)` para la cuenta de «Por resolver» |
-| **FormActionRecipients** | `ExecutionId`, `Kind`, `UserId?`, `ContactId?`, `Address?` cifrada, `State` (con «Sin confirmar»), `FailureCode?`, `RenderedText?`, `OutboxMessageId?` en un correo | uno por destinatario; el error de uno no toca a los otros; quién revisó lo «Sin confirmar» lo guarda WhatsApp, por el id del envío |
-| **FormRecordDocuments** | `RecordId`, `ExecutionId`, `DesignId`, `FileId`, `Culture`, `TimeZoneId` y `LocationAccountId?` privado | único por ejecución e idioma. Guarda la atribución sellada de E20 solo si quedó una ubicación en el PDF. Si esa cuenta se da de baja, se retira el vínculo y se libera el uso dentro de la misma UoW. Se conserva la ejecución |
-
-La señal por ejecución se guarda con el outbox de Wolverine en la misma unidad de trabajo. `FormActionExecutions` conserva el resultado de negocio bajo RLS. La cola controla las entregas pendientes y reintentos técnicos (ADR 0076). El consumidor revalida el estado bajo bloqueo al confirmar y enlaza una sola copia por ejecución e idioma.
-
-**Columnas nuevas:**
-- `FormDefinitionStates`: `ActiveRuleSetId` y `ActivePdfDesignId`, por T7;
-- `FormRecords`: `RuleSetId?`, `State` (`Received` para las que ya existen), `Version` (`IVersioned`), `CorrectionOfRecordId?`, `CorrectionReason?`, `CorrectedByUserId?`, `CorrectedAtUtc?`, `SupersededAtUtc?`, y `VoidedAtUtc?`, `VoidedByUserId?` y `VoidReason?`. **El índice único `(DefinitionId, Number)` pasa a filtrar `SupersededAtUtc IS NULL`,** y la planilla, los conteos, la navegación, el Excel y el tablero filtran las vigentes;
-- en WhatsApp, las plantillas suman `HeaderFormat` (B10), y el mensaje de chat, el origen «acción de formulario» (B9).
+[Modelo, migraciones y puertos](21-parte-modelo.md).

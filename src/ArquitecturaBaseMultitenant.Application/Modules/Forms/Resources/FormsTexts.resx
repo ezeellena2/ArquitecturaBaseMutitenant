@@ -269,4 +269,36 @@
   <data name="RecordExport.Location.Latitude" xml:space="preserve"><value>Latitud</value></data>
   <data name="RecordExport.Location.Longitude" xml:space="preserve"><value>Longitud</value></data>
   <data name="RecordExport.Location.Accuracy" xml:space="preserve"><value>Precisión (m)</value></data>
+  <data name="Forms.Execution.WindowClosed" xml:space="preserve"><value>Pasaron 24 horas y no hay plantilla.</value></data>
+  <data name="Forms.Execution.TemplateUnavailable" xml:space="preserve"><value>La plantilla no está aprobada o no lleva el PDF.</value></data>
+  <data name="Forms.Execution.NoConversation" xml:space="preserve"><value>WhatsApp no aceptó el mensaje: no tiene el WhatsApp vinculado.</value></data>
+  <data name="Forms.Execution.NoContact" xml:space="preserve"><value>No se eligió un contacto.</value></data>
+  <data name="Forms.Execution.NotMember" xml:space="preserve"><value>Ya no es miembro.</value></data>
+  <data name="Forms.Execution.RoleMissing" xml:space="preserve"><value>El rol ya no existe.</value></data>
+  <data name="Forms.Execution.RoleWithoutMembers" xml:space="preserve"><value>Nadie del rol {0} puede decidirla.</value></data>
+  <data name="Forms.Execution.NoLongerInRole" xml:space="preserve"><value>Ya no tiene el rol {0}.</value></data>
+  <data name="Forms.Execution.NoEmail" xml:space="preserve"><value>No tiene correo.</value></data>
+  <data name="Forms.Execution.NoAnswer" xml:space="preserve"><value>La pregunta no tiene respuesta.</value></data>
+  <data name="Forms.Execution.NoPdf" xml:space="preserve"><value>No hay PDF para adjuntar.</value></data>
+  <data name="Forms.Execution.SendFailed" xml:space="preserve"><value>WhatsApp no lo pudo mandar.</value></data>
+  <data name="Forms.Rules.Invalid" xml:space="preserve"><value>Revisá esta parte de la regla.</value></data>
+  <data name="Forms.Rules.TooMany" xml:space="preserve"><value>Hasta 20 reglas, con 10 condiciones y 10 acciones cada una.</value></data>
+  <data name="Forms.Rules.PlaceholderInvalid" xml:space="preserve"><value>Pregunta no disponible: quitala del mensaje.</value></data>
+  <data name="Forms.Rules.OptionUnavailable" xml:space="preserve"><value>La opción «{0}» ya no está: elegí otra.</value></data>
+  <data name="Forms.Rules.RecordsReadRequired" xml:space="preserve"><value>No se guardaron las reglas: un aviso que cita preguntas o adjunta el PDF pide también «Ver respuestas».</value></data>
+  <data name="Forms.Rules.RevisionNotFound" xml:space="preserve"><value>No encontramos esa revisión.</value></data>
+  <data name="Forms.Rules.QuestionNotFound" xml:space="preserve"><value>No encontramos esa pregunta.</value></data>
+  <data name="Forms.PdfDesign.Invalid" xml:space="preserve"><value>Revisá esta parte del diseño.</value></data>
+  <data name="Forms.Approval.NotFound" xml:space="preserve"><value>No encontramos esa aprobación.</value></data>
+  <data name="Forms.Approval.AlreadyDecided" xml:space="preserve"><value>Otra persona ya la decidió.</value></data>
+  <data name="Forms.Approval.OwnRecord" xml:space="preserve"><value>No podés decidir una respuesta que cargaste o corregiste.</value></data>
+  <data name="Forms.Approval.RoleRequired" xml:space="preserve"><value>No tenés el rol que la decide.</value></data>
+  <data name="Forms.Approval.ReasonRequired" xml:space="preserve"><value>Escribí el motivo del rechazo.</value></data>
+  <data name="Forms.Record.NotCorrectable" xml:space="preserve"><value>Esta respuesta ya no se puede corregir.</value></data>
+  <data name="Forms.Record.Superseded" xml:space="preserve"><value>Esta versión ya se reemplazó.</value></data>
+  <data name="Forms.Record.AlreadyVoided" xml:space="preserve"><value>Esta respuesta ya está anulada.</value></data>
+  <data name="Forms.Record.ReasonRequired" xml:space="preserve"><value>Escribí el motivo.</value></data>
+  <data name="Forms.Record.ReasonTooLong" xml:space="preserve"><value>Hasta 500 caracteres.</value></data>
+  <data name="Forms.Record.PdfNotFound" xml:space="preserve"><value>Esta respuesta no tiene PDF.</value></data>
+  <data name="Forms.Execution.NotRetryable" xml:space="preserve"><value>Este aviso no se puede reintentar.</value></data>
 </root>

@@ -16,6 +16,8 @@ public sealed record FormRecordFiltersHttpRequest(
     IReadOnlyList<FormRecordConditionHttpInput>? Conditions)
 {
     public IReadOnlyList<string>? Channel { get; init; }
+    public IReadOnlyList<FormRecordState>? State { get; init; }
+    public bool? UnresolvedActions { get; init; }
 
     public override string ToString() => nameof(FormRecordFiltersHttpRequest);
 }

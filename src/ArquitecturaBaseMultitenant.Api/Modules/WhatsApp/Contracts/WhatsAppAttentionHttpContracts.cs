@@ -103,7 +103,10 @@ public sealed record PlatformWhatsAppTemplateListHttpQuery(int? Page, int? PageS
     WhatsAppTemplateGroup? Group, string? Sort);
 
 public sealed record CreateWhatsAppTemplateHttpRequest(string? Name, WhatsAppTemplateCategory? Category, string? Language, string? Body,
-    IReadOnlyList<WhatsAppTemplateVariableInput>? Variables);
+    IReadOnlyList<WhatsAppTemplateVariableInput>? Variables)
+{
+    public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
+}
 
 public sealed record WhatsAppBroadcastListHttpQuery(int? Page, int? PageSize, string? Search, WhatsAppBroadcastStatus? Status, string? Sort);
 

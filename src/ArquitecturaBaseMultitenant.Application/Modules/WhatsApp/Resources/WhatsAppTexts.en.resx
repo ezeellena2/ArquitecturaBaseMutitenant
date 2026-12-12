@@ -741,4 +741,6 @@
   <data name="WhatsApp.Chat.UploadQueueFull" xml:space="preserve"><value>Many files are being uploaded right now. Try again in a moment.</value></data>
   <data name="WhatsApp.Chat.UploadTimedOut" xml:space="preserve"><value>The file took too long to upload. Try again.</value></data>
   <data name="Flow.ResendMessage" xml:space="preserve"><value>I didn't get your response to the form "{0}". Please fill it in again.</value></data>
+
+  <data name="WhatsApp.ChatLink.NotFound" xml:space="preserve"><value>We couldn't find that chat.</value></data>
 </root>

@@ -12,5 +12,7 @@ public sealed record ExportFormRecordsHttpRequest(
     IReadOnlyList<string>? VisibleKeys,
     string? RowsPer = null)
 {
+    public bool? IncludeVoided { get; init; }
+
     public override string ToString() => nameof(ExportFormRecordsHttpRequest);
 }

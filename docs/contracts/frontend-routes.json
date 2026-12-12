@@ -27,6 +27,8 @@
   "/org/formularios",
   "/org/formularios/:id",
   "/org/formularios/:id/cargar",
+  "/org/formularios/:id/pdf",
+  "/org/formularios/:id/reglas",
   "/org/formularios/:id/respuestas",
   "/org/formularios/:id/respuestas/:recordId/completa",
   "/org/formularios/:id/tablero",

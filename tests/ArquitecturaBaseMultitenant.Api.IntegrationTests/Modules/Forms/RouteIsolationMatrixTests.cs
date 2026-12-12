@@ -29,6 +29,7 @@ public sealed partial class RouteIsolationMatrixTests
     static partial void AddFormsCases(Dictionary<string, RouteCase> cases)
     {
         AddOwnRecordCases(cases);
+        AddWorkflowPlaceholderCases(cases);
         static string ForeignPath(World w) => $"{FormsRoot}/{w.B("forms.catalog")}";
         static Probe As(string path, object? body = null) => new(Caller.Business, path, body);
 
@@ -125,6 +126,44 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"GET {PersonDataRoot}/members/{{memberid:guid}}"] = Foreign(w => As(ForeignMember(w)));
         cases[$"PUT {PersonDataRoot}/members/{{memberid:guid}}"] = Foreign(w => As(ForeignMember(w),
             new { values = new Dictionary<Guid, string?> { [w.A("forms.person-data")] = null }, version = (uint?)null }));
+    }
+
+    private static void AddWorkflowPlaceholderCases(Dictionary<string, RouteCase> cases)
+    {
+        foreach (var route in new[]
+        {
+            "GET /api/organization/forms/{id:guid}/rules",
+            "PUT /api/organization/forms/{id:guid}/rules",
+            "GET /api/organization/forms/{id:guid}/rules/revisions",
+            "GET /api/organization/forms/{id:guid}/rules/revisions/{revision:int}",
+            "GET /api/organization/forms/{id:guid}/rules/options/roles",
+            "GET /api/organization/forms/{id:guid}/rules/options/members",
+            "GET /api/organization/forms/{id:guid}/rules/options/templates",
+            "GET /api/organization/forms/{id:guid}/rules/questions/{fieldid:guid}/options",
+            "GET /api/organization/forms/{id:guid}/pdf-design",
+            "PUT /api/organization/forms/{id:guid}/pdf-design",
+            "POST /api/organization/forms/{id:guid}/pdf-design/preview",
+            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/executions/{executionid:guid}/retry",
+            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/executions/{executionid:guid}/recipients/{recipientid:guid}/retry",
+            "GET /api/organization/forms/{id:guid}/approvals",
+            "GET /api/organization/forms/{id:guid}/approvals/{taskid:guid}",
+            "GET /api/organization/forms/{id:guid}/approvals/{taskid:guid}/continuation",
+            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/decision",
+            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/correction",
+            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/correction/questions/{fieldid:guid}/options",
+            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/corrections",
+            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/void",
+            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/workflow",
+            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/pdf",
+            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/history",
+            "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/pdf",
+            "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/history",
+            "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/correction",
+            "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/correction/questions/{fieldid:guid}/options",
+            "POST /api/organization/forms/{id:guid}/own-records/{recordid:guid}/corrections",
+            "POST /api/organization/forms/{id:guid}/own-records/{recordid:guid}/void",
+        })
+            cases[route] = Shared("E21 K1 publica un 501 sin leer identificadores. B15 prueba los datos ajenos al conectar los servicios.");
     }
 
     private static void AddOwnRecordCases(Dictionary<string, RouteCase> cases)

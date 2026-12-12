@@ -64,6 +64,9 @@ public sealed partial class RouteIsolationMatrixTests
         cases["DELETE /api/platform/whatsapp/templates/{id:guid}"] = Foreign(w => Platform($"/api/platform/whatsapp/templates/{w.B("whatsapp.template")}?version=1"));
         cases["GET /api/me/whatsapp/conversations/{id:guid}"] = Foreign(w => Consumer($"/api/me/whatsapp/conversations/{w.B("whatsapp.link")}"));
         cases["DELETE /api/me/whatsapp/conversations/{id:guid}/link"] = Foreign(w => Consumer($"/api/me/whatsapp/conversations/{w.B("whatsapp.link")}/link"));
+        foreach (var path in new[] { "/code", "/link" })
+            cases[$"POST /api/me/whatsapp/chats/{{linkid:guid}}{path}"] =
+                Shared("E21 K1 publica un 501 sin leer identificadores. B17 prueba los vínculos ajenos al conectar los servicios.");
     }
 
     private static void AddTeamCases(Dictionary<string, RouteCase> cases, string root, Caller caller)

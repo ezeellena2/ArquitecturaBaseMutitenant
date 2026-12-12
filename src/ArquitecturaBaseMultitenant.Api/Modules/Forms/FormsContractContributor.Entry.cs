@@ -254,7 +254,7 @@ internal sealed partial class FormsContractContributor
         };
     }
 
-    private static void DescribeEntryUpload(OpenApiDocument document, OpenApiOperation operation)
+    private static void DescribeEntryUpload(OpenApiDocument document, OpenApiOperation operation, bool correction = false)
     {
         // En multipart el campo answers contiene texto JSON. Los binarios usan partes con el mismo nombre por pregunta.
         var answers = new OpenApiSchema
@@ -274,6 +274,14 @@ internal sealed partial class FormsContractContributor
             ["versionId"] = LogicFieldId("Versión que se leyó para cargar."),
             ["answers"] = answers,
         }, "versionId", "answers");
+        if (correction)
+        {
+            body.Properties!["version"] = LogicInteger("0", "4294967295");
+            body.Properties["reason"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = ReasonLength };
+            body.Properties["keepFileIds[]"] = LogicArray(LogicFieldId(), FormFileLimits.MaxFilesPerResponse);
+            body.Required!.Add("version");
+            body.Required.Add("reason");
+        }
         body.AdditionalPropertiesAllowed = false;
         body.PatternProperties = new Dictionary<string, IOpenApiSchema>
         {
@@ -286,7 +294,7 @@ internal sealed partial class FormsContractContributor
             Description = "El transporte multipart admite 101 MiB; los archivos sumados admiten hasta 100 MiB.",
             Content = new Dictionary<string, OpenApiMediaType> { ["multipart/form-data"] = new() { Schema = body } },
         };
-        if (operation.Responses?["201"] is OpenApiResponse created)
+        if (operation.Responses?.TryGetValue("201", out var response) == true && response is OpenApiResponse created)
         {
             created.Headers ??= new Dictionary<string, IOpenApiHeader>();
             created.Headers["Location"] = new OpenApiHeader

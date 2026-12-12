@@ -29,7 +29,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Tags("Forms")]
 [Access(Access.Business)]
 [FeatureGate("forms")]
-public sealed class BusinessFormRecordsController(IFormRecordQueryService records, IFormRecordExportService exports,
+public sealed partial class BusinessFormRecordsController(IFormRecordQueryService records, IFormRecordExportService exports,
     IFormDashboardService dashboards, IStoredFileService files) : ControllerBase
 {
     private const string Spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

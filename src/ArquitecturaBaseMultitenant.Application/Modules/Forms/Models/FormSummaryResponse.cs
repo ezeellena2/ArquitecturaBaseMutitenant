@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -16,6 +17,9 @@ public sealed record FormSummaryResponse(Guid Id, string Name, string Prefix, Fo
     public bool CanLoad { get; init; }
     public bool AppOnly { get; init; }
     public bool WhatsAppConnected { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Pending { get; init; }
 
     public override string ToString() => nameof(FormSummaryResponse);
 }
@@ -36,6 +40,9 @@ public sealed record FormOverviewResponse(Guid Id, string Name, string Prefix, i
     public bool CanLoad { get; init; }
     public bool AppOnly { get; init; }
     public bool WhatsAppConnected { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Pending { get; init; }
 
     public override string ToString() => nameof(FormOverviewResponse);
 }

@@ -116,4 +116,12 @@
   <data name="PermissionDescription.platform.integrations.manage" xml:space="preserve"><value>Create, rotate and revoke an organization's integration credentials with a reason.</value></data>
   <data name="Permission.platform.settings.read" xml:space="preserve"><value>View platform settings</value></data>
   <data name="PermissionDescription.platform.settings.read" xml:space="preserve"><value>View global platform settings.</value></data>
+  <data name="Area.formrules" xml:space="preserve"><value>Rules and PDF</value></data>
+  <data name="Area.formapprovals" xml:space="preserve"><value>Approvals</value></data>
+  <data name="Permission.formrules.manage" xml:space="preserve"><value>Manage rules and PDF</value></data>
+  <data name="PermissionDescription.formrules.manage" xml:space="preserve"><value>Build a form's rules and its PDF design.</value></data>
+  <data name="Permission.formapprovals.decide" xml:space="preserve"><value>Approve or reject responses</value></data>
+  <data name="PermissionDescription.formapprovals.decide" xml:space="preserve"><value>Decide the responses that need approval, according to the rule's role; the ones the same person submitted or corrected, only if the rule allows it.</value></data>
+  <data name="Permission.formrecords.correct" xml:space="preserve"><value>Correct and void responses</value></data>
+  <data name="PermissionDescription.formrecords.correct" xml:space="preserve"><value>Correct or void any response at any time.</value></data>
 </root>

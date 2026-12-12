@@ -75,7 +75,13 @@ public sealed record WhatsAppImportPreviewResponse(int Rows, int New, int Update
 /// </summary>
 public sealed record WhatsAppTemplateResponse(Guid Id, string Name, WhatsAppTemplateCategory Category, IReadOnlyList<WhatsAppTemplateLanguageResponse> Languages,
     string Body, IReadOnlyList<WhatsAppTemplateVariableResponse> Variables, WhatsAppTemplateStatus Status, string? RejectionReason, bool IsSystem,
-    DateTime UpdatedAtUtc, uint Version, string? Title);
+    DateTime UpdatedAtUtc, uint Version, string? Title)
+{
+    public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
+}
+
+/// <summary>Un encabezado de plantilla que admite un PDF al enviarla.</summary>
+public enum WhatsAppTemplateHeaderFormat { Document }
 
 /// <summary>Un idioma de la plantilla: culture es un código del catálogo de culturas (es-AR), nunca el de Meta (es_AR).</summary>
 public sealed record WhatsAppTemplateLanguageResponse(string Culture, WhatsAppTemplateCategory Category);

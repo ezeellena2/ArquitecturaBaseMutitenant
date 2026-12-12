@@ -1,34 +1,23 @@
 # E21 · Reglas, aprobación, PDF y avisos · plan ejecutable
 
-**Estado:** pendiente · [Spec](formularios/21-reglas-y-aprobacion.md). Tableros aprobados en v189 y vigentes en v192 (287).
+**Estado:** en curso · [Spec](formularios/21-reglas-y-aprobacion.md). Tableros aprobados en v189 y vigentes en v192 (287).
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0–K1 | Pendiente |
+| Contrato | K0–K1 | Hecho |
 | Back | B1–B18 | Pendiente |
 | Front | F1–F9 | Pendiente |
 
 ## Forma de trabajo
 
-Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](../decisions/0071-conductor-en-carriles.md)): contrato primero; después los carriles del back y el front a la vez; la revisión en paralelo, con los tests enteros y los detectores; los arreglos; la última revisión de código y el cierre. No hay puerta por etapa: el E2E real, la galería y el recorrido van en la verificación de la etapa (abajo), sobre una copia de su corte, mientras se programa la siguiente. Un arreglo corre solo lo que toca. Las migraciones de la B2, la B9, la B10 y la B17 van en ese orden y en el mismo carril, cada una sobre el `HEAD` del momento y con `ModelSnapshotTests` en verde.
-
-**Revisión adversarial** ([AGENTS.md](../../AGENTS.md)): una vez, en la revisión de la etapa, un revisor por cada tema de riesgo de las tareas **(R)**.
-
-**Reglas de cada chat:** todo en main, sin ramas, worktrees, stash, reset ni push; commits propios con `git commit -- <rutas>`, en español y conventional, con la línea `Tarea: 21-reglas-y-aprobacion/<id>`; con la app levantada, nadie edita el `src` del front, y el lienzo no se toca; TDD donde hay lógica. Cada tarea corre su test dirigido y el build (en el front, `tsc -b` y el lint de lo que tocó), con `node scripts/arneses/verificar.mjs` en el back y `node scripts/verificar.mjs` en el front; los tests enteros, los de integración y los de seguridad corren una vez, en la revisión de la etapa. El contrato no cambia sin anotarlo en «Cambios al contrato»; ninguna clave real pasa por vos y nunca manejás la PC del usuario; al usuario, solo lo de producto, por la Guía; la tabla de estado no se edita: la actualiza el cierre del conductor ([conducir una etapa](../guides/conducir-una-etapa.md)).
+[Conducir una etapa](../guides/conducir-una-etapa.md) y [ADR 0071](../decisions/0071-conductor-en-carriles.md). Contrato primero; back y front en paralelo; revisión y verificación en sus dos hitos. Todo en main, sin push, con commits solo de las rutas propias y la línea `Tarea: 21-reglas-y-aprobacion/<id>`. TDD y build dirigido según [AGENTS.md](../../AGENTS.md). Las tareas **(R)** tienen revisión adversarial al terminar la etapa. Las migraciones de B2, B9, B10 y B17 se escriben en ese orden sobre el HEAD vigente y pasan `ModelSnapshotTests`.
 
 ## Qué se verificó al arrancar
 
-| Fila de la spec | Qué se encontró | Qué cambia |
-| --- | --- | --- |
-| [Meta] | la documentación confirma el encabezado con documento y su alta, no los saltos de línea | «Meta»; la prueba, en K0 |
-| [E14], [E15], [E19], [E20] y la base | están sus planes, no el código; `sameOperation` ya está en `useIdempotentMutation.ts` | K0 |
-| Allá | `origin/main` en `be88b2c9`: renglones probados con Meta el 9/11 (T12) y el motor del 15 al 17/11 (T14) | B3, B4, B6 y B8 |
-| Núcleo: la cola | lo de la ADR 0066 llega con la base 2 (214) | K0 y B9 |
-| Núcleo: correos | `EmailMessage(To, Subject, HtmlBody, TextBody)` y `MimeMessageFactory`, sin adjuntos | B11 |
-| Núcleo: roles | existe `IRoleReader.ListOrganizationRoleIdsAsync`; idioma y zona de la cuenta viven en `ApplicationUser`, que un módulo no lee | B3, B5 y B8 |
-| Núcleo: «Mi cuenta» | `ModuleRegistration` no tiene lugar; `WhatsAppConversationLinkWriter` vincula solo chats de «Clientes», y nada dice si hay uno sin vincular | F8 y B17 |
-| Página pública | `IPublicPageReader.FindCurrentAsync()` da nombre, logo (PNG, JPEG o WebP) y contacto; `ITenantSettingsReader`, idioma y zona | B8 |
-| Plantillas | `WhatsAppTemplateClient` manda `BODY` y `BUTTONS`, posicional; `WA-Plantilla-Nueva` no tiene encabezado | B10 y F9 (201) |
+- El Asistente contiene el único motor PDF. B8 lo extrae para ambos módulos (KAN-452). El correo no admite adjuntos y el cliente de plantillas no admite `HEADER` (B10–B11).
+- La página pública expone logo y contacto. El directorio de miembros no da correo verificado ni zona; B3 agrega un lector acotado. Los roles salen de `IRoleReader`.
+- En `ModuleRegistration` falta el espacio de «Mi cuenta». WhatsApp vincula solo chats de clientes (B17 y F8).
+- Las piezas confirmadas del núcleo y E14–E20 están en K0. Los precedentes de ArquitecturaBase están en la [parte de pasos](formularios/21-parte-pasos-y-verificar.md#lo-que-ya-se-pagó-allá-no-repetir).
 
 ## Meta
 
@@ -40,15 +29,9 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 
 ### K0 · Lo que dejó la etapa anterior y la prueba con Meta
 
-**El chat del contrato confirma esta lista cerrada en el código.**
-- **Base:** `INotificationSource`, `NotificationItem`, `notifications` (`{kind, describe}`) en `registration.ts`, `ConfirmDialog` con `pending` y el foco en «Cancelar», `PageLoading`.
-- **Base 2:** `OutboxStatus.Uncertain`, la prioridad (`WhatsAppOutboundMessage.QueueOptions` con `OutboxPriority.Notice`, H31) y la revisión por el id del envío, con los códigos de falla de la ADR 0066 §3; el conversor del chat cifrado (0065); `DisplayFormatter` con las fechas de la 205; el tope diario de códigos por cuenta (`LoginCodeIssuer.IssueAccountCodeAsync` y `WhatsAppCodeQuotaIssuer`, en `identity.MessageQuotaBuckets`, H10); `IKeyRingReadiness`; `Permissions.Includes` con `PermissionInclusionsTests` (260); la pieza `Picker` (262) y el orden por columnas (264), con `SortIndexTests`.
-- **Costuras y acciones:** `TenantFeatureRow.IsModuleEnabled` (0069); `IAssistantActionSource`, `AssistantActionScreen` con su traducción a `AssistantRouteKey` en `AssistantActionScreenRoutes.RouteOf`, `RoleActionSource` y `useAssistantProposal` (0068).
-- **E12:** `AddFormsModule`, `FormsContractContributor`, `FormsTexts`, la feature `forms`, `IMemberDirectoryReader`, el catálogo «De los contactos», `FormsPersonalDataPurgeTests` y `FormsModuleOffKeepsDataTests`.
-- **E14:** `FormDefinitionState` y su bloqueo (T7); `FormRecord` (`SourceKey`, `Channel`, `Respondent*`, `SubmittedAtUtc`); `IFormRecordService.CaptureAsync` con una UoW; `FormRecordWriter`; `IFormReader`; `FormDefinitionService`; `IStructuredRecordSource`, `StructuredRecordCard`, `StructuredRecipient`; `FormQuestionType`, `WhatsAppFlowBuilder` y `WhatsAppFlowReplyVerifier`; `FormsAccountDeletionParticipant`; `FormPublicationNotificationSource`; `platform.FormPublicationWorks`; en el front, `formTabs.ts`.
-- **E15:** `FormRecordCondition`, `FormRecordQueryFilters`, `FormRecordColumnsBuilder`, `FormRecordReader`, `FormReader` (`recordCount`, `lastRecord`), `FormRecordSheetBuilder`, `FormDashboardBuilder`, `BusinessFormRecordsController`, `IStructuredRecordOriginSource`; `FormRecordsPage`, `QuickView`, `RecordFullPage`, `ExportDialog`, `FormDashboard`, la forma de solo lectura (`RecordForm.tsx` y `lib/recordForm.ts`, 266) y `RecordActivity.tsx` (267).
-- **E16 a E18:** `FormRecipientFilterPolicy`; `FormDefinitionCopyCreator` y `LifecycleDialogs.tsx`; `FormRecordFile`, `files[{id, fieldId, name, kind, mediaType, size, hasThumbnail}]`, `IFileIntake`, `StoredFileWriter`, `IStoredFileService`, `StoredFileResults` y `IFileUseContributor` (ADR 0075). SkiaSharp, `WhatsAppReplyIssuer.IssueFileAsync` e `IWhatsAppMediaClient.UploadAsync`.
-- **E19 y E20:** `FormConditionEvaluator`, `FormLogicPolicy`, `FormRecordRowValues` con `rowsOf`, `HiddenFieldIds`, `ConditionsEditor.tsx`, `lib/conditions.ts`, `RowsBlockEditor.tsx` y el perfil `flow-static-7.3-r11`; `FormEntrySubmitService`, `FormEntryIdempotencyContributor`, `FormsEntryUploadSlotAttribute`, `BusinessFormEntryController`, `own-records`, `GET /entry`, `Forms.Entry.*`, el modo para cargar de `RecordForm.tsx`, `RecordRowsTable.tsx` y `RecordRowsCards.tsx`, `EntryPanel` y `components/entry/*` (`EntryField.tsx`), el tipo `location` y «App · No se carga más» en `LifecycleDialogs.tsx`.
+**Piezas confirmadas.** El núcleo aporta `INotificationSource`, `NotificationItem`, `IKeyRingReadiness`, `PlatformFeatureWriter`, `Permissions.Includes`, `LoginCodeIssuer.IssueAccountCodeAsync` y `WhatsAppCodeQuotaIssuer`. La cola ya ofrece `Uncertain`, prioridad `Notice` y revisión por mensaje. El front tiene `Picker`, `ConfirmDialog`, `PageLoading` y `useIdempotentMutation.sameOperation`.
+
+Formularios aporta de E12–E17 el módulo, `FormDefinitionState`, `FormRecordService` y su writer, `FormPublicationNotificationSource`, `FormPublicationWorks`, lectura, filtros, Excel, tablero, ciclo de vida y `FormRecipientFilterPolicy`. Su actividad y vistas rápidas siguen en `RecordActivity` y `RecordForm`. E18 usa `StoredFiles` (ADR 0075) y aporta `IWhatsAppMediaClient.UploadAsync`. E19 aporta fórmulas, condiciones, `rowsOf` y perfil `flow-static-7.3-r11`. E20 aporta `FormEntrySubmitService`, `FormEntryIdempotencyContributor`, `FormsEntryUploadSlotAttribute`, `GET /entry`, `own-records` y las preguntas de ubicación. El asistente ya soporta `IAssistantActionSource`, `AssistantActionScreen` y `useAssistantProposal`.
 
 **La prueba con Meta** queda en la I1 de la 10 según el [procedimiento](formularios/21-parte-pasos-y-verificar.md#la-prueba-real-con-meta-en-la-i1-de-la-10). El desarrollo local y sus dos hitos usan la API simulada del proveedor para comprobar alta, despacho, normalización y `132018`. La recepción en el teléfono y el código que devuelva Meta quedan pendientes de su corrida real antes de habilitar el envío con documento en producción.
 
@@ -64,6 +47,7 @@ El chat del contrato publica las rutas con 501, los permisos, los errores con su
 | `PUT /{id}/rules` | `formrules.manage`, y `formrecords.read` como dice la parte | `{revision, rules[]}` → `{revision}` | `Forms.Rules.Invalid`, `TooMany`, `PlaceholderInvalid`, `OptionUnavailable`; 403 `RecordsReadRequired`; 409 |
 | `GET /{id}/rules/revisions` y `GET /{id}/rules/revisions/{revision}` | `formrules.manage` | `page`, `pageSize` → `PagedResult<{revision, savedAtUtc, savedBy}>`; una, con `rules[]` y `questions[]` | `Forms.Rules.RevisionNotFound` |
 | `GET /{id}/rules/options/roles`, `GET /{id}/rules/options/members`, `GET /{id}/rules/options/templates` | `formrules.manage` | `page`, `pageSize`, `search` → `{id, name}` de los roles de organización; `{userId, name}` de los miembros activos; `{id, name, language, documentHeader, variables[{label}]}` de las aprobadas | — |
+| `GET /{id}/rules/questions/{fieldId}/options` | `formrules.manage` | `page`, `pageSize`, `search` → `PagedResult<{id, label}>` de la pregunta del formulario | `Forms.Definition.NotFound`, `Forms.Rules.QuestionNotFound` |
 | `GET /{id}/pdf-design` y `PUT /{id}/pdf-design` | `formrules.manage` | → `{design, revision, organization{name, logoDataUri?, contact?}}`; `{design, revision}` → `{revision}` | `Forms.PdfDesign.Invalid`; 409 |
 | `POST /{id}/pdf-design/preview` | `formrules.manage` | `{design}` → PDF de ejemplo en el idioma del pedido, `no-store`; no guarda | `Forms.PdfDesign.Invalid` |
 | `GET /pending` | `formapprovals.decide` | como la spec | — |
@@ -73,9 +57,10 @@ El chat del contrato publica las rutas con 501, los permisos, los errores con su
 | `POST /{id}/records/{recordId}/executions/{executionId}/recipients/{recipientId}/retry` y `POST /{id}/records/{recordId}/executions/{executionId}/retry` | `formrules.manage` | `{version}`, `[Idempotent]` → `{version}` | `Forms.Execution.NotRetryable`; 409 |
 | `GET /{id}/records/{recordId}/pdf` y `GET /{id}/records/{recordId}/history` | `formrecords.read` | como la spec; el PDF en línea, con `nosniff`, y `documentId?` | `Forms.Record.PdfNotFound`, `NotFound` |
 | `GET /{id}/records/{recordId}/correction` | `formrecords.correct` | la carga de la E20 con lo cargado, los ítems, `files[]` con la forma de la E18 y `version` | `Forms.Record.NotCorrectable`, `Superseded`, `AlreadyVoided` |
+| `GET /{id}/records/{recordId}/correction/questions/{fieldId}/options` | `formrecords.correct` | opciones como E20, con `page`, `pageSize`, `search` y `dependsOn`, aplicando los filtros de quien cargó la original | los de la carga, salvo baja o restricción a empleados; la misma policy que para abrir la corrección |
 | `POST /{id}/records/{recordId}/corrections` | `formrecords.correct` | como la spec, con 101 MiB; `keepFileIds[]` son esos `id` | los de la carga, menos `Forms.Entry.Deactivated` y `NotForEmployees` (93); esos tres, `ReasonRequired`, `ReasonTooLong`; 409 |
 | `POST /{id}/records/{recordId}/void` | `formrecords.correct` | `{reason, version}` → `{version}` | los mismos, sin los de la carga |
-| `GET /{id}/own-records/{recordId}/pdf`, `GET /{id}/own-records/{recordId}/history`, `GET /{id}/own-records/{recordId}/correction`, `POST /{id}/own-records/{recordId}/corrections` y `POST /{id}/own-records/{recordId}/void` | `formrecords.create` | lo mismo, con lo propio | lo ajeno, `Forms.Record.NotFound` |
+| `GET /{id}/own-records/{recordId}/pdf`, `GET /{id}/own-records/{recordId}/history`, `GET /{id}/own-records/{recordId}/correction`, `GET /{id}/own-records/{recordId}/correction/questions/{fieldId}/options`, `POST /{id}/own-records/{recordId}/corrections` y `POST /{id}/own-records/{recordId}/void` | `formrecords.create` | lo mismo, con lo propio | lo ajeno, `Forms.Record.NotFound` |
 | `GET /api/me/whatsapp/chats` | `[Access(Consumer)]`, `[FeatureGate("whatsapp")]` | `page`, `pageSize` → la fila de la spec, más `linkId?` y `displayNumber?`. El `linkId` de una fila vinculada sirve para el `DELETE /api/me/whatsapp/conversations/{id}/link` existente | — |
 | `POST /api/me/whatsapp/chats/{linkId}/code` y `POST /api/me/whatsapp/chats/{linkId}/link` | lo mismo | `[Idempotent]`; como `…/login-methods/{id}/code` (202 `{resendAfterSeconds}`) y `/verify` (`{code}`), y el segundo devuelve la fila; el código cuenta en el tope diario por cuenta (H10) | `WhatsApp.ChatLink.NotFound` y los de esas rutas, con el 429 y `retryAfter` del tope |
 
@@ -87,7 +72,7 @@ El chat del contrato publica las rutas con 501, los permisos, los errores con su
 
 **Puertos:** `StructuredActionMessage(Key, Recipient, Text, Template?(TemplateId, Variables[]), Document?(FileId, FileName))`, `StructuredActionReach(HasChat, WindowOpenUntilUtc?)` y `StructuredActionState(Key, State: Pending|Sent|Failed|Unconfirmed, FailureCode?, ReviewedBy?, ReviewedAtUtc?)`. `Unconfirmed` es el `Uncertain` de la cola y de WhatsApp (base 2); el `Uncertain` de una acción es «En duda» (239), otra cosa.
 
-**Campana**, como `formPublicationFailed` (E14): `formApprovals`, a quien puede decidir, con `{formName, count}`, `link` `/org/formularios/{id}/respuestas?vista=por-aprobar&respuesta={la más vieja}` e `id` `formApprovals:{definitionId}:{count}:{tarea más nueva}`; `ruleNoticeFailed`, a quien tiene `formrules.manage`, con `{displayNumber}`, `link` `…/respuestas/{recordId}/completa` e `id` `ruleNoticeFailed:{recipientId}:{intento}`. Sus textos los arma el front (F4).
+**Campana**, como `formPublicationFailed` (E14): `formApprovals`, a quien puede decidir, con `{formName, count}`, `link` `/org/formularios/{id}/respuestas?vista=por-aprobar&respuesta={taskId}` de la tarea más vieja e `id` `formApprovals:{definitionId}:{count}:{tarea más nueva}`; `ruleNoticeFailed`, a quien tiene `formrules.manage`, con `{displayNumber}`, `link` `…/respuestas/{recordId}/completa` e `id` `ruleNoticeFailed:{recipientId}:{intento}`. Sus textos los arma el front (F4).
 
 **Permisos:** los tres de la spec, con los textos de la §2 de la hoja de ruta y sus áreas en los permisos de un rol (260): `Area.formrules`, «Reglas y PDF» (*Rules and PDF*), y `Area.formapprovals`, «Aprobaciones» (*Approvals*) (257); `formrecords.correct` incluye `formrecords.read`; `<fecha>_SystemRoleFormRulesPermissions.cs` se los da al Dueño (`TenantAdmin`).
 
@@ -96,7 +81,7 @@ El chat del contrato publica las rutas con 501, los permisos, los errores con su
 **Texto para el chat del Contrato**
 
 ```text
-Leé AGENTS.md de los dos repos, docs/plans/2026-11-08-etapa-21-reglas-y-aprobacion.md y la spec de la E21 con sus partes. Hacé K0 (confirmá la lista en el código) y K1: publicá exactamente la sección «Contrato» con 501, generá openapi.json y avisale a la Guía para el npm run contracts del front, que no tocás. La prueba real con Meta se registra en la I1 de la 10. Reglas: las de «Forma de trabajo» de este plan.
+Confirmá K0, publicá el contrato de K1 y exportá OpenAPI. Entregá el contrato al front para generar los tipos. La prueba real de Meta queda en I1 de E10.
 ```
 
 ## Back
@@ -127,7 +112,7 @@ Los archivos completos de cada tarea están en su fila de la [parte de pasos](fo
 **Texto para el chat del Back**
 
 ```text
-Leé AGENTS.md, docs/plans/2026-11-08-etapa-21-reglas-y-aprobacion.md, la spec de la E21 con sus partes, las decisiones 261 a 264, 266, 267, 270, 275 y 276 de la hoja de ruta y las fichas que cita su «Qué leer». Después de K1, hacé B1 a B18 en orden contra ese contrato, copiando los moldes nombrados; para B18, la ADR 0068 y su receta. No toques el front. La revisión adversarial de las tareas (R) va después, en la revisión de la etapa. Reglas: las de «Forma de trabajo» de este plan.
+Después de K1, ejecutá B1–B18 contra el contrato y la spec, con los moldes y pruebas nombrados en cada tarea. La revisión adversarial va en el cierre. Para B18, seguí la ADR 0068 y su receta.
 ```
 
 ## Front
@@ -147,7 +132,7 @@ Siguen los tableros aprobados en v189 (vigentes en v192) y las fichas del front,
 **Texto para el chat del Front**
 
 ```text
-Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-21-reglas-y-aprobacion.md y la spec de la E21 con sus partes, con las decisiones 261 a 264, 266, 267, 269, 275, 276 y 287 de la hoja de ruta. Esperá K1, corré npm run contracts y hacé F1 a F9 contra los tipos generados y los tableros aprobados de la v189 (vigentes en v192). No toques el lienzo, las specs ni el back. Al cerrar la parte, también npm run build. Reglas: las de «Forma de trabajo» de este plan.
+Después de K1 y `npm run contracts`, ejecutá F1–F9 contra la spec y los tableros v189, vigentes en v192. Al terminar, corré `npm run build`.
 ```
 
 ## Revisión y cierre
@@ -174,6 +159,8 @@ Después de «Código listo», el cierre pasa esta sección a «Verificación de
 
 ## Cambios al contrato
 
+- Los selectores de reglas leen sus preguntas y las opciones del formulario con `formrules.manage`. El detalle de la aprobación trae su versión y su requisito de motivo, incluso si quien decide solo ve la cola. El enlace de la cola y la campana usa `taskId`. La corrección tiene sus propias rutas de opciones, con la autorización y los datos de quien cargó que usa la carga de la corrección.
+- K1 registra los tres permisos nuevos y su migración de roles sobre el corte de E20. Las migraciones de B2 agregan las entidades y sus vínculos.
 
 ## Para decidir
 

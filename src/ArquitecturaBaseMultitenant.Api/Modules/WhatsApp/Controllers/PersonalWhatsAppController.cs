@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 [Tags("WhatsApp Personal")]
 [Access(Access.Consumer)]
 [FeatureGate(WhatsAppFeature.Key)]
-public sealed class PersonalWhatsAppController(IPersonalWhatsAppService service) : ControllerBase
+public sealed partial class PersonalWhatsAppController(IPersonalWhatsAppService service) : ControllerBase
 {
     [HttpGet("conversations")]
     [ProducesResponseType<PagedResult<PersonalWhatsAppConversationResponse>>(200)]

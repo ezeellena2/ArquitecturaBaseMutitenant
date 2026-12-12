@@ -23,6 +23,12 @@ public sealed record FormRecordColumnsResponse(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateTime? DeactivatedAtUtc { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Approvals { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? UnresolvedActionCount { get; init; }
+
     public override string ToString() => nameof(FormRecordColumnsResponse);
 }
 
@@ -66,6 +72,18 @@ public sealed record FormRecordRowResponse(
     IReadOnlyList<FormRecordCompanyResponse> Companies,
     IReadOnlyDictionary<Guid, FormRecordValueResponse?> Values)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormRecordState? State { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Corrected { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasPdf { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasUnresolvedActions { get; init; }
+
     public override string ToString() => nameof(FormRecordRowResponse);
 }
 
@@ -261,6 +279,36 @@ public sealed record FormRecordDetailResponse(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateTime? LocationSkipped { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormRecordState? State { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Corrected { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormWorkflowActorResponse? CorrectedBy { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? SupersededBy { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormRecordVoidedResponse? Voided { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CanCorrect { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CanVoid { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasPdf { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? Version { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormOwnRejectionResponse? Rejection { get; init; }
+
     public override string ToString() => nameof(FormRecordDetailResponse);
 }
 
@@ -307,8 +355,13 @@ public sealed record FormDashboardResponse(
     IReadOnlyList<FormDashboardBreakdownRowResponse> Respondents,
     FormDashboardBreakdownRowResponse? RespondentsOthers)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<FormDashboardStateResponse>? States { get; init; }
+
     public override string ToString() => nameof(FormDashboardResponse);
 }
+
+public sealed record FormDashboardStateResponse(FormRecordState State, int Count);
 
 /// <summary>Un período del gráfico de recepción con la fecha civil de inicio (<c>yyyy-MM-dd</c>) y la cantidad recibida.</summary>
 public sealed record FormDashboardCountBucketResponse(DateOnly Start, int Count);

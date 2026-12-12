@@ -173,6 +173,9 @@ public sealed record WhatsAppChatMessageFormResponse(Guid? SessionId, string? Fo
     IReadOnlyList<WhatsAppFormValueResponse>? Values, bool CanReadValues)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppFormRecordAfterResponse? After { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? FormId { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

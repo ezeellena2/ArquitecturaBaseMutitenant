@@ -24,9 +24,12 @@ public static class Permissions
         public const string RecordsCreate = "formrecords.create";
         public const string RecordsRead = "formrecords.read";
         public const string RecordsExport = "formrecords.export";
+        public const string RecordsCorrect = "formrecords.correct";
         public const string CatalogsRead = "formcatalogs.read";
         public const string CatalogsManage = "formcatalogs.manage";
         public const string PersonDataManage = "formpersondata.manage";
+        public const string RulesManage = "formrules.manage";
+        public const string ApprovalsDecide = "formapprovals.decide";
     }
 
     public static class WhatsApp
@@ -113,9 +116,12 @@ public static class Permissions
         Forms.RecordsCreate,
         Forms.RecordsRead,
         Forms.RecordsExport,
+        Forms.RecordsCorrect,
         Forms.CatalogsRead,
         Forms.CatalogsManage,
         Forms.PersonDataManage,
+        Forms.RulesManage,
+        Forms.ApprovalsDecide,
         Integrations.Manage,
     ];
 
@@ -147,6 +153,7 @@ public static class Permissions
             [Forms.Manage] = [Forms.Read],
             [Forms.Publish] = [Forms.Read],
             [Forms.RecordsExport] = [Forms.RecordsRead],
+            [Forms.RecordsCorrect] = [Forms.RecordsRead],
             [Forms.CatalogsManage] = [Forms.CatalogsRead],
         }.AsReadOnly();
 

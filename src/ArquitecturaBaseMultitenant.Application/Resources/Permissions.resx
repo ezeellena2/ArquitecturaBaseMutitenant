@@ -116,4 +116,12 @@
   <data name="PermissionDescription.platform.integrations.manage" xml:space="preserve"><value>Crear, rotar y dar de baja credenciales de una organización con motivo.</value></data>
   <data name="Permission.platform.settings.read" xml:space="preserve"><value>Ver configuración de plataforma</value></data>
   <data name="PermissionDescription.platform.settings.read" xml:space="preserve"><value>Consultar los ajustes globales de la plataforma.</value></data>
+  <data name="Area.formrules" xml:space="preserve"><value>Reglas y PDF</value></data>
+  <data name="Area.formapprovals" xml:space="preserve"><value>Aprobaciones</value></data>
+  <data name="Permission.formrules.manage" xml:space="preserve"><value>Administrar reglas y PDF</value></data>
+  <data name="PermissionDescription.formrules.manage" xml:space="preserve"><value>Armar las reglas de un formulario y el diseño de su PDF.</value></data>
+  <data name="Permission.formapprovals.decide" xml:space="preserve"><value>Aprobar o rechazar respuestas</value></data>
+  <data name="PermissionDescription.formapprovals.decide" xml:space="preserve"><value>Decidir las respuestas que piden aprobación, según el rol de la regla; las que cargó o corrigió la misma persona, solo si la regla lo deja.</value></data>
+  <data name="Permission.formrecords.correct" xml:space="preserve"><value>Corregir y anular respuestas</value></data>
+  <data name="PermissionDescription.formrecords.correct" xml:space="preserve"><value>Corregir o anular cualquier respuesta, en cualquier momento.</value></data>
 </root>

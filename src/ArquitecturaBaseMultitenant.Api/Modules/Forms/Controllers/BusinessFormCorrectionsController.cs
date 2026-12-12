@@ -1,0 +1,89 @@
+using ArquitecturaBaseMultitenant.Api.Authorization;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Api.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.FeatureManagement.Mvc;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
+
+/// <summary>Contrato de corrección y anulación de respuestas.</summary>
+[ApiController]
+[Route("api/organization/forms")]
+[Tags("Forms")]
+[Access(Access.Business)]
+[FeatureGate("forms")]
+[HasPermission(Permissions.Forms.RecordsCorrect)]
+public sealed class BusinessFormCorrectionsController : ControllerBase
+{
+    [HttpGet("{id:guid}/records/{recordId:guid}/correction")]
+    [ProducesResponseType<FormRecordCorrectionResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetCorrection([FromRoute] Guid id, [FromRoute] Guid recordId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/records/{recordId:guid}/correction/questions/{fieldId:guid}/options")]
+    [ProducesResponseType<PagedResult<FormEntryOptionResponse>>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult ListCorrectionOptions([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fieldId,
+        [FromQuery] FormEntryOptionsHttpQuery query) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("{id:guid}/records/{recordId:guid}/corrections")]
+    [FormsEntryUploadSlot]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(FormsEntryUploadSlotAttribute.MaxMultipartBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = FormsEntryUploadSlotAttribute.MaxMultipartBytes)]
+    [Idempotent(Mode = IdempotencyMode.DurableReference)]
+    [ResponseVersion("Version")]
+    [ProducesResponseType<FormRecordCorrectedResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(413)]
+    [ProducesProblem(422)]
+    [ProducesProblem(429)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult Correct([FromRoute] Guid id,
+        [FromRoute] Guid recordId,
+        [FromForm] FormRecordCorrectionHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("{id:guid}/records/{recordId:guid}/void")]
+    [Idempotent]
+    [ResponseVersion("Version")]
+    [ProducesResponseType<VersionResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult Void([FromRoute] Guid id,
+        [FromRoute] Guid recordId,
+        [FromBody] FormRecordVoidHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+}

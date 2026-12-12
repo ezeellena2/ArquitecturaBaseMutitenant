@@ -25,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Access(Access.Business)]
 [FeatureGate("forms")]
 [HasPermission(Permissions.Forms.RecordsCreate)]
-public sealed class BusinessFormEntryController(IFormEntryService entry, IFormEntrySubmitService submissions,
+public sealed partial class BusinessFormEntryController(IFormEntryService entry, IFormEntrySubmitService submissions,
     IFormRecordQueryService records, IStoredFileService files) : ControllerBase
 {
     [HttpGet("entry")]
