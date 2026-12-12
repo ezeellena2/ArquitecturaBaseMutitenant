@@ -19,7 +19,8 @@ internal sealed class FormRecordWriter(
     IFormCatalogReader catalogReader,
     FormRecordNumberIssuer numberIssuer,
     FormRecordRespondentGuard respondents,
-    FormOfferBuilder offers)
+    FormOfferBuilder offers,
+    FormActionPlanBuilder actions)
 {
     public async Task<Result<FormRecordWriteOutcome>> WriteAsync(
         FormRecordWriteRequest request,
@@ -161,6 +162,9 @@ internal sealed class FormRecordWriter(
         {
             await records.AddCatalogFieldsAsync(catalogFieldRows, ct);
         }
+
+        if (state.ActiveRuleSetId is { } ruleSetId)
+            await actions.SealReceivedAsync(record, ruleSetId, nowUtc, ct);
 
         return new FormRecordWriteOutcome(FormStoredRecordSnapshotRow.From(record, definition, version, entities, items),
             plan.Value.Questions, version.ReadMaxFileBytes());

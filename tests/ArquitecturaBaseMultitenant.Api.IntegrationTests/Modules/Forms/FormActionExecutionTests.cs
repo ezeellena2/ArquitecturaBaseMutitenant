@@ -1,0 +1,417 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
+
+[Collection(ApiTestGroup.Name)]
+public sealed class FormActionExecutionTests(ApiFactory factory)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Capture_seals_its_rule_revision_and_redelivered_messages_confirm_each_effect_once_in_order(bool fromWeb)
+    {
+        var applied = new ConcurrentQueue<FormRuleActionKind>();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            AddEffect(services, FormRuleActionKind.BuildPdf, applied, FormActionOutcome.Done);
+            AddEffect(services, FormRuleActionKind.NotifySubmitter, applied, FormActionOutcome.Done);
+        }));
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Acciones durables");
+        using var http = client;
+        var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
+        using var captureActivity = fromWeb ? null : new Activity("capture-form").SetIdFormat(ActivityIdFormat.W3C).Start();
+        var recordId = fromWeb ? await SubmitFromWebAsync(http, capture) : await AsCaptureScopeAsync(host.Services, tenantId, async services =>
+        {
+            var service = services.GetRequiredService<IFormRecordService>();
+            var first = await service.CaptureAsync(capture, Ct);
+            var replay = await service.CaptureAsync(capture, Ct);
+            Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Code : null);
+            Assert.True(replay.IsSuccess, replay.IsFailure ? replay.Error.Code : null);
+            Assert.Equal(first.Value.RecordId, replay.Value.RecordId);
+            return first.Value.RecordId;
+        });
+        captureActivity?.Stop();
+        var actions = await ActionsAsync(host.Services, tenantId, recordId);
+        Assert.Equal(2, actions.Length);
+        Assert.All(actions, action => Assert.NotEqual(Guid.Empty, action.RuleSetId));
+        if (captureActivity is not null)
+            Assert.All(actions, action => Assert.Equal(captureActivity.Id, action.TraceParent));
+
+        var observedTraces = new ConcurrentQueue<ActivityTraceId>();
+        using var traces = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == FormActionTracing.SourceName,
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activity => observedTraces.Enqueue(activity.TraceId),
+        };
+        ActivitySource.AddActivityListener(traces);
+
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        await DeliverAsync(host.Services, Guid.NewGuid(), new ExecuteFormAction(tenantId, actions[0].Id));
+        Assert.Empty(applied);
+
+        var firstAction = new ExecuteFormAction(tenantId, actions[0].Id);
+        await Task.WhenAll(DeliverAsync(host.Services, tenantId, firstAction), DeliverAsync(host.Services, tenantId, firstAction));
+        Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
+
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        await DeliverAsync(host.Services, tenantId, firstAction);
+        Assert.Equal([FormRuleActionKind.BuildPdf, FormRuleActionKind.NotifySubmitter], applied.ToArray());
+        if (captureActivity is not null)
+            Assert.Contains(captureActivity.TraceId, observedTraces);
+        Assert.All(await ActionsAsync(host.Services, tenantId, recordId),
+            action => Assert.Equal(FormActionExecutionState.Done, action.State));
+    }
+
+    [Fact]
+    public async Task Uncertainty_waits_for_a_read_only_reconciliation_before_the_next_effect()
+    {
+        var applied = new ConcurrentQueue<FormRuleActionKind>();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            AddEffect(services, FormRuleActionKind.BuildPdf, applied, new(FormActionExecutionState.Uncertain));
+            AddEffect(services, FormRuleActionKind.NotifySubmitter, applied, FormActionOutcome.Done);
+        }));
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Acciones en duda");
+        using var http = client;
+        var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
+        var result = await AsCaptureScopeAsync(host.Services, tenantId,
+            services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        var actions = await ActionsAsync(host.Services, tenantId, result.Value.RecordId);
+
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
+        Assert.Equal(FormActionExecutionState.InProgress, (await ActionsAsync(host.Services, tenantId, result.Value.RecordId))[0].State);
+
+        var reconciled = await InTenantAsync(host.Services, tenantId,
+            services => services.GetRequiredService<IFormActionService>().ConsumeAsync(new ReconcileFormAction(tenantId, actions[0].Id), Ct));
+        Assert.True(reconciled.IsSuccess);
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        Assert.Equal([FormRuleActionKind.BuildPdf, FormRuleActionKind.NotifySubmitter], applied.ToArray());
+    }
+
+    [Fact]
+    public async Task Role_recipients_include_only_active_members_and_exclude_the_submitter_when_deciding()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Destinatarios de reglas");
+        using var http = client;
+        var eligible = await InTenantAsync(factory.Services, tenantId, async services =>
+        {
+            var roles = services.GetRequiredService<IRoleReader>();
+            var role = Assert.Single(await roles.ListOrganizationRoleIdsAsync(ownerId, Ct));
+            var notices = services.GetRequiredService<IMemberNoticeReader>();
+            var member = Assert.Single(await notices.ListNoticeRecipientsAsync([ownerId, Guid.NewGuid()], Ct));
+            Assert.Equal(ownerId, member.UserId);
+            Assert.False(string.IsNullOrWhiteSpace(member.VerifiedEmail));
+            Assert.Equal(ownerId, Assert.Single(await notices.ListRoleNoticeRecipientsAsync(role, null, 10, Ct)).UserId);
+            Assert.Empty(await notices.ListRoleNoticeRecipientsAsync(role, ownerId, 10, Ct));
+            Assert.False(await notices.HasActiveRoleHolderWithPermissionAsync(role, Permissions.Forms.ApprovalsDecide, [ownerId], Ct));
+            return await notices.HasActiveRoleHolderWithPermissionAsync(role, Permissions.Forms.ApprovalsDecide, [], Ct);
+        });
+        Assert.True(eligible);
+    }
+
+    [Fact]
+    public async Task Disabled_module_preserves_a_pending_action_and_excludes_it_from_rescue_discovery()
+    {
+        var applied = new ConcurrentQueue<FormRuleActionKind>();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            AddEffect(services, FormRuleActionKind.BuildPdf, applied, FormActionOutcome.Done)));
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Reglas pausadas");
+        using var http = client;
+        var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
+        var result = await AsCaptureScopeAsync(host.Services, tenantId,
+            services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        var actions = await ActionsAsync(host.Services, tenantId, result.Value.RecordId);
+
+        await FormPublicationExecutionTests.SetFormsEnabledAsync(host.Services, tenantId, enabled: false);
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
+        Assert.Empty(applied);
+        Assert.All(await ActionsAsync(host.Services, tenantId, result.Value.RecordId),
+            action => Assert.Equal(FormActionExecutionState.Pending, action.State));
+        await using (var discovery = host.Services.CreateAsyncScope())
+        {
+            var repository = discovery.ServiceProvider.GetRequiredService<IFormActionRepository>();
+            var now = discovery.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var cutoffUtc = now.AddMinutes(1);
+            Assert.DoesNotContain(tenantId, await repository.ListOrganizationsWithReadyActionsAsync(cutoffUtc,
+                now, [FormRuleActionKind.BuildPdf], 100, Ct));
+            await FormPublicationExecutionTests.SetFormsEnabledAsync(host.Services, tenantId, enabled: true);
+            Assert.Contains(tenantId, await repository.ListOrganizationsWithReadyActionsAsync(cutoffUtc,
+                now, [FormRuleActionKind.BuildPdf], 100, Ct));
+        }
+
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
+        Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
+    }
+
+    [Fact]
+    public async Task Recipient_retry_requires_whatsapp_review_and_preserves_the_completed_execution()
+    {
+        var channel = new ProbeRecipientChannel();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IFormActionRecipientRetryChannel>(channel)));
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Reintento de aviso");
+        using var http = client;
+        var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
+        var captured = await AsCaptureScopeAsync(host.Services, tenantId,
+            services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
+        Assert.True(captured.IsSuccess, captured.IsFailure ? captured.Error.Code : null);
+        var actions = await ActionsAsync(host.Services, tenantId, captured.Value.RecordId);
+        var recipient = FormActionRecipient.Create(actions[1].Id, FormActionRecipientKind.Member, FormActionRecipientChannel.WhatsApp,
+            ownerId, contactId: null);
+        recipient.UpdateDelivery(FormActionRecipientState.Unconfirmed);
+        await InTenantAsync(host.Services, tenantId, provider => provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var action = await provider.GetRequiredService<IFormActionRepository>().LockAsync(actions[1].Id, ct);
+            action!.Complete();
+            provider.GetRequiredService<ApplicationDbContext>().Add(recipient);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var actor = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(
+            new ExecutionActor(ownerId, Access.Business, tenantId, "es-AR", "America/Argentina/Buenos_Aires") { TenantKind = TenantKind.Business }, Ct);
+        Assert.True(actor.IsSuccess, actor.IsFailure ? actor.Error.Code : null);
+        using var ownerScope = services.GetRequiredService<IExecutionActorScope>().Enter(actor.Value);
+        var service = services.GetRequiredService<IFormActionService>();
+        var beforeReview = await service.RetryRecipientAsync(capture.DefinitionId, captured.Value.RecordId, actions[1].Id,
+            recipient.Id, recipient.Version, Ct);
+        Assert.Equal(FormActionExecutionErrors.NotRetryable.Code, beforeReview.Error.Code);
+
+        channel.ReviewedAtUtc = DateTime.UnixEpoch;
+        var retried = await service.RetryRecipientAsync(capture.DefinitionId, captured.Value.RecordId, actions[1].Id,
+            recipient.Id, recipient.Version, Ct);
+        Assert.True(retried.IsSuccess, retried.IsFailure ? retried.Error.Code : null);
+        Assert.NotEqual(recipient.Version, retried.Value.Version);
+        Assert.Equal(1, channel.RetryCount);
+        var current = (await ActionsAsync(host.Services, tenantId, captured.Value.RecordId))[1];
+        Assert.Equal(FormActionExecutionState.Done, current.State);
+        Assert.Equal(FormExecutionLastRequestKind.RetryRecipient, current.LastRequestKind);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stalled_rule_marks_its_notice_once_and_sends_only_inside_the_chat_window(bool openWindow)
+    {
+        var effects = new ConcurrentQueue<FormRuleActionKind>();
+        var notices = new ConcurrentQueue<StructuredActionMessage>();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            AddEffect(services, FormRuleActionKind.BuildPdf, effects, new(FormActionExecutionState.Failed, "ExecutionFailed"));
+            AddEffect(services, FormRuleActionKind.NotifySubmitter, effects, FormActionOutcome.Done);
+            services.AddScoped<IStructuredRecordActionChannel>(provider => new ProbeNoticeChannel(notices, openWindow,
+                provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ApplicationDbContext>()));
+        }));
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Aviso sin respuestas");
+        using var http = client;
+        var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
+        var saved = await AsCaptureScopeAsync(host.Services, tenantId,
+            services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        var actions = await ActionsAsync(host.Services, tenantId, saved.Value.RecordId);
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        Assert.Equal([FormRuleActionKind.BuildPdf, FormRuleActionKind.NotifySubmitter], effects.ToArray());
+
+        var signal = new NotifyStalledFormAction(tenantId, actions[0].Id);
+        await Task.WhenAll(NotifyAsync(), NotifyAsync());
+        var stalled = (await ActionsAsync(host.Services, tenantId, saved.Value.RecordId))[0];
+        Assert.True(stalled.Unresolved);
+        Assert.NotNull(stalled.StallNoticedAtUtc);
+        if (!openWindow)
+        {
+            Assert.Empty(notices);
+            return;
+        }
+
+        var notice = Assert.Single(notices);
+        Assert.Equal(StructuredRecipient.Member(ownerId), notice.Recipient);
+        Assert.Contains("VIS-", notice.Text, StringComparison.Ordinal);
+        Assert.Contains("Visita", notice.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ana", notice.Text, StringComparison.Ordinal);
+
+        Task<Result> NotifyAsync() => InTenantAsync(host.Services, tenantId,
+            services => services.GetRequiredService<IFormActionStallService>().ConsumeAsync(signal, Ct));
+    }
+
+    private static void AddEffect(IServiceCollection services, FormRuleActionKind kind, ConcurrentQueue<FormRuleActionKind> applied,
+        FormActionOutcome outcome) =>
+        services.AddScoped<IFormActionEffect>(provider => new ProbeEffect(kind, applied, outcome, provider.GetRequiredService<ApplicationDbContext>()));
+
+    private static Task<Result> DeliverAsync(IServiceProvider services, Guid tenantId, ExecuteFormAction message) =>
+        InTenantAsync(services, tenantId, provider => provider.GetRequiredService<IFormActionService>().ConsumeAsync(message, Ct));
+
+    private static async Task<Guid> SubmitFromWebAsync(HttpClient client, StructuredRecordCapture capture)
+    {
+        var idempotencyKey = Guid.NewGuid().ToString("D");
+        var answers = JsonSerializer.Serialize(capture.Values.Select(value => new { fieldId = value.FieldId, value = value.Text }));
+        var first = await SubmitAsync();
+        Assert.Equal(first, await SubmitAsync());
+        return first;
+
+        async Task<Guid> SubmitAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{capture.DefinitionId:D}/records");
+            request.Headers.Add("Idempotency-Key", idempotencyKey);
+            request.Content = new MultipartFormDataContent
+            {
+                { new StringContent(capture.VersionId.ToString("D")), "versionId" },
+                { new StringContent(answers), "answers" },
+            };
+            using var response = await client.SendAsync(request, Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+            return Assert.IsType<FormEntrySubmittedResponse>(await response.Content.ReadFromJsonAsync<FormEntrySubmittedResponse>(Ct)).RecordId;
+        }
+    }
+
+    private static Task<FormActionExecution[]> ActionsAsync(IServiceProvider services, Guid tenantId, Guid recordId) =>
+        InTenantAsync(services, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<FormActionExecution>()
+            .AsNoTracking().Where(action => action.RecordId == recordId).OrderBy(action => action.Position).ToArrayAsync(Ct));
+
+    private static async Task<StructuredRecordCapture> PrepareCaptureAsync(IServiceProvider services, Guid tenantId, Guid ownerId)
+    {
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var question = new FormDraftQuestionInput(null, FormQuestionType.ShortText, "Cliente", null, false, 80,
+            null, null, null, null, null, []);
+        var definition = FormDefinition.Create("Visita", "VIS", FormAudience.Both, "Enviar", [question], []).Value;
+        var state = FormDefinitionState.Create(definition.Id);
+        var version = FormVersion.Seal(definition, 1, ownerId, nowUtc).Value;
+        var questionId = version.ReadQuestions()[0].FieldId;
+        var revision = FormRuleSet.Seal(definition.Id, 1,
+            [new(FormRuleEvent.Received, [new(questionId, FormConditionOperators.EqualTo, ["ÁNA"])],
+                [new(FormRuleActionKind.BuildPdf), new(FormRuleActionKind.NotifySubmitter)])],
+            ownerId, nowUtc);
+        var publication = FormPublication.Create(definition.Id, version.Id, ownerId, nowUtc);
+        state.LockPrefix(nowUtc);
+        Assert.True(publication.BeginPreparing().IsSuccess);
+        Assert.True(publication.PublishAndActivate(state, nowUtc).IsSuccess);
+        state.ActivateRules(revision.Id);
+        var saved = await InTenantAsync(services, tenantId, provider => provider.GetRequiredService<IUnitOfWork>()
+            .ExecuteInTransactionAsync(_ =>
+            {
+                provider.GetRequiredService<ApplicationDbContext>().AddRange(definition, state, version, revision, publication);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        return new StructuredRecordCapture($"whatsapp:{Guid.NewGuid():N}", definition.Id, version.Id,
+            StructuredRecipient.Member(ownerId), nowUtc, [new(questionId, Text: "Ana")], "es-AR");
+    }
+
+    private static async Task<T> InTenantAsync<T>(IServiceProvider root, Guid tenantId, Func<IServiceProvider, Task<T>> run)
+    {
+        await using var scope = root.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await run(scope.ServiceProvider);
+    }
+
+    private static async Task<T> AsCaptureScopeAsync<T>(IServiceProvider root, Guid tenantId, Func<IServiceProvider, Task<T>> run)
+    {
+        await using var scope = root.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        return await run(scope.ServiceProvider);
+    }
+
+    private sealed class ProbeEffect(FormRuleActionKind kind, ConcurrentQueue<FormRuleActionKind> applied,
+        FormActionOutcome outcome, ApplicationDbContext db) : IFormActionEffect
+    {
+        public FormRuleActionKind Kind => kind;
+
+        public Task<IFormPreparedAction> PrepareAsync(FormActionContext context, CancellationToken ct)
+        {
+            Assert.Null(db.Database.CurrentTransaction);
+            return Task.FromResult<IFormPreparedAction>(new ProbePreparation(db, outcome, () => applied.Enqueue(kind)));
+        }
+
+        public Task<IFormPreparedAction> ReconcileAsync(FormActionContext context, CancellationToken ct)
+        {
+            Assert.Null(db.Database.CurrentTransaction);
+            return Task.FromResult<IFormPreparedAction>(new ProbePreparation(db, FormActionOutcome.Done, () => { }));
+        }
+    }
+
+    private sealed class ProbePreparation(ApplicationDbContext db, FormActionOutcome outcome, Action apply) : IFormPreparedAction
+    {
+        public Task<FormActionOutcome> ApplyAsync(FormRecord record, FormActionExecution execution, CancellationToken ct)
+        {
+            Assert.NotNull(db.Database.CurrentTransaction);
+            apply();
+            return Task.FromResult(outcome);
+        }
+    }
+
+    private sealed class ProbeRecipientChannel : IFormActionRecipientRetryChannel
+    {
+        public FormActionRecipientChannel Channel => FormActionRecipientChannel.WhatsApp;
+        public DateTime? ReviewedAtUtc { get; set; }
+        public int RetryCount { get; private set; }
+
+        public Task<FormActionRecipientDeliveryRow> ReadDeliveryAsync(FormActionRecipient recipient, CancellationToken ct) =>
+            Task.FromResult(new FormActionRecipientDeliveryRow(recipient.State, recipient.FailureCode, ReviewedAtUtc));
+
+        public Task<Result<Guid>> EnqueueRetryAsync(FormActionContext context, FormActionRecipient recipient, CancellationToken ct)
+        {
+            RetryCount++;
+            return Task.FromResult(Result.Success(Guid.NewGuid()));
+        }
+    }
+
+    private sealed class ProbeNoticeChannel(ConcurrentQueue<StructuredActionMessage> notices, bool openWindow,
+        TimeProvider clock, ApplicationDbContext db) : IStructuredRecordActionChannel
+    {
+        public Task<StructuredActionReach> GetReachAsync(StructuredRecipient recipient, CancellationToken ct)
+        {
+            Assert.Null(db.Database.CurrentTransaction);
+            var until = clock.GetUtcNow().UtcDateTime.AddMinutes(openWindow ? 1 : -1);
+            return Task.FromResult(new StructuredActionReach(true, until));
+        }
+
+        public Task<Result<StructuredActionReceipt>> SendAsync(StructuredActionMessage message, CancellationToken ct)
+        {
+            Assert.NotNull(db.Database.CurrentTransaction);
+            notices.Enqueue(message);
+            return Task.FromResult(Result.Success(new StructuredActionReceipt(message.Key)));
+        }
+
+        public Task<PagedResult<StructuredActionTemplate>> ListTemplatesAsync(PagedRequest page, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<StructuredActionTemplate>> ListTemplatesByIdsAsync(IReadOnlyCollection<Guid> ids,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<StructuredActionState>> ReadStatesAsync(IReadOnlyCollection<Guid> keys, CancellationToken ct) =>
+            throw new NotSupportedException();
+    }
+}

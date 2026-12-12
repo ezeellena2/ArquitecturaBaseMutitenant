@@ -92,6 +92,12 @@ internal static class FormRecordQueryFilters
         if (query.Search is { } search) records = BySearch(records, context, tenantId, search);
 
         var conditions = query.Conditions.Where(condition => condition.Condition.FieldId != except?.FieldId).ToArray();
+        return FilterConditions(records, context, tenantId, conditions);
+    }
+
+    internal static IQueryable<FormRecord> FilterConditions(IQueryable<FormRecord> records, ApplicationDbContext context,
+        Guid tenantId, IReadOnlyList<FormRecordConditionFilter> conditions)
+    {
         foreach (var condition in conditions.Where(condition => !MatchesAnItem(condition)))
         {
             records = records.Where(Matches(context, tenantId, condition));

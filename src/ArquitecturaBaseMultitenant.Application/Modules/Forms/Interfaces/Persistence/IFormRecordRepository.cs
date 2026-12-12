@@ -9,6 +9,10 @@ public interface IFormRecordRepository
 
     Task<FormRecord?> GetBySourceKeyAsync(string sourceKey, CancellationToken ct);
 
+    Task<FormRecord?> FindAsync(Guid recordId, CancellationToken ct);
+
+    Task<FormRecord?> LockAsync(Guid recordId, CancellationToken ct);
+
     Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct);
     Task<IReadOnlyList<FormRecordRowValue>> ListRowValuesByRecordIdAsync(Guid recordId, CancellationToken ct);
 

@@ -281,6 +281,8 @@
   <data name="Forms.Execution.NoAnswer" xml:space="preserve"><value>The question has no answer.</value></data>
   <data name="Forms.Execution.NoPdf" xml:space="preserve"><value>There's no PDF to attach.</value></data>
   <data name="Forms.Execution.SendFailed" xml:space="preserve"><value>WhatsApp couldn't send it.</value></data>
+  <data name="Forms.Execution.ExecutionFailed" xml:space="preserve"><value>The action couldn't be completed.</value></data>
+  <data name="Forms.Execution.StallNotice" xml:space="preserve"><value>Your response {0} to “{1}” is on hold. We've already told whoever manages it.</value></data>
   <data name="Forms.Rules.Invalid" xml:space="preserve"><value>Check this part of the rule.</value></data>
   <data name="Forms.Rules.TooMany" xml:space="preserve"><value>Up to 20 rules, each with 10 conditions and 10 actions.</value></data>
   <data name="Forms.Rules.PlaceholderInvalid" xml:space="preserve"><value>Question not available: remove it from the message.</value></data>

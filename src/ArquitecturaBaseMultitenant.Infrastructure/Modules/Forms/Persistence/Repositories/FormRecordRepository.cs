@@ -35,6 +35,23 @@ internal sealed class FormRecordRepository(ApplicationDbContext context, ITenant
             .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.SourceKey == trimmed, ct);
     }
 
+    public Task<FormRecord?> FindAsync(Guid recordId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Set<FormRecord>().AsNoTracking()
+            .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.Id == recordId, ct);
+    }
+
+    public Task<FormRecord?> LockAsync(Guid recordId, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        return context.Set<FormRecord>().FromSqlInterpolated($"""
+            SELECT *, xmin FROM tenant."FormRecords"
+            WHERE "TenantId" = {tenantId} AND "Id" = {recordId}
+            FOR NO KEY UPDATE
+            """).SingleOrDefaultAsync(ct);
+    }
+
     public async Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct)
     {
         var tenantId = RequireTenant();
@@ -56,14 +73,14 @@ internal sealed class FormRecordRepository(ApplicationDbContext context, ITenant
 
     public Task<FormVersion?> GetVersionAsync(Guid versionId, CancellationToken ct)
     {
-        var tenantId = RequireTenant();
+        var tenantId = tenantContext.RequiredTenantId;
         return context.Set<FormVersion>().AsNoTracking()
             .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.Id == versionId, ct);
     }
 
     public Task<FormDefinition?> GetDefinitionAsync(Guid definitionId, CancellationToken ct)
     {
-        var tenantId = RequireTenant();
+        var tenantId = tenantContext.RequiredTenantId;
         return context.Set<FormDefinition>().AsNoTracking()
             .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.Id == definitionId, ct);
     }

@@ -167,6 +167,8 @@ public static class DependencyInjection
             StructuredData.DisabledStructuredFormChannel>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink,
             StructuredData.DisabledStructuredRecordSink>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordActionChannel,
+            StructuredData.DisabledStructuredRecordActionChannel>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource,
             StructuredData.DisabledStructuredRecordSource>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,

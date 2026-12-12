@@ -1,9 +1,11 @@
 using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.Extensions.Options;
+using OpenTelemetry.Trace;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
 
@@ -19,6 +21,7 @@ public static class FormsApiModule
         services.AddScoped<IMcpActionWriter, FormCatalogMcpWriter>();
         services.AddScoped<IMcpActionWriter, FormSettingsMcpWriter>();
         services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();
+        services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddSource(FormActionTracing.SourceName));
         services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<FormsOptions>>((timeouts, forms) =>
             timeouts.AddPolicy(FormCatalogFileSlotAttribute.TimeoutPolicy, new RequestTimeoutPolicy
             {

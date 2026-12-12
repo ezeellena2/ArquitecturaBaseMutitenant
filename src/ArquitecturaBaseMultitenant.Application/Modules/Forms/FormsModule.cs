@@ -75,6 +75,16 @@ public static class FormsModule
         services.AddScoped<IFormPublicationExecutionService, FormPublicationExecutionService>();
         services.AddScoped<IQueuedMessageConsumer<ExecuteFormPublication>>(provider =>
             provider.GetRequiredService<IFormPublicationExecutionService>());
+        services.AddScoped<FormActionPlanBuilder>();
+        services.AddScoped<FormActionDefinitionResolver>();
+        services.AddScoped<FormActionModuleGuard>();
+        services.AddScoped<FormActionRoleGuard>();
+        services.AddScoped<FormActionStallNotifier>();
+        services.AddScoped<IFormActionService, FormActionService>();
+        services.AddScoped<IFormActionStallService, FormActionStallService>();
+        services.AddScoped<IQueuedMessageConsumer<ExecuteFormAction>>(provider => provider.GetRequiredService<IFormActionService>());
+        services.AddScoped<IQueuedMessageConsumer<ReconcileFormAction>>(provider => provider.GetRequiredService<IFormActionService>());
+        services.AddScoped<IQueuedMessageConsumer<NotifyStalledFormAction>>(provider => provider.GetRequiredService<IFormActionStallService>());
         services.AddScoped<IFormMetaCallQuotaService, FormMetaCallQuotaService>();
         services.AddScoped<IFormPublicationService, FormPublicationService>();
         services.AddScoped<INotificationSource, FormPublicationNotificationSource>();

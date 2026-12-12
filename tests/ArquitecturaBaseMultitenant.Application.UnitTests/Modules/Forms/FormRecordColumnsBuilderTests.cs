@@ -445,6 +445,7 @@ public sealed class FormRecordColumnsBuilderTests
             new FormRecordNumberIssuer(repo),
             new FormRecordRespondentGuard(new AllowRecordsCreatePermissions(), new ActiveUserStatusReader(),
                 new ActiveMemberReader(), new EmptyCompanyMembershipReader()),
+            null!,
             null!);
 
         // 1) Si una opción está dada de baja, falla antes de emitir número y no registra ningún FormRecordCatalogField.
@@ -556,6 +557,11 @@ public sealed class FormRecordColumnsBuilderTests
 
         public Task<FormRecord?> GetBySourceKeyAsync(string sourceKey, CancellationToken ct) =>
             Task.FromResult(_records.SingleOrDefault(r => r.SourceKey == sourceKey));
+
+        public Task<FormRecord?> FindAsync(Guid recordId, CancellationToken ct) =>
+            Task.FromResult(_records.SingleOrDefault(record => record.Id == recordId));
+
+        public Task<FormRecord?> LockAsync(Guid recordId, CancellationToken ct) => FindAsync(recordId, ct);
 
         public Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<FormRecordValue>>([.. _values.Where(v => v.RecordId == recordId)]);

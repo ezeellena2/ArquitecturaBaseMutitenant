@@ -38,10 +38,12 @@ public static class FormsModule
         services.AddScoped<IFormSettingsRepository, FormSettingsRepository>();
         services.AddScoped<IFormPublicationRepository, FormPublicationRepository>();
         services.AddScoped<IFormRecordRepository, FormRecordRepository>();
+        services.AddScoped<IFormActionRepository, FormActionRepository>();
         services.AddScoped<IFormRecordFileReader, FormRecordFileReader>();
         services.AddScoped<IFormRecordFileRepository, FormRecordFileRepository>();
         services.AddScoped<IFormsAccountDeletionCleanupRepository, FormsAccountDeletionCleanupRepository>();
         services.AddScoped<IFormReader, FormReader>();
+        services.AddScoped<IFormRuleRepository, FormRuleRepository>();
         services.AddScoped<IFormEntryReader, FormEntryReader>();
         services.AddScoped<FormRecordReader>();
         services.AddScoped<IFormRecordReader>(provider => provider.GetRequiredService<FormRecordReader>());
@@ -54,6 +56,7 @@ public static class FormsModule
         services.AddSingleton<FormPublicationRunner>();
         services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
         services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, FormActionSafetyNetParticipant>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.

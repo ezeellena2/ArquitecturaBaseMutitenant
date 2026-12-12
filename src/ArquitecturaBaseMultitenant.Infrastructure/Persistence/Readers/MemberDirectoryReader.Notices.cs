@@ -1,0 +1,85 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
+
+internal sealed partial class MemberDirectoryReader
+{
+    public async Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        if (userIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        var wanted = userIds.ToArray();
+        var members = ActiveNoticeMembers(tenantId).Where(member => wanted.Contains(member.UserId));
+        return await NoticeRecipients(members.OrderBy(row => row.UserId)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<MemberNoticeRow>> ListRoleNoticeRecipientsAsync(Guid roleId, Guid? afterUserId, int limit, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, PagedRequest.MaxPageSize);
+        var tenantId = tenantContext.RequiredTenantId;
+        var holders = OrganizationRoleHolders(tenantId, roleId);
+        var members = ActiveNoticeMembers(tenantId).Where(member => holders.Contains(member.MemberId));
+        if (afterUserId is { } after)
+            members = members.Where(member => member.UserId.CompareTo(after) > 0);
+        return await NoticeRecipients(members.OrderBy(row => row.UserId).Take(limit)).ToListAsync(ct);
+    }
+
+    public Task<bool> HasActiveRoleHolderWithPermissionAsync(Guid roleId, string permission, IReadOnlyCollection<Guid> excludedUsers,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(permission);
+        var tenantId = tenantContext.RequiredTenantId;
+        var excluded = excludedUsers.ToArray();
+        var organizationsGrants = context.Roles.AsNoTracking().Where(role => role.TenantId == tenantId
+            && role.Scope == RoleScope.Organization && role.Permissions.Contains(permission));
+        var members = ActiveNoticeMembers(tenantId).Where(member => !excluded.Contains(member.UserId));
+        var assignments = context.RoleAssignments.AsNoTracking().Where(assignment => assignment.TenantId == tenantId
+            && assignment.CompanyId == null);
+        return members.AnyAsync(member =>
+            assignments.Any(assignment => assignment.MemberId == member.MemberId && assignment.RoleId == roleId)
+            && assignments.Any(assignment => assignment.MemberId == member.MemberId
+                && organizationsGrants.Any(grant => grant.Id == assignment.RoleId)), ct);
+    }
+
+    private IQueryable<NoticeMemberRow> ActiveNoticeMembers(Guid tenantId) =>
+        from member in context.Members.AsNoTracking()
+        join user in context.Users.AsNoTracking() on member.UserId equals user.Id
+        where member.TenantId == tenantId && member.Status == MemberStatus.Active
+            && user.Status == UserStatus.Active && !user.IsPlatformOperator && user.DeletionLeaseId == null && user.DeletedAtUtc == null
+        select new NoticeMemberRow
+        {
+            MemberId = member.Id,
+            UserId = user.Id,
+            Name = user.DisplayName ?? string.Empty,
+            Email = user.EmailConfirmed ? user.Email : null,
+            Culture = user.Culture,
+            TimeZoneId = user.TimeZoneId,
+        };
+
+    private IQueryable<Guid> OrganizationRoleHolders(Guid tenantId, Guid roleId) =>
+        from assignment in context.RoleAssignments.AsNoTracking()
+        join role in context.Roles.AsNoTracking()
+            on new { assignment.TenantId, RoleId = assignment.RoleId } equals new { role.TenantId, RoleId = role.Id }
+        where assignment.TenantId == tenantId && assignment.RoleId == roleId && assignment.CompanyId == null
+            && role.Scope == RoleScope.Organization
+        select assignment.MemberId;
+
+    private static IQueryable<MemberNoticeRow> NoticeRecipients(IQueryable<NoticeMemberRow> members) =>
+        members.Select(member => new MemberNoticeRow(member.UserId, member.Name, member.Email, member.Culture, member.TimeZoneId));
+
+    private sealed class NoticeMemberRow
+    {
+        public required Guid MemberId { get; init; }
+        public required Guid UserId { get; init; }
+        public required string Name { get; init; }
+        public string? Email { get; init; }
+        public required string Culture { get; init; }
+        public required string TimeZoneId { get; init; }
+    }
+}

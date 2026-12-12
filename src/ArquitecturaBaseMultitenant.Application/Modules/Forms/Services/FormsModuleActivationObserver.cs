@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
@@ -11,6 +12,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// </summary>
 internal sealed class FormsModuleActivationObserver(
     IFormPublicationRepository repository,
+    IFormActionRepository executions,
+    IEnumerable<IFormActionEffect> effects,
+    FormActionPlanBuilder actionPlan,
     IMessageQueue messageQueue,
     TimeProvider clock) : IModuleActivationObserver
 {
@@ -34,5 +38,11 @@ internal sealed class FormsModuleActivationObserver(
                 await messageQueue.SendAsync(new ExecuteFormPublication(work.Id), cancellationToken);
             }
         }
+
+        var kinds = effects.Select(effect => effect.Kind).ToArray();
+        if (kinds.Length == 0) return;
+        var ready = await executions.ListReadyAsync(createdBeforeUtc: null, kinds, limit: 100, cancellationToken);
+        foreach (var action in ready)
+            await actionPlan.EnqueueAsync(action, cancellationToken);
     }
 }

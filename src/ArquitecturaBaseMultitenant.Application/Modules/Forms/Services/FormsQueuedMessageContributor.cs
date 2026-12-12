@@ -12,6 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
 {
     internal static readonly TimeSpan PublicationExecutionTimeout = TimeSpan.FromMinutes(30);
+    internal static readonly TimeSpan FormActionFirstReconciliationDelay = TimeSpan.FromSeconds(15);
 
     public IEnumerable<QueuedMessageDefinition> Messages { get; } =
     [
@@ -22,5 +23,23 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
             runsAsPlatform: true,
             queue: "forms",
             executionTimeout: PublicationExecutionTimeout),
+        QueuedMessageDefinition.For<ExecuteFormAction>(
+            "forms.execute-action",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            requiresKeyRing: true,
+            queue: "forms"),
+        QueuedMessageDefinition.For<ReconcileFormAction>(
+            "forms.reconcile-action",
+            [
+                TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(4),
+                TimeSpan.FromMinutes(8), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15),
+            ],
+            requiresKeyRing: true,
+            queue: "forms"),
+        QueuedMessageDefinition.For<NotifyStalledFormAction>(
+            "forms.notify-stalled-action",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            requiresKeyRing: true,
+            queue: "forms"),
     ];
 }

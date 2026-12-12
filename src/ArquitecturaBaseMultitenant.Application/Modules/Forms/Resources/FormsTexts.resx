@@ -281,6 +281,8 @@
   <data name="Forms.Execution.NoAnswer" xml:space="preserve"><value>La pregunta no tiene respuesta.</value></data>
   <data name="Forms.Execution.NoPdf" xml:space="preserve"><value>No hay PDF para adjuntar.</value></data>
   <data name="Forms.Execution.SendFailed" xml:space="preserve"><value>WhatsApp no lo pudo mandar.</value></data>
+  <data name="Forms.Execution.ExecutionFailed" xml:space="preserve"><value>No se pudo completar la acción.</value></data>
+  <data name="Forms.Execution.StallNotice" xml:space="preserve"><value>Tu respuesta {0} de «{1}» quedó frenada. Ya le avisamos a quien la administra.</value></data>
   <data name="Forms.Rules.Invalid" xml:space="preserve"><value>Revisá esta parte de la regla.</value></data>
   <data name="Forms.Rules.TooMany" xml:space="preserve"><value>Hasta 20 reglas, con 10 condiciones y 10 acciones cada una.</value></data>
   <data name="Forms.Rules.PlaceholderInvalid" xml:space="preserve"><value>Pregunta no disponible: quitala del mensaje.</value></data>

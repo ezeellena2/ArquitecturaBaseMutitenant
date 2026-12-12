@@ -352,7 +352,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
     private static Task DisableFormsAsync(IServiceProvider services, Guid tenantId) =>
         SetFormsEnabledAsync(services, tenantId, enabled: false);
 
-    private static async Task SetFormsEnabledAsync(IServiceProvider services, Guid tenantId, bool enabled)
+    internal static async Task SetFormsEnabledAsync(IServiceProvider services, Guid tenantId, bool enabled)
     {
         await using var scope = services.CreateAsyncScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();

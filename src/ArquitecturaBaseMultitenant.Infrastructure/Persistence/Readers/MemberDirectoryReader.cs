@@ -14,7 +14,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 /// parámetros de EF (ADR 0053); los roles y las empresas de cada fila se leen después, en una sola consulta para toda la lista.
 /// Lee la cuenta global (identity) y por eso está en la lista cerrada de IdentityAccessTests.
 /// </summary>
-internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenantContext tenantContext) : IMemberDirectoryReader
+internal sealed partial class MemberDirectoryReader(ApplicationDbContext context, ITenantContext tenantContext)
+    : IMemberDirectoryReader, IMemberNoticeReader
 {
     public async Task<MemberDirectoryResponse> ListAsync(MemberDirectoryQuery query, CancellationToken ct)
     {
