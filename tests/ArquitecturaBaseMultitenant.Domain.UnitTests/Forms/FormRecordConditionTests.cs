@@ -33,7 +33,8 @@ public sealed class FormRecordConditionTests
             FormRecordCondition.OperatorsOf(FormQuestionType.MultiChoice));
         Assert.Equal(["answered", "unanswered", "notAsked", "notShown"], FormRecordCondition.OperatorsOf(FormQuestionType.Photo));
         Assert.Equal(["answered", "unanswered", "notAsked", "notShown"], FormRecordCondition.OperatorsOf(FormQuestionType.Document));
-        Assert.Empty(FormRecordCondition.OperatorsOf(FormQuestionType.Rows));
+        Assert.Equal(["answered", "unanswered", "notAsked"], FormRecordCondition.OperatorsOf(FormQuestionType.Rows));
+        Assert.Equal(["answered", "unanswered", "notAsked"], FormRecordCondition.OperatorsOf(FormQuestionType.Location));
         Assert.Empty(FormRecordCondition.OperatorsOf((FormQuestionType)999));
     }
 

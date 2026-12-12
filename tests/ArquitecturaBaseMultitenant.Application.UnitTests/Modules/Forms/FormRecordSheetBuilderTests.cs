@@ -44,13 +44,13 @@ public sealed class FormRecordSheetBuilderTests
         Assert.Equal("Respuestas", spanish.Layout.Name);
         Assert.Equal(
         [
-            "N°", "Recibida", "Cargó", "Es cliente", "Canal", "Empresas", "Nombre", "Litros", "Visita", "Urgente", "Fallas", "Cliente",
+            "N°", "Recibida", "Cargó", "Es cliente", "Canal", "Estado", "Empresas", "Nombre", "Litros", "Visita", "Urgente", "Fallas", "Cliente",
             "Cliente · Valor", "Cliente · CUIT", "Cliente · Cupo", "Cliente · Alta", "Cliente · Activo",
         ], spanish.Layout.Headers);
 
         var english = await SheetAsync("en-US", withCustomer: false);
         Assert.Equal("Responses", english.Layout.Name);
-        Assert.Equal(["No.", "Received", "Submitted by", "Channel", "Companies"], english.Layout.Headers.Take(5).ToArray());
+        Assert.Equal(["No.", "Received", "Submitted by", "Channel", "Status", "Companies"], english.Layout.Headers.Take(6).ToArray());
         Assert.Contains("Cliente · Value", english.Layout.Headers);
     }
 
@@ -143,8 +143,8 @@ public sealed class FormRecordSheetBuilderTests
         var sheet = await SheetAsync("es-AR", withCustomer: false, FormRecordExportColumns.Visible,
             ["channel", $"field:{Liters:D}", $"field:{Customer:D}:cupo", "field:otra", "number"]);
 
-        Assert.Equal(["N°", "Canal", "Litros", "Cliente · Cupo"], sheet.Layout.Headers);
-        Assert.Equal(4, sheet.Row(FullRow()).Count);
+        Assert.Equal(["N°", "Canal", "Estado", "Litros", "Cliente · Cupo"], sheet.Layout.Headers);
+        Assert.Equal(5, sheet.Row(FullRow()).Count);
     }
 
     [Fact]
@@ -169,11 +169,11 @@ public sealed class FormRecordSheetBuilderTests
         };
 
         var all = await SheetAsync("es-AR", withCustomer: false, schema: schema);
-        Assert.Equal(["Cliente", "Cliente · Zona"], all.Layout.Headers.Skip(5));
+        Assert.Equal(["Cliente", "Cliente · Zona"], all.Layout.Headers.Skip(6));
         Assert.Equal("Norte", Cells(all, all.Row(row))["Cliente · Zona"].Text);
 
         var visible = await SheetAsync("es-AR", withCustomer: false, FormRecordExportColumns.Visible, [$"field:{Customer:D}"], schema: schema);
-        Assert.Equal(["N°", "Cliente"], visible.Layout.Headers);
+        Assert.Equal(["N°", "Estado", "Cliente"], visible.Layout.Headers);
     }
 
     [Fact]
