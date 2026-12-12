@@ -35,7 +35,7 @@ internal sealed class ConversationAgentService(AssistantChannelContextResolver c
     private async Task<Result<ConversationProposal>> ProposeCoreAsync(ConversationTurn turn, CancellationToken ct)
     {
         var oldestUtc = clock.GetUtcNow().UtcDateTime.AddHours(-24);
-        var window = AssistantChannelTurnBuilder.StableMessages(turn.Messages.Where(message => message.AtUtc > oldestUtc).ToArray());
+        var window = AssistantChannelTurnBuilder.StableMessages(turn.Messages.Where(message => message.AtUtc > oldestUtc).ToArray(), turn.TurnId);
         if (turn.TurnId == Guid.Empty || turn.ChannelId == Guid.Empty || turn.ChannelConversationId == Guid.Empty
             || tenant.TenantId is not { } tenantId || !window.Any(message => message.IsIncoming))
             return AssistantErrors.TurnNotFound;

@@ -25,7 +25,7 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
         return draft is not null && WhatsAppAssistantActionDetails.Read(draft.Details)?.Text is { } text ? new(draft.TurnId, text) : null;
     }
 
-    public async Task<IReadOnlyList<ConversationTurnMessage>> ListHistoryAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct)
+    public async Task<IReadOnlyList<ConversationTurnMessage>> ListHistoryAsync(Guid chatId, Guid triggerMessageId, DateTime sinceUtc, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         return await db.Set<WhatsAppChatMessage>().AsNoTracking().Where(message => message.TenantId == tenantId && message.ChatId == chatId &&
@@ -33,7 +33,8 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
                 (message.Kind == WhatsAppChatMessageKind.Text && message.Text != null || message.Transcript != null) &&
                 (message.Direction == WhatsAppMessageDirection.Inbound || message.SentFromPhone ||
                     db.OutboxMessages.Any(item => item.Id == message.OutboxMessageId && item.TenantId == tenantId && item.Status == OutboxStatus.Sent)))
-            .OrderByDescending(message => message.CreatedAtUtc).ThenByDescending(message => message.Id).Take(10)
+            .OrderByDescending(message => message.CreatedAtUtc)
+            .ThenByDescending(message => message.Id == triggerMessageId).ThenByDescending(message => message.Id).Take(10)
             .Select(message => new ConversationTurnMessage(message.Id, message.CreatedAtUtc,
                 message.Direction == WhatsAppMessageDirection.Inbound,
                 message.Transcript != null ? ConversationInputKind.Audio : ConversationInputKind.Text,

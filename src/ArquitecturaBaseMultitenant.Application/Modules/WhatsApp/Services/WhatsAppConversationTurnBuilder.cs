@@ -25,7 +25,7 @@ internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnRead
     internal async Task<WhatsAppPreparedConversationTurn?> BuildAsync(WhatsAppChat chat, RunWhatsAppAssistantTurn message,
         ConversationAgentConfig config, DateTime nowUtc, CancellationToken ct)
     {
-        var history = await reader.ListHistoryAsync(chat.Id, nowUtc - WhatsAppChatBase.Window, ct);
+        var history = await reader.ListHistoryAsync(chat.Id, message.MessageId, nowUtc - WhatsAppChatBase.Window, ct);
         if (history.FirstOrDefault(item => item.IsIncoming) is not { } trigger || trigger.Id != message.MessageId) return null;
         if (await RecipientAsync(chat, ct) is not { } recipient || await settings.FindCurrentAsync(ct) is not { } organization)
             return null;

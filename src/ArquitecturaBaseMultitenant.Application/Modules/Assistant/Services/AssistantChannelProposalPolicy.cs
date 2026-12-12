@@ -19,7 +19,7 @@ internal static class AssistantChannelProposalPolicy
         catch (JsonException) { return null; }
 
         if (supplied?.Actions is not { Count: >= 1 and <= 3 } actions) return null;
-        var message = AssistantChannelTurnBuilder.StableMessages(turn.Messages).LastOrDefault(item => item.IsIncoming);
+        var message = AssistantChannelTurnBuilder.StableMessages(turn.Messages, turn.TurnId).LastOrDefault(item => item.IsIncoming);
         var cases = ConversationCasePolicy.WithOfferedForms(
             ConversationCasePolicy.ActiveCases(config, turn.Inbox, message?.Kind), turn.Candidates).ToDictionary(item => item.Id);
         var available = turn.AllowedActions.Where(item => ConversationCasePolicy.Allows(config, turn.Inbox, item.Kind))

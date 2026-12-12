@@ -36,7 +36,7 @@ internal sealed class AssistantChannelTurnBuilder(AssistantRequestTimeBuilder re
     internal async Task<IReadOnlyList<ChatMessage>> BuildAsync(ConversationTurn turn, ConversationAgentConfig config,
         AssistantRequestPlace place, DateTime requestAtUtc, CancellationToken ct)
     {
-        var history = StableMessages(turn.Messages);
+        var history = StableMessages(turn.Messages, turn.TurnId);
         var lastInput = history.LastOrDefault(message => message.IsIncoming);
         var data = JsonSerializer.Serialize(new
         {
@@ -58,8 +58,9 @@ internal sealed class AssistantChannelTurnBuilder(AssistantRequestTimeBuilder re
         return [new ChatMessage(ChatRole.System, Instructions), new ChatMessage(ChatRole.User, data + "\n" + time)];
     }
 
-    internal static ConversationTurnMessage[] StableMessages(IReadOnlyList<ConversationTurnMessage> messages) =>
-        messages.OrderBy(message => message.AtUtc).ThenBy(message => message.Id).TakeLast(10).ToArray();
+    internal static ConversationTurnMessage[] StableMessages(IReadOnlyList<ConversationTurnMessage> messages, Guid turnId) =>
+        messages.OrderBy(message => message.AtUtc).ThenBy(message => message.IsIncoming && message.Id == turnId)
+            .ThenBy(message => message.Id).TakeLast(10).ToArray();
 
     private static object? ConfirmedInformation(ConversationAgentKnowledge? knowledge) => knowledge is null ? null : new
     {

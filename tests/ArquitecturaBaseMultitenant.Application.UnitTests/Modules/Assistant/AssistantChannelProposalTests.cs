@@ -17,9 +17,21 @@ public sealed class AssistantChannelProposalTests
         var messages = Enumerable.Range(0, 12).Reverse().Select(index =>
             new ConversationTurnMessage(Guid.NewGuid(), Now.AddSeconds(index), true, ConversationInputKind.Text, index.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToArray();
 
-        var kept = AssistantChannelTurnBuilder.StableMessages(messages);
+        var kept = AssistantChannelTurnBuilder.StableMessages(messages, messages[0].Id);
 
         Assert.Equal(messages.Reverse().Skip(2).Select(message => message.Id), kept.Select(message => message.Id));
+    }
+
+    [Fact]
+    public void The_claimed_message_breaks_only_timestamp_ties()
+    {
+        var paired = new ConversationTurnMessage(new Guid("00000000-0000-0000-0000-000000000002"), Now, true, ConversationInputKind.Text, "Consulta");
+        var claimed = new ConversationTurnMessage(new Guid("00000000-0000-0000-0000-000000000001"), Now, true, ConversationInputKind.Audio, "Transcripción");
+        var later = paired with { Id = Guid.NewGuid(), AtUtc = Now.AddSeconds(1) };
+
+        var sorted = AssistantChannelTurnBuilder.StableMessages([later, claimed, paired], claimed.Id);
+
+        Assert.Equal([paired.Id, claimed.Id, later.Id], sorted.Select(message => message.Id));
     }
 
     [Fact]

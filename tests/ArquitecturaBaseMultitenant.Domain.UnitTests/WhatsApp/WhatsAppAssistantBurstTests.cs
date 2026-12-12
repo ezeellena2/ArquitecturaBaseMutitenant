@@ -8,6 +8,18 @@ public sealed class WhatsAppAssistantBurstTests
     private static readonly DateTime StartUtc = new(2026, 12, 12, 14, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public void A_claim_uses_storage_precision_and_accepts_a_legacy_submicrosecond_signal()
+    {
+        var chat = Open();
+        var message = Guid.NewGuid();
+        var due = Assert.IsType<DateTime>(chat.ScheduleAssistantBurst(message, StartUtc.AddTicks(3), null));
+
+        Assert.Equal(StartUtc.AddSeconds(4), due);
+        Assert.True(chat.IsAssistantBurstCurrent(message, due.AddTicks(3)));
+        Assert.False(chat.IsAssistantBurstCurrent(message, due.AddTicks(TimeSpan.TicksPerMicrosecond)));
+    }
+
+    [Fact]
     public void The_burst_keeps_the_opening_trace_and_caps_continuous_messages_at_fifteen_seconds()
     {
         var chat = Open();

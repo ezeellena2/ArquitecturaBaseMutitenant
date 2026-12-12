@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 public sealed partial class WhatsAppChat
@@ -38,6 +40,7 @@ public sealed partial class WhatsAppChat
         if (AttentionMode != mode || !IsWindowOpen(nowUtc)) return null;
         if (messageId == Guid.Empty) throw new ArgumentException("An inbound message is required.", nameof(messageId));
         RequireUtc(nowUtc);
+        nowUtc = StoredInstant.Truncate(nowUtc);
 
         if (TurnDueAtUtc is not { } pending || pending <= nowUtc || AssistantBurstStartedAtUtc is null)
         {
@@ -55,7 +58,7 @@ public sealed partial class WhatsAppChat
 
     public bool IsAssistantBurstCurrent(Guid messageId, DateTime dueAtUtc, bool manual = false) =>
         AttentionMode == (manual ? WhatsAppAttentionMode.Person : WhatsAppAttentionMode.Assistant) &&
-        TurnDueAtUtc == dueAtUtc && AssistantBurstMessageId == messageId;
+        TurnDueAtUtc == StoredInstant.Truncate(dueAtUtc) && AssistantBurstMessageId == messageId;
 
     public bool CompleteAssistantBurst(Guid messageId, DateTime dueAtUtc, bool manual = false)
     {

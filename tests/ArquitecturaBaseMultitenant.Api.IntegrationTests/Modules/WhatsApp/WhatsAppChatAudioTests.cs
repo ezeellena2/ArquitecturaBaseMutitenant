@@ -97,7 +97,8 @@ public sealed class WhatsAppChatAudioTests(ApiFactory factory)
         {
             Assert.False(displayed.TryGetProperty("transcriptionFailed", out _));
             Assert.Equal(Text, displayed.GetProperty("transcript").GetString());
-            var history = await services.GetRequiredService<IWhatsAppAssistantTurnReader>().ListHistoryAsync(chatId, message.CreatedAtUtc.AddSeconds(-1), Ct);
+            var history = await services.GetRequiredService<IWhatsAppAssistantTurnReader>()
+                .ListHistoryAsync(chatId, message.Id, message.CreatedAtUtc.AddSeconds(-1), Ct);
             Assert.Contains(history, entry => entry.Id == message.Id && entry.Kind == Application.Models.Conversations.ConversationInputKind.Audio);
             var costs = await db.Set<AssistantFinancialCall>().AsNoTracking().SingleAsync(row => row.OperationId == link.Id, Ct);
             Assert.Equal(1_250L, costs.InputTokens);

@@ -7,9 +7,11 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -60,10 +62,16 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Consulta", Ct);
         var chat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.WaId == phone, Ct);
         var worker = services.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>();
-        var message = Burst(tenantId, chat);
-        Assert.True((await worker.ConsumeAsync(message, Ct)).IsSuccess);
+        var (stale, message) = await TieInboundTimesAsync(services, tenantId, chat.Id);
+        var unprioritized = await services.GetRequiredService<IWhatsAppAssistantTurnReader>()
+            .ListHistoryAsync(chat.Id, Guid.Empty, message.DueAtUtc - WhatsAppChatBase.Window, Ct);
+        Assert.Equal(stale.MessageId, unprioritized.First(row => row.IsIncoming).Id);
+        Assert.True((await worker.ConsumeAsync(stale, Ct)).IsSuccess);
+        Assert.Equal(0, model.Proposals);
+        Assert.True((await worker.ConsumeAsync(message with { DueAtUtc = message.DueAtUtc.AddTicks(1) }, Ct)).IsSuccess);
         Assert.True((await worker.ConsumeAsync(message, Ct)).IsSuccess);
         Assert.Equal(1, model.Proposals);
+        Assert.Equal(message.MessageId, model.LastTurn!.Messages.Last(row => row.IsIncoming).Id);
         var action = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.ChatId == chat.Id, Ct);
         Assert.Equal(message.MessageId, action.TurnId);
         Assert.Equal("Respuesta configurada", WhatsAppAssistantActionDetails.Read(action.Details)?.Text);
@@ -103,6 +111,32 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
     private static RunWhatsAppAssistantTurn Burst(Guid tenantId, WhatsAppChat chat, bool manual = false) =>
         new(tenantId, chat.Id, Assert.IsType<Guid>(chat.AssistantBurstMessageId), Assert.IsType<DateTime>(chat.TurnDueAtUtc), manual);
 
+    private static async Task<(RunWhatsAppAssistantTurn Stale, RunWhatsAppAssistantTurn Current)> TieInboundTimesAsync(
+        IServiceProvider services, Guid tenantId, Guid chatId)
+    {
+        var chats = services.GetRequiredService<IWhatsAppChatRepository>();
+        var nowUtc = StoredInstant.Truncate(services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var locked = Assert.IsType<WhatsAppChat>(await chats.GetByIdForUpdateAsync(chatId, ct));
+            var arrivedAtUtc = Assert.IsType<DateTime>(locked.LastInboundAtUtc);
+            var incoming = new[] { NewInput("Horario", arrivedAtUtc), NewInput("Formas de pago", arrivedAtUtc) }
+                .OrderByDescending(row => row.Id).ToArray();
+            var claims = incoming.Select(row =>
+            {
+                chats.Add(row);
+                locked.RecordInbound(arrivedAtUtc, row.Text);
+                locked.ScheduleAssistantBurst(row.Id, nowUtc, traceParent: null, manual: false);
+                return Burst(tenantId, locked);
+            }).ToArray();
+            return Result.Success((claims[0], claims[1]));
+        }, CommitPolicy.OnSuccess, Ct);
+        return saved.Value;
+
+        WhatsAppChatMessage NewInput(string body, DateTime atUtc) =>
+            WhatsAppChatMessage.Inbound(chatId, "wamid.tie." + Guid.NewGuid().ToString("N"), body, null, atUtc);
+    }
+
     private static async Task EnableAssistantAsync(IServiceProvider root, Guid tenantId)
     {
         await using var scope = root.CreateAsyncScope();
@@ -120,10 +154,12 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
     {
         private readonly Guid _caseId = Guid.NewGuid();
         internal int Proposals { get; private set; }
+        internal ConversationTurn? LastTurn { get; private set; }
 
         public Task<Result<ConversationProposal>> ProposeAsync(ConversationTurn turn, CancellationToken ct)
         {
             Proposals++;
+            LastTurn = turn;
             return Task.FromResult<Result<ConversationProposal>>(new ConversationProposal(
                 [new(_caseId, ConversationActionKind.ExactReply, null, "Otro texto", null, [], [])]));
         }
