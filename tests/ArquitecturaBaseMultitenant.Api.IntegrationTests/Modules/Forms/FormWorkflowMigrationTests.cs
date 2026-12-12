@@ -11,6 +11,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 public sealed class FormWorkflowMigrationTests
 {
     private const string Before = "20261212141500_SystemRoleFormRulesPermissions";
+    private const string Workflow = "20261212141900_FormActionWakeupDiscovery";
 
     [Fact]
     public async Task Rollback_preserves_a_legacy_record_and_refuses_history_or_shared_files_before_changing_indexes()
@@ -30,7 +31,7 @@ public sealed class FormWorkflowMigrationTests
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(Before, ct);
         await SeedPreviousRecordAsync(db, tenant, ownerId, formId, recordId, nowUtc, ct);
-        await migrator.MigrateAsync(cancellationToken: ct);
+        await migrator.MigrateAsync(Workflow, ct);
 
         await using var runtime = new NpgsqlConnection(factory.RuntimeConnectionString);
         await runtime.OpenAsync(ct);

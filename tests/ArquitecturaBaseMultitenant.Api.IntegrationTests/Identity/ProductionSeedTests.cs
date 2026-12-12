@@ -82,6 +82,7 @@ public sealed partial class ProductionSeedTests
             TestContext.Current.CancellationToken);
 
         var certificate = TestCertificate();
+        var loginCodeHashKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         using var missingOwnerHost = NewHost(string.Empty);
         var missingOwner = Assert.ThrowsAny<Exception>(() => missingOwnerHost.CreateClient());
         Assert.Contains("Seed:PlatformOwner:Email", missingOwner.ToString(), StringComparison.Ordinal);
@@ -234,6 +235,7 @@ public sealed partial class ProductionSeedTests
             builder.UseSetting("ConnectionStrings:cache", cache + ",user=default,password=test-only-redis");
             builder.UseSetting("Cache:AllowInsecureInternalConnection", "true");
             builder.UseSetting("Authentication:Issuer", "https://example.test/");
+            builder.UseSetting("Authentication:LoginCode:HashKey", loginCodeHashKey);
             builder.UseSetting("Authentication:PlatformRecovery:HashKey",
                 Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
             builder.UseSetting("Authentication:Clients:Web:RedirectUris:0", "https://example.test/auth/callback");

@@ -93,8 +93,11 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
     [Fact]
     public async Task Pending_meta_outcome_schedules_next_check_at_next_check_at_utc()
     {
+        // Este caso inspecciona la cola durable completa. La base propia excluye las publicaciones encoladas por otros casos.
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
         var channel = new FormPublicationsTests.FakeFormChannel();
-        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var nowUtc = isolated.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var expectedNextCheckAtUtc = new DateTime(
             nowUtc.AddMinutes(5).Ticks - (nowUtc.AddMinutes(5).Ticks % TimeSpan.TicksPerMillisecond),
             DateTimeKind.Utc);
@@ -106,8 +109,8 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             Issues: [],
             NextCheckAtUtc: expectedNextCheckAtUtc);
 
-        await using var host = CreateHost(channel, workerEnabled: true);
-        var (client, _, _) = await FormsTestData.BusinessAsync(factory, host, "Chequeo agendado");
+        await using var host = CreateHost(channel, workerEnabled: true, isolated);
+        var (client, _, _) = await FormsTestData.BusinessAsync(isolated, host, "Chequeo agendado");
         using var http = client;
 
         var publicationId = await CreateAndStartPublicationAsync(http, "Formulario pendiente");
@@ -304,8 +307,9 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             .SingleAsync(Ct);
     }
 
-    private WebApplicationFactory<Program> CreateHost(FormPublicationsTests.FakeFormChannel channel, bool workerEnabled) =>
-        factory.WithWebHostBuilder(builder =>
+    private WebApplicationFactory<Program> CreateHost(FormPublicationsTests.FakeFormChannel channel, bool workerEnabled,
+        ApiFactory? isolated = null) =>
+        (isolated ?? factory).WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Forms:PublicationWorkerEnabled", workerEnabled ? "true" : "false");
             builder.ConfigureTestServices(services =>

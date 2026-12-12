@@ -265,7 +265,8 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             Assert.DoesNotContain(plan.Value.Organizations, organization => organization.ItemIds.Contains(unscoped.Id));
             Assert.Empty(plan.Value.Organizations.Select(organization => organization.OrganizationId).Intersect(organizations));
             // Con esa fila sola, el participante de WhatsApp no nombra ninguna organización: la consolida solo lo global.
-            var participant = Assert.Single(scope.ServiceProvider.GetServices<IOutboxRetentionParticipant>());
+            var participant = Assert.Single(scope.ServiceProvider.GetServices<IOutboxRetentionParticipant>()
+                .OfType<WhatsAppOutboxRetentionParticipant>());
             Assert.Empty(await participant.ResolveOrganizationsAsync([item], Ct));
         }
 
