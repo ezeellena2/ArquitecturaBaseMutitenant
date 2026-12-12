@@ -1,6 +1,6 @@
 # Identidad e ingreso
 
-**Revisado:** 2026-12-08
+**Revisado:** 2026-12-12
 
 La identidad de una persona es global. Una cuenta puede tener acceso como persona a su espacio `Personal` y, si pertenece a una organización, acceso como empresa a sus espacios `Business`. Los dos accesos no mezclan datos ni se eligen a partir del subdominio. Fuente: [multitenancy.md §2–§3](../architecture/multitenancy.md#2-quiénes-entran).
 
@@ -68,6 +68,8 @@ Cuentas de Plataforma expone esa identidad global mediante `maskedPrimaryPhone` 
 `/cuenta` conserva el acceso actual y permite editar nombre, cultura y zona con la `version` de `/api/me`, que es la de «Tus datos» y no la de la fila de la cuenta: también cambia cuando Google completa una parte vacía; no cambia con el contacto principal, la última organización, las sesiones ni los intentos fallidos ([concurrencia](../rules/concurrencia.md)). El guardado responde la versión nueva; un 409 conserva el borrador hasta que se elija «Ver lo nuevo» o «Seguir editando». El idioma cambia después de guardar. «Mi cuenta» aparece en el menú de identidad y en la navegación personal dibujada en el lienzo.
 
 El `email` de `/api/me` es el del perfil activo, el que muestra el menú (el pie en la compu, «Más» en el teléfono): en una organización, el correo verificado que ella administra y, si no hay, el principal; en Personal y Plataforma, el principal (lienzo v99, `ProfileServiceTests`).
+
+En el acceso personal, «Mi cuenta» permite vincular un chat existente de WhatsApp. El código va al número de ese chat y comparte el cupo de WhatsApp. La confirmación acota el vínculo a la conversación elegida y habilita sus mensajes en el espacio personal. [Vínculo de WhatsApp en E21](whatsapp.md#avisos-de-formularios-y-vínculo-personal-e21).
 
 `effectivePermissions` de `/api/me` separa `organization`, `companies` y `platform`. La última lista contiene la asignación persistida del operador únicamente con `access=platform`, sin caché; en los otros accesos queda vacía. Un operador suspendido, con invitación pendiente o sin asignación tampoco recibe permisos. La lista plana `permissions` conserva los permisos de organización. La composición de estas tres listas vive en `ProfileEffectivePermissionsBuilder`, para mantener el tope de ocho dependencias de negocio de `ProfileSnapshotBuilder` (ADR 0039).
 
