@@ -39,7 +39,7 @@ internal sealed class WhatsAppChatAudioService(IWhatsAppChatAudioReader reader, 
         return await WriteAsync(job, result.IsSuccess ? result.Value : null, ct);
     }
 
-    private async Task<Result<string>> ReadSpeechAsync(TranscribeWhatsAppChatAudio job, WhatsAppChatAudioSource source, CancellationToken ct)
+    private async Task<Result<string>> ReadSpeechAsync(TranscribeWhatsAppChatAudio job, WhatsAppChatAudioSourceRow source, CancellationToken ct)
     {
         if (source.FileId is not { } fileId || await files.FindActiveAsync(WhatsAppChatMediaPolicy.Use, fileId, ct) is not { } file)
             return ConversationAgentErrors.ProviderFailed;

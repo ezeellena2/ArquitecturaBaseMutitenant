@@ -39,6 +39,9 @@ public sealed class ReaderRowNamesTests
         "IWhatsAppContactReader.ListStructuredPageAsync: StructuredContact",
         "IWhatsAppContactReader.ListTagCountsAsync: StructuredContactTag",
         "IWhatsAppContactReader.ListStructuredNamesMatchingAsync: StructuredContactName",
+        // Historial y acciones ya usan los modelos del puerto de conversaciones, que se entregan tal cual al motor.
+        "IWhatsAppAssistantTurnReader.ListHistoryAsync: ConversationTurnMessage",
+        "IWhatsAppAssistantTurnReader.ListPriorActionsAsync: ConversationPriorAction",
     };
 
     [Fact]

@@ -42,6 +42,12 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
             """), expectedVersion: null, ct);
     }
 
+    public Task<WhatsAppChat?> FindForAssistantTurnAsync(Guid chatId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<WhatsAppChat>().AsNoTracking().SingleOrDefaultAsync(chat => chat.TenantId == tenantId && chat.Id == chatId, ct);
+    }
+
     public Task<bool> HasInboundAsync(string wamid, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
@@ -149,6 +155,18 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppChatMessage>().SingleOrDefaultAsync(value => value.TenantId == tenantId && value.ChatId == chatId
             && value.Id == messageId, ct);
+    }
+
+    public async Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        var rows = await context.Set<WhatsAppChatMessage>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppChatMessages"
+            WHERE "TenantId" = {tenantId} AND "ChatId" = {chatId} AND "Id" = {messageId}
+            FOR UPDATE
+            """).ToArrayAsync(ct);
+        return rows.SingleOrDefault();
     }
 
     public void Add(WhatsAppChat chat) { context.RequireTransaction(); _ = tenant.RequiredTenantId; context.Set<WhatsAppChat>().Add(chat); }

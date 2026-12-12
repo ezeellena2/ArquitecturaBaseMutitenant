@@ -16,6 +16,8 @@ public interface IWhatsAppChatRepository
     /// <summary>Una conversación de la bandeja, bajo su lock de fila; con versión, la exige.</summary>
     Task<WhatsAppChat?> GetForUpdateAsync(Guid id, WhatsAppInbox inbox, uint? expectedVersion, CancellationToken ct);
     Task<WhatsAppChat?> GetByIdForUpdateAsync(Guid id, CancellationToken ct);
+    /// <summary>El agregado sin tracking, para evaluar la admisión del turno antes de abrir una transacción.</summary>
+    Task<WhatsAppChat?> FindForAssistantTurnAsync(Guid chatId, CancellationToken ct);
     Task<bool> HasInboundAsync(string wamid, CancellationToken ct);
     Task<WhatsAppChatMessage?> GetByWamidAsync(string wamid, CancellationToken ct);
     /// <summary>Si en el chat salió una plantilla de un operador después de esa hora (B11): la respuesta sigue con él.</summary>
@@ -40,5 +42,6 @@ public interface IWhatsAppChatRepository
     void Add(WhatsAppChatMessage message);
     /// <summary>Un mensaje de esa conversación, para cambiarlo; null si es de otra.</summary>
     Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct);
+    Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppChatMessage>> ListOutboundByOutboxIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
 }

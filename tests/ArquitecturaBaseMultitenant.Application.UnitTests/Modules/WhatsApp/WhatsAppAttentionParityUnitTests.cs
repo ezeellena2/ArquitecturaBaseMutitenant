@@ -363,6 +363,9 @@ public sealed class WhatsAppAttentionParityUnitTests
         public Task<WhatsAppChat?> GetForUpdateAsync(Guid id, WhatsAppInbox inbox, uint? expectedVersion, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<WhatsAppChat?> GetByIdForUpdateAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppChat?> FindForAssistantTurnAsync(Guid chatId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<bool> HasInboundAsync(string wamid, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetByWamidAsync(string wamid, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct) =>

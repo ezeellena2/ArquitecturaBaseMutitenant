@@ -2,14 +2,13 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
-using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
 internal sealed class WhatsAppChatAudioReader(ApplicationDbContext db, ITenantContext tenant) : IWhatsAppChatAudioReader
 {
-    public Task<WhatsAppChatAudioSource?> FindForTranscriptionAsync(Guid chatId, Guid messageId, DateTime beforeUtc, CancellationToken ct)
+    public Task<WhatsAppChatAudioSourceRow?> FindForTranscriptionAsync(Guid chatId, Guid messageId, DateTime beforeUtc, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         return (from chat in db.Set<WhatsAppChat>().AsNoTracking()
@@ -21,20 +20,8 @@ internal sealed class WhatsAppChatAudioReader(ApplicationDbContext db, ITenantCo
                     && message.Transcript == null && message.TranscriptionFailed == null
                     && link.TenantId == tenantId && link.ChatId == chatId && link.MessageId == messageId
                     && link.State != WhatsAppChatFileLinkState.Pending && link.State != WhatsAppChatFileLinkState.Retrying
-                select new WhatsAppChatAudioSource(chat.ChannelId, link.Id, link.FileId))
+                select new WhatsAppChatAudioSourceRow(chat.ChannelId, link.Id, link.FileId))
             .SingleOrDefaultAsync(ct);
-    }
-
-    public async Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct)
-    {
-        db.RequireTransaction();
-        var tenantId = tenant.RequiredTenantId;
-        var rows = await db.Set<WhatsAppChatMessage>().FromSqlInterpolated($"""
-            SELECT * FROM tenant."WhatsAppChatMessages"
-            WHERE "TenantId" = {tenantId} AND "ChatId" = {chatId} AND "Id" = {messageId}
-            FOR UPDATE
-            """).ToArrayAsync(ct);
-        return rows.SingleOrDefault();
     }
 
     public async Task<bool> IsLatestInboundAsync(Guid chatId, Guid messageId, CancellationToken ct)

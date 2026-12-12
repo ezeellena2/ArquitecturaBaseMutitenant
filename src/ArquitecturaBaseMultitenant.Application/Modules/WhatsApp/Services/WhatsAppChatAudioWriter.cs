@@ -15,7 +15,7 @@ internal sealed class WhatsAppChatAudioWriter(IWhatsAppChatAudioReader reader, I
     internal async Task<Result> WriteAsync(TranscribeWhatsAppChatAudio job, string? transcript, CancellationToken ct)
     {
         if (!await policy.CanRunAsync(job, ct) || await chats.GetByIdForUpdateAsync(job.ChatId, ct) is not { } chat ||
-            await reader.GetMessageForUpdateAsync(job.ChatId, job.MessageId, ct) is not { } message ||
+            await chats.GetMessageForUpdateAsync(job.ChatId, job.MessageId, ct) is not { } message ||
             await reader.FindForTranscriptionAsync(job.ChatId, job.MessageId, await policy.BeforeUtcAsync(ct), ct) is null ||
             !message.RecordTranscription(transcript))
             return Result.Success();

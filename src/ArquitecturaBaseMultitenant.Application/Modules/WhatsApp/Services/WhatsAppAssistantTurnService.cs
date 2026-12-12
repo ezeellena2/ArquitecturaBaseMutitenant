@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class WhatsAppAssistantTurnService(IWhatsAppAssistantTurnReader reader, IWhatsAppChatRepository chats,
+internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats,
     IConversationAgentReader settings, IConversationAgent agent, WhatsAppAssistantTurnPolicy policy, WhatsAppConversationTurnBuilder turns,
     WhatsAppAssistantTurnWriter writer, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantTurnService> logger)
     : IWhatsAppAssistantTurnService
@@ -20,7 +20,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppAssistantTurnReader 
     public Task<Result> ConsumeAsync(RunWhatsAppAssistantTurn message, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "RunWhatsAppAssistantTurn", async () =>
         {
-            if (await reader.FindChatAsync(message.ChatId, ct) is not { } chat || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message) ||
+            if (await chats.FindForAssistantTurnAsync(message.ChatId, ct) is not { } chat || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message) ||
                 !await policy.CanRunAsync(ct)) return Result.Success();
 
             var nowUtc = clock.GetUtcNow().UtcDateTime;
