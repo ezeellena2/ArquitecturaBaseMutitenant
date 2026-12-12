@@ -33,6 +33,11 @@ internal sealed class FormRecordRowValueConfiguration : IEntityTypeConfiguration
         builder.Property(row => row.ChoiceValue).HasMaxLength(FormsTextLimits.ChoiceValue);
         builder.Property(row => row.ChoiceFields).HasColumnType("jsonb");
         builder.HasIndex(row => new { row.TenantId, row.CatalogId, row.ChoiceId });
+        // Los filtros y conteos de una pregunta del bloque la buscan por su valor, como FormRecordValues (E15). Los crea con
+        // CONCURRENTLY la migración FormRecordRowValuesReadIndexes.
+        builder.HasIndex(row => new { row.TenantId, row.FieldId, row.ChoiceId });
+        builder.HasIndex(row => new { row.TenantId, row.FieldId, row.NumberValue });
+        builder.HasIndex(row => new { row.TenantId, row.FieldId, row.DateValue });
         // El índice de texto con f_unaccent es SQL de la migración FormLogic.
     }
 }

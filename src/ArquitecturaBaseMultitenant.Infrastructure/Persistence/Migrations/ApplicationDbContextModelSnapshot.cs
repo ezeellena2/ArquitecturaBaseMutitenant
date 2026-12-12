@@ -4125,6 +4125,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CatalogId", "ChoiceId");
 
+                    b.HasIndex("TenantId", "FieldId", "ChoiceId");
+
+                    b.HasIndex("TenantId", "FieldId", "DateValue");
+
+                    b.HasIndex("TenantId", "FieldId", "NumberValue");
+
                     b.ToTable("FormRecordRowValues", "tenant", t =>
                         {
                             t.HasCheckConstraint("CK_FormRecordRowValues_AllowedType", " \"Type\" IN ('ShortText', 'LongText', 'Number', 'Date', 'YesNo', 'Choice', 'Calculation') ");
