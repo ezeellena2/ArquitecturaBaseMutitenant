@@ -45,7 +45,7 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
     [Fact]
     public async Task A_dependent_list_accepts_the_source_alias_and_the_copy_keeps_the_resolved_reference()
     {
-        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Listas dependientes");
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Listas dependientes");
         using var owner = client;
         var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"));
         var north = (await OptionIdsAsync(tenantId, zones.Id))["N"];
@@ -73,6 +73,22 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         Assert.NotEqual(alias, fields[0]);
         Assert.Equal(fields[0], filter.GetProperty("sourceFieldId").GetGuid());
         Assert.Equal("answer", filter.GetProperty("mode").GetString());
+
+        await FormsTestData.PublishWithRecordsAsync(factory, tenantId, formId, ownerId, 0,
+            TimeProvider.System.GetUtcNow().UtcDateTime, (_, _) => []);
+        var url = $"{FormsTestData.Forms}/{formId:D}/entry/questions/{fields[1]:D}/options";
+        using var summary = await owner.GetAsync($"{url}?pageSize=1&dependsOn={north:D}", Ct);
+        Assert.Equal(HttpStatusCode.OK, summary.StatusCode);
+        using var options = JsonDocument.Parse(await summary.Content.ReadAsStreamAsync(Ct));
+        Assert.Equal(1, options.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal("Proveedor norte", options.RootElement.GetProperty("items")[0].GetProperty("text").GetString());
+
+        using var noOrigin = await owner.GetAsync($"{url}?pageSize=1", Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, noOrigin.StatusCode);
+        using var unfilteredPage = await owner.GetAsync($"{url}?dependsOn={north:D}", Ct);
+        unfilteredPage.EnsureSuccessStatusCode();
+        using var defaultPage = JsonDocument.Parse(await unfilteredPage.Content.ReadAsStreamAsync(Ct));
+        Assert.Equal(50, defaultPage.RootElement.GetProperty("pageSize").GetInt32());
     }
 
     [Fact]

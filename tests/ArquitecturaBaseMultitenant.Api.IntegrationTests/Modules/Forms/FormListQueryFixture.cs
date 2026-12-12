@@ -3,12 +3,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -69,6 +71,76 @@ internal sealed class FormListQueryFixture : IAsyncDisposable
     }
 
     internal Read[] TakeReads() => capture.Take();
+
+    internal async Task<(Guid Small, Guid Large)> SeedEntryFormsAsync(ApiFactory factory, CancellationToken ct)
+    {
+        var current = await FormsTestData.BusinessAsync(factory, host, "Carga de opciones");
+        client = current.Client;
+        var catalogs = new List<Guid>();
+        for (var index = 1; index <= 12; index++)
+        {
+            var source = await FormsTestData.CreateManualAsync(factory, current.TenantId, $"Zona {index}", ("N", "Norte"));
+            FormCatalogFieldInput zone = new(null, "zona", "zona", "Zona", FormCatalogFieldType.Catalog, source.Id,
+                false, false, null, null, null);
+            var catalog = await FormsTestData.CreateManualAsync(factory, current.TenantId, $"Proveedor {index}", [zone], [("P", "Proveedor")]);
+            await SetEntryPresentationAsync(factory, current.TenantId, catalog.Id, source.Id, ct);
+            catalogs.Add(catalog.Id);
+        }
+
+        var small = await SeedEntryFormAsync(factory, current.TenantId, current.OwnerId, "Una pregunta", "UNQ", catalogs.Take(1), ct);
+        var large = await SeedEntryFormAsync(factory, current.TenantId, current.OwnerId, "Varias preguntas", "VAQ", catalogs, ct);
+        return (small, large);
+    }
+
+    private static async Task SetEntryPresentationAsync(ApiFactory factory, Guid tenantId, Guid catalogId, Guid sourceId, CancellationToken ct)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            var catalog = await db.Set<FormCatalog>().SingleAsync(row => row.Id == catalogId, token);
+            var item = await db.Set<FormCatalogItem>().SingleAsync(row => row.CatalogId == catalogId, token);
+            var source = await db.Set<FormCatalogItem>().Where(row => row.CatalogId == sourceId).Select(row => row.Id).SingleAsync(token);
+            var field = Assert.Single(FormCatalogField.ListFromJson(catalog.FieldsJson));
+            Assert.True(item.SetFieldValues(catalog, 0, new Dictionary<Guid, JsonElement?> { [field.Id] = JsonSerializer.SerializeToElement(source) }).IsSuccess);
+            return catalog.ChangePresentation(new FormCatalogPresentation([FormCatalogPresentation.Field(field.Id)], []));
+        }, CommitPolicy.OnSuccess, ct);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+    }
+
+    internal async Task AssertEntryAsync(Guid formId, int count, CancellationToken ct)
+    {
+        using var response = await client!.GetAsync($"{FormsTestData.Forms}/{formId:D}/entry", ct);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(ct));
+        using var result = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
+        var questions = result.RootElement.GetProperty("questions");
+        Assert.Equal(count, questions.GetArrayLength());
+        Assert.All(questions.EnumerateArray(), question =>
+        {
+            var options = question.GetProperty("options");
+            Assert.Equal(1, options.GetProperty("total").GetInt32());
+            Assert.Equal("Norte", options.GetProperty("single").GetProperty("text").GetString());
+        });
+    }
+
+    private async Task<Guid> SeedEntryFormAsync(ApiFactory factory, Guid tenantId, Guid ownerId, string name, string prefix,
+        IEnumerable<Guid> catalogs, CancellationToken ct)
+    {
+        var questions = catalogs.Select((catalogId, index) => new { type = "Choice", label = $"Proveedor {index + 1}", catalogId, required = false });
+        using var request = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Forms)
+        {
+            Content = JsonContent.Create(new { name, prefix, audience = "Employees", submitLabel = "Enviar", questions }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var response = await client!.SendAsync(request, ct);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(ct));
+        using var result = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
+        var formId = result.RootElement.GetProperty("id").GetGuid();
+        await FormsTestData.PublishWithRecordsAsync(factory, tenantId, formId, ownerId, 0, StartUtc, (_, _) => []);
+        return formId;
+    }
 
     public async ValueTask DisposeAsync()
     {

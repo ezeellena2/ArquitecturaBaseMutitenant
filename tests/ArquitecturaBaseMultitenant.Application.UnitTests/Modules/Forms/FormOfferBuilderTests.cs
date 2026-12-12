@@ -669,6 +669,15 @@ public sealed class FormOfferBuilderTests
         /// <summary>Los lotes filtrados en la base (E16): el catálogo, el objeto que tienen que contener sus campos y el tope.</summary>
         public List<(Guid CatalogId, string Match, int Take)> MatchingTakes { get; } = [];
 
+        public Task<IReadOnlyList<FormCatalogOptionTextRow>> ListOptionTextsByIdsAsync(IReadOnlyCollection<Guid> catalogIds,
+            IReadOnlyCollection<Guid> optionIds, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormEntryCatalogRow>> ListEntryCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormEntryCatalogOptionsRow>> SummarizeEntryCatalogsAsync(
+            IReadOnlyCollection<FormEntryCatalogOptionsQuery> queries, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<FormCatalogStoredRow?> FindAsync(Guid catalogId, CancellationToken ct) =>
             Task.FromResult(Catalogs.GetValueOrDefault(catalogId));
 

@@ -19,6 +19,13 @@ public interface IFormCatalogReader
 
     Task<FormCatalogStoredRow?> FindAsync(Guid catalogId, CancellationToken ct);
 
+    /// <summary>Los catálogos referenciados en una carga web, con la presentación si es de opciones manuales.</summary>
+    Task<IReadOnlyList<FormEntryCatalogRow>> ListEntryCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
+
+    /// <summary>El total y, si hay una sola opción, los campos pedidos de esa opción, agrupados por filtro de catálogo.</summary>
+    Task<IReadOnlyList<FormEntryCatalogOptionsRow>> SummarizeEntryCatalogsAsync(IReadOnlyCollection<FormEntryCatalogOptionsQuery> queries,
+        CancellationToken ct);
+
     /// <summary>
     /// Los campos y la presentación guardados de un catálogo, con cuántas opciones tienen un valor de cada clave (E13): un solo
     /// <c>GROUP BY</c>, que un texto vacío no cuenta. <c>null</c> si el catálogo no es de la organización.
@@ -75,6 +82,10 @@ public interface IFormCatalogReader
     /// muestra u ordena el valor de un campo «De un catálogo» (E13).
     /// </summary>
     Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds, CancellationToken ct);
+
+    /// <summary>Identidad, catálogo y texto de las opciones indicadas, activas o dadas de baja, en un lote entre fuentes.</summary>
+    Task<IReadOnlyList<FormCatalogOptionTextRow>> ListOptionTextsByIdsAsync(IReadOnlyCollection<Guid> catalogIds,
+        IReadOnlyCollection<Guid> optionIds, CancellationToken ct);
 
     /// <summary>
     /// Un lote de las opciones de una fuente, activas y dadas de baja, por posición y después de <paramref name="afterPosition"/>, sin

@@ -65,6 +65,26 @@ internal sealed partial class FormOfferFilterResolver(IFormCatalogReader catalog
     /// </summary>
     public static StructuredRecipient SampleRecipient { get; } = new(StructuredRecipientKind.Member, null, null);
 
+    /// <summary>Precarga las opciones de los datos usados por una carga web sin una lectura por fuente de cada dato.</summary>
+    public async Task PreloadEntryRecipientOptionsAsync(IEnumerable<StructuredFormQuestion> questions, StructuredRecipient recipient,
+        FormOfferFilterReads reads, CancellationToken ct)
+    {
+        if (recipient.Kind != StructuredRecipientKind.Member || recipient.UserId is not { } userId) return;
+        var dataIds = questions.SelectMany(question => question.Filters ?? []).Select(filter => filter.RecipientAttributeId)
+            .OfType<Guid>().ToHashSet();
+        if (dataIds.Count == 0) return;
+
+        reads.Data = await personData.ListActiveAsync(ct);
+        reads.RecipientValues = await personData.ListRecipientValuesAsync(userId, ct);
+        var wanted = reads.Data.Where(data => dataIds.Contains(data.Id) && data.CatalogId is not null)
+            .Select(data => (Source: data.CatalogId!.Value, Option: StoredRecipientOption(data.Id, reads)))
+            .Where(match => match.Option is not null).Select(match => (match.Source, Option: match.Option!.Value)).Distinct().ToArray();
+        var rows = await catalogs.ListOptionTextsByIdsAsync([.. wanted.Select(pair => pair.Source).Distinct()],
+            [.. wanted.Select(pair => pair.Option).Distinct()], ct);
+        var existing = rows.Select(row => (row.CatalogId, row.Id)).ToHashSet();
+        foreach (var pair in wanted) reads.SourceOptions[pair] = existing.Contains(pair);
+    }
+
     /// <summary>
     /// Los filtros de <paramref name="question"/> sobre los campos guardados de su catálogo (<paramref name="presentation"/>, <c>null</c>
     /// si no es a mano o ya no está), para <paramref name="recipient"/> o, sin él, para la vista oficial.
@@ -201,9 +221,7 @@ internal sealed partial class FormOfferFilterResolver(IFormCatalogReader catalog
     /// </summary>
     private async Task<Guid?> RecipientOptionAsync(FormPersonDataActiveRow data, FormOfferFilterReads reads, CancellationToken ct)
     {
-        if (!reads.RecipientValues!.TryGetValue(data.Id, out var stored)
-            || !Guid.TryParse(stored, CultureInfo.InvariantCulture, out var optionId) || optionId == Guid.Empty)
-            return null;
+        if (StoredRecipientOption(data.Id, reads) is not { } optionId) return null;
 
         var source = data.CatalogId!.Value;
         if (!reads.SourceOptions.TryGetValue((source, optionId), out var isOfSource))
@@ -214,4 +232,8 @@ internal sealed partial class FormOfferFilterResolver(IFormCatalogReader catalog
 
         return isOfSource ? optionId : null;
     }
+
+    private static Guid? StoredRecipientOption(Guid dataId, FormOfferFilterReads reads) =>
+        reads.RecipientValues!.TryGetValue(dataId, out var stored)
+        && Guid.TryParse(stored, CultureInfo.InvariantCulture, out var optionId) && optionId != Guid.Empty ? optionId : null;
 }

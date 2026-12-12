@@ -214,8 +214,9 @@ internal sealed partial class FormsContractContributor
             DescribeEntryQuery(operation, "pageSize", new OpenApiSchema
             {
                 Type = JsonSchemaType.Integer,
-                Default = JsonValue.Create(50),
-                Enum = [JsonValue.Create(50)!],
+                Default = JsonValue.Create(FormEntryOptionsRequest.Size),
+                Enum = [JsonValue.Create(FormEntryOptionsRequest.SummarySize)!, JsonValue.Create(FormEntryOptionsRequest.Size)!],
+                Description = "50 para paginar. 1 para consultar el total y la primera opción de una lista dependiente: requiere dependsOn, página 1 y sin búsqueda.",
             });
             DescribeEntryQuery(operation, "dependsOn", LogicFieldId("Opción de catálogo elegida en la pregunta de la que depende."));
         }
@@ -322,7 +323,7 @@ internal sealed partial class FormsContractContributor
     {
         EntryListPath => "Formularios disponibles y conteos de mis respuestas. El estado de baja solo incluye formularios en los que ya cargué.",
         EntryPath => "Versión activa y preguntas visibles para cargar en la app, con el tope por archivo en bytes.",
-        EntryOptionsPath => "Página de opciones elegibles de un catálogo (50), incluidas las preguntas de un bloque y sus filtros dependientes.",
+        EntryOptionsPath => "Opciones elegibles de un catálogo, incluidas las preguntas de un bloque y sus filtros dependientes.",
         EntrySubmitPath => "Envía una respuesta web de la versión activa. La misma clave y la misma entrada recuperan su referencia durable. UploadBusy y UploadQueueFull devuelven Retry-After.",
         _ => string.Empty,
     };

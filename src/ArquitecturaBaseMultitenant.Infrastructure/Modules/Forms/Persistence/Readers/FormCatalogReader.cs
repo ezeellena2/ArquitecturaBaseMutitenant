@@ -82,6 +82,50 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         return row is null ? null : ToSummary(row);
     }
 
+    public async Task<IReadOnlyList<FormEntryCatalogRow>> ListEntryCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
+    {
+        if (catalogIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        var catalogs = context.Set<FormCatalog>().AsNoTracking().Where(catalog => catalog.TenantId == tenantId && catalogIds.Contains(catalog.Id));
+        var rows = await Project(catalogs, includePresentation: true).ToListAsync(ct);
+        return [.. rows.Select(row => new FormEntryCatalogRow(ToSummary(row),
+            row.FieldsJson is null || row.Presentation is null ? null : new FormCatalogPresentationRow(row.FieldsJson, row.Presentation)))];
+    }
+
+    public async Task<IReadOnlyList<FormEntryCatalogOptionsRow>> SummarizeEntryCatalogsAsync(
+        IReadOnlyCollection<FormEntryCatalogOptionsQuery> queries, CancellationToken ct)
+    {
+        if (queries.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        var input = JsonSerializer.Serialize(queries);
+        var rows = await context.Database.SqlQuery<EntrySummaryProjection>($"""
+            SELECT request."Id" AS "RequestId", matches.total AS "Total",
+                option."Id", option."Code", option."CodeNormalized", option."Text", option."Detail",
+                option."DateValue", option."NumberValue", option."Position",
+                COALESCE((
+                    SELECT jsonb_object_agg(wanted.key, option."FieldValuesJson" -> wanted.key)
+                    FROM unnest(request."FieldKeys") AS wanted(key)
+                    WHERE jsonb_exists(option."FieldValuesJson", wanted.key)
+                ), jsonb_build_object())::text AS "FieldValuesJson"
+            FROM jsonb_to_recordset({input}::jsonb) AS request("Id" uuid, "CatalogId" uuid, "Match" text, "FieldKeys" text[])
+            CROSS JOIN LATERAL (
+                SELECT count(*)::int AS total
+                FROM tenant."FormCatalogItems" AS item
+                WHERE item."TenantId" = {tenantId} AND item."CatalogId" = request."CatalogId" AND item."IsActive"
+                    AND (request."Match" IS NULL OR item."FieldValuesJson" @> request."Match"::jsonb)
+            ) AS matches
+            LEFT JOIN LATERAL (
+                SELECT item."Id", item."Code", item."CodeNormalized", item."Text", item."Detail", item."DateValue",
+                    item."NumberValue", item."Position", item."FieldValuesJson"
+                FROM tenant."FormCatalogItems" AS item
+                WHERE matches.total = 1 AND item."TenantId" = {tenantId} AND item."CatalogId" = request."CatalogId" AND item."IsActive"
+                    AND (request."Match" IS NULL OR item."FieldValuesJson" @> request."Match"::jsonb)
+                LIMIT 1
+            ) AS option ON TRUE
+            """).ToListAsync(ct);
+        return [.. rows.Select(row => row.ToSummary())];
+    }
+
     public async Task<FormCatalogFieldsRow?> FindFieldsAsync(Guid catalogId, CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
@@ -294,6 +338,16 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         return await Options(Items(catalogId).Where(item => optionIds.Contains(item.Id)).OrderBy(item => item.Position)).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormCatalogOptionTextRow>> ListOptionTextsByIdsAsync(IReadOnlyCollection<Guid> catalogIds,
+        IReadOnlyCollection<Guid> optionIds, CancellationToken ct)
+    {
+        if (catalogIds.Count == 0 || optionIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        return await context.Set<FormCatalogItem>().AsNoTracking()
+            .Where(item => item.TenantId == tenantId && catalogIds.Contains(item.CatalogId) && optionIds.Contains(item.Id))
+            .Select(item => new FormCatalogOptionTextRow(item.CatalogId, item.Id, item.Text)).ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
         CancellationToken ct)
     {
@@ -400,8 +454,8 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         items.Select(item => new FormCatalogOptionRow(item.Id, item.Code, item.CodeNormalized, item.Text, item.Position, item.IsActive));
 
     // Sin ordenar por estado ni por Lo usan, esas columnas no se calculan: se resuelven al leer solo las filas de la página.
-    private static IQueryable<CatalogProjection> Project(IQueryable<FormCatalog> catalogs) =>
-        Project(catalogs.Select(catalog => new CatalogWithStatus { Catalog = catalog, Status = 0, UsedByCount = 0 }));
+    private static IQueryable<CatalogProjection> Project(IQueryable<FormCatalog> catalogs, bool includePresentation = false) =>
+        Project(catalogs.Select(catalog => new CatalogWithStatus { Catalog = catalog, Status = 0, UsedByCount = 0 }), includePresentation);
 
     private IQueryable<CatalogProjection> ProjectWithStatus(Guid tenantId, IQueryable<FormCatalog> catalogs,
         bool contactsChannelAvailable) =>
@@ -421,7 +475,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
                     active.FormId == reference.FormId && active.IsActiveVersion))),
         }));
 
-    private static IQueryable<CatalogProjection> Project(IQueryable<CatalogWithStatus> catalogs) =>
+    private static IQueryable<CatalogProjection> Project(IQueryable<CatalogWithStatus> catalogs, bool includePresentation = false) =>
         catalogs.Select(row => new CatalogProjection
         {
             Id = row.Catalog.Id,
@@ -439,6 +493,8 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             ModifiedAtUtc = row.Catalog.ModifiedAtUtc ?? row.Catalog.CreatedAtUtc,
             ModifiedBy = row.Catalog.ModifiedBy ?? row.Catalog.CreatedBy,
             Version = row.Catalog.Version,
+            FieldsJson = includePresentation && row.Catalog.Source == FormCatalogSource.Manual ? row.Catalog.FieldsJson : null,
+            Presentation = includePresentation && row.Catalog.Source == FormCatalogSource.Manual ? row.Catalog.Presentation : null,
         });
 
     /// <summary>
@@ -504,6 +560,27 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         public DateTime ModifiedAtUtc { get; init; }
         public Guid? ModifiedBy { get; init; }
         public uint Version { get; init; }
+        public string? FieldsJson { get; init; }
+        public string? Presentation { get; init; }
+    }
+
+    private sealed class EntrySummaryProjection
+    {
+        public Guid RequestId { get; init; }
+        public int Total { get; init; }
+        public Guid? Id { get; init; }
+        public string? Code { get; init; }
+        public string? CodeNormalized { get; init; }
+        public string? Text { get; init; }
+        public string? Detail { get; init; }
+        public DateOnly? DateValue { get; init; }
+        public decimal? NumberValue { get; init; }
+        public int? Position { get; init; }
+        public string FieldValuesJson { get; init; } = null!;
+
+        public FormEntryCatalogOptionsRow ToSummary() => new(RequestId, Total, Id is not { } id ? null
+            : new FormCatalogStoredItemRow(id, Code!, CodeNormalized!, Text!, Detail, FormCatalogValueText.Of(DateValue, NumberValue),
+                Position!.Value, true, FieldValuesJson));
     }
 
     /// <summary>Una opción con sus columnas, como la proyecta EF o la devuelve el SQL de las presentaciones.</summary>

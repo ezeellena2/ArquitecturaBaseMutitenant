@@ -106,6 +106,19 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
         return BuildAsync(layout, [.. rows.Select(row => Presented.Of(row, layout))], culture, ct);
     }
 
+    /// <summary>Presenta una opción única por pregunta de carga, con todas las referencias leídas en un solo lote.</summary>
+    public async Task<IReadOnlyList<FormCatalogBuiltPresentation>> BuildEntrySummariesAsync(
+        IReadOnlyList<(FormCatalogPresentationLayout Layout, FormCatalogStoredItemRow Row)> rows, DisplayFormatContext culture,
+        CancellationToken ct)
+    {
+        var options = rows.Select(row => (row.Layout, Option: Presented.Of(row.Row, row.Layout))).ToArray();
+        var wanted = options.SelectMany(row => ReferencedOptions(row.Layout, [row.Option])).ToArray();
+        var labels = await reader.ListOptionTextsByIdsAsync([.. wanted.Select(pair => pair.Source).Distinct()],
+            [.. wanted.Select(pair => pair.Option).Distinct()], ct);
+        var texts = labels.ToDictionary(row => (row.CatalogId, row.Id), row => row.Text);
+        return [.. options.Select(row => Build(row.Layout, row.Option, culture, texts))];
+    }
+
     /// <summary>La página de opciones con lo que no entra de cada una, activa o dada de baja (<c>presentationIssue</c>).</summary>
     public async Task<PagedResult<FormCatalogItemRow>> WithIssuesAsync(FormCatalogStoredRow catalog, PagedResult<FormCatalogItemRow> page,
         CancellationToken ct)
@@ -156,16 +169,18 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
         IReadOnlyList<Presented> options, CancellationToken ct)
     {
         var texts = new Dictionary<(Guid Source, Guid Option), string>();
-        var wanted = layout.Fields.Values
-            .Where(field => field.Type == FormCatalogFieldType.Catalog && field.SourceCatalogId is not null)
-            .SelectMany(field => options.Select(option => FormCatalogFieldValues.StoredOptionId(option.Fields, field.Id))
-                .OfType<Guid>().Select(id => (Source: field.SourceCatalogId!.Value, Option: id)))
-            .GroupBy(pair => pair.Source, pair => pair.Option);
+        var wanted = ReferencedOptions(layout, options).GroupBy(pair => pair.Source, pair => pair.Option);
         foreach (var source in wanted)
             foreach (var row in await reader.ListOptionsByIdsAsync(source.Key, [.. source.Distinct()], ct))
                 texts[(source.Key, row.Id)] = row.Text;
         return texts;
     }
+
+    private static IEnumerable<(Guid Source, Guid Option)> ReferencedOptions(FormCatalogPresentationLayout layout,
+        IReadOnlyList<Presented> options) => layout.Fields.Values
+        .Where(field => field.Type == FormCatalogFieldType.Catalog && field.SourceCatalogId is not null)
+        .SelectMany(field => options.Select(option => FormCatalogFieldValues.StoredOptionId(option.Fields, field.Id))
+            .OfType<Guid>().Select(id => (field.SourceCatalogId!.Value, id)));
 
     private static IEnumerable<Guid> FieldIds(FormCatalogPresentation presentation) =>
         presentation.Title.Concat(presentation.Description).Select(FormCatalogPresentation.FieldIdOf).OfType<Guid>().Distinct();

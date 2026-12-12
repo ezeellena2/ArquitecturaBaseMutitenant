@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Common.Validation;
 public abstract class PagedRequestValidator<TRequest> : AbstractValidator<TRequest>
     where TRequest : PagedRequest
 {
-    protected PagedRequestValidator(IReadOnlyCollection<string> sortableFields)
+    protected PagedRequestValidator(IReadOnlyCollection<string> sortableFields, IReadOnlyCollection<int>? allowedPageSizes = null)
     {
         ArgumentNullException.ThrowIfNull(sortableFields);
 
@@ -16,7 +16,7 @@ public abstract class PagedRequestValidator<TRequest> : AbstractValidator<TReque
             .InclusiveBetween(1, PagedRequest.MaxPage).WithMessage(_ => ValidationTexts.PageInvalid);
 
         RuleFor(request => request.PageSize)
-            .Must(size => PagedRequest.AllowedPageSizes.Contains(size)).WithMessage(_ => ValidationTexts.PageSizeInvalid);
+            .Must(size => (allowedPageSizes ?? PagedRequest.AllowedPageSizes).Contains(size)).WithMessage(_ => ValidationTexts.PageSizeInvalid);
 
         RuleFor(request => request.Sort)
             .Must(sort => IsSortable(sort, sortableFields)).WithMessage(_ => ValidationTexts.SortNotAllowed);

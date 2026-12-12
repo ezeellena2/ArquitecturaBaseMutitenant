@@ -33,6 +33,27 @@ public sealed class ConstantQueryCountTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Entry_reads_a_constant_number_of_queries_for_one_or_twelve_manual_catalogs()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = new FormListQueryFixture(factory);
+        var (small, large) = await fixture.SeedEntryFormsAsync(factory, ct);
+        await fixture.AssertEntryAsync(small, 1, ct);
+        fixture.TakeReads();
+
+        await fixture.AssertEntryAsync(small, 1, ct);
+        var smallReads = fixture.TakeReads();
+        await fixture.AssertEntryAsync(large, 12, ct);
+        var largeReads = fixture.TakeReads();
+
+        Assert.True(smallReads.Length > 0 && smallReads.Length == largeReads.Length,
+            $"Un catálogo hizo {smallReads.Length} lecturas y 12 hicieron {largeReads.Length}.");
+        Assert.Single(largeReads, read => read.Sql.Contains("jsonb_to_recordset", StringComparison.Ordinal));
+        Assert.Single(largeReads, read => read.Sql.Contains("\"FormCatalogItems\"", StringComparison.Ordinal)
+            && !read.Sql.Contains("jsonb_to_recordset", StringComparison.Ordinal));
+    }
+
     private static void AssertOneFileRead(FormListQueryFixture.Read[] reads, int pageSize)
     {
         var files = Assert.Single(reads, read => read.Sql.Contains("\"FormRecordFiles\"", StringComparison.Ordinal));

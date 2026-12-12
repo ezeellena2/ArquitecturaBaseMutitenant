@@ -10,6 +10,85 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed partial class FormOfferBuilder
 {
+    public async Task<IReadOnlyDictionary<Guid, FormEntryQuestionOptionsResponse>> SummarizeEntryOptionsAsync(
+        IReadOnlyList<(StructuredFormQuestion Question, HashSet<Guid> NumericFields)> questions, StructuredRecipient respondent,
+        CancellationToken ct)
+    {
+        var summaries = new Dictionary<Guid, FormEntryQuestionOptionsResponse>();
+        if (questions.Count == 0) return summaries;
+
+        var catalogs = await catalogReader.ListEntryCatalogsAsync([.. questions.Select(item => item.Question.CatalogId!.Value).Distinct()], ct);
+        var byId = catalogs.ToDictionary(row => row.Catalog.Id, row => row.Catalog);
+        var states = await filtersPolicy.DecideStatesAsync([.. byId.Values], ct);
+        var scope = new OfferScope(null);
+        foreach (var row in catalogs) scope.Presentations.Add(row.Catalog.Id, row.Presentation);
+        await recipientFilters.PreloadEntryRecipientOptionsAsync(questions.Select(item => item.Question), respondent, scope.Filters, ct);
+
+        var manual = new List<EntryManualSummary>();
+        var directory = new Dictionary<(FormCatalogSource Source, string Filters), FormEntryQuestionOptionsResponse>();
+        var page = new FormEntryOptionsRequest { PageSize = FormEntryOptionsRequest.SummarySize };
+        foreach (var (question, numericFields) in questions)
+        {
+            var catalogId = question.CatalogId!.Value;
+            if (!byId.TryGetValue(catalogId, out var catalog) || states[catalogId].Reason is not null)
+            {
+                summaries.Add(question.FieldId, new(0, null, null));
+                continue;
+            }
+
+            var filtered = await ResolveFiltersAsync(question, catalog, respondent, scope, ct);
+            if (filtered.ProblemCode is not null)
+            {
+                summaries.Add(question.FieldId, new(0, null, filtered.DataName));
+                continue;
+            }
+
+            if (catalog.Source != FormCatalogSource.Manual)
+            {
+                var key = (catalog.Source, catalog.Filters!.ToJson());
+                if (!directory.TryGetValue(key, out var summary))
+                {
+                    var options = await ReadEntryDirectoryAsync(catalog, respondent, page, ct);
+                    summary = new(options.TotalCount, options.TotalCount == 1 ? options.Items.SingleOrDefault() : null, null);
+                    directory.Add(key, summary);
+                }
+                summaries.Add(question.FieldId, summary);
+                continue;
+            }
+
+            var layout = await EntryLayoutAsync(question, catalog, numericFields, scope, ct);
+            if (layout.IsSuccess) manual.Add(new(question.FieldId, catalogId, filtered.Match, layout.Value));
+            else summaries.Add(question.FieldId, new(0, null, null));
+        }
+
+        await SummarizeEntryManualAsync(manual, summaries, scope, ct);
+        return summaries;
+    }
+
+    private async Task SummarizeEntryManualAsync(List<EntryManualSummary> manual,
+        Dictionary<Guid, FormEntryQuestionOptionsResponse> summaries, OfferScope scope, CancellationToken ct)
+    {
+        var groups = manual.GroupBy(item => (item.CatalogId, item.Match)).ToDictionary(group => group.First().FieldId);
+        var queries = groups.Select(pair => new FormEntryCatalogOptionsQuery(pair.Key, pair.Value.Key.CatalogId, pair.Value.Key.Match,
+            [.. pair.Value.SelectMany(item => item.Layout.Keys).Distinct(StringComparer.Ordinal)])).ToArray();
+        var rows = await catalogReader.SummarizeEntryCatalogsAsync(queries, ct);
+        var singles = new List<(EntryManualSummary Question, FormCatalogStoredItemRow Option)>();
+        foreach (var row in rows)
+        {
+            foreach (var item in groups[row.Id])
+            {
+                if (row.SingleOption is { } single) singles.Add((item, single));
+                else summaries.Add(item.FieldId, new(row.Total, null, null));
+            }
+        }
+
+        if (singles.Count == 0) return;
+        var visible = await presentations.BuildEntrySummariesAsync([.. singles.Select(item => (item.Question.Layout.Presentation, item.Option))],
+            await CultureAsync(scope, ct), ct);
+        foreach (var (item, display) in singles.Zip(visible))
+            summaries.Add(item.Question.FieldId, new(1, FormatEntryOption(item.Option, display, item.Question.Layout.FormulaFields), null));
+    }
+
     public async Task<Result<PagedResult<FormEntryOptionResponse>>> ReadEntryPageAsync(StructuredFormQuestion question,
         StructuredRecipient respondent, IReadOnlySet<Guid> numericFields, FormEntryOptionsRequest page, CancellationToken ct)
     {
@@ -35,6 +114,15 @@ internal sealed partial class FormOfferBuilder
         FormCatalogStoredRow catalog, string? match, IReadOnlySet<Guid> numericFields, FormEntryOptionsRequest request,
         OfferScope scope, CancellationToken ct)
     {
+        var layout = await EntryLayoutAsync(question, catalog, numericFields, scope, ct);
+        if (!layout.IsSuccess) return layout.Error;
+        var page = await catalogReader.ListEntryOptionsAsync(catalog.Id, layout.Value.Keys, match, request, ct);
+        return page.WithItems(await FormatEntryOptionsAsync(layout.Value, page.Items, scope, ct));
+    }
+
+    private async Task<Result<EntryLayout>> EntryLayoutAsync(StructuredFormQuestion question, FormCatalogStoredRow catalog,
+        IReadOnlySet<Guid> numericFields, OfferScope scope, CancellationToken ct)
+    {
         if (await PresentationAsync(catalog.Id, scope, ct) is not { } stored) return FormOfferErrors.CatalogUnavailable;
         var fields = FormCatalogField.ListFromJson(stored.FieldsJson);
         if (!TryResolveLayout(question.Presentation, stored.Presentation, fields, catalog.ValueType, out var layout))
@@ -43,14 +131,20 @@ internal sealed partial class FormOfferBuilder
         var formulaFields = fields.Where(field => field.IsActive && numericFields.Contains(field.Id)
             && field.Type is FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber).ToArray();
         var keys = layout.Fields.Values.Concat(formulaFields).Select(field => field.Key).Distinct(StringComparer.Ordinal).ToArray();
-        var page = await catalogReader.ListEntryOptionsAsync(catalog.Id, keys, match, request, ct);
-        if (page.Items.Count == 0) return page.WithItems<FormEntryOptionResponse>([]);
-        var visible = await presentations.BuildAsync(layout, page.Items, await CultureAsync(scope, ct), ct);
-        return page.WithItems<FormEntryOptionResponse>([.. page.Items.Zip(visible, (item, display) =>
-            new FormEntryOptionResponse(item.Id, string.IsNullOrEmpty(display.Title) ? item.Text : display.Title,
-                string.IsNullOrEmpty(display.Description) ? null : display.Description,
-                ReadFormulaFields(item, formulaFields)))]);
+        return new EntryLayout(layout, formulaFields, keys);
     }
+
+    private async Task<IReadOnlyList<FormEntryOptionResponse>> FormatEntryOptionsAsync(EntryLayout layout,
+        IReadOnlyList<FormCatalogStoredItemRow> options, OfferScope scope, CancellationToken ct)
+    {
+        if (options.Count == 0) return [];
+        var visible = await presentations.BuildAsync(layout.Presentation, options, await CultureAsync(scope, ct), ct);
+        return [.. options.Zip(visible, (item, display) => FormatEntryOption(item, display, layout.FormulaFields))];
+    }
+
+    private static FormEntryOptionResponse FormatEntryOption(FormCatalogStoredItemRow item, FormCatalogBuiltPresentation display,
+        FormCatalogField[] fields) => new(item.Id, string.IsNullOrEmpty(display.Title) ? item.Text : display.Title,
+        string.IsNullOrEmpty(display.Description) ? null : display.Description, ReadFormulaFields(item, fields));
 
     private async Task<PagedResult<FormEntryOptionResponse>> ReadEntryDirectoryAsync(FormCatalogStoredRow catalog,
         StructuredRecipient respondent, PagedRequest page, CancellationToken ct, IReadOnlyList<Guid>? chosen = null)
@@ -102,4 +196,8 @@ internal sealed partial class FormOfferBuilder
             => FormCatalogValueText.Number(number),
         _ => null,
     };
+
+    private sealed record EntryLayout(FormCatalogPresentationLayout Presentation, FormCatalogField[] FormulaFields, string[] Keys);
+
+    private sealed record EntryManualSummary(Guid FieldId, Guid CatalogId, string? Match, EntryLayout Layout);
 }

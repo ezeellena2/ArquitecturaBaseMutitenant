@@ -9,3 +9,8 @@ public sealed record FormCatalogOptionRow(Guid Id, string Code, string CodeNorma
 {
     public override string ToString() => nameof(FormCatalogOptionRow);
 }
+
+public sealed record FormCatalogOptionTextRow(Guid CatalogId, Guid Id, string Text)
+{
+    public override string ToString() => nameof(FormCatalogOptionTextRow);
+}

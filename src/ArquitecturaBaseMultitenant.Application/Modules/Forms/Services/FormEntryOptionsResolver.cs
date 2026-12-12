@@ -16,19 +16,23 @@ internal sealed class FormEntryOptionsResolver(FormOfferBuilder offers, FormOffe
         var questions = FormDraft.QuestionsFromJson(version.QuestionsJson);
         var described = FormDraftEditor.ToQuestionResponses(questions,
             ReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>>.Empty);
+        var fields = NumericFields(questions);
+        var summaries = await offers.SummarizeEntryOptionsAsync(questions.Where(question => question.CatalogId is not null
+                && question.DependsOnFieldId is null)
+            .Select(question => (FormStructuredVersionBuilder.MapQuestion(question), fields[question.FieldId].ToHashSet()))
+            .ToArray(), respondent, ct);
         var metadata = new List<FormEntryQuestionResponse>(questions.Count);
         for (var index = 0; index < questions.Count; index++)
         {
             var question = described[index];
             var source = questions[index].DependsOnFieldId;
-            var options = question.CatalogId is null || source.HasValue ? null : await SummarizeAsync(questions[index], questions, respondent, ct);
             metadata.Add(new FormEntryQuestionResponse(question.FieldId, question.Type, question.Label, question.Help,
                 question.Required, question.MaxLength, question.Decimals, question.MinSelections, question.MaxSelections,
                 question.CatalogId, question.Presentation, question.PhotoSource, question.MinFiles, question.MaxFiles,
                 question.VisibleIf, question.Calculation, question.Rows, question.RowsOf)
             {
                 Choices = question.Options.Count == 0 ? null : question.Options,
-                Options = options,
+                Options = summaries.GetValueOrDefault(question.FieldId),
                 DependsOnFieldId = source,
             });
         }
@@ -48,16 +52,6 @@ internal sealed class FormEntryOptionsResolver(FormOfferBuilder offers, FormOffe
             : ReadAsync(question, questions, respondent, request, ct);
     }
 
-    private async Task<FormEntryQuestionOptionsResponse> SummarizeAsync(FormDraftQuestion question,
-        IReadOnlyList<FormDraftQuestion> questions, StructuredRecipient respondent, CancellationToken ct)
-    {
-        var result = await ReadAsync(question, questions, respondent, new FormEntryOptionsRequest { PageSize = 1 }, ct);
-        if (result.IsSuccess)
-            return new(result.Value.TotalCount, result.Value.TotalCount == 1 ? result.Value.Items.SingleOrDefault() : null, null);
-        var missing = result.Error.Metadata?.GetValueOrDefault(FormOfferErrors.DataNameKey) as string;
-        return new(0, null, missing);
-    }
-
     private async Task<Result<PagedResult<FormEntryOptionResponse>>> ReadAsync(FormDraftQuestion question,
         IReadOnlyList<FormDraftQuestion> questions, StructuredRecipient respondent, FormEntryOptionsRequest request, CancellationToken ct)
     {
@@ -68,10 +62,17 @@ internal sealed class FormEntryOptionsResolver(FormOfferBuilder offers, FormOffe
             if (!await filters.AllowsEntrySourceAsync(questions, source, selected, respondent, ct))
                 return FormOfferErrors.FilterUnavailable;
         }
+        else if (request.PageSize == FormEntryOptionsRequest.SummarySize)
+        {
+            return FormOfferErrors.FilterUnavailable;
+        }
 
-        var fields = questions.Where(item => item.Calculation is not null).SelectMany(item => item.Calculation!.Tokens)
-            .Where(token => token.Kind == FormFormulaTokenKind.CatalogField && token.FieldId == question.FieldId && token.CatalogFieldId is not null)
-            .Select(token => token.CatalogFieldId!.Value).ToHashSet();
+        var fields = NumericFields(questions)[question.FieldId].ToHashSet();
         return await offers.ReadEntryPageAsync(FormStructuredVersionBuilder.MapQuestion(question), respondent, fields, request, ct);
     }
+
+    private static ILookup<Guid?, Guid> NumericFields(IReadOnlyList<FormDraftQuestion> questions) =>
+        questions.Where(question => question.Calculation is not null).SelectMany(question => question.Calculation!.Tokens)
+            .Where(token => token.Kind == FormFormulaTokenKind.CatalogField && token.CatalogFieldId is not null)
+            .ToLookup(token => token.FieldId, token => token.CatalogFieldId!.Value);
 }

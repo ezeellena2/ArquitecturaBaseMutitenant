@@ -296,6 +296,15 @@ public sealed class FormCatalogActionSourceTests
             CancellationToken ct) =>
             Task.FromResult(new PagedResult<FormCatalogStoredRow>([_catalog], 1, request.PageSize, 1));
 
+        public Task<IReadOnlyList<FormCatalogOptionTextRow>> ListOptionTextsByIdsAsync(IReadOnlyCollection<Guid> catalogIds,
+            IReadOnlyCollection<Guid> optionIds, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormEntryCatalogRow>> ListEntryCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormEntryCatalogOptionsRow>> SummarizeEntryCatalogsAsync(
+            IReadOnlyCollection<FormEntryCatalogOptionsQuery> queries, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<FormCatalogStoredRow?> FindAsync(Guid catalogId, CancellationToken ct) =>
             Task.FromResult<FormCatalogStoredRow?>(catalogId == _catalog.Id ? _catalog : null);
 
