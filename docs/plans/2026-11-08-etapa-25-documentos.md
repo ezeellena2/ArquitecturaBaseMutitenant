@@ -1,12 +1,12 @@
 # E25 · Documentos por WhatsApp · plan ejecutable
 
-**Estado:** pendiente · [Spec](formularios/25-documentos.md). Tableros aprobados en v189, vigentes en v192 (287). K0 requiere código de E24 listo y una prueba con Meta simulado. I1 de E10 confirma el canal con Meta real.
+**Estado:** en implementación · [Spec](formularios/25-documentos.md). Tableros aprobados en v189, vigentes en v192 (287). K0 pasó con el Flow r14 y Meta simulado. I1 de E10 confirma el canal con Meta real.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0, K1 | Pendiente |
-| Back | B1–B16 | Pendiente |
-| Front | F1–F8 | Pendiente |
+| Contrato | K0, K1 | Verificado y publicado en `main` local (`a50ec459` back, `5a137780` front) |
+| Back | B1–B16 | En curso |
+| Front | F1–F8 | En curso |
 
 ## Forma de trabajo
 
