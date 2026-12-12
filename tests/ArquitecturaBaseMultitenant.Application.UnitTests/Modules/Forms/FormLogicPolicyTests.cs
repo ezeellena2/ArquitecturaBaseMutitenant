@@ -99,6 +99,33 @@ public sealed class FormLogicPolicyTests
         Assert.Null(await policy.CheckCatalogReferencesAsync(draft, draft, _ => Task.FromResult(false), TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Saving_keeps_an_unchanged_condition_when_its_source_moves_to_a_manual_catalog_and_publishing_stops_it()
+    {
+        var catalog = FormCatalog.CreateManual("Productos", null, FormCatalogValueType.Text);
+        var catalogReader = InterfaceStub.Of<IFormCatalogReader>(new()
+        {
+            [nameof(IFormCatalogReader.ListLogicReferencesAsync)] = _ => Task.FromResult<IReadOnlyList<FormCatalogLogicRow>>(
+                [new(catalog.Id, catalog.Source, [], new Dictionary<Guid, bool> { [Guid.NewGuid()] = true })]),
+        });
+        var policy = new FormLogicPolicy(new Currencies(2), InterfaceStub.Of<IFormCatalogRepository>([]), catalogReader,
+            InterfaceStub.Of<IMemberDirectoryReader>([]), InterfaceStub.Of<IStructuredContactSource>([]));
+        var ownOption = Guid.NewGuid().ToString("D");
+        var ownSource = new FormDraftQuestion(Guid.NewGuid(), FormQuestionType.Choice, "Producto", null, true,
+            null, null, null, null, null, null, []);
+        var conditional = new FormDraftQuestion(Guid.NewGuid(), FormQuestionType.ShortText, "Nota", null, false,
+            null, null, null, null, null, null, [], VisibleIf: [new(ownSource.FieldId, "in", [ownOption])]);
+        var previous = FormDraft.Empty() with { Questions = [ownSource, conditional] };
+        var draft = FormDraft.Empty() with { Questions = [ownSource with { CatalogId = catalog.Id }, conditional] };
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Null(await policy.CheckCatalogReferencesAsync(draft, previous, _ => Task.FromResult(true), ct));
+        var fresh = await policy.CheckCatalogReferencesAsync(draft, null, _ => Task.FromResult(true), ct);
+        Assert.Equal(FormDraftErrors.ConditionInvalidCode, fresh?.Code);
+        var issue = Assert.Single(await policy.FindCatalogPublicationIssuesAsync(draft, ct));
+        Assert.Equal((1, FormDraftErrors.ConditionInvalidCode), (issue.QuestionIndex, issue.Error.Code));
+    }
+
     private static FormLogicPolicy Policy(ICurrencyCatalog currencies) => new(currencies,
         InterfaceStub.Of<IFormCatalogRepository>([]), InterfaceStub.Of<IFormCatalogReader>([]), InterfaceStub.Of<IMemberDirectoryReader>([]),
         InterfaceStub.Of<IStructuredContactSource>([]));

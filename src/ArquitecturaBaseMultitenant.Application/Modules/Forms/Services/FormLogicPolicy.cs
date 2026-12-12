@@ -122,6 +122,11 @@ internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogR
 
         var optionIds = conditions.SelectMany(condition => condition.Options).Distinct().ToArray();
         var byCatalog = (await catalogReader.ListLogicReferencesAsync(catalogIds, optionIds, ct)).ToDictionary(catalog => catalog.Id);
+        // Una condición que no cambió y cuya pregunta de origen pasó a otro catálogo a mano queda como referencia rota: se
+        // guarda y la frena publicar, que valida las opciones de ese catálogo. Contactos y Miembros no se validan al publicar.
+        if (canReadCatalogs is not null)
+            conditions = [.. conditions.Where(condition => !(byCatalog.GetValueOrDefault(condition.CatalogId)?.Source == FormCatalogSource.Manual
+                && KeptAfterCatalogChange(condition, previousByQuestion)))];
         var optionIssues = await FindCatalogOptionIssuesAsync(conditions, changedConditions, byCatalog,
             previousByQuestion, publishing: canReadCatalogs is null, ct);
         return [.. optionIssues, .. FindCatalogFieldIssues(fields, byCatalog, previousByQuestion).DistinctBy(issue => issue.QuestionIndex)];
@@ -196,6 +201,13 @@ internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogR
         && previous.TryGetValue(condition.QuestionId, out var previousQuestion)
         && previousQuestion.VisibleIf?.Any(old => old.FieldId == condition.SourceId && old.Operator == condition.Operator
             && old.Values.Any(value => FormConditionOperators.TryParseId(value, out var id) && id == optionId)) == true;
+
+    private static bool KeptAfterCatalogChange(CatalogCondition condition, Dictionary<Guid, FormDraftQuestion> previous) =>
+        previous.TryGetValue(condition.SourceId, out var previousSource) && previousSource.CatalogId != condition.CatalogId
+        && previous.TryGetValue(condition.QuestionId, out var previousQuestion)
+        && previousQuestion.VisibleIf?.Any(old => old.FieldId == condition.SourceId && old.Operator == condition.Operator
+            && old.Values.Select(value => FormConditionOperators.TryParseId(value, out var id) ? id : Guid.Empty)
+                .Where(id => id != Guid.Empty).SequenceEqual(condition.Options)) == true;
 
     private static List<CatalogCondition> CatalogConditions(IReadOnlyList<FormDraftQuestion> questions,
         IReadOnlyDictionary<Guid, FormDraftQuestion> sources)
