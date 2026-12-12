@@ -28,15 +28,20 @@ internal sealed class FormRecordDocumentRepository(ApplicationDbContext db, ITen
     public Task<FormRecordDocument?> FindByFileAsync(Guid fileId, CancellationToken ct) =>
         Documents().SingleOrDefaultAsync(document => document.FileId == fileId, ct);
 
-    public Task<FormRecordDocument?> FindAttachmentAsync(FormActionExecution notice, string culture, CancellationToken ct)
+    public Task<FormRecordDocument?> FindAttachmentAsync(FormActionExecution notice, string culture, CancellationToken ct) =>
+        AttachmentSources(notice).SingleOrDefaultAsync(document => document.Culture == culture, ct);
+
+    public Task<bool> HasAttachmentSourceAsync(FormActionExecution notice, CancellationToken ct) =>
+        AttachmentSources(notice).AnyAsync(ct);
+
+    private IQueryable<FormRecordDocument> AttachmentSources(FormActionExecution notice)
     {
         var predecessor = db.Set<FormActionExecution>().AsNoTracking().Where(execution => execution.TenantId == tenant.RequiredTenantId
             && execution.RecordId == notice.RecordId && execution.RuleSetId == notice.RuleSetId && execution.RuleId == notice.RuleId
             && execution.Event == notice.Event && execution.Position < notice.Position && execution.Kind == FormRuleActionKind.BuildPdf)
             .OrderByDescending(execution => execution.Position).Take(1)
             .Where(execution => execution.State == FormActionExecutionState.Done).Select(execution => execution.Id);
-        return Documents().SingleOrDefaultAsync(document => document.RecordId == notice.RecordId
-            && predecessor.Contains(document.ExecutionId) && document.Culture == culture, ct);
+        return Documents().Where(document => document.RecordId == notice.RecordId && predecessor.Contains(document.ExecutionId));
     }
 
     public async Task<IReadOnlyList<FormRecordDocument>> ListByExecutionAsync(Guid executionId, CancellationToken ct) =>

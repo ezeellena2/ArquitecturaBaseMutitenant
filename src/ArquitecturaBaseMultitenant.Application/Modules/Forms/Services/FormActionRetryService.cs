@@ -68,7 +68,7 @@ internal sealed class FormActionRetryService(IFormActionRepository executions, I
                     || guard.FindChannel(recipient.Channel) is not { } channel)
                     return FormActionExecutionErrors.NotRetryable;
                 var delivery = await channel.ReadDeliveryAsync(recipient, token);
-                if (!guard.CanRetryRecipient(recipient, delivery))
+                if (!await guard.CanRetryRecipientAsync(recipient, delivery, action, token))
                     return FormActionExecutionErrors.NotRetryable;
 
                 var (_, definition) = await definitions.ResolveAsync(action, record, token);

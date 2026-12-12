@@ -27,7 +27,7 @@ internal sealed class FormEmailNoticeIssuer(IEmailTemplateRenderer renderer, IOu
         {
             if (!options.Value.EnableDocumentNotices
                 || await documents.FindAttachmentAsync(action.Execution, culture.Profile.Entry.Code, ct) is not { } pdf)
-                return (null, "NoPdf");
+                return (null, FormActionRetryGuard.NoPdfCode);
             attachment = new EmailAttachment(pdf.FileId, FormPdfFieldsPolicy.FileName(message.DisplayNumber), FileMediaTypes.Pdf);
             locationAccount ??= pdf.LocationAccountId;
         }

@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -10,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormActionRetryGuard(FormActionModuleGuard module, FormActionRoleGuard roles,
     IEnumerable<IFormActionEffect> effects, IEnumerable<IFormActionRecipientRetryChannel> channels,
-    ICurrentUser currentUser, IPermissionService permissions)
+    IFormRecordDocumentRepository documents, ICurrentUser currentUser, IPermissionService permissions)
 {
     private readonly HashSet<FormRuleActionKind> _effectKinds = effects.Select(effect => effect.Kind).ToHashSet();
     private readonly Dictionary<FormActionRecipientChannel, IFormActionRecipientRetryChannel> _channels =
@@ -35,6 +36,7 @@ internal sealed class FormActionRetryGuard(FormActionModuleGuard module, FormAct
     internal static bool IsCurrent(FormRecord record) => record.SupersededAtUtc is null && record.VoidedAtUtc is null;
 
     internal const string ExecutionFailedCode = "ExecutionFailed";
+    internal const string NoPdfCode = "NoPdf";
 
     internal static bool IsFailedApproval(FormActionExecution execution) => execution is
         { Kind: FormRuleActionKind.RequestApproval, State: FormActionExecutionState.Failed, FailureCode: "RoleWithoutMembers" };
@@ -47,8 +49,18 @@ internal sealed class FormActionRetryGuard(FormActionModuleGuard module, FormAct
         definition is { Kind: FormRuleActionKind.RequestApproval, RoleId: { } roleId }
         && await roles.ApprovalFailureAsync(roleId, record, definition.SubmitterMayDecide == true, ct) is null;
 
-    internal bool CanRetryRecipient(FormActionRecipient recipient, FormActionRecipientDeliveryRow delivery) =>
-        HasDestination(recipient) && _channels.ContainsKey(recipient.Channel) && CanRetryDelivery(recipient.Channel, delivery);
+    /// <summary>
+    /// Un aviso que quedó sin PDF se reintenta solo cuando el «Armar el PDF» anterior de su regla ya lo dejó, por ejemplo después de
+    /// reintentarlo; antes daría la misma falla.
+    /// </summary>
+    internal async Task<bool> CanRetryRecipientAsync(FormActionRecipient recipient, FormActionRecipientDeliveryRow delivery,
+        FormActionExecution execution, CancellationToken ct)
+    {
+        if (!HasDestination(recipient) || !_channels.ContainsKey(recipient.Channel)) return false;
+        if (delivery is { State: FormActionRecipientState.Failed, FailureCode: NoPdfCode })
+            return await documents.HasAttachmentSourceAsync(execution, ct);
+        return CanRetryDelivery(recipient.Channel, delivery);
+    }
 
     private static bool CanRetryDelivery(FormActionRecipientChannel channel, FormActionRecipientDeliveryRow delivery) => delivery.State switch
     {

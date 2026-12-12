@@ -68,13 +68,16 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
         var last = execution.LastRequestKind is { } kind && execution.LastRequestedAtUtc is { } requestedAt
             ? new FormExecutionLastRequestResponse(kind, Actor(context, execution.LastRequestedByUserId), requestedAt) : null;
         var roleName = definition is not null && RoleId(definition) is { } id ? context.RoleNames.GetValueOrDefault(id) : null;
+        var recipients = new List<FormWorkflowRecipientResponse>();
+        foreach (var recipient in context.Recipients[execution.Id])
+            recipients.Add(await DescribeRecipientAsync(recipient, execution, context, ct));
         return new FormWorkflowActivityResponse(MomentOf(execution.Event), execution.CreatedAtUtc, FormWorkflowActivityKind.Action, null, null,
             execution.Id, execution.Kind, execution.State, execution.FailureCode, canRetry, execution.Version, last,
-            [.. context.Recipients[execution.Id].Select(recipient => DescribeRecipient(recipient, context))],
-            context.Documents[execution.Id].FirstOrDefault()?.Id, roleName);
+            recipients, context.Documents[execution.Id].FirstOrDefault()?.Id, roleName);
     }
 
-    private FormWorkflowRecipientResponse DescribeRecipient(FormActionRecipient recipient, WorkflowContext context)
+    private async Task<FormWorkflowRecipientResponse> DescribeRecipientAsync(FormActionRecipient recipient, FormActionExecution execution,
+        WorkflowContext context, CancellationToken ct)
     {
         var delivery = recipient.OutboxMessageId is { } id ? context.Deliveries.GetValueOrDefault(id) : null;
         delivery ??= new FormActionRecipientDeliveryRow(recipient.State, recipient.FailureCode, null);
@@ -89,7 +92,7 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
         var review = recipient.Channel == FormActionRecipientChannel.WhatsApp && delivery.ReviewedAtUtc is { } atUtc
             ? new FormExecutionReviewResponse(Actor(context, delivery.ReviewedBy), atUtc) : null;
         return new FormWorkflowRecipientResponse(recipient.Id, recipient.ExecutionId, recipient.Kind, recipient.Channel, name, address,
-            delivery.State, delivery.FailureCode, review, context.CanRetry && retry.CanRetryRecipient(recipient, delivery), recipient.Version);
+            delivery.State, delivery.FailureCode, review, context.CanRetry && await retry.CanRetryRecipientAsync(recipient, delivery, execution, ct), recipient.Version);
     }
 
     private static void AddDecisions(FormRecordWorkflowRow row, FormWorkflowApprovalResponse? approval, WorkflowContext context,
