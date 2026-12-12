@@ -120,6 +120,9 @@
   <data name="Area.formapprovals" xml:space="preserve"><value>Approvals</value></data>
   <data name="Permission.formrules.manage" xml:space="preserve"><value>Manage rules and PDF</value></data>
   <data name="PermissionDescription.formrules.manage" xml:space="preserve"><value>Build a form's rules and its PDF design.</value></data>
+  <data name="Area.formsuggestions" xml:space="preserve"><value>Suggestions</value></data>
+  <data name="Permission.formsuggestions.manage" xml:space="preserve"><value>Manage suggestions between forms</value></data>
+  <data name="PermissionDescription.formsuggestions.manage" xml:space="preserve"><value>Choose which forms are suggested after a response and which answers are carried over.</value></data>
   <data name="Permission.formapprovals.decide" xml:space="preserve"><value>Approve or reject responses</value></data>
   <data name="PermissionDescription.formapprovals.decide" xml:space="preserve"><value>Decide the responses that need approval, according to the rule's role; the ones the same person submitted or corrected, only if the rule allows it.</value></data>
   <data name="Permission.formrecords.correct" xml:space="preserve"><value>Correct and void responses</value></data>

@@ -42,6 +42,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         {
             WhatsAppConversationFilter.Untaken => rows.Where(row => row.AssigneeUserId == null),
             WhatsAppConversationFilter.Mine => rows.Where(row => row.AssigneeUserId == userId),
+            WhatsAppConversationFilter.NeedsPerson => rows.Where(_ => false),
             _ => rows,
         };
         var page = await rows.ApplySearch(request.Search, row => row.ContactName, row => row.WaId)

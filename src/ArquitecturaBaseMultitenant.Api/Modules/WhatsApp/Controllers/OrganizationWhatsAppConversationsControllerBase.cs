@@ -1,12 +1,17 @@
+using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.FeatureManagement.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 
@@ -54,6 +59,77 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
             id,
             new SendWhatsAppFormRequest(request.DefinitionId, request.VersionId, request.Text),
             cancellationToken)).ToAcceptedResult(this);
+
+    [HttpPost("conversations/{id:guid}/assistant-mode")]
+    [FeatureGate("assistant")]
+    [HasPermission(Permissions.WhatsApp.Manage)]
+    [ProducesResponseType<VersionResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    [ProducesProblem(503)]
+    public IActionResult SetAssistantMode([FromRoute] Guid id, [FromBody] UpdateWhatsAppPinHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("conversations/{id:guid}/pin")]
+    [ProducesResponseType<VersionResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult PinConversation([FromRoute] Guid id, [FromBody] UpdateWhatsAppPinHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("conversations/{id:guid}/resolve")]
+    [ProducesResponseType<VersionResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult ResolveConversation([FromRoute] Guid id, [FromBody] ConversationVersionHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("conversations/{id:guid}/actions/{actionId:guid}")]
+    [ProducesResponseType<WhatsAppAssistantActionResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetAssistantAction([FromRoute] Guid id, [FromRoute] Guid actionId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("conversations/{id:guid}/suggestions/{suggestionId:guid}/send")]
+    [Idempotent]
+    [ProducesResponseType(202)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(422)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult SendAssistantSuggestion([FromRoute] Guid id, [FromRoute] Guid suggestionId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpPost("conversations/{id:guid}/suggestions/{suggestionId:guid}/dismiss")]
+    [ProducesResponseType(204)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult DismissAssistantSuggestion([FromRoute] Guid id, [FromRoute] Guid suggestionId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
 
     private WhatsAppInbox RequiredInbox => Inbox ?? throw new InvalidOperationException("The organization inbox is required.");
 }

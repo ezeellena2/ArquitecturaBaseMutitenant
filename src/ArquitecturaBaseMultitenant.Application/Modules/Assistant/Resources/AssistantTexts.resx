@@ -118,4 +118,7 @@
   <data name="Assistant.Report.Unavailable" xml:space="preserve"><value>Este reporte ya no está disponible.</value></data>
   <data name="Assistant.Report.TooManyRows" xml:space="preserve"><value>El reporte tiene demasiadas filas para descargarlo. Filtralo un poco más.</value></data>
   <data name="Assistant.Report.OnePerTurn" xml:space="preserve"><value>Ya hay un reporte en este turno.</value></data>
+  <data name="Assistant.Agent.Invalid" xml:space="preserve"><value>Revisá este dato del asistente.</value></data>
+  <data name="Assistant.Knowledge.Invalid" xml:space="preserve"><value>Revisá este dato de la información del negocio.</value></data>
+  <data name="Assistant.Agent.Unavailable" xml:space="preserve"><value>El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.</value></data>
 </root>

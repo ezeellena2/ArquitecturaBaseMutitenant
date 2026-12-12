@@ -13,6 +13,21 @@ public interface IStructuredFormSource
 
     Task<PagedResult<StructuredFormChoice>> ListSendableAsync(StructuredRecipient recipient, PagedRequest page, CancellationToken ct);
 
+    /// <summary>Metadatos para el editor de casos. No requiere acceso a respuestas ni un destinatario de prueba.</summary>
+    Task<PagedResult<StructuredOfferFormOption>> ListOfferFormOptionsAsync(PagedRequest page, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(PagedResult.Empty<StructuredOfferFormOption>(page));
+    }
+
+    /// <summary>Versiones ofrecibles por un agente. La fuente sin implementación devuelve una lista vacía.</summary>
+    Task<IReadOnlyList<StructuredFormOfferCandidate>> ListOfferCandidatesAsync(StructuredRecipient recipient, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(recipient);
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<StructuredFormOfferCandidate>>([]);
+    }
+
     Task<StructuredSendableForm?> FindSendableAsync(StructuredRecipient recipient, Guid definitionId, Guid versionId, CancellationToken ct);
 
     /// <summary>Resuelve una versión todavía activa desde un trabajo de la organización, sin acceso de usuario.</summary>

@@ -21,6 +21,9 @@ public sealed record FormRulesResponse(string Name, int Revision, IReadOnlyList<
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<FormTemplateRule>? SuggestedRules { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ConversationQuotaResponse? ConversationQuota { get; init; }
 }
 
 public sealed record FormRuleSelectedOptionsResponse(IReadOnlyList<FormRuleRoleOptionResponse> Roles,

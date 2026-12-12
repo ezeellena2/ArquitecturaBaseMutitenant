@@ -20,6 +20,7 @@
   <data name="Title.Conflict" xml:space="preserve"><value>Conflict</value></data>
   <data name="Title.TooManyRequests" xml:space="preserve"><value>Too many requests</value></data>
   <data name="Title.ServiceUnavailable" xml:space="preserve"><value>Service unavailable</value></data>
+  <data name="Conversation.Agent.Unavailable" xml:space="preserve"><value>The conversation service is unavailable.</value></data>
   <data name="Validation.Failed" xml:space="preserve"><value>Check the highlighted fields.</value></data>
   <data name="Request.Invalid" xml:space="preserve"><value>The request has an invalid format.</value></data>
   <data name="General.Unexpected" xml:space="preserve"><value>An unexpected error occurred. If the problem persists, report the trace id.</value></data>

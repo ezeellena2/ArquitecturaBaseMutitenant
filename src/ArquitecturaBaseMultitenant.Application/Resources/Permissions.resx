@@ -120,6 +120,9 @@
   <data name="Area.formapprovals" xml:space="preserve"><value>Aprobaciones</value></data>
   <data name="Permission.formrules.manage" xml:space="preserve"><value>Administrar reglas y PDF</value></data>
   <data name="PermissionDescription.formrules.manage" xml:space="preserve"><value>Armar las reglas de un formulario y el diseño de su PDF.</value></data>
+  <data name="Area.formsuggestions" xml:space="preserve"><value>Sugerencias</value></data>
+  <data name="Permission.formsuggestions.manage" xml:space="preserve"><value>Administrar sugerencias entre formularios</value></data>
+  <data name="PermissionDescription.formsuggestions.manage" xml:space="preserve"><value>Elegir qué formularios se sugieren después de cargar una respuesta y qué datos se trasladan.</value></data>
   <data name="Permission.formapprovals.decide" xml:space="preserve"><value>Aprobar o rechazar respuestas</value></data>
   <data name="PermissionDescription.formapprovals.decide" xml:space="preserve"><value>Decidir las respuestas que piden aprobación, según el rol de la regla; las que cargó o corrigió la misma persona, solo si la regla lo deja.</value></data>
   <data name="Permission.formrecords.correct" xml:space="preserve"><value>Corregir y anular respuestas</value></data>

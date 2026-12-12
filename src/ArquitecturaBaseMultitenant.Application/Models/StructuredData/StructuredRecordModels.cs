@@ -50,6 +50,7 @@ public sealed record StructuredRecordCapture(
     public Guid? LocationAccountId { get; init; }
     /// <summary>Campos malformados que el guardado rechaza cuando su condición los muestra.</summary>
     public IReadOnlySet<Guid> InvalidFieldIds { get; init; } = FrozenSet<Guid>.Empty;
+    public Guid? SuggestedByRecordId { get; init; }
 
     public override string ToString() => nameof(StructuredRecordCapture);
 }
@@ -108,5 +109,7 @@ public sealed record StructuredRecordReceipt(
     string DisplayNumber,
     StructuredRecordCard Card)
 {
+    public IReadOnlyList<StructuredRecordSuggestion> Suggestions { get; init; } = [];
+
     public override string ToString() => nameof(StructuredRecordReceipt);
 }

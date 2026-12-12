@@ -1,0 +1,93 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+
+namespace ArquitecturaBaseMultitenant.ArchitectureTests;
+
+public sealed class ConversationAgentContractTests
+{
+    private const string Org = "/api/organization";
+
+    [Theory]
+    [InlineData("maxReplyLength", AssistantAgentLimits.MinReplyLength, AssistantAgentLimits.MaxReplyLength)]
+    [InlineData("maxRepliesPerDay", AssistantAgentLimits.MinCount, AssistantAgentLimits.MaxCount)]
+    [InlineData("maxFormOffersPerDay", AssistantAgentLimits.MinCount, AssistantAgentLimits.MaxCount)]
+    public void Platform_contract_exposes_the_agent_maximum_ranges(string field, int minimum, int maximum)
+    {
+        using var contract = ReadContract();
+        var fields = contract.RootElement.GetProperty("components").GetProperty("schemas")
+            .GetProperty("UpdatePlatformAssistantSettingsHttpRequest").GetProperty("properties");
+        var bound = fields.GetProperty(field);
+        Assert.Equal(minimum, bound.GetProperty("minimum").GetInt32());
+        Assert.Equal(maximum, bound.GetProperty("maximum").GetInt32());
+    }
+
+    [Fact]
+    public void Testing_keeps_both_permission_checks_and_limits_the_message_batch()
+    {
+        using var contract = ReadContract();
+        var schema = contract.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("TestWhatsAppAgentHttpRequest");
+        var messages = schema.GetProperty("properties").GetProperty("messages");
+        Assert.Equal(1, messages.GetProperty("minItems").GetInt32());
+        Assert.Equal(5, messages.GetProperty("maxItems").GetInt32());
+        var paths = contract.RootElement.GetProperty("paths");
+        var test = paths.GetProperty(Org + "/whatsapp/assistant/agent/test").GetProperty("post");
+        Assert.Equal("body.inbox", test.GetProperty("x-inbox-permission").GetString());
+        Assert.Equal(Permissions.WhatsApp.Manage, Assert.Single(test.GetProperty("x-permissions").EnumerateArray()).GetString());
+
+        foreach (var (inbox, permission) in new[] { ("customers", Permissions.WhatsApp.Customers), ("internal", Permissions.WhatsApp.Internal) })
+        {
+            var conversation = Org + "/whatsapp/" + inbox + "/conversations/{id}";
+            var mode = paths.GetProperty(conversation + "/assistant-mode").GetProperty("post");
+            Assert.Equal(new[] { permission, Permissions.WhatsApp.Manage },
+                mode.GetProperty("x-permissions").EnumerateArray().Select(item => item.GetString()));
+            var send = paths.GetProperty(conversation + "/suggestions/{suggestionId}/send").GetProperty("post");
+            Assert.Equal("BufferedJson", send.GetProperty("x-idempotency-mode").GetString());
+            Assert.True(send.GetProperty("responses").TryGetProperty("202", out _));
+        }
+        Assert.False(paths.TryGetProperty("/api/platform/whatsapp/conversations/{id}/assistant-mode", out _));
+    }
+
+    [Fact]
+    public void Suggestion_options_do_not_require_reading_other_forms_and_drafting_a_rule_does_not_write()
+    {
+        using var contract = ReadContract();
+        var paths = contract.RootElement.GetProperty("paths");
+        var choices = paths.GetProperty(Org + "/forms/{id}/suggestions/options/forms/{destinationId}/questions").GetProperty("get");
+        Assert.Equal(Permissions.Forms.SuggestionsManage, Assert.Single(choices.GetProperty("x-permissions").EnumerateArray()).GetString());
+        Assert.Equal("feature:forms", choices.GetProperty("x-module-gate").GetString());
+        var rule = paths.GetProperty(Org + "/forms/{id}/rules/proposals").GetProperty("post");
+        Assert.Equal("feature:forms+assistant", rule.GetProperty("x-module-gate").GetString());
+        Assert.False(rule.TryGetProperty("x-idempotency-mode", out _));
+    }
+
+    [Fact]
+    public void Form_options_are_scoped_to_whatsapp_management_and_only_expose_choice_metadata()
+    {
+        using var contract = ReadContract();
+        var operation = contract.RootElement.GetProperty("paths").GetProperty(Org + "/whatsapp/assistant/agent/form-options").GetProperty("get");
+        Assert.Equal(Permissions.WhatsApp.Manage, Assert.Single(operation.GetProperty("x-permissions").EnumerateArray()).GetString());
+        Assert.Equal("feature:whatsapp+assistant", operation.GetProperty("x-module-gate").GetString());
+        Assert.Equal(new[] { "page", "pageSize", "search" }, operation.GetProperty("parameters").EnumerateArray()
+            .Select(parameter => parameter.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
+        var properties = contract.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("StructuredOfferFormOption")
+            .GetProperty("properties");
+        Assert.Equal(new[] { "audience", "id", "name" }, properties.EnumerateObject().Select(item => item.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Personal_message_schema_keeps_assistant_actions_and_transcripts_out()
+    {
+        using var contract = ReadContract();
+        var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+        var organization = schemas.GetProperty("WhatsAppChatMessageResponse").GetProperty("properties");
+        var personal = schemas.GetProperty("PersonalWhatsAppChatMessageResponse").GetProperty("properties");
+        Assert.True(organization.TryGetProperty("assistantActionId", out _));
+        Assert.True(organization.TryGetProperty("transcript", out _));
+        Assert.False(personal.TryGetProperty("assistantActionId", out _));
+        Assert.False(personal.TryGetProperty("transcript", out _));
+    }
+
+    private static JsonDocument ReadContract() =>
+        JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs", "contracts", "openapi.json")));
+}

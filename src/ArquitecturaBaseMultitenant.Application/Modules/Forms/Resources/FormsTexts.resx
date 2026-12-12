@@ -333,4 +333,7 @@
   <data name="Forms.TemplateCategory.InUse" xml:space="preserve"><value>La categoría tiene plantillas y no se puede borrar.</value></data>
   <data name="Forms.TemplateCategory.MoveOutOfRange" xml:space="preserve"><value>La categoría ya está en ese extremo.</value></data>
   <data name="Forms.Template.ChangeRule" xml:space="preserve"><value>Regla {0}</value></data>
+  <data name="Forms.MissingTopic.NotFound" xml:space="preserve"><value>No encontramos ese tema.</value></data>
+  <data name="Forms.Suggestions.Invalid" xml:space="preserve"><value>Revisá esta sugerencia.</value></data>
+  <data name="Forms.Suggestions.RevisionNotFound" xml:space="preserve"><value>No encontramos esa revisión.</value></data>
 </root>

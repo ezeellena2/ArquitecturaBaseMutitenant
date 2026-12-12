@@ -29,6 +29,7 @@ public static class Permissions
         public const string CatalogsManage = "formcatalogs.manage";
         public const string PersonDataManage = "formpersondata.manage";
         public const string RulesManage = "formrules.manage";
+        public const string SuggestionsManage = "formsuggestions.manage";
         public const string ApprovalsDecide = "formapprovals.decide";
     }
 
@@ -121,6 +122,7 @@ public static class Permissions
         Forms.CatalogsManage,
         Forms.PersonDataManage,
         Forms.RulesManage,
+        Forms.SuggestionsManage,
         Forms.ApprovalsDecide,
         Integrations.Manage,
     ];

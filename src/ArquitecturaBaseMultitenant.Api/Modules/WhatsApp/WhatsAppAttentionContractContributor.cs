@@ -68,11 +68,13 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
             DescribeFormSchemas(document, schemas);
             DescribePersonalMessagesWithoutFiles(document, schemas);
             DescribeLocationMessages(document, schemas);
+            DescribeConversationAgentSchemas(schemas);
         }
 
         foreach (var (path, item) in document.Paths.Where(pair => IsOwnPath(pair.Key)))
             foreach (var (method, operation) in item.Operations ?? [])
             {
+                if (DescribeAgentRoute(document, path, method, operation)) continue;
                 var errors = Errors(path, method);
                 if (operation.Responses?.ContainsKey("501") == true)
                     errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));

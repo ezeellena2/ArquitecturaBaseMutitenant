@@ -321,6 +321,12 @@ public sealed record FormRecordDetailResponse(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FormOwnRejectionResponse? Rejection { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormRecordAssistantOriginResponse? Origin { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<FormRecordChainItemResponse>? Chain { get; init; }
+
     public override string ToString() => nameof(FormRecordDetailResponse);
 }
 
@@ -347,8 +353,23 @@ public sealed record FormRecordVersionQuestionResponse(
 /// <summary>Quién envió el formulario en la conversación de origen y cuándo (E15, 267).</summary>
 public sealed record FormRecordSentByResponse(string? Name, DateTime AtUtc)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ByAssistant { get; init; }
+
     public override string ToString() => nameof(FormRecordSentByResponse);
 }
+
+public sealed record FormRecordAssistantOriginResponse(IReadOnlyList<FormRecordProposedValueResponse> Proposed);
+
+public sealed record FormRecordProposedValueResponse(Guid FieldId, FormRecordValueResponse? Value, bool Corrected)
+{
+    public override string ToString() => nameof(FormRecordProposedValueResponse);
+}
+
+public enum FormRecordChainRelation { Previous, Next }
+
+public sealed record FormRecordChainItemResponse(Guid RecordId, Guid DefinitionId, string DisplayNumber, string FormName,
+    FormRecordChainRelation Relation);
 
 /// <summary>Quién cargó la respuesta en la app y cuándo.</summary>
 public sealed record FormRecordEnteredByResponse(string? Name, DateTime AtUtc)

@@ -24,6 +24,7 @@ internal sealed partial class FormsContractContributor
     {
         var sharedPath = SharedRecordPath(path);
         var tail = path.StartsWith(FormPath + "/", StringComparison.Ordinal) ? path[(FormPath.Length + 1)..] : string.Empty;
+        if (tail is "rules/proposals") return null;
         if (path == FormsPrefix + "/pending" || tail is "records/{recordId}/decision"
             || tail == "approvals" || tail.StartsWith("approvals/", StringComparison.Ordinal))
             return FormsPermissions.ApprovalsDecide;

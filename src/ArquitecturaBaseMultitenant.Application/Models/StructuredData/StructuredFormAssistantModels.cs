@@ -1,0 +1,36 @@
+namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+
+/// <summary>Forma ofrecible con su descripción y preguntas, sin valores de respuestas ni de catálogos dinámicos.</summary>
+public sealed record StructuredFormOfferCandidate(
+    Guid DefinitionId, Guid VersionId, string Name, string? OfferWhen, IReadOnlyList<StructuredOfferQuestion> Questions)
+{
+    public override string ToString() => nameof(StructuredFormOfferCandidate);
+}
+
+public sealed record StructuredOfferQuestion(Guid FieldId, string Label, StructuredQuestionType Type, bool Required)
+{
+    public override string ToString() => nameof(StructuredOfferQuestion);
+}
+
+/// <summary>Tema generalizado por el agente. El canal aporta las identidades para contar sin duplicados.</summary>
+public sealed record StructuredMissingForm(Guid TurnId, Guid ChannelConversationId, string Topic, string Description)
+{
+    public override string ToString() => nameof(StructuredMissingForm);
+}
+
+public enum StructuredSuggestionMode
+{
+    Assistant,
+    Always,
+}
+
+public sealed record StructuredRecordSuggestion(Guid DefinitionId, Guid VersionId, StructuredSuggestionMode Mode,
+    IReadOnlyList<StructuredCapturedValue> Prefill)
+{
+    public override string ToString() => nameof(StructuredRecordSuggestion);
+}
+
+public sealed record StructuredProposedValue(Guid FieldId, string Value, bool Corrected)
+{
+    public override string ToString() => nameof(StructuredProposedValue);
+}

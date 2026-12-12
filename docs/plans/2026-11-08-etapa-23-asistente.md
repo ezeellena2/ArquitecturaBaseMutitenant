@@ -1,12 +1,12 @@
 # E23 · El asistente, con Casos · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/23-asistente.md`, con `23-parte-datos-y-contrato.md` y `23-parte-pagado-y-verificar.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192. ADR de la etapa: 0054, 0055 y 0070.
+**Estado:** en curso · Spec: `docs/plans/formularios/23-asistente.md`, con `23-parte-datos-y-contrato.md` y `23-parte-pagado-y-verificar.md`. Tableros redibujados aprobados en v189 (287), vigentes en v192. ADR de la etapa: 0054, 0055 y 0070.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0–K1 | Pendiente |
-| Back | B1–B13 | Pendiente |
-| Front | F1–F9 | Pendiente |
+| Contrato | K0–K1 | Hecho |
+| Back | B1–B13 | En curso |
+| Front | F1–F9 | En curso |
 
 ## Forma de trabajo
 
@@ -56,6 +56,7 @@ Lo publica el chat del contrato, con los ejemplos exportados de cada respuesta, 
 | Ruta | Permiso | Cuota, idempotencia y versión | Errores |
 | --- | --- | --- | --- |
 | GET y PUT `assistant/agent` | `whatsapp.manage` | `version`, y `knowledgeVersion` solo si viaja `knowledge`; `limits`, con los rangos de la spec (270 y 278) | 400 `Assistant.Agent.Invalid` y `Assistant.Knowledge.Invalid`; 409 |
+| GET `assistant/agent/form-options` | `whatsapp.manage` | `page`, `pageSize` y `search`; campos `id`, `name` y `audience` | 400; 404 con la feature apagada |
 | POST `assistant/agent/test` | `whatsapp.manage` y atender esa bandeja | `assistantConversation`; `{messages[], inbox}`, de 1 a 5 | 400; 503 `Assistant.Agent.Unavailable` |
 | GET y PUT `attention` | `whatsapp.manage` | `{customers, internal}`, cada una `{mode: Assistant\|Person, returnRule: Idle\|Resolved\|Never, idleMinutes?, version}` | 400; 409 |
 | GET `unanswered-topics` y `…/filter-counts`; POST `…/{id}/dismiss` y `…/{id}/review` | `whatsapp.manage` | `status`: `pending` (de entrada), `unreviewed`, `open` o `dismissed`; `sort` (264); `{version}` | 404 `WhatsApp.UnansweredTopic.NotFound`; 409 |
@@ -165,6 +166,8 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
+- El editor de casos tiene un selector paginado de formularios publicables por WhatsApp, con filtro por nombre y los metadatos mínimos de la opción. Los límites por bandeja incluyen los temas excluidos, las promesas que no puede hacer y las acciones permitidas. El caso fijo se distingue con `isFallback`. Cada botón puede vincularse con un formulario ofrecible mediante `formId`.
+- El detalle del chat de organización suma `assistantDraft? {sourceMessageId, text}`. La marca `needsPerson` incluye `limit?` cuando deriva por un tope configurado. El borrador y la explicación quedan disponibles en las rutas de la bandeja de organización.
 - La lectura de `offerWhen` usa el detalle `GET /api/organization/forms/{id}`. El guardado sigue en `PUT …/{id}/draft`.
 - El selector de sugerencias lee candidatos por página y las preguntas del destino elegido con `formsuggestions.manage`. Los datos visibles se limitan a identificadores, nombres, etiquetas y tipos necesarios para configurarlas.
 - «Probar» y «Armar desde un texto» leen el cupo de quien opera en esta organización desde sus contratos de lectura, sin agregar el permiso `assistant.use` del Asistente general.

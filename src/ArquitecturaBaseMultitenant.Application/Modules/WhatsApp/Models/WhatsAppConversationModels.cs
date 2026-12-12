@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 
-public enum WhatsAppConversationFilter { Untaken, Mine, All }
+public enum WhatsAppConversationFilter { Untaken, Mine, All, NeedsPerson }
 
 /// <summary>
 /// Un equipo: a quiénes les llegan los chats de una bandeja y cuándo se avisa por correo (null: no avisa). La vista previa
@@ -50,6 +50,21 @@ public sealed record WhatsAppConversationRowResponse(Guid Id, WhatsAppInbox? Inb
 {
     /// <summary>El resumen del último mensaje de formulario en la fila de la bandeja (E14, K1), con <see cref="LastMessagePreview"/> en <c>null</c>.</summary>
     public WhatsAppConversationLastFormResponse? LastForm { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppAttentionMode? AttentionMode { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Pinned { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppNeedsPersonResponse? NeedsPerson { get; init; }
+}
+
+public sealed record WhatsAppNeedsPersonResponse(DateTime AtUtc, string Reason)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Limit { get; init; }
 }
 
 /// <summary>El número que recibió la conversación y su estado (Connected, PaymentMissing o Disconnected); displayNumber en E.164.</summary>
@@ -106,6 +121,12 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WhatsAppChatLocationResponse? Location { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? AssistantActionId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Transcript { get; init; }
+
     public WhatsAppChatMessageResponse WithoutFiles() => this with { File = null, Form = Form?.WithoutFiles() };
 }
 
@@ -119,7 +140,16 @@ public sealed record WhatsAppChatLocationResponse(decimal Latitude, decimal Long
 }
 
 /// <summary>La conversación y sus mensajes: la página 1 trae los más recientes, en orden descendente.</summary>
-public sealed record WhatsAppConversationResponse(WhatsAppConversationRowResponse Conversation, PagedResult<WhatsAppChatMessageResponse> Messages);
+public sealed record WhatsAppConversationResponse(WhatsAppConversationRowResponse Conversation, PagedResult<WhatsAppChatMessageResponse> Messages)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppAssistantDraftResponse? AssistantDraft { get; init; }
+}
+
+public sealed record WhatsAppAssistantDraftResponse(Guid SourceMessageId, string Text)
+{
+    public override string ToString() => nameof(WhatsAppAssistantDraftResponse);
+}
 
 public sealed record WhatsAppConversationMessagesRequest : PagedRequest;
 

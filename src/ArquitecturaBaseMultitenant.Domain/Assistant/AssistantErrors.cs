@@ -4,6 +4,10 @@ namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
 public static class AssistantErrors
 {
+    public const string ChannelUnavailableCode = "Assistant.Agent.Unavailable";
+    public static readonly Error ChannelUnavailable = Error.ServiceUnavailable(ChannelUnavailableCode,
+        "The assistant isn't available: the monthly AI limit was reached or no model is enabled.");
+
     public const string ConversationNotFoundCode = "Assistant.Conversation.NotFound";
     public static readonly Error ConversationNotFound = Error.NotFound(ConversationNotFoundCode, "Conversation not found.");
     public const string AttachmentNotFoundCode = "Assistant.Attachment.NotFound";

@@ -8,6 +8,8 @@ public enum StructuredFormAudience
     Both,
 }
 
+public sealed record StructuredOfferFormOption(Guid Id, string Name, StructuredFormAudience Audience);
+
 /// <summary>El tipo de respuesta que espera una pregunta estructurada.</summary>
 public enum StructuredQuestionType
 {

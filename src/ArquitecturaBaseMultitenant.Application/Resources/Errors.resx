@@ -20,6 +20,7 @@
   <data name="Title.Conflict" xml:space="preserve"><value>Conflicto</value></data>
   <data name="Title.TooManyRequests" xml:space="preserve"><value>Demasiadas solicitudes</value></data>
   <data name="Title.ServiceUnavailable" xml:space="preserve"><value>Servicio no disponible</value></data>
+  <data name="Conversation.Agent.Unavailable" xml:space="preserve"><value>El servicio de conversación no está disponible.</value></data>
   <data name="Validation.Failed" xml:space="preserve"><value>Revisá los campos marcados.</value></data>
   <data name="Request.Invalid" xml:space="preserve"><value>La solicitud tiene un formato inválido.</value></data>
   <data name="General.Unexpected" xml:space="preserve"><value>Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.</value></data>

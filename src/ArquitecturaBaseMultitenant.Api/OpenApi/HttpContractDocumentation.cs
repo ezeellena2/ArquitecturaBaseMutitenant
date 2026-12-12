@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using Microsoft.OpenApi;
@@ -10,6 +11,13 @@ public sealed record HttpContractError(int Status, string Code, string? Field, s
 /// <summary>Forma común de ejemplos, catálogo de errores y headers; cada contribuidor declara su conducta.</summary>
 public static class HttpContractDocumentation
 {
+    public static void CamelCaseQueryParameters(OpenApiOperation operation)
+    {
+        foreach (var parameter in operation.Parameters?.OfType<OpenApiParameter>() ?? [])
+            if (parameter.In == ParameterLocation.Query && parameter.Name is { } name)
+                parameter.Name = JsonNamingPolicy.CamelCase.ConvertName(name);
+    }
+
     public static void Describe(OpenApiDocument document, string path, HttpMethod method, string description,
         IReadOnlyList<HttpContractError> errors, bool idempotent = false, bool authenticated = false,
         IReadOnlyDictionary<string, JsonNode>? examples = null)
@@ -56,6 +64,14 @@ public static class HttpContractDocumentation
     public static OpenApiOperation? Find(OpenApiDocument document, string path, HttpMethod method) =>
         document.Paths.TryGetValue(path, out var item) && item.Operations is not null
             && item.Operations.TryGetValue(method, out var operation) ? operation : null;
+
+    internal static void AddJsonResponseExample(OpenApiOperation operation, string status, string name, string example)
+    {
+        if (operation.Responses?.TryGetValue(status, out var response) != true ||
+            response?.Content?.TryGetValue("application/json", out var media) != true || media is null) return;
+        media.Examples ??= new Dictionary<string, IOpenApiExample>(StringComparer.Ordinal);
+        media.Examples.TryAdd(name, new OpenApiExample { Value = JsonNode.Parse(example) });
+    }
 
     private static JsonArray Catalog(OpenApiOperation operation) =>
         operation.Extensions?.TryGetValue("x-error-codes", out var previous) == true && previous is JsonNodeExtension { Node: JsonArray existing }

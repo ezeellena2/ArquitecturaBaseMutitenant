@@ -1,0 +1,113 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using Microsoft.OpenApi;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp;
+
+internal sealed partial class WhatsAppAttentionContractContributor
+{
+    private const string AgentPrefix = "/api/organization/whatsapp/";
+    private const string AgentUnavailable = "Assistant.Agent.Unavailable";
+
+    private static void DescribeConversationAgentSchemas(IDictionary<string, IOpenApiSchema> schemas)
+    {
+        if (Property(schemas, "TestWhatsAppAgentHttpRequest", "messages") is { } messages)
+        {
+            messages.MinItems = 1;
+            messages.MaxItems = 5;
+        }
+        if (Property(schemas, "ConversationKnowledgeHours", "days") is { } days) days.MaxItems = 7;
+        if (Property(schemas, "ConversationKnowledgeDay", "slots") is { } slots) slots.MaxItems = 4;
+        if (Property(schemas, "ConversationKnowledgeSpecialDate", "slots") is { } special) special.MaxItems = 4;
+        foreach (var (schema, field, limit) in new[]
+        {
+            (nameof(SaveWhatsAppAgentHttpRequest), "cases", ConversationAgentContractLimits.MaxCases + 1),
+            (nameof(ConversationAgentResponse), "cases", ConversationAgentContractLimits.MaxCases + 1),
+            (nameof(ConversationAgentInboxLimits), "allowedActions", Enum.GetValues<ConversationActionKind>().Length),
+            (nameof(ConversationAgentKnowledge), "faq", ConversationAgentContractLimits.MaxFaq),
+            (nameof(ConversationKnowledgeHours), "specialDates", ConversationAgentContractLimits.MaxSpecialDates),
+            (nameof(ConversationCaseAction), "buttons", ConversationAgentContractLimits.MaxButtons),
+            (nameof(WhatsAppAssistantActionResponse), "used", ConversationAgentContractLimits.MaxUsedFields),
+        })
+            if (Property(schemas, schema, field) is { } property) property.MaxItems = limit;
+    }
+
+    private static bool DescribeAgentRoute(OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation)
+    {
+        if (!path.StartsWith(AgentPrefix, StringComparison.Ordinal)) return false;
+        var route = path[AgentPrefix.Length..];
+        var settings = route is "assistant/agent" or "assistant/agent/test" or "assistant/agent/form-options" or "attention";
+        var topics = route == "unanswered-topics" || route.StartsWith("unanswered-topics/", StringComparison.Ordinal);
+        var assistants = route.EndsWith("/assistant-mode", StringComparison.Ordinal);
+        var actions = route.EndsWith("/actions/{actionId}", StringComparison.Ordinal);
+        var suggestions = route.Contains("/suggestions/{suggestionId}/", StringComparison.Ordinal);
+        var conversation = assistants || actions || suggestions || route.EndsWith("/pin", StringComparison.Ordinal)
+            || route.EndsWith("/resolve", StringComparison.Ordinal);
+        if (!settings && !topics && !conversation) return false;
+
+        var managed = settings || topics || assistants;
+        var permission = Permission(path, method);
+        var required = new JsonArray(JsonValue.Create(permission));
+        if (assistants) required.Add(JsonValue.Create(Permissions.WhatsApp.Manage));
+        var errors = new List<HttpContractError>();
+        foreach (var (status, code) in new[] { (401, "Http.Unauthorized"), (403, "Http.Forbidden"), (404, "Http.NotFound"), (500, "General.Unexpected") })
+            errors.Add(HttpContractDocumentation.CoreError(status, code));
+        if (operation.Responses?.ContainsKey("501") == true)
+            errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
+        if (operation.Responses?.ContainsKey("400") == true)
+            errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
+        if (operation.Responses?.ContainsKey("409") == true)
+            errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
+        if (operation.Responses?.ContainsKey("503") == true)
+            errors.Add(new HttpContractError(503, AgentUnavailable, null,
+                "El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.",
+                "The assistant isn't available: the monthly AI limit was reached or no model is enabled."));
+        if (route == "assistant/agent" && method == HttpMethod.Put)
+        {
+            errors.Add(new HttpContractError(400, "Assistant.Agent.Invalid", "cases.{i}",
+                "Revisá este dato del asistente.", "Check this assistant setting."));
+            errors.Add(new HttpContractError(400, "Assistant.Knowledge.Invalid", "knowledge",
+                "Revisá este dato de la información del negocio.", "Check this business information field."));
+        }
+        if (topics && method == HttpMethod.Post) Add(404, "WhatsApp.UnansweredTopic.NotFound");
+        if (actions) Add(404, "WhatsApp.AssistantAction.NotFound");
+        if (suggestions) Add(409, "WhatsApp.Suggestion.AlreadyHandled");
+
+        var send = suggestions && route.EndsWith("/send", StringComparison.Ordinal);
+        HttpContractDocumentation.Describe(document, path, method, AgentDescription(route), errors, idempotent: send,
+            authenticated: true, examples: WhatsAppAgentContractExamples.Request(route, method));
+        if (topics && method == HttpMethod.Get) HttpContractDocumentation.CamelCaseQueryParameters(operation);
+        operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+        operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create("business")!);
+        operation.Extensions["x-permissions"] = new JsonNodeExtension(required);
+        operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(managed
+            ? "feature:whatsapp+assistant" : "feature:" + WhatsAppFeature.Key)!);
+        if (route == "assistant/agent/test")
+            operation.Extensions["x-inbox-permission"] = new JsonNodeExtension(JsonValue.Create("body.inbox")!);
+        if (send)
+            operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create("BufferedJson")!);
+        WhatsAppAgentContractExamples.Response(route, method, operation);
+        return true;
+
+        void Add(int status, string code) => errors.Add(new HttpContractError(status, code, null,
+            Resources.GetString(code, CultureInfo.GetCultureInfo("es")) ?? code,
+            Resources.GetString(code, CultureInfo.GetCultureInfo("en")) ?? code));
+    }
+
+    private static string AgentDescription(string route) => route switch
+    {
+        "assistant/agent" => "Configura el perfil, los casos, la información y los topes del asistente.",
+        "assistant/agent/test" => "Prueba una ráfaga sin enviar mensajes. Además del permiso de gestión, pide poder atender la bandeja elegida.",
+        "assistant/agent/form-options" => "Lista las opciones de formularios publicados y ofrecibles que se pueden elegir al editar un caso.",
+        "attention" => "Configura cómo atienden y cuándo vuelven al modo inicial las bandejas de la organización.",
+        _ when route.StartsWith("unanswered-topics", StringComparison.Ordinal) => "Revisa o descarta temas de preguntas que quedaron sin respuesta.",
+        _ => "Actúa sobre una conversación de la bandeja actual de la organización.",
+    };
+}

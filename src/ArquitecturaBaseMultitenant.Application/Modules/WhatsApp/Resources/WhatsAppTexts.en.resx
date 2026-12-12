@@ -744,4 +744,10 @@
 
   <data name="WhatsApp.ChatLink.NotFound" xml:space="preserve"><value>We couldn't find that chat.</value></data>
   <data name="WhatsApp.ChatLink.AlreadyLinked" xml:space="preserve"><value>This chat is already linked.</value></data>
+  <data name="WhatsApp.AssistantAction.NotFound" xml:space="preserve"><value>We couldn't find that assistant action.</value></data>
+  <data name="WhatsApp.Suggestion.AlreadyHandled" xml:space="preserve"><value>The suggestion was already sent or dismissed.</value></data>
+  <data name="WhatsApp.UnansweredTopic.NotFound" xml:space="preserve"><value>We couldn't find that topic.</value></data>
+  <data name="WhatsApp.Assistant.DailyReplyLimit" xml:space="preserve"><value>Reached today's limit of {0} replies.</value></data>
+  <data name="WhatsApp.Assistant.DailyOfferLimit" xml:space="preserve"><value>Reached today's form offer limit.</value></data>
+  <data name="WhatsApp.Assistant.MonthlyLimit" xml:space="preserve"><value>The assistant isn't available: the monthly AI limit was reached.</value></data>
 </root>

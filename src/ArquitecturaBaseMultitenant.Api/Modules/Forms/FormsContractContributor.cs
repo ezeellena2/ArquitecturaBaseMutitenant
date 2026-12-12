@@ -84,6 +84,15 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("FormCatalogOfferPreviewResponse", "options", FormRecipientFilterLimits.PreviewOptions),
         ("FormCatalogOfferMaximumsResponse", "peopleWithoutData", FormRecipientFilterLimits.MaxFilters),
         ("PublicationCheckResponse", "warnings", FormRecipientFilterLimits.MaxPublicationWarnings),
+        ("FormRecordAssistantOriginResponse", "proposed", FormLimits.MaxQuestions),
+        ("FormSuggestion", "conditions", FormSuggestionLimits.Conditions),
+        ("FormSuggestion", "mappings", FormSuggestionLimits.Mappings),
+        ("FormSuggestionsHttpRequest", "suggestions", FormSuggestionLimits.PerForm),
+        ("FormSuggestionsResponse", "suggestions", FormSuggestionLimits.PerForm),
+        ("FormSuggestionsResponse", "selectedDestinations", FormSuggestionLimits.PerForm),
+        ("FormSuggestionSourceResponse", "questions", FormLimits.MaxQuestions + 1),
+        ("FormSuggestionSelectionResponse", "selectedQuestions", FormLimits.MaxQuestions + 1),
+        ("FormSuggestionQuestionsResponse", "questions", FormLimits.MaxQuestions + 1),
     ];
 
     // Los topes de una opción y del borrador de un formulario (269): la pantalla los lee del contrato.
@@ -94,6 +103,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("FormCatalogFieldHttpInput", "name", FormsTextLimits.FieldName), ("FormCatalogFieldHttpInput", "key", FormsTextLimits.FieldKey),
         ("CreateFormHttpRequest", "name", FormsTextLimits.FormName), ("CreateFormHttpRequest", "prefix", FormsTextLimits.FormPrefix),
         ("UpdateFormDraftHttpRequest", "name", FormsTextLimits.FormName), ("UpdateFormDraftHttpRequest", "prefix", FormsTextLimits.FormPrefix),
+        ("UpdateFormDraftHttpRequest", "offerWhen", Domain.Common.TextLimits.Description),
         ("CopyFormHttpRequest", "name", FormsTextLimits.FormName), ("CopyFormHttpRequest", "prefix", FormsTextLimits.FormPrefix),
         ("FormSectionTitleHttpInput", "text", FormsTextLimits.SectionTitle),
         // La pregunta y sus opciones: ValidationContractContributor no recorre las reglas de ChildRules.
@@ -178,6 +188,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         DescribeWorkflowOperations(document);
         DescribePersonDataOperations(document);
         DescribeLibraryOperations(document);
+        DescribeSuggestionsOperations(document);
 
         foreach (var (path, item) in document.Paths.Where(pair => pair.Key.StartsWith(Prefix, StringComparison.Ordinal)))
             foreach (var (method, operation) in item.Operations ?? [])

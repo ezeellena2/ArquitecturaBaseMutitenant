@@ -52,6 +52,13 @@ internal sealed partial class AssistantContractContributor
         return mutable;
     }
 
+    private static void DescribeAgentMaximum(IDictionary<string, IOpenApiSchema> fields, string field, int minimum, int maximum)
+    {
+        if (!fields.TryGetValue(field, out var value) || value is not OpenApiSchema schema) return;
+        schema.Minimum = Convert.ToString(minimum, System.Globalization.CultureInfo.InvariantCulture);
+        schema.Maximum = Convert.ToString(maximum, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     private static void DescribeSchemas(OpenApiDocument document)
     {
         var schemas = document.Components!.Schemas!;
@@ -97,6 +104,15 @@ internal sealed partial class AssistantContractContributor
             {
                 retentionDays.Minimum = "1";
                 retentionDays.Maximum = Convert.ToString(Domain.Assistant.AssistantFeature.MaxRetentionDays, System.Globalization.CultureInfo.InvariantCulture);
+            }
+            if (name is "UpdatePlatformAssistantSettingsHttpRequest" && mutable.Properties is { } fields)
+            {
+                DescribeAgentMaximum(fields, "maxReplyLength", Domain.Assistant.AssistantAgentLimits.MinReplyLength,
+                    Domain.Assistant.AssistantAgentLimits.MaxReplyLength);
+                DescribeAgentMaximum(fields, "maxRepliesPerDay", Domain.Assistant.AssistantAgentLimits.MinCount,
+                    Domain.Assistant.AssistantAgentLimits.MaxCount);
+                DescribeAgentMaximum(fields, "maxFormOffersPerDay", Domain.Assistant.AssistantAgentLimits.MinCount,
+                    Domain.Assistant.AssistantAgentLimits.MaxCount);
             }
 
             string[] requiredProjections = name switch

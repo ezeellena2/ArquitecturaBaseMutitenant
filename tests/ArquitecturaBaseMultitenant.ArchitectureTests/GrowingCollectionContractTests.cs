@@ -47,6 +47,8 @@ public sealed class GrowingCollectionContractTests
         "FormPersonDataValuesRow.roles",
         // E21: los parámetros de una plantilla aprobada y los destinatarios de una sola ejecución son sus relaciones selladas.
         "FormRuleTemplate.variables", "FormRuleTemplateOptionResponse.variables", "FormWorkflowActivityResponse.recipients",
+        // Las relaciones directas de la respuesta y las opciones ya referenciadas por las sugerencias de un formulario (E23).
+        "FormRecordDetailResponse.chain", "FormSuggestionSourceResponse.selectedOptions",
         // Las columnas de un dataset y las filas de un reporte, con el tope del motor (ADR 0074, D2).
         "AssistantReportResponse.columns", "AssistantReportResponse.rows",
     };

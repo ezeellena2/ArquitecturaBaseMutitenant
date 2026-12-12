@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Speech;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
@@ -10,6 +12,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
+using ArquitecturaBaseMultitenant.Infrastructure.Conversations;
 using ArquitecturaBaseMultitenant.Infrastructure.Features;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
@@ -17,6 +20,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Reports;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
+using ArquitecturaBaseMultitenant.Infrastructure.Speech;
 using ArquitecturaBaseMultitenant.Infrastructure.Time;
 using ArquitecturaBaseMultitenant.Infrastructure.Phones;
 using ArquitecturaBaseMultitenant.Infrastructure.Security;
@@ -74,7 +78,6 @@ public static class DependencyInjection
         }
         services.AddSingleton<ILoginCodeGenerator, LoginCodeGenerator>();
         services.AddSingleton<ILoginCodeHasher, LoginCodeHasher>();
-        services.AddSingleton<IPrivacyKeyHasher, PrivacyKeyHasher>();
         services.AddSingleton<ISecureTokenGenerator, SecureTokenGenerator>();
         services.AddSingleton<IPayloadProtector, PayloadProtector>();
         services.AddSingleton<IInvitationTokenProtector, InvitationTokenProtector>();
@@ -113,6 +116,7 @@ public static class DependencyInjection
         services.AddScheduledJob<Files.StoredFileSafetyNetJob>();
         services.AddQueues(configuration, environment);
         services.AddStructuredData();
+        services.AddConversationPorts();
         // ADR 0074: las lecturas, los reportes y las fuentes de cualquier canal corren en un alcance propio y READ ONLY.
         services.AddScoped<Application.Interfaces.Integrations.Capabilities.ICapabilityReadOnlyScope, Capabilities.CapabilityReadOnlyScope>();
         // El único motor de reportes: cada área registra su consulta base como IReportDatasetQuery junto a su IReportDatasetSource.
@@ -172,7 +176,23 @@ public static class DependencyInjection
             StructuredData.DisabledStructuredRecordSource>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,
             StructuredData.DisabledStructuredRecordOriginSource>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRuleDrafter,
+            StructuredData.DisabledStructuredRuleDrafter>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredMissingFormSink,
+            StructuredData.DisabledStructuredMissingFormSink>();
 
+        return services;
+    }
+
+    /// <summary>Versiones apagadas de los puertos neutrales usados en un turno de canal.</summary>
+    public static IServiceCollection AddConversationPorts(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddScoped<IConversationAgent, DisabledConversationAgent>();
+        services.TryAddScoped<IConversationAgentReader, DisabledConversationAgent>();
+        services.TryAddScoped<IConversationAgentSettings, DisabledConversationAgent>();
+        services.TryAddScoped<ISpeechTranscriber, DisabledSpeechTranscriber>();
         return services;
     }
 }

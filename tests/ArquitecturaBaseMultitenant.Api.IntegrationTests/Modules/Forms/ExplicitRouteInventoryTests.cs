@@ -5,6 +5,17 @@ public sealed partial class ExplicitRouteInventoryTests
     static partial void AddFormsRoutes(List<string> routes) => routes.AddRange(
     [
         "GET /api/organization/forms",
+        "GET /api/organization/forms/missing",
+        "GET /api/organization/forms/missing/filter-counts",
+        "POST /api/organization/forms/missing/{id:guid}/dismiss",
+        "POST /api/organization/forms/missing/{id:guid}/review",
+        "GET /api/organization/forms/{id:guid}/suggestions",
+        "PUT /api/organization/forms/{id:guid}/suggestions",
+        "GET /api/organization/forms/{id:guid}/suggestions/revisions",
+        "GET /api/organization/forms/{id:guid}/suggestions/revisions/{revision:int}",
+        "GET /api/organization/forms/{id:guid}/suggestions/options/forms",
+        "GET /api/organization/forms/{id:guid}/suggestions/options/forms/{destinationid:guid}/questions",
+        "POST /api/organization/forms/{id:guid}/rules/proposals",
         "GET /api/organization/forms/{id:guid}/rules",
         "PUT /api/organization/forms/{id:guid}/rules",
         "GET /api/organization/forms/{id:guid}/rules/revisions",

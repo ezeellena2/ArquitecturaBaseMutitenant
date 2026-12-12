@@ -1,0 +1,51 @@
+using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
+using Microsoft.OpenApi;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp;
+
+internal static class WhatsAppAgentContractExamples
+{
+    private const string Limits = """{"customers":{"maxReplyLength":400,"repliesPerDay":20,"formOffersPerDay":2,"reofferDeclinedAfterDays":null},"internal":{"maxReplyLength":400,"repliesPerDay":20,"formOffersPerDay":2,"reofferDeclinedAfterDays":null}}""";
+    private const string Attention = """{"customers":{"mode":"Assistant","returnRule":"Idle","idleMinutes":30,"version":1},"internal":{"mode":"Person","returnRule":"Never","idleMinutes":null,"version":1}}""";
+    private const string TopicList = """{"items":[],"page":1,"pageSize":50,"totalCount":0,"totalPages":0,"hasPrevious":false,"hasNext":false}""";
+    private const string TopicCounts = """{"pending":{"topics":0,"questions":0},"unreviewed":{"topics":0,"questions":0},"open":{"topics":0,"questions":0},"dismissed":{"topics":0,"questions":0}}""";
+    private const string Version = """{"version":2}""";
+
+    internal static IReadOnlyDictionary<string, JsonNode>? Request(string route, HttpMethod method)
+    {
+        var content = route switch
+        {
+            "assistant/agent" when method == HttpMethod.Put =>
+                """{"profile":null,"cases":[],"limits":""" + Limits + ""","version":1,"knowledge":null,"knowledgeVersion":null}""",
+            "assistant/agent/test" => """{"messages":["¿Cuándo abren hoy?"],"inbox":"Customers"}""",
+            "attention" when method == HttpMethod.Put => Attention,
+            _ when route.EndsWith("/assistant-mode", StringComparison.Ordinal)
+                || route.EndsWith("/pin", StringComparison.Ordinal) => """{"pinned":true,"version":1}""",
+            _ when route.EndsWith("/resolve", StringComparison.Ordinal)
+                || route.StartsWith("unanswered-topics/", StringComparison.Ordinal) && method == HttpMethod.Post => """{"version":1}""",
+            _ => null,
+        };
+        return content is null ? null : new Dictionary<string, JsonNode>(StringComparer.Ordinal) { ["e23.contract"] = JsonNode.Parse(content)! };
+    }
+
+    internal static void Response(string route, HttpMethod method, OpenApiOperation operation)
+    {
+        var content = route switch
+        {
+            "assistant/agent" when method == HttpMethod.Get =>
+                """{"profile":null,"cases":[],"limits":""" + Limits + ""","version":1,"knowledge":null,"knowledgeVersion":null,"conversationQuota":null}""",
+            "assistant/agent" => """{"version":2,"knowledgeVersion":1}""",
+            "assistant/agent/test" => """{"actions":[{"caseId":null,"why":null,"used":null,"preview":{"kind":"ExactReply","text":"De lunes a viernes.","buttons":null,"form":null}}]}""",
+            "assistant/agent/form-options" => """{"items":[{"id":"019b1d8c-c6c2-7000-8000-000000000001","name":"Pedido de service","audience":"Customers"}],"page":1,"pageSize":10,"totalCount":1,"totalPages":1,"hasPrevious":false,"hasNext":false}""",
+            "attention" => Attention,
+            "unanswered-topics" => TopicList,
+            "unanswered-topics/filter-counts" => TopicCounts,
+            _ when route.EndsWith("/actions/{actionId}", StringComparison.Ordinal) =>
+                """{"caseName":"Horarios","kind":"ExactReply","why":"Preguntó cuándo abre el negocio.","used":[],"text":"De lunes a viernes.","createdAtUtc":"2026-12-12T12:00:00Z"}""",
+            _ when !route.Contains("/suggestions/", StringComparison.Ordinal) => Version,
+            _ => null,
+        };
+        if (content is not null) HttpContractDocumentation.AddJsonResponseExample(operation, "200", "e23.contract", content);
+    }
+}

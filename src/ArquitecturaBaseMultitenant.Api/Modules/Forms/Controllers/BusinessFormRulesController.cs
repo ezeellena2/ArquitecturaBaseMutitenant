@@ -4,12 +4,15 @@ using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Api.RateLimiting;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -44,6 +47,21 @@ public sealed class BusinessFormRulesController(IFormRuleService rules, IFormPdf
     [ProducesProblem(500)]
     public async Task<IActionResult> UpdateRules([FromRoute] Guid id, [FromBody] FormRulesUpdateHttpRequest request, CancellationToken ct) =>
         (await rules.UpdateAsync(id, request.Revision, request.Rules, ct)).ToActionResult(this);
+
+    [HttpPost("{id:guid}/rules/proposals")]
+    [FeatureGate("assistant")]
+    [RateLimit(RateLimitProfile.AssistantConversation)]
+    [ProducesResponseType<FormRuleProposalResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(429)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    [ProducesProblem(503)]
+    public IActionResult ProposeRule([FromRoute] Guid id, [FromBody] FormRuleProposalHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
 
     [HttpGet("{id:guid}/rules/revisions")]
     [ProducesResponseType<PagedResult<FormRuleRevisionResponse>>(200)]
