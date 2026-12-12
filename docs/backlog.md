@@ -498,3 +498,9 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 - **Passkeys (WebAuthn) como método de ingreso.** Lo más resistente al phishing; se suma a código y Google sin sacar ninguno. Dónde: `docs/features/identidad.md`, ADR 0033 y una etapa propia.
 - **Segundo factor opcional para dueños de empresas, y aviso por correo de un ingreso desde un dispositivo nuevo.** Hoy el TOTP es solo de Plataforma. Dónde: `docs/features/identidad.md`.
+
+## De la revisión del plan de la Etapa 10 contra el código (2026-12-12)
+
+- **Decidir qué hace el bot con los mensajes de WhatsApp que llegaron mientras el módulo estaba apagado para una organización.** Hoy se postergan (`WhatsAppInboundService.cs`) y al prenderlo se responderían todos de golpe, tarde. Es de producto: responderlos, descartarlos con aviso o dejarlos solo en la bandeja. Dónde: `Application/Modules/WhatsApp/Services/WhatsAppInboundService.cs`.
+- **Las alertas de presupuesto del Asistente no miran si el módulo sigue prendido.** Un reintento podría avisar a una organización que ya lo apagó; es menor, porque el gasto ya ocurrió. Dónde: `AssistantBudgetNotifier.cs` y `AssistantBudgetAlertService.cs`.
+- **Las cuentas por copia que quedan como degradación aceptada:** la pausa de difusiones de WhatsApp (`WhatsAppBroadcastLimitGuard.cs`, hasta 3×N vueltas tarde con N copias) y el estado del número de Plataforma (hasta 30 s viejo en las otras copias). Revisarlas si se pasa de dos copias.

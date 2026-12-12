@@ -1,0 +1,117 @@
+# Etapa 10 · Arranque, varias copias y nube portable (plan, parte)
+
+**Estado:** pendiente · es parte del [plan de la E10](2026-10-16-etapa-10-despliegue.md), igual que [Borde y bots](2026-10-16-etapa-10-borde-y-bots.md). Sale de la revisión del plan contra el código del 2026-12-12, pedida por el usuario: seis revisores en solo lectura (plan contra código, Azure, módulos, varias copias, otra nube y pendientes), con los hallazgos fuertes comprobados contra el código. Quien programe B3, B4, B6, B7, B11, B12 o la I1 lee los tres archivos.
+
+## 1. Lo que ya está hecho (no se vuelve a programar)
+
+| Pieza | Dónde está | Qué le queda |
+|---|---|---|
+| Apagado en 30 s | `Api/appsettings.json` (`HostOptions:ShutdownTimeout`), validado por `OutboxOptionsValidator` | `terminationGracePeriodSeconds: 45` en ACA (B4) |
+| `/health` barata | `ServiceDefaults/Extensions.cs`: 2 s de caché y tope de 5 s | nada |
+| Orden por destinatario del outbox | `Infrastructure/Messaging/OutboxDispatchStore.cs` (`OrderingKey` con `NOT EXISTS`) | solo su test de dos hosts (B6) |
+| Retiro de `PeriodicWorker` y `JsonException` de `SharedCache` como miss | KAN-398 y KAN-470 | nada |
+| Topes de conexiones por pool | `Database:Pools` en `appsettings.json`, `DatabaseConnections.cs` | ajustarlos a la cuenta de §3.3 (B7) |
+| `lock_timeout` y `CREATE INDEX CONCURRENTLY` | [migración](../guides/migracion.md) y `MigrationSqlTests` | nada |
+| `assistant-actions.json` en el CI y validación de Redis | `ci.yml`, `check-contracts.mjs` del front, `CacheOptionsValidator` con `AllowInsecureInternalConnection` | nada |
+| `IFileStorageStatus` | `Application/Interfaces/Integrations/Files/`, con `LocalFileStorageStatus` (verdadero solo en Development y Testing) | la implementación del adaptador de la nube (B3) |
+| `index.html` con `no-cache`, `/alive` y `/health`, CSP de Meta | `SpaExtensions.cs`, `ServiceDefaults/Extensions.cs`, `MetaContentSecurityPolicySource.cs` | compresión y caché de `/assets` (B4) |
+| CI del front que baja el back y corre `contracts:check` | `ci.yml` del front | que `check-contracts.mjs` falle si falta el hermano (F3) |
+
+## 2. Sin esto la Api no arranca en producción (B11)
+
+### 2.1 El paso migrador
+
+Hoy el esquema `hangfire` **no sale de una migración de EF**: lo crea `HangfireSchemaInstaller.InstallAsync`, que exige `mt_owner`, y solo lo llama el arranque de Development (`DatabaseBootstrapExtensions.cs`). En Production, `RuntimeRoleValidator` exige ese esquema y la Api no arranca (`background_schema_grants`). La ADR 0076 ya lo asigna a la E10.
+
+- Un **job migrador** propio, que corre como `mt_owner` antes de crear la revisión: aplica las migraciones de EF y **después** `HangfireSchemaInstaller.InstallAsync`, en ese orden, una sola vez por ambiente y serializado con advisory lock.
+- Se arma como un comando de la misma imagen (`dotnet ArquitecturaBaseMultitenant.Api.dll migrate`, que no levanta Kestrel ni los trabajos), o como el bundle de EF más un paso de Hangfire. **Decisión: el comando de la imagen**, porque necesita las dos cosas y un solo artefacto se promueve sin recompilar.
+- `DesignTimeApplicationDbContextFactory` lee `Migrations:ConnectionString` del ambiente en lugar de su cadena fija; sin la variable conserva la de diseño.
+- La conexión de `mt_owner` llega solo al job, por `Migrations__ConnectionString`, nunca a la Api.
+- **Tests:** `MigratorCommandTests`: sobre una base vacía crea el esquema de EF y el de Hangfire; corrido dos veces no cambia nada; con `mt_app` falla con un mensaje claro; después, `RuntimeRoleValidator` pasa.
+
+### 2.2 El código generado de Wolverine
+
+`appsettings.json` trae `Queues:TypeLoadMode = Static`, y fuera de Development y Testing `QueuesRegistration.cs` usa `TypeLoadMode.Static`, que exige el código pregenerado de los consumidores. Hoy nadie lo genera: `Program.cs` termina en `app.RunAsync()` sin los comandos de JasperFx. La ADR 0076 lo asigna al armado de la imagen.
+
+- `Program.cs` termina con `RunJasperFxCommands(args)` (sigue arrancando igual sin argumentos).
+- El armado de la imagen corre `codegen write` y compila con ese código, que **no** se commitea: se genera en cada armado.
+- **Tests:** un test de arranque en modo `Static` con el código generado levanta los consumidores. Otro arranca **sin** el código generado y falla al arrancar con un error claro, no a la primera llegada de un mensaje. Esto último se comprueba; si Wolverine no falla al arrancar, se agrega una guarda.
+
+### 2.3 Crear la base en Azure
+
+- Desde PostgreSQL 16, para `CREATE DATABASE ... OWNER mt_owner` el administrador necesita `GRANT mt_owner TO <admin>`. Va en el runbook, en la creación de roles.
+- `unaccent`, `pg_trgm` y `btree_gist` se habilitan en `azure.extensions` antes del primer migrador (B7 (1)).
+- **ICU `es-AR` en Azure:** no hay documentación oficial que lo confirme. **Es lo primero que se prueba**, antes de comprar nada más: un servidor B1ms de descarte por una hora (centavos), crear la base con `LOCALE_PROVIDER icu ICU_LOCALE 'es-AR'` y correr `RuntimeRoleValidator`. Si falla, se frena y se decide con el usuario.
+
+## 3. Varias copias y dos versiones (B6 y B7)
+
+### 3.1 Los avisos en vivo cortan al apagar (B6)
+
+`Api/Notifications/LiveNoticeStreamResult.cs` y el stream del asistente (`Api/Modules/Assistant/AssistantStreamResult.cs`) solo miran `RequestAborted`. En el apagado, Kestrel espera a que terminen los pedidos abiertos hasta que vence `ShutdownTimeout`, y cada pestaña con sesión tiene un aviso en vivo abierto. Con una sola pestaña, el apagado se come los 30 s y Hangfire, Wolverine y el outbox reciben el token ya vencido: los trabajos se cortan sin terminar.
+
+- Los dos streams enlazan `IHostApplicationLifetime.ApplicationStopping` con `RequestAborted` y cierran apenas empieza el apagado. El front ya reconecta, y el aviso «resync» existe.
+- **Test:** `GracefulShutdownTests`: con un aviso en vivo abierto, el host para en mucho menos de 30 s y el outbox termina lo que tenía.
+
+### 3.2 Convivencia de dos versiones (B6)
+
+- **El seed no baja de versión.** `SeedDatabaseAsync` corre en cada arranque, en cada copia. Con dos versiones, una copia vieja que reinicia durante el despliegue (o un rollback):
+  - deshabilita datos de referencia que la nueva agregó (`ReferenceDataSeeder`, upsert con `disableMissing: true`);
+  - vuelve a escribir las URI del cliente web (`OpenIddictSeeder`);
+  - vuelve a escribir el token del número de Plataforma desde su configuración (`WhatsAppChannelBootstrapService`).
+
+  Arreglo: el seed guarda su versión (un número que sube cuando cambian sus datos) y una copia con una versión **menor** no deshabilita ni reescribe. **Test:** dos versiones del seed sobre la misma base, en los dos órdenes.
+- **Un trabajo programado desconocido no se pierde.** `Infrastructure/Scheduling/ScheduledJobDispatcher.cs`: cuando una copia vieja toma un trabajo que solo existe en la nueva, lo registra y termina con éxito, y esa vuelta se pierde. Wolverine sí reagenda los tipos desconocidos (`QueuedMessageMissingHandler.cs`). Arreglo: reencolarlo con demora, como hace Wolverine. **Test:** el de B6 «un tipo desconocido vuelve a la cola» cubre también Hangfire.
+- **El cron que cambió:** cada copia hace `AddOrUpdate` con su catálogo al arrancar, así que una copia vieja que reinicia vuelve al cron viejo hasta que arranque una nueva. Impacto bajo y solo durante el despliegue: se documenta en la [migración](../guides/migracion.md#convivencia-de-versiones), sin código.
+
+### 3.3 La cuenta de conexiones (B7)
+
+Cada copia abre hasta 21 conexiones con pool (App 10, Cache 4, Messaging 4, Jobs 2, Health 1) y hasta 2 sin pool de los locks de Hangfire (`ScheduledJobs:WorkerCount`): 23. La B1ms admite 50, con unas 35 para usuarios ([límites](https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-limits)). En un despliegue conviven dos versiones, y el migrador y el administrador también conectan.
+
+- **La regla:** `(copias máximas × 2 versiones) × conexiones por copia + 3 ≤ conexiones de usuario de la base`.
+- **Con B1ms y 2 copias como máximo:** 4 × 8 + 3 = 35, o sea **8 conexiones por copia**. No alcanza con Wolverine Balanced (que usa el pool de Messaging para LISTEN, el liderazgo y los listeners) y Hangfire. **Decisión:**
+  - **una sola copia** (`maxReplicas: 1`) mientras la base sea B1ms: 2 × 23 + 3 = 49 no entra, así que además se bajan los pools a App 6, Cache 2, Messaging 4, Jobs 2, Health 1 = 15, más 2 sin pool = 17; 2 × 17 + 3 = 37, apenas arriba: Cache baja a 1 y da 35;
+  - **pasar a B2s** (más conexiones) antes de habilitar una segunda copia; el costo se suma en la cotización y lo decide el usuario.
+- `DeploymentConfigurationTests` calcula la regla con los valores reales de `appsettings.Production.json` y falla si se pasa.
+- La I1 lo mide con carga y un despliegue en curso.
+
+### 3.4 Archivos en el disco de una copia (B3)
+
+`Infrastructure/DependencyInjection.cs` registra `LocalFileStore` sin condición. Con dos copias, un archivo subido a la A no se encuentra desde la B, y el diario de no confirmados es de cada copia. B3 trae el adaptador de la nube y además:
+- `LocalFileStore` **no arranca** fuera de Development y Testing: falla al arrancar y nombra la clave que falta.
+- `PrivateFileBuffer` sigue usando el temporal del contenedor: es efímero y por pedido, está bien, pero el tamaño de las subidas tiene que entrar en el disco efímero de ACA. Va en el runbook.
+
+## 4. Nube portable (B3 y B4)
+
+El código de hoy **no usa nada de Azure**: PostgreSQL, Redis, SMTP y OTLP son estándar, y no hay paquetes `Azure.*`. Lo que podría atar es lo que escribe la E10. Reglas:
+
+- **Archivos (P4 sigue en Azure Blob):** la suite de conformidad se escribe **contra los puertos** `IFileStore` e `IFileStoreMaintenance` y corre con `LocalFileStore` y con el adaptador de Blob (en Azurite). Un adaptador S3 futuro pasa la misma suite y nada más. El diario de no confirmados son **objetos marcador** bajo un prefijo con su fecha, nunca índices de etiquetas de Blob ni reglas de ciclo de vida del proveedor. La credencial llega por configuración (`DefaultAzureCredential` toma la identidad del host en Azure; en otra nube, una cadena o clave); nada de identidad de Azure en Application.
+- **Scripts en dos capas:** `scripts/deploy/proveer/` (propio de la nube: `az`) y `scripts/deploy/desplegar/` (igual en todas: imagen por digest, migrador, variables, probes). Generar las contraseñas, la clave HMAC y los PFX es un paso aparte que no depende del proveedor y solo los carga en el gestor de secretos.
+- **Sin funciones exclusivas:** solo OTLP (no Application Insights en el código), nada de Azure Monitor en el código, nada de un pooler en modo transacción.
+- **Lo propio de ACA queda escrito como excepción:** `ForwardedHeaders:TrustAll` (en otro host vuelve `KnownNetworks`) y `Cache:AllowInsecureInternalConnection` (un Redis administrado usa TLS sin cambios).
+- **Runbook, sección «Mudanza de proveedor»:** `pg_dump` y restore sobre una base ya creada con ICU, copia de los objetos con `rclone`, los PFX (el anillo viaja con la base), el DNS en Cloudflare y el chequeo de las tres extensiones. Equivalencias: ACA → ECS Fargate con ALB; PostgreSQL Flexible → RDS; Blob → S3; Redis → ElastiCache con TLS. Lo no comprobado (PG 18 e ICU en RDS, RDS Proxy con `set_config` de sesión) se marca así.
+
+## 5. Módulos en producción (B12)
+
+**Prender o apagar un módulo por organización es fácil** y ya anda: es un dato desde Plataforma, lo ven todas las copias enseguida y los datos quedan. **Sacar un módulo de la instalación es difícil** (código, compilar y una migración a mano), y las guías `docs/guides/quitar-*.md` están pensadas para una base vacía. B12 cierra los huecos para producción:
+
+- **Retiro en dos despliegues** en las cuatro guías: primero la versión sin el módulo, con sus tablas intactas, mientras las copias viejas todavía lo usan; en el despliegue siguiente, la migración `DropX`. Con un solo `DropX`, las copias viejas leen tablas borradas y no se puede volver atrás ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)). En WhatsApp, además, dar de baja la suscripción del webhook en Meta y vaciar sus colas antes del `DropX`.
+- **Test «apagar no borra» de Integraciones**, como los de los otros tres módulos (`tests/.../Modules/*/…ModuleOffKeepsDataTests`).
+- **Apagado de emergencia parejo:** `FeatureManagement:<clave>=false` hoy apaga la ruta de chat del Asistente, pero las rutas de Plataforma de Formularios e Integraciones siguen respondiendo (`FormsApiModule.cs`, `IntegrationsApiModule.cs`). Que todas las rutas de un módulo respeten el interruptor, con su test.
+- **La ficha [modulos-habilitados](../rules/modulos-habilitados.md)** dice que `appsettings` declara cada módulo con `EnabledFor`, pero los valores de entrada se arman en código (`FeaturesRegistration.cs`): se corrige la ficha.
+
+Queda para decidir con el usuario, en el backlog: qué hace el bot con los mensajes de WhatsApp que llegaron mientras el módulo estaba apagado (hoy se postergan y se responderían todos de golpe al prenderlo).
+
+## 6. Más pruebas en la I1
+
+Además de las del plan y de [Borde §5](2026-10-16-etapa-10-borde-y-bots.md#5-antes-del-primer-despliegue-i1-y-lanzamiento):
+- **Primero, ICU `es-AR`** en un servidor de descarte (§2.3).
+- El migrador sobre la base vacía y después la Api con `mt_app` (§2.1); el arranque con el código generado de Wolverine (§2.2).
+- **El comodín en ACA:** la documentación no lo menciona; se vincula `*.<dominio>` validando con el TXT `asuid` (la validación por CNAME no anda con el proxy de Cloudflare prendido) y recién después se prende el proxy.
+- Los avisos en vivo y el stream del asistente a través de Cloudflare y del ingress de ACA (latidos de 30 s y 15 s, por debajo de los cortes de 100 s de Cloudflare y 240 s de ACA). La compresión de B4 no toca `text/event-stream`.
+- Las conexiones con carga y un despliegue en curso (§3.3); el apagado con una pestaña abierta (§3.1).
+- `/ops/hangfire` en producción, con el acceso del runbook.
+- `maxmemory` de Redis por debajo de la memoria de su contenedor: con `noeviction`, si no, el contenedor muere por falta de memoria en lugar de rechazar escrituras.
+
+## 7. Costo estimado
+
+Central US, precios públicos de Azure consultados el 2026-12-12: PostgreSQL B1ms con 32 GB ≈ 18 USD; la Api en ACA (1 vCPU, 2 GiB, una copia siempre) ≈ 24 USD quieta y ≈ 79 USD siempre activa; Redis ≈ 6 a 20 USD; Blob, Log Analytics y el registro de imágenes, unos pocos dólares. **Total: unos 45 a 110 USD por mes.** B2s suma la diferencia de la base. Si los sondeos de Wolverine y Hangfire mantienen la copia «activa» se mide en la I1. Se confirma con la cotización de P1, antes de crear recursos.
