@@ -82,7 +82,7 @@ Son rutas de `/api/organization/forms`, con `[Access(Access.Business)]` y `[Feat
 | `GET /{id}/records/{recordId}/pdf` | `formrecords.read` | — | 200 PDF en el idioma de la cuenta de quien lo pide, `no-store`; con `documentId?`, el de ese renglón de la actividad (267) |
 | `GET /{id}/records/{recordId}/history` | `formrecords.read` | `page`, `pageSize` | `PagedResult<{id, correctedAtUtc?, correctedBy?, reason?, superseded}>`, de la más nueva a la más vieja |
 | `GET /{id}/records/{recordId}/correction` | `formrecords.correct` | — | la versión activa, con lo cargado, los ítems y los archivos que ya estaban, `{fileId, name, byteLength}`, para «Ya cargado · 86 KB»; la pide la misma pantalla al empezar a corregir en el lugar (266) |
-| `POST /{id}/records/{recordId}/corrections` | `formrecords.correct` | multipart: el de la E20, más `reason`, `version` y `keepFileIds[]`, con `[Idempotent(Mode = IdempotencyMode.DurableReference)]` y `[IdempotencyDurable(typeof(FormEntryDurableAdapter))]` | 200 `{recordId, displayNumber, submittedAtUtc, calculations[], version}`, con `[ResponseVersion("Version")]` |
+| `POST /{id}/records/{recordId}/corrections` | `formrecords.correct` | multipart: el de la E20, más `reason`, `version` y `keepFileIds[]`, con `[Idempotent(Mode = IdempotencyMode.DurableReference)]` y `[IdempotencyDurable(RememberMalformedMultipart = true)]` con la referencia `forms:correction` | 200 `{recordId, displayNumber, submittedAtUtc, calculations[], version}`, con `[ResponseVersion("Version")]` |
 | `POST /{id}/records/{recordId}/void` | `formrecords.correct` | `{reason, version}` | 200 `{version}` |
 | `…/own-records/{recordId}/pdf`, `history`, `correction`, `corrections` y `void` | `formrecords.create` | lo mismo | lo mismo, solo con lo propio y mientras se pueda |
 
@@ -145,8 +145,9 @@ Seis migraciones: `<fecha>_FormRules.cs`, `<fecha>_FormRecordCorrections.cs` y `
 | **FormApprovalTasks** (`IVersioned`) | `RecordId`, `DefinitionId`, `RoleId`, `State`, `RequestedAtUtc`, `SubmitterMayDecide`, `RejectReasonRequired`, decisión, motivo? | las dos casillas, copiadas al abrirse de la revisión con que llegó la respuesta (276); una abierta por respuesta, con índice único filtrado; índice por definición, rol, fecha e id |
 | **FormActionExecutions** | `RecordId`, `DefinitionId`, `RuleSetId`, `Event`, `RuleId`, `ActionId`, `Position`, `Kind`, `State`, `FailureCode?`, `Fence`, `LeaseExpiresAtUtc`, `NextAttemptAtUtc`, `ConsultAttempts`, `StallNoticedAtUtc?`, `LastRequestKind?`, `LastRequestedByUserId?`, `LastRequestedAtUtc?` y `TraceParent?` | único por respuesta, evento, regla y acción, que sirve al `EXISTS` de la marca; índice `(TenantId, DefinitionId, RecordId)` para la cuenta de «Por resolver» |
 | **FormActionRecipients** | `ExecutionId`, `Kind`, `UserId?`, `ContactId?`, `Address?` cifrada, `State` (con «Sin confirmar»), `FailureCode?`, `RenderedText?`, `OutboxMessageId?` en un correo | uno por destinatario; el error de uno no toca a los otros; quién revisó lo «Sin confirmar» lo guarda WhatsApp, por el id del envío |
-| **FormRecordDocuments** | `RecordId`, `ExecutionId`, `DesignId`, `StorageKey`, `FileName`, `ByteLength`, `Sha256`, `Culture`, `TimeZoneId` | único por ejecución e idioma; cada uno se escribe una vez, con la zona de quien cargó (236) |
-| **platform.FormActionWorks** | `TenantId`, `NextAtUtc`, `LeaseExpiresAtUtc` | registro técnico global, sin datos de negocio |
+| **FormRecordDocuments** | `RecordId`, `ExecutionId`, `DesignId`, `FileId`, `Culture`, `TimeZoneId` | único por ejecución e idioma; cada uno se escribe una vez, con la zona de quien cargó (236) |
+
+La señal por ejecución se guarda con el outbox de Wolverine en la misma unidad de trabajo. `FormActionExecutions` conserva estado, turno y reserva bajo RLS, y la red de seguridad recupera las señales perdidas (ADR 0076).
 
 **Columnas nuevas:**
 - `FormDefinitionStates`: `ActiveRuleSetId` y `ActivePdfDesignId`, por T7;

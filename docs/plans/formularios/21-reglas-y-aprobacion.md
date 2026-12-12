@@ -85,7 +85,7 @@ Antes de empezar, en este orden:
 
 **Redibujados y aprobados el 2026-11-26** (lienzo v188; decisión 287).
 
-Aprobados en el lienzo v175, con el armado del front real de ArquitecturaBase (126 y 135) y los recorridos guiados `armar-las-reglas` y `aprobar-o-rechazar`. El ejemplo es «Visita a cliente», versión 4, que pide aprobación al rol Supervisor, con tres por aprobar; las reglas con el bloque usan «Pedido de materiales». Muestran solo lo que existe hasta acá (78). Lo que falta dice «Se redibujan», con su decisión.
+Aprobados en v189 (287), vigentes en v192, con el armado del front real de ArquitecturaBase (126 y 135) y los recorridos guiados `armar-las-reglas` y `aprobar-o-rechazar`. El ejemplo es «Visita a cliente», versión 4, que pide aprobación al rol Supervisor, con tres por aprobar; las reglas con el bloque usan «Pedido de materiales». Muestran solo lo que existe hasta acá (78). Lo que falta dice «Se redibujan», con su decisión.
 
 | Tablero | Qué muestra | Estado |
 | --- | --- | --- |
@@ -161,11 +161,11 @@ La revisión, con su lista de control; el recorrido, en la prueba integral; y un
 
 ## En el multitenant
 
-- **Datos de la organización:** todo con RLS, salvo `platform.FormActionWorks`.
+- **Datos de la organización:** reglas y ejecuciones con RLS. Wolverine entrega la señal durable en el alcance de la organización (ADR 0076).
 - **Workers:** el de acciones abre un scope por organización con `SetFromAccess(tenantId, TenantKind.Business)`, como `WhatsAppInboundProcessor`, y suma a `TenantScopeUsageTests`: un aviso en un chat vinculado escribe la copia compartida, y con `Enter`, que usa `TenantJobRunner`, ese guardado falla ([multitenancy](../../rules/multitenancy.md)). No toma nada con otro anillo de claves (`IKeyRingReadiness`, [concurrencia](../../rules/concurrencia.md)) ni reserva en una organización con `forms` apagada (0069 §5), que sigue al prenderla.
 - **Feature `forms`:** las rutas la llevan.
 - **WhatsApp:** los avisos salen por el número de la organización.
-- **Almacenamiento:** los PDF van en `IFileStore`, con su categoría, `form-documents`, que suma a su limpieza la de la E18 (`FormFileCleanupWorker`).
+- **Almacenamiento:** los PDF se guardan en `StoredFiles` y conservan su vínculo en `FormRecordDocuments`. Leídos y retenidos por el núcleo de archivos (ADR 0075).
 - **«Para resolver»:** un `IPendingGroupSource` del módulo.
 - **Cuotas:** las rutas cuentan en las cuotas generales.
 - **Topes:** 20 reglas, 10 condiciones y 10 acciones, 3 firmas, 500 caracteres y las consultas automáticas son de capacidad o técnicos y quedan en el código (270).
