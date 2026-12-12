@@ -6,12 +6,14 @@ using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.Idempotency;
 
@@ -214,6 +216,7 @@ public sealed class IdempotencyFilter(
                 recovered = await verifier.ValidateAsync(binding.Request, http.RequestAborted);
                 if (recovered.IsFailure) context.Result = FromError(http, recovered.Error);
                 else if (recovered.Value is { } committed) await ReplayDurableAsync(context, committed);
+                else if (await TakeOverStaleAsync(http, reservation.Id) is { } taken) await RunReservedAsync(taken);
                 else context.Result = Problem(http, ErrorType.Conflict, ApiErrorCodes.InProgress, 409);
                 return;
             case IdempotencyReservationState.Replay:
@@ -230,14 +233,19 @@ public sealed class IdempotencyFilter(
                     context.Result = Problem(http, ErrorType.Validation, ApiErrorCodes.InvalidRequest, StatusCodes.Status400BadRequest);
                     return;
                 }
-                binding.ReservationId = reservation.Id;
-                try { await next(); }
-                finally
-                {
-                    if (!binding.HasReference) await store.ReleaseAsync(reservation.Id, CancellationToken.None);
-                }
+                await RunReservedAsync(reservation.Id);
                 return;
             default: throw new InvalidOperationException("Unknown durable reservation state.");
+        }
+
+        async Task RunReservedAsync(Guid reservationId)
+        {
+            binding.ReservationId = reservationId;
+            try { await next(); }
+            finally
+            {
+                if (!binding.HasReference) await store.ReleaseAsync(reservationId, CancellationToken.None);
+            }
         }
     }
 
@@ -334,7 +342,7 @@ public sealed class IdempotencyFilter(
     }
 
     /// <summary>
-    /// La huella del pedido: en un multipart, el formulario normalizado (sin el orden de las partes ni el boundary); en
+    /// La huella del pedido: en un multipart, el formulario normalizado (sin el orden entre preguntas ni el boundary); en
     /// otro cuerpo, sus bytes. Un multipart mal formado vuelve a los bytes, y el enlace del formulario responde 400. Un
     /// cuerpo de más (413) o un corte del cliente no se atrapan: el cuerpo no se vuelve a leer.
     /// </summary>
@@ -369,14 +377,37 @@ public sealed class IdempotencyFilter(
             Append(hash, ArquitecturaBaseMultitenant.Application.Common.Formatting.VersionWireFormatter.Format(field.Value.Count));
             foreach (var value in field.Value) Append(hash, value ?? string.Empty);
         }
-        foreach (var file in form.Files.OrderBy(row => row.Name, StringComparer.Ordinal).ThenBy(row => row.FileName, StringComparer.Ordinal))
+        var arrival = form.Files.ToList();
+        var sorted = arrival.OrderBy(row => row.Name, StringComparer.Ordinal).ThenBy(row => row.FileName, StringComparer.Ordinal).ToList();
+        foreach (var file in sorted)
         {
             Append(hash, "file"); Append(hash, file.Name); Append(hash, file.FileName); Append(hash, file.ContentType);
             Append(hash, ArquitecturaBaseMultitenant.Application.Common.Formatting.VersionWireFormatter.Format(file.Length));
             await using var content = file.OpenReadStream();
             hash.AppendData(await SHA256.HashDataAsync(content, ct));
         }
+        // Las partes de distintas preguntas llegan en cualquier orden; las de una misma pregunta no: su orden es la posición
+        // de cada archivo. Solo si difiere del alfabético se suma a la huella, así la de siempre no cambia entre versiones.
+        var byQuestion = arrival.OrderBy(row => row.Name, StringComparer.Ordinal).ToList();
+        if (!byQuestion.SequenceEqual(sorted))
+        {
+            Append(hash, "file-order");
+            foreach (var file in byQuestion)
+                Append(hash, ArquitecturaBaseMultitenant.Application.Common.Formatting.VersionWireFormatter.Format(sorted.IndexOf(file)));
+        }
         return (Convert.ToHexString(hash.GetHashAndReset()), false);
+    }
+
+    /// <summary>
+    /// Sin vínculo confirmado, una reserva en curso más vieja que <c>Idempotency:StaleReservationMinutes</c> quedó de una copia
+    /// que murió antes del commit (no corrió su <c>finally</c>): el reintento la retoma en vez de responder 409 hasta que venza.
+    /// El vínculo durable, confirmado con el efecto, sigue impidiendo repetir uno ya hecho.
+    /// </summary>
+    private async Task<Guid?> TakeOverStaleAsync(HttpContext http, Guid reservationId)
+    {
+        var minutes = http.RequestServices.GetRequiredService<IOptions<IdempotencyOptions>>().Value.StaleReservationMinutes;
+        var nowUtc = http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        return await store.TakeOverStaleAsync(reservationId, nowUtc.AddMinutes(-minutes), http.RequestAborted);
     }
 
     private static async Task<string> RawBodyDigestAsync(Stream body, CancellationToken ct)

@@ -41,6 +41,25 @@ public sealed class IdempotencyRequestDigestTests
         Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)), digest);
     }
 
+    [Fact]
+    public async Task The_order_of_the_files_of_one_question_counts_but_not_the_order_of_the_parts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        static byte[] Body(params (string Name, string FileName, string Content)[] parts) => Encoding.UTF8.GetBytes(string.Concat(
+            parts.Select(part => $"--probe\r\nContent-Disposition: form-data; name=\"{part.Name}\"; filename=\"{part.FileName}\"\r\n"
+                + $"Content-Type: image/jpeg\r\n\r\n{part.Content}\r\n")) + "--probe--\r\n");
+
+        var first = await IdempotencyFilter.ComputeRequestDigestAsync(Multipart(new MemoryStream(
+            Body(("file.photo", "b.jpg", "X"), ("file.photo", "a.jpg", "Y"), ("file.other", "c.jpg", "Z")))), ct);
+        var otherParts = await IdempotencyFilter.ComputeRequestDigestAsync(Multipart(new MemoryStream(
+            Body(("file.other", "c.jpg", "Z"), ("file.photo", "b.jpg", "X"), ("file.photo", "a.jpg", "Y")))), ct);
+        var swapped = await IdempotencyFilter.ComputeRequestDigestAsync(Multipart(new MemoryStream(
+            Body(("file.photo", "a.jpg", "Y"), ("file.photo", "b.jpg", "X"), ("file.other", "c.jpg", "Z")))), ct);
+
+        Assert.Equal(first, otherParts);
+        Assert.NotEqual(first, swapped);
+    }
+
     private static HttpRequest Multipart(Stream body)
     {
         var context = new DefaultHttpContext();
