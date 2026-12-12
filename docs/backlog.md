@@ -493,3 +493,8 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 - **Recorrido.** Completar `los-casos-del-asistente` a 1440 y 390 con `F/scripts/recorrido-usuario-whatsapp.mjs`.
 - **Galería.** Comparar los tableros nuevos de F2 a F9 a 1440, 390 y 320 con `F/scripts/capturas/etapa-23.json`.
 - **Proveedor real.** Evaluar los casos de B13 con la clave configurada cuando el usuario habilite la corrida. Meta real queda para la I1 de E10.
+
+## De la revisión de seguridad del borde (2026-12-12)
+
+- **Passkeys (WebAuthn) como método de ingreso.** Lo más resistente al phishing; se suma a código y Google sin sacar ninguno. Dónde: `docs/features/identidad.md`, ADR 0033 y una etapa propia.
+- **Segundo factor opcional para dueños de empresas, y aviso por correo de un ingreso desde un dispositivo nuevo.** Hoy el TOTP es solo de Plataforma. Dónde: `docs/features/identidad.md`.
