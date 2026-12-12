@@ -6,7 +6,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal static class FormActionDeliveryPolicy
 {
-    internal static FormActionRecipientDeliveryRow ReadWhatsApp(StructuredActionState state) => new(state.State switch
+    internal static FormActionRecipientDeliveryRow ReadWhatsApp(StructuredActionState state) => state is
+    { State: StructuredActionDeliveryState.Failed, FailureCode: StructuredActionErrors.RecordNotCurrentCode }
+        ? new(FormActionRecipientState.NotApplicable, null, state.ReviewedAtUtc, state.ReviewedBy)
+        : new(state.State switch
     {
         StructuredActionDeliveryState.Sent => FormActionRecipientState.Sent,
         StructuredActionDeliveryState.Delivered => FormActionRecipientState.Delivered,

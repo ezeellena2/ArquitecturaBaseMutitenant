@@ -142,6 +142,70 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task A_decision_waits_for_a_membership_change_in_flight_and_then_an_inactive_member_cannot_decide()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Aprobación y baja");
+        using var author = owner;
+        using var approver = FormsTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, approver, Ct);
+        var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
+        var role = Role.Create("Supervisor", null, RoleScope.Organization, null, [Permissions.Forms.ApprovalsDecide]).Value;
+        var root = factory.Services;
+        var setup = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<IUnitOfWork>()
+            .ExecuteInTransactionAsync(_ =>
+            {
+                provider.GetRequiredService<ApplicationDbContext>().AddRange(role,
+                    RoleAssignment.Assign(memberId, role.Id, RoleScope.Organization, null, null).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.True(setup.IsSuccess);
+        await AccountJourney.AuthorizeAsync(approver, "business", Ct, tenantId);
+        var capture = await PrepareCaptureAsync(root, tenantId, ownerId,
+            [new(FormRuleEvent.Received, [], [new(FormRuleActionKind.RequestApproval) { RoleId = role.Id }])]);
+        var saved = await AsCaptureScopeAsync(root, tenantId,
+            services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        var recordId = saved.Value.RecordId;
+        var opened = await DeliverAsync(root, tenantId,
+            new ExecuteFormAction(tenantId, Assert.Single(await ActionsAsync(root, tenantId, recordId)).Id));
+        Assert.True(opened.IsSuccess);
+        var task = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<FormApprovalTask>()
+            .AsNoTracking().SingleAsync(row => row.RecordId == recordId, Ct));
+
+        // Usuarios desactiva a quien decide con el orden de siempre (cuenta y después miembro): la decisión que llega en el medio
+        // espera ese commit y lee la membresía que dejó, en lugar de aprobar con la de antes.
+        Task<HttpResponseMessage>? decision = null;
+        var deactivated = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<IUnitOfWork>()
+            .ExecuteInTransactionAsync(async ct =>
+            {
+                await provider.GetRequiredService<ILoginMethodRepository>().LockUserAsync(account.UserId, ct);
+                var members = provider.GetRequiredService<IMemberRepository>();
+                await members.LockAsync(memberId, ct);
+                decision = DecideAsync();
+                Assert.NotSame(decision, await Task.WhenAny(decision, Task.Delay(TimeSpan.FromSeconds(2), ct)));
+                var member = await provider.GetRequiredService<ApplicationDbContext>().Members.SingleAsync(row => row.Id == memberId, ct);
+                return member.Deactivate();
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.True(deactivated.IsSuccess);
+        using (var waited = await decision!)
+            Assert.Equal(HttpStatusCode.Forbidden, waited.StatusCode);
+        using (var inactive = await DecideAsync())
+            Assert.Equal(HttpStatusCode.Forbidden, inactive.StatusCode);
+        Assert.Equal(FormApprovalState.Open, await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>()
+            .Set<FormApprovalTask>().Where(row => row.Id == task.Id).Select(row => row.State).SingleAsync(Ct)));
+
+        async Task<HttpResponseMessage> DecideAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{capture.DefinitionId:D}/records/{recordId:D}/decision")
+            {
+                Content = JsonContent.Create(new { decision = "Approve", version = task.Version }),
+            };
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            return await approver.SendAsync(request, Ct);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -202,7 +266,8 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
             Assert.Equal("Forms.Approval.ReasonRequired", problem.GetProperty("code").GetString());
         }
 
-        var reason = reasonRequired ? "Falta una firma" : null;
+        // El motivo llega limpio por el borde HTTP (textos-libres): sin espacios en los bordes ni invisibles.
+        var reason = reasonRequired ? " \u200BFalta una firma  " : null;
         var decisions = await Task.WhenAll(DecideAsync(reason), DecideAsync(reason));
         using var success = Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.OK);
         using var raced = Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.Conflict);
@@ -212,6 +277,9 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         var conflict = await raced.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal("Forms.Approval.AlreadyDecided", conflict.GetProperty("code").GetString());
         Assert.Single(await ActionsAsync(root, tenantId, recordId), run => run.Event == FormRuleEvent.Rejected);
+        Assert.Equal(reasonRequired ? "Falta una firma" : null, await InTenantAsync(root, tenantId, provider => provider
+            .GetRequiredService<ApplicationDbContext>().Set<FormApprovalTask>().Where(row => row.Id == task.Id)
+            .Select(row => row.Reason).SingleAsync(Ct)));
 
         async Task<HttpResponseMessage> DecideAsync(string? reason)
         {
@@ -290,12 +358,14 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IFormActionEffect>();
-            AddEffect(services, FormRuleActionKind.BuildPdf, applied, new(FormActionExecutionState.Uncertain));
-            AddEffect(services, FormRuleActionKind.NotifySubmitter, applied, FormActionOutcome.Done);
+            AddEffect(services, FormRuleActionKind.NotifySubmitter, applied, new(FormActionExecutionState.Uncertain));
+            AddEffect(services, FormRuleActionKind.BuildPdf, applied, FormActionOutcome.Done);
         }));
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Acciones en duda");
         using var http = client;
-        var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId);
+        // Un aviso en duda (no un PDF: «Reintentar» en un PDF en duda lo vuelve a armar).
+        var capture = await PrepareCaptureAsync(host.Services, tenantId, ownerId, [new(FormRuleEvent.Received, [],
+            [new(FormRuleActionKind.NotifySubmitter) { Text = "Recibimos {number}" }, new(FormRuleActionKind.BuildPdf)])]);
         var result = await AsCaptureScopeAsync(host.Services, tenantId,
             services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
@@ -303,7 +373,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
 
         await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
         await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
-        Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
+        Assert.Equal([FormRuleActionKind.NotifySubmitter], applied.ToArray());
         Assert.Equal(FormActionExecutionState.InProgress, (await ActionsAsync(host.Services, tenantId, result.Value.RecordId))[0].State);
 
         await InTenantAsync(host.Services, tenantId, async services =>
@@ -313,18 +383,27 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         });
         var uncertain = (await ActionsAsync(host.Services, tenantId, result.Value.RecordId))[0];
         Assert.Equal(FormActionExecutionState.Uncertain, uncertain.State);
+        // «En duda» sigue frenando a la siguiente: no se sabe si su efecto quedó.
+        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        Assert.Equal([FormRuleActionKind.NotifySubmitter], applied.ToArray());
+        await using (var discovery = host.Services.CreateAsyncScope())
+        {
+            using var scope = discovery.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            Assert.DoesNotContain(await discovery.ServiceProvider.GetRequiredService<IFormActionRepository>().ListReadyAsync(null,
+                [FormRuleActionKind.NotifySubmitter, FormRuleActionKind.BuildPdf], 100, Ct), row => row.Id == actions[1].Id);
+        }
         var path = $"{FormsTestData.Forms}/{capture.DefinitionId:D}/records/{result.Value.RecordId:D}/executions/{uncertain.Id:D}/retry";
         using var retry = await FormsTestData.PostIdempotentAsync(http, path, new { version = uncertain.Version });
         Assert.True(retry.IsSuccessStatusCode, await retry.Content.ReadAsStringAsync(Ct));
         using var stale = await FormsTestData.PostIdempotentAsync(http, path, new { version = uncertain.Version });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
+        Assert.Equal([FormRuleActionKind.NotifySubmitter], applied.ToArray());
 
         var reconciled = await InTenantAsync(host.Services, tenantId,
             services => services.GetRequiredService<IFormActionService>().ConsumeAsync(new ReconcileFormAction(tenantId, actions[0].Id), Ct));
         Assert.True(reconciled.IsSuccess);
         await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
-        Assert.Equal([FormRuleActionKind.BuildPdf, FormRuleActionKind.NotifySubmitter], applied.ToArray());
+        Assert.Equal([FormRuleActionKind.NotifySubmitter, FormRuleActionKind.BuildPdf], applied.ToArray());
     }
 
     [Fact]

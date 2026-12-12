@@ -33,7 +33,7 @@ internal sealed class FormActionRetryService(IFormActionRepository executions, I
                 if (!await CanRetryActionAsync(record, action, token))
                     return FormActionExecutionErrors.NotRetryable;
 
-                var reconcile = action.State == FormActionExecutionState.Uncertain;
+                var reconcile = action.State == FormActionExecutionState.Uncertain && !FormActionRetryGuard.RebuildsOnRetry(action);
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 await history.RecordRetryAsync(action, recipientId: null, userId, nowUtc, token);
                 action.RequestRetry(FormExecutionLastRequestKind.Retry, userId, nowUtc);

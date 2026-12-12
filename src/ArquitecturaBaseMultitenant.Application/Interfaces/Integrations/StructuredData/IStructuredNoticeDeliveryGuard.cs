@@ -7,4 +7,7 @@ public interface IStructuredNoticeDeliveryGuard
 
     /// <summary>Comprueba la respuesta y la cuenta asociada, dentro de la organización persistida en la fila de la cola.</summary>
     Task<bool> CanDeliverLocationAsync(Guid recordId, Guid? locationAccountId, CancellationToken ct);
+
+    /// <summary>Si la respuesta del aviso sigue vigente (ni anulada ni reemplazada), en la organización de la fila de la cola.</summary>
+    Task<bool> IsRecordCurrentAsync(Guid recordId, CancellationToken ct);
 }

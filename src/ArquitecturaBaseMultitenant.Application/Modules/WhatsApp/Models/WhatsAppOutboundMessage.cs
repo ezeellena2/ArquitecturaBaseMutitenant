@@ -128,7 +128,8 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
 public sealed record WhatsAppOutboundFormNotice(Guid ChatId, Guid RecipientId, Guid? TemplateId, Guid? DocumentId,
     ArquitecturaBaseMultitenant.Application.Models.StructuredData.StructuredActionLocation? Location,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? VerifiedCustomerAccountId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? OrganizationRoleId = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? OrganizationRoleId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RecordId = null)
 {
     public override string ToString() => nameof(WhatsAppOutboundFormNotice);
 }

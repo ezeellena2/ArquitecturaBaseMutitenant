@@ -76,6 +76,9 @@ internal sealed partial class WhatsAppCloudClient
             return OutboxDeliveryReceipt.Deferred(FormNoticesModuleOffCode);
 
         var guard = services.GetService<IStructuredNoticeDeliveryGuard>();
+        // El aviso de una respuesta anulada o corregida mientras esperaba no sale: queda «No aplica».
+        if (notice.RecordId is { } recordId && (guard is null || !await guard.IsRecordCurrentAsync(recordId, ct)))
+            return Definitive(StructuredActionErrors.RecordNotCurrentCode);
         if (notice.OrganizationRoleId is { } roleId && (guard is null || !await guard.CanDeliverToRoleMemberAsync(roleId, notice.RecipientId, ct)))
             return Definitive(StructuredActionErrors.NoLongerInRoleCode);
 

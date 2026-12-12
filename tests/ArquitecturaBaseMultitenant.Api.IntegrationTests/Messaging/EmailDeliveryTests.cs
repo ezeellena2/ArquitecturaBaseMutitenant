@@ -293,6 +293,8 @@ public sealed class EmailDeliveryTests
 
         public Task<bool> CanDeliverLocationAsync(Guid recordId, Guid? locationAccountId, CancellationToken ct) =>
             Task.FromResult(Allowed && recordId == expectedRecord && locationAccountId == expectedAccount);
+
+        public Task<bool> IsRecordCurrentAsync(Guid recordId, CancellationToken ct) => Task.FromResult(recordId == expectedRecord);
     }
 
     private sealed class StubHostEnvironment(string root) : IHostEnvironment

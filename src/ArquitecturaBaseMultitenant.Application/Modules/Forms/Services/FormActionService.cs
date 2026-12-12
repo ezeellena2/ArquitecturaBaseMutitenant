@@ -80,6 +80,12 @@ internal sealed class FormActionService(
             var context = new FormActionContext(execution, record, action);
             prepared = reconcile ? await effect.ReconcileAsync(context, ct) : await effect.PrepareAsync(context, ct);
         }
+        else if (!IsCurrent(record) && reconcile)
+        {
+            // Una respuesta anulada o corregida no vuelve a correr nada, pero lo que ya pudo salir se consulta antes de cerrarla.
+            var (_, sealedAction) = await definitions.ResolveAsync(execution, record, ct);
+            prepared = await effect.ReconcileAsync(new FormActionContext(execution, record, sealedAction), ct);
+        }
 
         return await CommitAsync(execution, record.Version, prepared, reconcile, ct);
     }
@@ -103,7 +109,7 @@ internal sealed class FormActionService(
                     if (reconcile) await EnqueueDeferredReconciliationAsync(action.Id, token);
                     return false;
                 }
-                if (IsCurrent(record) && record.Version != recordVersion)
+                if ((IsCurrent(record) || reconcile) && record.Version != recordVersion)
                 {
                     await plan.EnqueueAsync(new FormActionReadyRow(action.Id, action.State), token);
                     return false;
@@ -112,10 +118,12 @@ internal sealed class FormActionService(
                     return false;
 
                 var outcome = FormActionOutcome.NotApplicable;
-                if (IsCurrent(record) && prepared is not null)
+                if ((IsCurrent(record) || reconcile) && prepared is not null)
                 {
                     status = FormActionCommitStatus.Unknown;
                     outcome = await prepared.ApplyAsync(record, action, token);
+                    // De una respuesta que ya no está vigente solo cuenta lo que quedó hecho; lo demás no aplica.
+                    if (!IsCurrent(record) && outcome.State != FormActionExecutionState.Done) outcome = FormActionOutcome.NotApplicable;
                 }
                 await RecordOutcomeAsync(action, outcome, reconcile, token);
                 return status == FormActionCommitStatus.Unknown;
@@ -164,6 +172,9 @@ internal sealed class FormActionService(
             return Result.Success();
         if (!await module.IsEnabledAsync(ct))
             return reconcile ? await DeferReconciliationAsync(candidate.Id, ct) : Result.Success();
+        // La consulta de una respuesta anulada o corregida termina con lo que encuentra: hecho si salió, «No aplica» si no.
+        if (reconcile && await records.FindAsync(candidate.RecordId, ct) is { } current && !IsCurrent(current))
+            return await RunAsync(tenantId, executionId, reconcile: true, ct);
         return await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
             var record = await records.LockAsync(candidate.RecordId, token);
@@ -176,6 +187,12 @@ internal sealed class FormActionService(
                 return Result.Success();
             }
 
+            if (!IsCurrent(record) && reconcile)
+            {
+                // Se anuló o corrigió recién: se vuelve a consultar en lugar de cerrarla sin mirar.
+                await plan.EnqueueAsync(new FormActionReadyRow(action.Id, action.State), token);
+                return Result.Success();
+            }
             if (!IsCurrent(record))
                 action.Skip();
             else if (reconcile)

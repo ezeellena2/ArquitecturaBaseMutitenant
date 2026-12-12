@@ -48,10 +48,13 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
         return FormRecordQueryFilters.FilterConditions(record, context, tenantId, conditions).AnyAsync(ct);
     }
 
+    // «En duda» también frena a la siguiente: hasta que se resuelva no se sabe si su efecto quedó (lo mismo en ListReadyAsync y
+    // en tenant.list_organizations_with_pending_form_actions).
     public Task<bool> HasUnfinishedPredecessorAsync(FormActionExecution execution, CancellationToken ct) =>
         Current().AnyAsync(action => action.RecordId == execution.RecordId && action.Event == execution.Event
             && action.RuleId == execution.RuleId && action.Position < execution.Position
-            && (action.State == FormActionExecutionState.Pending || action.State == FormActionExecutionState.InProgress), ct);
+            && (action.State == FormActionExecutionState.Pending || action.State == FormActionExecutionState.InProgress
+                || action.State == FormActionExecutionState.Uncertain), ct);
 
     public Task<bool> HasUnresolvedRecipientsAsync(Guid executionId, CancellationToken ct) =>
         FormActionRecipientQueryFilters.Unresolved(context, tenant.RequiredTenantId).AnyAsync(row => row.ExecutionId == executionId, ct);
@@ -79,7 +82,8 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
             && kinds.Contains(action.Kind) && records.Any(record => record.Id == action.RecordId)
             && !executions.Any(previous => previous.RecordId == action.RecordId && previous.Event == action.Event
                 && previous.RuleId == action.RuleId && previous.Position < action.Position
-                && (previous.State == FormActionExecutionState.Pending || previous.State == FormActionExecutionState.InProgress)));
+                && (previous.State == FormActionExecutionState.Pending || previous.State == FormActionExecutionState.InProgress
+                    || previous.State == FormActionExecutionState.Uncertain)));
         if (createdBeforeUtc is { } cutoffUtc)
             ready = ready.Where(action => action.CreatedAtUtc <= cutoffUtc);
         return await ready.OrderBy(action => action.CreatedAtUtc).ThenBy(action => action.Id)

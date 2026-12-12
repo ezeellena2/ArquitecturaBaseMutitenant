@@ -15,4 +15,7 @@ internal sealed class FormNoticeDeliveryGuard(IFormRecordRepository records, For
         && await records.FindAsync(recordId, ct) is { SupersededAtUtc: null, VoidedAtUtc: null } record
         && record.LocationAccountId == locationAccountId
         && await privacy.AllowsAsync(locationAccountId, ct);
+
+    public async Task<bool> IsRecordCurrentAsync(Guid recordId, CancellationToken ct) =>
+        await records.FindAsync(recordId, ct) is { SupersededAtUtc: null, VoidedAtUtc: null };
 }

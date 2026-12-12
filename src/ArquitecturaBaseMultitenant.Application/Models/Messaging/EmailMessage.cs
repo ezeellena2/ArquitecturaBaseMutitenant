@@ -21,6 +21,10 @@ public sealed record EmailMessage(string To, string Subject, string HtmlBody, st
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public EmailNoticeRole? NoticeRole { get; init; }
 
+    /// <summary>La respuesta de un aviso de Formularios: si se anuló o se corrigió antes de salir, el canal no lo manda.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? NoticeRecordId { get; init; }
+
     public override string ToString() => "EmailMessage [redacted]";
 }
 

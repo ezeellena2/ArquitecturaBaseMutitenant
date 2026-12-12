@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -98,6 +99,61 @@ public sealed class FormRoleNoticeDeliveryTests(ApiFactory factory)
         Assert.False(await InTenantAsync(host.Services, tenantId, services =>
             FormActionRecipientQueryFilters.Unresolved(services.GetRequiredService<ApplicationDbContext>(), tenantId)
                 .AnyAsync(row => row.ExecutionId == execution.Id, Ct)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_queued_notice_of_a_voided_response_does_not_leave_and_is_not_applicable(bool whatsapp)
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Aviso de una anulada");
+        using var owner = client;
+        var member = await AddMemberAsync(host, tenantId);
+        if (whatsapp) await OpenChatsAsync(host, owner, tenantId, [member]);
+
+        var role = Role.Create("Aprueban visitas", null, RoleScope.Organization, null, []).Value;
+        var now = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var (definitionId, _, ids) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Visita", "ANU", 1, now);
+        // Un aviso de solo texto, sin PDF ni mapa: el canal igual comprueba que la respuesta siga vigente.
+        var action = whatsapp ? new FormRuleAction(FormRuleActionKind.NotifyRole) { RoleId = role.Id, Text = "Hay que aprobar {number}" }
+            : new FormRuleAction(FormRuleActionKind.SendEmail)
+            {
+                EmailRecipient = new FormRuleEmailRecipient(FormEmailRecipientKind.Address, null, null, "destino@example.test", null),
+                Text = "Hay que aprobar {number}",
+            };
+        var (record, execution) = await SeedAsync(host.Services, tenantId, ownerId, role, definitionId,
+            Assert.Single(ids), now, action, [member.MemberId]);
+        var queued = await InTenantAsync(host.Services, tenantId, async services =>
+        {
+            var effect = services.GetServices<IFormActionEffect>().Single(value => value.Kind == action.Kind);
+            var prepared = await effect.PrepareAsync(new FormActionContext(execution, record, action), Ct);
+            return await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+            {
+                await prepared.LockAsync(token);
+                return Result.Success(await prepared.ApplyAsync(record, execution, token));
+            }, CommitPolicy.OnSuccess, Ct);
+        });
+        Assert.True(queued.IsSuccess);
+        var voided = await InTenantAsync(host.Services, tenantId, services => services.GetRequiredService<IUnitOfWork>()
+            .ExecuteInTransactionAsync(async ct =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                (await db.Set<FormRecord>().SingleAsync(row => row.Id == record.Id, ct)).Void(ownerId, "Duplicada", now);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.True(voided.IsSuccess);
+
+        var recipient = await InTenantAsync(host.Services, tenantId, services => services.GetRequiredService<ApplicationDbContext>()
+            .Set<FormActionRecipient>().AsNoTracking().SingleAsync(row => row.ExecutionId == execution.Id, Ct));
+        var emailTransport = new EmailProbe();
+        var skipped = await DeliverAsync(host.Services, tenantId, recipient.OutboxMessageId!.Value, emailTransport);
+        Assert.Equal((OutboxAttemptOutcome.Rejected, StructuredActionErrors.RecordNotCurrentCode), (skipped.Outcome, skipped.SafeCode));
+        Assert.Empty(emailTransport.Destinations);
+        var delivery = await InTenantAsync(host.Services, tenantId, services =>
+            services.GetServices<IFormActionRecipientRetryChannel>().Single(value => value.Channel == recipient.Channel)
+                .ReadDeliveryAsync(recipient, Ct));
+        Assert.Equal((FormActionRecipientState.NotApplicable, (string?)null), (delivery.State, delivery.FailureCode));
     }
 
     private async Task<NoticeMember> AddMemberAsync(WebApplicationFactory<Program> host, Guid tenantId)

@@ -45,19 +45,28 @@ internal sealed class FormActionRetryGuard(FormActionModuleGuard module, FormAct
     internal static bool IsTechnicalFailure(FormActionExecution execution) => execution is
     { State: FormActionExecutionState.Failed, FailureCode: ExecutionFailedCode };
 
+    /// <summary>
+    /// «Reintentar» sobre un «Armar el PDF» en duda lo vuelve a armar en lugar de solo consultar: si sus copias ya quedaron, el
+    /// armado las encuentra y termina, porque se vinculan una sola vez bajo el bloqueo de la respuesta; si no, las arma.
+    /// </summary>
+    internal static bool RebuildsOnRetry(FormActionExecution execution) => execution.Kind == FormRuleActionKind.BuildPdf;
+
     internal async Task<bool> HasApprovalDecidersAsync(FormRecord record, FormRuleAction? definition, CancellationToken ct) =>
         definition is { Kind: FormRuleActionKind.RequestApproval, RoleId: { } roleId }
         && await roles.ApprovalFailureAsync(roleId, record, definition.SubmitterMayDecide == true, ct) is null;
 
     /// <summary>
     /// Un aviso que quedó sin PDF se reintenta solo cuando el «Armar el PDF» anterior de su regla ya lo dejó, por ejemplo después de
-    /// reintentarlo; antes daría la misma falla.
+    /// reintentarlo; antes daría la misma falla. Lo mismo un correo que la cola no pudo despachar porque no abrió su PDF, por
+    /// ejemplo con Formularios apagado: se reintenta cuando el PDF vuelve a estar (el módulo encendido lo comprueba quien reintenta).
     /// </summary>
     internal async Task<bool> CanRetryRecipientAsync(FormActionRecipient recipient, FormActionRecipientDeliveryRow delivery,
         FormActionExecution execution, CancellationToken ct)
     {
         if (!HasDestination(recipient) || !_channels.ContainsKey(recipient.Channel)) return false;
-        if (delivery is { State: FormActionRecipientState.Failed, FailureCode: NoPdfCode })
+        if (delivery is { State: FormActionRecipientState.Failed, FailureCode: NoPdfCode }
+            || recipient.Channel == FormActionRecipientChannel.Email
+            && delivery is { State: FormActionRecipientState.Failed, FailureCode: FormActionEmailDelivery.AttachmentUnavailableCode })
             return await documents.HasAttachmentSourceAsync(execution, ct);
         return CanRetryDelivery(recipient.Channel, delivery);
     }

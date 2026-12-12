@@ -49,7 +49,9 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
                 return OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true);
             }
         }
-        if (message.Attachments is not { Count: > 0 } && message.NoticeLocation is null && message.NoticeRole is null)
+        // Un correo de solo texto sale directo; el de un aviso de Formularios antes mira, con su organización, que la respuesta siga vigente.
+        if (message.Attachments is not { Count: > 0 } && message.NoticeLocation is null && message.NoticeRole is null
+            && (message.NoticeRecordId is null || tenantRunner is null || organizationId is null))
             return Receipt(await transport.SendAsync(message, cancellationToken));
         if (tenantRunner is null || organizationId is not { } tenant)
             return OutboxDeliveryReceipt.Rejected(message.NoticeRole is null ? AttachmentUnavailableCode : StructuredActionErrors.NoLongerInRoleCode,
@@ -81,6 +83,9 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
     private static async Task<string?> PrepareAsync(IServiceProvider services, EmailMessage message, List<EmailAttachment> prepared, CancellationToken ct)
     {
         var guard = services.GetService<IStructuredNoticeDeliveryGuard>();
+        // Lo primero: el aviso de una respuesta anulada o corregida no sale, tenga o no adjunto.
+        if (message.NoticeRecordId is { } recordId && (guard is null || !await guard.IsRecordCurrentAsync(recordId, ct)))
+            return StructuredActionErrors.RecordNotCurrentCode;
         var attachmentsReady = message.Attachments is not { Count: > 0 } attachments || await OpenAttachmentsAsync(services, attachments, prepared, ct);
         var locationReady = message.NoticeLocation is not { } point
             || guard is not null && await guard.CanDeliverLocationAsync(point.RecordId, point.LocationAccountId, ct);

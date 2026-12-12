@@ -12,6 +12,7 @@ internal static class FormActionRecipientQueryFilters
     {
         var failedMessages = context.OutboxMessages.AsNoTracking().Where(message => message.TenantId == tenantId
             && message.LastErrorCode != StructuredActionErrors.NoLongerInRoleCode
+            && message.LastErrorCode != StructuredActionErrors.RecordNotCurrentCode
             && (message.Status == OutboxStatus.Uncertain || message.Status == OutboxStatus.Cancelled
                 || (message.Status == OutboxStatus.Failed && message.NextAttemptAtUtc == null)));
         return context.Set<FormActionRecipient>().AsNoTracking().Where(recipient => recipient.TenantId == tenantId

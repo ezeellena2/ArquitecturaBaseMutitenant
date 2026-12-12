@@ -33,7 +33,7 @@ internal sealed class FormWhatsAppNoticeBuilder(IFormRecordDocumentRepository do
         if (string.IsNullOrWhiteSpace(text) && document is not null) text = message.DisplayNumber;
         var template = action.Template is { } selectedTemplate
             ? new StructuredActionTemplateInput(selectedTemplate.TemplateId, [.. selectedTemplate.Variables.Select(message.Render)]) : null;
-        return new(message.FormName, text, template, document, location);
+        return new(message.FormName, text, template, document, location) { RecordId = context.Record.Id };
     }
 }
 
@@ -42,8 +42,11 @@ internal sealed record FormWhatsAppNoticeContent(string FormName, string Text, S
 {
     internal static FormWhatsAppNoticeContent Invalid(string formName, string code) => new(formName, string.Empty, null, null, null, code);
 
+    /// <summary>La respuesta del aviso: el canal no lo manda si se anuló o se corrigió mientras esperaba.</summary>
+    internal Guid? RecordId { get; init; }
+
     internal StructuredActionMessage Address(Guid key, StructuredRecipient recipient, Guid? organizationRoleId) =>
-        new(key, recipient, Text, Template, Document, Location, new StructuredActionNotice(FormName), organizationRoleId);
+        new(key, recipient, Text, Template, Document, Location, new StructuredActionNotice(FormName), organizationRoleId, RecordId);
 
     public override string ToString() => nameof(FormWhatsAppNoticeContent);
 }

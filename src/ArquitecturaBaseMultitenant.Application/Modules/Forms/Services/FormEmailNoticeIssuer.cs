@@ -40,6 +40,7 @@ internal sealed class FormEmailNoticeIssuer(IEmailTemplateRenderer renderer, IOu
         {
             Attachments = attachment is null ? null : [attachment],
             NoticeLocation = hasLocation || locationAccount.HasValue ? new EmailNoticeLocation(action.Record.Id, locationAccount) : null,
+            NoticeRecordId = action.Record.Id,
             NoticeRole = action.Action.EmailRecipient?.RoleId is { } roleId && target.UserId is { } userId
                 ? new EmailNoticeRole(roleId, userId) : null,
         }, null);
