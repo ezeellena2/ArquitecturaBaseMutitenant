@@ -485,16 +485,10 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 ## Para después de la etapa 22-biblioteca
 
 - **Meta real (I1 de E10).** Publicar una copia en el número de la organización, enviarla desde Internos y responderla en un teléfono.
-- **De la segunda revisión del 2026-12-12** (los P2 ya se arreglaron):
-  - guardar el borrador de una plantilla no acota los largos de ítems, campos, mensajes y PDF (se validan recién al publicar) ni el tamaño del pedido;
-  - «Qué se publica» sale vacío si solo cambió la categoría, la descripción, el nombre, el prefijo, el botón, «Para quién es» o el diseño del PDF (`FormTemplateChangeBuilder`);
-  - `draftSavedAtUtc` toma `ModifiedAtUtc`, que también cambia al publicar y al retirar;
-  - `SourceTemplateCatalogs` viaja en el jsonb del borrador: si una copia de la versión anterior lo guarda durante un despliegue, las condiciones de ejemplo de catálogo llegan como no disponibles;
-  - `POST …/use` sin `prefix` arma el prefijo con el nombre y no con el sugerido;
-  - el `PlatformSettingsChanged` de plantillas y categorías no dice cuál cambió;
-  - front: «Todavía no se publicó.» dos veces en borrador, «Agregar regla» apagado sin motivo y la pestaña Catálogos sin orden por columna;
-  - medir el peor caso de uso (40 catálogos de 200 opciones) con el trigger de conteo;
-  - tests que faltan: 403 sin `platform.formtemplates.manage`, axe en el editor y los diálogos de Plataforma, y el recorrido que arme la plantilla por la pantalla.
+- **De la segunda revisión del 2026-12-12** (los P2 y casi todos los P3 se arreglaron en `22627c46` y en el front `670bd623`). Queda:
+  - `draftSavedAtUtc` toma `ModifiedAtUtc`, que también cambia al publicar y al retirar: pide una columna `DraftSavedAtUtc` (con migración, leída antes de escribirse);
+  - usar la plantilla del peor caso (40 catálogos de 200 opciones) tarda unos 6 s (medido el 2026-12-12: 7,3 s, 6,1 s y 5,9 s, con Docker local): si molesta, insertar las 8.000 opciones en lote;
+  - el recorrido que arma la plantilla por la pantalla.
 
 ## Verificación de la etapa 23-asistente
 
