@@ -33,6 +33,12 @@ public sealed record FormLifecycleResponse(int OpenSends, DateTime? LastExpiresA
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? HasFiles { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PendingApprovals { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HasWorkflow { get; init; }
+
     public bool AppOnly { get; init; }
     public bool LoadsInApp { get; init; }
 

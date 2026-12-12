@@ -60,6 +60,8 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
             Corrected = row.Corrected,
             HasPdf = row.HasPdf,
             SupersededBy = detail.SupersededBy,
+            PreviousRevisionId = detail.PreviousRevisionId,
+            CorrectionReason = detail.CorrectionReason,
             Version = detail.Version,
             CanCorrect = canChange,
             CanVoid = canChange,
@@ -67,6 +69,7 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
                 ? new FormWorkflowActorResponse(ActorName(names, detail.CorrectedByUserId), correctedAt) : null,
             Voided = detail.VoidedAtUtc is { } voidedAt && detail.VoidReason is { } reason
                 ? new FormRecordVoidedResponse(ActorName(names, detail.VoidedByUserId), voidedAt, reason) : null,
+            Rejection = detail.Rejection,
         };
     }
 

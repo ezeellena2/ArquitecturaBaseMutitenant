@@ -25,6 +25,11 @@ public interface IFormRecordReader
     /// </summary>
     Task<FormRecordDetailRow?> FindAsync(FormRecordQuery query, Guid recordId, CancellationToken ct);
 
+    Task<PagedResult<FormRecordHistoryRow>?> ListHistoryAsync(Guid definitionId, Guid recordId, Guid? ownerId,
+        FormRecordHistoryRequest request, CancellationToken ct);
+
+    Task<FormLifecycleWorkflowRow> ReadLifecycleWorkflowAsync(Guid definitionId, CancellationToken ct);
+
     /// <summary>
     /// La anterior, la siguiente, la posición y el total de una respuesta con los filtros y el orden de <paramref name="query"/>, los
     /// de la planilla; <c>null</c> si los filtros la dejan afuera o no existe.

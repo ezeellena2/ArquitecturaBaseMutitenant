@@ -22,3 +22,5 @@ Como en ArquitecturaBase, que lo programó el 2026-11-05, y corrigiendo en el lu
 - **en el chat,** la tarjeta conserva lo que llegó y suma al pie, en gris y con el ícono de información, «Después se corrigió: VIS-000126 quedó reemplazada por su corrección.» o «Después se anuló VIS-000127.». La copia de «Mensajes» no cambia: es lo que el cliente mandó.
 
 **Para corregir** se pide `GET …/correction` al empezar: la versión activa, con lo cargado llevado a ella, los ítems y los archivos que ya estaban; el aviso de lo que cambia sale de comparar esa versión con la de la respuesta, que el detalle ya trae (E15). Guardar es `POST …/corrections`, con el multipart de la E20 y la misma clave mientras no llegue la respuesta.
+
+El detalle por id trae `previousRevisionId` y `correctionReason` de esa revisión. Al abrir una antigua conserva el enlace a la anterior y el motivo aunque la revisión se encuentre en otra página del historial. En lo propio el enlace se verifica con la cuenta que pide la lectura.

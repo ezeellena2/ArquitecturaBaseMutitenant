@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
@@ -31,11 +30,10 @@ public sealed partial class BusinessFormEntryController
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOwnHistory([FromRoute] Guid id,
+    public async Task<IActionResult> GetOwnHistory([FromRoute] Guid id,
         [FromRoute] Guid recordId,
-        [FromQuery] FormWorkflowPageHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromQuery] FormWorkflowPageHttpQuery query, CancellationToken ct) =>
+        (await history.ListAsync(id, recordId, query.ToHistoryRequest(), own: true, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/own-records/{recordId:guid}/correction")]
     [ProducesResponseType<FormRecordCorrectionResponse>(200)]

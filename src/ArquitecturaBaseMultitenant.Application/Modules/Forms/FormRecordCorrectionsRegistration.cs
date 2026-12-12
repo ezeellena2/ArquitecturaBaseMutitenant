@@ -10,6 +10,7 @@ internal static class FormRecordCorrectionsRegistration
     internal static void AddFormRecordCorrections(this IServiceCollection services)
     {
         services.AddScoped<IFormRecordCorrectionService, FormRecordCorrectionService>();
+        services.AddScoped<IFormRecordHistoryService, FormRecordHistoryService>();
         services.AddScoped<FormRecordCorrectionResolver>();
         services.AddScoped<FormRecordCorrectionBuilder>();
         services.AddScoped<FormRecordCorrectionWriter>();

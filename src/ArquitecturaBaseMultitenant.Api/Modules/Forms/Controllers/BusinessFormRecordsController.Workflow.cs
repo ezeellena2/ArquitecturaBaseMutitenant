@@ -44,9 +44,8 @@ public sealed partial class BusinessFormRecordsController
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetHistory([FromRoute] Guid id,
+    public async Task<IActionResult> GetHistory([FromRoute] Guid id,
         [FromRoute] Guid recordId,
-        [FromQuery] FormWorkflowPageHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+        [FromQuery] FormWorkflowPageHttpQuery query, CancellationToken ct) =>
+        (await history.ListAsync(id, recordId, query.ToHistoryRequest(), own: false, ct)).ToActionResult(this);
 }

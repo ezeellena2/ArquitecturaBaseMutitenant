@@ -87,6 +87,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         ArgumentNullException.ThrowIfNull(row);
         var state = (await retirement.DescribeAsync([row.Id], ct)).GetValueOrDefault(row.Id);
         var canReadRecords = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.RecordsRead, ct);
+        var workflow = canReadRecords ? await records.ReadLifecycleWorkflowAsync(row.Id, ct) : null;
         return new FormLifecycleResponse(
             state?.OpenSends ?? 0,
             state?.LastExpiresAtUtc,
@@ -94,6 +95,8 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.DeactivatedAtUtc is null ? null : state?.Retirement)
         {
             HasFiles = canReadRecords ? await records.HasFilesAsync(row.Id, ct) : null,
+            PendingApprovals = workflow?.PendingApprovals,
+            HasWorkflow = workflow?.HasWorkflow,
             AppOnly = row.ActiveVersion?.AppOnly == true,
             LoadsInApp = row.ActiveVersion is { Audience: FormAudience.Employees or FormAudience.Both },
         };

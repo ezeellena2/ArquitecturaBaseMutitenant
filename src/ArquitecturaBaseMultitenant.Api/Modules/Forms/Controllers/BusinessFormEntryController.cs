@@ -27,7 +27,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [HasPermission(Permissions.Forms.RecordsCreate)]
 public sealed partial class BusinessFormEntryController(IFormEntryService entry, IFormEntrySubmitService submissions,
     IFormRecordQueryService records, IStoredFileService files, IFormRecordPdfService pdf, IFormRecordVoidService voids,
-    IFormRecordCorrectionService corrections) : ControllerBase
+    IFormRecordCorrectionService corrections, IFormRecordHistoryService history) : ControllerBase
 {
     [HttpGet("entry")]
     [ProducesResponseType<PagedResult<FormEntryListItemResponse>>(200)]
