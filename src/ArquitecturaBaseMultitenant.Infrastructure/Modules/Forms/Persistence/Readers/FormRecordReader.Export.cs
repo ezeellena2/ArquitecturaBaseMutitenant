@@ -1,4 +1,4 @@
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+﻿using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,7 +42,8 @@ internal sealed partial class FormRecordReader
 
         var tenantId = tenantContext.RequiredTenantId;
         Guid[] ids = [.. recordIds];
-        var rows = await FormRecordQueryFilters.Records(context, tenantId, query)
+        // Los ids salen de la lista del comienzo: una respuesta corregida mientras tanto sale como estaba, y no falta en el archivo.
+        var rows = await FormRecordQueryFilters.Records(context, tenantId, query, includeSuperseded: true)
             .Where(record => ids.Contains(record.Id))
             .Select(PageRow(tenantId, query.DefinitionId))
             .ToListAsync(ct);

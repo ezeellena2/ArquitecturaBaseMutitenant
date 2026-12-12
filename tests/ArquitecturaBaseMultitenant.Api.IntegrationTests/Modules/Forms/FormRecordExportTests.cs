@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
@@ -214,6 +214,33 @@ public sealed class FormRecordExportTests(ApiFactory factory)
         string[] commands = [.. log];
         Assert.Equal(3, commands.Count(command => command.Contains("FROM tenant.\"FormRecordValues\"", StringComparison.Ordinal)));
         Assert.DoesNotContain(commands, command => command.Contains("OFFSET", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task A_response_corrected_while_the_file_is_built_still_comes_as_it_was_when_it_started()
+    {
+        var world = await SeedAsync(factory, "Corregida", filler: 0);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(world.TenantId);
+        var reader = services.GetRequiredService<IFormRecordReader>();
+        var query = new FormRecordQuery(world.FormId, new HashSet<Guid>([world.VersionId]), null, null, new HashSet<Guid>(), false,
+            new HashSet<Guid>(), new HashSet<Guid>(), null, null, [], new FormRecordSort(FormRecordSortKey.Number, false));
+        Guid[] ids = [.. (await reader.ListExportIdsAsync(query, 10, [], Ct)).Select(row => row.Id)];
+        Assert.Equal(2, ids.Length);
+
+        // Entre la lista y su lote, alguien corrige la primera: la corrección la reemplaza por otra respuesta.
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var corrected = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            (await db.Set<FormRecord>().SingleAsync(record => record.Id == ids[0], ct)).Supersede(StartUtc.AddHours(1));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(corrected.IsSuccess);
+
+        var batch = await reader.ListExportBatchAsync(query, ids, withItems: false, Ct);
+        Assert.Equal(ids.Order(), batch.Rows.Select(row => row.Id).Order());
+        Assert.Contains(batch.Values, value => value.RecordId == ids[0]);
     }
 
     [Fact]
