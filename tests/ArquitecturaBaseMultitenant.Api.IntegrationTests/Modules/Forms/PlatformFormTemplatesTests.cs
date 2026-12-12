@@ -33,7 +33,7 @@ public sealed partial class PlatformFormTemplatesTests(ApiFactory factory) : ICl
     {
         using var client = FormsTestData.Client(host);
         var account = await AccountJourney.RegisterAsync(host, client, Ct);
-        await PlatformOperators.GrantAsync(host.Services, account.UserId, [PlatformPermissions.FormTemplates.Manage], Ct);
+        await PlatformOperators.GrantAsync(host.Services, account.UserId, [PlatformPermissions.Forms.ManageTemplates], Ct);
         await AccountJourney.AuthorizeAsync(client, "platform", Ct);
         var first = await CreateCategoryAsync(client, examples, "Logística", "Preparar catálogo");
         var initialVersion = first.Version;

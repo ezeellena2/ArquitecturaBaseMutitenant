@@ -31,6 +31,22 @@ public sealed partial class RouteIsolationMatrixTests
     {
         AddOwnRecordCases(cases);
         AddWorkflowPlaceholderCases(cases);
+        foreach (var route in new[]
+        {
+            "GET /api/platform/forms/templates/{id:guid}", "GET /api/platform/forms/templates/{id:guid}/versions",
+            "PUT /api/platform/forms/templates/{id:guid}/draft", "POST /api/platform/forms/templates/{id:guid}/publication-checks",
+            "POST /api/platform/forms/templates/{id:guid}/publish", "POST /api/platform/forms/templates/{id:guid}/retire",
+            "PUT /api/platform/forms/template-categories/{id:guid}", "POST /api/platform/forms/template-categories/{id:guid}/move",
+            "DELETE /api/platform/forms/template-categories/{id:guid}",
+        })
+            cases[route] = Shared("Las plantillas y las categorías de la biblioteca son globales y exigen el permiso de Plataforma");
+        foreach (var route in new[]
+        {
+            "GET /api/organization/forms/templates/{id:guid}", "GET /api/organization/forms/templates/{id:guid}/use-proposal",
+            "POST /api/organization/forms/templates/{id:guid}/use",
+        })
+            cases[route] = Shared("La biblioteca comparte la versión publicada. FormTemplateLibraryVisibilityTests y FormTemplateUseTests comprueban que cada organización solo ve y modifica sus copias");
+
         static string ForeignPath(World w) => $"{FormsRoot}/{w.B("forms.catalog")}";
         static Probe As(string path, object? body = null) => new(Caller.Business, path, body);
 

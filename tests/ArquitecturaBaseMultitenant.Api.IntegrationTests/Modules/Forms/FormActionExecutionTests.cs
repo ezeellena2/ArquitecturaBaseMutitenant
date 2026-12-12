@@ -628,6 +628,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
             SELECT to_regclass({table}) IS NOT NULL AS "Value"
             """).SingleAsync(Ct));
         await migrator.MigrateAsync(current, Ct);
+        await migrator.MigrateAsync(cancellationToken: Ct);
 
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(isolated, "Reversión de historial");
         using var http = client;
@@ -646,6 +647,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
             }, CommitPolicy.OnSuccess, Ct));
         Assert.True(recorded.IsSuccess);
 
+        await migrator.MigrateAsync(current, Ct);
         var refusal = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refusal.SqlState);
         Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(Ct));

@@ -1,5 +1,6 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -31,5 +32,6 @@ internal static class FormTemplateWriteGuard
     }
 
     private static ValidationError TooLong(string field, int maxLength) => FieldErrors.Validation(field,
-        ValidationTexts.MaxLength.Replace("{MaxLength}", maxLength.ToString(CultureInfo.CurrentCulture), StringComparison.Ordinal));
+        DisplayFormatter.FormatResource(ValidationTexts.MaxLength.Replace("{MaxLength}", "{0}", StringComparison.Ordinal),
+            CultureInfo.CurrentCulture, maxLength));
 }

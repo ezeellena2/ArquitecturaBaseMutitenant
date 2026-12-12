@@ -21,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Tags("Forms Platform management")]
 [Access(Access.Platform)]
 [InstalledModuleRoute(FormsApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]
-[HasPlatformPermission(PlatformPermissions.FormTemplates.Manage)]
+[HasPlatformPermission(PlatformPermissions.Forms.ManageTemplates)]
 public sealed class PlatformFormTemplatesController(IFormTemplateService templates, IFormTemplateCategoryService categories)
     : ControllerBase
 {

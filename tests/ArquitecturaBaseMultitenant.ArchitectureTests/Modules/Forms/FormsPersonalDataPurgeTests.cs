@@ -31,6 +31,9 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormDashboardSettings"] = Purged("AccountDeletionJob", "los ajustes personales del tablero (E15, B9): la baja de la cuenta los borra en cada organización con FormsAccountDeletionParticipant"),
         ["tenant.FormOrganizationSettings"] = Kept("el tope de archivo pertenece a la organización; conserva la autoría, como la auditoría"),
         ["platform.FormPlatformSettings"] = Kept("el tope global de archivo conserva la autoría del operador, como la auditoría de Plataforma"),
+        ["platform.FormTemplates"] = Kept("la plantilla global conserva la autoría de sus cambios y su retiro, como la auditoría de Plataforma"),
+        ["platform.FormTemplateVersions"] = Kept("la versión sellada conserva la atribución al operador que la publicó, como la auditoría de Plataforma"),
+        ["platform.FormTemplateCategories"] = Kept("la clasificación global conserva la autoría de sus cambios, como la auditoría de Plataforma"),
         ["tenant.FormVersions"] = Kept("la versión sellada del formulario (E14): conserva el id de quien la publicó, como la auditoría"),
         ["tenant.FormDefinitionStates"] = Kept("la fila de estado del formulario (E17): conserva el id de quien lo dio de baja, como la autoría de las versiones y las publicaciones; si la cuenta ya no tiene nombre, el detalle dice «Persona sin información»"),
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
@@ -94,6 +97,8 @@ public sealed class FormsPersonalDataPurgeTests
                 .SelectMany(ColumnsOf)
                 .Where(name => PersonalColumns.Any(hint => name.Contains(hint, StringComparison.Ordinal))
                     || ((table.Key is "tenant.FormOrganizationSettings" or "platform.FormPlatformSettings") && name is "CreatedBy" or "ModifiedBy")
+                    || ((table.Key is "platform.FormTemplates" or "platform.FormTemplateCategories" or "platform.FormTemplateVersions")
+                        && name is "CreatedBy" or "ModifiedBy" or "PublishedBy")
                     || ((table.Key is "tenant.FormRecords" or "tenant.FormRecordDocuments" or "tenant.FormActionRecipients") && name == "LocationAccountId")
                     || (table.Key == "tenant.FormRecordFiles" && name == "FileId")
                     || (table.Key == "tenant.FormRecordValues" && name == "NumberValue"))

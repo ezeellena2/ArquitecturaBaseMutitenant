@@ -1,12 +1,12 @@
 # Plataforma
 
-**Revisado:** 2026-12-06
+**Revisado:** 2026-12-12
 
 Administración global con access=platform, separada de Business. Los [operadores exclusivos](../decisions/0042-operadores-de-plataforma.md) tienen permisos individuales y no entran a organizaciones.
 
 ## Pantallas, rutas y estados 
 
-Las nueve páginas de Plataforma se montan lazy desde el manifiesto `src/layouts/navigation/platform.ts` del front. El permiso de entrada se aplica al enlace y a la ruta; las acciones y los grupos restringidos conservan su permiso propio. Los estados visuales de carga, error con reintento, vacío y sin coincidencias se usan donde corresponden; una ficha inexistente muestra la pantalla común de no encontrado y una ruta sin permiso, la de permiso denegado dentro del marco.
+Las páginas de Plataforma se montan lazy desde el manifiesto `src/layouts/navigation/platform.ts` del front y los aportes de los módulos. El permiso de entrada se aplica al enlace y a la ruta; las acciones y los grupos restringidos conservan su permiso propio. Los estados visuales de carga, error con reintento, vacío y sin coincidencias se usan donde corresponden; una ficha inexistente muestra la pantalla común de no encontrado y una ruta sin permiso, la de permiso denegado dentro del marco.
 
 | Pantalla | Ruta del front | Permiso de entrada | Estados y límites |
 |---|---|---|---|
@@ -19,6 +19,7 @@ Las nueve páginas de Plataforma se montan lazy desde el manifiesto `src/layouts
 | Publicar versión nueva | `/plataforma/legales/nueva` | `platform.legal.manage` | Fecha civil y texto por cultura habilitada, errores de campo, cambios sin guardar y confirmación sin motivo. |
 | Auditoría | `/plataforma/auditoria` | `platform.audit.read` | Búsqueda/filtros, cursor sin total, detalle en diálogo u hoja móvil; los ingresos no inventan IP. |
 | Configuración | `/plataforma/configuracion` | `platform.settings.read` para ver, `platform.settings.manage` para editar | Registro y altas, Contacto, Nombre y correos, Privacidad y retención, vigencias de la cola de salida, secciones de los módulos y cuotas; sin cambios/con cambios, validación, motivo y conflicto 409. La gracia fija de baja queda fuera del editor. |
+| Biblioteca de formularios | `/plataforma/formularios`, `/plataforma/formularios/:id` y `/plataforma/formularios/categorias` | `platform.formtemplates.manage` | Borrador, publicada y retirada. Publicar y retirar piden motivo. Las escrituras requieren confirmación reciente de identidad y protegen la versión frente a cambios concurrentes. |
 | Más (teléfono) | `/plataforma/mas` | Sesión `access=platform` | Identidad, Administración según permisos, Mi cuenta y Salir. No requiere un permiso de sección. |
 | Recuperar mi cuenta | `/recuperar` | Pública, sin sesión | Correo o teléfono anterior, método nuevo/código y pedido recibido; Phone nuevo requiere canal disponible. |
 
@@ -26,7 +27,7 @@ La fuente visual es el lienzo vigente del front (`docs/design/lienzo/README.md`)
 
 ## Operadores y permisos
 
-Una cuenta operadora tiene permisos individuales, elegidos de a uno del catálogo `PlatformPermissions`: nueve claves núcleo (decisión del usuario del 03/10), tres del Asistente y dos de WhatsApp (catorce con ambos módulos instalados). No hay roles de Plataforma: Owner y Support se retiraron con la [ADR 0042](../decisions/0042-operadores-de-plataforma.md). Los permisos de Plataforma son independientes de los roles privados de organización.
+Una cuenta operadora tiene permisos individuales del catálogo `PlatformPermissions`. Los módulos aportan permisos como «Administrar la biblioteca de formularios», en el grupo Formularios, que permite gestionar las plantillas globales y sus categorías. Los roles históricos Owner y Support se retiraron con la [ADR 0042](../decisions/0042-operadores-de-plataforma.md). Los permisos de Plataforma son independientes de los roles privados de organización.
 
 `platform.PlatformPermissionAssignments` tiene una asignación por UserId, con FK a la identidad global, los permisos en `text[]` y versión xmin. `PlatformPermissionAssignment` exige al menos un permiso (`Platform.Operator.PermissionsRequired`), solo claves del catálogo (`Platform.Operator.PermissionNotFound`) y ninguna repetida (`Platform.Operator.PermissionRepeated`); guarda los permisos en el orden del catálogo y su colección es de solo lectura. `PlatformPermissionService` consulta la asignación persistida sin cachear permisos revocables: exige cuenta Active y el indicador IsPlatformOperator; un indicador sin asignación nunca concede permisos.
 

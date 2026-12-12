@@ -41,7 +41,7 @@ internal sealed partial class FormsContractContributor
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
                 operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(platform ? "platform" : "business")!);
                 operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray(JsonValue.Create(
-                    platform ? PlatformPermissions.FormTemplates.Manage : Permissions.Forms.Manage)));
+                    platform ? PlatformPermissions.Forms.ManageTemplates : Permissions.Forms.Manage)));
                 operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(
                     platform ? "installed-management" : "feature:forms")!);
                 if (idempotent)

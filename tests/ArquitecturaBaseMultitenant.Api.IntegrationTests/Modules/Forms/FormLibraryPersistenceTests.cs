@@ -119,7 +119,7 @@ public sealed class FormLibraryPersistenceTests(ApiFactory factory)
         await PlatformOperators.GrantAsync(isolated.Services, manager.UserId,
             [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage], Ct);
         await PlatformOperators.GrantAsync(isolated.Services, already.UserId,
-            [PlatformPermissions.Operators.Manage, PlatformPermissions.FormTemplates.Manage], Ct);
+            [PlatformPermissions.Operators.Manage, PlatformPermissions.Forms.ManageTemplates], Ct);
         await PlatformOperators.GrantAsync(isolated.Services, reader.UserId, [PlatformPermissions.Accounts.Read], Ct);
 
         await using var admin = AdminContext(isolated);
@@ -132,9 +132,9 @@ public sealed class FormLibraryPersistenceTests(ApiFactory factory)
         var operators = new[] { manager.UserId, already.UserId, reader.UserId };
         var assignments = await admin.PlatformPermissionAssignments.AsNoTracking()
             .Where(row => operators.Contains(row.UserId)).ToDictionaryAsync(row => row.UserId, Ct);
-        Assert.Equal([PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage, PlatformPermissions.FormTemplates.Manage],
+        Assert.Equal([PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage, PlatformPermissions.Forms.ManageTemplates],
             assignments[manager.UserId].Permissions);
-        Assert.Equal([PlatformPermissions.Operators.Manage, PlatformPermissions.FormTemplates.Manage],
+        Assert.Equal([PlatformPermissions.Operators.Manage, PlatformPermissions.Forms.ManageTemplates],
             assignments[already.UserId].Permissions);
         Assert.Equal([PlatformPermissions.Accounts.Read], assignments[reader.UserId].Permissions);
         var evidence = Assert.Single(await admin.SecurityEvents.AsNoTracking().Where(row => row.Reason == reason

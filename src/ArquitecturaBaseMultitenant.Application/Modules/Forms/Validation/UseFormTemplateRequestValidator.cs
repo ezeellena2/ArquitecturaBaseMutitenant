@@ -10,6 +10,6 @@ internal sealed class UseFormTemplateRequestValidator : AbstractValidator<UseFor
     public UseFormTemplateRequestValidator()
     {
         RuleFor(request => request.Name).NotEmpty().WithMessage(_ => ValidationTexts.Required)
-            .MaximumLength(FormsTextLimits.FormName);
+            .MaximumLength(FormsTextLimits.FormName).WithMessage(_ => ValidationTexts.MaxLength);
     }
 }

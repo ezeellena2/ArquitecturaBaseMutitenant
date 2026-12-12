@@ -18,7 +18,7 @@ public sealed class FormLibraryContractTests
         Assert.True(check.GetProperty("x-recent-authentication").GetBoolean());
         Assert.True(publish.GetProperty("x-recent-authentication").GetBoolean());
         Assert.False(check.TryGetProperty("requestBody", out _));
-        Assert.Equal(PlatformPermissions.FormTemplates.Manage,
+        Assert.Equal(PlatformPermissions.Forms.ManageTemplates,
             Assert.Single(check.GetProperty("x-permissions").EnumerateArray()).GetString());
         Assert.Equal("installed-management", check.GetProperty("x-module-gate").GetString());
     }

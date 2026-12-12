@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -19,8 +20,8 @@ internal static class FormTemplateChangeBuilder
         var nextRules = IndexRules(latest.Rules);
         var previousRules = IndexRules(previous?.Rules ?? []);
         Add(changes, FormTemplateChangeTarget.Rule, nextRules, previousRules,
-            rule => rule.Number.ToString(CultureInfo.InvariantCulture),
-            rule => string.Format(CultureInfo.CurrentCulture, title, rule.Number));
+            rule => FormCatalogValueText.Number(rule.Number),
+            rule => DisplayFormatter.FormatResource(title, CultureInfo.CurrentCulture, rule.Number));
         return [.. changes.Take(FormTemplateLimits.Changes)];
     }
 

@@ -18,7 +18,7 @@ public sealed class FormTemplatePublishedCategoryTests(ApiFactory factory) : ICl
     {
         using var platform = FormsTestData.Client(factory);
         var account = await AccountJourney.RegisterAsync(factory, platform, Ct);
-        await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.FormTemplates.Manage], Ct);
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Forms.ManageTemplates], Ct);
         await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
         var (business, _, _) = await FormsTestData.BusinessAsync(factory, "Organización lectora de categorías publicadas");
         using var organization = business;
