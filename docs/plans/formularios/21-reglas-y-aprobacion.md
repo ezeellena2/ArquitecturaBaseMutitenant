@@ -160,7 +160,7 @@ Verificación local con Meta simulado y almacenamiento local. La [prueba real](2
 ## En el multitenant
 
 - **Datos de la organización:** reglas y ejecuciones con RLS. Wolverine entrega la señal durable en el alcance de la organización (ADR 0076).
-- **Workers:** el de acciones abre un scope por organización con `SetFromAccess(tenantId, TenantKind.Business)`, como `WhatsAppInboundProcessor`, y suma a `TenantScopeUsageTests`: un aviso en un chat vinculado escribe la copia compartida, y con `Enter`, que usa `TenantJobRunner`, ese guardado falla ([multitenancy](../../rules/multitenancy.md)). No toma nada con otro anillo de claves (`IKeyRingReadiness`, [concurrencia](../../rules/concurrencia.md)) ni reserva en una organización con `forms` apagada (0069 §5), que sigue al prenderla.
+- **Trabajos de fondo:** Wolverine entrega la señal a la organización con el ejecutor común, que espera un anillo de claves disponible. El consumidor valida `forms` y retoma cuando se habilita el módulo. Si el aviso genera una copia para el chat vinculado, la clase que la escribe verifica en la base la clase Business y usa `ITenantScope.Enter(tenantId, TenantKind.Business)` antes de la UoW. Su llamada va en la lista cerrada de `TenantScopeUsageTests`. [Aislamiento](../../rules/multitenancy.md).
 - **Feature `forms`:** las rutas la llevan.
 - **WhatsApp:** los avisos salen por el número de la organización.
 - **Almacenamiento:** los PDF se guardan en `StoredFiles` y conservan su vínculo en `FormRecordDocuments`. Leídos y retenidos por el núcleo de archivos (ADR 0075).
