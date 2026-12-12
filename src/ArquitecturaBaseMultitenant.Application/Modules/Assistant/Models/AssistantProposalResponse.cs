@@ -22,8 +22,28 @@ public sealed record AssistantProposalTargetResponse(Guid Id, string Label, uint
 /// Lo que el mensaje del historial y del SSE dice de su propuesta, con su estado guardado (nueva, reemplazada o aplicada); lo
 /// demás, también «no disponible» y «Sin confirmar», lo calcula el GET de la propuesta.
 /// </summary>
-public sealed record AssistantMessageProposalResponse(Guid Id, AssistantProposalKind Kind, string Action, int Version, AssistantProposalState State)
+public sealed record AssistantMessageProposalResponse(Guid Id, AssistantProposalKind Kind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Action,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Version, AssistantProposalState State)
 {
+    /// <summary>El turno sellado de autoría, visible solo para su dueño autorizado.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? TurnId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? CreatedId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? CatalogId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Content { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AssistantProposalUnavailableReason? UnavailableReason { get; init; }
+
+    public override string ToString() => nameof(AssistantMessageProposalResponse);
+
     public static AssistantMessageProposalResponse From(Guid id, string action, int version, Domain.Assistant.AssistantProposalStatus state) =>
         new(id, AssistantProposalKind.Action, action, version, state switch
         {
@@ -42,6 +62,9 @@ public sealed record AssistantProposalAppliedRequest(uint? Version);
 public enum AssistantProposalKind
 {
     [JsonStringEnumMemberName("action")] Action,
+    [JsonStringEnumMemberName("form")] Form,
+    [JsonStringEnumMemberName("catalog")] Catalog,
+    [JsonStringEnumMemberName("catalogImport")] CatalogImport,
 }
 
 public enum AssistantProposalState

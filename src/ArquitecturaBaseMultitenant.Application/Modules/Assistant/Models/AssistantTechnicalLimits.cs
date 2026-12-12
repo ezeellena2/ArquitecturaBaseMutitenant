@@ -4,6 +4,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
 public static class AssistantTechnicalLimits
 {
+    public const int MaxAudioBytes = 1_000_000;
     public static IReadOnlyList<string> AttachmentMediaTypes { get; } = Array.AsReadOnly(Domain.Common.FileMediaTypes.Images.Append(Domain.Common.FileMediaTypes.Pdf).ToArray());
     public const int MaxAttachmentBytes = 10 * 1024 * 1024;
     public const int MaxAttachments = 5;

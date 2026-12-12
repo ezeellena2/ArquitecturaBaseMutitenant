@@ -144,6 +144,10 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? AssistantActionId { get; init; }
 
+    /// <summary>Distingue el enlace al motivo del documento, sin cargar datos de su lectura.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppDocumentAction? DocumentAction { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Transcript { get; init; }
 
@@ -152,6 +156,8 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
 
     public WhatsAppChatMessageResponse WithoutFiles() => this with { File = null, Form = Form?.WithoutFiles() };
 }
+
+public enum WhatsAppDocumentAction { Proposed, Asked }
 
 public sealed record WhatsAppFormNoticeResponse(WhatsAppFormNoticeKind Kind, string FormName);
 

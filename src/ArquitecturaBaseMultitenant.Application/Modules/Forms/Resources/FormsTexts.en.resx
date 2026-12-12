@@ -340,4 +340,18 @@
   <data name="Action.missingforms.dismiss@1.Name" xml:space="preserve"><value>Dismiss a missing form topic</value></data>
   <data name="Action.missingforms.dismiss@1.Description" xml:space="preserve"><value>Dismisses a topic that needs a form after confirming the selected topic.</value></data>
   <data name="AuditSummary.FormMissingTopic" xml:space="preserve"><value>Changed the status of a topic with no form</value></data>
+  <data name="Forms.Document.NotFound" xml:space="preserve"><value>We couldn't find that document.</value></data>
+  <data name="Forms.Document.AlreadyResolved" xml:space="preserve"><value>That document was already confirmed or discarded.</value></data>
+  <data name="Forms.Document.ValidationFailed" xml:space="preserve"><value>Some values don't pass the validations.</value></data>
+  <data name="Forms.Document.Duplicate" xml:space="preserve"><value>Already loaded in {0} on {1}.</value></data>
+  <data name="Forms.Document.BudgetExhausted" xml:space="preserve"><value>Reading limit reached; it stays for review.</value></data>
+  <data name="Forms.Document.InboxForbidden" xml:space="preserve"><value>You don't handle the inbox it came from.</value></data>
+  <data name="Forms.Document.NotDiscarded" xml:space="preserve"><value>That document isn't discarded.</value></data>
+  <data name="Forms.Draft.ReadingInvalid" xml:space="preserve"><value>Check the document reading.</value></data>
+  <data name="Forms.Proposal.NotFound" xml:space="preserve"><value>That proposal is no longer available.</value></data>
+  <data name="Forms.Proposal.Replaced" xml:space="preserve"><value>A newer proposal replaced it.</value></data>
+  <data name="Forms.Proposal.NameInUse" xml:space="preserve"><value>There's already one with that name.</value></data>
+  <data name="Forms.Proposal.ChatUnavailable" xml:space="preserve"><value>I didn't create it: this chat is no longer with the assistant, or your account is no longer linked to this number.</value></data>
+  <data name="Forms.Catalog.NotProposed" xml:space="preserve"><value>That catalog isn't waiting for approval.</value></data>
+  <data name="Forms.Catalog.ApprovalPending" xml:space="preserve"><value>To activate it, use “Approve and activate”.</value></data>
 </root>

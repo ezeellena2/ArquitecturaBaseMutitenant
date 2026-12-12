@@ -9,5 +9,25 @@ public sealed record WhatsAppAssistantActionResponse(string? CaseName, Conversat
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AssistantName { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppDocumentReasonResponse? DocumentReason { get; init; }
+
     public override string ToString() => nameof(WhatsAppAssistantActionResponse);
+}
+
+public sealed record WhatsAppDocumentReasonResponse
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Recognized { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Read { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Uncertain { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Verified { get; init; }
+
+    public override string ToString() => nameof(WhatsAppDocumentReasonResponse);
 }

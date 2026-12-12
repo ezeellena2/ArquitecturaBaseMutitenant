@@ -23,6 +23,16 @@ public sealed record FormDetailResponse(Guid Id, string Name, string Prefix, boo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? OfferWhen { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormReadingResponse? Reading { get; init; }
+    public FormReadingTemplateResponse? ReadingTemplate { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutoLoad { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AutoLoadBlockedReason { get; init; }
+
     public bool WhatsAppConnected => HasConnectedNumber;
 
     public override string ToString() => nameof(FormDetailResponse);

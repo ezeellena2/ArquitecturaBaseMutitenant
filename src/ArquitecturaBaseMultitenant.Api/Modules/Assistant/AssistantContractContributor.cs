@@ -3,6 +3,7 @@ using System.Resources;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
@@ -19,7 +20,11 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
         DescribeProposals(document);
         if (document.Components?.Schemas?.TryGetValue("AssistantAttachmentSummaryResponse", out var attachmentSchema) == true
             && attachmentSchema is OpenApiSchema attachment && attachment.Properties?["mediaType"] is OpenApiSchema mediaType)
-            mediaType.Enum = AssistantTechnicalLimits.AttachmentMediaTypes.Select(value => (JsonNode)JsonValue.Create(value)!).ToList();
+            mediaType.Enum = AssistantTechnicalLimits.AttachmentMediaTypes.Concat([
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "text/csv",
+            ]).Distinct(StringComparer.Ordinal).Select(value => (JsonNode)JsonValue.Create(value)!).ToList();
         if (document.Components?.Schemas?.TryGetValue("SendAssistantMessageHttpRequest", out var sendSchema) == true
             && sendSchema is OpenApiSchema send && send.Properties?["attachmentIds"] is OpenApiSchema ids)
             ids.MaxItems = AssistantTechnicalLimits.MaxAttachments;
@@ -28,13 +33,15 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
             foreach (var (method, operation) in item.Operations ?? [])
             {
                 var errors = Errors(path, method);
+                if (IsAudio(path) && operation.Responses?.ContainsKey("501") == true)
+                    errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
                 var declaredStatuses = errors.Select(error => System.Text.Json.JsonSerializer.Serialize(error.Status)).ToHashSet(StringComparer.Ordinal);
                 foreach (var status in operation.Responses?.Keys.ToArray() ?? [])
                     if (int.TryParse(status, out var code) && code >= 400 && !declaredStatuses.Contains(status)) operation.Responses!.Remove(status);
                 var idempotent = IsIdempotent(path, method);
                 var mode = path.EndsWith("/messages", StringComparison.Ordinal) ? "DurableStream"
                     : path.EndsWith("/conversations", StringComparison.Ordinal) || path.Contains("/quick/", StringComparison.Ordinal)
-                        || path.EndsWith("/attachments", StringComparison.Ordinal) ? "DurableReference" : "BufferedJson";
+                        || path.EndsWith("/attachments", StringComparison.Ordinal) || IsAudio(path) ? "DurableReference" : "BufferedJson";
                 HttpContractDocumentation.Describe(document, path, method,
                     "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. "
                     + "Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. "
@@ -58,6 +65,7 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
                 DescribeFiles(operation, path, method);
                 DescribeQuery(operation, path);
                 DescribeHeaders(operation, path);
+                DescribeAudio(operation, path, method);
                 EnrichRateLimitExamples(operation);
             }
     }

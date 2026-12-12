@@ -126,4 +126,7 @@
   <data name="Assistant.Agent.NotFound" xml:space="preserve"><value>No encontramos el asistente.</value></data>
   <data name="Assistant.Agent.NameDuplicate" xml:space="preserve"><value>Ya hay un asistente con ese nombre.</value></data>
   <data name="Assistant.Agent.PrimaryRequired" xml:space="preserve"><value>El principal no se da de baja.</value></data>
+  <data name="Assistant.Audio.NotFound" xml:space="preserve"><value>No encontramos ese audio.</value></data>
+  <data name="Assistant.Audio.Unreadable" xml:space="preserve"><value>No pudimos usar ese audio. Grabalo de nuevo.</value></data>
+  <data name="Assistant.Audio.NotReady" xml:space="preserve"><value>El audio todavía se está pasando a texto.</value></data>
 </root>

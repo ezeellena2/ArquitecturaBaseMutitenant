@@ -126,4 +126,7 @@
   <data name="Assistant.Agent.NotFound" xml:space="preserve"><value>We couldn't find the assistant.</value></data>
   <data name="Assistant.Agent.NameDuplicate" xml:space="preserve"><value>There's already an assistant with that name.</value></data>
   <data name="Assistant.Agent.PrimaryRequired" xml:space="preserve"><value>The main assistant can't be deactivated.</value></data>
+  <data name="Assistant.Audio.NotFound" xml:space="preserve"><value>We couldn't find that audio.</value></data>
+  <data name="Assistant.Audio.Unreadable" xml:space="preserve"><value>We couldn't use that audio. Record it again.</value></data>
+  <data name="Assistant.Audio.NotReady" xml:space="preserve"><value>The audio is still being transcribed.</value></data>
 </root>

@@ -340,4 +340,18 @@
   <data name="Action.missingforms.dismiss@1.Name" xml:space="preserve"><value>Descartar un tema de formularios</value></data>
   <data name="Action.missingforms.dismiss@1.Description" xml:space="preserve"><value>Descarta un tema que necesita un formulario, después de confirmar cuál es.</value></data>
   <data name="AuditSummary.FormMissingTopic" xml:space="preserve"><value>Cambió el estado de un tema sin formulario</value></data>
+  <data name="Forms.Document.NotFound" xml:space="preserve"><value>No encontramos ese documento.</value></data>
+  <data name="Forms.Document.AlreadyResolved" xml:space="preserve"><value>Ese documento ya se confirmó o se descartó.</value></data>
+  <data name="Forms.Document.ValidationFailed" xml:space="preserve"><value>Hay datos que no pasan las validaciones.</value></data>
+  <data name="Forms.Document.Duplicate" xml:space="preserve"><value>Ya se cargó en {0} el {1}.</value></data>
+  <data name="Forms.Document.BudgetExhausted" xml:space="preserve"><value>Se llegó al tope de lectura; queda para revisar.</value></data>
+  <data name="Forms.Document.InboxForbidden" xml:space="preserve"><value>No atendés la bandeja de donde llegó.</value></data>
+  <data name="Forms.Document.NotDiscarded" xml:space="preserve"><value>Ese documento no está descartado.</value></data>
+  <data name="Forms.Draft.ReadingInvalid" xml:space="preserve"><value>Revisá la lectura de documentos.</value></data>
+  <data name="Forms.Proposal.NotFound" xml:space="preserve"><value>Esa propuesta ya no está disponible.</value></data>
+  <data name="Forms.Proposal.Replaced" xml:space="preserve"><value>Esa propuesta se reemplazó por una más nueva.</value></data>
+  <data name="Forms.Proposal.NameInUse" xml:space="preserve"><value>Ya hay uno con ese nombre.</value></data>
+  <data name="Forms.Proposal.ChatUnavailable" xml:space="preserve"><value>No lo creé: este chat ya no está con el asistente o tu cuenta ya no está vinculada a este número.</value></data>
+  <data name="Forms.Catalog.NotProposed" xml:space="preserve"><value>Ese catálogo no espera aprobación.</value></data>
+  <data name="Forms.Catalog.ApprovalPending" xml:space="preserve"><value>Para activarlo, usá «Aprobar y activar».</value></data>
 </root>

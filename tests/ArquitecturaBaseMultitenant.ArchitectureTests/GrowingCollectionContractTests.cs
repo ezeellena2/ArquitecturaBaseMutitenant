@@ -49,6 +49,8 @@ public sealed class GrowingCollectionContractTests
         "FormRuleTemplate.variables", "FormRuleTemplateOptionResponse.variables", "FormWorkflowActivityResponse.recipients",
         // Las relaciones directas de la respuesta y las opciones ya referenciadas por las sugerencias de un formulario (E23).
         "FormRecordDetailResponse.chain", "FormSuggestionSourceResponse.selectedOptions",
+        // Las facetas resumen las relaciones del filtro aplicado y las validaciones acompañan un dato del documento (E25).
+        "FormDocumentFacetsResponse.forms", "FormDocumentFacetsResponse.companies", "FormDocumentFieldResponse.validationCodes",
         // Las columnas de un dataset y las filas de un reporte, con el tope del motor (ADR 0074, D2).
         "AssistantReportResponse.columns", "AssistantReportResponse.rows",
     };

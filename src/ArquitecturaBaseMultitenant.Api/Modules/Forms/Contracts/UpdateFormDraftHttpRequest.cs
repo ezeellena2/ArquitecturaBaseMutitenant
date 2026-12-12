@@ -11,5 +11,8 @@ public sealed record UpdateFormDraftHttpRequest(string? Name, string? Prefix, Fo
     [JsonConverter(typeof(NormalizedClearableStringJsonConverter))]
     public string? OfferWhen { get; init; }
 
+    public FormReadingHttpInput? Reading { get; init; }
+    public bool? AutoLoad { get; init; }
+
     public override string ToString() => nameof(UpdateFormDraftHttpRequest);
 }

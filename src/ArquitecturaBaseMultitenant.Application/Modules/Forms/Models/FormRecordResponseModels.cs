@@ -272,6 +272,10 @@ public sealed record FormRecordDetailResponse(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FormRecordEnteredByResponse? EnteredBy { get; init; }
 
+    /// <summary>El documento de origen, visible según el acceso vigente a su bandeja.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormRecordSourceDocumentResponse? SourceDocument { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateTime? LocationRequested { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -460,4 +464,10 @@ public sealed record FormDashboardSettingsResponse(
     IReadOnlyDictionary<string, string> CountBy)
 {
     public override string ToString() => nameof(FormDashboardSettingsResponse);
+}
+
+public sealed record FormRecordSourceDocumentResponse(Guid Id, string FileName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReviewedBy = null)
+{
+    public override string ToString() => nameof(FormRecordSourceDocumentResponse);
 }

@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Assistant.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.RateLimiting;
@@ -7,6 +8,7 @@ using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
@@ -22,6 +24,47 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant.Controllers;
 public sealed class BusinessAssistantController(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports,
     IAssistantProposalService proposals, IAssistantReportService reports) : AssistantControllerBase(service, attachments, exports)
 {
+    [HttpPost("audio")]
+    [AssistantUploadSlot]
+    [IdempotencyDurable(RememberMalformedMultipart = true)]
+    [Idempotent(Mode = IdempotencyMode.DurableReference)]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType<AssistantAudioAcceptedResponse>(202)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(413)]
+    [ProducesProblem(422)]
+    [ProducesProblem(429)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult UploadAudio([FromForm] AssistantAudioUploadHttpRequest request) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("audio/{requestId:guid}")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<AssistantAudioStatusResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetAudio([FromRoute] Guid requestId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("audio/{requestId:guid}/file")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<byte[]>(200, "audio/webm", "audio/mp4")]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult DownloadAudio([FromRoute] Guid requestId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
     /// <summary>La propuesta de quien pide, con su estado calculado al leer (ADR 0068 §9).</summary>
     [HttpGet("proposals/{proposalId:guid}")]
     [ProducesResponseType<AssistantProposalResponse>(200)]

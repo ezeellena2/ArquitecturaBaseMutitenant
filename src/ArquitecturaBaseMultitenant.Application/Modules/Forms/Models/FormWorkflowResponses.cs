@@ -82,7 +82,7 @@ public sealed record FormWorkflowApprovalResponse(Guid TaskId, FormApprovalState
 
 public enum FormWorkflowMoment { Received, Approval, Approved, Rejected, Corrected, Voided }
 
-public enum FormWorkflowActivityKind { Action, Decision, Correction, Void }
+public enum FormWorkflowActivityKind { Action, Decision, Correction, Void, DocumentPass }
 
 public sealed record FormExecutionLastRequestResponse(FormExecutionLastRequestKind Kind, string By, DateTime AtUtc);
 

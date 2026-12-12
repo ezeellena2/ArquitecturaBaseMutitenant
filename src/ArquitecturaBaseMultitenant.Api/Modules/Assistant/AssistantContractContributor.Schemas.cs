@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.OpenApi;
@@ -12,8 +13,23 @@ internal sealed partial class AssistantContractContributor
     private static void DescribeProposals(OpenApiDocument document)
     {
         if (document.Components?.Schemas?.TryGetValue("AssistantProposalResponse", out var schema) == true
-            && schema is OpenApiSchema proposal && proposal.Properties?["values"] is OpenApiSchema values)
-            values.MaxItems = AssistantTechnicalLimits.MaxProposalFields;
+            && schema is OpenApiSchema proposal && proposal.Properties is { } properties)
+        {
+            if (properties["values"] is OpenApiSchema values)
+                values.MaxItems = AssistantTechnicalLimits.MaxProposalFields;
+            properties["kind"] = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [JsonValue.Create("action")!] };
+        }
+        if (document.Components?.Schemas?.TryGetValue(nameof(AssistantMessageProposalResponse), out var summary) == true
+            && summary is OpenApiSchema message && message.Properties is { } messageProperties)
+        {
+            message.Required?.Remove("action");
+            message.Required?.Remove("version");
+            messageProperties["content"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Description = "Contenido de la propuesta de autoría. Los formularios comparten la forma de FormAuthoringFormContent.",
+            };
+        }
     }
 
     /// <summary>Las fallas del proveedor (ADR 0064 §7), el proveedor desconocido (§6) y la conversación no disponible.</summary>
@@ -59,9 +75,22 @@ internal sealed partial class AssistantContractContributor
         schema.Maximum = Convert.ToString(maximum, System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    private static void DescribeAudioRecording(IDictionary<string, IOpenApiSchema> schemas)
+    {
+        if (!schemas.TryGetValue(nameof(AssistantAudioRecordingResponse), out var value)
+            || value is not OpenApiSchema { Properties: { } audio }) return;
+        if (audio["mediaTypes"] is OpenApiSchema { Items: OpenApiSchema media } list)
+        {
+            list.MaxItems = AudioTypes.Length;
+            media.Enum = AudioTypes.Select(type => (JsonNode)JsonValue.Create(type)!).ToList();
+        }
+        DescribeAgentMaximum(audio, "maxBytes", 1, AssistantTechnicalLimits.MaxAudioBytes);
+    }
+
     private static void DescribeSchemas(OpenApiDocument document)
     {
         var schemas = document.Components!.Schemas!;
+        DescribeAudioRecording(schemas);
         schemas["AssistantMoney"] = new OpenApiSchema
         {
             Type = JsonSchemaType.Object,

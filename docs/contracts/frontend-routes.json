@@ -39,6 +39,7 @@
   "/org/formularios/catalogos/:id",
   "/org/formularios/catalogos/nuevo",
   "/org/formularios/configuracion",
+  "/org/formularios/documentos",
   "/org/formularios/faltan",
   "/org/formularios/nuevo",
   "/org/pagina",

@@ -194,6 +194,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         foreach (var (path, item) in document.Paths.Where(pair => pair.Key.StartsWith(Prefix, StringComparison.Ordinal)))
             foreach (var (method, operation) in item.Operations ?? [])
             {
+                if (DocumentPermissions(path, method).Length != 0) continue;
                 HttpContractDocumentation.Describe(document, path, method,
                     "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. "
                     + Description(path, method),
@@ -210,6 +211,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
                     if (response.Content?.ContainsKey("application/json") == true)
                     { response.Content.Remove("text/plain"); response.Content.Remove("text/json"); }
             }
+        DescribeDocumentOperations(document);
     }
 
     /// <summary>Los POST que crean o aplican llevan Idempotency-Key; las vistas previas no escriben y no la llevan.</summary>

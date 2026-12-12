@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -51,6 +52,8 @@ internal sealed partial class AssistantContractContributor
         new(404, AssistantErrors.ReportNotFoundCode, null, Resource(AssistantErrors.ReportNotFoundCode, "es"), Resource(AssistantErrors.ReportNotFoundCode, "en")),
         new(409, AssistantErrors.ReportUnavailableCode, null, Resource(AssistantErrors.ReportUnavailableCode, "es"), Resource(AssistantErrors.ReportUnavailableCode, "en")),
         new(409, AssistantErrors.ReportTooManyRowsCode, null, Resource(AssistantErrors.ReportTooManyRowsCode, "es"), Resource(AssistantErrors.ReportTooManyRowsCode, "en")),
+        new(404, "Assistant.Audio.NotFound", null, Resource("Assistant.Audio.NotFound", "es"), Resource("Assistant.Audio.NotFound", "en")),
+        new(400, "Assistant.Audio.Unreadable", "file", Resource("Assistant.Audio.Unreadable", "es"), Resource("Assistant.Audio.Unreadable", "en")),
     ];
 
     private static List<HttpContractError> Errors(string path, HttpMethod method)
@@ -71,8 +74,13 @@ internal sealed partial class AssistantContractContributor
                 HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"), HttpContractDocumentation.CoreError(409, "Request.InProgress")]);
         if (method == HttpMethod.Put || method == HttpMethod.Delete || path.Contains("/quick/", StringComparison.Ordinal) || path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/attachments", StringComparison.Ordinal))
             list.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
+        if (path == AudioPath && method == HttpMethod.Post)
+        {
+            list.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "requestId"));
+            list.Add(HttpContractDocumentation.CoreError(413, ApiErrorCodes.InvalidRequest, "file"));
+        }
         foreach (var error in ModuleErrors)
-            if (Applies(error.Code, path, method)) list.Add(error);
+            if (IsAudio(path) ? AppliesToAudio(error.Code, method) : Applies(error.Code, path, method)) list.Add(error);
         foreach (var (field, key) in ValidationFields(path, method))
             list.Add(new HttpContractError(400, "Validation.Failed", field, Resource("Assistant.Validation." + key, "es"), Resource("Assistant.Validation." + key, "en")));
         return list;
@@ -155,6 +163,9 @@ internal sealed partial class AssistantContractContributor
     private static string Description(string path, HttpMethod method)
     {
         if (IsProposal(path)) return ProposalDescription(path);
+        if (IsAudio(path)) return method == HttpMethod.Post
+            ? "Recibe una grabación para transcribirla con el cupo de IA de la organización. El mismo requestId y los mismos bytes reutilizan la transcripción."
+            : "Lee el estado o el archivo privado de una grabación de quien pide, en la misma organización.";
         if (IsReport(path)) return path.EndsWith("/export", StringComparison.Ordinal)
             ? $"Descarga del reporte de un mensaje (ADR 0074, pilar 2), solo de quien pide: xlsx o csv (con ; y BOM), con la cultura de la cuenta y todas las filas hasta {AssistantTechnicalLimits.ReportExportRows}; más es 409 Assistant.Report.TooManyRows con maxRows. Vuelve a ejecutar la consulta guardada con los permisos de ahora: sin el dataset, el permiso, el módulo o con una persona dada de baja, 409 Assistant.Report.Unavailable con reason (dataset, module, permission o subject). La de otra persona u organización es 404 Assistant.Report.NotFound. Usa la cuota de la conversación."
             : $"Reporte de un mensaje (ADR 0074, pilar 2), solo de quien pide: la de otra persona u organización es 404 Assistant.Report.NotFound. Vuelve a ejecutar la consulta guardada con los permisos de ahora y devuelve columnas con su nombre en la cultura de quien pide, las primeras {AssistantTechnicalLimits.QuickRows} filas y totalRows. Si ya no se puede, 200 con unavailable (dataset, module, permission o subject), sin columnas ni filas; sin dataset, también sin título.";

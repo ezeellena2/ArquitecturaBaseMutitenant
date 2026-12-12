@@ -10,6 +10,9 @@ public sealed record FormTemplateDraft(string? Name, string? Description, string
     IReadOnlyList<FormTemplateCatalog> Catalogs, IReadOnlyList<FormTemplateRule> Rules,
     FormTemplatePdfDesign? PdfDesign = null, int Format = FormTemplateLimits.Format)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormReadingResponse? Reading { get; init; }
+
     private static readonly JsonSerializerOptions StoredJson = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,

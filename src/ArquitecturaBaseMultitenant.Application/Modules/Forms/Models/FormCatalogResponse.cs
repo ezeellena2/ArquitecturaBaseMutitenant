@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -13,7 +14,22 @@ public sealed record FormCatalogResponse(Guid Id, string Name, string? Descripti
     FormCatalogFilters? Filters, IReadOnlyList<FormCatalogReference>? Roles, IReadOnlyList<FormCatalogReference>? Companies,
     FormCatalogSample? Sample, bool IsActive, bool Usable, FormCatalogUnusableReason? UnusableReason, bool CanManage,
     FormCatalogItemCounts ItemCounts, DateTime ModifiedAtUtc, string? ModifiedBy, uint Version, IReadOnlyList<FormCatalogFieldDetail> Fields,
-    FormCatalogPresentationDetail Presentation, FormCatalogPresentationIssues PresentationIssues, int? UsedByCount);
+    FormCatalogPresentationDetail Presentation, FormCatalogPresentationIssues PresentationIssues, int? UsedByCount)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormCatalogProposalResponse? Proposal { get; init; }
+}
+
+public enum FormCatalogProposalChannel
+{
+    [JsonStringEnumMemberName("home")] Home,
+    [JsonStringEnumMemberName("whatsApp")] WhatsApp,
+}
+
+public sealed record FormCatalogProposalResponse(string? RequestedBy, FormCatalogProposalChannel Channel, DateTime RequestedAtUtc)
+{
+    public override string ToString() => nameof(FormCatalogProposalResponse);
+}
 
 /// <summary>
 /// Un campo de las opciones (E13): su identidad, su clave fija, su nombre, su tipo y sus reglas. <see cref="SourceCatalogId"/> y

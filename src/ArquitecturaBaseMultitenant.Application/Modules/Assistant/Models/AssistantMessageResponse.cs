@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
 /// <summary>
@@ -5,4 +7,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 /// reporte (ADR 0074, pilar 2).
 /// </summary>
 public sealed record AssistantMessageResponse(Guid Id, AssistantMessageRole Role, string Text, AssistantMessageStatus Status, DateTime CreatedAtUtc, uint Version, IReadOnlyList<AssistantAttachmentSummaryResponse> Attachments, IReadOnlyList<AssistantLinkResponse> Links, AssistantRating? Rating,
-    AssistantMessageProposalResponse? Proposal = null, AssistantMessageReportResponse? Report = null);
+    AssistantMessageProposalResponse? Proposal = null, AssistantMessageReportResponse? Report = null)
+{
+    /// <summary>La grabación transcrita de un mensaje del Inicio de la organización.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AssistantMessageAudioResponse? Audio { get; init; }
+}

@@ -57,6 +57,10 @@ public sealed record FormLibraryItemResponse(Guid Id, string Name, string? Descr
 public sealed record FormLibraryDetailResponse(Guid Id, int VersionNumber, string Name, string? Description,
     FormTemplateCategoryLabel Category, FormAudience Audience, string SuggestedPrefix, string SubmitLabel,
     IReadOnlyList<FormTemplateQuestion> Questions, IReadOnlyList<FormDraftTitle> Titles, IReadOnlyList<FormTemplateCatalog> Catalogs,
-    IReadOnlyList<FormTemplateRule> Rules, bool HasPdfDesign, FormTemplateUseResponse? UsedIn);
+    IReadOnlyList<FormTemplateRule> Rules, bool HasPdfDesign, FormTemplateUseResponse? UsedIn)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormReadingResponse? Reading { get; init; }
+}
 
 public sealed record FormTemplateUseProposalResponse(string Name, string Prefix);

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -10,4 +11,10 @@ public sealed record AssistantStateResponse(bool Configured, bool CanConfigure, 
 {
     public bool MonthlyLimitReached { get; init; }
     public DateTime? MonthlyResetAtUtc { get; init; }
+
+    /// <summary>Los tipos y el tamaño que admite la grabación en el Inicio de esta organización.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AssistantAudioRecordingResponse? AudioRecording { get; init; }
 }
+
+public sealed record AssistantAudioRecordingResponse(IReadOnlyList<string> MediaTypes, int MaxBytes);
