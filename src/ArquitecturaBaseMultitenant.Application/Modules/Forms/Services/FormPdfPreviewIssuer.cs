@@ -24,7 +24,7 @@ internal sealed class FormPdfPreviewIssuer(IFormPdfRenderer renderer, FormPdfOrg
             design, design.IncludeOrganizationHeader ? organization : null,
             [.. sections.Select(section => new FormPdfContentSection(section.Title, [.. section.Questions
                 .Select(question => Field(question, questions, sample, culture))]))],
-            design.IncludeApprover ? string.Format(culture.Profile.Culture, FormsTexts.Get("Pdf.ApprovedBy", culture.Profile), sample) : null);
+            design.IncludeApprover ? DisplayFormatter.FormatResource(FormsTexts.Get("Pdf.ApprovedBy", culture.Profile), culture.Profile, sample) : null);
         return new StoredFileResponse(renderer.Render(example, ct), FileMediaTypes.Pdf,
             FormPdfFieldsPolicy.FileName(design.Name), StoredFileDelivery.Inline);
     }
