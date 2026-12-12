@@ -152,5 +152,6 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
     }
 
     public void Add(WhatsAppChat chat) { context.RequireTransaction(); _ = tenant.RequiredTenantId; context.Set<WhatsAppChat>().Add(chat); }
+    public void Add(WhatsAppChatModeChange change) { context.RequireTransaction(); _ = tenant.RequiredTenantId; context.Set<WhatsAppChatModeChange>().Add(change); }
     public void Add(WhatsAppChatMessage message) { context.RequireTransaction(); _ = tenant.RequiredTenantId; context.Set<WhatsAppChatMessage>().Add(message); }
 }

@@ -36,6 +36,7 @@ public interface IWhatsAppChatRepository
 
     Task ClearReceivedLocationsAsync(Guid userId, CancellationToken ct);
     void Add(WhatsAppChat chat);
+    void Add(WhatsAppChatModeChange change);
     void Add(WhatsAppChatMessage message);
     /// <summary>Un mensaje de esa conversación, para cambiarlo; null si es de otra.</summary>
     Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct);

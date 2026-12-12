@@ -369,6 +369,7 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
             case ("tenant.WhatsAppOrganizationSettings", "whatsapp_chat_retention_discovery"):
             case ("tenant.WhatsAppChatMessages", "whatsapp_chat_retention_discovery"):
             case ("tenant.WhatsAppChatFiles", "whatsapp_chat_file_retention_discovery"):
+            case ("tenant.WhatsAppChatModeChanges", "whatsapp_chat_mode_retention_discovery"):
             case ("tenant.WhatsAppChats", "whatsapp_chat_retention_discovery"):
             case ("engagement.WhatsAppConversationLinks", "whatsapp_chat_retention_discovery"):
             case ("engagement.WhatsAppLinkedMessages", "whatsapp_chat_retention_discovery"):

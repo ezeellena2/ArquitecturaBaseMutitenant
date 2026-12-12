@@ -42,6 +42,21 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
             """).ToArrayAsync(ct), chat => chat.LastMessagePreview);
     }
 
+    public Task<int> PurgeExpiredModeChangesAsync(DateTime beforeUtc, int limit, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        return context.Database.ExecuteSqlInterpolatedAsync($"""
+            WITH expired AS (
+                SELECT "Id" FROM tenant."WhatsAppChatModeChanges"
+                WHERE "TenantId" = {tenantId} AND "ChangedAtUtc" <= {beforeUtc}
+                ORDER BY "ChangedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
+            )
+            DELETE FROM tenant."WhatsAppChatModeChanges"
+            WHERE "TenantId" = {tenantId} AND "Id" IN (SELECT "Id" FROM expired)
+            """, ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppConversationLink>> ListExpiredLinkPreviewsAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
         context.RequireTransaction();

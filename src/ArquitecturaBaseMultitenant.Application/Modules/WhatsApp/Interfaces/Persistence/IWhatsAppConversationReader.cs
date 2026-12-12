@@ -46,5 +46,10 @@ public sealed record WhatsAppConversationRow(Guid Id, WhatsAppInbox? Inbox, Guid
     WhatsAppNumberStatus ChannelStatus, uint Version, bool LinkedToAccount = false, WhatsAppConsent? ContactConsent = null, string? ChannelWabaId = null,
     DateTime? ChannelRestrictedUntilUtc = null, bool ChannelIsPermanentlyRestricted = false, WhatsAppConversationLastFormResponse? LastForm = null)
 {
+    public WhatsAppAttentionMode? AttentionMode { get; init; }
+    public bool? Pinned { get; init; }
+    public DateTime? NeedsPersonAtUtc { get; init; }
+    public WhatsAppNeedsPersonReason? NeedsPersonReason { get; init; }
+
     public override string ToString() => nameof(WhatsAppConversationRow);
 }

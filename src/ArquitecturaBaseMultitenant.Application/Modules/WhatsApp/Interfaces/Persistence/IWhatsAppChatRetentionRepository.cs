@@ -13,6 +13,7 @@ public interface IWhatsAppChatRetentionRepository
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredChatsAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>Los mensajes con texto o autor creados hasta <paramref name="beforeUtc"/>.</summary>
     Task<IReadOnlyList<WhatsAppChatMessage>> ListExpiredMessagesAsync(DateTime beforeUtc, int limit, CancellationToken ct);
+    Task<int> PurgeExpiredModeChangesAsync(DateTime beforeUtc, int limit, CancellationToken ct);
     /// <summary>Las conversaciones con vista previa cuyo último mensaje es de hasta <paramref name="beforeUtc"/>.</summary>
     Task<IReadOnlyList<WhatsAppChat>> ListExpiredPreviewsAsync(DateTime beforeUtc, int limit, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppConversationLink>> ListExpiredLinkPreviewsAsync(DateTime beforeUtc, int limit, CancellationToken ct);

@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 /// Conversación de la organización en una bandeja: Clientes, con su contacto, o Internos, con el miembro activo cuyo
 /// teléfono verificado escribió (ADR 0038). Una por número, remitente y bandeja.
 /// </summary>
-public sealed class WhatsAppChat : WhatsAppChatBase, ITenantOwned
+public sealed partial class WhatsAppChat : WhatsAppChatBase, ITenantOwned
 {
     private WhatsAppChat() { }
     public Guid TenantId { get; private set; }

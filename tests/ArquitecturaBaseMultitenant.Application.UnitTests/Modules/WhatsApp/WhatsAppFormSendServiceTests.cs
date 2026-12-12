@@ -722,6 +722,7 @@ public sealed partial class WhatsAppFormSendServiceTests
         public Task<IReadOnlyList<WhatsAppChat>> ListByTeamAsync(Guid teamId, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct) => throw new NotSupportedException();
         public void Add(WhatsAppChat chat) => throw new NotSupportedException();
+        public void Add(WhatsAppChatModeChange change) => throw new NotSupportedException();
     }
 
     private sealed class FakeSessionRepository : IWhatsAppFlowSessionRepository

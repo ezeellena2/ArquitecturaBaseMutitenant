@@ -381,6 +381,7 @@ public sealed class WhatsAppAttentionParityUnitTests
             throw new NotSupportedException();
         public Task ClearReceivedLocationsAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
         public void Add(WhatsAppChat chat) => throw new NotSupportedException();
+        public void Add(WhatsAppChatModeChange change) => throw new NotSupportedException();
         public void Add(WhatsAppChatMessage message) => throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
             throw new NotSupportedException();

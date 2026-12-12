@@ -6767,6 +6767,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AssigneeUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AttentionMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasDefaultValue("Person");
+
                     b.Property<bool>("AwaitingReply")
                         .HasColumnType("boolean");
 
@@ -6796,6 +6803,21 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("MemberUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("NeedsPersonAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NeedsPersonReason")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("Pinned")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("StartedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -6804,6 +6826,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("TeamId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("TurnDueAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
@@ -6837,6 +6862,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Inbox", "TeamId", "WaitingSinceUtc");
 
                     b.HasIndex(new[] { "TenantId", "Inbox", "AssigneeUserId", "LastMessageAtUtc", "Id" }, "IX_WhatsAppChats_Assignee");
+
+                    b.HasIndex(new[] { "TenantId", "Inbox", "LastMessageAtUtc", "Id" }, "IX_WhatsAppChats_NeedsPerson")
+                        .HasFilter("\"NeedsPersonAtUtc\" IS NOT NULL");
 
                     b.HasIndex(new[] { "TenantId", "Inbox", "LastMessageAtUtc", "Id" }, "IX_WhatsAppChats_Untaken")
                         .HasFilter("\"AssigneeUserId\" IS NULL");
@@ -7008,6 +7036,52 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ChatId", "CreatedAtUtc", "Id");
 
                     b.ToTable("WhatsAppChatMessages", "tenant");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChatModeChange", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ChangedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("PreviousMode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "ChangedByUserId")
+                        .HasFilter("\"ChangedByUserId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ChangedAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppChatModeChanges_Retention");
+
+                    b.HasIndex("TenantId", "ChatId", "ChangedAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppChatModeChanges_Chat");
+
+                    b.ToTable("WhatsAppChatModeChanges", "tenant");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppCodeQuota", b =>
@@ -7510,6 +7584,46 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_WhatsAppFlowSessions_Recipient", "(\"Inbox\" = 'Internal' AND \"RecipientContactId\" IS NULL) OR (\"Inbox\" = 'Customers' AND \"RecipientUserId\" IS NULL AND \"RecipientContactId\" IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppInboxAttention", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("IdleMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Inbox")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("ReturnRule")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "Inbox")
+                        .IsUnique();
+
+                    b.ToTable("WhatsAppInboxAttention", "tenant");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppLinkedMessage", b =>
@@ -12303,6 +12417,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChatModeChange", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChat", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ChatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppCodeQuotaIp", b =>
                 {
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppCodeQuota", null)
@@ -12388,6 +12511,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "RecipientContactId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppInboxAttention", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppLinkedMessage", b =>

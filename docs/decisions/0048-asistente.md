@@ -2,6 +2,8 @@
 
 Estado: aceptada el 2026-10-07 por el dueño del producto. Las decisiones D1–D26 están en la tabla de esta ADR; D6 se resuelve en esta ADR. La [0049](0049-precisiones-whatsapp-y-asistente.md) precisa mensajes personales, destinatarios de alertas y alcance diario el 2026-10-08. **Precisión 2026-11-18 (traspaso 15):** la [0064](0064-reglas-de-toda-la-ia.md) fija para toda la IA cuándo vuelve el cupo, las subidas, lo que se borra con una conversación (también sus audios y lecturas, que suma a la D14), las fallas del proveedor, el apagado y el control del anillo de claves (D2 y D19); sin programar. **Precisión 2026-11-23:** la [0068](0068-acciones-del-asistente.md) fija cómo el asistente crea, edita y elimina (D8): la IA prepara, la persona confirma en la pantalla de siempre y guarda la ruta de siempre.
 
+**Precisión 2026-12-12 · Etapa 23.** En los chats de WhatsApp de una organización, el Asistente propone acciones del menú de seis clases de la [0054](0054-respuestas-redactadas-por-el-asistente.md). WhatsApp valida la propuesta y ejecuta las acciones según la [0070](0070-motor-que-contesta-whatsapp.md). Las acciones de guardado en el Inicio siguen la decisión D8 con la precisión de la [0068](0068-acciones-del-asistente.md).
+
 ## Contexto
 
 El dueño del producto quiere un chat como Claude o Codex en el inicio de Plataforma, de la empresa y de la persona, que responda solo sobre el sistema. La plataforma lo provee y cada organización puede, si la plataforma la habilita, usar su propia clave.

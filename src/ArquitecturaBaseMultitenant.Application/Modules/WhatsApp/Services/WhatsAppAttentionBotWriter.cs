@@ -24,7 +24,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
     WhatsAppConversationLinkWriter links, TimeProvider clock)
 {
     internal async Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer, bool newConversation,
-        DateTime occurredAtUtc, bool isUnsubscribe, CancellationToken ct)
+        DateTime occurredAtUtc, bool isUnsubscribe, CancellationToken ct, bool enablesMenu = true)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (await WhatsAppServiceReplyPolicy.BotWindowAsync(context.Channel, chat.WindowOpenUntilUtc, nowUtc, channels, zones, ct)
@@ -34,7 +34,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         var bot = await bots.GetAsync(channel.Id, null, ct) ?? await resolver.OrganizationAsync(channel.Id, ct);
         if (customer is null)
         {
-            if (newConversation && bot.EmployeesTeamId is { } team && await teamGuard.LockAndExistsAsync(platform: false, team, ct))
+            if (enablesMenu && newConversation && bot.EmployeesTeamId is { } team && await teamGuard.LockAndExistsAsync(platform: false, team, ct))
                 chat.RouteToTeam(team);
             return;
         }
@@ -59,7 +59,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
             return;
         }
         // Una persona ya la atiende o la espera un equipo: el bot no se mete.
-        if (chat.IsAttended) return;
+        if (!enablesMenu || chat.IsAttended) return;
         if (BotButtons.ParseOption(replyId) is { } optionId && bot.FindOption(optionId) is { } option)
         {
             if (option.Action == WhatsAppBotAction.Team && option.TeamId is { } teamId)

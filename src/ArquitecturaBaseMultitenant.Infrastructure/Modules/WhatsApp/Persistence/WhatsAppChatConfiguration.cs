@@ -18,8 +18,14 @@ internal sealed class WhatsAppChatConfiguration : IEntityTypeConfiguration<Whats
         WhatsAppChatMapping.Configure(builder, WhatsAppChatContentConverter.Organization);
         builder.Property(value => value.Inbox).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.LastFormMessageId);
+        builder.Property(value => value.AttentionMode).HasConversion<string>().HasMaxLength(TextLimits.ShortName)
+            .HasDefaultValue(WhatsAppAttentionMode.Person);
+        builder.Property(value => value.Pinned).HasDefaultValue(false);
+        builder.Property(value => value.NeedsPersonReason).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.HasIndex(value => new { value.TenantId, value.ChannelId, value.WaId, value.Inbox }).IsUnique();
         builder.HasIndex(value => new { value.TenantId, value.Inbox, value.LastMessageAtUtc, value.Id });
+        builder.HasIndex(value => new { value.TenantId, value.Inbox, value.LastMessageAtUtc, value.Id }, "IX_WhatsAppChats_NeedsPerson")
+            .HasFilter("\"NeedsPersonAtUtc\" IS NOT NULL");
         // KAN-118: «Sin tomar» y el conteo de la insignia miran solo AssigneeUserId IS NULL; «Mías» filtra por AssigneeUserId
         // dentro de la bandeja, en el orden de último mensaje. El conteo de tomadas por integrante usa el segundo cuando las
         // personas pedidas tienen una parte de la bandeja; si tienen casi toda, puede leerla por otro (TenantId, Inbox, …). La

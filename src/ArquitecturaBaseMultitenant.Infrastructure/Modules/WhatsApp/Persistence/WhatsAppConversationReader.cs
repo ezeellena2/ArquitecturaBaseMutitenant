@@ -42,7 +42,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         {
             WhatsAppConversationFilter.Untaken => rows.Where(row => row.AssigneeUserId == null),
             WhatsAppConversationFilter.Mine => rows.Where(row => row.AssigneeUserId == userId),
-            WhatsAppConversationFilter.NeedsPerson => rows.Where(_ => false),
+            WhatsAppConversationFilter.NeedsPerson => rows.Where(row => row.NeedsPersonAtUtc != null),
             _ => rows,
         };
         var page = await rows.ApplySearch(request.Search, row => row.ContactName, row => row.WaId)
@@ -231,6 +231,10 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                    Version = chat.Version,
                    ChannelWabaId = channel.WabaId,
                    ContactConsent = customer == null ? null : customer.Consent,
+                   AttentionMode = chat.AttentionMode,
+                   Pinned = chat.Pinned,
+                   NeedsPersonAtUtc = chat.NeedsPersonAtUtc,
+                   NeedsPersonReason = chat.NeedsPersonReason,
                };
     }
 
@@ -397,7 +401,13 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             filePreview ?? row.LastMessagePreview, row.LastMessageAtUtc, row.AwaitingReply,
             row.TeamId, row.TeamName, row.AssigneeUserId, row.AssigneeMemberId, row.LastInboundAtUtc, row.ChannelId, row.ChannelNumber,
             row.ChannelStatus, row.Version, row.Linked, row.ContactConsent, row.ChannelWabaId,
-            row.ChannelRestrictedUntilUtc, row.ChannelIsPermanentlyRestricted, lastForm);
+            row.ChannelRestrictedUntilUtc, row.ChannelIsPermanentlyRestricted, lastForm)
+        {
+            AttentionMode = row.AttentionMode,
+            Pinned = row.Pinned,
+            NeedsPersonAtUtc = row.NeedsPersonAtUtc,
+            NeedsPersonReason = row.NeedsPersonReason,
+        };
 
     private IQueryable<MessageProjection> Project<T>(IQueryable<T> messages) where T : WhatsAppChatMessageBase =>
         from message in messages
@@ -490,6 +500,10 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         public bool Linked { get; init; }
         public WhatsAppConsent? ContactConsent { get; init; }
         public string? ChannelWabaId { get; init; }
+        public WhatsAppAttentionMode? AttentionMode { get; init; }
+        public bool? Pinned { get; init; }
+        public DateTime? NeedsPersonAtUtc { get; init; }
+        public WhatsAppNeedsPersonReason? NeedsPersonReason { get; init; }
     }
 
     private sealed record LastFormProjection(

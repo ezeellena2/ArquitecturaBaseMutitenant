@@ -1,0 +1,107 @@
+namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+public sealed partial class WhatsAppChat
+{
+    public WhatsAppAttentionMode AttentionMode { get; private set; } = WhatsAppAttentionMode.Person;
+    public bool Pinned { get; private set; }
+    public DateTime? NeedsPersonAtUtc { get; private set; }
+    public WhatsAppNeedsPersonReason? NeedsPersonReason { get; private set; }
+    public DateTime? ResolvedAtUtc { get; private set; }
+    public DateTime? TurnDueAtUtc { get; private set; }
+
+    public void SetInitialAttention(WhatsAppAttentionMode mode)
+    {
+        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        if (LastInboundAtUtc is not null || IsAttended) throw new InvalidOperationException("The chat already received attention.");
+        AttentionMode = mode;
+    }
+
+    public WhatsAppChatModeChange? ChangeAttention(WhatsAppAttentionMode mode, bool pinned, Guid? changedBy, DateTime nowUtc) =>
+        UpdateAttention(mode, pinned, WhatsAppChatModeChangeReason.Manual, changedBy, nowUtc);
+
+    private WhatsAppChatModeChange? UpdateAttention(WhatsAppAttentionMode mode, bool pinned, WhatsAppChatModeChangeReason reason,
+        Guid? changedBy, DateTime nowUtc)
+    {
+        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        RequireUtc(nowUtc);
+        Pinned = pinned;
+        if (mode == AttentionMode) return null;
+
+        var change = WhatsAppChatModeChange.Create(Id, AttentionMode, mode, reason, changedBy, nowUtc);
+        AttentionMode = mode;
+        TurnDueAtUtc = null;
+        ResolvedAtUtc = null;
+        if (mode == WhatsAppAttentionMode.Assistant)
+        {
+            RestartWithBot();
+            ClearNeedsPerson();
+        }
+        return change;
+    }
+
+    public WhatsAppChatModeChange? BeginManualAttention(Guid userId, DateTime nowUtc)
+    {
+        var change = ChangeAttention(WhatsAppAttentionMode.Person, Pinned, userId, nowUtc);
+        ClearNeedsPerson();
+        ResolvedAtUtc = null;
+        return change;
+    }
+
+    public WhatsAppChatModeChange? ReturnAttention(WhatsAppInboxAttention? settings, DateTime receivedAtUtc)
+    {
+        RequireUtc(receivedAtUtc);
+        if (settings is not { Mode: WhatsAppAttentionMode.Assistant } || AttentionMode == settings.Mode
+            || Pinned || NeedsPersonAtUtc is not null || receivedAtUtc <= LastMessageAtUtc
+            || !settings.IsReturnDue(LastMessageAtUtc, ResolvedAtUtc, receivedAtUtc))
+            return null;
+
+        return UpdateAttention(settings.Mode, pinned: false, WhatsAppChatModeChangeReason.Returned, changedBy: null, receivedAtUtc);
+    }
+
+    public WhatsAppChatModeChange? HandoffAttention(WhatsAppNeedsPersonReason reason, DateTime nowUtc)
+    {
+        if (AttentionMode != WhatsAppAttentionMode.Assistant) return null;
+        var change = UpdateAttention(WhatsAppAttentionMode.Person, Pinned, WhatsAppChatModeChangeReason.Handoff, changedBy: null, nowUtc);
+        NeedsPersonAtUtc = nowUtc;
+        NeedsPersonReason = reason;
+        return change;
+    }
+
+    public void PinAttention(bool pinned) => Pinned = pinned;
+
+    public void ResolveAttention(DateTime nowUtc)
+    {
+        RequireUtc(nowUtc);
+        ResolvedAtUtc ??= nowUtc;
+    }
+
+    public void ObserveAttentionInbound(DateTime receivedAtUtc)
+    {
+        RequireUtc(receivedAtUtc);
+        if (ResolvedAtUtc is { } resolved && receivedAtUtc > resolved) ResolvedAtUtc = null;
+    }
+
+    public bool ScheduleAttentionTurn(DateTime dueAtUtc)
+    {
+        RequireUtc(dueAtUtc);
+        if (AttentionMode != WhatsAppAttentionMode.Assistant) return false;
+        TurnDueAtUtc = dueAtUtc;
+        return true;
+    }
+
+    public bool IsAttentionTurnCurrent(DateTime dueAtUtc) =>
+        AttentionMode == WhatsAppAttentionMode.Assistant && TurnDueAtUtc == dueAtUtc;
+
+    public bool CompleteAttentionTurn(DateTime dueAtUtc)
+    {
+        if (!IsAttentionTurnCurrent(dueAtUtc)) return false;
+        TurnDueAtUtc = null;
+        return true;
+    }
+
+    private void ClearNeedsPerson()
+    {
+        NeedsPersonAtUtc = null;
+        NeedsPersonReason = null;
+    }
+}

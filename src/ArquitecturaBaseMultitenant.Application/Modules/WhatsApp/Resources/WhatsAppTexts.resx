@@ -744,10 +744,6 @@
 
   <data name="WhatsApp.ChatLink.NotFound" xml:space="preserve"><value>No encontramos ese chat.</value></data>
   <data name="WhatsApp.ChatLink.AlreadyLinked" xml:space="preserve"><value>Este chat ya está vinculado.</value></data>
-  <data name="WhatsApp.AssistantAction.NotFound" xml:space="preserve"><value>No encontramos esa acción del asistente.</value></data>
-  <data name="WhatsApp.Suggestion.AlreadyHandled" xml:space="preserve"><value>La sugerencia ya se mandó o se descartó.</value></data>
-  <data name="WhatsApp.UnansweredTopic.NotFound" xml:space="preserve"><value>No encontramos ese tema.</value></data>
-  <data name="WhatsApp.Assistant.DailyReplyLimit" xml:space="preserve"><value>Llegó al tope de {0} respuestas de hoy.</value></data>
-  <data name="WhatsApp.Assistant.DailyOfferLimit" xml:space="preserve"><value>Llegó al tope de ofrecimientos del día.</value></data>
-  <data name="WhatsApp.Assistant.MonthlyLimit" xml:space="preserve"><value>El asistente no está disponible: se agotó el tope de IA del mes.</value></data>
+  <data name="WhatsApp.Attention.Invalid" xml:space="preserve"><value>Revisá este dato de atención.</value></data>
+  <data name="WhatsApp.Chat.NotAssistantMode" xml:space="preserve"><value>La conversación no está en modo Asistente.</value></data>
 </root>

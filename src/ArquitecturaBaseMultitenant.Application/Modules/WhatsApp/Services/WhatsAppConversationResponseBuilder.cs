@@ -146,6 +146,10 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
                 row.AssigneeUserId == Me)
             {
                 LastForm = row.LastForm,
+                AttentionMode = row.AttentionMode,
+                Pinned = row.Pinned,
+                NeedsPerson = row.NeedsPersonAtUtc is { } atUtc && row.NeedsPersonReason is { } reason
+                    ? new WhatsAppNeedsPersonResponse(atUtc, reason.ToString()) : null,
             });
         }
         return result;

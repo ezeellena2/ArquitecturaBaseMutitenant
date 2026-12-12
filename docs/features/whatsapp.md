@@ -47,6 +47,12 @@ Las rutas de atención están en el [contrato](../contracts/openapi.json).
 - **Ayuda (B7, decisión 14):** cada área con pantallas tiene su artículo es/en en `Infrastructure/Modules/Assistant/Help/Articles/whatsapp/` (Chats, Contactos, Difusiones, Administrar WhatsApp, Consultas y WhatsApp de la plataforma, y Mensajes), con el permiso de su pantalla; los de organización y el personal piden el módulo `whatsapp`. `WhatsAppHelpArticleTests` (en las pruebas del asistente, porque necesita los dos módulos) cruza las rutas del front (`frontend-routes.json`) con el índice: una pantalla nueva sin su artículo rompe la prueba.
 - **Permisos de entrada (D3):** solo el Dueño recibe los cuatro de organización. La migración `20261013222720_WhatsAppAttentionPermissions` los agrega a los Dueños existentes y suma los dos de Plataforma a las asignaciones con `platform.operators.manage`, con su `SecurityEvent`.
 
+## Modo de atención (E23)
+
+- Cada bandeja de organización tiene su modo inicial y su regla de retorno. La inactividad y la resolución se evalúan al llegar un mensaje. Una conversación fijada conserva su modo.
+- Tomar o responder cambia el chat a atención manual, quita «Necesita una persona» e invalida el turno que estaba pendiente. Pasar a Asistente requiere `whatsapp.manage` además del permiso de atender la bandeja. El menú del bot se usa en Clientes en atención manual.
+- El historial de cambios de modo conserva la fecha, el motivo y la cuenta cuando intervino una persona. La baja de cuenta borra esa atribución. El historial vence con el plazo de retención de la organización y se purga en el mismo trabajo que el contenido del chat.
+
 ## Fotos y documentos del chat (E18)
 
 - **Entrada:** `DownloadChatMedia` procesa medios en la cola `whatsapp`. Verifica el contenido y el hash antes de asociarlo al mensaje; el chat muestra el estado de la descarga. La retención libera el archivo y su miniatura, incluso en mensajes sin texto ni autor.

@@ -94,6 +94,12 @@ Lo decidió el dueño del producto con los datos de Meta verificados ese día ([
 
 - **Retención:** el texto de los mensajes de los chats pasa a guardarse **90 días por defecto** desde su creación, con plazo configurable por organización (de 1 día al máximo que fija Plataforma, 3.650 por defecto) y aparte para el número de Plataforma; un mensaje vencido queda como hecho sin contenido y se purga por lotes (`TenantJobRunner`, programado en la B18 de la segunda parte de la base; ver [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad)). Apagar el módulo sigue sin borrar datos.
 
+### Enmienda del 2026-12-12 · Atención con Casos
+
+- En cada bandeja de una organización se elige si los chats nuevos se atienden manualmente o con el Asistente y cuándo vuelven al modo configurado. La regla se evalúa al llegar un mensaje. Una conversación fijada conserva su modo.
+- El Asistente atiende con Casos conforme a la [0070](0070-motor-que-contesta-whatsapp.md). El bot de menú queda en Clientes con atención manual. Internos conserva su derivación al equipo cuando corresponde. Tomar o responder desde la bandeja pasa la conversación a atención manual y deja sin efecto el turno pendiente.
+- WhatsApp registra cada cambio de modo con su fecha y la cuenta que lo hizo, cuando intervino una persona. La baja de una cuenta conserva el hecho y quita su atribución.
+
 ## Alternativas descartadas
 
 - Un bot por persona B2C: Meta no da la API a personas, y no tiene un caso de uso.
@@ -101,7 +107,7 @@ Lo decidió el dueño del producto con los datos de Meta verificados ese día ([
 - Una lista de teléfonos internos aparte de las cuentas: se mantiene dos veces y el acceso no se corta solo cuando alguien deja la organización.
 - Que la plataforma le pague a Meta y les cobre a las organizaciones: exige ser Solution Partner y manejar facturación ajena. Se puede sumar si WhatsApp pasa a ser parte de un plan pago.
 - Un canal de chat web propio para que la persona escriba desde la plataforma: es un segundo canal entero y parte la conversación en dos.
-- Sub-menús en el bot, IA y avisos push al celular: quedan para después. La vista «Recorrido» del bot ya está pensada para mostrar ramas.
+- Sub-menús en el bot y avisos push al celular: quedan para después. La vista «Recorrido» del bot ya está pensada para mostrar ramas.
 
 ## Consecuencias
 

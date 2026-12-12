@@ -137,8 +137,11 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
     private async Task<Result> TakeAsync(WhatsAppInbox? inbox, WhatsAppChatBase chat, CancellationToken ct)
     {
         var previousWaitingSinceUtc = chat.WaitingSinceUtc;
-        if (chat.Take(Me, clock.GetUtcNow().UtcDateTime).IsSuccess)
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (chat.Take(Me, nowUtc).IsSuccess)
         {
+            if (chat is WhatsAppChat organization && organization.BeginManualAttention(Me, nowUtc) is { } change)
+                chats.Add(change);
             await teamGuard.ScheduleWaitingNoticeAsync(inbox is null, chat, chat.TeamId, previousWaitingSinceUtc, ct);
             return Result.Success();
         }

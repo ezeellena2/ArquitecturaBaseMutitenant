@@ -18,9 +18,15 @@ internal sealed class WhatsAppModulePolicy(ITenantFeatureCache features, IFeatur
 {
     internal Task<bool> IsCurrentEnabledAsync(CancellationToken ct) => IsEnabledAsync(tenant.RequiredTenantId, ct);
 
-    public async Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct)
+    internal Task<bool> IsAssistantCurrentEnabledAsync(CancellationToken ct) =>
+        IsFeatureEnabledAsync(tenant.RequiredTenantId, "assistant", ct);
+
+    public Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct) =>
+        IsFeatureEnabledAsync(organizationId, WhatsAppFeature.Key, ct);
+
+    private async Task<bool> IsFeatureEnabledAsync(Guid organizationId, string key, CancellationToken ct)
     {
-        var definition = catalog.All.SingleOrDefault(row => row.Key == WhatsAppFeature.Key);
+        var definition = catalog.All.SingleOrDefault(row => row.Key == key);
         if (definition is null) return false;
         var rows = await features.ListAsync(organizationId, ct);
         return TenantFeatureRow.IsModuleEnabled(rows, definition.Key, definition.DefaultEnabled, clock.GetUtcNow().UtcDateTime);

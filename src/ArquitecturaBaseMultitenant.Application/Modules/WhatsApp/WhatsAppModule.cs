@@ -38,6 +38,8 @@ public static class WhatsAppModule
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, PlatformWhatsAppInboundWriter>();
         services.AddScoped<WhatsAppSignInReplyIssuer>();
         services.AddScoped<WhatsAppAttentionBotWriter>();
+        services.AddScoped<WhatsAppAttentionWriter>();
+        services.AddScoped<IWhatsAppAttentionService, WhatsAppAttentionService>();
         services.AddScoped<PlatformWhatsAppBotWriter>();
         services.AddScoped<WhatsAppBotResolver>();
         services.AddScoped<WhatsAppModulePolicy>();
