@@ -230,7 +230,9 @@ internal static class FormRecordLogicPolicy
         var stored = values.ValueFactories.Select(factory => factory(recordId)).ToList();
         if (!questions.Any(question => question.Type == FormQuestionType.Calculation)) return stored;
 
-        var numeric = stored.Where(value => value.NumberValue is not null).ToDictionary(value => value.FieldId);
+        // La ubicación guarda varias filas numéricas en la misma pregunta, y ninguna fórmula se apoya en ella.
+        var numeric = stored.Where(value => value.NumberValue is not null && value.Type != FormQuestionType.Location)
+            .ToDictionary(value => value.FieldId);
         var catalogs = stored.Where(value => value.ChoiceFields is not null && value.Type == FormQuestionType.Choice)
             .ToDictionary(value => value.FieldId, value => FormSealedChoiceField.ListFromJson(value.ChoiceFields));
         foreach (var question in questions)

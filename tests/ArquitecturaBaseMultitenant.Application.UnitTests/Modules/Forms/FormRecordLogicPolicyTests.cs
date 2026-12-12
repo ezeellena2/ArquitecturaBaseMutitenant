@@ -24,6 +24,30 @@ public sealed class FormRecordLogicPolicyTests
             values.Select(value => ((int)value.Position, value.NumberValue!.Value)));
     }
 
+    [Fact]
+    public void A_location_and_a_calculation_are_sealed_together()
+    {
+        var location = Question(FormQuestionType.Location);
+        var hours = Question(FormQuestionType.Number);
+        var total = Question(FormQuestionType.Calculation) with
+        {
+            Calculation = new([new(FormFormulaTokenKind.Question, FieldId: hours.FieldId),
+                new(FormFormulaTokenKind.Operator, Operator: FormFormulaOperator.Multiply),
+                new(FormFormulaTokenKind.Number, Number: 2)], null, 0),
+        };
+        FormDraftQuestion[] questions = [location, hours, total];
+        var capture = Capture();
+        var answers = $$$"""[{"fieldId":"{{{location.FieldId:D}}}","value":{"latitude":-34.6,"longitude":-58.38,"accuracyMeters":12}},{"fieldId":"{{{hours.FieldId:D}}}","value":"3"}]""";
+        var parsed = FormEntryAnswerPolicy.Parse(answers, capture.DefinitionId, capture.VersionId, capture.Respondent, questions).Value;
+
+        var plan = FormRecordLogicPolicy.Prepare(questions, parsed, FormRecord.WebChannel).Value;
+        var sealedCapture = FormRecordLogicPolicy.Seal(plan, FormRecordCatalogContext.Empty, FormRecord.WebChannel).Value;
+        var values = FormRecordLogicPolicy.Materialize(Guid.NewGuid(), sealedCapture, new HashSet<(Guid, Guid)>()).Values;
+
+        Assert.Equal(3, values.Count(value => value.FieldId == location.FieldId));
+        Assert.Equal(6m, Assert.Single(values, value => value.FieldId == total.FieldId).NumberValue);
+    }
+
     [Theory]
     [InlineData("{\"latitude\":91,\"longitude\":-58}")]
     [InlineData("{\"latitude\":-34,\"longitude\":181}")]
