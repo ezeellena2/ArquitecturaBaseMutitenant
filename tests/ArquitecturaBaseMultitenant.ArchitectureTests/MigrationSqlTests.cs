@@ -1351,12 +1351,13 @@ public sealed partial class MigrationSqlTests
 
     private static void CheckCreateIndexCall(MethodScan scan, InvocationExpressionSyntax invocation)
     {
-        if (TryReadTable(scan, invocation, 1, "table", 3, out var table) && scan.CreatedTables.Contains(table))
+        var indexName = TryReadStringArg(invocation, scan.Constants, 0, "name") ?? "<sin nombre>";
+        if (TryReadTable(scan, invocation, 1, "table", 3, out var table)
+            && (scan.CreatedTables.Contains(table) || scan.IsLegacyFormIndexRollback(table, indexName)))
         {
             return;
         }
 
-        var indexName = TryReadStringArg(invocation, scan.Constants, 0, "name") ?? "<sin nombre>";
         scan.Violation($"CreateIndex '{indexName}' sobre tabla existente debe usar Sql(\"DROP INDEX CONCURRENTLY IF EXISTS ...\") + Sql(\"CREATE INDEX CONCURRENTLY ...\"), las dos con suppressTransaction: true, antes de la parte en transacción o en su propia migración.");
     }
 
@@ -1365,7 +1366,7 @@ public sealed partial class MigrationSqlTests
         var indexName = TryReadStringArg(invocation, scan.Constants, 0, "name") ?? "<sin nombre>";
         if (TryReadTable(scan, invocation, 1, "table", 2, out var table)
             && (scan.CreatedTables.Contains(table) || scan.DroppedTables.Contains(table)
-                || scan.IsFlowSessionIndexRollback(table, indexName)))
+                || scan.IsFlowSessionIndexRollback(table, indexName) || scan.IsFormWakeupIndexRollback(table, indexName)))
         {
             return;
         }
@@ -1963,6 +1964,16 @@ public sealed partial class MigrationSqlTests
         public bool IsFlowSessionIndexRollback(TableRef table, string indexName) =>
             fileName == "20261210004250_WhatsAppFlowSessionFiles.cs" && methodName == "Down"
             && table == new TableRef("tenant", "WhatsAppFlowSessions") && indexName == "IX_WhatsAppFlowSessions_OpenBinding";
+
+        // La guarda ya tomó las tablas para que volver a crear los índices anteriores sea una sola operación atómica.
+        public bool IsLegacyFormIndexRollback(TableRef table, string indexName) =>
+            fileName == "20261212141800_EnableFormRecordCorrections.cs" && methodName == "Down"
+            && ((table == new TableRef("tenant", "FormRecords") && indexName == "IX_FormRecords_TenantId_DefinitionId_Number")
+                || (table == new TableRef("tenant", "FormRecordFiles") && indexName == "IX_FormRecordFiles_TenantId_FileId"));
+
+        public bool IsFormWakeupIndexRollback(TableRef table, string indexName) =>
+            fileName == "20261212141900_FormActionWakeupDiscovery.cs" && methodName == "Down"
+            && table == new TableRef("tenant", "FormActionExecutions") && indexName == "IX_FormActionExecutions_StalledNoticeReady";
 
         public void Violation(string message) => violations.Add($"{fileName} ({methodName}): {message}");
 

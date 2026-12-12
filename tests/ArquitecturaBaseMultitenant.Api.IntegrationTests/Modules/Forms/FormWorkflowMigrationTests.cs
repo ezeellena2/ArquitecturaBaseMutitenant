@@ -13,7 +13,7 @@ public sealed class FormWorkflowMigrationTests
     private const string Before = "20261212141500_SystemRoleFormRulesPermissions";
 
     [Fact]
-    public async Task A_previous_record_keeps_its_state_and_rollback_refuses_to_remove_rule_history()
+    public async Task Rollback_preserves_a_legacy_record_and_refuses_history_or_shared_files_before_changing_indexes()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var factory = new ApiFactory();
@@ -59,9 +59,50 @@ public sealed class FormWorkflowMigrationTests
         await using var hidden = new NpgsqlCommand("SELECT count(*) FROM tenant.\"FormRuleSets\"", runtime);
         Assert.Equal(0L, await hidden.ExecuteScalarAsync(ct));
 
+        await AssertRollbackHasNoEffectsAsync(db, migrator, runtime, ct);
+        await ReplaceRuleHistoryWithSharedAttachmentAsync(db, tenant, recordId, nowUtc, ct);
+        await AssertRollbackHasNoEffectsAsync(db, migrator, runtime, ct);
+    }
+
+    private static async Task AssertRollbackHasNoEffectsAsync(ApplicationDbContext db, IMigrator migrator, NpgsqlConnection runtime,
+        CancellationToken ct)
+    {
+        var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray();
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(Before, ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
-        Assert.Contains(await db.Database.GetAppliedMigrationsAsync(ct), migration => migration.EndsWith("_FormRules", StringComparison.Ordinal));
+        Assert.Equal(applied, (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray());
+
+        await using var active = new NpgsqlCommand("""
+            SELECT to_regclass('tenant."IX_FormRecords_TenantId_DefinitionId_Number"') IS NULL
+                AND to_regclass('tenant."IX_FormRecordFiles_TenantId_FileId"') IS NULL
+                AND to_regprocedure('tenant.list_organizations_with_pending_form_actions(timestamptz,timestamptz,smallint[],integer)') IS NOT NULL
+                AND (SELECT count(*) FROM pg_catalog.pg_index WHERE indisvalid AND indexrelid IN (
+                    to_regclass('tenant."IX_FormRecords_CurrentNumber"'),
+                    to_regclass('tenant."IX_FormRecordFiles_TenantId_FileId_RecordId"'),
+                    to_regclass('tenant."IX_FormActionExecutions_StalledNoticeReady"'))) = 3;
+            """, runtime);
+        Assert.Equal(true, await active.ExecuteScalarAsync(ct));
+    }
+
+    private static async Task ReplaceRuleHistoryWithSharedAttachmentAsync(ApplicationDbContext db, Guid tenantId, Guid recordId,
+        DateTime nowUtc, CancellationToken ct)
+    {
+        var secondId = Guid.CreateVersion7();
+        var fieldId = Guid.CreateVersion7();
+        var fileId = Guid.CreateVersion7();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.tenant_id', {tenantId.ToString("D")}, true)", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM tenant."FormRuleSets" WHERE "TenantId" = {tenantId};
+            INSERT INTO tenant."FormRecords" ("TenantId", "Id", "DefinitionId", "VersionId", "Number", "SourceKey", "Channel", "RespondentKind", "RespondentUserId", "RespondentCompanyIds", "SubmittedAtUtc", "CreatedAtUtc")
+            SELECT "TenantId", {secondId}, "DefinitionId", "VersionId", 2, 'web:second', "Channel", "RespondentKind", "RespondentUserId", "RespondentCompanyIds", {nowUtc}, {nowUtc}
+            FROM tenant."FormRecords" WHERE "TenantId" = {tenantId} AND "Id" = {recordId};
+            INSERT INTO tenant."StoredFiles" ("TenantId", "Id", "Use", "StorageKey", "FileName", "MediaType", "ByteLength", "Sha256", "CreatedAtUtc")
+            VALUES ({tenantId}, {fileId}, 'forms:record', {fileId.ToString("N")}, {new byte[] { 0 }}, 'application/pdf', 1, {new string('a', 64)}, {nowUtc});
+            INSERT INTO tenant."FormRecordFiles" ("TenantId", "RecordId", "FieldId", "Position", "FileId")
+            VALUES ({tenantId}, {recordId}, {fieldId}, 0, {fileId}), ({tenantId}, {secondId}, {fieldId}, 0, {fileId});
+            """, ct);
+        await transaction.CommitAsync(ct);
     }
 
     private static async Task SeedPreviousRecordAsync(ApplicationDbContext db, Guid tenantId, Guid ownerId, Guid formId, Guid recordId,

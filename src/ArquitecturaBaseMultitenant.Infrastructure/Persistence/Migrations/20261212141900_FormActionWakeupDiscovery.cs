@@ -17,8 +17,9 @@ public partial class FormActionWakeupDiscovery : Migration
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_FormActionExecutions_StalledNoticeReady";""", suppressTransaction: true);
         migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
+        migrationBuilder.Sql("""SELECT tenant.assert_form_workflow_can_roll_back();""");
+        migrationBuilder.DropIndex(name: "IX_FormActionExecutions_StalledNoticeReady", table: "FormActionExecutions", schema: "tenant");
         migrationBuilder.Sql("""DROP FUNCTION tenant.list_organizations_with_pending_form_actions( timestamp with time zone, timestamp with time zone, smallint[], integer); DROP POLICY form_action_wakeup_discovery ON tenant."FormRecords"; DROP POLICY form_action_wakeup_discovery ON tenant."FormActionExecutions";""");
     }
 }

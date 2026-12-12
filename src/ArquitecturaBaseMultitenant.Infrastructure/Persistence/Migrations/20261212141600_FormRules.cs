@@ -328,6 +328,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql("""GRANT SELECT, INSERT, UPDATE ON TABLE tenant."FormApprovalTasks", tenant."FormActionExecutions", tenant."FormActionRecipients" TO mt_app;""");
             migrationBuilder.Sql("""GRANT SELECT, INSERT, DELETE ON TABLE tenant."FormRecordDocuments" TO mt_app;""");
 
+            // Se invoca solo desde Down, con la transacción y el bloqueo de los índices que va a cambiar el llamador.
+            migrationBuilder.Sql("""CREATE FUNCTION tenant.assert_form_workflow_can_roll_back() RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog AS $guard$ BEGIN LOCK TABLE tenant."FormDefinitionStates", tenant."FormRecords", tenant."FormRecordFiles", tenant."FormApprovalTasks", tenant."FormPdfDesigns", tenant."FormRuleSets", tenant."FormActionExecutions", tenant."FormActionRecipients", tenant."FormRecordDocuments" IN ACCESS EXCLUSIVE MODE; ALTER TABLE tenant."FormDefinitionStates" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormRecords" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormRecordFiles" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormApprovalTasks" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormPdfDesigns" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormRuleSets" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormActionExecutions" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormActionRecipients" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormRecordDocuments" NO FORCE ROW LEVEL SECURITY; IF EXISTS (SELECT 1 FROM tenant."FormDefinitionStates" WHERE "ActivePdfDesignId" IS NOT NULL OR "ActiveRuleSetId" IS NOT NULL) OR EXISTS (SELECT 1 FROM tenant."FormRecords" WHERE "State" <> 'Received' OR "RuleSetId" IS NOT NULL OR "CorrectionOfRecordId" IS NOT NULL OR "CorrectionReason" IS NOT NULL OR "CorrectedByUserId" IS NOT NULL OR "CorrectedAtUtc" IS NOT NULL OR "SupersededAtUtc" IS NOT NULL OR "VoidedByUserId" IS NOT NULL OR "VoidedAtUtc" IS NOT NULL OR "VoidReason" IS NOT NULL) OR EXISTS (SELECT 1 FROM tenant."FormApprovalTasks") OR EXISTS (SELECT 1 FROM tenant."FormPdfDesigns") OR EXISTS (SELECT 1 FROM tenant."FormRuleSets") OR EXISTS (SELECT 1 FROM tenant."FormActionExecutions") OR EXISTS (SELECT 1 FROM tenant."FormActionRecipients") OR EXISTS (SELECT 1 FROM tenant."FormRecordDocuments") OR EXISTS (SELECT 1 FROM tenant."FormRecords" GROUP BY "TenantId", "DefinitionId", "Number" HAVING count(*) > 1) OR EXISTS (SELECT 1 FROM tenant."FormRecordFiles" GROUP BY "TenantId", "FileId" HAVING count(*) > 1) THEN RAISE EXCEPTION 'FormRules cannot be reverted with saved workflows, record history or shared files'; END IF; ALTER TABLE tenant."FormRecordDocuments" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormActionRecipients" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormActionExecutions" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormRuleSets" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormPdfDesigns" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormApprovalTasks" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormRecordFiles" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormRecords" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormDefinitionStates" FORCE ROW LEVEL SECURITY; END; $guard$;""");
+            migrationBuilder.Sql("""REVOKE ALL ON FUNCTION tenant.assert_form_workflow_can_roll_back() FROM PUBLIC;""");
+
             migrationBuilder.CreateIndex(
                 name: "IX_FormActionExecutions_TenantId_CreatedAtUtc_Id",
                 schema: "tenant",
@@ -456,24 +460,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
-            migrationBuilder.Sql("""LOCK TABLE tenant."FormDefinitionStates", tenant."FormRecords", tenant."FormApprovalTasks", tenant."FormPdfDesigns", tenant."FormRuleSets", tenant."FormActionExecutions", tenant."FormActionRecipients", tenant."FormRecordDocuments" IN ACCESS EXCLUSIVE MODE;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormDefinitionStates" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormRecords" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormApprovalTasks" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormPdfDesigns" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormRuleSets" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormActionExecutions" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormActionRecipients" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormRecordDocuments" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""DO $$ BEGIN IF EXISTS (SELECT 1 FROM tenant."FormDefinitionStates" WHERE "ActivePdfDesignId" IS NOT NULL OR "ActiveRuleSetId" IS NOT NULL) OR EXISTS (SELECT 1 FROM tenant."FormRecords" WHERE "State" <> 'Received' OR "RuleSetId" IS NOT NULL OR "CorrectionOfRecordId" IS NOT NULL OR "CorrectionReason" IS NOT NULL OR "CorrectedByUserId" IS NOT NULL OR "CorrectedAtUtc" IS NOT NULL OR "SupersededAtUtc" IS NOT NULL OR "VoidedByUserId" IS NOT NULL OR "VoidedAtUtc" IS NOT NULL OR "VoidReason" IS NOT NULL) OR EXISTS (SELECT 1 FROM tenant."FormApprovalTasks") OR EXISTS (SELECT 1 FROM tenant."FormPdfDesigns") OR EXISTS (SELECT 1 FROM tenant."FormRuleSets") OR EXISTS (SELECT 1 FROM tenant."FormActionExecutions") OR EXISTS (SELECT 1 FROM tenant."FormActionRecipients") OR EXISTS (SELECT 1 FROM tenant."FormRecordDocuments") THEN RAISE EXCEPTION 'FormRules cannot be reverted with saved workflows or record history'; END IF; END $$;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormRecordDocuments" FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormActionRecipients" FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormActionExecutions" FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormRuleSets" FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormPdfDesigns" FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormApprovalTasks" FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormRecords" FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."FormDefinitionStates" FORCE ROW LEVEL SECURITY;""");
+            migrationBuilder.Sql("""SELECT tenant.assert_form_workflow_can_roll_back();""");
+            migrationBuilder.Sql("""DROP FUNCTION tenant.assert_form_workflow_can_roll_back();""");
 
             migrationBuilder.DropForeignKey(
                 name: "FK_FormDefinitionStates_FormPdfDesigns_TenantId_DefinitionId_A~",
