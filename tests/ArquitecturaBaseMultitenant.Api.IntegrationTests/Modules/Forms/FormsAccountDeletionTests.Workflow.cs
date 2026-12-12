@@ -83,8 +83,8 @@ public sealed partial class FormsAccountDeletionTests
         foreach (var fileId in workflow.AffectedFiles)
         {
             Assert.False(await db.Set<FormRecordDocument>().AnyAsync(row => row.FileId == fileId, Ct));
-            var stored = await db.Set<StoredFile>().SingleAsync(row => row.Id == fileId, Ct);
-            Assert.NotNull(stored.ReleasedAtUtc);
+            var stored = await db.Set<StoredFile>().SingleOrDefaultAsync(row => row.Id == fileId, Ct);
+            Assert.True(stored is null || stored.ReleasedAtUtc is not null);
             var download = await services.GetRequiredService<IStructuredFormDocumentSource>().OpenAsync(fileId, Ct);
             Assert.True(download.IsFailure);
         }

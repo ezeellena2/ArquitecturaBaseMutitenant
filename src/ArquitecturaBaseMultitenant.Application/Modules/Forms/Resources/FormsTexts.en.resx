@@ -339,4 +339,5 @@
   <data name="Forms.Definition.OfferWhenTooLong" xml:space="preserve"><value>The offer description is too long.</value></data>
   <data name="Action.missingforms.dismiss@1.Name" xml:space="preserve"><value>Dismiss a missing form topic</value></data>
   <data name="Action.missingforms.dismiss@1.Description" xml:space="preserve"><value>Dismisses a topic that needs a form after confirming the selected topic.</value></data>
+  <data name="AuditSummary.FormMissingTopic" xml:space="preserve"><value>Changed the status of a topic with no form</value></data>
 </root>

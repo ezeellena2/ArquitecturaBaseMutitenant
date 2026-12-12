@@ -339,4 +339,5 @@
   <data name="Forms.Definition.OfferWhenTooLong" xml:space="preserve"><value>El texto de cuándo ofrecer el formulario es demasiado largo.</value></data>
   <data name="Action.missingforms.dismiss@1.Name" xml:space="preserve"><value>Descartar un tema de formularios</value></data>
   <data name="Action.missingforms.dismiss@1.Description" xml:space="preserve"><value>Descarta un tema que necesita un formulario, después de confirmar cuál es.</value></data>
+  <data name="AuditSummary.FormMissingTopic" xml:space="preserve"><value>Cambió el estado de un tema sin formulario</value></data>
 </root>

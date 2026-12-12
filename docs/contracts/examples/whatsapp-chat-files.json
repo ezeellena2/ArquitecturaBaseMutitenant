@@ -79,7 +79,9 @@
             "status": "Connected"
           },
           "assignedToMe": true,
-          "lastForm": null
+          "lastForm": null,
+          "attentionMode": "Person",
+          "pinned": false
         },
         "messages": {
           "items": [
@@ -254,7 +256,9 @@
             "status": "Connected"
           },
           "assignedToMe": true,
-          "lastForm": null
+          "lastForm": null,
+          "attentionMode": "Person",
+          "pinned": false
         },
         "messages": {
           "items": [

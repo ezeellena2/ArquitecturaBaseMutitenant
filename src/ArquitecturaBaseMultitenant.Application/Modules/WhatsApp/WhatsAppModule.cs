@@ -18,6 +18,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
 /// <summary>Registra casos de uso y adaptadores a los puertos neutrales del núcleo.</summary>
 public static class WhatsAppModule
 {
+    /// <summary>Cola dedicada para ejecutar turnos del Asistente de WhatsApp y transcribir sus audios.</summary>
+    public const string AssistantQueueName = "whatsappassistant";
+
     public static IServiceCollection AddWhatsAppModule(this IServiceCollection services)
     {
         services.AddScoped<IWhatsAppWebhookService, WhatsAppWebhookService>();

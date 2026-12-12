@@ -41,6 +41,8 @@ Con las carpetas del módulo se van sus namespaces y sus archivos, y del catálo
 | Qué queda afuera | Qué hacés |
 |---|---|
 | `Api.IntegrationTests/Modules/WhatsApp/AssistantDynamicAuthorizationTests.cs` | Lo borrás: es la parte de esa clase del Asistente que vive con WhatsApp. |
+| `Api.IntegrationTests/Modules/WhatsApp/WhatsAppAgentSimulationContractTests.cs` y `Api.IntegrationTests/Modules/WhatsApp/WhatsAppChatAudioTests.cs` | Retirás las pruebas de simulación y transcripción con el proveedor simulado de IA. |
+| `ArchitectureTests/ConversationAgentContractTests.cs` | Retirás los casos de límites, prueba y opciones del asistente. Si siguen instalados Formularios y WhatsApp, conservás las comprobaciones de permisos y privacidad que todavía aplican a sus rutas y esquemas. |
 | `Api.IntegrationTests/Modules/WhatsApp/WhatsAppFlowDeprecationTests.cs` | Sacás `A_copy_whose_ring_does_not_match_takes_nothing`, que prueba el worker de la deprecación con otro anillo de la IA (`IAiKeyRingControlService` y `AiKeyRingReadiness`), y los dos `using` de `Modules.Assistant`. |
 | `Application.UnitTests/Resources/ErrorTextsTests.cs` | Sacás `Assert.Contains(AssistantErrors.LimitDailyReachedCode, codes)` y su `using`. |
 | `ArchitectureTests/ModuleLimitControlProbe.cs` | Sacás `DailyMessages` y su `using`. En `ModuleLimitArchitectureTests` salen las dos filas `assistant.*` de `Maximums` y los dos `Assert` del Asistente del control. Si retirás también WhatsApp, el probe queda sin nada que leer: lo borrás junto con ese control y el `using` de `Modules.Control.Services`. |

@@ -1,6 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormMissingTopicSink(ConversationTopicWriter<FormMissingTopic> writer,
-    IConversationTopicRepository<FormMissingTopic> topics, IFeatureService features, TimeProvider clock, ILogger<FormMissingTopicSink> logger)
+    IFormMissingTopicRepository topics, IFeatureService features, TimeProvider clock, ILogger<FormMissingTopicSink> logger)
     : IStructuredMissingFormSink
 {
     public Task RecordAsync(StructuredMissingForm report, CancellationToken ct) =>

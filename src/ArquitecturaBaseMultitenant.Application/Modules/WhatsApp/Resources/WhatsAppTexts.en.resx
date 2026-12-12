@@ -838,4 +838,6 @@
   <data name="Action.unansweredtopics.dismiss@1.Description" xml:space="preserve"><value>Dismisses a topic made up of unanswered questions after confirming the selected topic.</value></data>
   <data name="WhatsApp.AssistantAction.NotFound" xml:space="preserve"><value>We couldn't find that assistant action.</value></data>
   <data name="WhatsApp.UnansweredTopic.NotFound" xml:space="preserve"><value>We couldn't find that topic.</value></data>
+  <data name="AuditSummary.WhatsAppInboxAttention" xml:space="preserve"><value>Changed the attention settings for a WhatsApp inbox</value></data>
+  <data name="AuditSummary.WhatsAppUnansweredTopic" xml:space="preserve"><value>Changed the status of an unanswered question</value></data>
 </root>

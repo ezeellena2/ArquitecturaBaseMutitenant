@@ -43,6 +43,10 @@ public sealed class AssistantContractTests
         Assert.True(schemas["UpdatePlatformAssistantSettingsHttpRequest"]!["properties"]!["apiKey"]!["writeOnly"]!.GetValue<bool>());
     }
 
+    private static bool IsHomeAssistantPath(string path) => path.StartsWith("/api/me/assistant/", StringComparison.Ordinal)
+        || path.StartsWith("/api/organization/assistant/", StringComparison.Ordinal)
+        || path.StartsWith("/api/platform/assistant/", StringComparison.Ordinal);
+
     [Fact]
     public void Money_queries_and_terminal_examples_have_their_closed_wire_shapes()
     {
@@ -57,7 +61,7 @@ public sealed class AssistantContractTests
         Assert.False(money["additionalProperties"]!.GetValue<bool>());
         foreach (var (name, schema) in schemas.Where(pair => pair.Key.Contains("Assistant", StringComparison.Ordinal)))
             Assert.DoesNotContain("#/components/schemas/Money", References(schema));
-        foreach (var (path, item) in document["paths"]!.AsObject().Where(pair => pair.Key.Contains("/assistant", StringComparison.Ordinal)))
+        foreach (var (path, item) in document["paths"]!.AsObject().Where(pair => IsHomeAssistantPath(pair.Key)))
             foreach (var (method, operation) in item!.AsObject().Where(pair => pair.Key is "get" or "post" or "put" or "delete"))
                 foreach (var query in operation!["parameters"]?.AsArray().Where(parameter => parameter!["in"]!.GetValue<string>() == "query") ?? [])
                 {

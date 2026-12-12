@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -52,6 +53,16 @@ internal sealed class WhatsAppAttentionService(IWhatsAppAttentionRepository sett
             {
                 if (chat.ChangeAttention(WhatsAppAttentionMode.Assistant, pinned, member, nowUtc) is { } change) chats.Add(change);
             }, ct));
+
+    public Task<Result<ConversationAgentConfig>> GetAgentAsync(CancellationToken ct) =>
+        OperationLog.RunAsync<ConversationAgentConfig>(logger, clock, "WhatsAppAgentGet", () => agent.GetAsync(ct));
+
+    public Task<Result<ConversationAgentVersions>> SaveAgentAsync(ConversationAgentConfig config, CancellationToken ct) =>
+        OperationLog.RunAsync<ConversationAgentVersions>(logger, clock, "WhatsAppAgentSave", () => agentSettings.SaveAsync(config, ct));
+
+    public Task<Result<PagedResult<StructuredOfferFormOption>>> ListAgentFormOptionsAsync(ConversationAgentFormOptionsRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<PagedResult<StructuredOfferFormOption>>(logger, clock, "WhatsAppAgentFormOptions",
+            () => agentSettings.ListOfferFormOptionsAsync(request, ct));
 
     public Task<Result<ConversationAgentTestResult>> TestAgentAsync(WhatsAppInbox inbox, IReadOnlyList<string> messages, CancellationToken ct) =>
         OperationLog.RunAsync<ConversationAgentTestResult>(logger, clock, "WhatsAppAttentionTestAgent", async () =>

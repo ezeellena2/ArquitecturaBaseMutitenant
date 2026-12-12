@@ -38,7 +38,7 @@ internal static class ConversationTopicMapping
         builder.HasBaseType((Type?)null);
         builder.ToTable(table, Schemas.Tenant);
         builder.HasKey(reporter => new { reporter.TenantId, reporter.TopicId, reporter.Digest });
-        builder.Property(reporter => reporter.Digest).HasMaxLength(64);
+        builder.Property(reporter => reporter.Digest).HasMaxLength(ConversationTopicReporter.DigestLength);
         builder.HasOne<TTopic>().WithMany().HasForeignKey(reporter => new { reporter.TenantId, reporter.TopicId })
             .OnDelete(DeleteBehavior.Cascade);
     }

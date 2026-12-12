@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -47,7 +48,7 @@ public sealed class WhatsAppUnansweredTopicTests(ApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
-        var topics = services.GetRequiredService<IConversationTopicRepository<WhatsAppUnansweredTopic>>();
+        var topics = services.GetRequiredService<IWhatsAppUnansweredTopicRepository>();
         var time = services.GetRequiredService<TimeProvider>();
         var askedAtUtc = time.GetUtcNow().UtcDateTime.AddMinutes(-1);
         var reporter = Guid.NewGuid();
@@ -181,7 +182,7 @@ public sealed class WhatsAppUnansweredTopicTests(ApiFactory factory)
         await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
-        var topics = services.GetRequiredService<IConversationTopicRepository<WhatsAppUnansweredTopic>>();
+        var topics = services.GetRequiredService<IWhatsAppUnansweredTopicRepository>();
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
             const string name = "Trámites laborales";

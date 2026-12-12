@@ -31,6 +31,7 @@ public sealed partial class RouteIsolationMatrixTests
     {
         AddOwnRecordCases(cases);
         AddWorkflowPlaceholderCases(cases);
+        AddFormAssistantCases(cases);
         foreach (var route in new[]
         {
             "GET /api/platform/forms/templates/{id:guid}", "GET /api/platform/forms/templates/{id:guid}/versions",
@@ -218,6 +219,46 @@ public sealed partial class RouteIsolationMatrixTests
 
     static partial void AddFormsSeed(List<Func<World, Task>> seeds) => seeds.Add(SeedFormsAsync);
 
+
+    private static async Task SeedMissingTopicAsync(World world, FormMissingTopic missing)
+    {
+        using var scope = world.Factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(world.OrganizationB);
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().Add(missing);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+    }
+
+
+    private static void AddFormAssistantCases(Dictionary<string, RouteCase> cases)
+    {
+        static string ForeignForm(World world) => $"{DefinitionsRoot}/{world.B("forms.definition")}";
+        static string OwnForm(World world) => $"{DefinitionsRoot}/{world.A("forms.definition")}";
+        const string suggestions = "/suggestions";
+        foreach (var suffix in new[] { "", "/revisions", "/options/forms" })
+            cases[$"GET {DefinitionsRoot}/{{id:guid}}{suggestions}{suffix}"] =
+                Foreign(world => new(Caller.Business, ForeignForm(world) + suggestions + suffix));
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}{suggestions}/revisions/{{revision:int}}"] =
+            Foreign(world => new(Caller.Business, ForeignForm(world) + suggestions + "/revisions/1"));
+        cases[$"PUT {DefinitionsRoot}/{{id:guid}}{suggestions}"] = Foreign(world => new(Caller.Business,
+            ForeignForm(world) + suggestions, new { revision = 0, suggestions = Array.Empty<object>() }));
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}{suggestions}/options/forms/{{destinationid:guid}}/questions"] = Foreign(
+            world => new(Caller.Business, $"{ForeignForm(world)}{suggestions}/options/forms/{world.A("forms.definition")}/questions"),
+            world => new(Caller.Business, $"{OwnForm(world)}{suggestions}/options/forms/{world.B("forms.definition")}/questions"));
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}{suggestions}/options/questions/{{fieldid:guid}}/options"] = Foreign(
+            world => new(Caller.Business, $"{ForeignForm(world)}{suggestions}/options/questions/{world.B("forms.entry-field")}/options"),
+            world => new(Caller.Business, $"{OwnForm(world)}{suggestions}/options/questions/{world.B("forms.entry-field")}/options"));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/rules/proposals"] = Foreign(world => new(Caller.Business,
+            ForeignForm(world) + "/rules/proposals", new { text = "Pedí aprobación para la revisión" }));
+        foreach (var action in new[] { "dismiss", "review" })
+            cases[$"POST {DefinitionsRoot}/missing/{{id:guid}}/{action}"] = Foreign(world => new(Caller.Business,
+                $"{DefinitionsRoot}/missing/{world.B("forms.missing-topic")}/{action}", new { version = 1 }));
+    }
+
     private static async Task SeedFormsAsync(World world)
     {
         await FormsTestData.EnableAsync(world.Factory, world.OrganizationA);
@@ -241,6 +282,11 @@ public sealed partial class RouteIsolationMatrixTests
         (world.Foreign["forms.execution"], world.Foreign["forms.recipient"]) = await SeedWorkflowAsync(world, world.OrganizationB,
             world.OwnerB.UserId, foreign.FormId, foreign.RecordIds[0]);
         world.Foreign["forms.entry-field"] = foreign.FieldId;
+
+        var missing = new FormMissingTopic(world.OrganizationMark, "Un formulario que falta en la organización B", FormsRecordsStartUtc);
+        await SeedMissingTopicAsync(world, missing);
+        world.Foreign["forms.missing-topic"] = missing.Id;
+        world.SeededTables.Add("tenant.FormMissingTopics");
         var ownFile = await SeedFormRecordFileAsync(world, world.OrganizationA, own.RecordIds[0], own.FieldId);
         world.Foreign["forms.record-file"] = await SeedFormRecordFileAsync(world, world.OrganizationB, foreign.RecordIds[0], foreign.FieldId);
         using (var scope = world.Factory.Services.CreateScope())

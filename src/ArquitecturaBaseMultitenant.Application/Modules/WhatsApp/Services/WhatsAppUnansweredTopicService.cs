@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -12,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class WhatsAppUnansweredTopicService(IConversationTopicRepository<WhatsAppUnansweredTopic> topics, IUserDisplayNameReader names,
+internal sealed class WhatsAppUnansweredTopicService(IWhatsAppUnansweredTopicRepository topics, IUserDisplayNameReader names,
     IUserStatusReader users, ICurrentUser current, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<WhatsAppUnansweredTopicService> logger, IPermissionService permissions, ITenantContext tenant)
     : ConversationTopicService<WhatsAppUnansweredTopic>(topics, names, users, current, validator, unitOfWork, clock, logger,

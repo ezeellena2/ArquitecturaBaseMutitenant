@@ -1,7 +1,7 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -67,7 +67,7 @@ internal static class WhatsAppFlowPrefillPolicy
                 when value.Text is { } text && !string.IsNullOrWhiteSpace(text)
                     && text.Length <= (question.MaxLength ?? (question.Type == StructuredQuestionType.ShortText
                         ? StructuredAnswerRules.DefaultShortTextChars : StructuredAnswerRules.DefaultLongTextChars)) => text,
-            StructuredQuestionType.Date when value.Date is { } date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            StructuredQuestionType.Date when value.Date is { } date => VersionWireFormatter.FormatIsoDate(date),
             StructuredQuestionType.YesNo when value.Bool is { } yes => yes ? "true" : "false",
             _ => null,
         };
@@ -89,10 +89,10 @@ internal static class WhatsAppFlowPrefillPolicy
     private static PrefillValue? SealNumber(decimal number, int? decimals, string culture)
     {
         if (decimal.Round(number, Math.Clamp(decimals ?? 0, 0, 6)) != number) return null;
-        var integral = decimal.Truncate(Math.Abs(number)).ToString(CultureInfo.InvariantCulture);
+        var integral = VersionWireFormatter.FormatPlainDecimal(decimal.Truncate(Math.Abs(number)));
         if (integral.Length > StructuredAnswerRules.MaxNumberIntegerDigits) return null;
 
-        var canonical = number.ToString("0.######", CultureInfo.InvariantCulture);
+        var canonical = VersionWireFormatter.FormatPlainDecimal(number);
         var separators = WhatsAppFlowReplyVerifier.ResolveSeparators(culture);
         return new PrefillValue(canonical.Replace('.', separators.DecimalSeparator), canonical);
     }

@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Declara el trabajo durable de WhatsApp y reserva su propia cola para las descargas de adjuntos (ADR 0076 §4).
+/// Declara el trabajo durable de WhatsApp con colas dedicadas para adjuntos y turnos del Asistente (ADR 0076 §4).
 /// </summary>
 internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContributor
 {
@@ -31,10 +31,10 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             runsAsPlatform: true,
             executionTimeout: TimeSpan.FromMinutes(3)),
         QueuedMessageDefinition.For<RunWhatsAppAssistantTurn>(
-            "whatsapp.run-assistant-turn", DefaultRetries, requiresKeyRing: true, queue: "whatsapp-assistant",
+            "whatsapp.run-assistant-turn", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: TimeSpan.FromMinutes(2)),
         QueuedMessageDefinition.For<TranscribeWhatsAppChatAudio>(
-            "whatsapp.transcribe-chat-audio", DefaultRetries, requiresKeyRing: true, queue: "whatsapp-assistant",
+            "whatsapp.transcribe-chat-audio", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: TimeSpan.FromMinutes(2)),
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",

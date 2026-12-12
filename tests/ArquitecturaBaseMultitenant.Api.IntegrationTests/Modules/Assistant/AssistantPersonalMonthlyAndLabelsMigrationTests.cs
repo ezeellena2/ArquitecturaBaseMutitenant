@@ -55,9 +55,10 @@ public sealed class AssistantPersonalMonthlyAndLabelsMigrationTests
 
         await migrator.MigrateAsync(Current, Ct);
         Assert.Equal(6L, await ColumnsAsync(isolated));
-        var loaded = await new AssistantSettingsReader(db, new NoTenant(), Options.Create(new AssistantOptions())).FindPlatformAsync(Ct);
-        Assert.Equal(50m, loaded.MonthlyPersonalBudget.Amount);
-        Assert.Equal("USD", loaded.MonthlyPersonalBudget.Currency.Value);
+        Assert.True(await db.Database.SqlQuery<bool>($"""
+            SELECT "MonthlyPersonalBudgetAmount" IS NULL AND "MonthlyPersonalBudgetCurrency" IS NULL AS "Value"
+            FROM platform."AssistantPlatformSettings"
+            """).SingleAsync(Ct));
         Assert.Equal("Business", await db.Database.SqlQuery<string>($"""
             SELECT "Scope" AS "Value" FROM platform."AssistantBudgetMonths" WHERE "Id" = {monthId}
             """).SingleAsync(Ct));
@@ -65,14 +66,23 @@ public sealed class AssistantPersonalMonthlyAndLabelsMigrationTests
         // Todo mes Personal va con OrganizationId vacío: el índice único (OrganizationId, Month) ya deja uno por mes.
         var personal = AssistantBudgetMonth.CreatePersonal(new DateOnly(2026, 10, 1),
             new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
-        await WriteAsync(isolated, null, context => context.Add(personal));
-        var duplicate = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"""
-            INSERT INTO platform."AssistantBudgetMonths" ("Id", "Scope", "OrganizationId", "Month", "TimeZoneId", "StartUtc", "EndUtc")
-            VALUES ({Guid.CreateVersion7()}, 'Personal', {Guid.Empty}, {personal.Month}, {personal.TimeZoneId}, {personal.StartUtc}, {personal.EndUtc});
-            """, Ct));
+        Assert.Equal(Guid.Empty, personal.OrganizationId);
+        await InsertPersonalMonthAsync(personal.Id);
+        var duplicate = await Assert.ThrowsAsync<PostgresException>(() => InsertPersonalMonthAsync(Guid.CreateVersion7()));
         Assert.Equal(PostgresErrorCodes.UniqueViolation, duplicate.SqlState);
         Assert.Equal("IX_AssistantBudgetMonths_OrganizationId_Month", duplicate.ConstraintName);
+
+        // El lector de la aplicación consulta también columnas de migraciones posteriores.
+        await migrator.MigrateAsync(cancellationToken: Ct);
+        var loaded = await new AssistantSettingsReader(db, new NoTenant(), Options.Create(new AssistantOptions())).FindPlatformAsync(Ct);
+        Assert.Equal(50m, loaded.MonthlyPersonalBudget.Amount);
+        Assert.Equal("USD", loaded.MonthlyPersonalBudget.Currency.Value);
         Assert.False(db.Database.HasPendingModelChanges());
+
+        Task<int> InsertPersonalMonthAsync(Guid id) => db.Database.ExecuteSqlAsync($"""
+            INSERT INTO platform."AssistantBudgetMonths" ("Id", "Scope", "OrganizationId", "Month", "TimeZoneId", "StartUtc", "EndUtc")
+            VALUES ({id}, 'Personal', {personal.OrganizationId}, {personal.Month}, {personal.TimeZoneId}, {personal.StartUtc}, {personal.EndUtc});
+            """, Ct);
     }
 
     [Fact]

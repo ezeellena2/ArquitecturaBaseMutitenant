@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
 
-internal sealed class ConversationTopicWriter<TTopic>(IConversationTopicRepository<TTopic> topics) where TTopic : ConversationTopic
+internal sealed class ConversationTopicWriter<TTopic>(IConversationTopicStore<TTopic> topics) where TTopic : ConversationTopic
 {
     internal async Task RecordAsync(StructuredMissingForm report, Func<string, string, DateTime, TTopic> create, CancellationToken ct)
     {

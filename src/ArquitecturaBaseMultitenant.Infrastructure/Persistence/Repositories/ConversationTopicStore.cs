@@ -9,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 
-internal abstract class ConversationTopicRepository<TTopic, TReporter>(ApplicationDbContext db, ITenantContext tenant,
-    IPrivacyKeyHasher hasher, Func<Guid, string, TReporter> createReporter) : IConversationTopicRepository<TTopic>
+internal abstract class ConversationTopicStore<TTopic, TReporter>(ApplicationDbContext db, ITenantContext tenant,
+    IPrivacyKeyHasher hasher, Func<Guid, string, TReporter> createReporter) : IConversationTopicStore<TTopic>
     where TTopic : ConversationTopic where TReporter : ConversationTopicReporter
 {
     private static readonly SortMap<TTopic> SortFields = new()
@@ -47,7 +47,7 @@ internal abstract class ConversationTopicRepository<TTopic, TReporter>(Applicati
             ? new(count.Topics, Cap(count.Questions)) : new(0, 0);
     }
 
-    public async Task<TTopic?> FindAsync(Guid id, CancellationToken ct)
+    public async Task<TTopic?> GetForUpdateAsync(Guid id, CancellationToken ct)
     {
         db.RequireTransaction();
         var key = await db.Set<TTopic>().AsNoTracking().Where(topic => topic.TenantId == tenant.RequiredTenantId && topic.Id == id)

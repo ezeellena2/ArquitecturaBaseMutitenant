@@ -6,5 +6,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 
 public interface IWhatsAppAssistantActionReadService
 {
-    Task<Result<WhatsAppAssistantActionView>> GetAsync(WhatsAppInbox inbox, Guid chatId, Guid actionId, CancellationToken ct);
+    Task<Result<WhatsAppAssistantActionResponse>> GetAsync(WhatsAppInbox inbox, Guid chatId, Guid actionId, CancellationToken ct);
 }

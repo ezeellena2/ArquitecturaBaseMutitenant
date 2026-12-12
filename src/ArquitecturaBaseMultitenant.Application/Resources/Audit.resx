@@ -162,7 +162,4 @@
   <data name="SecurityEvent.IntegrationCredentialRotatedByOperator" xml:space="preserve"><value>Renovó el secreto de una integración</value></data>
   <data name="SecurityEvent.IntegrationCredentialRevokedByOperator" xml:space="preserve"><value>Dio de baja una integración</value></data>
   <data name="Field.integrationFeedbackRetentionDays" xml:space="preserve"><value>Retención de comentarios de las integraciones</value></data>
-  <data name="AuditSummary.WhatsAppInboxAttention" xml:space="preserve"><value>Cambió la atención de una bandeja de WhatsApp</value></data>
-  <data name="AuditSummary.FormMissingTopic" xml:space="preserve"><value>Cambió el estado de un tema sin formulario</value></data>
-  <data name="AuditSummary.WhatsAppUnansweredTopic" xml:space="preserve"><value>Cambió el estado de una pregunta sin respuesta</value></data>
 </root>

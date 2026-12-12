@@ -1,0 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+
+public interface IWhatsAppUnansweredTopicRepository : IConversationTopicStore<WhatsAppUnansweredTopic>;

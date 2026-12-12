@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBro
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.ReferenceData;
@@ -63,7 +64,10 @@ public sealed class AssistantModelCatalogTests
         Assert.Equal(id, Assert.Single(byId!.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
         using var byName = await client.GetFromJsonAsync<JsonDocument>("/api/platform/assistant/models?page=1&pageSize=10&search=editado", AssistantTestData.Ct);
         Assert.Equal(id, Assert.Single(byName!.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
-        Assert.Equal(4, after.RootElement.GetProperty("items").GetArrayLength());
+        var priced = after.RootElement.GetProperty("items");
+        Assert.Equal(5, priced.GetArrayLength());
+        var speech = Assert.Single(priced.EnumerateArray(), row => row.GetProperty("provider").GetString() == "OpenAI");
+        Assert.Equal(AssistantSpeechOptions.DefaultModel, speech.GetProperty("providerModelId").GetString());
         Assert.Equal(1000000, saved.GetProperty("technical").GetProperty("maxInputTokens").GetInt32());
         using var configuration = await client.GetAsync("/api/platform/assistant/settings", AssistantTestData.Ct);
         Assert.Equal(HttpStatusCode.OK, configuration.StatusCode);

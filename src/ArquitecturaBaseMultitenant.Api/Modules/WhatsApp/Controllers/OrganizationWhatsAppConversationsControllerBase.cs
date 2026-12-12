@@ -107,8 +107,7 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     public async Task<IActionResult> GetAssistantAction([FromRoute] Guid id, [FromRoute] Guid actionId, CancellationToken ct) =>
-        (await actions.GetAsync(RequiredInbox, id, actionId, ct)).ToActionResult(this, action =>
-            new WhatsAppAssistantActionResponse(action.CaseName, action.Kind, action.Why, action.Used, action.Text, action.CreatedAtUtc));
+        (await actions.GetAsync(RequiredInbox, id, actionId, ct)).ToActionResult(this);
 
     [HttpPost("conversations/{id:guid}/suggestions/{suggestionId:guid}/send")]
     [Idempotent]

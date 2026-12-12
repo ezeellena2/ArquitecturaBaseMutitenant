@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
 /// permisos para <c>mt_app</c> y el vencimiento de la cola de muertos; el Down sin sobres lo borra y deja volver a correr el
 /// Up, y con un sobre pendiente o muerto se niega antes de borrar nada.
 /// </summary>
-public sealed class MessagingSchemaMigrationTests
+public sealed partial class MessagingSchemaMigrationTests
 {
     private const string Previous = "20261207022915_FormLifecycleDeprecationIndex";
     private const string Current = "20261207185900_MessagingSchema";

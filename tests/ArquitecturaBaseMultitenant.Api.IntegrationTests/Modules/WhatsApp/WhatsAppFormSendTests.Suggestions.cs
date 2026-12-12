@@ -74,6 +74,8 @@ public sealed partial class WhatsAppFormSendTests
                 form.FormId, sealedPayload, now);
             var beforePublishing = WhatsAppAssistantAction.SuggestForm(chatId, Guid.CreateVersion7(), 0, WhatsAppFormSuggestionKind.Operator,
                 form.FormId, sealedPayload, now);
+            var dismissible = WhatsAppAssistantAction.SuggestForm(chatId, Guid.CreateVersion7(), 0, WhatsAppFormSuggestionKind.Operator,
+                form.FormId, sealedPayload, now);
             var persisted = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 var chat = await chatRepository.GetByIdForUpdateAsync(chatId, token);
@@ -82,6 +84,7 @@ public sealed partial class WhatsAppFormSendTests
                 actionRepository.Add(beforeTaking);
                 actionRepository.Add(afterTaking);
                 actionRepository.Add(beforePublishing);
+                actionRepository.Add(dismissible);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(persisted.IsSuccess);
@@ -97,8 +100,13 @@ public sealed partial class WhatsAppFormSendTests
             Assert.Equal(proposed, previewField.Value.Text);
 
             var suggestions = services.GetRequiredService<IWhatsAppSuggestionService>();
+            var oldChatDismissed = await suggestions.DismissAsync(WhatsAppInbox.Customers, chatId, beforeTaking.Id, Ct);
+            Assert.Equal(WhatsAppErrors.SuggestionConversationChangedCode, oldChatDismissed.Error.Code);
             var staleChat = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, beforeTaking.Id, fieldIds: null, Ct);
             Assert.Equal(WhatsAppErrors.SuggestionConversationChangedCode, staleChat.Error.Code);
+            Assert.True((await suggestions.DismissAsync(WhatsAppInbox.Customers, chatId, dismissible.Id, Ct)).IsSuccess);
+            Assert.Equal(WhatsAppErrors.SuggestionAlreadyHandled.Code,
+                (await suggestions.DismissAsync(WhatsAppInbox.Customers, chatId, dismissible.Id, Ct)).Error.Code);
             var outside = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, afterTaking.Id, [Guid.CreateVersion7()], Ct);
             Assert.Equal(WhatsAppErrors.SuggestionInvalidSelectionCode, outside.Error.Code);
             var sent = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, afterTaking.Id, [], Ct);
@@ -110,6 +118,8 @@ public sealed partial class WhatsAppFormSendTests
             await MarkChatOutboxMessagesSentAsync(host.Services, tenantId, chatId);
 
             await FormsTestData.PublishWithRecordsAsync(factory, tenantId, form.FormId, actor.UserId, 0, now, (_, _) => []);
+            var oldVersionDismissed = await suggestions.DismissAsync(WhatsAppInbox.Customers, chatId, beforePublishing.Id, Ct);
+            Assert.Equal(WhatsAppErrors.SuggestionVersionChangedCode, oldVersionDismissed.Error.Code);
             var staleVersion = await suggestions.SendAsync(WhatsAppInbox.Customers, chatId, beforePublishing.Id, fieldIds: null, Ct);
             Assert.Equal(WhatsAppErrors.SuggestionVersionChangedCode, staleVersion.Error.Code);
             Assert.Equal(formName, staleVersion.Error.Metadata?[WhatsAppErrors.SuggestionFormNameKey]);

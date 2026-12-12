@@ -71,6 +71,8 @@ public sealed class AssistantDailyQuotaAdversarialTests
         var outside = Assert.Single(quotas, row => row.OrganizationId is null);
         Assert.Equal((0, 0), (outside.ReservedQueries, outside.ConsumedQueries));
 
+        // La escritura del turno usa también columnas agregadas después de esta migración.
+        await migrator.MigrateAsync(cancellationToken: Ct);
         foreach (var operationId in new[] { reserved, invoked })
         {
             var completed = await WriteAsync(isolated, binding, services => new AssistantUsageWriter(services.GetRequiredService<IAssistantFinanceRepository>(),

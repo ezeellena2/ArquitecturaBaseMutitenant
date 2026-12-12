@@ -6631,7 +6631,9 @@
         "pendingApprovals": 0,
         "hasWorkflow": false,
         "appOnly": false,
-        "loadsInApp": true
+        "loadsInApp": true,
+        "assistantOffers": false,
+        "incomingSuggestions": 0
       }
     },
     {
@@ -6651,7 +6653,9 @@
         "pendingApprovals": 0,
         "hasWorkflow": false,
         "appOnly": false,
-        "loadsInApp": true
+        "loadsInApp": true,
+        "assistantOffers": false,
+        "incomingSuggestions": 0
       }
     },
     {
@@ -6671,7 +6675,9 @@
         "pendingApprovals": 0,
         "hasWorkflow": false,
         "appOnly": false,
-        "loadsInApp": true
+        "loadsInApp": true,
+        "assistantOffers": false,
+        "incomingSuggestions": 0
       }
     },
     {
@@ -6691,7 +6697,9 @@
         "pendingApprovals": 0,
         "hasWorkflow": false,
         "appOnly": false,
-        "loadsInApp": true
+        "loadsInApp": true,
+        "assistantOffers": false,
+        "incomingSuggestions": 0
       }
     },
     {
@@ -6711,7 +6719,9 @@
         "pendingApprovals": 0,
         "hasWorkflow": false,
         "appOnly": false,
-        "loadsInApp": true
+        "loadsInApp": true,
+        "assistantOffers": false,
+        "incomingSuggestions": 0
       }
     },
     {
@@ -7478,7 +7488,9 @@
         "pendingApprovals": 0,
         "hasWorkflow": false,
         "appOnly": false,
-        "loadsInApp": true
+        "loadsInApp": true,
+        "assistantOffers": false,
+        "incomingSuggestions": 0
       }
     },
     {
@@ -16918,6 +16930,775 @@
         "detail": "No encontramos el formulario.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Temas que necesitan formulario",
+      "method": "GET",
+      "path": "/api/organization/forms/missing",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "topic": "Control de motor",
+            "description": "Preguntaron cómo registrar un control de motor.",
+            "questions": 1,
+            "people": 1,
+            "lastAtUtc": "2026-11-27T12:00:00Z",
+            "state": "Unreviewed",
+            "reviewedBy": null,
+            "reviewedAtUtc": null,
+            "dismissedBy": null,
+            "dismissedAtUtc": null,
+            "version": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E23 · Paginado inválido de temas sin formulario",
+      "method": "GET",
+      "path": "/api/organization/forms/missing",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E23 · Conteos de temas sin formulario",
+      "method": "GET",
+      "path": "/api/organization/forms/missing/filter-counts",
+      "status": 200,
+      "body": {
+        "pending": {
+          "topics": 1,
+          "questions": 1
+        },
+        "unreviewed": {
+          "topics": 1,
+          "questions": 1
+        },
+        "open": {
+          "topics": 0,
+          "questions": 0
+        },
+        "dismissed": {
+          "topics": 0,
+          "questions": 0
+        }
+      }
+    },
+    {
+      "name": "E23 · Búsqueda demasiado larga de temas sin formulario",
+      "method": "GET",
+      "path": "/api/organization/forms/missing/filter-counts",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "search": [
+            "Ingresá como máximo 100 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E23 · Tema inexistente al revisar",
+      "method": "POST",
+      "path": "/api/organization/forms/missing/{id}/review",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese tema.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.MissingTopic.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Tipo de versión inválido al revisar",
+      "method": "POST",
+      "path": "/api/organization/forms/missing/{id}/review",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "E23 · Cambio guardado al revisar",
+      "method": "POST",
+      "path": "/api/organization/forms/missing/{id}/review",
+      "status": 200,
+      "body": {
+        "version": 2
+      }
+    },
+    {
+      "name": "E23 · Versión anterior al revisar",
+      "method": "POST",
+      "path": "/api/organization/forms/missing/{id}/review",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "E23 · Tema inexistente al descartar",
+      "method": "POST",
+      "path": "/api/organization/forms/missing/{id}/dismiss",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese tema.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.MissingTopic.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Tipo de versión inválido al descartar",
+      "method": "POST",
+      "path": "/api/organization/forms/missing/{id}/dismiss",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "E23 · Cambio guardado al descartar",
+      "method": "POST",
+      "path": "/api/organization/forms/missing/{id}/dismiss",
+      "status": 200,
+      "body": {
+        "version": 3
+      }
+    },
+    {
+      "name": "E23 · Versión anterior al descartar",
+      "method": "POST",
+      "path": "/api/organization/forms/missing/{id}/dismiss",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "E23 · Guardar una sugerencia entre formularios",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/suggestions",
+      "status": 200,
+      "body": {
+        "revision": 1
+      }
+    },
+    {
+      "name": "E23 · La revisión de sugerencias cambió",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/suggestions",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "E23 · Guardar sugerencias de un formulario inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/suggestions",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · La revisión de sugerencias no es un número",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/suggestions",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "E23 · Falta la lista de sugerencias",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/suggestions",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta sugerencia.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Suggestions.Invalid",
+        "errors": {
+          "suggestions": [
+            "Revisá esta sugerencia."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E23 · Leer sugerencias",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions",
+      "status": 200,
+      "body": {
+        "revision": 1,
+        "suggestions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "destinationId": "00000000-0000-4000-8000-000000000003",
+            "mode": "Always",
+            "conditions": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000004",
+                "operator": "contains",
+                "values": [
+                  "motor"
+                ]
+              }
+            ],
+            "mappings": [
+              {
+                "fromFieldId": "00000000-0000-4000-8000-000000000004",
+                "toFieldId": "00000000-0000-4000-8000-000000000005"
+              }
+            ]
+          }
+        ],
+        "source": {
+          "name": "Diagnóstico",
+          "appOnly": false,
+          "questions": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000004",
+              "type": "ShortText",
+              "label": "Motor",
+              "rowsOf": null,
+              "choices": null,
+              "hasCatalogOptions": null,
+              "contactCatalog": null
+            },
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000006",
+              "type": "Choice",
+              "label": "Resultado",
+              "rowsOf": null,
+              "choices": null,
+              "hasCatalogOptions": true,
+              "contactCatalog": null
+            }
+          ],
+          "selectedOptions": [],
+          "hasPublishedVersion": true
+        },
+        "selectedDestinations": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Reparación",
+            "state": "Available",
+            "selectedQuestions": [
+              {
+                "id": "00000000-0000-4000-8000-000000000005",
+                "label": "Nombre",
+                "type": "ShortText"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "E23 · Formulario de sugerencias inexistente",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Leer sugerencias /revisions",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/revisions",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "revision": 1,
+            "savedBy": "Persona sin información",
+            "savedAtUtc": "2026-11-27T12:00:00Z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E23 · Formulario de sugerencias inexistente /revisions",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/revisions",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Leer sugerencias /revisions/{revision}",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/revisions/{revision}",
+      "status": 200,
+      "body": {
+        "revision": 1,
+        "suggestions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "destinationId": "00000000-0000-4000-8000-000000000003",
+            "mode": "Always",
+            "conditions": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000004",
+                "operator": "contains",
+                "values": [
+                  "motor"
+                ]
+              }
+            ],
+            "mappings": [
+              {
+                "fromFieldId": "00000000-0000-4000-8000-000000000004",
+                "toFieldId": "00000000-0000-4000-8000-000000000005"
+              }
+            ]
+          }
+        ],
+        "source": {
+          "name": "Diagnóstico",
+          "appOnly": false,
+          "questions": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000004",
+              "type": "ShortText",
+              "label": "Motor",
+              "rowsOf": null,
+              "choices": null,
+              "hasCatalogOptions": null,
+              "contactCatalog": null
+            },
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000006",
+              "type": "Choice",
+              "label": "Resultado",
+              "rowsOf": null,
+              "choices": null,
+              "hasCatalogOptions": true,
+              "contactCatalog": null
+            }
+          ],
+          "selectedOptions": [],
+          "hasPublishedVersion": true
+        },
+        "selectedDestinations": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Reparación",
+            "state": "Available",
+            "selectedQuestions": [
+              {
+                "id": "00000000-0000-4000-8000-000000000005",
+                "label": "Nombre",
+                "type": "ShortText"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "E23 · Formulario de sugerencias inexistente /revisions/{revision}",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/revisions/{revision}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Leer sugerencias /options/forms",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/forms",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Reparación"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E23 · Formulario de sugerencias inexistente /options/forms",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/forms",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Leer sugerencias /options/forms/{destinationId}/questions",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/forms/{destinationId}/questions",
+      "status": 200,
+      "body": {
+        "questions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "label": "Nombre",
+            "type": "ShortText",
+            "sourceQuestionIds": [
+              "00000000-0000-4000-8000-000000000004"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "E23 · Formulario de sugerencias inexistente /options/forms/{destinationId}/questions",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/forms/{destinationId}/questions",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Leer sugerencias /options/questions/{fieldId}/options",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/questions/{fieldId}/options",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "label": "Normal"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "E23 · Formulario de sugerencias inexistente /options/questions/{fieldId}/options",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/questions/{fieldId}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · Paginado inválido de sugerencias /revisions",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/revisions",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E23 · Paginado inválido de sugerencias /options/forms",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E23 · Paginado inválido de sugerencias /options/questions/{fieldId}/options",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/questions/{fieldId}/options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E23 · Revisión de sugerencias inexistente",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/revisions/{revision}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa revisión.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Suggestions.RevisionNotFound"
+      }
+    },
+    {
+      "name": "E23 · La pregunta no tiene opciones de catálogo",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/suggestions/options/questions/{fieldId}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa pregunta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.QuestionNotFound"
+      }
+    },
+    {
+      "name": "E23 · Armar una regla desde un texto",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/rules/proposals",
+      "status": 200,
+      "body": {
+        "rule": {
+          "event": "Received",
+          "conditions": [],
+          "actions": [
+            {
+              "kind": "BuildPdf",
+              "roleId": null,
+              "userId": null,
+              "fieldId": null,
+              "text": null,
+              "template": null,
+              "emailRecipient": null,
+              "attachPdf": null,
+              "submitterMayDecide": null,
+              "rejectReasonRequired": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "E23 · El texto de la regla no tiene contenido",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/rules/proposals",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta parte de la regla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.Invalid",
+        "errors": {
+          "text": [
+            "Revisá esta parte de la regla."
+          ]
+        }
+      }
+    },
+    {
+      "name": "E23 · El texto de la regla no es texto",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/rules/proposals",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "E23 · El modelo propone una regla incompleta",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/rules/proposals",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta parte de la regla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.Invalid"
+      }
+    },
+    {
+      "name": "E23 · La opción propuesta no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/rules/proposals",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La opción ya no está disponible: elegí otra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.OptionUnavailable"
+      }
+    },
+    {
+      "name": "E23 · Proponer en un formulario ajeno o inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/rules/proposals",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "E23 · La regla necesita permiso para leer las respuestas",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/rules/proposals",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No se guardaron las reglas: un aviso que cita preguntas o adjunta el PDF pide también «Ver respuestas».",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Rules.RecordsReadRequired"
       }
     }
   ]

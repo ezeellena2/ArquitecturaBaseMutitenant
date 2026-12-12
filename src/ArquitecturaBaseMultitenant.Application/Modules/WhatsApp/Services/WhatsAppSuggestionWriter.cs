@@ -55,6 +55,15 @@ internal sealed class WhatsAppSuggestionWriter(IWhatsAppAssistantActionRepositor
         return issued;
     }
 
+    internal async Task<Result> DismissOperatorAsync(WhatsAppLockedSuggestion available, StructuredRecipientKind recipientKind,
+        DateTime nowUtc, CancellationToken ct)
+    {
+        if (await offers.HasReplacementVersionAsync(available.DefinitionId, available.Payload.VersionId, recipientKind, ct))
+            return WhatsAppErrors.SuggestionVersionChanged(available.Payload.Name);
+        available.Action.TryConsolidate(nowUtc);
+        return Result.Success();
+    }
+
     internal async Task<Result<SendWhatsAppFormResponse>> IssueOperatorAsync(WhatsAppLockedFormSend chat, WhatsAppLockedSuggestion available,
         IReadOnlyList<Guid>? fieldIds, DateTime nowUtc, CancellationToken ct)
     {

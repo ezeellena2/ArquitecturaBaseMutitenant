@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -46,7 +47,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IBackgroundSafetyNetParticipant, Inbound.WhatsAppInboundSafetyNetParticipant>();
         services.AddQueuedMessageListener("whatsapp", maxParallelMessages: 2,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
-        services.AddQueuedMessageListener("whatsapp-assistant", maxParallelMessages: 2,
+        services.AddQueuedMessageListener(WhatsAppModule.AssistantQueueName, maxParallelMessages: 2,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
@@ -82,7 +83,8 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<WhatsAppAttentionRepository>();
         services.AddScoped<IWhatsAppAttentionRepository>(provider => provider.GetRequiredService<WhatsAppAttentionRepository>());
         services.AddScoped<IWhatsAppAttentionReader>(provider => provider.GetRequiredService<WhatsAppAttentionRepository>());
-        services.AddScoped<IConversationTopicRepository<WhatsAppUnansweredTopic>, WhatsAppUnansweredTopicRepository>();
+        services.AddScoped<IWhatsAppUnansweredTopicRepository, WhatsAppUnansweredTopicRepository>();
+        services.AddScoped<IConversationTopicStore<WhatsAppUnansweredTopic>>(provider => provider.GetRequiredService<IWhatsAppUnansweredTopicRepository>());
         services.AddScoped<IConversationTopicActionReader<WhatsAppUnansweredTopic>, ConversationTopicActionReader<WhatsAppUnansweredTopic>>();
         services.AddScoped<IWhatsAppFormActionReader, WhatsAppFormActionReader>();
         services.AddScoped<IWhatsAppChatUploadReader, WhatsAppChatUploadReader>();

@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -95,18 +97,19 @@ internal sealed partial class WhatsAppAttentionContractContributor
         }
         if (topics && method == HttpMethod.Post) Add(404, "WhatsApp.UnansweredTopic.NotFound");
         if (actions) Add(404, "WhatsApp.AssistantAction.NotFound");
-        if (suggestions) Add(409, "WhatsApp.Suggestion.AlreadyHandled");
+        if (suggestions)
+        {
+            Add(409, "WhatsApp.Suggestion.AlreadyHandled");
+            Add(409, WhatsAppErrors.SuggestionConversationChangedCode);
+            Add(409, WhatsAppErrors.SuggestionVersionChangedCode);
+        }
 
         var send = suggestions && route.EndsWith("/send", StringComparison.Ordinal);
-        if (send)
-        {
-            Add(400, "WhatsApp.Suggestion.InvalidSelection");
-            Add(409, "WhatsApp.Suggestion.ConversationChanged");
-            Add(409, "WhatsApp.Suggestion.VersionChanged");
-        }
+        if (send) Add(400, WhatsAppErrors.SuggestionInvalidSelectionCode);
         HttpContractDocumentation.Describe(document, path, method, AgentDescription(route), errors, idempotent: send,
             authenticated: true, examples: WhatsAppAgentContractExamples.Request(route, method));
         if (topics && method == HttpMethod.Get) HttpContractDocumentation.CamelCaseQueryParameters(operation);
+        if (route == "assistant/agent/form-options") DescribeFormOptionsPagination(operation);
         operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
         operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create("business")!);
         operation.Extensions["x-permissions"] = new JsonNodeExtension(required);
@@ -122,6 +125,29 @@ internal sealed partial class WhatsAppAttentionContractContributor
         void Add(int status, string code) => errors.Add(new HttpContractError(status, code, null,
             Resources.GetString(code, CultureInfo.GetCultureInfo("es")) ?? code,
             Resources.GetString(code, CultureInfo.GetCultureInfo("en")) ?? code));
+    }
+
+    private static void DescribeFormOptionsPagination(OpenApiOperation operation)
+    {
+        foreach (var parameter in operation.Parameters?.OfType<OpenApiParameter>() ?? [])
+        {
+            if (parameter.Schema is not OpenApiSchema schema) continue;
+            switch (parameter.Name)
+            {
+                case "page":
+                    schema.Default = JsonValue.Create(PagedRequest.DefaultPage);
+                    schema.Minimum = "1";
+                    schema.Maximum = VersionWireFormatter.Format(PagedRequest.MaxPage);
+                    break;
+                case "pageSize":
+                    schema.Default = JsonValue.Create(PagedRequest.DefaultPageSize);
+                    schema.Enum = [.. PagedRequest.AllowedPageSizes.Select(size => (JsonNode)JsonValue.Create(size)!)];
+                    break;
+                case "search":
+                    schema.MaxLength = PagedRequest.MaxSearchLength;
+                    break;
+            }
+        }
     }
 
     private static string AgentDescription(string route) => route switch

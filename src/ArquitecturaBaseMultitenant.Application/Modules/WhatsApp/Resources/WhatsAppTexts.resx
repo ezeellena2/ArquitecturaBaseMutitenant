@@ -838,4 +838,6 @@
   <data name="Action.unansweredtopics.dismiss@1.Description" xml:space="preserve"><value>Descarta un tema de preguntas sin respuesta, después de confirmar cuál es.</value></data>
   <data name="WhatsApp.AssistantAction.NotFound" xml:space="preserve"><value>No encontramos esa acción del asistente.</value></data>
   <data name="WhatsApp.UnansweredTopic.NotFound" xml:space="preserve"><value>No encontramos ese tema.</value></data>
+  <data name="AuditSummary.WhatsAppInboxAttention" xml:space="preserve"><value>Cambió la atención de una bandeja de WhatsApp</value></data>
+  <data name="AuditSummary.WhatsAppUnansweredTopic" xml:space="preserve"><value>Cambió el estado de una pregunta sin respuesta</value></data>
 </root>

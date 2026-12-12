@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 
@@ -68,8 +69,13 @@ public sealed class ConversationAgentContractTests
         var operation = contract.RootElement.GetProperty("paths").GetProperty(Org + "/whatsapp/assistant/agent/form-options").GetProperty("get");
         Assert.Equal(Permissions.WhatsApp.Manage, Assert.Single(operation.GetProperty("x-permissions").EnumerateArray()).GetString());
         Assert.Equal("feature:whatsapp+assistant", operation.GetProperty("x-module-gate").GetString());
-        Assert.Equal(new[] { "page", "pageSize", "search" }, operation.GetProperty("parameters").EnumerateArray()
-            .Select(parameter => parameter.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
+        var parameters = operation.GetProperty("parameters").EnumerateArray().ToDictionary(
+            parameter => parameter.GetProperty("name").GetString()!, StringComparer.Ordinal);
+        Assert.Equal(new[] { "page", "pageSize", "search" }, parameters.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(PagedRequest.DefaultPage, parameters["page"].GetProperty("schema").GetProperty("default").GetInt32());
+        var size = parameters["pageSize"].GetProperty("schema");
+        Assert.Equal(PagedRequest.DefaultPageSize, size.GetProperty("default").GetInt32());
+        Assert.Equal(PagedRequest.AllowedPageSizes, size.GetProperty("enum").EnumerateArray().Select(value => value.GetInt32()));
         var properties = contract.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("StructuredOfferFormOption")
             .GetProperty("properties");
         Assert.Equal(new[] { "audience", "id", "name" }, properties.EnumerateObject().Select(item => item.Name).Order(StringComparer.Ordinal));

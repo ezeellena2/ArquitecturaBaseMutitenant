@@ -59,6 +59,12 @@ public sealed partial class RouteIsolationMatrixTests
         AddTeamCases(cases, "/api/platform/whatsapp", Caller.Platform);
         AddConversationCases(cases, $"{root}/customers", Caller.Business, "whatsapp.customer-chat", "whatsapp.customer-message", "member");
         AddConversationCases(cases, $"{root}/internal", Caller.Business, "whatsapp.internal-chat", "whatsapp.internal-message", "member");
+
+        AddWhatsAppAgentCases(cases, root, "customers", "customer");
+        AddWhatsAppAgentCases(cases, root, "internal", "internal");
+        foreach (var action in new[] { "dismiss", "review" })
+            cases[$"POST {root}/unanswered-topics/{{id:guid}}/{action}"] = Foreign(world => Business(
+                $"{root}/unanswered-topics/{world.B("whatsapp.unanswered-topic")}/{action}", new { version = 1 }));
         AddConversationCases(cases, "/api/platform/whatsapp", Caller.Platform, "whatsapp.customer-chat", "whatsapp.customer-message", "operator");
         cases["GET /api/platform/whatsapp/templates/{id:guid}"] = Foreign(w => Platform($"/api/platform/whatsapp/templates/{w.B("whatsapp.template")}"));
         cases["DELETE /api/platform/whatsapp/templates/{id:guid}"] = Foreign(w => Platform($"/api/platform/whatsapp/templates/{w.B("whatsapp.template")}?version=1"));
@@ -113,6 +119,26 @@ public sealed partial class RouteIsolationMatrixTests
 
     static partial void AddWhatsAppSeed(List<Func<World, Task>> seeds) => seeds.Add(SeedWhatsAppAsync);
 
+
+    private static void AddWhatsAppAgentCases(Dictionary<string, RouteCase> cases, string root, string inbox, string key)
+    {
+        var prefix = $"{root}/{inbox}/conversations";
+        string Chat(World world) => $"{prefix}/{world.B($"whatsapp.{key}-chat")}";
+        string OwnChat(World world) => $"{prefix}/{world.A($"whatsapp.{key}-chat")}";
+        string Action(World world) => $"/actions/{world.B($"whatsapp.{key}-action")}";
+        cases[$"GET {prefix}/{{id:guid}}/actions/{{actionid:guid}}"] = Foreign(
+            world => Business(Chat(world) + Action(world)), world => Business(OwnChat(world) + Action(world)));
+        foreach (var operation in new[] { "assistant-mode", "pin", "resolve" })
+            cases[$"POST {prefix}/{{id:guid}}/{operation}"] = Foreign(world => Business(Chat(world) + "/" + operation,
+                new { pinned = true, version = 1 }));
+        foreach (var operation in new[] { "send", "dismiss" })
+        {
+            string Suggestion(World world) => $"/suggestions/{world.B($"whatsapp.{key}-suggestion")}/{operation}";
+            cases[$"POST {prefix}/{{id:guid}}/suggestions/{{suggestionid:guid}}/{operation}"] = Foreign(
+                world => Business(Chat(world) + Suggestion(world)), world => Business(OwnChat(world) + Suggestion(world)));
+        }
+    }
+
     /// <summary>
     /// Los datos de WhatsApp de B, sembrados directo: un número conectado (con su evento de seguridad), una plantilla, un
     /// contacto con su chat, un chat interno, un equipo, una difusión programada lejos y el vínculo del chat con la persona.
@@ -166,9 +192,49 @@ public sealed partial class RouteIsolationMatrixTests
         world.Foreign["whatsapp.internal-message"] = internalNote.Id;
         world.Foreign["whatsapp.broadcast"] = broadcast.Id;
         world.Foreign["whatsapp.link"] = link.Id;
+
+        await SeedAgentChatsAsync(world, nowUtc, customerChat.Id, internalChat.Id);
         world.OpenDoors.AddRange([(Caller.Business, "/api/organization/whatsapp/numbers"), (Caller.Consumer, "/api/me/whatsapp/conversations")]);
         world.SeededTables.AddRange(["identity.WhatsAppChannels", "tenant.WhatsAppChats", "tenant.WhatsAppCustomers",
             "tenant.WhatsAppBroadcasts", "engagement.WhatsAppConversationLinks", "tenant.WhatsAppChatMessages", "tenant.WhatsAppChatFiles"]);
+    }
+
+    private static async Task SeedAgentChatsAsync(World world, DateTime nowUtc, Guid foreignCustomer, Guid foreignInternal)
+    {
+        var ownChannel = WhatsAppChannel.Connect(world.OrganizationA, null, WhatsAppAttentionJourney.NewNumberId(),
+            "waba" + Guid.NewGuid().ToString("N")[..12], PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value,
+            "Matriz propia", false, false, WhatsAppChannelSource.Signup, "America/Argentina/Buenos_Aires", nowUtc);
+        await SaveAsync(world, null, (services, db) =>
+        {
+            db.Add(ownChannel);
+            services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System,
+                Guid.Empty, world.OrganizationA, "Matriz de aislamiento", nowUtc));
+        });
+        var contactPhone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
+        var contact = WhatsAppCustomer.Create(contactPhone, nowUtc);
+        var customers = WhatsAppChat.ForCustomer(ownChannel.Id, contactPhone, contact.Id, nowUtc);
+        var internals = WhatsAppChat.ForMember(ownChannel.Id, PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value,
+            world.OwnerA.UserId, nowUtc);
+        await SaveAsync(world, world.OrganizationA, (_, db) => db.AddRange(contact, customers, internals));
+        world.Own["whatsapp.customer-chat"] = customers.Id;
+        world.Own["whatsapp.internal-chat"] = internals.Id;
+
+        var topic = new WhatsAppUnansweredTopic(world.OrganizationMark, "Tema de la organización B", nowUtc);
+        await SaveAsync(world, world.OrganizationB, (_, db) =>
+        {
+            db.Add(topic);
+            foreach (var (label, chatId) in new[] { ("customer", foreignCustomer), ("internal", foreignInternal) })
+            {
+                var action = WhatsAppAssistantAction.Decide(chatId, Guid.CreateVersion7(), 0, "AnswerFromKnowledge", null, null, "{}", nowUtc);
+                var suggestion = WhatsAppAssistantAction.SuggestForm(chatId, Guid.CreateVersion7(), 0, "OperatorFormSuggestion",
+                    Guid.CreateVersion7(), "{}", nowUtc);
+                db.AddRange(action, suggestion);
+                world.Foreign[$"whatsapp.{label}-action"] = action.Id;
+                world.Foreign[$"whatsapp.{label}-suggestion"] = suggestion.Id;
+            }
+        });
+        world.Foreign["whatsapp.unanswered-topic"] = topic.Id;
+        world.SeededTables.AddRange(["tenant.WhatsAppAssistantActions", "tenant.WhatsAppUnansweredTopics"]);
     }
 
     private static MultipartFormDataContent ChatFileForm()

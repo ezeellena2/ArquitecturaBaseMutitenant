@@ -111,7 +111,7 @@ internal sealed partial class FormsContractContributor
         foreach (var (path, item) in document.Paths.Where(pair => IsFormDefinitionPath(pair.Key) || pair.Key == PlatformSettings))
             foreach (var (method, operation) in item.Operations ?? [])
             {
-                if (WorkflowPermission(path) is not null)
+                if (WorkflowPermission(path) is not null || IsAssistantFormsOperation(path))
                     continue;
                 var platform = path == PlatformSettings;
                 var idempotent = IsFormsIdempotent(path, method);

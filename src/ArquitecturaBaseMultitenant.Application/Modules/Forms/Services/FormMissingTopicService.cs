@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -12,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormMissingTopicService(IConversationTopicRepository<FormMissingTopic> topics, IUserDisplayNameReader names,
+internal sealed class FormMissingTopicService(IFormMissingTopicRepository topics, IUserDisplayNameReader names,
     IUserStatusReader users, ICurrentUser current, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormMissingTopicService> logger, IPermissionService permissions, ITenantContext tenant)
     : ConversationTopicService<FormMissingTopic>(topics, names, users, current, validator, unitOfWork, clock, logger,

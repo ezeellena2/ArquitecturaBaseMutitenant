@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.OpenApi;
 
@@ -8,6 +9,11 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
 
 internal sealed partial class FormsContractContributor
 {
+    private static bool IsAssistantFormsOperation(string path) =>
+        path.StartsWith(FormsPrefix + "/{id}/suggestions", StringComparison.Ordinal)
+        || path.StartsWith(FormsPrefix + "/missing", StringComparison.Ordinal)
+        || path == FormsPrefix + "/{id}/rules/proposals";
+
     private static void DescribeSuggestionsOperations(OpenApiDocument document)
     {
         foreach (var (path, item) in document.Paths)
@@ -25,7 +31,14 @@ internal sealed partial class FormsContractContributor
                 if (operation.Responses?.ContainsKey("501") == true)
                     errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
                 if (operation.Responses?.ContainsKey("400") == true)
-                    errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
+                {
+                    if (method == HttpMethod.Get)
+                        errors.Add(HttpContractDocumentation.CoreError(400, ValidationError.ErrorCode));
+                    if (method == HttpMethod.Post || method == HttpMethod.Put)
+                        errors.Add(HttpContractDocumentation.CoreError(400, "Request.Invalid"));
+                }
+                if (suggestions || proposal)
+                    errors.Add(FormTextError(404, FormDefinitionErrors.NotFoundCode));
                 if (operation.Responses?.ContainsKey("409") == true)
                     errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", suggestions ? "revision" : "version"));
                 if (missing && method == HttpMethod.Post)
@@ -34,12 +47,13 @@ internal sealed partial class FormsContractContributor
                     errors.Add(FormTextError(400, "Forms.Suggestions.Invalid", "suggestions"));
                 if (suggestions && path.EndsWith("/{revision}", StringComparison.Ordinal))
                     errors.Add(FormTextError(404, "Forms.Suggestions.RevisionNotFound", null));
+                if (suggestions && path.EndsWith("/options/questions/{fieldId}/options", StringComparison.Ordinal))
+                    errors.Add(FormTextError(404, FormRuleErrors.QuestionNotFound.Code));
                 if (proposal)
                 {
                     errors.Add(FormTextError(400, "Forms.Rules.Invalid", "text"));
                     errors.Add(FormTextError(400, "Forms.Rules.OptionUnavailable", null));
                     errors.Add(FormTextError(403, "Forms.Rules.RecordsReadRequired", null));
-                    errors.Add(FormTextError(404, "Forms.Definition.NotFound", null));
                     errors.Add(new HttpContractError(429, "Assistant.Limit.DailyReached", null,
                         "Usaste tus consultas de hoy.", "You used your queries for today."));
                     errors.Add(new HttpContractError(503, "Assistant.Provider.Unavailable", null,

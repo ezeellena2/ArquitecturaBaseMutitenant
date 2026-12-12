@@ -166,7 +166,9 @@
           "lastForm": {
             "formName": "Pedido de prueba",
             "state": "Saved"
-          }
+          },
+          "attentionMode": "Person",
+          "pinned": false
         },
         "messages": {
           "items": [
@@ -380,7 +382,9 @@
           "lastForm": {
             "formName": "Pedido de prueba",
             "state": "Saved"
-          }
+          },
+          "attentionMode": "Person",
+          "pinned": false
         },
         "messages": {
           "items": [
@@ -569,7 +573,9 @@
           "lastForm": {
             "formName": "Pedido de prueba",
             "state": "NotSaved"
-          }
+          },
+          "attentionMode": "Person",
+          "pinned": false
         },
         "messages": {
           "items": [

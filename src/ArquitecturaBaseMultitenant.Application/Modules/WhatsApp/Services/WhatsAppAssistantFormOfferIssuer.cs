@@ -40,13 +40,16 @@ internal sealed class WhatsAppAssistantFormOfferIssuer(
         if (offer.IsFailure)
         {
             if (offer.Error.Code == WhatsAppErrors.ChatFormUnavailableCode &&
-                await forms.HasReplacementSuggestionVersionAsync(definitionId, versionId, locked.Verified.Recipient.Kind, ct))
+                await HasReplacementVersionAsync(definitionId, versionId, locked.Verified.Recipient.Kind, ct))
                 return WhatsAppErrors.SuggestionVersionChanged(formName);
             return offer.Error;
         }
         return await issuer.OfferByOperatorAsync(locked, offer.Value.Form, offer.Value.Binding, offer.Value.Culture, offer.Value.Body,
             prefill, suggestedByRecordId, ct);
     }
+
+    internal Task<bool> HasReplacementVersionAsync(Guid definitionId, Guid versionId, StructuredRecipientKind recipientKind, CancellationToken ct) =>
+        forms.HasReplacementSuggestionVersionAsync(definitionId, versionId, recipientKind, ct);
 
     private async Task<Result<ResolvedOffer>> ResolveAsync(WhatsAppChat chat, WhatsAppVerifiedFormSend verified, Guid definitionId,
         Guid versionId, bool requireOfferWhen, CancellationToken ct)

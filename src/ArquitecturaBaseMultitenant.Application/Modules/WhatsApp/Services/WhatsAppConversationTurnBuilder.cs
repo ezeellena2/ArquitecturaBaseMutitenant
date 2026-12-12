@@ -18,7 +18,7 @@ internal sealed record WhatsAppPreparedConversationTurn(ConversationTurn Turn, W
 
 internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnReader reader, IStructuredFormSource forms,
     IActiveMemberPhoneReader members, ITenantSettingsReader settings, ConversationActionCatalog catalog,
-    IConversationTopicRepository<WhatsAppUnansweredTopic> unanswered, IStructuredMissingFormSink missing)
+    IWhatsAppUnansweredTopicRepository unanswered, IStructuredMissingFormSink missing)
 {
     private const int TopicsPerSource = 100;
 

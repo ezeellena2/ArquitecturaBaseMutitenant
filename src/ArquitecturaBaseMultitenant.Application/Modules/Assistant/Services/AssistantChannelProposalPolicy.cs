@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -89,6 +90,9 @@ internal static class AssistantChannelProposalPolicy
             turn.Messages.Any(message => message.IsIncoming && message.Text.Trim() is { Length: >= 12 } raw &&
                 text.Contains(raw, StringComparison.OrdinalIgnoreCase))) return null;
 
-        return new StructuredMissingForm(turn.TurnId, turn.ChannelConversationId, topic.Topic, topic.Description);
+        var title = TextNormalizer.CleanName(topic.Topic);
+        var description = TextNormalizer.CleanName(topic.Description);
+        if (title is null || description is null || AssistantTopicPrivacyPolicy.CopiesPersonName(title, description, turn.Messages)) return null;
+        return new StructuredMissingForm(turn.TurnId, turn.ChannelConversationId, title, description);
     }
 }

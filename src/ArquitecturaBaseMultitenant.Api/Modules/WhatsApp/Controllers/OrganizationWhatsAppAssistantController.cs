@@ -5,7 +5,6 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.RateLimiting;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -26,8 +25,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 [Access(Access.Business)]
 [FeatureGate(RequirementType.All, WhatsAppFeature.Key, "assistant")]
 [HasPermission(Permissions.WhatsApp.Manage)]
-public sealed class OrganizationWhatsAppAssistantController(IConversationAgentReader agent, IConversationAgentSettings settings,
-    IWhatsAppAttentionService attention) : ControllerBase
+public sealed class OrganizationWhatsAppAssistantController(IWhatsAppAttentionService attention) : ControllerBase
 {
     [HttpGet("assistant/agent")]
     [ProducesResponseType<ConversationAgentResponse>(200)]
@@ -36,7 +34,7 @@ public sealed class OrganizationWhatsAppAssistantController(IConversationAgentRe
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     public async Task<IActionResult> GetAgent(CancellationToken ct) =>
-        (await agent.GetAsync(ct)).ToActionResult(this, config => new ConversationAgentResponse(config.Profile, config.Cases,
+        (await attention.GetAgentAsync(ct)).ToActionResult(this, config => new ConversationAgentResponse(config.Profile, config.Cases,
             config.Limits, config.Version, config.Knowledge, config.KnowledgeVersion, config.ConversationQuota)
         {
             Maximums = config.Maximums,
@@ -51,7 +49,7 @@ public sealed class OrganizationWhatsAppAssistantController(IConversationAgentRe
     [ProducesProblem(500)]
     public async Task<IActionResult> ListAgentFormOptions([FromQuery] int? page, [FromQuery] int? pageSize,
         [FromQuery] string? search, CancellationToken ct) =>
-        (await settings.ListOfferFormOptionsAsync(new ConversationAgentFormOptionsRequest
+        (await attention.ListAgentFormOptionsAsync(new ConversationAgentFormOptionsRequest
         {
             Page = page ?? PagedRequest.DefaultPage,
             PageSize = pageSize ?? PagedRequest.DefaultPageSize,
@@ -66,8 +64,9 @@ public sealed class OrganizationWhatsAppAssistantController(IConversationAgentRe
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
+    [ResponseVersion(nameof(ConversationAgentSavedResponse.Version))]
     public async Task<IActionResult> SaveAgent([FromBody] SaveWhatsAppAgentHttpRequest request, CancellationToken ct) =>
-        (await settings.SaveAsync(new ConversationAgentConfig(request.Profile, request.Cases ?? [], request.Limits, request.Version,
+        (await attention.SaveAgentAsync(new ConversationAgentConfig(request.Profile, request.Cases ?? [], request.Limits, request.Version,
             request.Knowledge, request.KnowledgeVersion), ct)).ToActionResult(this,
             saved => new ConversationAgentSavedResponse(saved.Version, saved.KnowledgeVersion));
 
@@ -102,7 +101,7 @@ public sealed class OrganizationWhatsAppAssistantController(IConversationAgentRe
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    public async Task<IActionResult> SaveAttention([FromBody] WhatsAppAttentionResponse request, CancellationToken ct) =>
+    public async Task<IActionResult> SaveAttention([FromBody] UpdateWhatsAppAttentionHttpRequest request, CancellationToken ct) =>
         (await attention.SaveAsync(new WhatsAppAttentionSettings(ToSettings(request.Customers), ToSettings(request.Internal)), ct))
         .ToActionResult(this, ToResponse);
 

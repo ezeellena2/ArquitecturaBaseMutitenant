@@ -749,8 +749,11 @@
             "name": "page",
             "in": "query",
             "schema": {
+              "maximum": 1000000,
+              "minimum": 1,
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "default": 1
             }
           },
           {
@@ -764,13 +767,15 @@
                 100
               ],
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "default": 10
             }
           },
           {
             "name": "search",
             "in": "query",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           }
@@ -1871,7 +1876,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WhatsAppAttentionResponse"
+                "$ref": "#/components/schemas/UpdateWhatsAppAttentionHttpRequest"
               },
               "examples": {
                 "e23.contract": {
@@ -1894,12 +1899,12 @@
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/WhatsAppAttentionResponse"
+                "$ref": "#/components/schemas/UpdateWhatsAppAttentionHttpRequest"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/WhatsAppAttentionResponse"
+                "$ref": "#/components/schemas/UpdateWhatsAppAttentionHttpRequest"
               }
             }
           },
@@ -9183,13 +9188,6 @@
             "en": "The suggestion was already sent or dismissed."
           },
           {
-            "status": 400,
-            "code": "WhatsApp.Suggestion.InvalidSelection",
-            "field": null,
-            "es": "Algunos campos elegidos no forman parte de esta sugerencia.",
-            "en": "Some selected fields are not part of this suggestion."
-          },
-          {
             "status": 409,
             "code": "WhatsApp.Suggestion.ConversationChanged",
             "field": null,
@@ -9202,6 +9200,13 @@
             "field": null,
             "es": "Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.",
             "en": "A new version of the form was published. Choose the current form to send it."
+          },
+          {
+            "status": 400,
+            "code": "WhatsApp.Suggestion.InvalidSelection",
+            "field": null,
+            "es": "Algunos campos elegidos no forman parte de esta sugerencia.",
+            "en": "Some selected fields are not part of this suggestion."
           },
           {
             "status": 429,
@@ -9346,7 +9351,7 @@
             }
           },
           "409": {
-            "description": "Conflict; General.ConcurrencyConflict; WhatsApp.Suggestion.AlreadyHandled",
+            "description": "Conflict; General.ConcurrencyConflict; WhatsApp.Suggestion.AlreadyHandled; WhatsApp.Suggestion.ConversationChanged; WhatsApp.Suggestion.VersionChanged",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9400,6 +9405,46 @@
                       "status": 409,
                       "detail": "The suggestion was already sent or dismissed.",
                       "code": "WhatsApp.Suggestion.AlreadyHandled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Suggestion.ConversationChanged.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Tomaron la conversación después de preparar esta sugerencia. Actualizá el chat antes de enviarla.",
+                      "code": "WhatsApp.Suggestion.ConversationChanged",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Suggestion.ConversationChanged.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The conversation was taken after the suggestion was prepared. Refresh the chat before sending it.",
+                      "code": "WhatsApp.Suggestion.ConversationChanged",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Suggestion.VersionChanged.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.",
+                      "code": "WhatsApp.Suggestion.VersionChanged",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Suggestion.VersionChanged.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "A new version of the form was published. Choose the current form to send it.",
+                      "code": "WhatsApp.Suggestion.VersionChanged",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -9529,6 +9574,20 @@
             "field": null,
             "es": "La sugerencia ya se mandó o se descartó.",
             "en": "The suggestion was already sent or dismissed."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Suggestion.ConversationChanged",
+            "field": null,
+            "es": "Tomaron la conversación después de preparar esta sugerencia. Actualizá el chat antes de enviarla.",
+            "en": "The conversation was taken after the suggestion was prepared. Refresh the chat before sending it."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Suggestion.VersionChanged",
+            "field": null,
+            "es": "Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.",
+            "en": "A new version of the form was published. Choose the current form to send it."
           },
           {
             "status": 429,
@@ -16525,13 +16584,6 @@
             "en": "The suggestion was already sent or dismissed."
           },
           {
-            "status": 400,
-            "code": "WhatsApp.Suggestion.InvalidSelection",
-            "field": null,
-            "es": "Algunos campos elegidos no forman parte de esta sugerencia.",
-            "en": "Some selected fields are not part of this suggestion."
-          },
-          {
             "status": 409,
             "code": "WhatsApp.Suggestion.ConversationChanged",
             "field": null,
@@ -16544,6 +16596,13 @@
             "field": null,
             "es": "Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.",
             "en": "A new version of the form was published. Choose the current form to send it."
+          },
+          {
+            "status": 400,
+            "code": "WhatsApp.Suggestion.InvalidSelection",
+            "field": null,
+            "es": "Algunos campos elegidos no forman parte de esta sugerencia.",
+            "en": "Some selected fields are not part of this suggestion."
           },
           {
             "status": 429,
@@ -16688,7 +16747,7 @@
             }
           },
           "409": {
-            "description": "Conflict; General.ConcurrencyConflict; WhatsApp.Suggestion.AlreadyHandled",
+            "description": "Conflict; General.ConcurrencyConflict; WhatsApp.Suggestion.AlreadyHandled; WhatsApp.Suggestion.ConversationChanged; WhatsApp.Suggestion.VersionChanged",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16742,6 +16801,46 @@
                       "status": 409,
                       "detail": "The suggestion was already sent or dismissed.",
                       "code": "WhatsApp.Suggestion.AlreadyHandled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Suggestion.ConversationChanged.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Tomaron la conversación después de preparar esta sugerencia. Actualizá el chat antes de enviarla.",
+                      "code": "WhatsApp.Suggestion.ConversationChanged",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Suggestion.ConversationChanged.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The conversation was taken after the suggestion was prepared. Refresh the chat before sending it.",
+                      "code": "WhatsApp.Suggestion.ConversationChanged",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Suggestion.VersionChanged.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.",
+                      "code": "WhatsApp.Suggestion.VersionChanged",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Suggestion.VersionChanged.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "A new version of the form was published. Choose the current form to send it.",
+                      "code": "WhatsApp.Suggestion.VersionChanged",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -16871,6 +16970,20 @@
             "field": null,
             "es": "La sugerencia ya se mandó o se descartó.",
             "en": "The suggestion was already sent or dismissed."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Suggestion.ConversationChanged",
+            "field": null,
+            "es": "Tomaron la conversación después de preparar esta sugerencia. Actualizá el chat antes de enviarla.",
+            "en": "The conversation was taken after the suggestion was prepared. Refresh the chat before sending it."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Suggestion.VersionChanged",
+            "field": null,
+            "es": "Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.",
+            "en": "A new version of the form was published. Choose the current form to send it."
           },
           {
             "status": 429,
@@ -66334,7 +66447,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Revisa los temas que necesitan un formulario.",
+        "description": "Revisa los temas que necesitan un formulario.",
         "parameters": [
           {
             "name": "page",
@@ -66384,6 +66497,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfUnansweredTopicResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedResultOfUnansweredTopicResponse"
@@ -66400,6 +66518,11 @@
                       "hasNext": false
                     }
                   }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfUnansweredTopicResponse"
                 }
               }
             }
@@ -66437,149 +66560,41 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound",
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -66633,41 +66648,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
           {
             "status": 400,
             "code": "Validation.Failed",
@@ -66695,7 +66675,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. {all, deactivated}: los activos y los dados de baja que dice el resumen del listado (262, E17). Revisa los temas que necesitan un formulario.",
+        "description": "Revisa los temas que necesitan un formulario.",
         "parameters": [
           {
             "name": "search",
@@ -66709,6 +66689,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnansweredTopicFilterCountsResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UnansweredTopicFilterCountsResponse"
@@ -66734,6 +66719,11 @@
                       }
                     }
                   }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnansweredTopicFilterCountsResponse"
                 }
               }
             }
@@ -66771,149 +66761,41 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound",
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -66968,41 +66850,6 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -67029,7 +66876,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Revisa los temas que necesitan un formulario.",
+        "description": "Revisa los temas que necesitan un formulario.",
         "parameters": [
           {
             "name": "id",
@@ -67072,6 +66919,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VersionResponse"
@@ -67083,34 +66935,39 @@
                     }
                   }
                 }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
               }
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed",
+            "description": "Bad Request; Request.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -67119,137 +66976,33 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Forms.MissingTopic.NotFound",
+            "description": "Not Found; Forms.MissingTopic.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos el formulario.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find the form.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.MissingTopic.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -67317,33 +67070,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -67398,53 +67129,11 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 404,
-            "code": "Forms.Definition.NotFound",
-            "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
-          },
-          {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 409,
@@ -67480,7 +67169,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Revisa los temas que necesitan un formulario.",
+        "description": "Revisa los temas que necesitan un formulario.",
         "parameters": [
           {
             "name": "id",
@@ -67523,6 +67212,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VersionResponse"
@@ -67534,34 +67228,39 @@
                     }
                   }
                 }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
               }
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed",
+            "description": "Bad Request; Request.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -67570,137 +67269,33 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Forms.MissingTopic.NotFound",
+            "description": "Not Found; Forms.MissingTopic.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos el formulario.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Definition.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find the form.",
-                      "code": "Forms.Definition.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.MissingTopic.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -67768,33 +67363,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -67849,53 +67422,11 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 404,
-            "code": "Forms.Definition.NotFound",
-            "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
-          },
-          {
             "status": 400,
-            "code": "Validation.Failed",
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 409,
@@ -78374,7 +77905,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Propone una regla que la persona puede revisar en el editor, sin guardarla.",
+        "description": "Propone una regla que la persona puede revisar en el editor, sin guardarla.",
         "parameters": [
           {
             "name": "id",
@@ -78417,6 +77948,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormRuleProposalResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FormRuleProposalResponse"
@@ -78437,34 +77973,39 @@
                     }
                   }
                 }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormRuleProposalResponse"
+                }
               }
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Forms.Rules.Invalid; Forms.Rules.OptionUnavailable",
+            "description": "Bad Request; Request.Invalid; Forms.Rules.Invalid; Forms.Rules.OptionUnavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -78523,85 +78064,23 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Forms.Rules.RecordsReadRequired",
+            "description": "Forbidden; Forms.Rules.RecordsReadRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Rules.RecordsReadRequired.es": {
                     "value": {
                       "type": "about:blank",
@@ -78627,33 +78106,13 @@
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Forms.Definition.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Definition.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -78743,33 +78202,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -78834,39 +78271,11 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
+            "status": 400,
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 404,
@@ -78874,13 +78283,6 @@
             "field": null,
             "es": "No encontramos el formulario.",
             "en": "We couldn't find the form."
-          },
-          {
-            "status": 400,
-            "code": "Validation.Failed",
-            "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
           },
           {
             "status": 400,
@@ -78902,13 +78304,6 @@
             "field": null,
             "es": "No se guardaron las reglas: un aviso que cita preguntas o adjunta el PDF pide también «Ver respuestas».",
             "en": "The rules weren't saved: a notice that quotes questions or attaches the PDF also needs “View responses”."
-          },
-          {
-            "status": 404,
-            "code": "Forms.Definition.NotFound",
-            "field": null,
-            "es": "No encontramos el formulario.",
-            "en": "We couldn't find the form."
           },
           {
             "status": 429,
@@ -92771,7 +92166,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Configura y consulta las sugerencias entre formularios de la organización.",
+        "description": "Configura y consulta las sugerencias entre formularios de la organización.",
         "parameters": [
           {
             "name": "id",
@@ -92787,6 +92182,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSuggestionsResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FormSuggestionsResponse"
@@ -92806,121 +92206,42 @@
                     }
                   }
                 }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSuggestionsResponse"
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Forms.Definition.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Definition.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -92946,33 +92267,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -93027,41 +92326,6 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
             "status": 404,
             "code": "Forms.Definition.NotFound",
             "field": null,
@@ -93086,7 +92350,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Configura y consulta las sugerencias entre formularios de la organización.",
+        "description": "Configura y consulta las sugerencias entre formularios de la organización.",
         "parameters": [
           {
             "name": "id",
@@ -93130,6 +92394,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSuggestionsUpdatedResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FormSuggestionsUpdatedResponse"
@@ -93141,34 +92410,39 @@
                     }
                   }
                 }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSuggestionsUpdatedResponse"
+                }
               }
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Forms.Suggestions.Invalid",
+            "description": "Bad Request; Request.Invalid; Forms.Suggestions.Invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Validation.Failed.es": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Revisá los campos marcados.",
-                      "code": "Validation.Failed",
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Validation.Failed.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Check the highlighted fields.",
-                      "code": "Validation.Failed",
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -93207,117 +92481,33 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Forms.Definition.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Definition.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -93385,33 +92575,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -93466,39 +92634,11 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
+            "status": 400,
+            "code": "Request.Invalid",
             "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 404,
@@ -93506,13 +92646,6 @@
             "field": null,
             "es": "No encontramos el formulario.",
             "en": "We couldn't find the form."
-          },
-          {
-            "status": 400,
-            "code": "Validation.Failed",
-            "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
           },
           {
             "status": 409,
@@ -93548,7 +92681,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Configura y consulta las sugerencias entre formularios de la organización.",
+        "description": "Configura y consulta las sugerencias entre formularios de la organización.",
         "parameters": [
           {
             "name": "id",
@@ -93593,6 +92726,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfFormSuggestionRevisionResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedResultOfFormSuggestionRevisionResponse"
@@ -93609,6 +92747,11 @@
                       "hasNext": false
                     }
                   }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfFormSuggestionRevisionResponse"
                 }
               }
             }
@@ -93646,117 +92789,33 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Forms.Definition.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Definition.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -93782,33 +92841,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -93863,39 +92900,11 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
+            "status": 400,
+            "code": "Validation.Failed",
             "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
           },
           {
             "status": 404,
@@ -93903,13 +92912,6 @@
             "field": null,
             "es": "No encontramos el formulario.",
             "en": "We couldn't find the form."
-          },
-          {
-            "status": 400,
-            "code": "Validation.Failed",
-            "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
           },
           {
             "status": 429,
@@ -93931,7 +92933,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Configura y consulta las sugerencias entre formularios de la organización.",
+        "description": "Configura y consulta las sugerencias entre formularios de la organización.",
         "parameters": [
           {
             "name": "id",
@@ -93956,6 +92958,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSuggestionsResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FormSuggestionsResponse"
@@ -93975,121 +92982,42 @@
                     }
                   }
                 }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSuggestionsResponse"
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound; Forms.Suggestions.RevisionNotFound",
+            "description": "Not Found; Forms.Definition.NotFound; Forms.Suggestions.RevisionNotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Definition.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -94135,33 +93063,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -94216,41 +93122,6 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
             "status": 404,
             "code": "Forms.Definition.NotFound",
             "field": null,
@@ -94284,7 +93155,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Configura y consulta las sugerencias entre formularios de la organización.",
+        "description": "Configura y consulta las sugerencias entre formularios de la organización.",
         "parameters": [
           {
             "name": "id",
@@ -94329,6 +93200,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfFormSuggestionDestinationResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedResultOfFormSuggestionDestinationResponse"
@@ -94345,6 +93221,11 @@
                       "hasNext": false
                     }
                   }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfFormSuggestionDestinationResponse"
                 }
               }
             }
@@ -94382,117 +93263,33 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Forms.Definition.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Definition.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -94518,33 +93315,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -94599,39 +93374,11 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
+            "status": 400,
+            "code": "Validation.Failed",
             "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
           },
           {
             "status": 404,
@@ -94639,13 +93386,6 @@
             "field": null,
             "es": "No encontramos el formulario.",
             "en": "We couldn't find the form."
-          },
-          {
-            "status": 400,
-            "code": "Validation.Failed",
-            "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
           },
           {
             "status": 429,
@@ -94667,7 +93407,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Configura y consulta las sugerencias entre formularios de la organización.",
+        "description": "Configura y consulta las sugerencias entre formularios de la organización.",
         "parameters": [
           {
             "name": "id",
@@ -94692,6 +93432,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSuggestionQuestionsResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FormSuggestionQuestionsResponse"
@@ -94703,121 +93448,42 @@
                     }
                   }
                 }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSuggestionQuestionsResponse"
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Forms.Definition.NotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Definition.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -94843,33 +93509,11 @@
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -94923,41 +93567,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 401,
-            "code": "Http.Unauthorized",
-            "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
           {
             "status": 404,
             "code": "Forms.Definition.NotFound",
@@ -94985,7 +93594,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17). Configura y consulta las sugerencias entre formularios de la organización.",
+        "description": "Configura y consulta las sugerencias entre formularios de la organización.",
         "parameters": [
           {
             "name": "id",
@@ -95039,6 +93648,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfFormRuleQuestionOptionResponse"
+                }
+              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedResultOfFormRuleQuestionOptionResponse"
@@ -95055,6 +93669,11 @@
                       "hasNext": false
                     }
                   }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfFormRuleQuestionOptionResponse"
                 }
               }
             }
@@ -95092,117 +93711,33 @@
             }
           },
           "401": {
-            "description": "Unauthorized; Http.Unauthorized",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Unauthorized.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 401,
-                      "detail": "Tenés que iniciar sesión para continuar.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Unauthorized.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 401,
-                      "detail": "You need to sign in to continue.",
-                      "code": "Http.Unauthorized",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Http.Forbidden.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "No tenés permiso para realizar esta acción.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.Forbidden.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "You don't have permission to perform this action.",
-                      "code": "Http.Forbidden",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Aceptá los términos vigentes para continuar.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Legal.AcceptanceRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Accept the current terms to continue.",
-                      "code": "Legal.AcceptanceRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "description": "Not Found; Forms.Definition.NotFound; Forms.Rules.QuestionNotFound",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "examples": {
-                  "Http.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos lo que buscás.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Http.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "We couldn't find what you're looking for.",
-                      "code": "Http.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
                   "Forms.Definition.NotFound.es": {
                     "value": {
                       "type": "about:blank",
@@ -95222,39 +93757,37 @@
                       "code": "Forms.Definition.NotFound",
                       "traceId": "example-trace-id"
                     }
+                  },
+                  "Forms.Rules.QuestionNotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos esa pregunta.",
+                      "code": "Forms.Rules.QuestionNotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Rules.QuestionNotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find that question.",
+                      "code": "Forms.Rules.QuestionNotFound",
+                      "traceId": "example-trace-id"
+                    }
                   }
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error; General.Unexpected",
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Unexpected.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 500,
-                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Unexpected.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 500,
-                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
-                      "code": "General.Unexpected",
-                      "traceId": "example-trace-id"
-                    }
-                  }
                 }
               }
             }
@@ -95309,39 +93842,11 @@
         ],
         "x-error-codes": [
           {
-            "status": 401,
-            "code": "Http.Unauthorized",
+            "status": 400,
+            "code": "Validation.Failed",
             "field": null,
-            "es": "Tenés que iniciar sesión para continuar.",
-            "en": "You need to sign in to continue."
-          },
-          {
-            "status": 403,
-            "code": "Http.Forbidden",
-            "field": null,
-            "es": "No tenés permiso para realizar esta acción.",
-            "en": "You don't have permission to perform this action."
-          },
-          {
-            "status": 403,
-            "code": "Legal.AcceptanceRequired",
-            "field": null,
-            "es": "Aceptá los términos vigentes para continuar.",
-            "en": "Accept the current terms to continue."
-          },
-          {
-            "status": 404,
-            "code": "Http.NotFound",
-            "field": null,
-            "es": "No encontramos lo que buscás.",
-            "en": "We couldn't find what you're looking for."
-          },
-          {
-            "status": 500,
-            "code": "General.Unexpected",
-            "field": null,
-            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
-            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
           },
           {
             "status": 404,
@@ -95351,11 +93856,11 @@
             "en": "We couldn't find the form."
           },
           {
-            "status": 400,
-            "code": "Validation.Failed",
+            "status": 404,
+            "code": "Forms.Rules.QuestionNotFound",
             "field": null,
-            "es": "Revisá los campos marcados.",
-            "en": "Check the highlighted fields."
+            "es": "No encontramos esa pregunta.",
+            "en": "We couldn't find that question."
           },
           {
             "status": 429,
@@ -197781,6 +196286,21 @@
               "integer"
             ],
             "format": "uint32"
+          }
+        }
+      },
+      "UpdateWhatsAppAttentionHttpRequest": {
+        "required": [
+          "customers",
+          "internal"
+        ],
+        "type": "object",
+        "properties": {
+          "customers": {
+            "$ref": "#/components/schemas/WhatsAppInboxAttentionResponse"
+          },
+          "internal": {
+            "$ref": "#/components/schemas/WhatsAppInboxAttentionResponse"
           }
         }
       },

@@ -134,7 +134,7 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Mirror_and_private_fact_rollback_together_and_RLS_hides_other_organization_and_platform_has_no_chat_columns()
+    public async Task Mirror_and_private_fact_rollback_together_and_RLS_hides_other_organization_and_platform_has_no_chat_content()
     {
         var binding = await BusinessAsync();
         var other = await BusinessAsync();
@@ -168,7 +168,9 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         await using var privacy = new NpgsqlCommand("""
             SELECT count(*) FROM information_schema.columns WHERE table_schema='platform'
             AND table_name IN ('AssistantFinancialOperations','AssistantFinancialCalls','AssistantBudgetMonths','AssistantPlatformKeyDailyQuotas')
-            AND (column_name ILIKE '%Conversation%' OR column_name ILIKE '%Text%' OR column_name ILIKE '%PromptJson%');
+            AND (column_name ILIKE '%Conversation%' OR column_name ILIKE '%Text%' OR column_name ILIKE '%PromptJson%')
+            -- El correlativo UUID del canal de E23 permite atribuir uso sin exponer contenido de la conversación.
+            AND NOT (table_name = 'AssistantFinancialOperations' AND column_name = 'ChannelConversationId' AND data_type = 'uuid');
             """, runtime);
         Assert.Equal(0L, await privacy.ExecuteScalarAsync(Ct));
         await using var rls = new NpgsqlCommand("SELECT count(*) FROM tenant.\"AssistantUsageFacts\" WHERE \"OperationId\"=@id", runtime);

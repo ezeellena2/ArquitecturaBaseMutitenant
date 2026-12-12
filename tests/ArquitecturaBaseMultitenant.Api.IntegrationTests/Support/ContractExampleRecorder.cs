@@ -55,6 +55,12 @@ internal sealed partial class ContractExampleRecorder(string fileName)
         return body;
     }
 
+    internal void AppendSection(ContractExampleRecorder section)
+    {
+        foreach (var example in section._examples)
+            _examples.Add(example?.DeepClone());
+    }
+
     internal string Render() =>
         new JsonObject { ["examples"] = _examples.DeepClone() }.ToJsonString(Indented).ReplaceLineEndings("\n") + "\n";
 

@@ -58,7 +58,8 @@ public static class FormsModule
         services.AddScoped<IFormReader>(provider => provider.GetRequiredService<FormReader>());
         services.AddScoped<IConversationAgentFormReader>(provider => provider.GetRequiredService<FormReader>());
         services.AddScoped<IFormRuleRepository, FormRuleRepository>();
-        services.AddScoped<IConversationTopicRepository<FormMissingTopic>, FormMissingTopicRepository>();
+        services.AddScoped<IFormMissingTopicRepository, FormMissingTopicRepository>();
+        services.AddScoped<IConversationTopicStore<FormMissingTopic>>(provider => provider.GetRequiredService<IFormMissingTopicRepository>());
         services.AddScoped<IConversationTopicActionReader<FormMissingTopic>, ConversationTopicActionReader<FormMissingTopic>>();
         services.AddScoped<IFormSuggestionRepository, FormSuggestionRepository>();
         services.AddScoped<IFormEntryReader, FormEntryReader>();

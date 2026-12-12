@@ -22,9 +22,8 @@ internal sealed class WhatsAppSuggestionService(WhatsAppFormIssuer forms, WhatsA
                 var chat = await forms.LockForAttendanceAsync(inbox, chatId, token);
                 if (chat.IsFailure) return chat.Error;
                 var now = clock.GetUtcNow().UtcDateTime;
-                var suggestion = await LockOperatorSuggestionAsync(chatId, suggestionId, now, token);
+                var suggestion = await LockOperatorSuggestionAsync(chat.Value, suggestionId, now, token);
                 if (suggestion.IsFailure) return suggestion.Error;
-                if (chat.Value.TakenAtUtc > suggestion.Value.Action.DecidedAtUtc) return WhatsAppErrors.SuggestionConversationChanged;
                 var verified = await forms.VerifyAttendanceLockedAsync(chat.Value, token);
                 return verified.IsFailure ? verified.Error : await suggestions.IssueOperatorAsync(verified.Value, suggestion.Value, fieldIds, now, token);
             }, CommitPolicy.OnSuccess, ct));
@@ -35,14 +34,20 @@ internal sealed class WhatsAppSuggestionService(WhatsAppFormIssuer forms, WhatsA
             var chat = await forms.LockForAttendanceAsync(inbox, chatId, token);
             if (chat.IsFailure) return chat.Error;
             var now = clock.GetUtcNow().UtcDateTime;
-            var found = await LockOperatorSuggestionAsync(chatId, suggestionId, now, token);
+            var found = await LockOperatorSuggestionAsync(chat.Value, suggestionId, now, token);
             if (found.IsFailure) return found.Error;
-            found.Value.Action.TryConsolidate(now);
+            var recipientKind = inbox == WhatsAppInbox.Customers ? StructuredRecipientKind.Contact : StructuredRecipientKind.Member;
+            var dismissed = await suggestions.DismissOperatorAsync(found.Value, recipientKind, now, token);
+            if (dismissed.IsFailure) return dismissed.Error;
             await notices.OrganizationAsync([chatId], token);
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct));
 
-    private async Task<Result<WhatsAppLockedSuggestion>> LockOperatorSuggestionAsync(Guid chatId, Guid suggestionId, DateTime nowUtc, CancellationToken ct) =>
-        await suggestions.LockAsync(chatId, suggestionId, StructuredSuggestionMode.Always, nowUtc, ct,
+    private async Task<Result<WhatsAppLockedSuggestion>> LockOperatorSuggestionAsync(WhatsAppChat chat, Guid suggestionId, DateTime nowUtc,
+        CancellationToken ct)
+    {
+        var found = await suggestions.LockAsync(chat.Id, suggestionId, StructuredSuggestionMode.Always, nowUtc, ct,
             includeAssistant: !await features.IsEnabledAsync("assistant", ct));
+        return found.IsSuccess && chat.TakenAtUtc > found.Value.Action.DecidedAtUtc ? WhatsAppErrors.SuggestionConversationChanged : found;
+    }
 }

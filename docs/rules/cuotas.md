@@ -45,7 +45,7 @@ Los dos `GET` de avisos en vivo (`/api/live-notices` y `/api/platform/live-notic
 - `DistributedRateLimitTests` (E9), `BannedSymbols.txt` (E18)
 - `SecurityOptionsTests` (E9)
 - `PlatformRateLimitsTests` (E9)
-- `WindowQuotaCounterTests` y `WindowQuotaCounterIntegrationTests` (KAN-461)
+- `WindowQuotaCounterTests` (E23) y `WindowQuotaCounterIntegrationTests` (E23) cubren la admisión y la limpieza de KAN-461.
 
 ## Detalle
 Valores iniciales: `PlatformRateLimits.Initial` · topes de correo: [ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md) · [ADR 0052](../decisions/0052-cache-compartida-redis.md) · [backend.md §17](../architecture/backend.md#17-logging-openapi-health-rate-limiting-caché)

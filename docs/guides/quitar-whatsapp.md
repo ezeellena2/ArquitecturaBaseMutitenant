@@ -38,7 +38,7 @@ La E23 agrega `tenant."WhatsAppInboxAttention"` y `tenant."WhatsAppChatModeChang
 
 El `Down` también restaura valores por defecto históricos que EF no incluye al recrear las tablas. Usá `0` en `LegacyReservedCount` y `NewReservedCount` de `identity."WhatsAppCodeQuotas"`, y en `DeprecationFailureCount` y `DeprecationFence` de `tenant."WhatsAppFlowBindings"`. Usá `false` en `DeprecationInFlight` de esa tabla y en `SentFromPhone` de `tenant."WhatsAppChatMessages"` y `platform."PlatformWhatsAppChatMessages"`. Para `mt_app`, `identity."WhatsAppChannels"`, `identity."WhatsAppChannelUsages"`, `platform."WhatsAppPlatformSettings"` y `tenant."WhatsAppOrganizationSettings"` reciben solo `SELECT, INSERT, UPDATE`. `platform."WhatsAppRates"` recibe solo `SELECT, INSERT`. Las otras tablas del módulo reciben `SELECT, INSERT, UPDATE, DELETE`.
 
-Retirá también `messaging.wolverine_queue_whatsapp` y `messaging.wolverine_queue_whatsapp_scheduled`. `Up` comprueba que estén vacías. `Down` recupera las dos tablas de cola, sus índices y los grants DML definidos en la migración `WhatsAppChatFiles`. La cola `work` sigue instalada y se drenan antes los sobres del módulo, entre ellos `ResendLostFlowReply`.
+Retirá también `messaging.wolverine_queue_whatsapp`, `messaging.wolverine_queue_whatsapp_scheduled`, `messaging.wolverine_queue_whatsappassistant` y `messaging.wolverine_queue_whatsappassistant_scheduled`. `Up` comprueba que estén vacías. `Down` recupera las cuatro tablas de cola, sus índices y los grants DML definidos en `WhatsAppChatFiles` y `WhatsAppAssistantQueue`. La cola `work` sigue instalada y se drenan antes los sobres del módulo, entre ellos `ResendLostFlowReply`.
 
 ## Retirar fuentes y bindings exclusivos
 
@@ -88,6 +88,10 @@ Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grup
 | `Api.IntegrationTests/Notifications/LiveNoticesMultiCopyTests.cs` | Sacás los casos de permiso por empresa y revocación de rol de WhatsApp, su doble `CompanyPermissions` y el `using` del módulo. Conservá los casos de Persona, Plataforma y respaldo sin Redis. |
 | `Api.IntegrationTests/Contracts/Etapa9ContractTests.cs` | Sacás `PlatformPermissions.WhatsApp.Attend` de la condición que exime de la prueba reciente; si retirás también el Asistente, sale ese `foreach` entero. |
 | `tools/ArquitecturaBaseMultitenant.RealE2ESetup/Program.cs` y `tools/ArquitecturaBaseMultitenant.RealE2ESetup/RecorridoHost.cs` | Lo de la lista de arriba. |
+| `Application/Modules/Assistant/Services/AssistantConversationPolicy.cs` | Sacás los brazos `BusinessWhatsAppAgent`, `BusinessWhatsAppAttention` y `BusinessWhatsAppUnanswered` de los permisos y de la feature requeridos para enlaces. |
+| `Api.IntegrationTests/TestFeatures/AssistantActions/ConversationTopicActionScenarios.cs` | Retirás `unansweredtopics.dismiss@1`, su preparación y el `using` de WhatsApp. Conservás `missingforms.dismiss@1` si sigue Formularios. |
+| `Api.IntegrationTests/TestFeatures/AssistantActions/WhatsAppConfigurationActionScenarios.cs` | Retirás el escenario de configuración de atención y su entrada en la batería de acciones. |
+| `ArchitectureTests/ConversationAgentContractTests.cs` | Retirás los casos sobre pruebas y opciones del asistente de WhatsApp, cambios de modo, envío y esquemas de chat. Conservás los rangos de Plataforma y las comprobaciones de Formularios que todavía aplican. |
 
 ## Guardas que permanecen
 

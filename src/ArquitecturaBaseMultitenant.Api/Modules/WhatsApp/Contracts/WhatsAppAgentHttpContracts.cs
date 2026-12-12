@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
@@ -14,19 +15,10 @@ public sealed record TestWhatsAppAgentHttpRequest(IReadOnlyList<string>? Message
     public override string ToString() => nameof(TestWhatsAppAgentHttpRequest);
 }
 
-public sealed record WhatsAppInboxAttentionResponse(WhatsAppAttentionMode Mode, WhatsAppAttentionReturnRule ReturnRule,
-    int? IdleMinutes, uint Version);
-
-public sealed record WhatsAppAttentionResponse(WhatsAppInboxAttentionResponse Customers, WhatsAppInboxAttentionResponse Internal);
+public sealed record UpdateWhatsAppAttentionHttpRequest(WhatsAppInboxAttentionResponse Customers, WhatsAppInboxAttentionResponse Internal);
 
 public sealed record UpdateWhatsAppPinHttpRequest(bool Pinned, uint Version);
 
 public sealed record ConversationVersionHttpRequest(uint Version);
 
 public sealed record SendWhatsAppSuggestionHttpRequest(IReadOnlyList<Guid>? FieldIds);
-
-public sealed record WhatsAppAssistantActionResponse(string? CaseName, ConversationActionKind Kind,
-    string? Why, IReadOnlyList<ConversationAgentUsedField> Used, string? Text, DateTime CreatedAtUtc)
-{
-    public override string ToString() => nameof(WhatsAppAssistantActionResponse);
-}

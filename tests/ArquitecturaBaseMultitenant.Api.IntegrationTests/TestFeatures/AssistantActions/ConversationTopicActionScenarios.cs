@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantActions;
@@ -66,10 +67,10 @@ internal sealed class ConversationTopicActionScenarios : IAssistantActionScenari
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var topics = services.GetRequiredService<IConversationTopicRepository<TTopic>>();
+        var database = services.GetRequiredService<ApplicationDbContext>();
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            foreach (var name in names) topics.Add(create(name, nowUtc));
+            foreach (var name in names) database.Add(create(name, nowUtc));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, ct);
         Assert.True(saved.IsSuccess);

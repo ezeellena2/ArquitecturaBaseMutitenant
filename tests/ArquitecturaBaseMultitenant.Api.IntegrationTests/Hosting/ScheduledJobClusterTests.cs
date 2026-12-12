@@ -393,8 +393,11 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(state);
-        services.AddHangfire(static _ => { });
         services.AddSingleton<JobStorage>(storage);
+        // Los nodos de prueba comparten proceso y pueden apagarse en cualquier orden.
+        // Sus clientes no deben instalar un ILoggerFactory de vida limitada en Hangfire.
+        services.AddSingleton<IRecurringJobManager>(provider => new RecurringJobManager(provider.GetRequiredService<JobStorage>()));
+        services.AddSingleton<IBackgroundJobClient>(provider => new BackgroundJobClient(provider.GetRequiredService<JobStorage>()));
         services.AddScheduledJobInfrastructure();
         services.AddSingleton<ScheduledJobCatalogSync>();
         services.AddScheduledJob<OnceProbeJob>();
@@ -417,8 +420,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     private static BackgroundJobServer StartServer(IServiceProvider services, string serverName, int workerCount = 2, bool exactServerName = true)
     {
         var storage = services.GetRequiredService<JobStorage>();
-        // El JobActivator que inscribe AddHangfire es el estático JobActivator.Current, que pisa cualquier host que arranque su
-        // servidor en la misma corrida: el nodo activaría el despachador de ese otro host, con otro catálogo. Cada nodo usa el suyo.
+        // Cada nodo activa el despachador con su propio contenedor y catálogo.
         var activator = new AspNetCoreJobActivator(services.GetRequiredService<IServiceScopeFactory>());
         var options = new BackgroundJobServerOptions
         {

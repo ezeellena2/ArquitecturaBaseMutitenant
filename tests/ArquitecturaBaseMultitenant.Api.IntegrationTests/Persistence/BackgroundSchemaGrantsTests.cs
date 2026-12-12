@@ -29,6 +29,9 @@ public sealed partial class BackgroundSchemaGrantsTests(ApiFactory factory)
     static partial void ContributeAssistantMessagingTables(List<string> tables);
 
     static partial void ContributeFormsMessagingTables(List<string> tables);
+
+    static partial void ContributeWhatsAppMessagingTables(List<string> tables);
+
     [Theory]
     [InlineData(HangfireSchemaInstaller.SchemaName)]
     [InlineData(QueuesRegistration.SchemaName)]
@@ -88,6 +91,7 @@ public sealed partial class BackgroundSchemaGrantsTests(ApiFactory factory)
             var expectedQueueTables = new List<string>(CoreMessagingQueueTables);
             ContributeAssistantMessagingTables(expectedQueueTables);
             ContributeFormsMessagingTables(expectedQueueTables);
+            ContributeWhatsAppMessagingTables(expectedQueueTables);
             var tableNames = tables.Select(entry => entry.Name).ToHashSet(StringComparer.Ordinal);
             foreach (var expectedTable in expectedQueueTables)
             {

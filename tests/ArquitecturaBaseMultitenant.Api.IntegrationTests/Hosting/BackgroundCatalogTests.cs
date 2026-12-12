@@ -68,14 +68,16 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
     public async Task Scheduled_jobs_and_queued_messages_match_closed_catalog_in_both_directions()
     {
         var ct = TestContext.Current.CancellationToken;
+        // El administrador se inicializa en un host vivo. Hangfire guarda su proveedor de logs por proceso.
+        await using var host = factory.WithWebHostBuilder(static _ => { });
         var expectedJobs = new List<ExpectedScheduledJob>(CoreScheduledJobs);
         var expectedMessages = new List<ExpectedQueuedMessage>(CoreQueuedMessages);
 
-        ContributeAssistantCatalog(expectedJobs, expectedMessages, factory.Services);
+        ContributeAssistantCatalog(expectedJobs, expectedMessages, host.Services);
         ContributeFormsCatalog(expectedJobs, expectedMessages);
         ContributeWhatsAppCatalog(expectedJobs, expectedMessages);
 
-        var actualJobs = factory.Services.GetRequiredService<ScheduledJobCatalog>()
+        var actualJobs = host.Services.GetRequiredService<ScheduledJobCatalog>()
             .All
             .OrderBy(descriptor => descriptor.Id, StringComparer.Ordinal)
             .Select(descriptor => new ExpectedScheduledJob(descriptor.Id, descriptor.Cron, descriptor.JobType))
@@ -86,9 +88,9 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             actualJobs);
 
         // Valida contra Hangfire real que cada id y expresión cron del catálogo se registren sin error en UTC.
-        await factory.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(ct);
+        await host.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(ct);
 
-        var actualMessages = factory.Services.GetRequiredService<QueuedMessageCatalog>()
+        var actualMessages = host.Services.GetRequiredService<QueuedMessageCatalog>()
             .All
             .OrderBy(definition => definition.Identity, StringComparer.Ordinal)
             .ToArray();
@@ -116,7 +118,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             Assert.Equal(expected.ExecutionTimeout, actual.ExecutionTimeout);
 
             // El plazo declarado es el que Wolverine aplica al token del consumidor; sin plazo rige el suyo, de 60 s.
-            var chain = ChainFor(actual.MessageType);
+            var chain = ChainFor(host.Services, actual.MessageType);
             Assert.NotNull(chain);
             Assert.Equal(
                 expected.ExecutionTimeout is { } timeout ? (int?)Math.Ceiling(timeout.TotalSeconds) : null,
@@ -125,8 +127,10 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
     }
 
     /// <summary>La cadena que Wolverine compiló para el mensaje: su plazo es el que cancela el token del consumidor.</summary>
-    private HandlerChain? ChainFor(Type messageType) =>
-        ((WolverineRuntime)factory.Services.GetRequiredService<IWolverineRuntime>()).Handlers.ChainFor(messageType);
+    private HandlerChain? ChainFor(Type messageType) => ChainFor(factory.Services, messageType);
+
+    private static HandlerChain? ChainFor(IServiceProvider services, Type messageType) =>
+        ((WolverineRuntime)services.GetRequiredService<IWolverineRuntime>()).Handlers.ChainFor(messageType);
 
     internal sealed record ExpectedScheduledJob(string Id, string Cron, Type JobType);
 

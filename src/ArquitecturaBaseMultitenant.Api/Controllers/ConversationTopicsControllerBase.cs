@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.Contracts.Conversations;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -7,10 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Controllers;
-
-public sealed record ConversationTopicListHttpQuery(int? Page, int? PageSize, string? Sort, string? Search, string? Status);
-public sealed record ChangeConversationTopicHttpRequest(uint Version);
-
 [ApiController]
 public abstract class ConversationTopicsControllerBase(IConversationTopicService service) : ControllerBase
 {

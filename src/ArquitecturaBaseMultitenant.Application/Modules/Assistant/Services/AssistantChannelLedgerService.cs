@@ -16,9 +16,13 @@ internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter c
 {
     public Task<Result<AssistantTurnWork>> AdmitAsync(ConversationTurn turn, AssistantFinancialBinding binding,
         AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct) =>
-        AdmitAsync(AssistantChannelWorkIdentity.From(turn), binding, model, place, ct);
+        AdmitCoreAsync(AssistantChannelWorkIdentity.From(turn), binding, model, place, ct);
 
     public Task<Result<AssistantTurnWork>> AdmitAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
+        AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct) =>
+        AdmitCoreAsync(turn, binding, model, place, ct);
+
+    private Task<Result<AssistantTurnWork>> AdmitCoreAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
         AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct) =>
         OperationLog.RunAsync<AssistantTurnWork>(logger, clock, "AssistantChannelAdmit", () => unitOfWork.ExecuteInTransactionAsync(
             token => channel.AdmitAsync(turn, binding, model, place, token), CommitPolicy.OnSuccess, ct));
@@ -28,17 +32,24 @@ internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter c
             token => channel.ExpireAsync(expired, token), CommitPolicy.OnSuccess, ct));
 
     public Task<Result> BeginAsync(ConversationTurn turn, AssistantFinancialBinding binding, CancellationToken ct) =>
-        BeginAsync(AssistantChannelWorkIdentity.From(turn), binding, ct);
+        BeginCoreAsync(AssistantChannelWorkIdentity.From(turn), binding, ct);
 
     public Task<Result> BeginAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, CancellationToken ct) =>
+        BeginCoreAsync(turn, binding, ct);
+
+    private Task<Result> BeginCoreAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantChannelBegin", () => unitOfWork.ExecuteInTransactionAsync(
             token => channel.BeginAsync(turn, binding, token), CommitPolicy.OnSuccess, ct));
 
     public Task<Result> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
         bool validProposal, CancellationToken ct) =>
-        FinishAsync(AssistantChannelWorkIdentity.From(turn), binding, response, validProposal, ct);
+        FinishCoreAsync(AssistantChannelWorkIdentity.From(turn), binding, response, validProposal, ct);
 
     public Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
+        bool validProposal, CancellationToken ct) =>
+        FinishCoreAsync(turn, binding, response, validProposal, ct);
+
+    private Task<Result> FinishCoreAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
         bool validProposal, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantChannelFinish", () => unitOfWork.ExecuteInTransactionAsync(
             token => channel.FinishAsync(turn, binding, response, validProposal, token), CommitPolicy.OnSuccess, ct));

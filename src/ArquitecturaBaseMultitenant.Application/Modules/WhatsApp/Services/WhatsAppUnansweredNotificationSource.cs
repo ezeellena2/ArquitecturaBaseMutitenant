@@ -1,5 +1,5 @@
-using System.Globalization;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -9,7 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class WhatsAppUnansweredNotificationSource(IConversationTopicRepository<WhatsAppUnansweredTopic> topics,
+internal sealed class WhatsAppUnansweredNotificationSource(IWhatsAppUnansweredTopicRepository topics,
     IFeatureService features) : INotificationSource
 {
     public const string Kind = "assistantUnanswered";
@@ -23,7 +23,7 @@ internal sealed class WhatsAppUnansweredNotificationSource(IConversationTopicRep
         if (page.Items.Count == 0) return [];
         var latest = page.Items[0];
         var id = FormattableString.Invariant($"{Kind}:{page.TotalCount}:{latest.Id:D}:{latest.Version}");
-        var parameters = new Dictionary<string, string> { ["count"] = page.TotalCount.ToString(CultureInfo.InvariantCulture) };
+        var parameters = new Dictionary<string, string> { ["count"] = VersionWireFormatter.Format(page.TotalCount) };
         return [new NotificationItem(id, Kind, parameters, latest.LastAtUtc, "/org/whatsapp/preguntas", Read: false)];
     }
 }

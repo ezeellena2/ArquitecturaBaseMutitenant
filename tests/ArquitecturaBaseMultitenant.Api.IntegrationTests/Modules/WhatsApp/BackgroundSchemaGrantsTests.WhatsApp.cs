@@ -1,0 +1,12 @@
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
+
+public sealed partial class BackgroundSchemaGrantsTests
+{
+    static partial void ContributeWhatsAppMessagingTables(List<string> tables)
+    {
+        tables.Add("messaging.wolverine_queue_whatsapp");
+        tables.Add("messaging.wolverine_queue_whatsapp_scheduled");
+        tables.Add("messaging.wolverine_queue_whatsappassistant");
+        tables.Add("messaging.wolverine_queue_whatsappassistant_scheduled");
+    }
+}

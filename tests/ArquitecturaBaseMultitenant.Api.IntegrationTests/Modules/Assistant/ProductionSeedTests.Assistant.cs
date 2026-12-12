@@ -5,10 +5,14 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Identity;
 
 public sealed partial class ProductionSeedTests
 {
-    static partial void ContributeSeedEventCount(ref int count) => count++;
-    static partial void AssertModuleSeedEvents(List<SecurityEvent> events) =>
+    static partial void ContributeSeedEventCount(ref int count) => count += 2;
+    static partial void AssertModuleSeedEvents(List<SecurityEvent> events)
+    {
         Assert.Single(events, item => item.Type == SecurityEventType.PlatformSettingsChanged
             && item.ActorKind == AuditActorKind.System && item.Reason == "Initial assistant reference seed");
+        Assert.Single(events, item => item.Type == SecurityEventType.PlatformSettingsChanged
+            && item.ActorKind == AuditActorKind.System && item.Reason == "Initial speech model reference seed");
+    }
     static partial void ContributeLegalVersions(List<int> versions) => versions.Add(2);
     static partial void AssertModuleLegalContents(List<LegalDocument> documents, List<LegalDocumentContent> contents)
     {

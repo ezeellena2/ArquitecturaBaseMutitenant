@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
 
-internal abstract class ConversationTopicService<TTopic>(IConversationTopicRepository<TTopic> topics, IUserDisplayNameReader names,
+internal abstract class ConversationTopicService<TTopic>(IConversationTopicStore<TTopic> topics, IUserDisplayNameReader names,
     IUserStatusReader users, ICurrentUser current, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger logger, Error notFound, IPermissionService permissions, ITenantContext tenant, string dismissPermission)
     : IConversationTopicService where TTopic : ConversationTopic
@@ -60,7 +60,7 @@ internal abstract class ConversationTopicService<TTopic>(IConversationTopicRepos
         var saved = await unitOfWork.ExecuteInTransactionAsync<Result<TTopic>>(async inner =>
         {
             if (!await CanChangeAsync(reviewer, allowCredential, inner)) return AccessErrors.Wrong;
-            if (await topics.FindAsync(id, inner) is not { } topic) return notFound;
+            if (await topics.GetForUpdateAsync(id, inner) is not { } topic) return notFound;
             if (topic.Version != version) return RequestErrors.ConcurrencyConflict;
             var updated = await change(topic, reviewer, clock.GetUtcNow().UtcDateTime, inner);
             return updated.IsSuccess ? topic : updated.Error;

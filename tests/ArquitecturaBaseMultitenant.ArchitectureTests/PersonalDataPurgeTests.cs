@@ -42,6 +42,7 @@ public sealed class PersonalDataPurgeTests
         ["identity.NotificationReads"] = Purged("NotificationReadCleanupJob", "a los 90 días de abiertos, y los de la cuenta con su baja"),
         ["platform.IdempotencyKeys"] = Purged("IdempotencyCleanupJob", "al vencer la clave"),
         ["tenant.DurableIdempotencyBindings"] = Purged("IdempotencyCleanupJob", "al vencer el plazo de retención durable, y los de la cuenta con su baja (DurableIdempotencyDeletionParticipant)"),
+        ["tenant.WindowQuotaCounters"] = Purged("RateLimitCounterCleanupJob", "al vencer la ventana; el sujeto se guarda como HMAC por organización y propósito"),
         ["platform.PlatformDurableIdempotencyBindings"] = Purged("IdempotencyCleanupJob", "al vencer el plazo de retención durable, y los de la cuenta con su baja (DurableIdempotencyDeletionParticipant)"),
         ["platform.OutboxMessages"] = Purged("OutboxRetentionJob",
             "las filas terminadas a los 30 días salvo invitaciones pendientes; la baja cancela las de la cuenta (OutboxDeletionParticipant)"),

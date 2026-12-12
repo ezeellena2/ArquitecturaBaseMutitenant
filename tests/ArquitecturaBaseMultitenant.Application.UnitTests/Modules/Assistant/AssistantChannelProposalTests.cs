@@ -98,6 +98,32 @@ public sealed class AssistantChannelProposalTests
         Assert.Equal(test.ChannelConversationId, parsed?.MissingForm?.ChannelConversationId);
     }
 
+    [Theory]
+    [InlineData("Soy Martina Pérez y quiero saber los horarios.", "Turnos para MARTINA PÉREZ", "Consulta de horarios", false)]
+    [InlineData("Hola, me llamo lucía e hice una consulta.", "Horarios", "Lucía pidió información", false)]
+    [InlineData("My name is robin. I need help with my order.", "Order status", "Asked by ROBIN", false)]
+    [InlineData("Miriam López pregunta por las entregas.", "Entregas", "Consulta de Miriam López", false)]
+    [InlineData("Soy cliente y quiero saber el horario de atención.", "Horario de atención", "Consulta general de clientes", true)]
+    [InlineData("Mi nombre es Elena y pregunto por atención de urgencia.", "Atención de urgencia", "Consultas fuera de horario", true)]
+    [InlineData("My name is Rob. I have a question about robots.", "Robots", "Availability of equipment", true)]
+    public void Shared_topics_omit_person_names_from_messages(string incoming, string title, string description, bool keepsTopic)
+    {
+        var turn = Turn(ConversationActionKind.Handoff);
+        turn = turn with { Messages = [turn.Messages[0] with { Text = incoming }] };
+        var topic = new StructuredMissingForm(Guid.NewGuid(), Guid.NewGuid(), title, description);
+        var proposal = new ConversationProposal([new(null, ConversationActionKind.Handoff, null, null, null, [], [])], topic)
+        {
+            UnansweredTopic = topic,
+        };
+
+        var parsed = AssistantChannelProposalPolicy.Parse(JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json), turn,
+            new(null, [], new(Limits, Limits), 0, null, null));
+
+        Assert.NotNull(parsed);
+        Assert.Equal(keepsTopic, parsed.MissingForm is not null);
+        Assert.Equal(keepsTopic, parsed.UnansweredTopic is not null);
+    }
+
     private static ConversationTurn Turn(params ConversationActionKind[] actions) =>
         new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new(StructuredRecipientKind.Contact, null, Guid.NewGuid()),
             StructuredConversationInbox.Customers, [new(Guid.NewGuid(), Now, true, ConversationInputKind.Text, "A question")],
