@@ -12,7 +12,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class WhatsAppAgentCreationIdempotencyContributor(WhatsAppAgentDetailReader agents, ICurrentUser actor,
+internal sealed class WhatsAppAgentCreationIdempotencyContributor(WhatsAppAgentDetailResolver agents, ICurrentUser actor,
     IFeatureService features, IPermissionService permissions, ITenantContext tenant) : IDurableIdempotencyContributor
 {
     public string Kind => IConversationAgentCreationService.ReferenceKind;
@@ -24,7 +24,7 @@ internal sealed class WhatsAppAgentCreationIdempotencyContributor(WhatsAppAgentD
         if (actor.Access != Access.Business || !await CanReadAsync(ct)) return AccessErrors.Wrong;
 
         var agent = await agents.ReadAsync(targetId, ct);
-        return agent.IsFailure ? agent.Error : WhatsAppAgentDetailReader.Created(agent.Value);
+        return agent.IsFailure ? agent.Error : WhatsAppAgentDetailResolver.Created(agent.Value);
     }
 
     private async Task<bool> CanReadAsync(CancellationToken ct)

@@ -237,7 +237,4 @@
   <data name="Conversation.Agent.Retryable" xml:space="preserve"><value>The reply is still being prepared.</value></data>
   <data name="Conversation.Agent.Uncertain" xml:space="preserve"><value>The reply could not be confirmed.</value></data>
   <data name="Conversation.Agent.ProviderFailed" xml:space="preserve"><value>A reply could not be prepared.</value></data>
-  <data name="Assistant.Agent.NotFound" xml:space="preserve"><value>We couldn't find the assistant.</value></data>
-  <data name="Assistant.Agent.NameDuplicate" xml:space="preserve"><value>There's already an assistant with that name.</value></data>
-  <data name="Assistant.Agent.PrimaryRequired" xml:space="preserve"><value>The main assistant can't be deactivated.</value></data>
 </root>

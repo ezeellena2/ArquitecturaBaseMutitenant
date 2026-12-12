@@ -123,4 +123,7 @@
   <data name="Assistant.Agent.Unavailable" xml:space="preserve"><value>The assistant isn't available: the monthly AI limit was reached or no model is enabled.</value></data>
   <data name="Assistant.Agent.Fallback" xml:space="preserve"><value>Anything else</value></data>
   <data name="Assistant.Agent.DefaultName" xml:space="preserve"><value>Main assistant</value></data>
+  <data name="Assistant.Agent.NotFound" xml:space="preserve"><value>We couldn't find the assistant.</value></data>
+  <data name="Assistant.Agent.NameDuplicate" xml:space="preserve"><value>There's already an assistant with that name.</value></data>
+  <data name="Assistant.Agent.PrimaryRequired" xml:space="preserve"><value>The main assistant can't be deactivated.</value></data>
 </root>

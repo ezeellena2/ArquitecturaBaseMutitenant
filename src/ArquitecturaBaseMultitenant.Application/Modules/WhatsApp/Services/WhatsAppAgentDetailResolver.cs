@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class WhatsAppAgentDetailReader(IConversationAgentReader agents)
+internal sealed class WhatsAppAgentDetailResolver(IConversationAgentReader agents)
 {
     internal async Task<Result<WhatsAppAgentDetailResponse>> ReadAsync(Guid id, CancellationToken ct)
     {

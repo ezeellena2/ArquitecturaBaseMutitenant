@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAgentDirectoryService(IConversationAgentReader agents, IConversationAgentCreationService creation,
-    IConversationAgentSettings settings, IWhatsAppTeamReader teams, WhatsAppAgentDetailReader detail, WhatsAppAttendancePolicy attendance,
+    IConversationAgentSettings settings, IWhatsAppTeamReader teams, WhatsAppAgentDetailResolver detail, WhatsAppAttendancePolicy attendance,
     ICurrentUser actor, IPermissionService permissions, TimeProvider clock, ILogger<WhatsAppAgentDirectoryService> logger) : IWhatsAppAgentDirectoryService
 {
     public Task<Result<PagedResult<WhatsAppAgentListItemResponse>>> ListAsync(ConversationAgentListRequest query, CancellationToken ct) =>
@@ -56,7 +56,7 @@ internal sealed class WhatsAppAgentDirectoryService(IConversationAgentReader age
             var created = await creation.CreateBoundAsync(name, ct);
             if (created.IsFailure) return created.Error;
             var read = await detail.ReadAsync(created.Value.Id, ct);
-            return read.IsFailure ? read.Error : WhatsAppAgentDetailReader.Created(read.Value);
+            return read.IsFailure ? read.Error : WhatsAppAgentDetailResolver.Created(read.Value);
         });
 
     public Task<Result<ConversationAgentTestResult>> TestAsync(Guid id, WhatsAppInbox inbox, IReadOnlyList<string> messages, CancellationToken ct) =>

@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -24,6 +25,6 @@ internal sealed class WhatsAppUnansweredNotificationSource(IWhatsAppUnansweredTo
         var latest = page.Items[0];
         var id = FormattableString.Invariant($"{Kind}:{page.TotalCount}:{latest.Id:D}:{latest.Version}");
         var parameters = new Dictionary<string, string> { ["count"] = VersionWireFormatter.Format(page.TotalCount) };
-        return [new NotificationItem(id, Kind, parameters, latest.LastAtUtc, "/org/whatsapp/preguntas", Read: false)];
+        return [new NotificationItem(id, Kind, parameters, latest.LastAtUtc, ReturnUrls.UnansweredTopics, Read: false)];
     }
 }

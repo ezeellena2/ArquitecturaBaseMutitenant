@@ -208,6 +208,30 @@ Cambia el tamaño máximo por archivo de Formularios de la organización de la c
 
 Llamada `{"name":"forms_settings_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"maxFileMiB":12}}`. Respuesta `{"version":1}`.
 
+### `assistant_agent_edit_v2`
+
+Edita el perfil, los conocimientos o los casos de un asistente de WhatsApp de la organización. Requiere `whatsapp.manage` y la versión vigente del asistente.
+
+Llamada `{"name":"assistant_agent_edit_v2","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"presentation":"Puedo ayudarte con tus pedidos."}}`. Respuesta `{"version":8,"knowledgeVersion":3}`.
+
+### `assistants_create_v1`
+
+Da de alta un asistente secundario. Requiere `whatsapp.manage`. Repetí la misma clave de idempotencia para recuperar el alta si se perdió la respuesta.
+
+Llamada `{"name":"assistants_create_v1","arguments":{"name":"Pedidos","idempotencyKey":"00000000-0000-4000-8000-000000000002"}}`. Respuesta `{"id":"00000000-0000-4000-8000-000000000001","name":"Pedidos","isPrimary":false,"isActive":true,"profile":null,"cases":[],"limits":{"customers":{"maxReplyLength":0,"repliesPerDay":0,"formOffersPerDay":0,"reofferDeclined":null},"internal":{"maxReplyLength":0,"repliesPerDay":0,"formOffersPerDay":0,"reofferDeclined":null}},"version":1,"knowledge":null,"knowledgeVersion":null,"conversationQuota":null}`.
+
+### `assistants_remove_v1`
+
+Da de baja un asistente secundario activo. Requiere `whatsapp.manage` y la versión vigente. Los equipos que lo usaban pasan al principal.
+
+Llamada `{"name":"assistants_remove_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
+
+### `whatsappteams_assistant_edit_v1`
+
+Asigna un asistente a un equipo de WhatsApp de la organización. Requiere `whatsapp.manage` y la versión vigente del equipo. El valor `primary` usa el asistente principal de la organización.
+
+Llamada `{"name":"whatsappteams_assistant_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"assistantId":"primary"}}`. Respuesta `{"version":8}`.
+
 ### `whatsappattention_edit_v1`
 
 Configura la atención de Clientes e Internos con `whatsapp.manage` y ambos módulos habilitados. Usá el `activeTenantId` de la organización como `target`. Enviá la versión más reciente de las dos bandejas consultadas en `GET /api/organization/whatsapp/attention`, o 0 antes del primer guardado. Los campos `customersMode` e `internalMode` usan `Person` o `Assistant`. La vuelta usa `Idle`, `Resolved` o `Never`. Los minutos corresponden a `Idle`.

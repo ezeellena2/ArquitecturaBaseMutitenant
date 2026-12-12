@@ -92,7 +92,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantChannelExpiryService>(provider => provider.GetRequiredService<AssistantChannelLedgerService>());
         services.AddScoped<IConversationAgentSettings>(provider => provider.GetRequiredService<AssistantAgentService>());
         services.AddScoped<IConversationAgentReader>(provider => provider.GetRequiredService<AssistantAgentService>());
-        services.AddScoped<IConversationAgentCreationService, AssistantAgentCreationService>();
+        services.AddScoped<IConversationAgentCreationService, AssistantAgentCreator>();
         services.AddScoped<IAiKeyRingControlService, AiKeyRingControlService>();
         services.AddScoped<IAssistantUsageService, AssistantUsageService>();
         services.AddScoped<AssistantUsagePolicy>();

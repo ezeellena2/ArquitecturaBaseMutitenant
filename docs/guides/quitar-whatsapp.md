@@ -91,6 +91,8 @@ Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grup
 | `Application/Modules/Assistant/Services/AssistantConversationPolicy.cs` | Sacás los brazos `BusinessWhatsAppAgent`, `BusinessWhatsAppAttention` y `BusinessWhatsAppUnanswered` de los permisos y de la feature requeridos para enlaces. |
 | `Api.IntegrationTests/TestFeatures/AssistantActions/ConversationTopicActionScenarios.cs` | Retirás `unansweredtopics.dismiss@1`, su preparación y el `using` de WhatsApp. Conservás `missingforms.dismiss@1` si sigue Formularios. |
 | `Api.IntegrationTests/TestFeatures/AssistantActions/WhatsAppConfigurationActionScenarios.cs` | Retirás el escenario de configuración de atención y su entrada en la batería de acciones. |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/WhatsAppAgentManagementHttpTests.cs` | Retirás las pruebas HTTP de alta, baja y asignación de asistentes de WhatsApp. |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantActions/WhatsAppAgentManagementActionScenarios.cs` | Retirás sus escenarios y la entrada del catálogo en `AssistantActionContractTests.cs`. |
 | `ArchitectureTests/ConversationAgentContractTests.cs` | Retirás los casos sobre pruebas y opciones del asistente de WhatsApp, cambios de modo, envío y esquemas de chat. Conservás los rangos de Plataforma y las comprobaciones de Formularios que todavía aplican. |
 
 ## Guardas que permanecen

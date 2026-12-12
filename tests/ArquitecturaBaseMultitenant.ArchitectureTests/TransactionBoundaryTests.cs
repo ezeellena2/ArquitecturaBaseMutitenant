@@ -197,7 +197,7 @@ public sealed partial class TransactionBoundaryTests
         var allowed = new HashSet<(string Owner, string Method)>
         {
             ("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.LoginMethodRepository", "ExecuteUpdateAsync"),
-            ("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.ConversationTopicRepository`2", "ExecuteUpdateAsync"),
+            ("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.ConversationTopicStore`2", "ExecuteUpdateAsync"),
         };
         ContributeFormsBulkWrites(allowed);
         ContributeWhatsAppBulkWrites(allowed);

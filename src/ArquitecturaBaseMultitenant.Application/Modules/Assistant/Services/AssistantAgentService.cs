@@ -84,7 +84,7 @@ internal sealed class AssistantAgentService(IAssistantAgentRepository repository
 
     public Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, CancellationToken ct) => CreateAsync(name, null, ct);
 
-    internal Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, Action<Guid>? bind, CancellationToken ct) =>
+    public Task<Result<ConversationAgentIdentity>> CreateAsync(string? name, Action<Guid>? bind, CancellationToken ct) =>
         OperationLog.RunAsync<ConversationAgentIdentity>(logger, clock, "AssistantAgentCreate", async () =>
         {
             if (string.IsNullOrWhiteSpace(name)) return FieldErrors.Validation("name", ValidationTexts.Required);

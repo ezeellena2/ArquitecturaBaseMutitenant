@@ -79,7 +79,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppAttentionService, WhatsAppAttentionService>();
         services.AddScoped<IAssistantActionSource, WhatsAppAttentionActionSource>();
         services.AddScoped<IAssistantActionSource, WhatsAppAgentActionSource>();
-        services.AddScoped<WhatsAppAgentDetailReader>();
+        services.AddScoped<WhatsAppAgentDetailResolver>();
         services.AddScoped<WhatsAppAssistantLabelResolver>();
         services.AddScoped<WhatsAppConversationContentBuilder>();
         services.AddScoped<IWhatsAppAgentDirectoryService, WhatsAppAgentDirectoryService>();

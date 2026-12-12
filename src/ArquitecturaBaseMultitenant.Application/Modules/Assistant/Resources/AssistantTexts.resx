@@ -123,4 +123,7 @@
   <data name="Assistant.Agent.Unavailable" xml:space="preserve"><value>El asistente no está disponible: se agotó el tope de IA del mes o no hay un modelo habilitado.</value></data>
   <data name="Assistant.Agent.Fallback" xml:space="preserve"><value>Cualquier otra cosa</value></data>
   <data name="Assistant.Agent.DefaultName" xml:space="preserve"><value>Asistente principal</value></data>
+  <data name="Assistant.Agent.NotFound" xml:space="preserve"><value>No encontramos el asistente.</value></data>
+  <data name="Assistant.Agent.NameDuplicate" xml:space="preserve"><value>Ya hay un asistente con ese nombre.</value></data>
+  <data name="Assistant.Agent.PrimaryRequired" xml:space="preserve"><value>El principal no se da de baja.</value></data>
 </root>
