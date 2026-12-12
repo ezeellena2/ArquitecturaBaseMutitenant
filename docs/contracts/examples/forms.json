@@ -2934,7 +2934,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 25
+        "maxFileMiB": 25,
+        "whatsAppConnected": true
       }
     },
     {
@@ -2962,7 +2963,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 25
+        "maxFileMiB": 25,
+        "whatsAppConnected": true
       }
     },
     {
@@ -3127,7 +3129,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 25
+        "maxFileMiB": 25,
+        "whatsAppConnected": true
       }
     },
     {
@@ -6879,7 +6882,8 @@
           "state": "Deprecated",
           "deprecatedAtUtc": "2026-11-27T12:00:00Z"
         },
-        "maxFileMiB": 25
+        "maxFileMiB": 25,
+        "whatsAppConnected": true
       }
     },
     {
@@ -7037,7 +7041,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 25
+        "maxFileMiB": 25,
+        "whatsAppConnected": true
       }
     },
     {
@@ -7214,7 +7219,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 25
+        "maxFileMiB": 25,
+        "whatsAppConnected": true
       }
     },
     {
@@ -7710,7 +7716,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 7
+        "maxFileMiB": 7,
+        "whatsAppConnected": true
       }
     },
     {
@@ -8066,7 +8073,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 7
+        "maxFileMiB": 7,
+        "whatsAppConnected": true
       }
     },
     {
@@ -8327,7 +8335,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 7
+        "maxFileMiB": 7,
+        "whatsAppConnected": true
       }
     },
     {
@@ -9418,7 +9427,8 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
-        "maxFileMiB": 7
+        "maxFileMiB": 7,
+        "whatsAppConnected": true
       }
     },
     {

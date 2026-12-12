@@ -164,6 +164,9 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var formId = await CreatePublishableFormAsync(owner, "Visita");
         channel.NextCheck = _ => throw new InvalidOperationException("The app must not check WhatsApp.");
 
+        var draft = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.False(draft.GetProperty("whatsAppConnected").GetBoolean());
+
         var check = await CheckAsync(owner, formId);
         Assert.True(check.GetProperty("canPublish").GetBoolean());
         Assert.True(check.GetProperty("appOnly").GetBoolean());
@@ -208,6 +211,8 @@ public sealed class FormPublicationsTests(ApiFactory factory)
 
         channel.ConnectedNumber = true;
         channel.NextCheck = _ => StructuredFormCheck.Valid;
+        var reconnected = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.True(reconnected.GetProperty("whatsAppConnected").GetBoolean());
         Assert.True((await CheckAsync(owner, formId)).GetProperty("canPublish").GetBoolean());
         using var connected = await PostPublicationAsync(owner, formId, hash);
         Assert.Equal(HttpStatusCode.Accepted, connected.StatusCode);

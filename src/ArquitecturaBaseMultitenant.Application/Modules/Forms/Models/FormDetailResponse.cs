@@ -20,6 +20,8 @@ public sealed record FormDetailResponse(Guid Id, string Name, string Prefix, boo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AppOnly { get; init; }
 
+    public bool WhatsAppConnected => HasConnectedNumber;
+
     public override string ToString() => nameof(FormDetailResponse);
 }
 
