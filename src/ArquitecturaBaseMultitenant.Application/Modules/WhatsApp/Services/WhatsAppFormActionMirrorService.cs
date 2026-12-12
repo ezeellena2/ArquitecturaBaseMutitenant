@@ -26,8 +26,8 @@ internal sealed class WhatsAppFormActionMirrorService(ITenantContext current, IT
         using var shared = scope.Enter(organization, TenantKind.Business);
         return await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
-            var message = await records.FindNoticeAsync(command.MessageId, token);
-            if (message is { LocationAccountId: null }) await links.CopyNoticeAsync(message, records, token);
+            var message = await records.FindNoticeForCopyAsync(command.MessageId, token);
+            if (message is not null) await links.CopyNoticeAsync(message, records, token);
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct);
     }

@@ -38,15 +38,16 @@ public sealed class WhatsAppLinkedMessage : Entity, IConsumerBusinessShared
         };
     }
 
-    public static WhatsAppLinkedMessage CopyNotice(WhatsAppConversationLink link, WhatsAppChatMessage source) =>
-        new(source.Id)
+    public static WhatsAppLinkedMessage CopyNotice(WhatsAppConversationLink link, Guid messageId, string? text,
+        WhatsAppMediaKind? mediaKind, DateTime createdAtUtc) =>
+        new(messageId)
         {
             ConsumerTenantId = link.ConsumerTenantId,
             LinkId = link.Id,
             Direction = WhatsAppMessageDirection.Outbound,
-            Text = source.Text,
-            MediaKind = source.MediaKind,
-            CreatedAtUtc = source.CreatedAtUtc,
+            Text = text,
+            MediaKind = mediaKind,
+            CreatedAtUtc = createdAtUtc,
         };
 
     /// <summary>Copia un formulario enviado o su respuesta propia sellando el identificador de esta fila dentro de <see cref="FormCard"/> (E14, B10 y ADR 0065).</summary>

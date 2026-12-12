@@ -27,13 +27,13 @@ internal sealed class WhatsAppStructuredRecordActionChannel(ITenantContext tenan
     {
         if (!await EnabledAsync(ct) || await reader.FindChatAsync(recipient, ct) is not { } chat
             || !await targets.MatchesAsync(chat, recipient, ct)) return new(false, null);
-        var culture = chat.Inbox == WhatsAppInbox.Customers && await targets.VerifiedAccountAsync(chat, ct) is { } account
+        var culture = chat.Inbox == WhatsAppInbox.Customers && await targets.VerifiedAccountAsync(chat.WaId, ct) is { } account
             ? await cultures.FindByUserIdAsync(account, ct) : null;
         return new(true, chat.WindowOpenUntilUtc, culture);
     }
 
-    public Task<IReadOnlyList<StructuredActionState>> ReadStatesAsync(IReadOnlyCollection<Guid> keys, CancellationToken ct) =>
-        reader.ListStatesAsync(keys, ct);
+    public async Task<IReadOnlyList<StructuredActionState>> ReadStatesAsync(IReadOnlyCollection<Guid> keys, CancellationToken ct) =>
+        [.. (await reader.ListStatesAsync(keys, ct)).Select(row => row.ToStructuredState())];
 
     public async Task<Result<StructuredActionReceipt>> SendAsync(StructuredActionMessage message, CancellationToken ct) =>
         await EnabledAsync(ct) ? await issuer.IssueAsync(message, tenant.RequiredTenantId, ct) : StructuredActionErrors.NoConversation;

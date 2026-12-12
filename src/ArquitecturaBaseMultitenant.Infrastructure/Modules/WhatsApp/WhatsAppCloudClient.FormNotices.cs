@@ -80,14 +80,14 @@ internal sealed partial class WhatsAppCloudClient
         var recipient = chat.Inbox == WhatsAppInbox.Internal ? StructuredRecipient.Member(notice.RecipientId) : StructuredRecipient.Contact(notice.RecipientId);
         var targets = services.GetRequiredService<WhatsAppFormActionTargetResolver>();
         if (!await targets.MatchesAsync(chat, recipient, ct)
-            || (notice.VerifiedCustomerAccountId is { } verifiedOwner && await targets.VerifiedAccountAsync(chat, ct) != verifiedOwner))
+            || (notice.VerifiedCustomerAccountId is { } verifiedOwner && await targets.VerifiedAccountAsync(chat.WaId, ct) != verifiedOwner))
             return Definitive(WhatsAppSendFailures.NotAllowed);
         if (notice.Location is { } location && (services.GetService<IStructuredNoticeDeliveryGuard>() is not { } guard
             || !await guard.CanDeliverLocationAsync(location.RecordId, location.AccountId, ct)))
             return Definitive(WhatsAppSendFailures.NotAllowed);
 
         if (notice.TemplateId is not { } templateId)
-            return chat.IsWindowOpen(clock.GetUtcNow().UtcDateTime) ? null : Definitive(WhatsAppSendFailures.WindowClosed);
+            return chat.WindowOpenUntilUtc > clock.GetUtcNow().UtcDateTime ? null : Definitive(WhatsAppSendFailures.WindowClosed);
 
         if (WhatsAppChannel.ResolveStatus(row.Status, row.RestrictedUntilUtc, row.IsPermanentlyRestricted, clock.GetUtcNow().UtcDateTime)
             != WhatsAppNumberStatus.Connected) return Definitive(WhatsAppSendFailures.ReadOnly);

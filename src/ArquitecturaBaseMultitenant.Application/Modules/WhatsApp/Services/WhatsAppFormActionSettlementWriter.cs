@@ -12,7 +12,7 @@ internal sealed class WhatsAppFormActionSettlementWriter(IWhatsAppFormActionRead
     {
         if (message.FormActionNoticeId is not null && message.OutboxMessageId is { } id
             && (await records.ListStatesAsync([id], ct)).SingleOrDefault() is { } state)
-            await NotifyAsync(state, ct);
+            await NotifyAsync(state.ToStructuredState(), ct);
     }
 
     internal Task ObserveChatAsync(WhatsAppChatMessageBase message, CancellationToken ct)

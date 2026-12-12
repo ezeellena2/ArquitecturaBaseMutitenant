@@ -37,15 +37,15 @@ internal sealed class PersonalWhatsAppChatReader(ApplicationDbContext context, I
         return numbers.ToDictionary(row => row.OrganizationId, row => row.Number);
     }
 
-    public Task<PersonalWhatsAppChatProofTarget?> FindProofTargetAsync(Guid accountId, Guid linkId, CancellationToken ct)
+    public Task<PersonalWhatsAppChatProofTargetRow?> FindProofTargetAsync(Guid accountId, Guid linkId, CancellationToken ct)
     {
         var consumerId = tenant.RequiredTenantId;
         return context.Set<WhatsAppConversationLink>().AsNoTracking()
             .Where(link => link.ConsumerTenantId == consumerId && link.AccountId == accountId && link.Id == linkId)
-            .Select(link => new PersonalWhatsAppChatProofTarget(link.BusinessTenantId, link.ChatId)).SingleOrDefaultAsync(ct);
+            .Select(link => new PersonalWhatsAppChatProofTargetRow(link.BusinessTenantId, link.ChatId)).SingleOrDefaultAsync(ct);
     }
 
-    public async Task<string?> FindChatPhoneAsync(PersonalWhatsAppChatProofTarget target, CancellationToken ct)
+    public async Task<string?> FindChatPhoneAsync(PersonalWhatsAppChatProofTargetRow target, CancellationToken ct)
     {
         // El contexto de la petición conserva el espacio personal. La organización ya fue autorizada por el guard.
         await using var scope = scopes.CreateAsyncScope();

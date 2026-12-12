@@ -38,7 +38,7 @@ internal sealed class WhatsAppFormActionPayloadBuilder(IWhatsAppChannelRepositor
 
         var expiry = await validity.ResolveDeadlineUtcAsync(OutboxValidityCategory.ChatAndTemplates, nowUtc, ct,
             capAtUtc: useText ? open.Value : null);
-        var verifiedOwner = chat.Inbox == WhatsAppInbox.Customers ? await targets.VerifiedAccountAsync(chat, ct) : null;
+        var verifiedOwner = chat.Inbox == WhatsAppInbox.Customers ? await targets.VerifiedAccountAsync(chat.WaId, ct) : null;
         var route = new WhatsAppOutboundFormNotice(chat.Id, (message.Recipient.UserId ?? message.Recipient.ContactId)!.Value,
             template?.Id, message.Document?.FileId, useText ? message.Location : null, verifiedOwner);
         var payload = new WhatsAppOutboundMessage(channel.PhoneNumberId, chat.WaId, template?.MetaName ?? string.Empty,

@@ -51,7 +51,7 @@ internal sealed class PersonalWhatsAppChatLinkGuard(ICurrentUser user, ITenantCo
         && ActivePartyPolicy.Require(tenant, link, Party.Consumer).IsSuccess ? link : null;
 }
 
-internal sealed record PersonalChatProof(Guid AccountId, PersonalWhatsAppChatProofTarget Target, LoginCodeDestination Destination)
+internal sealed record PersonalChatProof(Guid AccountId, PersonalWhatsAppChatProofTargetRow Target, LoginCodeDestination Destination)
 {
     public override string ToString() => nameof(PersonalChatProof);
 }

@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -10,28 +11,30 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 internal sealed class WhatsAppFormActionReader(ApplicationDbContext db, ITenantContext tenant) : IWhatsAppFormActionReader
 {
-    public Task<WhatsAppChat?> FindChatAsync(StructuredRecipient recipient, CancellationToken ct)
+    public Task<WhatsAppFormActionChatRow?> FindChatAsync(StructuredRecipient recipient, CancellationToken ct)
     {
         var organization = tenant.RequiredTenantId;
         var chats = CurrentChats().Where(chat => chat.LastInboundAtUtc != null);
         chats = recipient.UserId is { } user
             ? chats.Where(chat => chat.Inbox == WhatsAppInbox.Internal && chat.MemberUserId == user)
             : chats.Where(chat => chat.Inbox == WhatsAppInbox.Customers && chat.CustomerId == recipient.ContactId);
-        return chats.Where(chat => db.Set<WhatsAppChannel>().Any(channel => channel.Id == chat.ChannelId
+        return ProjectChats(chats.Where(chat => db.Set<WhatsAppChannel>().Any(channel => channel.Id == chat.ChannelId
                 && channel.OrganizationId == organization && channel.Status != WhatsAppNumberStatus.Disconnected))
-            .OrderByDescending(chat => chat.LastInboundAtUtc).ThenBy(chat => chat.Id).FirstOrDefaultAsync(ct);
+            .OrderByDescending(chat => chat.LastInboundAtUtc).ThenBy(chat => chat.Id)).FirstOrDefaultAsync(ct);
     }
 
-    public Task<WhatsAppChat?> FindChatAsync(Guid chatId, CancellationToken ct) =>
-        CurrentChats().SingleOrDefaultAsync(chat => chat.Id == chatId, ct);
+    public Task<WhatsAppFormActionChatRow?> FindChatAsync(Guid chatId, CancellationToken ct) =>
+        ProjectChats(CurrentChats().Where(chat => chat.Id == chatId)).SingleOrDefaultAsync(ct);
 
     public Task<Guid?> FindOutboxAsync(Guid noticeId, CancellationToken ct) =>
         Notices().Where(message => message.FormActionNoticeId == noticeId).Select(message => message.OutboxMessageId).SingleOrDefaultAsync(ct);
 
-    public Task<WhatsAppChatMessage?> FindNoticeAsync(Guid messageId, CancellationToken ct) =>
-        Notices().SingleOrDefaultAsync(message => message.Id == messageId, ct);
+    public Task<WhatsAppFormActionNoticeRow?> FindNoticeForCopyAsync(Guid messageId, CancellationToken ct) =>
+        Notices().Where(message => message.Id == messageId && message.LocationAccountId == null)
+            .Select(message => new WhatsAppFormActionNoticeRow(message.Id, message.ChatId, message.Text, message.MediaKind,
+                message.CreatedAtUtc)).SingleOrDefaultAsync(ct);
 
-    public async Task<IReadOnlyList<StructuredActionState>> ListStatesAsync(IReadOnlyCollection<Guid> outboxIds, CancellationToken ct)
+    public async Task<IReadOnlyList<WhatsAppFormActionStateRow>> ListStatesAsync(IReadOnlyCollection<Guid> outboxIds, CancellationToken ct)
     {
         if (outboxIds.Count == 0) return [];
         var ids = outboxIds.ToArray();
@@ -45,7 +48,7 @@ internal sealed class WhatsAppFormActionReader(ApplicationDbContext db, ITenantC
                               outbox.NextAttemptAtUtc, outbox.LastErrorCode })
             .ToArrayAsync(ct);
 
-        return [.. rows.Select(row => new StructuredActionState(row.OutboxMessageId!.Value, State(row.Status, row.OutboxStatus, row.NextAttemptAtUtc),
+        return [.. rows.Select(row => new WhatsAppFormActionStateRow(row.OutboxMessageId!.Value, State(row.Status, row.OutboxStatus, row.NextAttemptAtUtc),
             row.FailureReason ?? row.LastErrorCode, row.ReviewedByUserId, row.ReviewedAtUtc))];
     }
 
@@ -62,6 +65,10 @@ internal sealed class WhatsAppFormActionReader(ApplicationDbContext db, ITenantC
 
     private IQueryable<WhatsAppChatMessage> Notices() => db.Set<WhatsAppChatMessage>().AsNoTracking()
         .Where(message => message.TenantId == tenant.RequiredTenantId && message.FormActionNoticeId != null);
+
+    private static IQueryable<WhatsAppFormActionChatRow> ProjectChats(IQueryable<WhatsAppChat> chats) =>
+        chats.Select(chat => new WhatsAppFormActionChatRow(chat.Id, chat.ChannelId, chat.WaId, chat.Inbox, chat.CustomerId,
+            chat.MemberUserId, chat.LastInboundAtUtc));
 
     private static StructuredActionDeliveryState State(WhatsAppChatMessageStatus chat, OutboxStatus? outbox, DateTime? nextAttemptAtUtc) => (chat, outbox) switch
     {

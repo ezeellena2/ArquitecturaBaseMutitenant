@@ -448,7 +448,7 @@ public sealed class WhatsAppOutboxValidityTests
                 InterfaceStub.Of<IUserTenantAccessReader>([]),
                 InterfaceStub.Of<ITenantSettingsReader>([]),
                 InterfaceStub.Of<IWhatsAppChannelRepository>([]),
-                InterfaceStub.Of<IUserLookup>([]), flowNotices), flowNotices),
+                InterfaceStub.Of<IUserLookup>([]), flowNotices), flowNotices, null!),
             outbox);
 
         var version = new StructuredFormVersion(

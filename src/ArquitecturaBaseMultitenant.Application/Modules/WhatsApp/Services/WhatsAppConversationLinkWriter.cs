@@ -70,12 +70,12 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
         liveNotices.Personal(link.AccountId, link.Id);
     }
 
-    internal async Task CopyNoticeAsync(WhatsAppChatMessage message, IWhatsAppFormActionReader records, CancellationToken ct)
+    internal async Task CopyNoticeAsync(WhatsAppFormActionNoticeRow message, IWhatsAppFormActionReader records, CancellationToken ct)
     {
         if (await FindVerifiedOutboundLinkAsync(message.ChatId, ct) is not { } link || link.LinkedAtUtc > message.CreatedAtUtc
             || await records.HasLinkedCopyAsync(link.Id, message.Id, ct)) return;
 
-        links.Add(WhatsAppLinkedMessage.CopyNotice(link, message));
+        links.Add(WhatsAppLinkedMessage.CopyNotice(link, message.Id, message.Text, message.MediaKind, message.CreatedAtUtc));
         link.RecordMessage(message.CreatedAtUtc, message.Text);
         liveNotices.Personal(link.AccountId, link.Id);
     }

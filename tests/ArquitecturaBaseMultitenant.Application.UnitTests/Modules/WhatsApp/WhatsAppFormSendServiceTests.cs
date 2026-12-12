@@ -482,7 +482,7 @@ public sealed partial class WhatsAppFormSendServiceTests
             var notices = new WhatsAppLiveNoticeIssuer(new RecordingWhatsAppLiveNoticeOutbox(), tenantContext, ConversationReader);
             var linkWriter = new WhatsAppConversationLinkWriter(
                 new NoConversationLinks(), new NoAccesses(), TenantSettings, Channels, new NoUserLookup(), notices);
-            var messageWriter = new WhatsAppConversationMessageWriter(Chats, null!, linkWriter, notices);
+            var messageWriter = new WhatsAppConversationMessageWriter(Chats, null!, linkWriter, notices, null!);
             LocationWriter = new WhatsAppFlowLocationWriter(Sessions, Protector, Outbox, messageWriter, Users, FormSource);
             var settingsResolver = new WhatsAppSettingsResolver(
                 SettingsReader,

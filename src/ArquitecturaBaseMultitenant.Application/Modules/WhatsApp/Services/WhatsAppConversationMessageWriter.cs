@@ -8,9 +8,18 @@ internal sealed class WhatsAppConversationMessageWriter(
     IWhatsAppChatRepository chats,
     IPlatformWhatsAppChatRepository platformChats,
     WhatsAppConversationLinkWriter links,
-    WhatsAppLiveNoticeIssuer liveNotices)
+    WhatsAppLiveNoticeIssuer liveNotices,
+    WhatsAppFormActionSettlementWriter formNotices)
 {
     internal Task NoticeAsync(WhatsAppChatBase chat, CancellationToken ct) => liveNotices.ChatAsync(chat, ct);
+
+    internal async Task MarkReviewedAsync(WhatsAppChatBase chat, WhatsAppChatMessageBase message, Guid reviewerId,
+        string? reviewerName, DateTime reviewedAtUtc, CancellationToken ct)
+    {
+        message.MarkReviewed(reviewerId, reviewerName, reviewedAtUtc);
+        await formNotices.ObserveChatAsync(message, ct);
+        await liveNotices.ChatAsync(chat, ct);
+    }
 
     internal async Task<WhatsAppChatMessageBase> AddNoteAsync(WhatsAppChatBase chat, Guid authorId, string? authorName,
         string text, DateTime nowUtc, CancellationToken ct)
