@@ -485,10 +485,8 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 ## Para después de la etapa 22-biblioteca
 
 - **Meta real (I1 de E10).** Publicar una copia en el número de la organización, enviarla desde Internos y responderla en un teléfono.
-- **De la segunda revisión del 2026-12-12** (los P2 y casi todos los P3 se arreglaron en `22627c46` y en el front `670bd623`). Queda:
-  - `draftSavedAtUtc` toma `ModifiedAtUtc`, que también cambia al publicar y al retirar: pide una columna `DraftSavedAtUtc` (con migración, leída antes de escribirse);
-  - usar la plantilla del peor caso (40 catálogos de 200 opciones) tarda unos 6 s (medido el 2026-12-12: 7,3 s, 6,1 s y 5,9 s, con Docker local): si molesta, insertar las 8.000 opciones en lote;
-  - el recorrido que arma la plantilla por la pantalla.
+- **De la segunda revisión del 2026-12-12:** se arreglaron los P2 y los P3 (back `22627c46` y `dba0d7fa`, front `670bd623` y `15018bf7`, con el recorrido que arma la plantilla por la pantalla). Queda:
+  - usar la plantilla del peor caso (40 catálogos de 200 opciones) tarda entre 4,5 y 7 s (medido el 2026-12-12 con Docker local). Armar la copia en memoria lleva menos de 0,5 s; el resto es el commit. Como el catálogo nace en la misma transacción, el trigger de conteo de E12 (`sync_form_catalog_option_counts`) hace un `UPDATE` del catálogo por cada opción que se inserta: son 8.000 updates, y cada uno dispara `apply_form_catalog_option_counts_on_flush`. Bajarlo pide contar por sentencia, con tablas de transición, y así se toca el conteo compartido de los catálogos de E12.
 
 ## Verificación de la etapa 23-asistente
 
