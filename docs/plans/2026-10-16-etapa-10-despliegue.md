@@ -1,19 +1,19 @@
 # Etapa 10 · Despliegue y operación
 
-**Estado:** pendiente · plan corto de la E10. Alcance exclusivo de [Etapa 10 de la hoja de ruta](2026-09-27-plan-de-desarrollo.md#etapa-10-despliegue-y-operación), ADR vigentes y fichas. Roles sigue siendo el modelo de código; las decisiones del usuario prevalecen. Este plan no contrata servicios ni publica la aplicación.
+**Estado:** pendiente · plan de [despliegue y operación](2026-09-27-plan-de-desarrollo.md#etapa-10-despliegue-y-operación).
 
 ## Forma de trabajo
 
-**Se programa cuando termine la prueba de punta a punta de todo el sistema en local, que hace Claude, en paralelo con las cuentas** (decisiones del usuario del 2026-10-20). La 9 ya cerró. Las decisiones P1–P7 las tomó el usuario el 2026-10-16, y la P8 el 2026-10-18 (al final del plan). **Antes de programarla,** la revisión de arquitectura del núcleo, WhatsApp y el Asistente ([ADR 0059](../decisions/0059-revision-de-arquitectura.md)); sus arreglos de «Hoy» se suman acá.
+**Se programa cuando termine la prueba de punta a punta de todo el sistema en local, que hace Claude, en paralelo con las cuentas** (decisiones del usuario del 2026-10-20). Las decisiones de infraestructura están en el [runbook](../operations/runbook.md#infraestructura-decisión-y-cotización). **Antes de programarla,** la revisión de arquitectura del núcleo, WhatsApp y el Asistente ([ADR 0059](../decisions/0059-revision-de-arquitectura.md)); sus arreglos de «Hoy» se suman acá.
 
 K1, B1 a B6 y F1 a F4 no esperan las cuentas: el almacenamiento se prueba con su emulador, y la imagen y el despliegue se arman sin publicar. Mientras tanto, el usuario prepara:
 - la suscripción de Azure, con la región y el presupuesto confirmados con la cotización;
 - el dominio comprado;
 - para WhatsApp (P8), el portafolio de Meta de la plataforma, con su nombre y su marca, el número real y la app de producción.
 
-El Coordinador los registra cuando estén. Lo que los necesita se hace con ellos, en I1: la prueba contra la cuenta real del almacenamiento, el despliegue y la integración. Se implementa un solo despliegue y un solo adaptador de nube, los elegidos, sin construir alternativas.
+I1 integra los recursos aprobados y comprueba el almacenamiento real.
 
-Contrato primero en ambos repos; Back y Front en paralelo; integración y una `/puerta` al final, con la forma de trabajo de `AGENTS.md` (commits, verificación y revisión adversarial según el riesgo). Diseño es el único que modifica el lienzo.
+Contrato primero en ambos repos, Back y Front en paralelo y una `/puerta` al final.
 
 ## Contrato · K1
 
@@ -118,7 +118,7 @@ Rutas bajo `../ArquitecturaBaseMutitenantFront/`; tableros Cuenta/M-Cuenta y Men
 
 **Texto para «Multitenant · 10 · Coordinador» (Claude):**
 
-> Leé AGENTS.md de ambos repos, /plan-etapa, etapa-en-paralelo y este plan. La 9 ya cerró. Publicá K1 en ambos repos y habilitá Back/Front en paralelo con estos textos, sin esperar las cuentas. Registrá P1–P8 cuando el usuario tenga Azure, el dominio y Meta; lo que los necesita va en I1. Los tableros ya están aprobados (v135). Coordiná SHAs, contrato, artefactos y permisos de lectura/OIDC. Integrá I1 y una /puerta con /recorrido, sin repetir suites por cada arreglo. No contrates recursos fuera del presupuesto aprobado ni publiques credenciales. Dejá tabla final y runbook aplicable; sin push, sin lienzo ni funcionalidades fuera de E10.
+> Con K1 en ambos repos, coordiná las tareas de Back y Front. Registrá los SHAs y reuní las cuentas aprobadas para I1. Cerrá las pruebas con `/puerta` y `/recorrido`.
 
 ## Relación con otras etapas
 
@@ -144,18 +144,3 @@ Los aprobó el usuario el 2026-10-20 en `Cuenta` y `M-Cuenta` (front 6bf8ec65), 
   - `StorageUnavailable` (503): «No pudimos descargar tus datos. Probá de nuevo.», con «Reintentar».
 
 ## Cambios al contrato
-
-## Decisiones del usuario (2026-10-16)
-
-Los de Azure, la base y Redis se cotizan antes de crear recursos; ninguna recomendación autoriza gasto.
-
-| # | Decisión |
-|---|---|
-| P1 | **Azure Container Apps**, consumo con una réplica mínima siempre activa. La región (Brazil South por cercanía o East US 2 por precio) y el presupuesto se confirman con la cotización, antes de crear recursos. En la suscripción del usuario, East US 2 no tiene PostgreSQL B1ms y East US no deja crearlo: Central US anduvo en ArquitecturaBase, con las mismas tarifas. |
-| P2 | **Azure Database for PostgreSQL Flexible Server 18**, B1ms con 32 GB y backup automático. Antes de contratar se verifica la versión 18, ICU `es-AR` y que pase RuntimeRoleValidator. |
-| P3 | **Redis en una Container App interna del mismo entorno** (decisión 297, que el 2026-11-29 reemplazó a Redis Cloud): ingress TCP sin puerto en Internet, contraseña, `noeviction`, sin persistencia y sin TLS, como excepción del [runbook](../operations/runbook.md#secretos-y-certificados). El entorno prende el cifrado entre aplicaciones, y la I1 comprueba si cubre el TCP, que Azure no documenta. |
-| P4 | **Azure Blob Hot LRS**, privado. Se programa solo ese adaptador. |
-| P5 | **Dominio propio, que compra el usuario**; DNS en Cloudflare (solo DNS, gratis) y certificado comodín de Let's Encrypt por DNS-01 para el dominio y sus subdominios. El certificado administrado de Container Apps no cubre `*.dominio` ([documentación](https://learn.microsoft.com/en-us/azure/container-apps/custom-domains-managed-certificates)): el comodín se sube y se renueva antes de los 90 días. |
-| P6 | **El Gmail actual por SMTP**, hasta lanzar un producto. |
-| P7 | **Repos públicos** (decisión 298, del 2026-11-29; ya lo eran): el chequeo cruzado usa el token estándar, `main` se protege (PR aprobado y CI en verde, con el push directo del usuario como excepción) y producción pide su aprobación en el environment. En privado, eso pedía Team y Enterprise ([environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). |
-| P8 | **WhatsApp prendido en producción desde la 10** (2026-10-18): el número real de la plataforma y el alta embebida para que cada organización conecte el suyo. Es el centro del negocio. Dos apps de Meta, una de desarrollo y otra de producción (ver «WhatsApp en producción»), confirmadas el 2026-11-29 (decisión 303). |

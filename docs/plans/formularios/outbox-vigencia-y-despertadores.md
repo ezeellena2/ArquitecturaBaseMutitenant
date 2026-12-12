@@ -1,6 +1,6 @@
 # Costuras transversales previas a la E18 · Parte 2: outbox, vigencia, despertadores y cola de muertos (spec)
 
-**Estado:** **Verificada el 2026-12-09**. Parte 2 de las costuras previas a la E18. `KAN-471`, `KAN-472`, `KAN-427` y `KAN-428`. [ADR 0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md) y [ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md).
+**Estado:** cerrado · verificada el 2026-12-09. Parte 2 de las costuras previas a la E18. `KAN-471`, `KAN-472`, `KAN-427` y `KAN-428`. [ADR 0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md) y [ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md).
 
 ## Qué leer ✓
 

@@ -1,6 +1,6 @@
 # WhatsApp
 
-**Revisado:** 2026-12-08
+**Revisado:** 2026-12-12
 
 Módulo quitable para los números de WhatsApp de Plataforma y de las organizaciones. Se instala con la composición `AddWhatsAppModule` de cada capa; la disponibilidad del canal de Plataforma depende de su número conectado, y la del webhook, de sus dos secretos. Aporta webhook, recepción durable, bot, mensajes y transporte de códigos, invitaciones y avisos. El núcleo conserva la identidad y los accesos; el módulo no crea sesiones por recibir un mensaje.
 
@@ -59,6 +59,10 @@ Las rutas de atención están en el [contrato](../contracts/openapi.json).
 
 - **Perfil:** `flow-static-7.3-r11` compila condiciones, saltos de archivo admitidos y una pantalla por ítem. El cierre envía lo visitado. Los Flows previos conservan su perfil y se pueden responder. El chequeo de publicación marca la pregunta y el motivo cuando el canal no admite una condición.
 - **Respuesta:** el webhook verifica las claves del Flow y la oferta sellada. Los ítems que siguen a un «No» se ignoran. La captura conserva un ítem visitado aunque quede vacío, descarta respuestas ocultas y sella los cálculos. La tarjeta muestra los ítems en orden y el importe con su moneda. La bandeja de Organización pide `formrecords.read` para mostrar valores y el recibo personal queda cifrado para su titular.
+
+## Pedido de ubicación antes del formulario (E20)
+
+Un formulario para WhatsApp puede pedir una ubicación antes de abrir el Flow. El envío comprueba la ventana del chat y conserva el vencimiento de la sesión. Una ubicación opcional se puede omitir. El chat muestra si la pidió, si llegó o si se omitió. Al responder el Flow se valida la ubicación con la versión sellada y se guarda como parte de la [respuesta](formularios.md#carga-web-y-respuestas-propias-e20). La sesión libera su copia al cerrar o vencer. La baja de cuenta borra las coordenadas reservadas o capturadas cuando se atribuyeron a esa cuenta en la recepción. Los formularios que se completan solo en la app aparecen deshabilitados en «Enviar formulario».
 
 ## Entrada durable y entrega
 

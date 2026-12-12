@@ -90,6 +90,13 @@ En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el �
 - **Lecturas:** la planilla muestra la cantidad de ítems y distingue lo que quedó oculto, lo que quedó sin respuesta y lo que no pertenecía a esa versión. Las condiciones de un mismo bloque se cumplen en un mismo ítem. El detalle conserva la definición de la versión y el Excel admite una fila por ítem o por respuesta. El tablero conserva la moneda del cálculo.
 - **Almacenamiento:** la respuesta conserva los identificadores de preguntas ocultas y la cantidad de ítems. `tenant."FormRecordRowValues"` guarda los valores por posición bajo `FORCE RLS`. La migración rechaza una reversión que dejaría definiciones o respuestas ilegibles para E18.
 
+## Carga web y respuestas propias (E20)
+
+- **Carga:** `/org/formularios/:id/cargar` y el panel usan `formrecords.create`. Cargan la versión publicada, con condiciones, cálculos, ítems y archivos. Las opciones de catálogo se buscan de a 50 y se filtran antes de paginar. Un cambio de versión permite adoptar la nueva definición con los valores compatibles. Volver a intentar tras un corte conserva la clave de idempotencia. El servidor valida contra la versión sellada y numera con la misma secuencia que WhatsApp.
+- **Mis respuestas:** la lista de Formularios y las rutas `own-records` muestran solo las respuestas propias, incluidas las que llegaron por WhatsApp con esa identidad. El alcance propio también protege el detalle, la navegación, el Excel y los archivos. Las respuestas propias de un formulario dado de baja siguen disponibles.
+- **Publicación:** un formulario para miembros puede publicarse solo en la app. Las listas dependientes se completan en la web. Si falta un número conectado al publicar para miembros y clientes, queda disponible la opción de publicarlo en la app para miembros.
+- **Ubicación:** se toma a pedido de la persona. La planilla filtra por presencia y abre el punto de una respuesta únicamente con el permiso de lectura que le corresponda. La [entrega por WhatsApp](whatsapp.md#pedido-de-ubicación-antes-del-formulario-e20) usa el mismo campo de la respuesta.
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
@@ -113,4 +120,5 @@ En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el �
 - Los datos de las personas (E16): `FormPersonDataDefinitionTests`, `FormPersonDataValuesTests`, `FormPersonDataEditorTests`, `FormPersonDataValueEditorTests`, `FormRecipientFilterPolicyTests` y `FormPersonDataActionSourceTests`; en la API, `FormPersonDataTests` (cada bloqueo con dos actores), `FormsMembershipEndTests`, `FormRecipientFilterOfferTests`, `FormCatalogFieldRoleTests`, `FormPersonDataMigrationTests` y `FormPersonDataPermissionUpgradeTests`.
 - El ciclo de vida (E17): `FormDefinitionStateTests`, `StoredInstantTests`, `FormDefinitionActionSourceTests`, `FormRetirementBuilderTests` y `StructuredRetirementRulesTests`; en la API, `FormLifecycleTests` (con la concurrencia y cada ruta), `FormCopyTests` y los ejemplos del ciclo de vida en `FormsContractExamplesTests`; el retiro de los Flows, en [WhatsApp](whatsapp.md) (`WhatsAppFlowDeprecationTests`).
 - Arquitectura: `FormsContractExamplesCoverageTests`, `FormsPersonalDataPurgeTests`, `ModuleControllersTests`, `ApplicationServicesTests` y `VersionedContractTests` de Forms, y, de las respuestas, `SensitiveToStringLoggingTests` y `GrowingCollectionContractTests`.
+- Carga web (E20): `FormEntryHttpContractTests`, `FormEntryMigrationTests`, `FormRecordIsolationTests` y `FormsContractExamplesTests`. El front cubre la carga y la adopción de versión en `LoadResponsePage.test.tsx` y la planilla en `FormRecordsPage.test.tsx`.
 - Front: los tests de `src/modules/forms` (páginas, `lib/` y `registration`) y `contracts:check`, que valida cada ejemplo de `forms.json` contra `openapi.json`.

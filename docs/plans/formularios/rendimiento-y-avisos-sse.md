@@ -1,6 +1,6 @@
 # Costuras transversales previas a la E18 · Parte 3: nivelación de rendimiento E12–E17 y avisos en vivo por SSE (spec)
 
-**Estado:** **Verificada el 2026-12-09**. Parte 3 de las costuras previas a la [E18](18-fotos-y-documentos.md). `KAN-473` y `KAN-474`. [ADR 0078](../../decisions/0078-avisos-en-vivo-por-sse.md).
+**Estado:** cerrado · verificada el 2026-12-09. Parte 3 de las costuras previas a la [E18](18-fotos-y-documentos.md). `KAN-473` y `KAN-474`. [ADR 0078](../../decisions/0078-avisos-en-vivo-por-sse.md).
 
 ## Qué leer ✓
 

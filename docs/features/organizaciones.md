@@ -1,6 +1,6 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-06
+**Revisado:** 2026-12-12
 
 Esta ficha describe el acceso empresarial de la plantilla multitenant. Una identidad es global; cada organización tiene su propio espacio Business y puede tener empresas y miembros. El acceso privado se determina por `tenant_id`, nunca por el host. Las reglas de aislamiento están en [multitenancy.md](../architecture/multitenancy.md); la autorización se apoya en [roles.md](roles.md).
 
@@ -11,6 +11,8 @@ Esta ficha describe el acceso empresarial de la plantilla multitenant. Una ident
 `TenantProvisioner` prepara el tenant y sus roles de sistema de forma idempotente y se comparte con la provisión de plataforma. El alta empresarial no crea un espacio Personal: una persona lo obtiene solo al entrar por el lado Consumer. El estado de alta puede dejar la organización pendiente de aprobación; un registro cerrado o el límite de organizaciones propias se presenta como estado de producto, no como error técnico.
 
 ## Usuarios e invitaciones
+
+El lector de miembros que usa el catálogo de Formularios busca por el nombre visible en la organización. Aplica sus filtros antes de paginar y calcula el total con los mismos filtros.
 
 `GET /api/users/paged` y `GET /api/users/filter-counts` devuelven miembros de la organización con filtros, página y conteos. El estado de cada persona sale de una sola expresión SQL que filtra, muestra y cuenta (con un `GroupBy`): cada persona tiene un solo estado y los conteos suman el total. La especificación es `OrganizationUserStatePolicy`, y `MemberStateParityTests` compara las dos. La búsqueda de Usuarios y de Miembros de empresa encuentra a una persona por su nombre, por cualquiera de sus correos verificados y por el correo de una invitación pendiente, sin acentos ni mayúsculas (`MemberSearch`, con `ApplySearch`). `GET /api/users/{memberId}` devuelve la ficha, con `deletionScheduledForUtc` si la persona pidió la baja de su cuenta. `PUT /api/users/{memberId}` guarda roles, empresas y, con `isActive`, el estado en una sola operación («Guardar cambios» del tablero Usuario). `PUT /api/users/{memberId}/status` cambia solo el estado (⋮ del listado) y `DELETE /api/users/{memberId}` termina la membresía; todas con control de versión. Las rutas de invitación son `POST /api/users/invitations`, `POST /api/users/invitations/{invitationId}/resend` y `DELETE /api/users/invitations/{invitationId}`.
 

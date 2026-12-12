@@ -141,7 +141,7 @@ Anular una respuesta, `formrecords.void@1`, con «¿Anular VIS-000127?» (268 y 
 
 ## Cómo se cierra
 
-La revisión, con su lista de control; el recorrido, en la prueba integral; y una **prueba real con Meta y el almacenamiento**:
+Verificación local con Meta simulado y almacenamiento local. La [prueba real](21-parte-pasos-y-verificar.md#la-prueba-real-con-meta-en-la-i1-de-la-10) queda en I1 de E10.
 1. llega un aviso al recibir;
 2. otra cuenta con el rol aprueba desde la lista y desde «Para resolver», con «¿Aprobar VIS-…?»;
 3. el PDF con el logo, la foto, los campos «Dato», el bloque, el total, una ubicación y las horas en la zona de quien cargó se abre en el celular, y las acciones quedan en «Hecho»;
@@ -156,8 +156,7 @@ La revisión, con su lista de control; el recorrido, en la prueba integral; y un
 
 ## Requisitos previos
 
-- La E20 cerrada. El almacenamiento de la E10 no frena: alcanza con `LocalFileStore`, y su prueba queda pendiente (123).
-- La prueba con Meta de una plantilla con documento en el encabezado (47 y 61). La organización lo marca en «Nueva plantilla», con «Encabezado» (201).
+- Código de E20 listo. Para la prueba local alcanza `LocalFileStore` y una plantilla con documento simulada. I1 de E10 valida el proveedor real (123).
 
 ## En el multitenant
 

@@ -1,6 +1,6 @@
 # E25 · Documentos por WhatsApp · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/25-documentos.md`, con `25-parte-datos-y-contrato.md` y `25-parte-pasos.md`. Tableros de la etapa y sus redibujos aprobados en v189 (287), vigentes en v192. ADR [0056](../decisions/0056-lectura-de-documentos-con-ia.md), [0057](../decisions/0057-la-ia-propone-y-una-persona-crea.md), [0064](../decisions/0064-reglas-de-toda-la-ia.md), [0068](../decisions/0068-acciones-del-asistente.md) y [0070](../decisions/0070-motor-que-contesta-whatsapp.md), y las decisiones 215 a 223 del traspaso 15 y 261 a 264, 266 a 272 y 275 a 278 de los traspasos 16 a 18. Antes de programar: código de E24 listo y escenario de K0 reproducible con Meta simulado. La prueba con Meta real queda en I1 de la E10 para habilitar el canal.
+**Estado:** pendiente · [Spec](formularios/25-documentos.md). Tableros aprobados en v189, vigentes en v192 (287). K0 requiere código de E24 listo y una prueba con Meta simulado. I1 de E10 confirma el canal con Meta real.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -123,9 +123,9 @@ Sin tareas: los hace el conductor ([conducir una etapa](../guides/conducir-una-e
 
 ## Verificación de la etapa
 
-Lo que recorre la verificación de esta etapa, la última del bloque, el segundo hito, después del código listo ([conducir una etapa](../guides/conducir-una-etapa.md)). Cuando el cierre retira el plan, esta sección pasa a `docs/backlog.md`, a «Verificación de la etapa 25-documentos».
+Después de «Código listo», el cierre mueve esta sección a «Verificación de la etapa 25-documentos» en el [backlog](../backlog.md).
 
-- **Calificación** de los perfiles de leer y de armar con el proveedor real, con los casos de la B15, en una corrida que habilita el usuario.
+- **Calificación local:** los casos de B15 prueban el armado de la entrada, los esquemas y la validación con respuestas simuladas. La calificación de los perfiles de leer y armar con el proveedor real queda en I1 de E10.
 - **E2E real** (`F/scripts/test-e2e-real-forms.mjs` [E12]): los recorridos `un-comprobante-por-whatsapp`, `un-documento-sin-reconocer` y `un-catalogo-desde-un-excel`.
 - **Recorrido:** la prueba de «Cómo se cierra» de la spec, con Meta simulado, y esos tres recorridos en `F/scripts/recorrido-usuario-forms.mjs` [E12].
 - **Galería** de lo nuevo o cambiado (`F/scripts/capturas/etapa-25.json`), a 1440, 390 y 320, con `M-WA-Flow-Prellenado` contra su cuarta pantalla.

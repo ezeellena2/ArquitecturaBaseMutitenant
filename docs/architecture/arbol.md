@@ -42,9 +42,12 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   └── secretos/
 ├── src/  ver abajo
 │   ├── ArquitecturaBaseMultitenant.Api/
+│   │   ├── Mcp/  autenticación y transporte del servidor MCP
+│   │   ├── Notifications/  escritura de eventos SSE
 │   │   ├── Authentication/
 │   │   ├── Authorization/
 │   │   ├── Contracts/  entrada HTTP: records sealed, props nullable, ToString() sin PII
+│   │   │   ├── Integrations/  contratos HTTP de credenciales de integración
 │   │   │   ├── Account/
 │   │   │   ├── Auth/
 │   │   │   ├── Common/
@@ -53,6 +56,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── PublicSite/
 │   │   │   └── ReferenceData/
 │   │   ├── Controllers/
+│   │   │   ├── Notifications/  apertura de avisos en vivo
 │   │   │   ├── Account/
 │   │   │   ├── Auth/
 │   │   │   ├── Organization/  [Access(Business)]; rutas sin prefijo de acceso (el acceso lo declara [Access]); lo de
@@ -70,6 +74,11 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Legal/
 │   │   ├── Localization/
 │   │   ├── Modules/
+│   │   │   ├── Integrations/  composición y rutas de Integraciones MCP
+│   │   │   │   ├── Contracts/  peticiones y respuestas de administración
+│   │   │   │   ├── Controllers/  configuración de organización y Plataforma
+│   │   │   │   └── Mcp/  registro de herramientas de Integraciones
+│   │   │   │       └── Writers/  adaptadores de escritura de herramientas
 │   │   │   ├── Assistant/
 │   │   │   │   ├── Contracts/
 │   │   │   │   └── Controllers/
@@ -107,6 +116,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── Security/  cuotas de arranque, vidas de sesión, idempotencia y bajas (E9)
 │   │   ├── Interfaces/
 │   │   │   ├── Integrations/
+│   │   │   │   ├── Notifications/  puertos de avisos posteriores al commit
 │   │   │   │   ├── Caching/
 │   │   │   │   ├── Capabilities/  el catálogo de capacidades y el motor de reportes (0074)
 │   │   │   │   ├── Dns/
@@ -130,6 +140,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── ReferenceData/  puertos de Application; Domain no los referencia
 │   │   │   └── Services/  lo que inyectan los controllers
 │   │   ├── Models/  *Request (entrada), *Response (salida), ReadModels/*Row (proyección)
+│   │   │   ├── Integrations/  solicitudes, vistas y reglas de acceso de credenciales
 │   │   │   ├── AssistantActions/  las acciones declaradas por cada área (0068)
 │   │   │   ├── Auditing/
 │   │   │   ├── Auth/
@@ -162,6 +173,15 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Tenancy/
 │   │   │   └── Time/
 │   │   ├── Modules/  módulos quitables: el núcleo no los referencia (test)
+│   │   │   ├── Integrations/  servicios del módulo Integraciones
+│   │   │   │   ├── Interfaces/
+│   │   │   │   │   ├── Observability/
+│   │   │   │   │   ├── Persistence/
+│   │   │   │   │   └── Services/
+│   │   │   │   ├── Models/
+│   │   │   │   ├── Resources/
+│   │   │   │   ├── Services/
+│   │   │   │   └── Validation/
 │   │   │   ├── Assistant/
 │   │   │   │   ├── Actions/  el registro de las acciones, sus tres herramientas y la calificación (0068)
 │   │   │   │   ├── Capabilities/  las lecturas propias del Asistente (ayuda, interacciones, uso)
@@ -198,6 +218,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │       └── Validation/  validadores de los pedidos de atención (E11)
 │   │   ├── Resources/  es (neutral) + en; claves en paridad
 │   │   ├── Services/  servicios internal sealed partial; helpers sin IUnitOfWork
+│   │   │   ├── Idempotency/  enlaces y recuperación de operaciones durables
+│   │   │   ├── Integrations/  lecturas de permisos y autenticación de credenciales
 │   │   │   ├── Auditing/
 │   │   │   ├── Auth/
 │   │   │   ├── Capabilities/  el invocador único y la política de los reportes (0074)
@@ -220,6 +242,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── Roles/  ← ÁREA DE REFERENCIA
 │   │   │       └── RoleService.cs  servicio de referencia
 │   │   └── Validation/  un *RequestValidator (internal sealed) por request que lo necesite
+│   │       ├── Integrations/  validación de nombres, accesos y vigencias de credenciales
 │   │       ├── Auditing/
 │   │       ├── Auth/
 │   │       ├── Capabilities/
@@ -234,6 +257,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │       ├── PublicSite/
 │   │       └── Roles/
 │   ├── ArquitecturaBaseMultitenant.Domain/
+│   │   ├── Idempotency/  referencias durables de operaciones idempotentes
+│   │   ├── Integrations/  credenciales, roles asignados y comentarios de integraciones
 │   │   ├── Assistant/
 │   │   ├── Auditing/
 │   │   ├── Authentication/
@@ -259,6 +284,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── TaxIdValidators/
 │   │   └── WhatsApp/
 │   ├── ArquitecturaBaseMultitenant.Infrastructure/
+│   │   ├── Http/  registro común y manejo de fallas de proveedores externos
+│   │   ├── Notifications/  distribución de cambios entre réplicas
 │   │   ├── BackgroundJobs/
 │   │   ├── Caching/
 │   │   ├── Capabilities/  el alcance de solo lectura de las capacidades, con statement_timeout
@@ -272,6 +299,12 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── Email/
 │   │   │       └── Templates/
 │   │   ├── Modules/
+│   │   │   ├── Integrations/  persistencia y composición del módulo Integraciones
+│   │   │   │   ├── BackgroundJobs/  retención de comentarios y avisos de vencimiento
+│   │   │   │   └── Persistence/
+│   │   │   │       ├── Configurations/
+│   │   │   │       ├── Readers/
+│   │   │   │       └── Repositories/
 │   │   │   ├── Assistant/
 │   │   │   │   ├── Email/  los avisos del tope, con el armado común de avisos del núcleo
 │   │   │   │   ├── Export/  exportación Markdown/PDF del chat
@@ -334,6 +367,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   └── ArquitecturaBaseMultitenant.ServiceDefaults/
 ├── tests/  ver abajo
 │   ├── ArquitecturaBaseMultitenant.Api.IntegrationTests/
+│   │   ├── Notifications/  avisos en vivo entre réplicas
 │   │   ├── Api/
 │   │   ├── Auth/
 │   │   ├── Contracts/
@@ -347,6 +381,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Localization/
 │   │   ├── Messaging/
 │   │   ├── Modules/
+│   │   │   ├── Integrations/  permisos, HTTP y aislamiento del módulo Integraciones
 │   │   │   ├── Assistant/  tests de integración del módulo
 │   │   │   ├── TechnicalContribution/
 │   │   │   │   └── Persistence/
@@ -408,11 +443,14 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   └── TestDoubles/  cada fake nace con la interfaz que implementa
 │   ├── ArquitecturaBaseMultitenant.ArchitectureTests/
 │   │   ├── Modules/
+│   │   │   ├── Integrations/  guardas del transporte y registro MCP
 │   │   │   ├── Assistant/
 │   │   │   ├── Forms/
 │   │   │   └── WhatsApp/
 │   │   └── Support/
 │   └── ArquitecturaBaseMultitenant.Domain.UnitTests/
+│       ├── Idempotency/  reglas de referencias idempotentes
+│       ├── Integrations/  vigencia y rotación de credenciales
 │       ├── Assistant/
 │       ├── Auditing/
 │       ├── Authentication/

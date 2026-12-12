@@ -10,6 +10,8 @@ Al crear o rotar se elige un vencimiento de 30, 90, 180 o 365 días. La campana 
 
 Al actualizar una instalación existente, una migración concede los dos permisos de Integraciones a quienes ya administran operadores de Plataforma (`platform.operators.manage`). La concesión queda en Auditoría. Los cambios de permisos posteriores se conservan al reiniciar.
 
+La API identifica las credenciales ajenas con `Integrations.Credential.NotFound`, los nombres repetidos con `Integrations.Credential.NameTaken` y un intento de asignar el rol Dueño con `Integrations.Credential.OwnerRoleNotAllowed`.
+
 ## Conectar un cliente
 
 `POST /mcp` acepta MCP Streamable HTTP sin sesión en el servidor. Configurá el cliente con la dirección HTTPS de la instalación terminada en `/mcp` y el encabezado `Authorization: Bearer <secreto>`. Guardá el secreto cuando lo copies al crear o rotar la credencial. Desde que se confirma una rotación, los pedidos nuevos con el secreto anterior reciben 401.

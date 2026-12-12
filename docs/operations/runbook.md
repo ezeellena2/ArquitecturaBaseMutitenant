@@ -1,6 +1,21 @@
 # Manual de operación
 
-Estado: preparación **E10**, sin despliegue aplicado. El [plan de E10](../plans/2026-10-16-etapa-10-despliegue.md) define tareas, pruebas y decisiones P1–P7. B5 completa los comandos del proveedor y los identificadores no secretos de la instalación elegida; este manual fija el procedimiento común. La configuración y las claves existentes están en [configuracion.md](configuracion.md).
+Estado: preparación **E10**, sin despliegue aplicado. El [plan de E10](../plans/2026-10-16-etapa-10-despliegue.md) define las tareas y pruebas. B5 completa los comandos del proveedor y los identificadores no secretos de la instalación elegida; este manual fija el procedimiento común. La configuración y las claves existentes están en [configuracion.md](configuracion.md).
+
+## Infraestructura, decisión y cotización
+
+P1–P7 se aprobaron el 2026-10-16 y P8 el 2026-10-18, con las actualizaciones de cada fila. La cotización de Azure, PostgreSQL y Redis va antes de crear recursos.
+
+| # | Decisión |
+|---|---|
+| P1 | **Azure Container Apps**, consumo con una réplica mínima siempre activa. La región (Brazil South por cercanía o East US 2 por precio) y el presupuesto se confirman con la cotización, antes de crear recursos. En la suscripción del usuario, East US 2 no tiene PostgreSQL B1ms y East US no deja crearlo: Central US anduvo en ArquitecturaBase, con las mismas tarifas. |
+| P2 | **Azure Database for PostgreSQL Flexible Server 18**, B1ms con 32 GB y backup automático. Antes de contratar se verifica la versión 18, ICU `es-AR` y que pase RuntimeRoleValidator. |
+| P3 | **Redis en una Container App interna del mismo entorno** (decisión 297, que el 2026-11-29 reemplazó a Redis Cloud): ingress TCP sin puerto en Internet, contraseña, `noeviction`, sin persistencia y sin TLS, como excepción del [Secretos y certificados](#secretos-y-certificados). El entorno prende el cifrado entre aplicaciones, y la I1 comprueba si cubre el TCP, que Azure no documenta. |
+| P4 | **Azure Blob Hot LRS**, privado. Se programa solo ese adaptador. |
+| P5 | **Dominio propio, que compra el usuario**; DNS en Cloudflare (solo DNS, gratis) y certificado comodín de Let's Encrypt por DNS-01 para el dominio y sus subdominios. El certificado administrado de Container Apps no cubre `*.dominio` ([documentación](https://learn.microsoft.com/en-us/azure/container-apps/custom-domains-managed-certificates)): el comodín se sube y se renueva antes de los 90 días. |
+| P6 | **El Gmail actual por SMTP**, hasta lanzar un producto. |
+| P7 | **Repos públicos** (decisión 298, del 2026-11-29; ya lo eran): el chequeo cruzado usa el token estándar, `main` se protege (PR aprobado y CI en verde, con el push directo del usuario como excepción) y producción pide su aprobación en el environment. En privado, eso pedía Team y Enterprise ([environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). |
+| P8 | **WhatsApp prendido en producción desde la 10** (2026-10-18): el número real de la plataforma y el alta embebida para que cada organización conecte el suyo. Es el centro del negocio. Dos apps de Meta, una de desarrollo y otra de producción (ver «WhatsApp en producción»), confirmadas el 2026-11-29 (decisión 303). |
 
 ## Instalación y primer despliegue
 

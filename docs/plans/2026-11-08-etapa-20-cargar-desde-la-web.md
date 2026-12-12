@@ -1,6 +1,6 @@
 # E20 · Cargar una respuesta desde la web · plan ejecutable
 
-**Estado:** en curso (KAN-197). Implementación en `main`, pendiente de revisión integral y verificación operativa. La spec está en `docs/plans/formularios/20-cargar-desde-la-web.md` y sus partes `20-parte-contrato-datos-y-pasos.md` y `20-parte-errores-y-celular.md`. Tableros redibujados y aprobados en el lienzo v189 (vigente v192, decisión 287), con el recorrido guiado `cargar-una-respuesta`.
+**Estado:** en curso · KAN-197. Revisión y verificación de la implementación en `main`, según la [spec](formularios/20-cargar-desde-la-web.md). El lienzo v192 conserva los tableros aprobados en v189 (287) y el recorrido `cargar-una-respuesta`.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## Forma de trabajo
 
-Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](../decisions/0071-conductor-en-carriles.md)): contrato primero; después los carriles del back y el front a la vez; la revisión en paralelo, con los tests enteros y los detectores; los arreglos; la última revisión de código y el cierre. No hay puerta por etapa: el E2E real, la galería y el recorrido van en la verificación de la etapa (abajo), sobre una copia de su corte, mientras se programa la siguiente. Un arreglo corre solo lo que toca. La tabla de estado la actualiza el cierre del conductor ([conducir una etapa](../guides/conducir-una-etapa.md)). Las migraciones de la B5 y la B9 van en ese orden y en el mismo carril, cada una armada sobre el `HEAD` del momento y con `ModelSnapshotTests` en verde.
+Los carriles empiezan con el contrato publicado. El [conductor](../guides/conducir-una-etapa.md) hace la revisión y el cierre. La verificación corre sobre una copia mientras se programa la etapa siguiente. Las migraciones de la B5 y la B9 van en ese orden y en el mismo carril, cada una armada sobre el `HEAD` del momento y con `ModelSnapshotTests` en verde.
 
 **Revisión adversarial** ([AGENTS.md](../../AGENTS.md)): una vez, en la revisión de la etapa, un revisor por cada tema de riesgo de las tareas **(R)**.
 

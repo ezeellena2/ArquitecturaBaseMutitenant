@@ -130,6 +130,11 @@
     "fecha": "2026-12-07"
   },
   {
+    "id": "estados|back|docs/plans/formularios/patrones-transversales-pre-e18.md|por-retirar|retiro",
+    "motivo": "La spec conserva la verificación operativa de la Parte 1 y las dependencias que enlazan la ADR 0077 y las Partes 2 y 3.",
+    "fecha": "2026-12-12"
+  },
+  {
     "id": "estados|back|docs/plans/formularios/outbox-vigencia-y-despertadores.md|por-retirar|retiro",
     "motivo": "La spec cerrada de la Parte 2 se conserva como referencia de los cambios del outbox, despertadores y salud de la cola. La verificación está en el backlog.",
     "fecha": "2026-12-09"

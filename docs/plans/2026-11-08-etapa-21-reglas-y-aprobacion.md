@@ -1,6 +1,6 @@
 # E21 · Reglas, aprobación, PDF y avisos · plan ejecutable
 
-**Estado:** pendiente. Spec `docs/plans/formularios/21-reglas-y-aprobacion.md`, con sus partes de datos y contrato, corregir y anular, y pasos y qué verificar. Los tableros redibujados quedaron aprobados en v189 (decisión 287). La copia vigente es v192.
+**Estado:** pendiente · [Spec](formularios/21-reglas-y-aprobacion.md). Tableros aprobados en v189 y vigentes en v192 (287).
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 
 ## Meta
 
-Lo que dice la documentación oficial está en la [parte de pasos](formularios/21-parte-pasos-y-verificar.md#lo-que-dice-meta-2026-11-08).
+[Requisitos de Meta](formularios/21-parte-pasos-y-verificar.md#lo-que-dice-meta-2026-11-08).
 
 **Así sale cerrado:** el PDF se sube a `/media` al despachar y viaja por `id`, sin `filename` en la plantilla; cada variable va en un renglón, sin más de tres espacios seguidos, y el texto armado no pasa de 1024; 132018 es una falla definitiva.
 

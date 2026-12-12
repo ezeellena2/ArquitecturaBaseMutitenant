@@ -1,6 +1,6 @@
 # Costuras transversales previas a la E18 · Parte 1: núcleo, cuotas y Redis (spec)
 
-**Estado:** **Verificada el 2026-12-09**. Parte 1 de las costuras previas a la E18. [ADR 0077](../../decisions/0077-patrones-transversales-pre-e18.md), `KAN-455` a `KAN-459`, `KAN-440` y `KAN-470`. La siguen la [Parte 2](outbox-vigencia-y-despertadores.md) y la [Parte 3](rendimiento-y-avisos-sse.md).
+**Estado:** cerrado · verificada el 2026-12-09. Parte 1 de las costuras previas a la E18. [ADR 0077](../../decisions/0077-patrones-transversales-pre-e18.md), `KAN-455` a `KAN-459`, `KAN-440` y `KAN-470`. La siguen la [Parte 2](outbox-vigencia-y-despertadores.md) y la [Parte 3](rendimiento-y-avisos-sse.md).
 
 ## Qué leer ✓
 
