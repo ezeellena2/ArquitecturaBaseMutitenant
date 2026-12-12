@@ -1,4 +1,3 @@
-using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
@@ -158,7 +157,7 @@ internal sealed class FormRuleOptionsBuilder(IFormCatalogReader catalogs, IFormC
                 foreach (var value in condition.Values)
                     if (FormConditionOperators.TryParseId(value, out var id) && missing.TryGetValue((condition.FieldId, id), out var option))
                         return FieldErrors.On(FormRuleErrors.OptionUnavailable, $"rules[{index}].conditions[{conditionIndex}]",
-                            string.Format(CultureInfo.CurrentCulture, FormsTexts.Get(FormRuleErrors.OptionUnavailable.Code), option.Label));
+                            FormsTexts.Get(FormRuleErrors.OptionUnavailable.Code).Replace("{0}", option.Label, StringComparison.Ordinal));
             }
         }
         return null;
