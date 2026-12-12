@@ -21,6 +21,7 @@ public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
+    private const string WolverineMeter = "Wolverine:ArquitecturaBaseMultitenant";
     private static readonly string[] LiveTags = ["live"];
 
     /// <summary>El ambiente del arnés de integración.</summary>
@@ -77,8 +78,12 @@ public static class Extensions
                     // Enviados y descartados de la cola, por canal (ADR 0066).
                     .AddMeter("ArquitecturaBaseMultitenant.Messaging")
                     .AddMeter("ArquitecturaBaseMultitenant.Integrations")
-                    // Mensajería interna sobre PostgreSQL, sin etiquetas de organización (ADR 0076 §9).
-                    .AddMeter("Wolverine:ArquitecturaBaseMultitenant");
+                    .AddMeter(WolverineMeter)
+                    .AddView(instrument => instrument.Meter.Name == WolverineMeter
+                        ? new MetricStreamConfiguration { ExcludedTagKeys = ["tenant.id"] }
+                        : null)
+                    // Los ejemplares guardarían los atributos excluidos por la vista (ADR 0076 §9).
+                    .SetExemplarFilter(ExemplarFilterType.AlwaysOff);
             })
             .WithTracing(tracing =>
             {
