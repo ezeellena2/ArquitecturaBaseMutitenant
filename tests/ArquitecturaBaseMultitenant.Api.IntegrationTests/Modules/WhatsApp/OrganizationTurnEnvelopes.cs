@@ -76,7 +76,7 @@ internal sealed record OrganizationTurnEnvelopes(string Queue, string Identity)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var db = Db(scope.ServiceProvider);
-// La cola sale de una constante de la prueba.
+        // La cola sale de una constante de la prueba.
         if (turn.Scheduled)
         {
             // Un agendado local espera en los sobres de entrada; uno de la cola PostgreSQL, en su tabla de agendados.
