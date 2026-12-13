@@ -4,14 +4,17 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
 
@@ -92,7 +95,7 @@ public sealed class ConcurrencyTests(ApiFactory factory)
             .UseNpgsql(factory.RuntimeConnectionString)
             .ReplaceService<IModelCustomizer, IsolationModelCustomizer>()
             .AddInterceptors(
-                new TenantConnectionInterceptor(tenant),
+                new TenantConnectionInterceptor(tenant, new HttpContextAccessor(), Options.Create(new DatabaseTimeoutOptions())),
                 new AuditableEntityInterceptor(new SystemCurrentUser(), TimeProvider.System))
             .Options;
         return new IsolationApplicationDbContext(options, tenant);

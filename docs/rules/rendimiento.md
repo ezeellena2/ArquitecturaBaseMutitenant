@@ -7,10 +7,11 @@
 2. **Una cantidad fija de consultas por pedido,** que no crece con `pageSize`: sin `N+1` ni subconsultas que abran `jsonb_array_elements` o `jsonb_each_text` sobre tablas vivas.
 3. **Lo que vive dentro de un JSON se proyecta al escribir:** una tabla hija indexada con `FORCE ROW LEVEL SECURITY`, o columnas de conteo. Las de catálogos (`tenant."FormCatalogReferences"`, `tenant."FormCatalogFieldReferences"` y los contadores de opciones de `FormCatalogs`) las mantienen triggers de PostgreSQL en la misma transacción, así valen también cuando escribe la versión anterior del binario.
 4. **Todo por lotes acotados:** cada consulta lleva `ToPagedResultAsync`, `ToCursorResultAsync` o un `Take`; las exportaciones e importaciones avanzan de a 1.000 filas (`BatchSize` de `FormRecordExportService`), sin traer colecciones enteras a memoria.
-5. **Asíncrono de punta a punta y un camino caliente liviano:** nada bloquea sobre un `Task`; lo que corre por cada pedido o evento de un stream usa `OperationLog.RunQuietAsync` y lee `CacheTagVersions` una sola vez por pedido ([cache](cache.md)).
-6. **El front no baja todas las páginas ni precarga a ciegas:** un selector remoto pasa `open` a `useResourceOptions` para no pedir con el diálogo cerrado.
-7. **Tiempo real por señal, nunca por reloj** ([ADR 0078](../decisions/0078-avisos-en-vivo-por-sse.md)): los cambios llegan por SSE (`GET /api/live-notices` y `GET /api/platform/live-notices`); sin Redis, un `event: resync` cada 30 segundos hace de respaldo.
-8. **La escala se diseña antes de programar:** el plan de la etapa (`/plan-etapa`) y el revisor «Volumen y escala» de `.agents/workflows/etapa.js` pasan cada flujo nuevo por las preguntas de abajo. Un diseño que falla una se cambia en el plan, no en el código.
+5. **Un tiempo máximo por sentencia dentro de un pedido HTTP** (KAN-725): la conexión de la app fija `statement_timeout` en `Database:Timeouts:RequestStatementSeconds` (5 s) al abrirse durante un pedido, y la sentencia que lo pasa responde `General.QueryTimeout` (503) con un log de la ruta. Los trabajos de fondo conservan el valor del rol aunque reciban la misma conexión del pool. Quien necesita otro tope dentro de un pedido lo fija con `SET LOCAL statement_timeout` en su transacción, como `CapabilityReadOnlyScope`; `ShortQueryTimeout` (3 s) sigue como el tope más corto de dos listas.
+6. **Asíncrono de punta a punta y un camino caliente liviano:** nada bloquea sobre un `Task`; lo que corre por cada pedido o evento de un stream usa `OperationLog.RunQuietAsync` y lee `CacheTagVersions` una sola vez por pedido ([cache](cache.md)).
+7. **El front no baja todas las páginas ni precarga a ciegas:** un selector remoto pasa `open` a `useResourceOptions` para no pedir con el diálogo cerrado.
+8. **Tiempo real por señal, nunca por reloj** ([ADR 0078](../decisions/0078-avisos-en-vivo-por-sse.md)): los cambios llegan por SSE (`GET /api/live-notices` y `GET /api/platform/live-notices`); sin Redis, un `event: resync` cada 30 segundos hace de respaldo.
+9. **La escala se diseña antes de programar:** el plan de la etapa (`/plan-etapa`) y el revisor «Volumen y escala» de `.agents/workflows/etapa.js` pasan cada flujo nuevo por las preguntas de abajo. Un diseño que falla una se cambia en el plan, no en el código.
 
 ### Las preguntas de escala
 - **¿Qué ocupa un lugar compartido mientras espera a un tercero?** Lo que espera a un proveedor (Meta, correo, IA, archivos) va en la cola de su módulo, con su `ExecutionTimeout`, nunca en `work` ([trabajos-de-fondo](trabajos-de-fondo.md)).
@@ -30,6 +31,7 @@
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
+| Una consulta de un pedido HTTP que ocupa la conexión más que su tope | con muchas personas a la vez llena el pool de todas las organizaciones | `RequestStatementTimeoutTests` |
 | `.Result`, `.Wait()` o `.GetAwaiter().GetResult()` en `src/` | bloquea un hilo por pedido | `NoSyncOverAsyncTests` |
 | Una ruta paginada cuyas consultas crecen con la página | `N+1` con volumen | `ConstantQueryCountTests` y su inventario `ConstantQueryRouteInventoryTests` |
 | Una lista sin paginar en el contrato | crece sin tope | `GrowingCollectionContractTests` |
@@ -48,6 +50,7 @@
 - `SortIndexTests` (E2) y `GrowingCollectionContractTests` (E0): cada orden tiene su índice y ninguna lista del contrato crece sin tope.
 - `ConstantQueryCountTests` (E18), con `ConstantQueryRouteInventoryTests` (E18): cada ruta paginada mide sus consultas o está en su línea base, que solo baja.
 - `QueryIndexPlanTests` (E18): los listados de catálogos, formularios y respuestas usan un índice con volumen y con el rol de ejecución.
+- `RequestStatementTimeoutTests` (KAN-725): una sentencia de un pedido se corta en su tope con `General.QueryTimeout`, y un trabajo de fondo que recibe la misma conexión no hereda el tope.
 - `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`.
 - `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
 - `LiveNoticesMultiCopyTests` (E18): un aviso confirmado cruza de copia, un rollback no publica y sin Redis llega un `resync` a los 30 segundos.
