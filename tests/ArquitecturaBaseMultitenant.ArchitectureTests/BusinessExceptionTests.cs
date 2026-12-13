@@ -50,6 +50,8 @@ public sealed class BusinessExceptionTests
     [InlineData("""switch (request.Kind) { case 1: { throw new InvalidOperationException(); } }""")]
     [InlineData("""switch (request.Kind) { default: { if (found is null) throw new InvalidOperationException(); break; } }""")]
     [InlineData("""var total = found.Count switch { 0 => throw new InvalidOperationException("Empty."), _ => 1 };""")]
+    [InlineData("""var total = found.Count switch { 0 => 0, _ when found.Count > 5 => throw new InvalidOperationException("Quota."), _ => 1 };""")]
+    [InlineData("""switch (request.Kind) { case 1: default: throw new InvalidOperationException(); }""")]
     public void A_new_exception_after_reading_the_request_fails(string statement)
     {
         var found = Count(Probe($"var found = await repository.ListAsync(request.Id, ct);\n{statement}"));
@@ -145,13 +147,13 @@ public sealed class BusinessExceptionTests
 
     /// <summary>El <c>_ =&gt;</c> de un <c>switch</c> o su <c>default:</c>: ahí no llega ningún valor previsto.</summary>
     private static bool IsDiscard(Microsoft.CodeAnalysis.SyntaxNode thrown) =>
-        thrown.Parent is SwitchExpressionArmSyntax { Pattern: DiscardPatternSyntax }
+        thrown.Parent is SwitchExpressionArmSyntax { Pattern: DiscardPatternSyntax, WhenClause: null }
         || thrown.Parent is SwitchSectionSyntax section && IsDefault(section)
         // `default: { throw …; }`: las llaves que son todo el cuerpo de la sección no cambian nada.
         || thrown.Parent is BlockSyntax { Parent: SwitchSectionSyntax { Statements.Count: 1 } braced } && IsDefault(braced);
 
     private static bool IsDefault(SwitchSectionSyntax section) =>
-        section.Labels.Any(label => label is DefaultSwitchLabelSyntax);
+        section.Labels.All(label => label is DefaultSwitchLabelSyntax);
 
     private static Dictionary<string, int> ReadBaseline() =>
         File.ReadAllLines(BaselinePath)
