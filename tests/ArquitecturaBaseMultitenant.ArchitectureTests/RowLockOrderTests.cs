@@ -38,6 +38,10 @@ public sealed partial class RowLockOrderTests
     [InlineData("""SELECT 1 FROM identity."Users" u WHERE u."Id" = ANY({ids}) FOR SHARE OF u""", 1)]
     [InlineData("""// FOR UPDATE toma el bloqueo de cada fila""", 0)]
     [InlineData("""CREATE POLICY p ON tenant."Rows" FOR UPDATE USING (true)""", 0)]
+    [InlineData("""SELECT * FROM tenant."Rows" r WHERE EXISTS (SELECT 1 FROM tenant."Others" ORDER BY 1 LIMIT 1) FOR UPDATE""", 1)]
+    [InlineData("""SELECT * FROM tenant."Rows" r WHERE EXISTS (SELECT 1 FROM tenant."Others") ORDER BY "Id" FOR UPDATE""", 0)]
+    [InlineData("""SELECT * FROM tenant."Rows" r WHERE r."Id" IN (SELECT "Id" FROM tenant."Others") LIMIT 1 FOR UPDATE""", 0)]
+    [InlineData("""WITH next AS (SELECT "Id" FROM tenant."Rows" ORDER BY "Id") SELECT * FROM next FOR UPDATE""", 1)]
     public void Detector_counts_only_unordered_row_locks(string sql, int expected) =>
         Assert.Equal(expected, UnorderedLocks(sql));
 
@@ -52,7 +56,10 @@ public sealed partial class RowLockOrderTests
         Assert.Single(Compare(new(StringComparer.Ordinal), list));
     }
 
-    /// <summary>Los bloqueos sin <c>ORDER BY</c> ni <c>LIMIT 1</c> entre su <c>SELECT</c> y el <c>FOR</c>.</summary>
+    /// <summary>
+    /// Los bloqueos sin <c>ORDER BY</c> ni <c>LIMIT 1</c> propios entre su <c>SELECT</c> y el <c>FOR</c>: los de una subconsulta
+    /// entre paréntesis no cuentan, porque ordenan o limitan otra cosa.
+    /// </summary>
     private static int UnorderedLocks(string text)
     {
         var count = 0;
@@ -63,13 +70,39 @@ public sealed partial class RowLockOrderTests
             if (line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith('*')) continue;
             if (text[Math.Max(0, match.Index - 300)..match.Index].Contains("POLICY", StringComparison.Ordinal)) continue;
 
-            var select = text.LastIndexOf("SELECT", match.Index, StringComparison.Ordinal);
-            var statement = select < 0 ? string.Empty : text[select..match.Index];
+            var statement = OwnClauses(text, match.Index);
             if (statement.Contains("ORDER BY", StringComparison.Ordinal) || LimitOne().IsMatch(statement)) continue;
             count++;
         }
 
         return count;
+    }
+
+    /// <summary>
+    /// El texto del <c>SELECT</c> dueño del bloqueo que termina en <paramref name="lockIndex"/>, sin lo que está entre
+    /// paréntesis: se recorre hacia atrás y el dueño es el primer <c>SELECT</c> fuera de todo paréntesis.
+    /// </summary>
+    private static string OwnClauses(string text, int lockIndex)
+    {
+        var own = new List<char>();
+        var depth = 0;
+        for (var index = lockIndex - 1; index >= 0; index--)
+        {
+            var current = text[index];
+            if (current == ')') depth++;
+            else if (current == '(' && --depth < 0) break;
+            else if (depth == 0)
+            {
+                own.Add(current);
+                if (string.CompareOrdinal(text, index, "SELECT", 0, 6) == 0 && (index == 0 || !char.IsLetterOrDigit(text[index - 1])))
+                {
+                    own.Reverse();
+                    return new string([.. own]);
+                }
+            }
+        }
+
+        return string.Empty;
     }
 
     private static List<string> Compare(Dictionary<string, int> found, Dictionary<string, int> list)

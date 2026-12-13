@@ -61,6 +61,16 @@ public sealed class SharedMemoryStateTests
         Assert.Empty(Offenders(typeof(ReadOnlyProbe)));
     }
 
+    [Fact]
+    public void Detector_sees_static_auto_properties()
+    {
+        // Su campo lo genera el compilador: se juzga igual que uno escrito a mano, con el nombre de la propiedad.
+        Assert.Equal(
+            new[] { $"{Name(typeof(PropertyProbe))}.Cache", $"{Name(typeof(PropertyProbe))}.Count" },
+            Offenders(typeof(PropertyProbe)).Order(StringComparer.Ordinal));
+        Assert.Empty(Offenders(typeof(ReadOnlyPropertyProbe)));
+    }
+
     /// <summary>Los campos de <paramref name="type"/> que guardan estado compartido, como «Tipo.campo».</summary>
     private static IEnumerable<string> Offenders(Type type)
     {
@@ -69,11 +79,20 @@ public sealed class SharedMemoryStateTests
             | BindingFlags.DeclaredOnly;
         foreach (var field in type.GetFields(Declared))
         {
-            if (field.IsLiteral || field.Name.Contains('<', StringComparison.Ordinal) || IsGenerated(field)) continue;
+            // El campo de una propiedad automática («<Count>k__BackingField») es del compilador, pero guarda lo mismo que uno
+            // escrito a mano: se juzga igual y se nombra por su propiedad. Los demás campos generados se saltean.
+            var property = BackingFieldOf(field);
+            if (field.IsLiteral || (property is null && (field.Name.Contains('<', StringComparison.Ordinal) || IsGenerated(field))))
+                continue;
             var mutableStatic = field.IsStatic && !field.IsInitOnly;
-            if (mutableStatic || IsConcurrentCollection(field.FieldType)) yield return $"{Name(type)}.{field.Name}";
+            if (mutableStatic || IsConcurrentCollection(field.FieldType)) yield return $"{Name(type)}.{property ?? field.Name}";
         }
     }
+
+    private static string? BackingFieldOf(FieldInfo field) =>
+        field.Name.StartsWith('<') && field.Name.EndsWith(">k__BackingField", StringComparison.Ordinal)
+            ? field.Name[1..field.Name.IndexOf('>', StringComparison.Ordinal)]
+            : null;
 
     private static bool IsConcurrentCollection(Type type) =>
         type.Namespace == typeof(ConcurrentDictionary<,>).Namespace
@@ -91,6 +110,18 @@ public sealed class SharedMemoryStateTests
         internal static int Count = 1;
         internal static List<string> Items = [];
         internal static readonly ConcurrentDictionary<string, int> Seen = new();
+    }
+
+    private static class PropertyProbe
+    {
+        internal static int Count { get; set; }
+        internal static ConcurrentDictionary<string, int> Cache { get; } = new();
+    }
+
+    private static class ReadOnlyPropertyProbe
+    {
+        internal static int Limit { get; } = 3;
+        internal static string Label { get; } = "a";
     }
 
     private sealed class ReadOnlyProbe

@@ -177,7 +177,7 @@ internal sealed partial class FormPublicationService(
             // y la que pierde no llega a tocarlo. La otra responde como si ya estuviera resuelta.
             await using var resolving = await channelGuard.TryHoldResolutionAsync(request.PublicationId, cancellationToken);
             if (resolving is null) return FormPublicationErrors.NotResolvable;
-            // Si el lugar se pierde a mitad de camino, otra resolución ya puede haber empezado: se corta (KAN-678).
+            // Si el lugar se pierde antes de que el canal decida, otra resolución ya puede haber empezado: se corta (KAN-678).
             using var held = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, resolving.LeaseLost);
             var token = held.Token;
 
@@ -192,10 +192,12 @@ internal sealed partial class FormPublicationService(
             if (channelResolved.IsFailure) return channelResolved.Error;
 
             // Paso 3 (§6.4): en su única UoW bajo el bloqueo de la fila de estado, cierra la publicación y activa la versión si salió.
+            // Ya no se corta por el lugar perdido: el canal guardó su decisión, y cortar acá dejaría la publicación en revisión con
+            // el canal ya resuelto. El bloqueo de la fila y el estado NeedsReview impiden que otra resolución la cierre dos veces.
             var resolved = await unitOfWork.ExecuteInTransactionAsync(
                 ct => ResolveCoreAsync(request.FormId, request.PublicationId, published, userId, ct),
                 CommitPolicy.OnSuccess,
-                token);
+                cancellationToken);
             if (resolved.IsFailure) return resolved.Error;
 
             LogPublicationResolved(logger, request.FormId, request.PublicationId, published);

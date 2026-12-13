@@ -282,20 +282,17 @@ internal sealed class QueuedMessageRetryPolicy(QueuedMessageCatalog catalog) : I
 
             if (definition.RetryDelays.Count > 0)
             {
-                // El azar es de la regla entera (Wolverine admite uno por regla): se declara con la primera tanda y vale para todas.
+                // El azar es de la regla entera (Wolverine admite uno por regla) y se aplica a los reintentos que ya tiene: se declara
+                // una sola vez, después de agregar todas las tandas, así también alcanza a los que pasan de 25.
                 IFailureActions retries = chain.OnAnyException();
-                var jittered = false;
+                IAdditionalActions? scheduled = null;
                 foreach (var delays in definition.RetryDelays.Chunk(ScheduleRetryBatchSize))
                 {
-                    var scheduled = retries.ScheduleRetry(delays);
-                    if (!jittered)
-                    {
-                        scheduled.WithBoundedJitter(RetryJitter);
-                        jittered = true;
-                    }
-
+                    scheduled = retries.ScheduleRetry(delays);
                     retries = scheduled.Then;
                 }
+
+                scheduled?.WithBoundedJitter(RetryJitter);
             }
             else
             {

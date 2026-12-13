@@ -1291,6 +1291,45 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     }
 
     /// <summary>
+    /// KAN-678 (revisión del #75): el lugar de la resolución se pierde justo después de que el canal guardó «Salió». Formularios
+    /// igual cierra la publicación con quien decidió: cortarla ahí la dejaría en revisión con el canal ya publicado.
+    /// </summary>
+    [Fact]
+    public async Task A_resolution_that_loses_its_place_after_the_channel_decided_still_closes_with_its_author()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(10);
+        using var slots = new LosableResolutionSlots();
+        using var host = CreateHost(channel, clock, resolutionSlots: slots);
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Lugar perdido al resolver");
+        using var http = client;
+        var (formId, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Rondas", "RON", 3,
+            clock.GetUtcNow().UtcDateTime.AddDays(-1));
+        await DeactivateAsync(http, formId);
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        channel.NextPublish = _ => new(StructuredPublicationState.Uncertain, RequiresReview: true, "Rondas · v2 · 3a3b3c3d",
+            "WhatsApp.Flow.Uncertain", []);
+        var publicationId = await ReactivateAsync(http, formId, hash);
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal("NeedsReview", await PublicationStateAsync(http, formId, publicationId));
+
+        channel.NextResolveAsync = async (id, _) =>
+        {
+            if (id == publicationId) await slots.LoseAsync();
+            return Result.Success();
+        };
+        using (var yes = await http.PostAsJsonAsync($"{Root}/{formId}/publications/{publicationId}/resolution",
+            new { outcome = "Published" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, yes.StatusCode);
+            Assert.Equal("Published", (await ReadJsonAsync(yes)).GetProperty("state").GetString());
+        }
+
+        Assert.True(slots.Lost);
+        Assert.Equal(ownerId, await ResolvedByAsync(tenantId, publicationId));
+    }
+
+    /// <summary>
     /// Revisión de la E17 (decisión del usuario del 2026-12-07): Beto tiene abierto el diálogo de un formulario activo y Ana lo da de
     /// baja. Publicar sin saber que reactiva es un conflicto y no deshace la baja; el chequeo dice que reactiva, y con eso se reactiva.
     /// Al revés también: pedir reactivar uno que alguien ya reactivó es un conflicto.
@@ -1466,12 +1505,21 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         return work.LeaseExpiresAtUtc!.Value;
     }
 
+    private async Task<Guid?> ResolvedByAsync(Guid tenantId, Guid publicationId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<FormPublication>().AsNoTracking()
+            .Where(row => row.Id == publicationId).Select(row => row.ResolvedByUserId).SingleAsync(Ct);
+    }
+
     private WebApplicationFactory<Program> CreateHost(
         FakeFormChannel channel,
         TimeProvider clock,
         bool keyRingReady = true,
         int metaLimitPerMinute = 20,
-        IFileStorageStatus? fileStorage = null) =>
+        IFileStorageStatus? fileStorage = null,
+        LosableResolutionSlots? resolutionSlots = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Forms:MetaCalls:PerOrganizationPerMinute",
@@ -1483,6 +1531,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(clock);
                 if (fileStorage is not null) services.AddSingleton(fileStorage);
+                if (resolutionSlots is not null) services.AddSingleton<IExclusiveSlots>(resolutionSlots);
                 if (!keyRingReady)
                 {
                     services.AddSingleton<IKeyRingReadiness>(new FixedKeyRingReadiness(false));
@@ -1493,6 +1542,30 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     internal sealed class SwitchingFileStorage : IFileStorageStatus
     {
         public bool IsConfigured { get; set; }
+    }
+
+    /// <summary>Los lugares de esta prueba, siempre libres; el de una resolución se pierde cuando la prueba lo pide.</summary>
+    internal sealed class LosableResolutionSlots : IExclusiveSlots, IDisposable
+    {
+        private readonly CancellationTokenSource _lost = new();
+
+        internal bool Lost => _lost.IsCancellationRequested;
+
+        internal Task LoseAsync() => _lost.CancelAsync();
+
+        public void Dispose() => _lost.Dispose();
+
+        public Task<IExclusiveSlot?> TryTakeAsync(string scope, Guid holderId, CancellationToken cancellationToken) =>
+            Task.FromResult<IExclusiveSlot?>(new Slot(scope == "form-publication-resolution" ? _lost.Token : CancellationToken.None));
+
+        private sealed class Slot(CancellationToken lost) : IExclusiveSlot
+        {
+            public bool IsLeaseLost => lost.IsCancellationRequested;
+
+            public CancellationToken LeaseLost => lost;
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 
     internal static async Task RunWorkerIterationAsync(IServiceProvider services)

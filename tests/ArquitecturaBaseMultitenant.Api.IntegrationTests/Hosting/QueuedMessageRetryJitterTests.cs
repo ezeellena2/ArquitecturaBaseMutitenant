@@ -31,12 +31,19 @@ public sealed class QueuedMessageRetryJitterTests(ApiFactory factory)
         {
             var chain = handlers.ChainFor(definition.MessageType);
             Assert.NotNull(chain);
-            var first = definition.RetryDelays[0];
 
-            var waits = Enumerable.Range(0, Samples).Select(_ => FirstRetryWait(chain.Failures, definition.MessageType)).ToArray();
+            // Todos los intentos, también los de las tandas que se agregan con Then (25, 26 y 30 en los de 30 esperas).
+            for (var attempt = 1; attempt <= definition.RetryDelays.Count; attempt++)
+            {
+                var declared = definition.RetryDelays[attempt - 1];
+                var waits = Enumerable.Range(0, Samples)
+                    .Select(_ => RetryWait(chain.Failures, definition.MessageType, attempt))
+                    .ToArray();
 
-            Assert.All(waits, wait => Assert.InRange(wait, first, first * (1 + QueuedMessageRetryPolicy.RetryJitter)));
-            Assert.True(waits.Distinct().Count() > 1, $"{definition.Identity} vuelve siempre a los {first}.");
+                Assert.All(waits, wait => Assert.InRange(wait, declared, declared * (1 + QueuedMessageRetryPolicy.RetryJitter)));
+                Assert.True(waits.Distinct().Count() > 1, $"{definition.Identity} vuelve siempre a los {declared} en el intento {attempt}.");
+            }
+
             checkedMessages++;
         }
 
@@ -53,15 +60,15 @@ public sealed class QueuedMessageRetryJitterTests(ApiFactory factory)
         Assert.True(options.Retry.UseJitter);
     }
 
-    /// <summary>La espera que Wolverine agenda tras el primer intento fallido, con el azar ya aplicado.</summary>
-    private static TimeSpan FirstRetryWait(FailureRuleCollection failures, Type messageType)
+    /// <summary>La espera que Wolverine agenda tras el intento fallido número <paramref name="attempt"/>, con el azar ya aplicado.</summary>
+    private static TimeSpan RetryWait(FailureRuleCollection failures, Type messageType, int attempt)
     {
-        var envelope = new Envelope { Attempts = 1, MessageType = messageType.FullName };
+        var envelope = new Envelope { Attempts = attempt, MessageType = messageType.FullName };
         var exception = new InvalidOperationException("falla de prueba");
         foreach (var rule in failures)
         {
             if (!rule.Match.Matches(exception)) continue;
-            var continuation = rule[1].Build(exception, envelope);
+            var continuation = rule[attempt].Build(exception, envelope);
             // ScheduledRetryContinuation es interna de Wolverine: guarda la espera declarada y el azar de la regla, que aplica
             // al agendar. Se leen por reflexión y se aplica el azar igual que Wolverine.
             if (continuation?.GetType().Name != "ScheduledRetryContinuation") continue;
