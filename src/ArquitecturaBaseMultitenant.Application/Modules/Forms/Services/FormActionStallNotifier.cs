@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
@@ -42,7 +41,7 @@ internal sealed class FormActionStallNotifier(IFormRecordRepository records, IAc
         if (notice is null || Recipient(currentRecord) != notice.Recipient) return;
         var queued = await channel.SendAsync(notice, ct);
         if (queued.IsFailure && queued.Error.Code is not (StructuredActionErrors.WindowClosedCode or StructuredActionErrors.NoConversationCode))
-            throw Invariant.Broken("The form stall notice was not queued.");
+            throw new InvalidOperationException("The form stall notice was not queued.");
     }
 
     internal static StructuredRecipient? Recipient(FormRecord record) =>

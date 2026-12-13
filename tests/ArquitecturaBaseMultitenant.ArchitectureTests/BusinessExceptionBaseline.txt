@@ -34,6 +34,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormActionDefinitionResolver.cs | 3
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormActionPlanBuilder.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormActionService.cs | 1
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormActionStallNotifier.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormApprovalWriter.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogBatches.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogFieldOptionPolicy.cs | 1
