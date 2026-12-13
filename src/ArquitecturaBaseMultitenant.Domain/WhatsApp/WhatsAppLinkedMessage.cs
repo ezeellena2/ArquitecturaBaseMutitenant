@@ -6,7 +6,7 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 /// Un mensaje de una conversación vinculada, copiado para que la persona lo lea en «Mensajes» (D5): solo lo que se dijo
 /// con ella desde que vinculó, nunca notas internas ni quién de la organización escribió.
 /// </summary>
-public sealed class WhatsAppLinkedMessage : Entity, IConsumerBusinessShared
+public sealed class WhatsAppLinkedMessage : Entity, IConsumerBusinessShared, IGrowsWithoutBound
 {
     private WhatsAppLinkedMessage() { }
     private WhatsAppLinkedMessage(Guid id) : base(id) { }

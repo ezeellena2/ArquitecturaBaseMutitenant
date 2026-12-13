@@ -12,7 +12,7 @@ public enum FormDocumentDiscardReason { Manual, Expired }
 public enum FormDocumentInbox { Customers, Internal }
 
 /// <summary>Documento privado de la organización. El archivo original y su nombre pertenecen a StoredFiles.</summary>
-public sealed partial class FormDocument : Entity, ITenantOwned, IVersioned
+public sealed partial class FormDocument : Entity, ITenantOwned, IVersioned, IGrowsWithoutBound
 {
     public const string FileUse = "forms:document";
 

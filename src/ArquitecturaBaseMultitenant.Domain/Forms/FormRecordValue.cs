@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// Un valor tipado de una <see cref="FormRecord"/> (E14, §3 y T11). Una pregunta opcional sin respuesta no tiene fila; en «Elegir
 /// varias» se guarda una fila por opción elegida con <see cref="Position"/> de 0 a 19 en el orden recibido.
 /// </summary>
-public sealed class FormRecordValue : FormRecordStoredValue, ITenantOwned
+public sealed class FormRecordValue : FormRecordStoredValue, ITenantOwned, IGrowsWithoutBound
 {
     private FormRecordValue() { }
 
