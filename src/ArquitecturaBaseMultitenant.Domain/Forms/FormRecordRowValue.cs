@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
 /// <summary>Un valor sellado de un ítem. La cantidad del bloque cuenta también los ítems sin valores.</summary>
-public sealed class FormRecordRowValue : FormRecordStoredValue, ITenantOwned
+public sealed class FormRecordRowValue : FormRecordStoredValue, ITenantOwned, IGrowsWithoutBound
 {
     private FormRecordRowValue() { }
 

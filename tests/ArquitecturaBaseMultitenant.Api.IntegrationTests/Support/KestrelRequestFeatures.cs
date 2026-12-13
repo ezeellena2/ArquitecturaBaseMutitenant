@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using ArquitecturaBaseMultitenant.Api.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -21,8 +22,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 internal sealed class KestrelRequestFeatures : IStartupFilter
 {
     internal const string ProtocolHeader = "X-Test-Protocol";
-    // El tope de Kestrel cuando la ruta no fija otro.
-    private const long DefaultMaxRequestBodySize = 30_000_000;
+    // El tope de la Api cuando la ruta no fija otro.
+    private const long DefaultMaxRequestBodySize = RequestBodyLimits.Default;
 
     public ConcurrentQueue<MinDataRate> Rates { get; } = new();
 

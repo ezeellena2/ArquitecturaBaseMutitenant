@@ -1,31 +1,69 @@
 ---
 title: "Asistente y reportes"
 sidebarTitle: "Qué puede hacer"
-description: "Distinguí una consulta, una propuesta de cambio y un reporte descargable."
+description: "Cómo funciona el Asistente: qué lee, qué puede preparar, qué reportes arma y qué topes tiene."
 ordenArea: 5
 orden: 0
 ---
 
-El Asistente trabaja en el acceso desde el que lo abriste. Antes de empezar, mirá si estás como persona, en una organización o en Plataforma. Las herramientas dependen de tus permisos, los módulos habilitados y la configuración de ese acceso.
+El **Asistente** es un chat con IA que está en tu **Inicio**. Trabaja en el acceso desde el que lo abriste (como persona, en una organización o en Plataforma) y **lee solo lo que vos podés ver**: usa tus permisos, los módulos que tiene prendidos tu organización y su configuración. No guarda nada por su cuenta: si algo se tiene que cambiar, lo confirmás vos en la pantalla de siempre.
 
 <Frame caption="Desde el inicio del Asistente podés escribir una consulta o abrir una conversación.">
   <img src="/manual/asistente/img/index.jpg" alt="Desde el inicio del Asistente podés escribir una consulta o abrir una conversación." />
 </Frame>
 
-## Elegí qué querés conseguir
+## El circuito
 
-| Pedido de ejemplo | Qué revisar |
-|---|---|
-| “Mostrame las invitaciones pendientes” | Contrastá los resultados con **Usuarios** en la misma organización. |
-| “Prepará una invitación para esta persona” | [Revisá la propuesta](/manual/asistente/acciones) y el destinatario antes de confirmar. |
-| “Contá los miembros por estado” | [Abrí el reporte](/manual/asistente/reportes) y revisá el alcance y la descarga. |
+<Steps>
+  <Step title="Preguntá">
+    Escribí en **Tu consulta** o tocá una consulta rápida. La primera vez aceptás el aviso. [Hacer una consulta](/manual/asistente/preguntar).
+  </Step>
+  <Step title="El Asistente lee con tus permisos">
+    Consulta los datos de tu organización que vos podés ver y te responde en la conversación.
+  </Step>
+  <Step title="Revisá lo que preparó">
+    Si pediste un cambio, te deja una propuesta que confirmás en la pantalla de siempre: [revisar una propuesta](/manual/asistente/acciones). Si pediste contar o agrupar datos, te arma un reporte que podés descargar: [pedir un reporte](/manual/asistente/reportes).
+  </Step>
+  <Step title="Volvé cuando quieras">
+    Las conversaciones quedan en **Conversaciones**: podés guardarlas, renombrarlas, exportarlas o borrarlas. [Tus conversaciones](/manual/asistente/conversaciones).
+  </Step>
+</Steps>
 
-## Una conversación de prueba
+## Qué podés pedir
 
-Abrí **Asistente → Nueva conversación**. Usá datos ficticios y preguntá por una organización de prueba que conozcas. Si el pedido es ambiguo, agregá la empresa, el período y el dato que querés comparar. En **Conversaciones** podés volver al intercambio.
+| Pedido de ejemplo | Qué hace | Dónde se sigue |
+|---|---|---|
+| «Mostrame las invitaciones pendientes» | Lee y responde en el chat. | [Hacer una consulta](/manual/asistente/preguntar) |
+| «Prepará una invitación para esta persona» | Prepara una propuesta que confirmás vos. | [Revisar una propuesta](/manual/asistente/acciones) |
+| «Contá los miembros por estado» | Arma un reporte con descarga en Excel o CSV. | [Pedir un reporte](/manual/asistente/reportes) |
 
-**El asistente todavía no está configurado** indica que falta completar la configuración. Antes de repetir un pedido, revisá la disponibilidad y **Consultas de hoy**.
+Las propuestas y los reportes están disponibles **como empresa**, dentro de una organización.
+
+## Topes y configuración
+
+Cada persona tiene un cupo de consultas por día y la organización tiene un tope de gasto por mes. Ver [Topes y uso](/manual/asistente/topes-y-uso). Quien configura elige la clave, el modelo y los topes: [Configurar el Asistente](/manual/asistente/configurar).
+
+## Lo que conviene saber
+
+<AccordionGroup>
+  <Accordion title="¿El Asistente puede cambiar datos solo?">
+    No. Prepara la propuesta y vos la confirmás en la pantalla de siempre, con las mismas reglas que si lo hicieras a mano.
+  </Accordion>
+  <Accordion title="¿Dos personas ven lo mismo?">
+    No necesariamente. Cada una ve lo que le permiten sus roles. La misma pregunta puede dar datos distintos a dos cuentas.
+  </Accordion>
+  <Accordion title="¿Qué pasa con mis datos?">
+    Tus consultas las procesa un proveedor de IA. No subas datos sensibles. Las conversaciones sin guardar se borran solas después de un tiempo sin actividad.
+  </Accordion>
+</AccordionGroup>
 
 ## Para probar
 
-Usá una cuenta de consulta y otra con permisos de gestión. Hacé el mismo pedido desde las dos. Compará los datos y las acciones disponibles con las pantallas de cada cuenta. Para esta prueba importa qué información recibe cada una y qué puede cambiar, aunque el texto de la respuesta varíe.
+Usá una cuenta de consulta y otra con permisos de gestión en la misma organización de prueba. Hacé el mismo pedido desde las dos. Cada una tiene que recibir solo los datos que ve en sus pantallas, aunque el texto de la respuesta cambie.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Hacer una consulta" href="/manual/asistente/preguntar">El chat, los adjuntos y la espera.</Card>
+  <Card title="Conectar un sistema externo" href="/manual/organizacion/integraciones">Para que otro sistema use los mismos datos por MCP.</Card>
+</CardGroup>

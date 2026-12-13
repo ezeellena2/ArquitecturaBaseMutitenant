@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -54,7 +55,7 @@ internal sealed class FormActionTurnWriter(IFormActionRepository executions, IOr
     /// </summary>
     internal Task<ExecuteFormAction?> SendTurnAsync(CancellationToken ct, TimeSpan? delay = null)
     {
-        var tenantId = tenant.TenantId ?? throw new InvalidOperationException("A form action requires an organization.");
+        var tenantId = tenant.TenantId ?? throw Invariant.Broken("A form action requires an organization.");
         return turns.TrySendAsync(id => new ExecuteFormAction(tenantId, id), delay ?? TimeSpan.Zero, ct);
     }
 

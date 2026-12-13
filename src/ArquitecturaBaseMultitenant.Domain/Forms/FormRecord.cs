@@ -13,7 +13,7 @@ public enum FormRespondentKind
 /// Una respuesta numerada e inmutable de un formulario (E14, §3, §4 y decisión 23). El número visible (<c>PREFIX-000123</c>) se
 /// arma al leer; la baja de la cuenta de un miembro limpia <see cref="RespondentUserId"/> conservando <see cref="RespondentKind"/>.
 /// </summary>
-public sealed class FormRecord : Entity, ITenantOwned, IVersioned
+public sealed class FormRecord : Entity, ITenantOwned, IVersioned, IGrowsWithoutBound
 {
     public const string WhatsAppChannel = "whatsapp";
     public const string WebChannel = "web";

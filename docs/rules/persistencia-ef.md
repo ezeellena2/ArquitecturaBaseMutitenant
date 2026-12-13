@@ -49,6 +49,7 @@
 - `EntityConfigurationTests` (E2), `DataClassificationTests` (E2), `DecimalPrecisionTests` (E1), `TextLimitsTests` (E1), `TransactionBoundaryTests` (E2), `UniqueKeysTests` (E6), `PersistenceNamingTests` (E12): el prefijo y lo que devuelve cada método de `Interfaces/Persistence`
 - `RuntimeRoleTableGrantsTests` (E12): cada tabla que mapea el modelo, ya migrada, tiene su `GRANT SELECT` a `mt_app`; los catálogos (las entidades de `Domain.ReferenceData` del modelo), sin `DELETE`, y las tablas append-only (las del trigger `prevent_update_delete` y `SecurityEvents`), sin `UPDATE` ni `DELETE`
 - `ModelSnapshotTests` (E12): el modelo de EF, con el núcleo y los módulos, no tiene cambios fuera de una migración, y el snapshot es el modelo de la última. Dos migraciones generadas en paralelo se regeneran una encima de la otra
+- `TableRetentionTests` (E0, KAN-681): toda tabla dice qué trabajo la limpia o por qué se conserva (con datos personales, en `PersonalDataPurgeTests`; las demás, en `TableRetention.txt`); las «pendiente» solo bajan.
 - `BannedSymbols.txt`: `FromSqlRaw`, `ExecuteSqlRaw` y `SqlQueryRaw` rompen el build (RS0030), también en los tests
 
 ## Detalle

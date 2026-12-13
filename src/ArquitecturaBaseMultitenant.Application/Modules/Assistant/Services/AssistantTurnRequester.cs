@@ -99,6 +99,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
             work.RequestStop();
             admission.NotifyStopAfterCommit(turnId);
             signals.StageNotice(actor.OwnerUserId, turnId);
+            // KAN-708: la que esperaba su lugar no corre en ninguna copia: se despierta para cerrarse ya.
+            await signals.WakeStoppedAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         }
         return Result.Success();
     }

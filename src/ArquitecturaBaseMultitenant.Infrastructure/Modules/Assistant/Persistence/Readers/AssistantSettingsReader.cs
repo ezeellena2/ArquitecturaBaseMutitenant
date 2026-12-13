@@ -9,8 +9,15 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
-internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITenantContext tenant, IOptions<AssistantOptions> options) : IAssistantSettingsReader, IAssistantAgentLimitsReader
+internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITenantContext tenant, IOptions<AssistantOptions> options) : IAssistantSettingsReader, IAssistantAgentLimitsReader,
+    IAssistantTurnPlacesReader
 {
+    public async Task<AssistantTurnPlaceLimitsRow> ReadTurnPlacesAsync(CancellationToken ct) =>
+        await context.Set<AssistantPlatformSettings>().AsNoTracking().Where(row => row.Id == AssistantPlatformSettings.SingletonId)
+            .Select(row => new AssistantTurnPlaceLimitsRow(row.MaxConcurrentTurnsPerOrganization, row.MaxConcurrentPlatformKeyTurns))
+            .SingleOrDefaultAsync(ct)
+        ?? new AssistantTurnPlaceLimitsRow(AssistantTurnPlaces.DefaultPerOrganization, AssistantTurnPlaces.DefaultPlatformKey);
+
     public Task<AssistantAgentMaximumsRow?> ReadMaximumsAsync(CancellationToken ct) =>
         context.Set<AssistantPlatformSettings>().AsNoTracking().Where(row => row.Id == AssistantPlatformSettings.SingletonId)
             .Select(row => new AssistantAgentMaximumsRow(row.MaxReplyLength, row.MaxRepliesPerDay, row.MaxFormOffersPerDay))
@@ -38,6 +45,8 @@ internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITen
                 value.MaxReplyLength,
                 value.MaxRepliesPerDay,
                 value.MaxFormOffersPerDay,
+                value.MaxConcurrentTurnsPerOrganization,
+                value.MaxConcurrentPlatformKeyTurns,
             }).SingleOrDefaultAsync(ct);
         // B13: la falla del proveedor va en su propia fila, así anotarla no cambia la versión de la configuración.
         var issue = await context.Set<AssistantPlatformProviderIssue>().AsNoTracking().Select(value => value.Code).SingleOrDefaultAsync(ct);
@@ -53,6 +62,8 @@ internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITen
             MaxReplyLength = stored?.MaxReplyLength ?? AssistantAgentLimits.PlatformReplyLength,
             MaxRepliesPerDay = stored?.MaxRepliesPerDay ?? AssistantAgentLimits.PlatformRepliesPerDay,
             MaxFormOffersPerDay = stored?.MaxFormOffersPerDay ?? AssistantAgentLimits.MaxCount,
+            MaxConcurrentTurnsPerOrganization = stored?.MaxConcurrentTurnsPerOrganization ?? AssistantTurnPlaces.DefaultPerOrganization,
+            MaxConcurrentPlatformKeyTurns = stored?.MaxConcurrentPlatformKeyTurns ?? AssistantTurnPlaces.DefaultPlatformKey,
         };
         var overridden = stored?.HasKeyOverride ?? false;
         var fallback = !overridden && !row.HasKey && !string.IsNullOrWhiteSpace(options.Value.Platform.ApiKey);

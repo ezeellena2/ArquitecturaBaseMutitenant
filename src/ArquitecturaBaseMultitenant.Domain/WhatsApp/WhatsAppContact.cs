@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 /// <summary>Contacto técnico global. Solo una posesión verificada vincula el número a una cuenta.</summary>
-public sealed class WhatsAppContact : Entity, IVersioned
+public sealed class WhatsAppContact : Entity, IVersioned, IGrowsWithoutBound
 {
     private WhatsAppContact() { WaId = string.Empty; }
     public string WaId { get; private set; }

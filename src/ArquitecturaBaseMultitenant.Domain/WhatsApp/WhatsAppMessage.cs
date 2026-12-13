@@ -2,7 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 /// <summary>Entrada durable y metadatos Meta; Authentication nunca conserva contenido, OTP o enlaces.</summary>
-public sealed class WhatsAppMessage : Entity, IVersioned
+public sealed class WhatsAppMessage : Entity, IVersioned, IGrowsWithoutBound
 {
     public const int MaxProtectedFlowResponseBytes = 96 * 1024;
     public const string LocationContentType = "location";

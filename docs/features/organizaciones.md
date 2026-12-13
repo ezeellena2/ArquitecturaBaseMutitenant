@@ -1,116 +1,167 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-12
+**Revisado:** 2026-12-13
 
-Esta ficha describe el acceso empresarial de la plantilla multitenant. Una identidad es global; cada organización tiene su propio espacio Business y puede tener empresas y miembros. El acceso privado se determina por `tenant_id`, nunca por el host. Las reglas de aislamiento están en [multitenancy.md](../architecture/multitenancy.md); la autorización se apoya en [roles.md](roles.md).
+El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, su configuración, sus dominios de correo, su página pública y su auditoría. La usan el Dueño y quienes tienen permisos de organización o de empresa. El tenant sale siempre del claim `tenant_id`, nunca del host ([multitenancy](../architecture/multitenancy.md)); los permisos, de [roles](roles.md). Manual: [Tu organización](../manual/organizacion/index.mdx).
 
 ## Alta de una organización
 
-`POST /api/auth/business-signup` crea una organización desde `/registro/empresa`, después de verificar el correo o autenticar una cuenta existente con Google y aceptar los documentos vigentes. `GET /api/public-site/slug-availability` consulta si el slug está disponible, reservado o tomado. El alta aplica `BusinessSignup` y `MaxOwnedOrganizations`, crea la primera empresa (CUIT opcional) y asigna al creador como miembro activo, Dueño (`TenantAdmin`) de la organización y Administrador (`CompanyAdmin`) de la empresa inicial.
-
-`TenantProvisioner` prepara el tenant y sus roles de sistema de forma idempotente y se comparte con la provisión de plataforma. El alta empresarial no crea un espacio Personal: una persona lo obtiene solo al entrar por el lado Consumer. El estado de alta puede dejar la organización pendiente de aprobación; un registro cerrado o el límite de organizaciones propias se presenta como estado de producto, no como error técnico.
+- El registro (`POST /api/auth/business-signup`) es de [Identidad](identidad.md). `BusinessOrganizationCreator` crea la organización, su primera empresa (CUIT opcional) y su dirección; `TenantSpaceProvisioner` crea la configuración, los roles de sistema y la membresía del creador como Dueño (`TenantAdmin`) y Administrador (`CompanyAdmin`) de esa empresa.
+- Con registro abierto la organización queda `Active`; con aprobación, `PendingApproval` hasta que [Plataforma](plataforma.md) la apruebe.
+- El alta no crea un espacio Personal ni la página pública: la página nace la primera vez que se guarda.
 
 ## Usuarios e invitaciones
 
-El lector de miembros que usa el catálogo de Formularios busca por el nombre visible en la organización. Aplica sus filtros antes de paginar y calcula el total con los mismos filtros.
+| Ruta | Permiso | Qué hace |
+|---|---|---|
+| `GET /api/users/paged` · `GET /api/users/filter-counts` | `users.read` | listado y conteos por estado y empresa (`companyAll`, `withoutCompany`, `companies`) |
+| `GET /api/users/{memberId}` | `users.read` | ficha, con `deletionScheduledForUtc` si pidió borrar su cuenta |
+| `PUT /api/users/{memberId}` | `users.manage` | roles, empresas y estado en una sola operación («Guardar cambios») |
+| `PUT /api/users/{memberId}/status` · `DELETE /api/users/{memberId}` | `users.manage` | dar de baja o reactivar; quitar de la organización |
+| `POST /api/users/invitations` · `POST /api/users/invitations/{invitationId}/resend` · `DELETE /api/users/invitations/{invitationId}` | `users.invite` | invitar, reenviar (las dos `[Idempotent]`) y revocar |
 
-`GET /api/users/paged` y `GET /api/users/filter-counts` devuelven miembros de la organización con filtros, página y conteos. El estado de cada persona sale de una sola expresión SQL que filtra, muestra y cuenta (con un `GroupBy`): cada persona tiene un solo estado y los conteos suman el total. La especificación es `OrganizationUserStatePolicy`, y `MemberStateParityTests` compara las dos. La búsqueda de Usuarios y de Miembros de empresa encuentra a una persona por su nombre, por cualquiera de sus correos verificados y por el correo de una invitación pendiente, sin acentos ni mayúsculas (`MemberSearch`, con `ApplySearch`). `GET /api/users/{memberId}` devuelve la ficha, con `deletionScheduledForUtc` si la persona pidió la baja de su cuenta. `PUT /api/users/{memberId}` guarda roles, empresas y, con `isActive`, el estado en una sola operación («Guardar cambios» del tablero Usuario). `PUT /api/users/{memberId}/status` cambia solo el estado (⋮ del listado) y `DELETE /api/users/{memberId}` termina la membresía; todas con control de versión. Las rutas de invitación son `POST /api/users/invitations`, `POST /api/users/invitations/{invitationId}/resend` y `DELETE /api/users/invitations/{invitationId}`.
+Estados de una persona (`OrganizationUserState`, en orden de precedencia; los calcula `OrganizationUserStatePolicy` y el SQL filtra, muestra y cuenta con la misma regla):
 
-El directorio de miembros admite acotar una lectura por los identificadores de miembros ya seleccionados, siempre dentro de la organización actual. El editor de [Formularios](formularios.md) lo usa al resolver y validar las personas de una condición.
+| Estado | En pantalla | Cuándo |
+|---|---|---|
+| `Expired` | Invitación vencida | invitada, con la invitación pendiente y vencida |
+| `Invited` | Invitación pendiente | invitada, con la invitación pendiente vigente |
+| `PendingDeletion` | Por borrar | activa, y pidió borrar su cuenta |
+| `Active` | Activo | membresía y cuenta activas |
+| `Inactive` | De baja | todo lo demás |
 
-La emisión y el encolado se delegan al `InvitationIssuer` compartido con la plataforma; el área de usuarios no duplica la creación de tokens ni la entrega por canal. Cada invitación conserva su propio estado e historial. Aceptar una invitación vincula o crea la identidad y concede el acceso Business invitante; aceptar no crea Personal. La baja o salida no puede quitar al último Dueño activo (`Legal.AccountDeletion.LastAdmin`). Los correos administrados bloquean el acceso Personal cuando no queda una membresía activa.
-
-`GET /api/users/filter-counts` conserva los conteos de estado y suma `companyAll`, `withoutCompany` y `companies` en la misma respuesta. El facet de estado ignora el estado seleccionado y conserva la empresa; el facet de empresa ignora la empresa seleccionada y conserva búsqueda y estado. Usuarios hace un solo pedido de conteos al buscar, sin uno por empresa.
-
-**El orden** (decisión 264, [paginado](../rules/paginado-y-busqueda.md)): Usuarios ordena por `displayName`, `email`, `state`, `invitationDelivery`, `invitationExpiresAtUtc` y `createdAtUtc`; los miembros de una empresa, por los mismos salvo el alta, con la entrega y el vencimiento solo de la invitación que incluye a esa empresa; y las empresas, por `name`, `taxId`, `timeZoneId`, `memberCount` (los miembros activos), `status` y `createdAtUtc`. Lo vacío va al final en los dos sentidos, como la entrega y el vencimiento de quien no tiene una invitación pendiente, y un estado ordena por su circuito: la entrega va `Pending`, `Sent`, `Uncertain` y `Failed`.
-
-**Nadie da lo que no tiene** ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md)). Dar o quitar roles, desde Usuarios, una invitación (también por teléfono) o una empresa, pide que cada rol tenga solo permisos que quien pide tiene en ese lugar: en la organización, sus roles de organización; en una empresa, esos más los de esa empresa. Desactivar, reactivar, quitar a alguien de la organización o cambiarle los roles pide tener todos sus permisos, en cada lugar; en una empresa, cambiarle los roles o el estado pide tener ahí todo lo suyo, también lo que le dan sus roles de organización. Sobre uno mismo siempre pasa. Cada rechazo es un 403 propio (`Tenancy.Member.RolesNotHeld` y `HasMorePermissions`, `Companies.Membership.RolesNotHeld` y `HasMorePermissions`). Una invitación da cada rol que pide, aunque la persona ya lo tenga guardado de una invitación revocada: lo de un invitado no vale hasta que acepta. Una empresa no mira los roles de quien no está en ella y responde 404 `Companies.Membership.NotFound`, tenga los permisos que tenga. Reenviar o revocar una invitación no pide nada, y quitar a un invitado tampoco. Lo deciden `OrganizationDelegationGuard` y `CompanyDelegationGuard` con sus `Policy`, que calculan también `grantable` de los roles.
-
-**Las invitaciones por correo tienen topes** ([ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md) y decisión 256): uno por persona que invita y otro por organización, en 24 horas móviles y dentro del tope global de la plataforma. Al llegar, responde 429 `Messaging.Email.DailyLimit` con `retryAfter`, sin mandar ni guardar nada; las de WhatsApp no cuentan. Los valores están en [Identidad](identidad.md#ingreso). **Las cerradas se borran** a los días que fija Plataforma en «Privacidad y retención» (`closedInvitationRetentionDays`: 30 por defecto, de 7 a 3650; decisión 272), salvo la última de cada destino de cada persona invitada, y nunca una pendiente. Lo hace `InvitationRetentionService` por lotes, en el alcance de cada organización ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)).
-
-**Estado de entrega** ([ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md) §4, N5 y N8): una invitación no se da por enviada sin saber si salió. Al emitirla o reenviarla, cada invitación (por correo o por teléfono, también la del Dueño desde Plataforma) guarda el id del mensaje de la cola que la lleva (`OutboxMessageId`), y la de un operador lo guarda en su cuenta. El estado no se guarda: Usuarios, Usuario, los miembros de una empresa y Cuentas de Plataforma lo derivan de la cola al leer (`invitationDelivery`): `Pending` mientras espera, `Sent` si salió, `Uncertain` («Sin confirmar») si no se sabe y `Failed` si no salió (agotó sus intentos, se canceló o venció). Sin fila en la cola o sin id, `Sent`; sin invitación pendiente, `null`. Reenviar emite otra invitación con su propio mensaje. La regla vive en un solo lugar, también para el SQL (`InvitationDeliveryProjection`): el listado ordena por lo mismo que muestra la fila.
-
-**Lo que propone el asistente** ([ADR 0068](../decisions/0068-acciones-del-asistente.md)): Usuarios declara tres acciones en `OrganizationUserActionSource`, cada una con su pantalla de siempre: `users.invite@1`, en «Invitar usuario» sobre el Inicio; `users.edit@1`, en la ficha con «Lo que cambia»; y `users.remove@1`, en la confirmación de quitar de la ficha. La fuente resuelve la persona, la empresa y los roles por texto con la `Policy` de la 0061, en el alcance de solo lectura, y nunca guarda: guarda la persona, por las rutas de arriba. La empresa y los roles se resuelven, se listan y se nombran solo con lo que piden sus listas en el diálogo de siempre (`companies.read` y `roles.read`), que `users.invite` y `users.manage` no traen; qué roles da, quita o vuelve a dar un cambio lo decide `OrganizationUserRoleChangePolicy`, la misma regla que «Guardar cambios». El destino es el `memberId`, con su nombre y, si tiene nombre, su correo verificado (`detail`, el renglón «Correo» de la tarjeta de quitar). La forma de cada acción está en [Asistente](asistente.md).
-
-Reenviar o revocar desde Usuarios una invitación que no existe, o de otra organización, responde 404 `Invitations.Invitation.NotFound`, como desde la empresa; `Invitations.Invitation.Invalid` queda para una propia que no está pendiente (E9).
-
-**El fin de una membresía** (E16, precisión 9): sacar a alguien de la organización, revocar la última invitación de quien no entró (con cuenta o sin ella) y la baja de una cuenta avisan a los módulos con el puerto neutral `IMembershipEndParticipant`, en la UoW y el alcance de quien termina la membresía; Formularios borra ahí los datos de esa persona ([formularios](formularios.md#datos-de-las-personas-y-filtros-por-destinatario-e16)). Lo avisan `OrganizationUserAccessRemover` y `MembershipDeletionParticipant`. La baja de una cuenta revoca las invitaciones pendientes a sus correos y teléfonos verificados; la de alguien invitado antes de tener cuenta, que nunca se ató a ella, termina como al revocarla desde Usuarios: sin otra pendiente, ese invitado se quita y se avisa el fin. La ficha de una persona suma las pestañas que aporta un módulo (`userDetailTabs`), como «Datos».
+- Cada persona tiene un solo estado y los conteos suman el total. El conteo de estado ignora el estado elegido y conserva la empresa; el de empresa, al revés.
+- La búsqueda de Usuarios y de miembros de empresa (`MemberSearch`) encuentra por nombre, por cualquier correo verificado y por el correo de una invitación pendiente, sin acentos ni mayúsculas.
+- Usuarios ordena por `displayName`, `email`, `state`, `invitationDelivery`, `invitationExpiresAtUtc` y `createdAtUtc`; lo vacío va al final y un estado ordena por su circuito ([paginado](../rules/paginado-y-busqueda.md)).
+- **La última Dueña:** quitarle a una Dueña el rol, la membresía o el acceso responde 409 `Tenancy.Member.LastTenantAdmin` si no queda otra Dueña activa en esa organización. La baja de una cuenta responde 409 `Legal.AccountDeletion.LastAdmin` ([datos personales](../rules/datos-personales.md)). Las dos usan `LastTenantAdminGuard` con el lock `ITenantAdminLock`.
+- Nadie se da de baja a sí mismo: 403 `Tenancy.Member.CannotDisableSelf`.
+- **Nadie da lo que no tiene** ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md), regla en [permisos](../rules/permisos.md)): dar o quitar un rol con permisos que quien pide no tiene responde 403 `Tenancy.Member.RolesNotHeld`; cambiarle los roles, dar de baja, reactivar o quitar a quien tiene más permisos, 403 `Tenancy.Member.HasMorePermissions`. Sobre uno mismo siempre pasa; reenviar, revocar o quitar a un invitado no pide nada. Lo decide `OrganizationDelegationGuard`.
+- **Invitar:** la emisión y el encolado son de `InvitationIssuer`, compartido con Plataforma. Cada invitación vence a los `InvitationOptions.LifetimeDays` y da los roles que pide recién cuando la persona acepta ([aceptar una invitación](identidad.md#invitaciones)). Ya invitado ese correo: 409 `Invitations.Invitation.AlreadyPending`.
+- **Topes de correo** ([ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md)): por persona que invita, por organización y global, en 24 horas móviles. Al llegar responde 429 `Messaging.Email.DailyLimit` con `retryAfter` y no guarda nada. Los valores están en `EmailQuotaOptions`. Las invitaciones por teléfono son del módulo [WhatsApp](whatsapp.md).
+- **Estado de entrega** ([ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)): no se guarda; `InvitationDeliveryProjection` lo deriva de la cola al leer: `Pending`, `Sent`, `Uncertain` («Sin confirmar») o `Failed`. Sin invitación pendiente, `null`.
+- Reenviar o revocar una invitación que no existe, o de otra organización, responde 404 `Invitations.Invitation.NotFound`; una propia que ya no está pendiente, 400 `Invitations.Invitation.Invalid`.
+- **Retención y vencimiento:** las invitaciones cerradas se borran a los días que fija Plataforma (`closedInvitationRetentionDays`), salvo la última de cada destino de cada persona, con `InvitationRetentionService` ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)). «Vencida» no se guarda: sale de la fecha.
+- **El fin de una membresía** (quitar a alguien, revocar la última invitación de quien no entró, la baja de su cuenta) avisa a los módulos por `IMembershipEndParticipant`, en la misma transacción; Formularios borra ahí los datos de esa persona. Lo avisan `OrganizationUserAccessRemover` y `MembershipDeletionParticipant`.
+- Dar de baja, quitar o cambiarle los roles a alguien avisa a los `IMemberAccessObserver` igual que editar un rol ([roles](roles.md#escrituras)).
+- La ficha suma las pestañas que aporta un módulo (`userDetailTabs`), como «Datos» de Formularios.
 
 ## Empresas y membresías
 
-`GET /api/me` incluye `organizationCountryCode`: el país del catálogo de la cultura predeterminada de la organización empresarial activa. No toma la cultura personal de la cuenta ni exige permiso para leer Configuración; en Persona, Plataforma o una membresía/organización no disponible devuelve `null`. Empresas lo usa para resolver el tipo fiscal de un número nuevo. Configuración relee el perfil cuando cambia ese país.
+| Ruta | Permiso | Qué hace |
+|---|---|---|
+| `GET /api/companies/paged` · `GET /api/companies/filter-counts` | `companies.read` | listado y conteos por estado |
+| `GET /api/companies/{companyId}` | `companies.read`, o `company.members.read` de esa empresa | ficha |
+| `POST /api/companies` · `PUT /api/companies/{companyId}` · `PUT /api/companies/{companyId}/status` | `companies.manage` | crear (`[Idempotent]`), editar y dar de baja o reactivar, con versión |
+| `GET /api/companies/{companyId}/members/paged` · `GET /api/companies/{companyId}/members/filter-counts` | `company.members.read` | miembros y conteos |
+| `POST /api/companies/{companyId}/members` · `PUT /api/companies/{companyId}/members/{memberId}/roles` · `PUT /api/companies/{companyId}/members/{memberId}/status` | `company.members.manage` | sumar (`[Idempotent]`), cambiar roles y dar de baja o reactivar |
+| `GET /api/companies/{companyId}/candidates/paged` | `company.members.manage`, o `users.read` | a quién se puede sumar |
+| `POST /api/companies/{companyId}/invitations/{invitationId}/resend` · `DELETE /api/companies/{companyId}/invitations/{invitationId}` | `company.members.manage`, o `users.invite` | reenviar (`[Idempotent]`) y revocar |
 
-`/api/companies` contiene listado paginado y conteos, ficha, alta, edición versionada y cambio de estado (`GET .../paged`, `GET .../filter-counts`, `GET .../{companyId}`, `POST`, `PUT .../{companyId}`, `PUT .../{companyId}/status`). La ficha la abre quien tiene `companies.read` o, en esa empresa, `company.members.read` (B4); el listado, el alta y la edición piden los permisos de la organización. La ficha manda solo el número de identificación fiscal: el tipo es el de empresas del país de la organización (la CUIT en Argentina) y, si el número no cambió, se conserva el guardado ([identificacion-fiscal](../rules/identificacion-fiscal.md), D6). El número, si existe, se valida y normaliza con `TaxId` y los catálogos habilitados; la zona horaria también sale del catálogo y, si no se elige, la empresa toma la de la organización («La de la organización» en el tablero). Un número que no es válido para su tipo responde `TaxIds.TaxId.Invalid`, también en el alta de empresa. El CUIT es único dentro de la organización. Una empresa se desactiva conservando datos y miembros.
-
-`/api/companies/{companyId}/members` administra miembros y sus roles en esa empresa: verlos pide `company.members.read` y cambiarlos, `company.members.manage`, de esa empresa (`[HasCompanyPermission]`); los roles que se pueden elegir salen de `GET /api/companies/{companyId}/roles/paged`, con el mismo permiso de ver los miembros ([roles](roles.md)). El estado de un miembro de la empresa sigue la misma idea, con `CompanyMemberStatePolicy` como especificación: un invitado es «Invitado» aunque su membresía en la empresa esté inactiva, y se cuenta una vez (B8). `CompanyAdmin` es un rol de sistema por empresa. Los cambios de roles y estado usan versión y serializan las operaciones que podrían dejar a la empresa sin Administrador. No se puede quitar ni deshabilitar al último Administrador activo (409 `Companies.Membership.LastCompanyAdmin`). Por la [ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md), quien administra miembros de una empresa solo da roles con permisos que tiene en ella, y solo desactiva o quita a alguien cuyos permisos ahí tiene todos, con un 403 propio para cada caso. Sumar a quien ya es miembro de la empresa da 409 `Companies.Membership.AlreadyExists`; a quien no está activo en la organización, 409 `Companies.Membership.MemberInactive`; una membresía que no existe, 404 `Companies.Membership.NotFound`. La membresía de empresa no cambia la membresía de organización ni el acceso a otras empresas. En toda ruta con `[HasCompanyPermission]`, una empresa que no es de la organización activa, o que no existe, responde 404 `Tenancy.Company.NotFound` sin decir si existe; 403 queda para una empresa propia sin el permiso (E9).
-
-Desde la ficha de su empresa, quien tiene `company.members.manage` en ella suma personas y resuelve las invitaciones que son únicamente de esa empresa, aunque no tenga roles de la organización (decisión del 2026-10-05):
-- `GET /api/companies/{companyId}/candidates/paged` lista a quién se puede sumar: las personas activas de la organización (miembro y cuenta activos) sin membresía en esa empresa, en ningún estado. Cada fila trae `memberId`, `displayName` y `maskedEmailAddress`, el correo tapado con `PersonalDataMask`; nunca el correo completo ni la cuenta. Se busca y se ordena solo por nombre, para no destapar el correo buscando. Pide `company.members.manage` de esa empresa o `users.read`, el permiso con el que «Agregar miembro» listaba Usuarios; una empresa inexistente da 404.
-- `POST /api/companies/{companyId}/invitations/{invitationId}/resend` (`[Idempotent]`) y `DELETE /api/companies/{companyId}/invitations/{invitationId}` reenvían y revocan como Usuarios, con la misma auditoría y el mismo correo. Piden `company.members.manage` de esa empresa o `users.invite`. Con `users.invite` valen para las invitaciones que incluyen a esa empresa (una membresía activa en ella). Sin `users.invite`, por menor privilegio, solo para las que son **únicamente** de esa empresa: sin roles de la organización y sin membresías activas en otras empresas, porque revocar cancela la invitación entera. Las demás las resuelve quien tiene `users.invite`, desde Usuarios o desde estas mismas rutas. Cualquier otra invitación, o una que no existe, responde como un recurso ajeno: 404 `Invitations.Invitation.NotFound`. La regla es `CompanyInvitationPolicy`.
-- Cada fila de `/members/paged` trae el `invitationId` y el `invitationExpiresAtUtc` de su invitación solo si quien mira puede resolverla desde la ficha: si es únicamente de esa empresa o si tiene `users.invite`. Si no, los dos vienen en null, y el front muestra el ⋮ con Reenviar y Revocar solo cuando sirve.
+- Los permisos de empresa los pide `[HasCompanyPermission]`. Una empresa ajena o inexistente responde 404 `Tenancy.Company.NotFound`; 403 queda para una empresa propia sin el permiso.
+- El número fiscal se valida con `TaxId` y el tipo de empresas del país de la organización (`organizationCountryCode` de `/api/me`); uno inválido da 400 `TaxIds.TaxId.Invalid`, y repetido en la organización, 409 `Tenancy.Company.TaxIdAlreadyUsed` (`UniqueKeys.CompanyTaxId`) ([identificación fiscal](../rules/identificacion-fiscal.md)).
+- Sin zona elegida, la empresa toma la de la organización. Dar de baja una empresa conserva datos y miembros; administrar sus miembros pide reactivarla (409 `Tenancy.Company.Inactive`).
+- Quien crea una empresa queda como su Administrador (`CompanyAdmin`).
+- Estados de un miembro (`CompanyMemberStatePolicy`): `Invited`, `Active`, `PendingDeletion` e `Inactive`. A diferencia de Usuarios, una invitación vencida sigue como `Invited`; el filtro `state=Expired` trae solo las vencidas, con el reloj UTC del servidor.
+- No se puede quitar ni dar de baja al último Administrador activo: 409 `Companies.Membership.LastCompanyAdmin` (`LastCompanyAdminGuard`).
+- Sumar a quien ya es miembro da 409 `Companies.Membership.AlreadyExists`; a quien no está activo en la organización, 409 `Companies.Membership.MemberInactive`; una membresía que no existe, 404 `Companies.Membership.NotFound`.
+- Por la ADR 0061, en una empresa: 403 `Companies.Membership.RolesNotHeld` y `Companies.Membership.HasMorePermissions` (cuenta también lo que dan los roles de organización). Lo decide `CompanyDelegationGuard`.
+- **Candidatos:** personas activas de la organización sin membresía en esa empresa. Cada fila trae `memberId`, `displayName` y el correo tapado (`PersonalDataMask`); se busca y ordena solo por nombre.
+- **Invitaciones desde la empresa** (`CompanyInvitationPolicy`): con `users.invite`, valen para las que incluyen a esa empresa; sin él, solo las que son únicamente de esa empresa (sin roles de organización ni otras empresas). Las demás responden 404 `Invitations.Invitation.NotFound`. Cada fila de miembros trae `invitationId` e `invitationExpiresAtUtc` solo si quien mira la puede resolver.
+- La membresía de empresa no cambia la de la organización ni el acceso a otras empresas.
+- Las empresas ordenan por `name`, `taxId`, `timeZoneId`, `memberCount`, `status` y `createdAtUtc`; los miembros, como Usuarios salvo el alta.
 
 ## Configuración y dominios de correo
 
-`/api/organization/settings` lee y actualiza el nombre, la cultura, la zona horaria y la moneda de la organización en un solo cambio versionado; una versión vieja responde 409. Las opciones de cultura, zona y moneda salen de `GET /api/reference-data`, la ruta anónima de los cinco catálogos ([datos de referencia](../rules/datos-de-referencia.md)).
+| Ruta | Permiso | Qué hace |
+|---|---|---|
+| `GET /api/organization/settings` · `PUT /api/organization/settings` | `settings.read` · `settings.manage` | nombre, idioma y región, zona horaria y moneda, con versión |
+| `GET /api/organization/settings/domains/paged` | `settings.read` | dominios con `search`, `status` y `managedEmailCount` |
+| `POST /api/organization/settings/domains` · `POST /api/organization/settings/domains/{domainId}/verify` · `DELETE /api/organization/settings/domains/{domainId}` | `settings.manage` | registrar (`[Idempotent]`), verificar por TXT y quitar |
 
-`GET /api/organization/settings/domains/paged` pagina los dominios vigentes, con búsqueda por dominio y orden estable. La ruta anterior conserva un array de la primera página (10 por defecto), está deprecada y declara la sucesora y `maxItems` en OpenAPI. `/api/organization/settings/domains` registra un dominio, solicita su verificación TXT y lo retira con versión. Cada dominio es globalmente único. La verificación consulta DNS TXT y vincula métodos de ingreso existentes y futuros al `ManagedByTenantId` de la organización. Un método administrado solo se puede usar mientras haya membresía activa. Retirar un dominio impide asociaciones automáticas nuevas, pero conserva el vínculo de correos ya administrados para que una persona que salió no recupere el acceso Personal por ese correo. Cada dominio de la lista trae `managedEmailCount`: cuántos correos verificados de ese dominio administra la organización, como muestra el tablero Configuración («Verificado · 10 correos administrados por…»).
+- Las opciones salen de `GET /api/reference-data` ([datos de referencia](../rules/datos-de-referencia.md)).
+- `GET /api/organization/settings/domains` devuelve la primera página como array: está deprecada y declara su sucesora en OpenAPI.
+- Un dominio es único entre organizaciones (409 `Settings.TenantDomain.AlreadyExists`). Verificarlo consulta el TXT del DNS (`Settings.TenantDomain.TxtNotFound`, `Settings.TenantDomain.DnsUnavailable`) y deja administrados por la organización (`ManagedByTenantId`) los métodos de ingreso de ese dominio, los de hoy y los futuros.
+- Un correo administrado sirve para entrar solo mientras haya una membresía activa. Quitar el dominio frena las asociaciones nuevas y conserva las que ya hay, para que quien salió no recupere el acceso Personal por ese correo.
 
-## Página pública y auditoría
+## Página pública
 
-Los enlaces «Ver todos» de Inicio conservan el filtro del grupo: Miembros de empresa acepta `state=Expired` para invitaciones pendientes ya vencidas según el reloj UTC del servidor (la fila y el facet siguen siendo `Invited`); Dominios acepta `status=Pending` o `Verified`. Ambos filtros se aplican antes del conteo y la página. Al limpiar el filtro vuelve el listado habitual.
+| Ruta | Permiso | Qué hace |
+|---|---|---|
+| `GET /api/organization/public-page` · `PUT /api/organization/public-page` | `publicpage.manage` | leer y guardar el borrador, con versión; guardar también cambia la dirección (slug) |
+| `POST /api/organization/public-page/publish` · `POST /api/organization/public-page/unpublish` | `publicpage.manage` | publicar y despublicar |
 
-`/api/organization/public-page` lee y guarda el borrador versionado; `POST .../publish` y `POST .../unpublish` publican o retiran la página. El contenido y el logo pertenecen a `public_site`. El logo se valida por firma y tamaño, se guarda como bytes y no admite URL arbitraria. La página publicada del subdominio y su estado «No disponible» están en [sitio-publico.md](sitio-publico.md). Su lectura pública no concede acceso al borrador ni cambia el acceso privado del token. Moderación bloqueada impide volver a publicar hasta que se resuelva (409 `PublicSite.PublicPage.PublishBlocked`). La entidad rechaza un nombre vacío o largo, una descripción o un contacto largos y un logo inválido (`PublicSite.PublicPage.NameRequired` y los demás de `PublicPageErrors`); el validador del pedido los controla antes, cada uno con su texto.
+- La dirección se valida con `TenantSlug` y se consulta con `GET /api/public-site/slug-availability`; reservada da `Tenancy.TenantSlug.Reserved` y tomada, `Tenancy.TenantSlug.Taken` (también si dos chocan en el índice único).
+- El logo se valida por firma y tamaño (`PublicPage.MaximumLogoBytes`) y se guarda como bytes; nunca una URL. Los demás límites y textos están en `PublicPageErrors` (`PublicSite.PublicPage.*`).
+- Publicar registra `PublishedAtUtc` la primera vez y después de cada retiro. Una página despublicada por Plataforma no se vuelve a publicar hasta que la habilite: 409 `PublicSite.PublicPage.PublishBlocked`.
+- Inicio muestra la página en borrador o despublicada a quien tiene `publicpage.manage` (`PublicPagePendingItems`). Lo que ve el visitante está en [sitio público](sitio-publico.md).
 
-Publicar un borrador registra `PublishedAtUtc` con el `TimeProvider` del editor. Una publicación repetida mantiene su fecha y una republicación posterior a retirar la página registra el nuevo instante. La migración deja null en páginas históricas publicadas sin evidencia; Plataforma consulta este metadato, sin inferirlo desde auditoría ni desde la creación de la organización.
+## Auditoría
 
-`/api/organization/audit` devuelve eventos traducidos con filtros y cursor. El día se interpreta en la zona de la organización; los datos de contacto y fiscales se enmascaran. La descripción nombra a la persona afectada y la columna `Dónde` identifica la empresa cuando corresponde. «Quién» muestra el nombre y el correo de quien actuó (`actorEmail`); si ya no es miembro de la organización, solo su nombre (D7). Solo una persona lleva su identificador: de Plataforma se dice «Plataforma», sin el operador. La consulta no cuenta toda la tabla append-only.
+| Ruta | Permiso | Qué hace |
+|---|---|---|
+| `GET /api/organization/audit` | `audit.read` | entradas traducidas, con cursor y filtros de período, tema, búsqueda y quién |
+| `GET /api/organization/audit/actors/paged` | `audit.read` | las opciones de «Quién», de a 10 |
 
-En el mismo cursor van las acciones de Plataforma sobre la organización que dibuja el tablero Auditoria-Org: hoy, «La plataforma aprobó la organización», leída de su `SecurityEvent` sin el operador, el motivo ni la IP. Una invitación que venció pendiente queda una sola vez, por el Sistema y con la fecha en que venció («Venció la invitación a …»): la registra `InvitationExpiryWorker`, cada hora ([auditoría](../rules/auditoria.md)).
-
-## Acceso, datos y verificación
-
-Las invitaciones de Usuarios y las del Dueño creado por Plataforma también se aceptan al ingresar con el código del correo (o del teléfono, si se invitó desde «Cargar teléfonos»), sin tocar el enlace: todas las pendientes vigentes quedan aceptadas juntas (ADR 0047). Vencidas y revocadas no cuentan; la puerta Persona conserva su acceso Personal y Empresa elige la última organización usada o la membresía más antigua. El consentimiento legal pendiente sigue siendo explícito. El límite transaccional y RLS de este camino se documentan en [Identidad e ingreso](identidad.md#invitaciones).
-
-«Cargar teléfonos» (WhatsApp) invita solo si quien carga marca «La persona aceptó recibir mensajes por WhatsApp» (decisión 179): sin la casilla responde 400 `WhatsApp.PhoneImport.ConsentRequired` y no sale ninguna invitación. Cada invitación guarda quién la marcó y cuándo (`ConsentConfirmedByUserId` y `ConsentConfirmedAtUtc`), y reenviarla conserva ese consentimiento; las de correo y las anteriores lo tienen nulo. Las invitaciones por WhatsApp tienen topes diarios, por organización y global (B9): la carga toma los locks de sus números, reserva el lote entero y recién con lugar escribe; pasado el tope responde 429 `WhatsApp.PhoneImport.DailyLimit` sin guardar nada, una carga más grande que el tope responde 400 `WhatsApp.PhoneImport.TooManyInvitations`, y un reenvío por WhatsApp cuenta uno. Lo prueba `WhatsAppPhoneInvitationTests`.
-
-Suspender a alguien, quitarlo o cambiarle los roles, y editar un rol que tiene, deja en «Sin tomar» de su equipo los chats de WhatsApp que ya no puede atender (B12; ver [Roles](roles.md)).
-
-Las rutas privadas declaran acceso Business y el permiso de organización o empresa que corresponde. Un tenant ajeno responde 404; las entidades privadas aplican RLS y el tenant siempre proviene del claim validado. Los cambios que editan recursos con versión devuelven 409 si otra operación guardó primero.
-
-Los flujos de API, aislamiento, concurrencia e invitaciones se verifican en `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization` con PostgreSQL aislado. El E2E real crea sus datos en su propia base y usa `PickupDirectory`; no se siembran cuentas ni organizaciones de ejemplo en Development. El recorrido manual Gmail se rige por la puerta de Etapa 6 del [plan maestro](../decisions/README.md).
+- El día se interpreta en la zona de la organización; los datos de contacto y fiscales van enmascarados. La consulta no cuenta toda la tabla.
+- «Quién» muestra el nombre y el correo de la persona (solo el nombre si ya no es miembro). Las opciones van en este orden: personas, «Sistema», «Plataforma» e «Integración», cada una si tiene alguna entrada. El filtro acepta `actorId` o `actorKind` (`User`, `System`, `PlatformOperator`, `Integration`); otro valor da 400 `Validation.Failed`.
+- `GET /api/organization/audit/actors` devuelve las primeras 10 opciones como array: está deprecada.
+- Las acciones de Plataforma sobre la organización (por ejemplo, aprobarla) entran en el mismo listado como «Plataforma», sin el operador, el motivo ni la IP.
 
 ### Presentación de auditoría de organización
 
-- **Quien entra a un lugar o sale de él, una sola entrada:** invitar a alguien deja «Invitó a …» con el correo (enmascarado), las empresas y sus roles adentro; agregarlo a una empresa deja «Agregó a …» con «Roles en la empresa». Revocar su invitación deja solo la invitación («Estado: Invitación pendiente → Invitación revocada»), y quitarlo de una empresa (o volver a sumarlo), la membresía con su «Estado» y los «Roles en la empresa» que tenía (o que recibe). Quitarlo de la organización, también por la baja de su cuenta, deja solo «Quitó a …», con los «Roles de la organización» y los «Roles en la empresa» que tenía, en ese orden, como el diálogo de Usuarios (`Changes` es jsonb y no conserva el orden de las claves: lo fija `OrganizationAuditEntryBuilder`). Crear una empresa deja solo «Creó la empresa …» con «Nombre», como el tablero: la membresía y el rol de quien la crea van adentro, sin mostrarse. Lo arma `AccessChangeTrail` en el interceptor: el miembro, las membresías y los roles de esa persona en el mismo guardado no dejan entrada propia. Reenviar una invitación sigue dejando la revocada y la nueva. Quien todavía no tiene nombre se nombra por el correo de su invitación, enmascarado; sin invitación, por su correo verificado (primero el principal), enmascarado, como lo muestra Usuarios. Una invitación cerrada se borra a los días que fija Plataforma (30 por defecto), salvo la última de cada persona ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)); sus entradas siguen nombrando a la persona, que sale del alta de esa invitación en la auditoría.
-- **Nada interno en el detalle:** la auditoría de la organización nunca muestra un identificador interno. La persona, la empresa y el rol salen por nombre; un valor que es un identificador no se muestra (`OrganizationAuditEntryBuilder`).
-- **El detalle, en el idioma de quien mira:** un campo se muestra solo si tiene su nombre en `Field.*` de `Audit.resx` y un valor que se puede mostrar: el estado con las palabras de las pantallas (`Value.<Entidad>.Status.*`), la zona y la moneda con `DisplayFormatter`, el idioma en su propio idioma («English (United States)»), como su selector y el tablero, y los permisos y los roles por nombre. Lo demás (fechas técnicas, canales, estados sin palabra) queda fuera. El estado no se muestra en un alta, que ya lo dice, y la zona de una empresa nueva tampoco, como el tablero.
-- **El vencimiento de una invitación:** vence por fecha, sin que nadie haga nada. `InvitationExpiryJob` (recurrente de Hangfire, cada hora y una vez entre copias; una organización activa por vez, con `TenantJobRunner`) deja «Venció la invitación a …» una sola vez (`Invitation.ExpiryRecordedAtUtc`, bajo un lock de la organización), con la fecha en que venció, el sistema como actor, «Estado: Invitación pendiente → Invitación vencida» y, en «Dónde», las empresas de la persona invitada. Cuenta también la que se revocó o se reenvió ya vencida. «Vencida» no es un estado guardado: sigue saliendo de la fecha.
-- **«Quién»:** las opciones (`/audit/actors/paged`) traen páginas de 10 con las personas, «Sistema» y «Plataforma», en ese orden, como el tablero, cada uno cuando tiene alguna entrada. Conservan período y categoría; `auditSearch` conserva la búsqueda del historial y `search` busca en el servidor por el texto visible de la opción. El selector carga más páginas y conserva la selección fuera de la página. La ruta anterior `/audit/actors` conserva su array, acotado a las primeras 10 opciones en SQL y publicado como obsoleto con sucesora y `maxItems`. El listado filtra por persona (`actorId`) o por tipo (`actorKind`: `User`, `System` o `PlatformOperator`, el mismo `actorKind` de la lista); con `PlatformOperator` salen también las acciones de Plataforma. Un tipo desconocido responde 400 `Validation.Failed` con `errors.actorKind`.
+| Acción | Entrada |
+|---|---|
+| invitar | «Invitó a …» con el correo enmascarado, las empresas y sus roles |
+| sumar a una empresa | «Agregó a …» con «Roles en la empresa» |
+| revocar una invitación | solo la invitación: «Estado: Invitación pendiente → Invitación revocada» |
+| reenviar | la invitación revocada y la nueva |
+| quitar de la organización, también por la baja de su cuenta | «Quitó a …» con los «Roles de la organización» y los «Roles en la empresa» que tenía |
+| crear una empresa | «Creó la empresa …» con «Nombre» |
+| cambiar los roles en un lugar | una sola entrada, ver [roles](roles.md#auditoría) |
+| vencer una invitación | «Venció la invitación a …», por el Sistema, con la fecha en que venció |
 
-### Slug
+- Lo arma `AccessChangeTrail`: el miembro, las membresías y los roles de esa persona en el mismo guardado no dejan entrada propia. `OrganizationAuditEntryBuilder` fija el orden de los cambios y nunca muestra un identificador interno.
+- Un campo se muestra solo si tiene su nombre en `Field.*` de `Audit.resx` y un valor que se puede mostrar, en el idioma de quien mira ([auditoría](../rules/auditoria.md)).
+- Quien no tiene nombre se nombra por el correo de su invitación, o por su correo verificado, enmascarado.
+- El vencimiento lo registra una sola vez `InvitationExpiryJob` (trabajo programado cada hora, una vez entre copias y por organización con `TenantJobRunner`), también si la invitación se revocó o reenvió ya vencida.
 
-- **Slug de una organización:** el valor se normaliza con trim y minúsculas invariantes; admite solo ASCII alfanumérico y guion, empieza/termina con alfanumérico y sigue exactamente `Registro-Empresa` (1 o 3–63 caracteres; dos caracteres no son válidos). La reserva de nombres y la disponibilidad son reglas de aplicación con índice único como barrera ante carreras.
+## Lo que propone y lee el asistente
+
+- `OrganizationUserActionSource` declara `users.invite@1` (pide `users.invite`), `users.edit@1` y `users.remove@1` (piden `users.manage`). Cada una abre su pantalla de siempre y guarda la persona por las rutas de arriba; qué roles cambia lo decide `OrganizationUserRoleChangePolicy`, la misma regla que «Guardar cambios» ([Asistente](asistente.md)).
+- Lecturas para el asistente y el servidor [MCP](mcp.md): `OrganizationUserReadSource` (`org_users`, `org_find_person`, `org_invitations`, con `users.read`, y `org_pending`), `CompanyReadSource` (`org_companies` con `companies.read`, `org_company_members` con `company.members.read`) y `OrganizationAuditReadSource` (`org_audit` con `audit.read`).
 
 ## Carpetas
 
 | Carpeta | Responsabilidad |
 |---|---|
-| `src/ArquitecturaBaseMultitenant.Domain/Tenancy` | organización, miembros, slug y dominios |
-| `src/ArquitecturaBaseMultitenant.Domain/Companies` | empresas y membresías |
-| `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers` | usuarios de la organización y sus accesos |
-| `src/ArquitecturaBaseMultitenant.Application/Services/Companies` | empresas y membresías |
+| `src/ArquitecturaBaseMultitenant.Domain/Tenancy` | organización, miembros, empresas, membresías, dirección y dominios |
+| `src/ArquitecturaBaseMultitenant.Domain/PublicSite` | contenido, logo y publicación de la página |
+| `src/ArquitecturaBaseMultitenant.Domain/Invitations` | invitaciones |
+| `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers` | usuarios, estados, pendientes, acciones y lecturas |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Companies` | empresas, miembros, candidatos e invitaciones de empresa |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Invitations` | emisión, retención y vencimiento de invitaciones |
 | `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationSettings` | configuración y dominios de correo |
-| `src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationUsers` | validación de pedidos |
+| `src/ArquitecturaBaseMultitenant.Application/Services/PublicSite` | edición y publicación de la página |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Auditing` | auditoría de la organización |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Legal` | la regla de la última Dueña |
+| `src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationUsers` | validación de Usuarios |
+| `src/ArquitecturaBaseMultitenant.Application/Validation/Companies` | validación de Empresas |
+| `src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationSettings` | validación de Configuración y dominios |
+| `src/ArquitecturaBaseMultitenant.Application/Validation/Auditing` | validación de los filtros de auditoría |
 | `src/ArquitecturaBaseMultitenant.Api/Controllers/Organization` | rutas HTTP finas |
-| `src/ArquitecturaBaseMultitenant.Api/Contracts/Organization` | entradas HTTP |
+| `src/ArquitecturaBaseMultitenant.Api/Contracts/Organization` | entradas y salidas HTTP |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Tenant` | esquema privado y RLS |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers` | listados, estados y auditoría |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs` | vencimiento de invitaciones |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Tenancy` | reglas puras |
-| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/OrganizationUsers` | casos de uso de usuarios |
-| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Companies` | casos de uso de empresas |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/OrganizationUsers` | casos de uso de Usuarios |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Companies` | casos de uso de Empresas |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization` | HTTP, aislamiento y flujo real |
 
 ## Lo verifica
 
-- Domain: `TenantTests`, `MemberTests`, `CompanyTests`, `TenantDomainTests` y `ReservedTenantSlugTests`.
-- Application: `CompanyServiceTests`, `LastCompanyAdminGuardTests` y `OrganizationUserStatePolicyTests`.
-- API (Docker/Testcontainers): `OrganizationUsersTests`, `CompaniesTests`, `CompanyAdminTests`, `MemberStateParityTests`, `OrganizationSettingsTests`, `OrganizationDomainsTests`, `OrganizationAuditTests`, `InvitationDeliveryTests`, `InvitationRetentionTests`, `ListSortTests` y, de las acciones del asistente, `OrganizationUserActionSourceTests` y `AssistantActionContractTests`.
+- Domain: `TenantTests`, `MemberTests`, `CompanyTests`, `TenantDomainTests` y `ReservedTenantSlugTests` (transiciones y valores válidos).
+- Application: `OrganizationUserStatePolicyTests` (el estado y su precedencia), `CompanyServiceTests` y `LastCompanyAdminGuardTests` (el último Administrador).
+- API (Docker): `OrganizationUsersTests` (rutas, la última Dueña, 404 ajeno), `MemberStateParityTests` (el SQL y la política dan el mismo estado), `CompaniesTests` y `CompanyAdminTests` (empresas, miembros e invitaciones de empresa) y `DelegatedAdministrationTests` (los 403 de delegación).
+- API, invitaciones, configuración y auditoría (Docker): `InvitationDeliveryTests` (el estado de entrega), `InvitationRetentionTests` (qué se borra y qué queda), `OrganizationSettingsTests`, `OrganizationDomainsTests`, `PublicPagesTests` (borrador, dirección y publicación), `OrganizationAuditTests` (entradas, filtros, «Quién» y vencimiento) y `ListSortTests` (los órdenes).
+- Asistente: `OrganizationUserActionSourceTests` y `AssistantActionContractTests`.

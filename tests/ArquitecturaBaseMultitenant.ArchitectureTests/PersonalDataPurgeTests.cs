@@ -70,6 +70,9 @@ public sealed class PersonalDataPurgeTests
         ["identity.PlatformSessions"] = Kept("la evidencia del segundo factor de una sesión de Plataforma"),
     };
 
+    /// <summary>Las que ya dicen acá su retención: <see cref="TableRetentionTests"/> no las repite.</summary>
+    internal static IReadOnlyCollection<string> DeclaredTables => Retention.Keys;
+
     [Fact]
     public void Every_core_table_with_personal_data_names_who_purges_it_or_why_it_is_kept()
     {

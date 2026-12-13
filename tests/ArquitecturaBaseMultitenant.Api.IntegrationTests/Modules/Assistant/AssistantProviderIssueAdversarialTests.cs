@@ -68,9 +68,17 @@ public sealed class AssistantProviderIssueAdversarialTests
     {
         await using var session = await AssistantTurnTestSession.CreateAsync("platform",
             configure: builder => builder.UseSetting("Assistant:TurnTimeout", "00:00:03"));
+        // The deadline counts from the moment the turn is created. On a cold host the first turn may spend its three seconds
+        // before reaching the provider, and that one is correctly «Unavailable: nothing was sent» (KAN-851). A first turn
+        // warms the host, so the measured one reaches the provider well before its deadline.
+        session.Provider.Release();
+        await TerminalAsync(session, await session.ConversationAsync());
+
         // The request reached the provider, which is still generating when the turn's deadline arrives.
-        session.Provider.Transport = new HangingTransport();
+        var hanging = new HangingTransport();
+        session.Provider.Transport = hanging;
         var terminal = await TerminalAsync(session, await session.ConversationAsync());
+        Assert.True(hanging.Entered.Task.IsCompleted, "The deadline arrived before the call reached the provider: this test needs a warm host.");
         Assert.Equal("error", terminal.Event);
 
         await using (var scope = session.Host.Services.CreateAsyncScope())
@@ -161,8 +169,11 @@ public sealed class AssistantProviderIssueAdversarialTests
     /// <summary>El proveedor recibió el pedido y no termina de responder.</summary>
     private sealed class HangingTransport : HttpMessageHandler
     {
+        internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            Entered.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return Error(HttpStatusCode.OK);
         }
