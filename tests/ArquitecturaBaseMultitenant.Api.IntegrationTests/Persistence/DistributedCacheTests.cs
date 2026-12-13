@@ -14,6 +14,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -58,15 +59,19 @@ public sealed class DistributedCacheTests(ApiFactory factory)
     public async Task Many_reads_of_an_empty_key_at_once_load_it_from_postgres_only_once()
     {
         // KAN-679: la clave vacía (vencida o nueva) la carga un solo pedido; los demás esperan ese valor.
+        const int Readers = 50;
         var reads = new TenantReads();
-        await using var host = Host(reads);
+        var arrivals = new CacheArrivals();
+        await using var host = Host(reads, arrivals: arrivals);
         var (tenantId, _) = await NewOrganizationAsync(host.Services);
         var statuses = host.Services.GetRequiredService<ITenantStatusCache>();
+        arrivals.Watch(CacheKeys.Tenant(tenantId, "status"), Readers);
         reads.PauseNext();
 
-        var all = Enumerable.Range(0, 50).Select(_ => Task.Run(() => statuses.GetStatusAsync(tenantId, Ct), Ct)).ToArray();
+        var all = Enumerable.Range(0, Readers).Select(_ => Task.Run(() => statuses.GetStatusAsync(tenantId, Ct), Ct)).ToArray();
         await reads.Paused.Task.WaitAsync(Wait, Ct);
-        await Task.Delay(TimeSpan.FromMilliseconds(300), Ct);
+        // Los 50 ya pidieron la clave a HybridCache mientras la primera carga sigue frenada: recién ahora se la suelta.
+        await arrivals.All.Task.WaitAsync(Wait, Ct);
         reads.Resume.TrySetResult();
 
         Assert.All(await Task.WhenAll(all), status => Assert.Equal(TenantStatus.Active, status));
@@ -350,7 +355,7 @@ public sealed class DistributedCacheTests(ApiFactory factory)
     }
 
     private WebApplicationFactory<Program> Host(TenantReads? reads = null, string? redis = null,
-        string? environment = null, CommitFailureProbe? failure = null) =>
+        string? environment = null, CommitFailureProbe? failure = null, CacheArrivals? arrivals = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             if (redis is not null) builder.UseSetting("ConnectionStrings:cache", redis);
@@ -365,6 +370,7 @@ public sealed class DistributedCacheTests(ApiFactory factory)
                 }
 
                 if (failure is not null) FailingCommitUnitOfWork.Replace(services, failure);
+                if (arrivals is not null) ArrivalCountingCache.Replace(services, arrivals);
             });
         });
 
@@ -503,5 +509,64 @@ public sealed class DistributedCacheTests(ApiFactory factory)
 
         public Task<IReadOnlyList<TenantRow>> ListBusinessesAsync(CancellationToken cancellationToken) =>
             inner.ListBusinessesAsync(cancellationToken);
+    }
+
+    /// <summary>Cuántos pedidos de una clave ya llegaron a HybridCache; se completa al llegar los esperados.</summary>
+    private sealed class CacheArrivals
+    {
+        private string? _key;
+        private int _expected;
+        private int _count;
+
+        internal TaskCompletionSource All { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal void Watch(string key, int expected)
+        {
+            _expected = expected;
+            Volatile.Write(ref _key, key);
+        }
+
+        internal void Arrived(string key)
+        {
+            if (Volatile.Read(ref _key) is { } watched && key.Contains(watched, StringComparison.Ordinal)
+                && Interlocked.Increment(ref _count) == _expected)
+            {
+                All.TrySetResult();
+            }
+        }
+    }
+
+    // Cuenta un pedido después de que HybridCache lo sumó a la carga en curso de su clave: esa parte es sincrónica, así que
+    // al volver la llamada el lector ya está esperando el mismo valor.
+    private sealed class ArrivalCountingCache(HybridCache inner, CacheArrivals arrivals) : HybridCache
+    {
+        internal static void Replace(IServiceCollection services, CacheArrivals arrivals)
+        {
+            var registration = services.Last(service => service.ServiceType == typeof(HybridCache));
+            services.Replace(ServiceDescriptor.Singleton<HybridCache>(provider => new ArrivalCountingCache(
+                registration.ImplementationFactory is { } create
+                    ? (HybridCache)create(provider)
+                    : (HybridCache)ActivatorUtilities.CreateInstance(provider, registration.ImplementationType!),
+                arrivals)));
+        }
+
+        public override ValueTask<T> GetOrCreateAsync<TState, T>(string key, TState state,
+            Func<TState, CancellationToken, ValueTask<T>> factory, HybridCacheEntryOptions? options = null,
+            IEnumerable<string>? tags = null, CancellationToken cancellationToken = default)
+        {
+            var pending = inner.GetOrCreateAsync(key, state, factory, options, tags, cancellationToken);
+            arrivals.Arrived(key);
+            return pending;
+        }
+
+        public override ValueTask SetAsync<T>(string key, T value, HybridCacheEntryOptions? options = null,
+            IEnumerable<string>? tags = null, CancellationToken cancellationToken = default) =>
+            inner.SetAsync(key, value, options, tags, cancellationToken);
+
+        public override ValueTask RemoveAsync(string key, CancellationToken cancellationToken = default) =>
+            inner.RemoveAsync(key, cancellationToken);
+
+        public override ValueTask RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) =>
+            inner.RemoveByTagAsync(tag, cancellationToken);
     }
 }
