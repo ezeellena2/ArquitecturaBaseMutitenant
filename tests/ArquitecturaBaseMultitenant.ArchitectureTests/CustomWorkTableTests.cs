@@ -29,6 +29,8 @@ public sealed class CustomWorkTableTests
         "ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChatFileBase",
         "ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChatFile",
         "ArquitecturaBaseMultitenant.Domain.WhatsApp.PlatformWhatsAppChatFile",
+        // KAN-700: las acciones de las respuestas de Formularios, ítems del turno forms.execute-action.
+        "ArquitecturaBaseMultitenant.Domain.Forms.FormActionExecution",
     };
 
     [Fact]

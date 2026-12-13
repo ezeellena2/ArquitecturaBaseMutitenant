@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -87,7 +86,7 @@ public sealed class FormPdfDesignTests(ApiFactory factory)
             submittedAtUtc, "Ésta es la respuesta");
         var recordId = Assert.Single(records);
         var execution = await PlanAsync(tenantId, ownerId, formId, recordId, submittedAtUtc);
-        var signal = new ExecuteFormAction(tenantId, execution.Id);
+        var signal = execution.Id;
         var confirmations = await Task.WhenAll(ExecuteAsync(), ExecuteAsync());
         Assert.All(confirmations, result => Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null));
 
@@ -133,7 +132,7 @@ public sealed class FormPdfDesignTests(ApiFactory factory)
         using (var denied = await foreign.GetAsync(recordPath, Ct)) Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
 
         Task<Result> ExecuteAsync() => InTenantAsync(tenantId,
-            services => services.GetRequiredService<IFormActionService>().ConsumeAsync(signal, Ct));
+            services => FormActionTurns.ProcessAsync(services, signal, Ct));
     }
 
     [Fact]
@@ -146,7 +145,7 @@ public sealed class FormPdfDesignTests(ApiFactory factory)
             submittedAtUtc, "Respuesta");
         var recordId = Assert.Single(records);
         var execution = await PlanAsync(tenantId, ownerId, formId, recordId, submittedAtUtc);
-        var signal = new ExecuteFormAction(tenantId, execution.Id);
+        var signal = execution.Id;
         Assert.True((await ExecuteAsync()).IsSuccess);
 
         // Como una cultura habilitada después de sellar el PDF: la cuenta pide en-US y esa copia no existe.
@@ -167,7 +166,7 @@ public sealed class FormPdfDesignTests(ApiFactory factory)
         Assert.Equal(FormActionExecutionState.Done, saved.State);
 
         Task<Result> ExecuteAsync() => InTenantAsync(tenantId,
-            services => services.GetRequiredService<IFormActionService>().ConsumeAsync(signal, Ct));
+            services => FormActionTurns.ProcessAsync(services, signal, Ct));
     }
 
     [Fact]
