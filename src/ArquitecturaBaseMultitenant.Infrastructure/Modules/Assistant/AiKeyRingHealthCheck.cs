@@ -24,6 +24,6 @@ internal sealed class AiKeyRingHealthCheck(AiKeyRingReadiness readiness) : IHeal
         return mismatched.Count == 0
             ? HealthCheckResult.Healthy()
             : HealthCheckResult.Unhealthy("The key ring of this copy does not match the control values in the database for the key "
-                + AiKeyRingReadiness.Keys(mismatched) + ". Load the ring the other copies use and restart this copy (docs/operations/runbook.md).");
+                + AiKeyRingReadiness.Keys(mismatched) + ". Load the ring the other copies use and restart this copy (docs/despliegue/ia.md).");
     }
 }

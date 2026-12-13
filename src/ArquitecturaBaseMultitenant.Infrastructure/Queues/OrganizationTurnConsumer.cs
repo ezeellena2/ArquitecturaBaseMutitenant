@@ -2,6 +2,8 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
@@ -14,7 +16,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// dueño del lugar vuelve a encolar, o el rescate. Con el lugar, reclama y procesa ítems vencidos hasta el tope de cantidad o
 /// de tiempo; un ítem que falla se anota en su fila con la espera que declara el mensaje y el tramo sigue. Suelta el lugar y
 /// la marca y recién ahí vuelve a encolar el turno, con una marca nueva: al final de la cola si queda algo vencido, o agendado
-/// para el próximo vencimiento. Si el tramo lanza, la marca queda: el reintento del mismo sobre la vuelve a tomar.
+/// para el próximo vencimiento. Si el tramo lanza, la marca queda: el reintento del mismo sobre la vuelve a tomar. Cada ítem se
+/// procesa y anota en su propio scope, en la misma organización (como lo hacía su sobre por ítem): lo que cargó uno no llega al
+/// siguiente, aunque sean de la misma respuesta.
 /// </summary>
 internal sealed partial class OrganizationTurnConsumer<TTurn>(
     IOrganizationTurnWork<TTurn> work,
@@ -22,6 +26,7 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
     IExclusiveSlots slots,
     QueuedMessageCatalog catalog,
     OrganizationTurnMetrics metrics,
+    TenantJobRunner tenants,
     TimeProvider clock,
     ILogger<OrganizationTurnConsumer<TTurn>> logger) : IQueuedMessageConsumer<TTurn>
     where TTurn : class, IOrganizationTurnMessage
@@ -88,35 +93,59 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
             var item = await work.ClaimNextDueAsync(nowUtc, nowUtc + definition.EffectiveExecutionTimeout, budget);
             if (item is null) break;
 
-            OrganizationTurnItemOutcome outcome;
-            try
+            var leaseLost = false;
+            await RunItemAsync(message, definition, async itemWork =>
             {
-                outcome = await work.ProcessAsync(message, item, budget);
-            }
-            catch (OperationCanceledException) when (budget.IsCancellationRequested && !ct.IsCancellationRequested)
-            {
-                // Se perdió el lugar: el ítem reclamado vuelve a vencer solo y lo retoma el próximo turno.
-                LogLeaseLost(logger, definition.Identity);
-                break;
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                LogItemFailed(logger, definition.Identity, exception.GetType().Name);
-                outcome = OrganizationTurnItemOutcome.RetryLater;
-            }
+                OrganizationTurnItemOutcome outcome;
+                try
+                {
+                    outcome = await itemWork.ProcessAsync(message, item, budget);
+                }
+                catch (OperationCanceledException) when (budget.IsCancellationRequested && !ct.IsCancellationRequested)
+                {
+                    // Se perdió el lugar: el ítem reclamado vuelve a vencer solo y lo retoma el próximo turno.
+                    LogLeaseLost(logger, definition.Identity);
+                    leaseLost = true;
+                    return;
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    LogItemFailed(logger, definition.Identity, exception.GetType().Name);
+                    outcome = OrganizationTurnItemOutcome.RetryLater;
+                }
 
-            if (outcome == OrganizationTurnItemOutcome.RetryLater)
-            {
-                var attempts = item.Attempts + 1;
-                var next = fairness.NextAttemptAtUtc(attempts, clock.GetUtcNow().UtcDateTime);
-                await work.RecordRetryAsync(message, item, next, ct);
-                metrics.ItemRetried(definition.Queue, exhausted: next is null);
-            }
+                if (outcome == OrganizationTurnItemOutcome.RetryLater)
+                {
+                    var attempts = item.Attempts + 1;
+                    var next = fairness.NextAttemptAtUtc(attempts, clock.GetUtcNow().UtcDateTime);
+                    await itemWork.RecordRetryAsync(message, item, next, ct);
+                    metrics.ItemRetried(definition.Queue, exhausted: next is null);
+                }
+            }, ct);
+            if (leaseLost) break;
 
             processed++;
         }
 
         return processed;
+    }
+
+    /// <summary>
+    /// Corre <paramref name="run"/> con el trabajo resuelto en un scope propio de la organización del turno, con su clase si el
+    /// mensaje la exige (<see cref="QueuedMessageDefinition.ResolvesTenantKind"/>), igual que el ejecutor de la cola.
+    /// </summary>
+    private Task<Result> RunItemAsync(TTurn message, QueuedMessageDefinition definition, Func<IOrganizationTurnWork<TTurn>, Task> run,
+        CancellationToken ct)
+    {
+        async Task<Result> Job(IServiceProvider services, CancellationToken _)
+        {
+            await run(services.GetRequiredService<IOrganizationTurnWork<TTurn>>());
+            return Result.Success();
+        }
+
+        return definition.ResolvesTenantKind
+            ? tenants.RunInResolvedScopeAsync(message.TenantId, Job, ct)
+            : tenants.RunInScopeAsync(message.TenantId, Job, ct);
     }
 
     private async Task RequeueAsync(TTurn message, QueuedMessageDefinition definition, CancellationToken ct)

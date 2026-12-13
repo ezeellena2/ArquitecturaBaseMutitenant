@@ -29,6 +29,7 @@ public static class RecorridoWhatsAppModule
         .UseSetting("WhatsApp:AppSecret", WhatsAppBrowserControl.AppSecret)
         .UseSetting("WhatsApp:VerifyToken", "browser-fixture-verify")
         .UseSetting("Forms:PublicationWorkerEnabled", "true")
+        .UseSetting("Forms:ActionWorkerEnabled", "true")
         .ConfigureAppConfiguration((context, configuration) =>
         {
             if (!context.HostingEnvironment.IsEnvironment("Testing"))
@@ -46,6 +47,7 @@ public static class RecorridoWhatsAppModule
                 ["WhatsApp:ProtectedAuthCodeFraction"] = "0.2",
                 ["WhatsApp:DailyNewAuthCodeIpLimit"] = "1000",
                 ["Forms:PublicationWorkerEnabled"] = "true",
+                ["Forms:ActionWorkerEnabled"] = "true",
             });
         })
         .ConfigureTestServices(services =>

@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormWhatsAppActionNotifier(FormWhatsAppRecipientBuilder targets, FormActionRoleGuard roles,
     IFormActionRecipientRepository recipients, IStructuredRecordActionChannel channel, FormWhatsAppNoticeBuilder content, FormPdfPrivacyGuard privacy,
-    FormActionPlanBuilder signals)
+    FormActionTurnWriter signals)
     : IFormActionRecipientRetryChannel
 {
     public FormActionRecipientChannel Channel => FormActionRecipientChannel.WhatsApp;
@@ -83,7 +83,7 @@ internal sealed class FormWhatsAppActionNotifier(FormWhatsAppRecipientBuilder ta
             anyApplicable |= row.State != FormActionRecipientState.NotApplicable;
         }
         if (needsNotice)
-            await signals.EnqueueAsync(new FormActionReadyRow(context.Execution.Id, FormActionExecutionState.Failed), ct);
+            await signals.WakeAsync(context.Execution.Id, ct);
         return anyApplicable ? FormActionOutcome.Done : FormActionOutcome.NotApplicable;
     }
 

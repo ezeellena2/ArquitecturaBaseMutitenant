@@ -52,10 +52,34 @@ Para crear la base en un servidor administrado, el plan agrega: desde PostgreSQL
 
 En local, nada más que cargar las tres contraseñas del AppHost. Para un ambiente nuevo, hasta que exista el migrador:
 
-1. Crear los roles `mt_owner` y `mt_app` con las restricciones de la tabla.
-2. Crear la base con `LOCALE_PROVIDER icu ICU_LOCALE 'es-AR'` y dueño `mt_owner`.
+1. Crear los roles `mt_owner` y `mt_app` con las restricciones de la tabla y contraseñas distintas, como hace el arranque de Development: `LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION`. `mt_app` no es miembro de `mt_owner` ni de ningún rol privilegiado.
+2. Crear la base vacía con dueño `mt_owner` (desde PostgreSQL 16, el administrador necesita antes `GRANT mt_owner TO <admin>`):
+
+   ```sql
+   CREATE DATABASE appdb OWNER mt_owner
+     LOCALE_PROVIDER icu ICU_LOCALE 'es-AR' TEMPLATE template0;
+   ```
+
+   Una base que ya tiene datos no se convierte ni se recrea para cambiarle la collation.
 3. Permitir `unaccent`, `pg_trgm` y `btree_gist`.
 4. Aplicar las migraciones y el esquema de Hangfire como `mt_owner`. Hoy no hay un comando para hacerlo fuera de Development.
+
+## Backup y restauración
+
+**Qué se respalda:** la base, los archivos privados ([Archivos](archivos.md)) y la configuración que no es secreta. Las claves y los certificados se guardan aparte, en el gestor de secretos. Un backup de la base no trae los bytes de los archivos ni el PFX de Data Protection, y sin ese PFX lo cifrado de la base no se lee: el contenido de los chats de WhatsApp, por ejemplo, sale vacío y sin error ([Identidad y certificados](identidad-y-certificados.md)). Redis no se respalda: se reconstruye solo.
+
+**Ensayar una restauración** en un ambiente aislado: recrear los roles y la base ICU `es-AR`, restaurar como `mt_owner` y comprobar que la Api arranca como `mt_app` (pasa `RuntimeRoleValidator`); cargar el anillo y los certificados; reponer los archivos que la base nombra, y comprobar el aislamiento entre organizaciones. Durante el ensayo no se manda nada a destinatarios reales.
+
+**Una restauración real** arranca la primera vez con el trabajo de fondo apagado, porque una Api sobre una copia restaurada vuelve a mandar lo que en ese momento estaba pendiente. Los interruptores son de cada copia, no de cada organización:
+
+| Interruptor | Qué apaga en esa copia |
+|---|---|
+| `Messaging:Outbox:DrainInBackground=false` | la entrega de la cola de salida: correos y mensajes de WhatsApp |
+| `WhatsApp:ProcessInboundInBackground=false` | la entrada de WhatsApp, las difusiones, los avisos de espera y los chequeos de Flow |
+| `Assistant:TurnWorkerEnabled=false` | los turnos del asistente |
+| `Forms:PublicationWorkerEnabled=false` | las publicaciones de formularios |
+
+Los trabajos programados de Hangfire (retenciones, bajas, vencimientos) no tienen interruptor y corren igual. Antes de prender todo, se comprueba el ingreso, la lectura de un dato cifrado, el texto de un chat y la descarga de un archivo. Una restauración no puede reactivar exportaciones vencidas, cuentas dadas de baja ni enlaces revocados: antes de abrir el acceso, se concilian las bajas y purgas posteriores al punto restaurado, y no se usa un backup para reconstruir datos personales ya borrados dentro de la aplicación.
 
 ## Qué pasa si falta
 

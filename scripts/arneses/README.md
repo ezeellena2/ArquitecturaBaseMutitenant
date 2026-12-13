@@ -30,6 +30,13 @@ Abrí `.local/arneses/coordinador/cola.md`. Revisá primero los casos sin PR ide
 
 ## Flujo de un ticket
 
+**Manual y QA.** Incluí en el alcance la guía de `back/docs/manual/<área>/`, su captura si cambia la pantalla y la prueba de conducta de cada repo afectado. Actualizá en esa misma guía los pasos o el comportamiento y «Para probar» con datos, acción y resultado esperado. El control compara el contenido con la base. Cambiar solo el formato, la captura o el índice de QA no alcanza.
+
+- Para renovar solo la pantalla modificada, desde el front ejecutá por ejemplo `node scripts/capturas-manual-funciones.mjs formularios/cargar`. El script abre la SPA con los datos de prueba de las galerías, sin usar proveedores. Para una tarea nueva agregá su caso al listado. Para el recorrido de ingreso se conserva `capturas-manual.mjs` con el entorno E2E aislado. Revisá que el archivo muestre el resultado y no tenga datos reales.
+- En el back, incluí la guía en el commit del cambio. Si solo cambia el front, prepará primero el commit del manual en el back. En el mensaje del front agregá una línea `Manual-QA: <SHA completo del back>`. El commit del back tiene que estar disponible en el remoto antes del CI del front. Usá un vínculo nuevo por cambio. El proyecto sigue usando su flujo habitual de PR para tickets.
+- Para un cambio exclusivamente interno sin efecto observable, verificá con `ticket.mjs verificar KAN-123 --interno="motivo concreto de por qué se conserva la conducta"`. Repetí el mismo motivo en una línea `QA-interno: <motivo>` del commit. Se revisa la justificación en el PR. Esta declaración no elimina la prueba dirigida ni los requisitos de regresión del coordinador.
+- El coordinador verifica antes de entregar. Para validar el índice también en commits directos, cada clon usa `git config --local core.hooksPath scripts/hooks` (en el back incluye la sincronización automática de main). El trabajo de CI «Manual y QA» vuelve a comprobar los commits. El alcance se estima por rutas y la revisión confirma que la prueba, la captura y la explicación correspondan al cambio.
+
 La [guía versionada](../../.agents/skills/ticket/SKILL.md) define el proceso y los estados. Este apartado solo describe la herramienta. Desde el back, ante una divergencia revisá los cambios locales de `.claude/skills/ticket` y `.claude/skills/pr` contra `.agents/skills/`. `node scripts/arneses/coordinador/ticket.mjs sincronizar` actualiza esas dos guías y el estándar de tickets. Volvé a leer la fuente si la sesión empezó con una copia vieja.
 
 El ejemplo usa una clave ficticia. Reemplazá la clave y las rutas por las del caso. Actualizá el corte como se indica arriba y confirmá quién trabaja en Jira. No pegues texto del ticket como comando.

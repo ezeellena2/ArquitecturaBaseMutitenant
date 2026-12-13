@@ -44,4 +44,4 @@
 - `StoredFileLifecycleTests` (E18): la entrada corta en el tope sin tocar la base, otra organización da 404, el borrado es idempotente y la red de seguridad recorre por página.
 
 ## Detalle
-[ADR 0075](../decisions/0075-archivos-en-el-nucleo.md) · [concurrencia](concurrencia.md) (varias copias) · [antivirus, en la lista de lanzamiento](../operations/runbook.md#al-lanzar-un-producto)
+[ADR 0075](../decisions/0075-archivos-en-el-nucleo.md) · [concurrencia](concurrencia.md) (varias copias) · [antivirus, en la lista de lanzamiento](../despliegue/azure.md#al-lanzar-un-producto)

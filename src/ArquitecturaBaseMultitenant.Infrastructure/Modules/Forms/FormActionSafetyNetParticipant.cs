@@ -2,23 +2,29 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrati
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
-using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 
-/// <summary>Descubre organizaciones activas con acciones listas y reconstruye su señal durable en el alcance de cada una.</summary>
+/// <summary>
+/// El rescate de los turnos de acciones de Formularios (ADR 0080 §4, KAN-700). Un turno se pierde si llega a la cola de muertos,
+/// si su copia se cae, si la transacción que lo encolaba no se confirmó (su marca vence sola) o si la versión anterior consumió
+/// el sobre nuevo (ADR 0060). Descubre en dos consultas <c>SECURITY DEFINER</c> las organizaciones con una acción lista por su
+/// estado desde hace más de <see cref="MinimumReadyAge"/> (también las que no esperan turno: las de antes de la migración y las
+/// que la versión anterior despertó solo con su sobre) y las que tienen una acción vencida hace más de ese plazo (una consulta
+/// en duda incluida), entra con <see cref="TenantJobRunner"/> solo a esas y les despierta lo dormido y encola un turno, solo si
+/// no tienen uno vigente: con la cola atrasada, la organización que ya tiene su turno en espera no suma otro.
+/// </summary>
 internal sealed partial class FormActionSafetyNetParticipant(
     IFormActionRepository executions,
     IEnumerable<IFormActionEffect> effects,
-    QueuedMessageBacklog backlog,
     TenantJobRunner tenants,
     TimeProvider clock,
     ILogger<FormActionSafetyNetParticipant> logger) : IBackgroundSafetyNetParticipant
 {
     private const int BatchSize = 100;
-    private static readonly TimeSpan MinimumReadyAge = TimeSpan.FromMinutes(1);
+    internal static readonly TimeSpan MinimumReadyAge = TimeSpan.FromMinutes(1);
 
     public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
     {
@@ -26,16 +32,17 @@ internal sealed partial class FormActionSafetyNetParticipant(
         if (kinds.Length == 0) return;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var cutoffUtc = isStartup ? nowUtc : nowUtc - MinimumReadyAge;
-        var tenantIds = await executions.ListOrganizationsWithReadyActionsAsync(cutoffUtc, nowUtc, kinds, BatchSize, cancellationToken);
-        if (tenantIds.Count == 0 || await backlog.HasWaitingAsync(FormsModule.PublicationQueue, cancellationToken))
-            return;
+        var ready = await executions.ListOrganizationsWithReadyActionsAsync(cutoffUtc, nowUtc, kinds, BatchSize, cancellationToken);
+        var due = await executions.ListOrganizationsWithDueActionsAsync(cutoffUtc, nowUtc, BatchSize, cancellationToken);
+        var tenantIds = ready.Union(due).ToArray();
+        if (tenantIds.Length == 0) return;
         await tenants.RunAsync(tenantIds, async (services, ct) =>
         {
-            var result = await services.GetRequiredService<IFormActionService>().EnqueueRescueAsync(cutoffUtc, BatchSize, ct);
+            var result = await services.GetRequiredService<IFormActionService>().ResumeTurnAsync(cutoffUtc, BatchSize, ct);
             if (result.IsFailure) LogRescueFailed(logger, result.Error.Code);
         }, cancellationToken);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Form action safety net could not enqueue an execution: {ErrorCode}.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Form action safety net could not resume a turn: {ErrorCode}.")]
     private static partial void LogRescueFailed(ILogger logger, string errorCode);
 }

@@ -32,6 +32,23 @@ Si mañana alguien quisiera levantar la Api con `ASPNETCORE_ENVIRONMENT=Producti
 4. **El front se compila con el issuer de desarrollo** si nadie fija `VITE_AUTH_ISSUER`. Ver [El front](front.md).
 5. **`Authentication:Issuer` no se valida al arrancar.** Sin él, OpenIddict deduce el issuer del pedido y los subdominios públicos no se resuelven. Ver [Identidad y certificados](identidad-y-certificados.md).
 
+## Dependencias con fallas conocidas
+
+Una dependencia con una falla de seguridad conocida frena el CI:
+
+| Dónde | Qué la frena | Desde qué gravedad |
+|---|---|---|
+| NuGet, directas y transitivas | NuGetAudit: `dotnet restore` falla con NU1901 a NU1904, porque las advertencias son errores | baja |
+| npm del front y de `scripts/datos-de-referencia` | `npm audit --audit-level=high` en el `ci.yml` de cada repo | alta |
+
+`dotnet list package --vulnerable` sirve para mirar, no para frenar: sale con 0 aunque encuentre fallas. El CI corre solo con un push o un PR, así que una falla publicada sin movimiento en el repo aparece recién en la corrida siguiente.
+
+**Cuando frena:**
+
+1. Subí el paquete a la versión corregida. En NuGet, una transitiva se fija en «Transitivas fijadas por seguridad» de [`Directory.Packages.props`](../../Directory.Packages.props); en npm, con `overrides` en `package.json`.
+2. Si todavía no hay versión corregida, en NuGet callá ese aviso y solo ese, con su motivo y la fecha en un comentario: `<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-…" />`. npm no tiene algo así.
+3. Nunca apagues NuGetAudit, ni subas su nivel, ni saques NU190x de los errores. Lo controla `BuildConfigurationTests`.
+
 ## Índice
 
 1. [Levantar en local](levantar-en-local.md): requisitos, secretos mínimos, `aspire run` y el primer ingreso.

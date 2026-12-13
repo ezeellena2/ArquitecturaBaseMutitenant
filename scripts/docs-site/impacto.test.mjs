@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { git } from '../arneses/comun/git.mjs';
+import { comprobar, comprobarCommit } from './impacto.mjs';
+
+const ui = 'front/src/modules/forms/pages/Records.tsx';
+const web = 'front/src/modules/forms/pages/Records.test.tsx';
+const servicio = 'back/src/App.Application/Modules/Forms/Services/RecordService.cs';
+const net = 'back/tests/Domain/RecordTests.cs';
+const guia = 'back/docs/manual/formularios/respuestas.mdx';
+const foto = 'back/docs/manual/formularios/img/respuestas.jpg';
+const base = '## Paso a paso\nAbrí la lista.\n## Para probar\nVerificá que aparezca la lista.\n## Seguí con\nMás.';
+const nueva = '## Paso a paso\nElegí la empresa y abrí la lista.\n<img src="/manual/formularios/img/respuestas.jpg" alt="Lista filtrada" />\n## Para probar\nFiltrá por Norte y verificá que solo aparezcan sus pedidos.\n## Seguí con\nMás.';
+const cambios = [ui,web,guia,foto];
+const verificar = (rutas, despues=nueva, motivo='') => comprobar(rutas, () => [base,despues], motivo);
+
+test('el mismo artículo debe cambiar la explicación y el caso de QA, sin contar formato, imagen ni enlaces', () => {
+  for (const insuficiente of [base,base.replace('lista','grilla'),base.replace('Verificá','Comprobá'),
+    base.replace('Abrí','Abrí   ').replace('Verificá','Comprobá'),base.replace('Más','Otro').replace('Verificá','Comprobá'),
+    base.replace('## Paso a paso','<img src="/manual/formularios/img/respuestas.jpg" />').replace('Verificá','Comprobá')]) {
+    assert.throws(()=>verificar([servicio,net,guia],insuficiente),/Para probar/);
+  }
+  verificar([servicio,net,guia]);
+  assert.throws(()=>verificar([servicio,net,guia.replace('formularios','asistente')]),/formularios/);
+});
+
+test('exige una prueba por repo, una captura vinculada para UI y cubre cada área afectada', () => {
+  verificar(cambios);
+  assert.throws(()=>verificar([ui,guia,foto]),/prueba.*front/);
+  assert.throws(()=>verificar([...cambios,servicio]),/prueba.*back/);
+  assert.throws(()=>verificar([ui,web,guia]),/captura/);
+  assert.throws(()=>verificar([ui,web,guia,foto.replace('respuestas','otra')]),/captura/);
+  assert.throws(()=>verificar([...cambios,'front/src/modules/whatsapp/chats/Chat.tsx']),/whatsapp/);
+  verificar([...cambios,servicio,net]);
+});
+
+test('no exige texto artificial para mantenimiento, tests ni código generado', () => {
+  verificar([web,net,'front/src/test/users.ts','front/src/shared/api/generated/api.ts','back/scripts/runner.mjs']);
+  assert.throws(()=>verificar([servicio,net],nueva,'interno'),/motivo/);
+  verificar([servicio,net], nueva,'Se cambia el índice de consulta sin alterar filtros, datos ni permisos.');
+  assert.throws(()=>verificar(['back/src/App.Api/Controllers/NewController.cs',net]),/manual/);
+});
+
+test('Git usa el contenido preparado, rechaza una foto borrada y verifica el SHA real del back',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'manual-qa-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const repos={back:join(root,'back'),front:join(root,'front')};
+  async function poner(ruta,txt){
+    const p=join(root,ruta);
+    await mkdir(join(p,'..'),{recursive:true});
+    await writeFile(p,txt);
+  }
+  for(const repo of Object.values(repos)){
+    await mkdir(repo);
+    await git(repo,['init','-q']);
+    await git(repo,['config','user.name','Prueba']);
+    await git(repo,['config','user.email','qa@example.test']);
+    await git(repo,['commit','--allow-empty','-qm','Inicio']);
+  }
+  await poner(servicio,'class A{}');await poner(net,'class ATests{}');
+  await git(repos.back,['add','.']);
+  await poner(guia,nueva);
+  await assert.rejects(comprobarCommit(repos,'back','HEAD',null,''),/manual/);
+  await poner(foto,Buffer.from([255,216,255,1,255,217]));
+  await git(repos.back,['add','.']);
+  await comprobarCommit(repos,'back','HEAD',null,'');
+  await git(repos.back,['commit','-qm','Cambio']);
+  const sha=(await git(repos.back,['rev-parse','HEAD'])).trim();
+  await poner(ui,'export const x=1;');await poner(web,'test("carga",()=>{});');
+  await git(repos.front,['add','.']);
+  await assert.rejects(comprobarCommit(repos,'front','HEAD',null,''),/Manual-QA/);
+  await comprobarCommit(repos,'front','HEAD',null,'Manual-QA: '+sha);
+  await git(repos.front,['commit','-qm','Pantalla\n\nManual-QA: '+sha]);
+  await poner(ui,'export const x=2;');
+  await git(repos.front,['add','.']);
+  await assert.rejects(comprobarCommit(repos,'front','HEAD',null,'Manual-QA: '+sha),/ya se usó/);
+  await poner(web,'test("carga de nuevo",()=>{});');
+  await git(repos.front,['add','.']);
+  await git(repos.back,['rm','-q',foto.slice(5)]);
+  await poner(guia,nueva.replace('Elegí','Seleccioná').replace('Filtrá','Buscá'));
+  await git(repos.back,['add','.']);
+  await git(repos.back,['commit','-qm','Sin captura']);
+  const otro=(await git(repos.back,['rev-parse','HEAD'])).trim();
+  await assert.rejects(comprobarCommit(repos,'front','HEAD',null,'Manual-QA: '+otro),/captura/);
+});

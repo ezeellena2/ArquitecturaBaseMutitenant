@@ -147,6 +147,7 @@ export function comandos(roots, rutas, cambios, riesgos) {
     if (fuentes.length) agregar('front',cli('oxlint/bin/oxlint',...fuentes));
   }
   if (hay(/^back\/docs\/contracts\//)) agregar('back',[process.execPath,'scripts/check-contracts.mjs']);
+  if (hay(/^back\/docs\/manual\//)) agregar('back',[process.execPath,'--test','--test-reporter=tap','scripts/docs-site/build.test.mjs'],'node');
   if (cambios.every(r=>r.endsWith('.md'))) {
     for (const repo of ['back','front']) {
       const docs = cambios.filter(r=>r.startsWith(repo+'/')).map(r=>r.slice(repo.length+1));

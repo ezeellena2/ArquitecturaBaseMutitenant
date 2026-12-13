@@ -13,7 +13,7 @@ Un horario marca cuándo toca revisar el estado. Por ejemplo, una invitación pu
 
 ## 2. Leer el tablero
 
-Entrá a Plataforma con permiso de lectura de auditoría y abrí `/ops/hangfire` en el dominio principal. El tablero es de solo lectura. Los requisitos de acceso y la retención están en la [guía de operación](../operations/runbook.md).
+Entrá a Plataforma con permiso de lectura de auditoría y abrí `/ops/hangfire` en el dominio principal. El tablero es de solo lectura. Los requisitos de acceso y la retención están en la [guía de operación](../despliegue/salud-y-ops.md#el-tablero-opshangfire).
 
 | Pregunta | Dónde mirar | Cómo interpretarlo |
 |---|---|---|
