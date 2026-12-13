@@ -31,7 +31,7 @@ var page = await roles.ToPagedResultAsync(request, cancellationToken);
 
 ### Cuándo cambia algo
 - **Por cursor:** `CursorRequest`, `CursorResult<T>` y `ToCursorResultAsync`, del más nuevo al más viejo por instante UTC e `Id`, sin total. Un cursor inválido devuelve 400 `Validation.Failed` con `errors.after`.
-- **Filtros privados** (las respuestas de un formulario) van en el cuerpo de un `POST …/search`, nunca en la dirección: solo lee, responde 200 y no lleva `[Idempotent]`. El `ToString` del pedido no muestra los filtros.
+- **Filtros privados** (las respuestas de un formulario) van en el cuerpo de un `POST …/search`, nunca en la dirección: solo lee, responde 200 y no lleva `[Idempotent]`. El `ToString` del pedido no muestra los filtros, y la dirección que se comparte lleva solo el orden, las columnas y lo que no es privado (en el front, los filtros quedan en memoria).
 - **Un arreglo viejo** de un recurso que crece devuelve solo la primera página de 10, lleva `BoundedLegacyCollection` con su ruta paginada sucesora y se publica como `deprecated`.
 
 ## Prohibido

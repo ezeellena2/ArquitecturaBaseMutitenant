@@ -8,7 +8,7 @@
 3. **Su controller:** `[FeatureGate("clave")]` (como `[FeatureGate("assistant")]` en `BusinessAssistantController`), más `[Access]` y el permiso real. Apagado, responde 404 ProblemDetails (`DisabledFeatureHandler`).
 4. **Sus trabajos de fondo, consumidores y correos** preguntan `IFeatureService.IsEnabledAsync(clave, ct)`, con la clave del módulo (como `IntegrationsFeature.Key`), antes de hacer algo por una organización.
 5. **Una ruta global de un módulo instalado** usa `[InstalledModuleRoute]` con su categoría (`InstalledModuleRouteCategory`): el webhook técnico es anónimo y sin permisos; el chat y la gestión de Plataforma piden `[Access(Platform)]` y `[HasPlatformPermission]`.
-6. **Sus topes** con máximo de Plataforma: un `IModuleLimitContributor` (como `AssistantModuleLimitContributor`) declara la clave `<módulo>.<campo>`, su clase (`Count` o `Amount`), el valor de entrada, el mínimo y de dónde lee su máximo. Se leen solo con `ModuleLimitResolver.ResolveAsync(key, organizationId, ct)`, y en cada uso vale `Effective(lo elegido)`.
+6. **Sus topes** con máximo de Plataforma: un `IModuleLimitContributor` (como `AssistantModuleLimitContributor`) declara la clave `<módulo>.<campo>`, su clase (`Count` o `Amount`), el valor de entrada, el mínimo y de dónde lee su máximo. Se leen solo con `ModuleLimitResolver.ResolveAsync(key, organizationId, ct)`, y en cada uso vale `Effective(lo elegido)`, que solo existe para un `Count`: pedírselo a un `Amount` es un bug y lanza.
 
 ### Dónde se decide
 - **`platform.TenantFeatures`** tiene una fila por origen ([ADR 0069](../decisions/0069-modulos-y-suscripciones.md)): `Manual` y `Trial`, que edita Plataforma; `Approved` y `Subscription`, que escribe la etapa del cobro; y `Plan`, solo para leer filas viejas.
@@ -20,7 +20,7 @@
 ### Plataforma
 - La ficha de una organización tiene la sección «Módulos», para prenderlos, apagarlos y fijar el fin de una prueba, con motivo y `SecurityEvent`.
 - `GET /api/platform/tenants/{id}/features` devuelve, de cada módulo, solo la fila de Plataforma (`IsPlatformManaged()`), o sus valores iniciales con versión 0. El `PUT` edita esa fila y nunca otra.
-- El `PUT` acepta solo `Plan`, `Manual` y `Trial` (`PlatformFeatureSource`); `Approved` o `Subscription` dan 400, y `Trial` exige vencimiento. Una edición vieja o una carrera da 409.
+- El `PUT` acepta solo `Plan`, `Manual` y `Trial` (`PlatformFeatureSource`, separado del `TenantFeatureSource` del dominio y publicado con ese nombre de esquema por `OpenApiExtensions`, así los orígenes del cobro no cambian el contrato); `Approved` o `Subscription` dan 400, y `Trial` exige vencimiento. Una edición vieja o una carrera da 409.
 - El contrato usa la fecha civil `expiresOn`, que se convierte al fin del día en la zona de la organización; los gates comparan en UTC.
 
 ### Cuándo cambia algo
