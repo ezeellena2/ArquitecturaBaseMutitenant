@@ -66,15 +66,18 @@ internal sealed partial class AfterCommitInterceptor(ILogger<AfterCommitIntercep
     public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
         CancellationToken cancellationToken = default) => RunAsync(_pending, _undo, cancellationToken);
 
+    // En el camino sincrónico de EF no se bloquea sobre una tarea: lo que se deshace afuera (soltar una marca) se larga sin
+    // esperarlo. Las listas se vacían antes del primer await, así que una transacción nueva no ve lo de esta, y cada falla
+    // queda en el log adentro de RunAsync.
     public override void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData) =>
-        RunAsync(_undo, _pending, CancellationToken.None).GetAwaiter().GetResult();
+        _ = RunAsync(_undo, _pending, CancellationToken.None);
 
     // El token del pedido ya puede estar cancelado: lo que se deshace afuera se deshace igual.
     public override Task TransactionRolledBackAsync(DbTransaction transaction, TransactionEndEventData eventData,
         CancellationToken cancellationToken = default) => RunAsync(_undo, _pending, CancellationToken.None);
 
     public override void TransactionFailed(DbTransaction transaction, TransactionErrorEventData eventData) =>
-        RunAsync(_undo, _pending, CancellationToken.None).GetAwaiter().GetResult();
+        _ = RunAsync(_undo, _pending, CancellationToken.None);
 
     public override Task TransactionFailedAsync(DbTransaction transaction, TransactionErrorEventData eventData,
         CancellationToken cancellationToken = default) => RunAsync(_undo, _pending, CancellationToken.None);

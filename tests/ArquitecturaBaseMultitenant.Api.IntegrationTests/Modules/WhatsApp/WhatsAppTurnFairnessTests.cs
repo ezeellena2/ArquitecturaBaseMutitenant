@@ -132,8 +132,7 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
     [Fact]
     public async Task Ten_chats_of_one_organization_are_answered_several_at_a_time_and_another_does_not_wait_behind_them()
     {
-        // La IA retiene cada llamada hasta que haya 3 adentro a la vez (o venza la espera), y después las suelta todas.
-        var agent = new Agent(TimeSpan.Zero, gateAt: 3);
+        var agent = new Agent(TimeSpan.Zero);
         await using var graph = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
         await using var cloud = graph.WithFakeCloud();
         await using var host = cloud.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -156,6 +155,8 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
         await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, bosqueNumber, bosqueCustomer, "Consulta", Ct);
         var bosqueChat = await InTenantAsync(host, bosque, sp => Db(sp).Set<WhatsAppChat>().AsNoTracking()
             .Where(chat => chat.WaId == bosqueCustomer).Select(chat => chat.Id).SingleAsync(Ct));
+        // La IA retiene las llamadas de Acme hasta que entre la de Bosque (o venza la espera): Acme no puede terminar antes.
+        agent.HoldUntil(bosqueChat);
         var acmeTurns = await BotTurns.QueuedAsync(host, acme, Ct);
         Assert.Equal(WhatsAppQueuedMessageContributor.AssistantLanesPerOrganization, acmeTurns.Count);
         Assert.Equal(Enumerable.Range(0, acmeTurns.Count), acmeTurns.Select(turn => turn.Lane).Order());
@@ -168,13 +169,13 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
         var bosqueDone = RunTurnAsync(host, bosque, bosqueTurn);
         runs.Add(bosqueDone);
         Assert.True((await bosqueDone).IsSuccess);
-        var acmeAnsweredWhenBosqueWas = agent.Proposals - agent.ProposalsFor(bosqueChat);
         Assert.All(await Task.WhenAll(runs), result => Assert.True(result.IsSuccess));
 
         // Varios chats de Acme se contestaron a la vez, y Bosque no esperó a que terminaran todos.
         Assert.True(agent.MaxInFlight > 2, $"At most {agent.MaxInFlight} bursts ran at the same time.");
         Assert.Equal(1, agent.ProposalsFor(bosqueChat));
-        Assert.True(acmeAnsweredWhenBosqueWas < 10, $"Bosque was answered after {acmeAnsweredWhenBosqueWas} chats of Acme.");
+        // La cuenta de Acme se anota cuando la IA recibe a Bosque, no cuando termina su turno.
+        Assert.True(agent.AnsweredWhenReleased < 10, $"Bosque reached the AI after {agent.AnsweredWhenReleased} chats of Acme.");
         Assert.Equal(11, agent.Proposals);
         Assert.Equal(0, await InTenantAsync(host, acme, sp => Db(sp).Set<WhatsAppChat>().AsNoTracking()
             .CountAsync(chat => chat.AssistantBurstMessageId != null, Ct)));
@@ -278,11 +279,19 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
         }
     }
 
-    private sealed class Agent(TimeSpan delay, int gateAt = 0) : IConversationAgent, IConversationAgentReader
+    private sealed class Agent(TimeSpan delay) : IConversationAgent, IConversationAgentReader
     {
         private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(30);
         private readonly TaskCompletionSource _gateOpen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Guid? _releaser;
+        private int _answeredWhenReleased = -1;
         private int _inFlight;
+
+        /// <summary>Cuántas respuestas había cuando llegó la llamada que suelta la compuerta; -1 si no llegó.</summary>
+        internal int AnsweredWhenReleased => Volatile.Read(ref _answeredWhenReleased);
+
+        /// <summary>Retiene toda llamada hasta que llegue la de <paramref name="chatId"/>, que pasa y abre la compuerta.</summary>
+        internal void HoldUntil(Guid chatId) => _releaser = chatId;
         private int _maxInFlight;
         internal int MaxInFlight => Volatile.Read(ref _maxInFlight);
 
@@ -314,11 +323,12 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
 
             try
             {
-                if (gateAt > 0)
+                if (_releaser is { } releaser)
                 {
-                    // Una compuerta con tope: con gateAt llamadas adentro se abre para siempre; si no llegan, la espera vence y
-                    // la prueba falla por MaxInFlight, no por tiempo.
-                    if (running >= gateAt) _gateOpen.TrySetResult();
+                    // La llamada del chat que suelta anota cuántas respuestas había y abre la compuerta para siempre; las demás
+                    // esperan. Si no llega, la espera vence y la prueba falla por la cuenta, no por tiempo.
+                    if (turn.ChannelConversationId == releaser && Interlocked.CompareExchange(ref _answeredWhenReleased, Proposals, -1) == -1)
+                        _gateOpen.TrySetResult();
                     try
                     {
                         await _gateOpen.Task.WaitAsync(GateTimeout, ct);
