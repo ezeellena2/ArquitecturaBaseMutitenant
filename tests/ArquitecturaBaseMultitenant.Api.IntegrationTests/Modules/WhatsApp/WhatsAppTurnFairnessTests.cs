@@ -283,7 +283,10 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
     {
         private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(30);
         private readonly TaskCompletionSource _gateOpen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private const int HeldBeforeRelease = 3;
+        private readonly TaskCompletionSource _othersInside = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private Guid? _releaser;
+        private int _othersInFlight;
         private int _answeredWhenReleased = -1;
         private int _inFlight;
 
@@ -292,6 +295,17 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
 
         /// <summary>Retiene toda llamada hasta que llegue la de <paramref name="chatId"/>, que pasa y abre la compuerta.</summary>
         internal void HoldUntil(Guid chatId) => _releaser = chatId;
+
+        private static async Task WaitOrTimeoutAsync(Task signal, CancellationToken ct)
+        {
+            try
+            {
+                await signal.WaitAsync(GateTimeout, ct);
+            }
+            catch (TimeoutException)
+            {
+            }
+        }
         private int _maxInFlight;
         internal int MaxInFlight => Volatile.Read(ref _maxInFlight);
 
@@ -325,10 +339,16 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
             {
                 if (_releaser is { } releaser)
                 {
-                    // La llamada del chat que suelta anota cuántas respuestas había y abre la compuerta para siempre; las demás
-                    // esperan. Si no llega, la espera vence y la prueba falla por la cuenta, no por tiempo.
-                    if (turn.ChannelConversationId == releaser && Interlocked.CompareExchange(ref _answeredWhenReleased, Proposals, -1) == -1)
-                        _gateOpen.TrySetResult();
+                    // La llamada del chat que suelta espera a que haya tres de las demás adentro (así el orden de llegada no
+                    // decide MaxInFlight), anota cuántas respuestas había y abre la compuerta para siempre; las demás esperan.
+                    // Cada espera vence a los 30 s y la prueba falla por la cuenta, no por tiempo.
+                    if (turn.ChannelConversationId == releaser)
+                    {
+                        await WaitOrTimeoutAsync(_othersInside.Task, ct);
+                        if (Interlocked.CompareExchange(ref _answeredWhenReleased, Proposals, -1) == -1) _gateOpen.TrySetResult();
+                    }
+                    else if (Interlocked.Increment(ref _othersInFlight) >= HeldBeforeRelease) _othersInside.TrySetResult();
+
                     try
                     {
                         await _gateOpen.Task.WaitAsync(GateTimeout, ct);
