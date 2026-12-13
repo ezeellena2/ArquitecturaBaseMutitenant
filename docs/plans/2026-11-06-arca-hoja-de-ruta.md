@@ -143,4 +143,4 @@ Solo anotadas, sin etapas. Se evalúan con su traspaso, como dice la 151.
 - La prueba integral, la homologación real con una CUIT del usuario y la corrida real del robot, con la medición de memoria y CPU. Allá también faltan.
 - Los traspasos 16 a 18 ya están incorporados (2026-11-23); el que siga, antes de armar cualquier etapa.
 - El plan de la etapa 1, con `/plan-etapa`, cuando le toque.
-- Lo que pedía código fuera de ARCA y ya se podía hacer, como que la CUIT rechace once ceros, entró en la [segunda parte de la base](formularios/base-de-la-12-segunda-parte.md) (B11).
+- Lo que pedía código fuera de ARCA y ya se podía hacer, como que la CUIT rechace once ceros, entró en la segunda parte de la base (B11).
