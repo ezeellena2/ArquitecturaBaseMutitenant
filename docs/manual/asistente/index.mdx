@@ -26,6 +26,27 @@ Abrí **Asistente → Nueva conversación**. Usá datos ficticios y preguntá po
 
 **El asistente todavía no está configurado** indica que falta completar la configuración. Antes de repetir un pedido, revisá la disponibilidad y **Consultas de hoy**.
 
+## Si tu consulta queda en espera
+
+El Asistente responde una cantidad de consultas a la vez en cada organización. Por defecto son 10. Con la clave de Plataforma hay otro tope, compartido entre todas las organizaciones, que por defecto es 50. Si se llegó al tope, la consulta no se pierde: espera su turno.
+
+Mientras espera, en la conversación ves **Tu consulta está en espera, hay N antes**, o **Tu consulta está en espera; es la próxima**. El número baja a medida que terminan las anteriores. Las consultas se atienden en el orden en que llegaron. Cuando le toca, el aviso desaparece y la respuesta empieza sola. El tiempo que esperó no le resta tiempo para responder.
+
+Si frenás una consulta que está en espera, se cierra enseguida y no se responde. Para volver a preguntar, escribila de nuevo.
+
+Plataforma cambia los dos topes en **Plataforma → IA → Consultas a la vez**.
+
 ## Para probar
 
 Usá una cuenta de consulta y otra con permisos de gestión. Hacé el mismo pedido desde las dos. Compará los datos y las acciones disponibles con las pantallas de cada cuenta. Para esta prueba importa qué información recibe cada una y qué puede cambiar, aunque el texto de la respuesta varíe.
+
+Para probar la espera, entrá como operador de Plataforma y bajá **Consultas a la vez → Por organización** a 1. Después:
+
+1. En una organización de prueba, abrí dos conversaciones y mandá una consulta larga en cada una, una enseguida de la otra.
+2. La primera empieza a responder. La segunda muestra **Tu consulta está en espera; es la próxima**.
+3. Cuando termina la primera, el aviso de la segunda desaparece y empieza su respuesta.
+4. Repetí con tres consultas. La tercera muestra **hay 1 antes** y pasa a **es la próxima** cuando termina la primera.
+5. Mandá otra consulta que quede en espera y frenala. Se cierra sin respuesta, y la que seguía no queda esperando por ella.
+6. Al mismo tiempo, consultá desde otra organización. Responde enseguida: no espera detrás de la primera.
+
+Al terminar, volvé a poner el tope en su valor anterior.

@@ -16,6 +16,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
     /// </summary>
     public partial class AssistantTurnPlaces : Migration
     {
+        // Volver atrás perdería una consulta que espera su lugar (la versión anterior no la ve ni la despierta) o un tope que
+        // Plataforma cambió: se niega si hay alguno, con las tablas bloqueadas y antes de tocar sus columnas. Los dos índices
+        // ya se borraron antes, fuera de la transacción (lo suprimido va primero y un DO suprimido no es repetible): si se niega,
+        // la migración queda aplicada sin ellos, que solo aceleran las consultas abiertas.
+        private const string DownGuard = """DO $$ BEGIN IF EXISTS (SELECT 1 FROM platform."AssistantTurnWorks" WHERE "QueuedAtUtc" IS NOT NULL) OR EXISTS (SELECT 1 FROM platform."AssistantPlatformSettings" WHERE "MaxConcurrentTurnsPerOrganization" <> 10 OR "MaxConcurrentPlatformKeyTurns" <> 50) THEN RAISE EXCEPTION 'AssistantTurnPlaces cannot be downgraded with a turn waiting for its place or a changed limit'; END IF; END $$;""";
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -62,6 +68,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
             migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
             migrationBuilder.Sql("""LOCK TABLE platform."AssistantTurnWorks", platform."AssistantPlatformSettings" IN ACCESS EXCLUSIVE MODE;""");
+            migrationBuilder.Sql(DownGuard);
             migrationBuilder.DropColumn(
                 name: "QueuedAtUtc",
                 schema: "platform",

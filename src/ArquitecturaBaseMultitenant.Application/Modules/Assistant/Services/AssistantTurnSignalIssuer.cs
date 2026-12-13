@@ -15,6 +15,36 @@ internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOpt
 {
     public TimeSpan LeaseDuration => options.Value.LeaseDuration;
 
+    /// <summary>
+    /// KAN-708: renueva el lease del turno si conserva su lugar (<see cref="KeepsPlaceAsync"/>); false si lo perdió, y entonces
+    /// el lease queda vencido y la guardia lo vuelve a poner en espera.
+    /// </summary>
+    public async Task<bool> RenewAsync(AssistantTurnWork turn, DateTime nowUtc, CancellationToken ct)
+    {
+        if (!await KeepsPlaceAsync(turn, nowUtc, ct)) return false;
+        turn.Renew(nowUtc, LeaseDuration);
+        return true;
+    }
+
+    /// <summary>
+    /// KAN-708: el reclamo del runner. Una reserva vencida no revive sola: vuelve a pasar por la admisión bajo los locks de
+    /// lugar, o el reclamo se rechaza y el turno queda para la guardia, que lo pone en espera si no hay lugar.
+    /// </summary>
+    public async Task<bool> ClaimAsync(AssistantTurnWork turn, Guid lease, DateTime nowUtc, CancellationToken ct) =>
+        await KeepsPlaceAsync(turn, nowUtc, ct) && turn.Claim(lease, nowUtc, LeaseDuration);
+
+    /// <summary>
+    /// KAN-708: un lease vivo conserva su lugar. Uno vencido ya no cuenta, y la admisión pudo darle el lugar a otra: antes de
+    /// reclamarlo o renovarlo vuelve a pasar por la admisión, con los locks de sus lugares, como una reserva.
+    /// </summary>
+    public async Task<bool> KeepsPlaceAsync(AssistantTurnWork turn, DateTime nowUtc, CancellationToken ct)
+    {
+        if (turn.LeaseExpiresAtUtc > nowUtc || !AssistantTurnQueuePolicy.NeedsPlace(turn, nowUtc)) return true;
+        var limits = await places.ReadTurnPlacesAsync(ct);
+        var load = await turns.CountPlacesAsync(turn, nowUtc, lockPlaces: true, ct);
+        return AssistantTurnQueuePolicy.Decide(load, limits, turn.Funding).Starts;
+    }
+
     public async Task EnqueueAsync(Guid turnId, Guid userId, CancellationToken ct)
     {
         await messageQueue.SendAsync(new ExecuteAssistantTurn(turnId), ct);

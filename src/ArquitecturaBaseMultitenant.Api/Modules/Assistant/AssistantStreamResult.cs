@@ -95,7 +95,9 @@ internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : 
 }
 /// <summary>
 /// KAN-708: el estado de espera de la consulta en el stream. Lo pregunta mientras la consulta está pendiente y devuelve el
-/// evento solo cuando cambia: al empezar a esperar, cuando cambia cuántas tiene antes y, una vez, cuando deja de esperar.
+/// evento solo cuando cambia: al empezar a esperar, cuando cambia cuántas tiene antes y, una vez, cuando deja de esperar. Que
+/// no espere ahora no es que terminó: una consulta en curso puede volver a pendiente (su copia se cayó y otra tomó su lugar),
+/// así que sigue preguntando mientras el stream no ve el final; solo deja de preguntar si la consulta ya no se puede leer.
 /// </summary>
 internal sealed class AssistantStreamQueue(Guid turnId, IAssistantTurnQueueService service)
 {
@@ -106,8 +108,8 @@ internal sealed class AssistantStreamQueue(Guid turnId, IAssistantTurnQueueServi
     {
         if (_done) return null;
         var read = await service.ReadAsync(turnId, ct);
+        if (read.IsFailure) _done = true;
         var current = read.IsSuccess ? read.Value : null;
-        if (current is null) _done = true;
         var waiting = current is { Waiting: true };
         if (waiting && current != _shown) return _shown = current;
         if (waiting || _shown is null) return null;

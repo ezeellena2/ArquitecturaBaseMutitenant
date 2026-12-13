@@ -116,7 +116,8 @@ public sealed class AssistantTurnPlacesTests
         var gamma = (await SeedAsync(factory, Guid.NewGuid(), 1, AssistantKeyFunding.PlatformKey, nowUtc.AddMinutes(-1)))[0];
 
         // Corren la primera de Acme y Beta; esperan la segunda de Acme (la más vieja, sin lugar en Acme) y Gamma.
-        Assert.Equal([acme[0], beta], [.. (await ReserveAllAsync(factory, [acme[0], beta])).Order()]);
+        // Como conjunto: Guid.CreateVersion7 no ordena dentro del mismo milisegundo.
+        Assert.True(new HashSet<Guid>([acme[0], beta]).SetEquals(await ReserveAllAsync(factory, [acme[0], beta])));
         Assert.Empty(await ReserveAllAsync(factory, [acme[1], gamma]));
 
         // Beta termina: se despierta Gamma, que sí puede arrancar, y no la segunda de Acme.
@@ -157,7 +158,56 @@ public sealed class AssistantTurnPlacesTests
         Assert.Null(waiting.LeaseId);
     }
 
-    private static async Task LimitAsync(ApiFactory factory, int perOrganization, int platformKey)
+    [Fact]
+    public async Task An_expired_lease_does_not_come_back_over_the_limit_after_another_took_its_place()
+    {
+        await using var factory = new ApiFactory { BackgroundJobs = false };
+        await factory.InitializeAsync();
+        await LimitAsync(factory, perOrganization: 1, platformKey: 5);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var turns = await SeedAsync(factory, Guid.NewGuid(), 2, AssistantKeyFunding.OwnKey, nowUtc.AddMinutes(-1));
+        Assert.Equal([turns[0]], await ReserveAllAsync(factory, turns));
+
+        // Con el lease vencido y nadie en su lugar, el latido vuelve a pasar por la admisión y renueva.
+        await ExpireAsync(factory, turns[0], nowUtc.AddMinutes(-1));
+        Assert.True(await RenewAsync(factory, turns[0]));
+
+        // Vence otra vez y la admisión le da el lugar a la segunda: la primera ya no renueva ni reclama, y queda una sola viva.
+        await ExpireAsync(factory, turns[0], nowUtc.AddMinutes(-1));
+        Assert.Equal([turns[1]], await ReserveAllAsync(factory, [turns[1]]));
+        Assert.False(await RenewAsync(factory, turns[0]));
+        var rows = await WorksAsync(factory);
+        Assert.True(rows.Single(row => row.Id == turns[0]).LeaseExpiresAtUtc <= nowUtc);
+        Assert.Single(rows, row => row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc > nowUtc);
+    }
+
+    private static async Task ExpireAsync(ApiFactory factory, Guid turnId, DateTime expiredAtUtc)
+    {
+        using var scope = factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+            UPDATE platform."AssistantTurnWorks" SET "LeaseExpiresAtUtc" = {expiredAtUtc} WHERE "Id" = {turnId}
+            """, Ct);
+    }
+
+    /// <summary>Lo que hacen el latido y el reclamo del writer con el lease, en su transacción.</summary>
+    private static async Task<bool> RenewAsync(ApiFactory factory, Guid turnId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var renewed = false;
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var work = await services.GetRequiredService<IAssistantTurnRepository>().GetWorkAsync(turnId, true, ct);
+            Assert.NotNull(work);
+            renewed = await services.GetRequiredService<AssistantTurnSignalIssuer>()
+                .RenewAsync(work, services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.Error.Code);
+        return renewed;
+    }
+
+    internal static async Task LimitAsync(ApiFactory factory, int perOrganization, int platformKey)
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -178,7 +228,7 @@ public sealed class AssistantTurnPlacesTests
         Assert.True(saved.IsSuccess, saved.Error.Code);
     }
 
-    private static async Task<List<Guid>> SeedAsync(ApiFactory factory, Guid tenantId, int count, AssistantKeyFunding funding, DateTime createdAtUtc)
+    internal static async Task<List<Guid>> SeedAsync(ApiFactory factory, Guid tenantId, int count, AssistantKeyFunding funding, DateTime createdAtUtc)
     {
         List<Guid> ids = [.. Enumerable.Range(0, count).Select(_ => Guid.CreateVersion7())];
         using var scope = factory.Services.CreateScope();
