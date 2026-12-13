@@ -21,7 +21,8 @@ Las preguntas para cada trabajo salen de ahí: ¿una organización ruidosa frena
 | Cola `whatsapp` | 2 | descargas del chat, copia de avisos de formularios, disparo de difusiones y retiro de Flows (`KAN-696`, `KAN-697`) | según el mensaje |
 | Cola `whatsappinbound` | 1 | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 3 min |
 | Cola `whatsappassistant` | 2 | IA del chat de WhatsApp y transcripción de audios | 2 min |
-| Cola `forms` | **1** (en serie) | publicaciones, acciones, reconciliaciones y avisos de Formularios | 30 min la publicación, 60 s lo demás |
+| Cola `formpublications` | **1** (en serie) | publicaciones de Formularios (`KAN-699`) | 30 min |
+| Cola `forms` | **2** | acciones, reconciliaciones, avisos y documentos de Formularios | 5 min la acción (`KAN-701`), 2 min la lectura y extracción, 60 s lo demás |
 | Cola `assistant` | 4 (`TurnsPerCopy`) | turnos del Asistente | 3 min 30 s |
 | Hangfire | 2 workers | los 20 trabajos por reloj, todos juntos | sin plazo: corre hasta terminar |
 
@@ -53,7 +54,7 @@ Veredicto: **bien**, **reservas** (anda, con un riesgo acotado o ya con ticket) 
 | 16 | `whatsapp.template-sync` | reloj, cada hora | — | Meta, todas las cuentas en serie | mal | `KAN-703` |
 | 17 | `whatsapp.flow-session-cleanup` | reloj, cada hora | — | nada | reservas | `KAN-711` |
 | 18 | `whatsapp.message-retention` | reloj, 03:45 | — | nada | reservas | `KAN-711` |
-| 19 | `forms.execute-publication` | mensaje, `forms` | publicar una versión | Meta, hasta 30 min | mal | `KAN-699` |
+| 19 | `forms.execute-publication` | mensaje, `formpublications` | publicar una versión | Meta, hasta 30 min | mal | `KAN-699` |
 | 20 | `forms.execute-action` | mensaje, `forms` | cada regla de cada respuesta | almacén (PDF) | mal | `KAN-699`, `KAN-700`, `KAN-701` |
 | 21 | `forms.reconcile-action` | mensaje, `forms` | una acción quedó en duda | nada | reservas | `KAN-699`, `KAN-702` |
 | 22 | `forms.notify-stalled-action` | mensaje, `forms` | una acción quedó trabada | nada (outbox) | reservas | `KAN-699`, `KAN-702` |
@@ -107,10 +108,10 @@ Veredicto: **bien**, **reservas** (anda, con un riesgo acotado o ya con ticket) 
 
 - **Por qué existen:** publicar un formulario como Flow en las cuentas de Meta de la organización (19) y, al llegar una respuesta, ejecutar sus reglas: pedir una aprobación, armar el PDF, avisar por correo o WhatsApp (20). Si el resultado de una acción queda en duda, se comprueba sin repetirla (21), y si se traba se le avisa a quien respondió (22).
 - **Lo que espera una organización:** el usuario decidió el 2026-12-12 que el PDF o el aviso de una respuesta puede tardar unos minutos cuando otra organización tiene una ráfaga, pero no depender de todo lo que esa otra mandó.
-- **El problema: una sola vía por copia para todo.** La cola `forms` atiende de a uno, y ahí van juntas las publicaciones (hasta 30 min con Meta lento) y las acciones de todas las organizaciones. Mientras una organización publica, ninguna respuesta de ninguna otra organización arma su PDF en esa copia. **Mal.**
+- **Publicaciones aparte (`KAN-699`).** Las publicaciones (hasta 30 min con Meta lento) van solas en `formpublications`, de a una; las acciones y los documentos siguen en `forms`, de a dos. Una organización que publica ya no frena el PDF de otra. `QueueDurationMixTests` frena que un mensaje de más de 5 min vuelva a compartir cola con los cortos.
 - **Un mensaje por regla y por respuesta.** Un formulario de A con 3 reglas y 2.000 respuestas en una hora deja 6.000 mensajes delante de la primera respuesta de B. Es una ráfaga típica de una empresa (B2B) y no tiene turno por organización. **Mal.**
-- **El PDF tiene 60 s.** `forms.execute-action` no declara plazo; un PDF con fotos puede pasarse y, a los 3 intentos, queda fallido.
-- **El interruptor `Forms:PublicationWorkerEnabled`** apaga también las acciones, aunque su nombre diga publicación.
+- **La acción tiene 5 min (`KAN-701`).** `forms.execute-action` declara su plazo: un PDF con fotos entra holgado y una acción colgada suelta su lugar y sigue el reintento.
+- **Dos interruptores.** `Forms:PublicationWorkerEnabled` apaga solo las publicaciones y `Forms:ActionWorkerEnabled`, las acciones y los documentos (`KAN-699`).
 - **El rescate de acciones** mira las ejecuciones `Done` de todas las organizaciones cada 15 min (el índice solo cubre las pendientes), y no rescata nada mientras la cola tenga algo esperando: una organización ruidosa apaga el rescate de todas.
 
 ## 8. Asistente (23 a 26)

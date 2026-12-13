@@ -25,8 +25,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 /// </summary>
 public static class FormsModule
 {
-    /// <summary>La cola dedicada de las publicaciones (KAN-427): la escucha el oyente y la mira el rescate antes de reencolar.</summary>
-    internal const string PublicationQueue = "forms";
+    /// <summary>La cola de las acciones y los documentos (KAN-427): la escucha su oyente y la mira el rescate antes de reencolar.</summary>
+    internal const string ActionQueue = "forms";
+
+    /// <summary>La cola de las publicaciones, que pueden tardar media hora con Meta lento (KAN-699): no frena a <see cref="ActionQueue"/>.</summary>
+    internal const string PublicationQueue = "formpublications";
 
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
@@ -95,6 +98,10 @@ public static class FormsModule
             PublicationQueue,
             1,
             static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.PublicationWorkerEnabled);
+        services.AddQueuedMessageListener(
+            ActionQueue,
+            2,
+            static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.ActionWorkerEnabled);
         services.AddSingleton<FormPublicationRunner>();
         services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
         services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();

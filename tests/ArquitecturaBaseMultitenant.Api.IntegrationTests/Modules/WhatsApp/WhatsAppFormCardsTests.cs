@@ -846,6 +846,7 @@ public sealed class WhatsAppFormCardsTests
         WhatsAppAttentionJourney.Host(targetFactory, graph, null, new Dictionary<string, string>
         {
             ["Forms:PublicationWorkerEnabled"] = "false",
+            ["Forms:ActionWorkerEnabled"] = "false",
         })
             .WithFakeCloud()
             .WithWebHostBuilder(builder =>
