@@ -41,4 +41,4 @@ Efecto medido el 2026-10-03: 46 de las 118 clases de `Application/Services` (sin
   - lo existente se ordena en la consolidación previa a la Etapa 7;
   - lo que falta de la Etapa 5 ya nace con esta regla.
 - Es una diferencia deliberada con ArquitecturaBase.
-- `capas-y-flujo.md`, `guardado.md` y `backend.md` §4 tienen que decir lo mismo.
+- La regla vive en la ficha [capas-y-flujo](../rules/capas-y-flujo.md) y la controla `ServiceDependencyCountTests`.

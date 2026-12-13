@@ -5,6 +5,9 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 ## Raíz
 
 ```text
+├── .agents/  skills y workflows de los agentes
+│   ├── skills/  una carpeta por skill, con su SKILL.md
+│   └── workflows/  el conductor de etapas (etapa.js) y su verificación (verificar-etapa.js)
 ├── .codex/  el MCP de Meta para Codex (config.toml); el de Claude va en .mcp.json, en la raíz
 ├── .github/
 │   ├── bot/  el bot de desarrollo (ADR 0073): bot.mjs, la entrada de los workflows, y config.mjs
@@ -16,11 +19,16 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   ├── architecture/
 │   ├── contracts/
 │   ├── decisions/
+│   ├── despliegue/  configurar, levantar y desplegar; cada clave, en configuracion.json
 │   ├── features/  reglas funcionales por área
-│   ├── guides/  recetas: agregar un área, permiso nuevo, migración, prefijo de backend, arneses
+│   ├── guides/  recetas paso a paso
+│   ├── manual/  cómo usa una persona cada proceso del producto (.mdx)
+│   │   └── identidad/  el molde: portada con el circuito y una página por tarea
+│   │       └── img/  capturas de las páginas
 │   ├── operations/
 │   ├── plans/
-│   ├── rules/  fichas del arnés: README + una ficha por tema (guardado, fechas, números…); índice en rules/README.md
+│   ├── reviews/  revisiones de arquitectura de un desarrollo terminado
+│   └── rules/  fichas del arnés: README + una ficha por tema (guardado, fechas, números…); índice en rules/README.md
 ├── scripts/
 │   ├── arneses/  arneses ejecutables: detectan (0 tokens), arreglan lo mecánico y llaman a un modelo barato (ADR 0037)
 │   │   ├── _plantilla/  se copia para crear un arnés nuevo; el CLI ignora las carpetas con _
@@ -39,27 +47,27 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │       └── fixtures/  mini repos falsos (back y front) con cada tipo de desvío
 │   ├── datos-de-referencia/  generación desde ISO 4217, ISO 3166, IANA y CLDR
 │   │   └── sources/  snapshots versionados; solo --refresh los actualiza
+│   ├── docs-site/  convierte docs/ en la web de Mintlify; lo corre el CI y escribe la rama docs-site
+│   ├── hooks/  hooks de git que mantienen juntos main local y GitHub
 │   └── secretos/
-├── src/  ver abajo
+├── src/
 │   ├── ArquitecturaBaseMultitenant.Api/
-│   │   ├── Mcp/  autenticación y transporte del servidor MCP
-│   │   ├── Notifications/  escritura de eventos SSE
 │   │   ├── Authentication/
 │   │   ├── Authorization/
 │   │   ├── Contracts/  entrada HTTP: records sealed, props nullable, ToString() sin PII
-│   │   │   ├── Integrations/  contratos HTTP de credenciales de integración
 │   │   │   ├── Account/
 │   │   │   ├── Auth/
 │   │   │   ├── Common/
+│   │   │   ├── Conversations/  temas de conversación: cambio y listado
 │   │   │   ├── Organization/
 │   │   │   ├── Platform/
 │   │   │   ├── PublicSite/
 │   │   │   └── ReferenceData/
 │   │   ├── Controllers/
-│   │   │   ├── Notifications/  apertura de avisos en vivo
 │   │   │   ├── Account/
 │   │   │   ├── Auth/
-│   │   │   ├── Organization/  [Access(Business)]; rutas sin prefijo de acceso (el acceso lo declara [Access]); lo de
+│   │   │   ├── Notifications/  apertura de avisos en vivo
+│   │   │   ├── Organization/  [Access(Business)]; rutas sin prefijo de acceso: el acceso lo declara [Access]
 │   │   │   │   └── RolesController.cs  controller de referencia
 │   │   │   ├── Personal/  punteros; módulos B2C añadidos por cada producto
 │   │   │   ├── Platform/  [Access(Platform)]
@@ -73,24 +81,26 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Json/
 │   │   ├── Legal/
 │   │   ├── Localization/
+│   │   ├── Mcp/  el contrato de las escrituras que una herramienta MCP hace con el servicio de su ruta HTTP
 │   │   ├── Modules/
-│   │   │   ├── Integrations/  composición y rutas de Integraciones MCP
-│   │   │   │   ├── Contracts/  peticiones y respuestas de administración
-│   │   │   │   ├── Controllers/  configuración de organización y Plataforma
-│   │   │   │   └── Mcp/  registro de herramientas de Integraciones
-│   │   │   │       └── Writers/  adaptadores de escritura de herramientas
 │   │   │   ├── Assistant/
 │   │   │   │   ├── Contracts/
 │   │   │   │   └── Controllers/
 │   │   │   ├── Forms/
 │   │   │   │   ├── Contracts/
 │   │   │   │   └── Controllers/
+│   │   │   ├── Integrations/  composición y rutas de Integraciones MCP
+│   │   │   │   ├── Contracts/  peticiones y respuestas de administración
+│   │   │   │   ├── Controllers/  configuración de organización y Plataforma
+│   │   │   │   └── Mcp/  registro de herramientas de Integraciones
+│   │   │   │       └── Writers/  adaptadores de escritura de herramientas
 │   │   │   └── WhatsApp/
-│   │   │       ├── Contracts/  request/query T01
+│   │   │       ├── Contracts/  peticiones y consultas
 │   │   │       ├── Controllers/
 │   │   │       ├── Filters/
-│   │   │       ├── Hosting/  orígenes de Meta en la CSP (E9)
+│   │   │       ├── Hosting/  orígenes de Meta en la CSP
 │   │   │       └── RateLimiting/
+│   │   ├── Notifications/  escritura de eventos SSE
 │   │   ├── OpenApi/
 │   │   ├── Properties/
 │   │   ├── RateLimiting/
@@ -101,10 +111,12 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   └── Properties/
 │   ├── ArquitecturaBaseMultitenant.Application/
 │   │   ├── Common/
+│   │   │   ├── Conversations/  políticas compartidas de los agentes de conversación y los casos
 │   │   │   ├── Exceptions/
 │   │   │   ├── Formatting/  presentación unificada del lado del back (backend.md §18)
 │   │   │   ├── Logging/
 │   │   │   ├── Pagination/
+│   │   │   ├── Quotas/  contador de cuotas por ventana de tiempo
 │   │   │   ├── Tenancy/  la parte activa de un dato compartido, leída del contexto
 │   │   │   ├── Text/
 │   │   │   └── Validation/
@@ -113,12 +125,12 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Background/  pools de conexiones, cola de Wolverine y trabajos de Hangfire (ADR 0076)
 │   │   │   ├── Invitations/
 │   │   │   ├── Messaging/
-│   │   │   └── Security/  cuotas de arranque, vidas de sesión, idempotencia y bajas (E9)
+│   │   │   └── Security/  cuotas de arranque, vidas de sesión, idempotencia y bajas
 │   │   ├── Interfaces/
 │   │   │   ├── Integrations/
-│   │   │   │   ├── Notifications/  puertos de avisos posteriores al commit
 │   │   │   │   ├── Caching/
 │   │   │   │   ├── Capabilities/  el catálogo de capacidades y el motor de reportes (0074)
+│   │   │   │   ├── Conversations/  puertos del agente de conversación, que aporta un módulo
 │   │   │   │   ├── Dns/
 │   │   │   │   ├── Engagement/
 │   │   │   │   ├── Features/
@@ -129,24 +141,26 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   ├── Legal/
 │   │   │   │   ├── Localization/
 │   │   │   │   ├── Messaging/
+│   │   │   │   ├── Notifications/  puertos de avisos posteriores al commit
 │   │   │   │   ├── Organization/  avisos de cambios de acceso de un miembro a otra área
 │   │   │   │   ├── Phones/
 │   │   │   │   ├── Platform/  avisos de la suspensión de una cuenta y de los cambios de acceso de un operador a otra área
 │   │   │   │   ├── Request/
 │   │   │   │   ├── Security/
-│   │   │   │   ├── StructuredData/  contactos (E12) y formularios publicados, enviados y respondidos (E14) entre Formularios y un canal, sin conocerse
+│   │   │   │   ├── Speech/  puerto de transcripción de audios
+│   │   │   │   ├── StructuredData/  contactos y formularios publicados, enviados y respondidos entre Formularios y un canal, sin conocerse
 │   │   │   │   └── Time/
 │   │   │   ├── Persistence/  implementados en Infrastructure/Persistence
 │   │   │   ├── ReferenceData/  puertos de Application; Domain no los referencia
 │   │   │   └── Services/  lo que inyectan los controllers
 │   │   ├── Models/  *Request (entrada), *Response (salida), ReadModels/*Row (proyección)
-│   │   │   ├── Integrations/  solicitudes, vistas y reglas de acceso de credenciales
 │   │   │   ├── AssistantActions/  las acciones declaradas por cada área (0068)
 │   │   │   ├── Auditing/
 │   │   │   ├── Auth/
 │   │   │   ├── Capabilities/  capacidades, datasets y consultas de reporte (0074)
 │   │   │   ├── Common/
 │   │   │   ├── Companies/
+│   │   │   ├── Conversations/  pedidos, filas y ajustes de los agentes de conversación
 │   │   │   ├── Engagement/
 │   │   │   ├── Execution/
 │   │   │   ├── Features/
@@ -163,6 +177,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Platform/
 │   │   │   ├── Profile/
 │   │   │   ├── PublicSite/
+│   │   │   ├── Quotas/  ventanas, propósitos y recuentos de las cuotas por ventana
 │   │   │   ├── ReferenceData/
 │   │   │   ├── Reports/
 │   │   │   ├── Request/
@@ -173,15 +188,6 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Tenancy/
 │   │   │   └── Time/
 │   │   ├── Modules/  módulos quitables: el núcleo no los referencia (test)
-│   │   │   ├── Integrations/  servicios del módulo Integraciones
-│   │   │   │   ├── Interfaces/
-│   │   │   │   │   ├── Observability/
-│   │   │   │   │   ├── Persistence/
-│   │   │   │   │   └── Services/
-│   │   │   │   ├── Models/
-│   │   │   │   ├── Resources/
-│   │   │   │   ├── Services/
-│   │   │   │   └── Validation/
 │   │   │   ├── Assistant/
 │   │   │   │   ├── Actions/  el registro de las acciones, sus tres herramientas y la calificación (0068)
 │   │   │   │   ├── Capabilities/  las lecturas propias del Asistente (ayuda, interacciones, uso)
@@ -194,9 +200,10 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   ├── Resources/
 │   │   │   │   ├── Services/
 │   │   │   │   ├── Tools/  la herramienta de cada lectura del catálogo y las consultas rápidas
+│   │   │   │   │   └── Business/  herramientas de redacción del acceso Empresa
 │   │   │   │   └── Validation/
 │   │   │   ├── Forms/
-│   │   │   │   ├── Catalogs/  las fuentes definidas en el código, como Miembros (E12)
+│   │   │   │   ├── Catalogs/  las fuentes definidas en el código, como Miembros
 │   │   │   │   ├── Configuration/
 │   │   │   │   ├── Interfaces/
 │   │   │   │   │   ├── Integrations/
@@ -206,7 +213,17 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   ├── Resources/
 │   │   │   │   ├── Services/
 │   │   │   │   └── Validation/
+│   │   │   ├── Integrations/  servicios del módulo Integraciones
+│   │   │   │   ├── Interfaces/
+│   │   │   │   │   ├── Observability/
+│   │   │   │   │   ├── Persistence/
+│   │   │   │   │   └── Services/
+│   │   │   │   ├── Models/
+│   │   │   │   ├── Resources/
+│   │   │   │   ├── Services/
+│   │   │   │   └── Validation/
 │   │   │   └── WhatsApp/  AddWhatsAppModule() registra todo lo de esta carpeta
+│   │   │       ├── Actions/  el catálogo de acciones de una conversación de WhatsApp
 │   │   │       ├── Configuration/  opciones de los topes diarios de WhatsApp
 │   │   │       ├── Interfaces/
 │   │   │       │   ├── Integrations/
@@ -215,23 +232,23 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │       ├── Models/
 │   │   │       ├── Resources/
 │   │   │       ├── Services/
-│   │   │       └── Validation/  validadores de los pedidos de atención (E11)
+│   │   │       └── Validation/  validadores de los pedidos de atención
 │   │   ├── Resources/  es (neutral) + en; claves en paridad
 │   │   ├── Services/  servicios internal sealed partial; helpers sin IUnitOfWork
-│   │   │   ├── Idempotency/  enlaces y recuperación de operaciones durables
-│   │   │   ├── Integrations/  lecturas de permisos y autenticación de credenciales
 │   │   │   ├── Auditing/
 │   │   │   ├── Auth/
 │   │   │   ├── Capabilities/  el invocador único y la política de los reportes (0074)
 │   │   │   ├── Companies/
+│   │   │   ├── ConversationTopics/  temas de conversación y sus acciones
 │   │   │   ├── Features/  los topes de los módulos (0069)
 │   │   │   ├── Files/  escritura, apertura y limpieza de archivos guardados
 │   │   │   ├── Home/
+│   │   │   ├── Idempotency/  enlaces y recuperación de operaciones durables
 │   │   │   ├── Identity/
 │   │   │   ├── Invitations/
 │   │   │   ├── Legal/
 │   │   │   ├── Messaging/
-│   │   │   ├── Notifications/  la campana (base de la 12)
+│   │   │   ├── Notifications/  la campana
 │   │   │   ├── OrganizationSettings/
 │   │   │   ├── OrganizationUsers/
 │   │   │   ├── Personal/
@@ -242,7 +259,6 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── Roles/  ← ÁREA DE REFERENCIA
 │   │   │       └── RoleService.cs  servicio de referencia
 │   │   └── Validation/  un *RequestValidator (internal sealed) por request que lo necesite
-│   │       ├── Integrations/  validación de nombres, accesos y vigencias de credenciales
 │   │       ├── Auditing/
 │   │       ├── Auth/
 │   │       ├── Capabilities/
@@ -255,10 +271,9 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │       ├── Platform/
 │   │       ├── Profile/
 │   │       ├── PublicSite/
-│   │       └── Roles/
+│   │       ├── Roles/
+│   │       └── StructuredData/  validadores de los listados de datos estructurados
 │   ├── ArquitecturaBaseMultitenant.Domain/
-│   │   ├── Idempotency/  referencias durables de operaciones idempotentes
-│   │   ├── Integrations/  credenciales, roles asignados y comentarios de integraciones
 │   │   ├── Assistant/
 │   │   ├── Auditing/
 │   │   ├── Authentication/
@@ -270,6 +285,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Features/
 │   │   ├── Files/  registros privados de Organización y Plataforma
 │   │   ├── Forms/
+│   │   ├── Idempotency/  referencias durables de operaciones idempotentes
+│   │   ├── Integrations/  credenciales, roles asignados y comentarios de integraciones
 │   │   ├── Invitations/
 │   │   ├── Legal/
 │   │   ├── Messaging/
@@ -284,13 +301,13 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── TaxIdValidators/
 │   │   └── WhatsApp/
 │   ├── ArquitecturaBaseMultitenant.Infrastructure/
-│   │   ├── Http/  registro común y manejo de fallas de proveedores externos
-│   │   ├── Notifications/  distribución de cambios entre réplicas
 │   │   ├── BackgroundJobs/
 │   │   ├── Caching/
 │   │   ├── Capabilities/  el alcance de solo lectura de las capacidades, con statement_timeout
+│   │   ├── Conversations/  agentes de conversación apagados (TryAdd) hasta que un módulo los reemplaza
 │   │   ├── Features/
 │   │   ├── Files/  almacenamiento privado local y journal de compensación
+│   │   ├── Http/  registro común y manejo de fallas de proveedores externos
 │   │   ├── Idempotency/
 │   │   ├── Identity/
 │   │   │   ├── Deletion/
@@ -299,12 +316,6 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── Email/
 │   │   │       └── Templates/
 │   │   ├── Modules/
-│   │   │   ├── Integrations/  persistencia y composición del módulo Integraciones
-│   │   │   │   ├── BackgroundJobs/  retención de comentarios y avisos de vencimiento
-│   │   │   │   └── Persistence/
-│   │   │   │       ├── Configurations/
-│   │   │   │       ├── Readers/
-│   │   │   │       └── Repositories/
 │   │   │   ├── Assistant/
 │   │   │   │   ├── Email/  los avisos del tope, con el armado común de avisos del núcleo
 │   │   │   │   ├── Export/  exportación Markdown/PDF del chat
@@ -312,6 +323,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   │   └── Articles/
 │   │   │   │   │       ├── assistant/
 │   │   │   │   │       ├── business/
+│   │   │   │   │       ├── forms/
 │   │   │   │   │       ├── identity/
 │   │   │   │   │       ├── personal/
 │   │   │   │   │       ├── platform/
@@ -321,20 +333,30 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   │   ├── Readers/
 │   │   │   │   │   └── Repositories/
 │   │   │   │   ├── ReferenceData/
-│   │   │   │   └── Retention/
+│   │   │   │   ├── Retention/
+│   │   │   │   └── Speech/  cliente de transcripción y su modelo sembrado
 │   │   │   ├── Forms/
-│   │   │   │   └── Persistence/  catálogos, opciones y la barrera de archivos
+│   │   │   │   ├── Persistence/  catálogos, opciones y la barrera de archivos
+│   │   │   │   │   ├── Configurations/
+│   │   │   │   │   ├── Readers/
+│   │   │   │   │   └── Repositories/
+│   │   │   │   ├── ReferenceData/  catálogos de referencia del módulo, como las entidades del BCRA
+│   │   │   │   └── Retention/  retención de los documentos de los formularios
+│   │   │   ├── Integrations/  persistencia y composición del módulo Integraciones
+│   │   │   │   ├── BackgroundJobs/  retención de comentarios y avisos de vencimiento
+│   │   │   │   └── Persistence/
 │   │   │   │       ├── Configurations/
 │   │   │   │       ├── Readers/
 │   │   │   │       └── Repositories/
 │   │   │   └── WhatsApp/  módulo opcional instalado por composición; canal de Plataforma con número conectado, webhook con sus dos secretos
 │   │   │       ├── Disabled/
-│   │   │       ├── Email/  el correo «Chats esperando» (D6), con el armado común de avisos del núcleo
+│   │   │       ├── Email/  el correo «Chats esperando», con el armado común de avisos del núcleo
 │   │   │       ├── Inbound/
 │   │   │       ├── Persistence/
 │   │   │       ├── ReferenceData/  tarifas oficiales de Meta por vigencia
 │   │   │       ├── Retention/
 │   │   │       └── Webhook/
+│   │   ├── Notifications/  distribución de cambios entre réplicas
 │   │   ├── Pdf/  generación común de PDF A4
 │   │   │   └── Fonts/  fuente incrustada y licencia
 │   │   ├── Persistence/
@@ -353,8 +375,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Repositories/  internal sealed; escrituras de agregados
 │   │   │   │   └── RoleRepository.cs  repositorio de referencia
 │   │   │   ├── Rls/
-│   │   │   ├── Seed/
-│   │   │   │   └── ReferenceData/  cinco JSON de salida versionados; no se editan a mano
+│   │   │   └── Seed/
+│   │   │       └── ReferenceData/  cinco JSON de salida versionados; no se editan a mano
 │   │   ├── Phones/
 │   │   ├── Queues/  Wolverine: la cola work y las dedicadas de los módulos, el outbox en la unidad de trabajo y el ejecutor de consumidores (ADR 0076)
 │   │   ├── ReferenceData/
@@ -362,13 +384,13 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── RequestContext/
 │   │   ├── Scheduling/  Hangfire: trabajos recurrentes, su catálogo y el lock que evita superponerlos (ADR 0076)
 │   │   ├── Security/
-│   │   ├── Spreadsheets/  lectura de planillas importadas (E12)
+│   │   ├── Speech/  transcriptor apagado (TryAdd) hasta que un módulo lo reemplaza
+│   │   ├── Spreadsheets/  lectura de planillas importadas
 │   │   ├── StructuredData/  contactos sin canal instalado (TryAdd)
 │   │   └── Time/
 │   └── ArquitecturaBaseMultitenant.ServiceDefaults/
-├── tests/  ver abajo
+├── tests/
 │   ├── ArquitecturaBaseMultitenant.Api.IntegrationTests/
-│   │   ├── Notifications/  avisos en vivo entre réplicas
 │   │   ├── Api/
 │   │   ├── Auth/
 │   │   ├── Contracts/
@@ -382,13 +404,15 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Localization/
 │   │   ├── Messaging/
 │   │   ├── Modules/
-│   │   │   ├── Integrations/  permisos, HTTP y aislamiento del módulo Integraciones
 │   │   │   ├── Assistant/  tests de integración del módulo
+│   │   │   │   └── Evaluation/  evaluaciones con IA de documentos y del canal de WhatsApp
+│   │   │   ├── Forms/
+│   │   │   ├── Integrations/  permisos, HTTP y aislamiento del módulo Integraciones
 │   │   │   ├── TechnicalContribution/
 │   │   │   │   └── Persistence/
-│   │   │   ├── Forms/
 │   │   │   └── WhatsApp/  tests de integración del módulo
 │   │   │       └── TestFeatures/
+│   │   ├── Notifications/  avisos en vivo entre réplicas
 │   │   ├── Organization/
 │   │   ├── Persistence/
 │   │   ├── Platform/
@@ -401,8 +425,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── TestFeatures/  solo para tests, nunca en src/
 │   │   │   ├── Access/  probe de ruta exclusiva Business, sólo para tests
 │   │   │   ├── AssistantActions/  escenarios de la batería genérica de las acciones del asistente (ADR 0068)
-│   │   │   ├── AssistantTurns/
 │   │   │   ├── AssistantBrowser/  controles privados del recorrido real aislado
+│   │   │   ├── AssistantTurns/
 │   │   │   ├── Auditing/
 │   │   │   ├── Features/
 │   │   │   ├── Idempotency/
@@ -412,6 +436,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   └── Time/
 │   ├── ArquitecturaBaseMultitenant.Application.UnitTests/
 │   │   ├── BackgroundJobs/  la compuerta del drenaje del outbox (DrainGate)
+│   │   ├── Caching/  la memoria por pedido de la caché compartida
 │   │   ├── Capabilities/  la validación de las consultas de reporte y el registro del núcleo
 │   │   ├── Common/
 │   │   ├── Features/  si un módulo está prendido en una organización (TenantFeatureRow)
@@ -434,7 +459,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Identity/
 │   │   │   ├── Invitations/
 │   │   │   ├── Messaging/  los topes de correo (0063)
-│   │   │   ├── Notifications/  la campana (base de la 12)
+│   │   │   ├── Notifications/  la campana
 │   │   │   ├── OrganizationUsers/
 │   │   │   ├── Platform/
 │   │   │   ├── Profile/
@@ -444,14 +469,12 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   └── TestDoubles/  cada fake nace con la interfaz que implementa
 │   ├── ArquitecturaBaseMultitenant.ArchitectureTests/
 │   │   ├── Modules/
-│   │   │   ├── Integrations/  guardas del transporte y registro MCP
 │   │   │   ├── Assistant/
 │   │   │   ├── Forms/
+│   │   │   ├── Integrations/  guardas del transporte y registro MCP
 │   │   │   └── WhatsApp/
 │   │   └── Support/
 │   └── ArquitecturaBaseMultitenant.Domain.UnitTests/
-│       ├── Idempotency/  reglas de referencias idempotentes
-│       ├── Integrations/  vigencia y rotación de credenciales
 │       ├── Assistant/
 │       ├── Auditing/
 │       ├── Authentication/
@@ -459,6 +482,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │       ├── Common/
 │       ├── Features/
 │       ├── Forms/
+│       ├── Idempotency/  reglas de referencias idempotentes
+│       ├── Integrations/  vigencia y rotación de credenciales
 │       ├── Invitations/
 │       ├── Legal/
 │       ├── Messaging/
@@ -477,12 +502,12 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 
 ## Mapa de carpetas → punteros
 
-Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tres líneas: responsabilidad, ficha, modelo) y CLAUDE.md (`@AGENTS.md`). Las subcarpetas api/, pages/, components/ y tabs/ de una feature del front heredan su puntero.
+Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tres líneas: responsabilidad, ficha, modelo) y CLAUDE.md (`@AGENTS.md`). Las subcarpetas api/, pages/, components/ y tabs/ de una feature del front heredan su puntero.
 
 | Carpeta | Qué va | Fichas | Copiá de | Puntero |
 |---|---|---|---|---|
 | `.github/bot/` | el orquestador del bot de desarrollo: lee Jira, prepara la rama y llama a cada agente. | [docs/rules/tests.md](../rules/tests.md) | `.github/bot/lib/steps.mjs` | [AGENTS.md](../../.github/bot/AGENTS.md) |
-| `scripts/arneses/` | arneses ejecutables: detectan, arreglan lo mecánico y llaman a un modelo barato. | [docs/rules/tests.md](../rules/tests.md) | `scripts/datos-de-referencia/generar.test.mjs` | [AGENTS.md](../../scripts/arneses/AGENTS.md) |
+| `scripts/arneses/` | arneses ejecutables: detectan, arreglan lo mecánico y llaman a un modelo barato. | [docs/rules/tests.md](../rules/tests.md) | `scripts/arneses/_plantilla/` | [AGENTS.md](../../scripts/arneses/AGENTS.md) |
 | `scripts/datos-de-referencia/` | fuentes editables, snapshots/lock fijados y generador de los cinco JSON. | [docs/rules/datos-de-referencia.md](../rules/datos-de-referencia.md) | `scripts/datos-de-referencia/generar.mjs` | [AGENTS.md](../../scripts/datos-de-referencia/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/` | Composición de la API HTTP, endpoints y adaptadores de la petición. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Api/Authentication/OpenIdPrincipalFactory.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Authorization/` | Autorización de rutas y permisos HTTP. | [docs/features/roles.md](../features/roles.md) | `src/ArquitecturaBaseMultitenant.Api/Authorization/HasPermissionAttribute.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Authorization/AGENTS.md) |
@@ -508,7 +533,7 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `src/ArquitecturaBaseMultitenant.Api/Json/` | Adaptadores HTTP de Json. | [docs/rules/textos-libres.md](../rules/textos-libres.md) | `src/ArquitecturaBaseMultitenant.Api/Json/NormalizedStringJsonConverter.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Json/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Legal/` | Adaptadores HTTP de documentos legales. | [docs/rules/datos-personales.md](../rules/datos-personales.md) | `src/ArquitecturaBaseMultitenant.Api/Legal/LegalAcceptanceMiddleware.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Legal/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/` | Rutas del Asistente. | [Asistente](../features/asistente.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/BusinessAssistantController.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Api/Modules/Forms/` | Rutas de Formularios. | [docs/plans/formularios/12-catalogos.md](../plans/formularios/12-catalogos.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/Forms/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Api/Modules/Forms/` | Rutas de Formularios. | [Formularios](../features/formularios.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/Forms/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/` | Administración HTTP y servidor MCP. | [Integraciones MCP](../features/mcp.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Controllers/BusinessIntegrationsController.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/` | Composición del módulo de WhatsApp en la capa. | [docs/features/whatsapp.md](../features/whatsapp.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/Contracts/WhatsAppWebhookHttpRequest.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/RateLimiting/` | Adaptadores HTTP de las cuotas compartidas: perfil por ruta, rechazo propio y middleware. | [docs/rules/cuotas.md](../rules/cuotas.md) | `src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitAttribute.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/RateLimiting/AGENTS.md) |
@@ -563,7 +588,7 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `src/ArquitecturaBaseMultitenant.Application/Models/Time/` | Modelos de entrada y salida de tiempo. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Models/Time/DayRangeUtc.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Models/Time/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/` | Casos de uso del Asistente. | [Asistente](../features/asistente.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConversationService.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/` | El registro de las acciones, sus tres herramientas y la calificación. | [ADR 0068](../decisions/0068-acciones-del-asistente.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionCatalog.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Application/Modules/Forms/` | Casos de uso de Formularios. | [docs/plans/formularios/12-catalogos.md](../plans/formularios/12-catalogos.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Forms/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Application/Modules/Forms/` | Casos de uso de Formularios. | [Formularios](../features/formularios.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Forms/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/` | Credenciales, autorización, avisos y comentarios. | [Integraciones MCP](../features/mcp.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialService.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/` | Composición del módulo de WhatsApp en la capa. | [docs/features/whatsapp.md](../features/whatsapp.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Integrations/IWhatsAppAvailability.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Actions/` | Registro y validación de las acciones del menú de cada turno. | [Motor de WhatsApp](../decisions/0070-motor-que-contesta-whatsapp.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Actions/ConversationActionCatalog.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Actions/AGENTS.md) |
@@ -607,12 +632,12 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `src/ArquitecturaBaseMultitenant.Domain/Auditing/` | Entidades, valores y errores de auditoría. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Auditing/AuditAction.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Auditing/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Authentication/` | Entidades, valores y errores de Authentication. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Authentication/AccountErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Authentication/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Authorization/` | Autorización de rutas y permisos HTTP. | [docs/features/roles.md](../features/roles.md) | `src/ArquitecturaBaseMultitenant.Domain/Authorization/Permissions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Authorization/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Domain/Common/` | Entidades, valores y errores de uso común. | [docs/rules/multitenancy.md](../rules/multitenancy.md) | `src/ArquitecturaBaseMultitenant.Domain/Common/Entity.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Common/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Capabilities/` | Errores del catálogo de capacidades y del motor de reportes. | [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) | `src/ArquitecturaBaseMultitenant.Domain/Capabilities/CapabilityErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Capabilities/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Domain/Common/` | Entidades, valores y errores de uso común. | [docs/rules/multitenancy.md](../rules/multitenancy.md) | `src/ArquitecturaBaseMultitenant.Domain/Common/Entity.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Common/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Companies/` | Entidades, valores y errores de empresas. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Domain/Tenancy/Company.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Companies/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Features/` | Entidades, valores y errores de Features. | [docs/rules/modulos-habilitados.md](../rules/modulos-habilitados.md) | `src/ArquitecturaBaseMultitenant.Domain/Features/Features.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Features/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Files/` | Archivos privados de organización y de Plataforma. | [docs/rules/archivos.md](../rules/archivos.md) | `src/ArquitecturaBaseMultitenant.Domain/Files/StoredFile.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Files/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Domain/Forms/` | Entidades, valores y errores de los catálogos de Formularios. | [docs/plans/formularios/12-catalogos.md](../plans/formularios/12-catalogos.md) | `src/ArquitecturaBaseMultitenant.Domain/Forms/FormCatalogErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Forms/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Domain/Forms/` | Entidades, valores y errores de los catálogos de Formularios. | [Formularios](../features/formularios.md) | `src/ArquitecturaBaseMultitenant.Domain/Forms/FormCatalogErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Forms/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Invitations/` | Entidades, valores y errores de invitaciones. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Domain/Invitations/Invitation.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Invitations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Legal/` | Entidades, valores y errores de documentos legales. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Legal/AccountDeletionCancelTicket.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Legal/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Messaging/` | Entidades, valores y errores de Messaging. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Messaging/OutboxChannel.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Messaging/AGENTS.md) |
@@ -631,6 +656,7 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Caching/` | Adaptadores técnicos de Redis: la caché compartida y el contador de cuotas. | [docs/rules/cache.md](../rules/cache.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Caching/TenantStatusCache.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Caching/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Conversations/` | Adaptadores apagados de los puertos neutrales de conversación. | [Módulos](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Conversations/DisabledConversationAgent.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Conversations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Features/` | Adaptadores técnicos de Features. | [docs/rules/modulos-habilitados.md](../rules/modulos-habilitados.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Features/TenantFeatureFilter.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Features/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Files/` | Almacenamiento privado local, inspección de contenido, miniaturas y diario de compensación. | [docs/rules/archivos.md](../rules/archivos.md), [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Files/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Idempotency/` | Adaptadores técnicos de idempotencia. | [docs/rules/idempotencia.md](../rules/idempotencia.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Idempotency/IdempotencyStore.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Idempotency/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Identity/` | Adaptadores técnicos de identidad. | [docs/features/identidad.md](../features/identidad.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Identity/ApplicationUser.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Identity/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Identity/Deletion/` | Adaptadores técnicos de identidad / Deletion. | [docs/rules/datos-personales.md](../rules/datos-personales.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Identity/Deletion/LegalAcceptanceDeletionParticipant.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Identity/Deletion/AGENTS.md) |
@@ -638,8 +664,12 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/Templates/` | Adaptadores técnicos de Messaging / correo / Templates. | [docs/rules/textos-y-traducciones.md](../rules/textos-y-traducciones.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/Templates/LoginCode.html` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/Templates/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/` | Módulos opcionales y su composición en la capa. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AnthropicChatClientFactory.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/` | Adaptadores técnicos de módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AnthropicChatClientFactory.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/` | Adaptadores técnicos de módulos / formularios. | [docs/plans/formularios/12-catalogos.md](../plans/formularios/12-catalogos.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Email/` | Renderizado de los avisos del tope del asistente (tablero Mensajes), sobre el armado común de avisos del núcleo. | [docs/rules/textos-y-traducciones.md](../rules/textos-y-traducciones.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Email/AssistantBudgetEmailRenderer.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Email/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Export/` | Exportación Markdown/PDF de chats del asistente. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Export/AssistantExportRenderer.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Export/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/` | Lector y artículos bilingües de ayuda del asistente. | [docs/features/asistente.md](../features/asistente.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/RepositoryHelpArticleReader.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/` | Adaptadores técnicos de módulos / formularios. | [Formularios](../features/formularios.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/` | Adaptadores técnicos de módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Disabled/DisabledWhatsAppAvailability.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/` | Generación de PDF A4 con fuente incrustada. | [docs/rules/archivos.md](../rules/archivos.md), [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/PdfRenderer.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/` | Adaptadores técnicos de persistencia. | [docs/rules/persistencia-ef.md](../rules/persistencia-ef.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/TenantContext.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Identity/` | Configuraciones EF del esquema identidad. | [docs/features/identidad.md](../features/identidad.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Identity/AccountDeletionCancelTicketConfiguration.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Identity/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Platform/` | Configuraciones EF del esquema Plataforma. | [docs/features/plataforma.md](../features/plataforma.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Platform/AccountRecoveryNoticeConfiguration.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Platform/AGENTS.md) |
@@ -659,24 +689,12 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Time/` | Adaptadores técnicos de tiempo. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Time/TimeZoneService.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Time/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.ServiceDefaults/` | Configuración común de observabilidad, resiliencia y salud. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.ServiceDefaults/Extensions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.ServiceDefaults/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/` | Proyecto de pruebas de integración. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/RolesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/` | Pruebas de integración: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantTestData.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/` | Pruebas de integración: módulos / formularios. | [docs/plans/formularios/12-catalogos.md](../plans/formularios/12-catalogos.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/ExplicitRouteInventoryTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/` | Pruebas de integración: módulos / Technical Contribution. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/Persistence/TechnicalContribution.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/` | Pruebas de integración: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/TestControllerApplicationPart.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/` | Proyecto de pruebas de unidad. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/ModuleServiceControlProbe.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/` | Pruebas de unidad: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/AssistantContractValidationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/` | Pruebas de unidad: módulos / formularios. | [docs/plans/formularios/12-catalogos.md](../plans/formularios/12-catalogos.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/UpdateFormCatalogRequestValidatorTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/` | Pruebas de unidad: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/DependencyInjectionTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/` | Proyecto de pruebas de arquitectura. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/ApplicationNamespaceShape.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/` | Pruebas de arquitectura: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/ApplicationServicesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/` | Pruebas de arquitectura: módulos / formularios. | [docs/plans/formularios/12-catalogos.md](../plans/formularios/12-catalogos.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/ModuleControllersTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/` | Pruebas de arquitectura: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/AccessDeclarationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/` | Proyecto de pruebas de unidad. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authorization/RoleAssignmentTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Api/` | Pruebas de integración: Api. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Api/IdempotencyModeContractTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Api/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/` | Pruebas de integración: ingreso. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/AccountGoogleProtocolTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Contracts/` | Pruebas de integración: Contracts. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Contracts/Etapa8ContractTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Contracts/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ErrorHandling/` | Pruebas de integración: Error Handling. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ErrorHandling/CursorErrorMappingTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ErrorHandling/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Features/` | Pruebas de integración: Features. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Features/FeatureAvailabilityPolicyTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Features/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Files/` | Pruebas del almacenamiento privado y sus compensaciones. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Files/LocalFileStoreTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Files/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Hosting/` | Pruebas de integración: Hosting. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Hosting/HealthCheckTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Hosting/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Identity/` | Pruebas de integración: identidad. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Identity/AccountMethodsHttpTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Identity/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Json/` | Pruebas de integración: Json. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Json/DateOnlyTimeOnlyTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Json/AGENTS.md) |
@@ -684,6 +702,10 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Localization/` | Pruebas de integración: Localization. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Localization/LocalizationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Localization/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Messaging/` | Pruebas de integración: Messaging. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Messaging/AccountNoticeTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Messaging/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/` | Pruebas de integración: módulos. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantAuthorizationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/` | Pruebas de integración: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantTestData.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/` | Pruebas de integración: módulos / formularios. | [Formularios](../features/formularios.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/ExplicitRouteInventoryTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/` | Pruebas de integración: módulos / Technical Contribution. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/Persistence/TechnicalContribution.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/` | Pruebas de integración: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/TestControllerApplicationPart.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/` | Pruebas de integración: organización. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/CompaniesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Persistence/` | Pruebas de integración: persistencia. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Persistence/AccountRecoveryNoticeMigrationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Persistence/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/` | Pruebas de integración: Plataforma. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformAccountAdministrationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/AGENTS.md) |
@@ -693,21 +715,31 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/` | Pruebas de integración: Support. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/AccountJourney.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/` | Pruebas de integración: Tenancy. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/AccessStatusCacheTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/` | Pruebas de integración: Test Features. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/Access/BusinessOnlyController.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/` | Fixture privada del recorrido del asistente en Testing aislado. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/` | Pruebas de integración: tiempo. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/TimeZoneServiceTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/` | Proyecto de pruebas de unidad. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/ModuleServiceControlProbe.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/` | Pruebas de unidad: trabajos de fondo. | [docs/rules/trabajos-de-fondo.md](../rules/trabajos-de-fondo.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/DrainGateTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Common/` | Pruebas de unidad: uso común. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Common/CultureProfilesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Common/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Formatting/` | Pruebas de unidad: Formatting. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Formatting/VersionWireFormatterTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Formatting/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Identity/` | Pruebas de unidad: identidad. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Identity/AccountDeletionPolicyTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Identity/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Messaging/` | Pruebas de unidad: Messaging. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Messaging/ChannelContractsTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Messaging/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/` | Pruebas de unidad: módulos. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/AssistantContractValidationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/` | Pruebas de unidad: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/AssistantContractValidationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/` | Pruebas de unidad: módulos / formularios. | [Formularios](../features/formularios.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/UpdateFormCatalogRequestValidatorTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/` | Pruebas de unidad: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/DependencyInjectionTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Persistence/` | Pruebas de unidad: persistencia. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Persistence/FakeUnitOfWorkTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Persistence/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/ReferenceData/` | Pruebas de unidad: datos de referencia. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/ReferenceData/ReferenceDataCatalogTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/ReferenceData/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Resources/` | Pruebas de unidad: Resources. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Resources/ErrorTextsTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Resources/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/` | Pruebas de unidad: Services. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Auth/AccessSwitchPolicyTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/StructuredData/` | Pruebas de unidad: puertos neutrales de datos estructurados y sus versiones apagadas. | [docs/rules/modulos.md](../rules/modulos.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/StructuredData/DisabledStructuredDataPortsTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/StructuredData/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/TestDoubles/` | Pruebas de unidad: Test Doubles. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/TestDoubles/FakeTenantContext.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/TestDoubles/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/` | Proyecto de pruebas de arquitectura. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/ApplicationNamespaceShape.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/` | Pruebas de arquitectura: módulos. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/ApplicationServicesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/` | Pruebas de arquitectura: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/ApplicationServicesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/` | Pruebas de arquitectura: módulos / formularios. | [Formularios](../features/formularios.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/ModuleControllersTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/` | Pruebas de arquitectura: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/AccessDeclarationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Support/` | Pruebas de arquitectura: Support. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Support/CallSites.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Support/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/` | Proyecto de pruebas de unidad. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authorization/RoleAssignmentTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Assistant/` | Pruebas de unidad: asistente. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Assistant/AssistantSnapshotRetentionTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Assistant/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Auditing/` | Pruebas de unidad: auditoría. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Auditing/AuditEntryTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Auditing/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authentication/` | Pruebas de unidad: Authentication. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authentication/LoginAuditTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authentication/AGENTS.md) |
@@ -727,10 +759,3 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Users/` | Pruebas de unidad: Users. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Users/AccountLifecycleTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Users/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/ValueObjects/` | Pruebas de unidad: Value Objects. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/ValueObjects/CultureCodeTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/ValueObjects/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/WhatsApp/` | Pruebas de unidad: WhatsApp. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/WhatsApp/WhatsAppMessageTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/WhatsApp/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Files/` | Almacenamiento privado local, inspección de contenido, miniaturas y diario de compensación. | [docs/rules/archivos.md](../rules/archivos.md), [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Files/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/` | Generación de PDF A4 con fuente incrustada. | [docs/rules/archivos.md](../rules/archivos.md), [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/PdfRenderer.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Export/` | Exportación Markdown/PDF de chats del asistente. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Export/AssistantExportRenderer.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Export/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Email/` | Renderizado de los avisos del tope del asistente (tablero Mensajes), sobre el armado común de avisos del núcleo. | [docs/rules/textos-y-traducciones.md](../rules/textos-y-traducciones.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Email/AssistantBudgetEmailRenderer.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Email/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/` | Lector y artículos bilingües de ayuda del asistente. | [docs/features/asistente.md](../features/asistente.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/RepositoryHelpArticleReader.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Files/` | Pruebas del almacenamiento privado y sus compensaciones. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Files/LocalFileStoreTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Files/AGENTS.md) |
-| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/` | Fixture privada del recorrido del asistente en Testing aislado. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/AGENTS.md) |
