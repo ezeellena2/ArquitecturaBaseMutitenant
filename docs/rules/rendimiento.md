@@ -50,7 +50,7 @@
 - `SortIndexTests` (E2) y `GrowingCollectionContractTests` (E0): cada orden tiene su índice y ninguna lista del contrato crece sin tope.
 - `ConstantQueryCountTests` (E18), con `ConstantQueryRouteInventoryTests` (E18): cada ruta paginada mide sus consultas o está en su línea base, que solo baja.
 - `QueryIndexPlanTests` (E18): los listados de catálogos, formularios y respuestas usan un índice con volumen y con el rol de ejecución.
-- `RequestStatementTimeoutTests` (KAN-725): una sentencia de un pedido se corta en su tope con `General.QueryTimeout`, y un trabajo de fondo que recibe la misma conexión no hereda el tope.
+- `RequestStatementTimeoutTests` (E18, KAN-725): una sentencia de un pedido se corta en su tope con `General.QueryTimeout`, y un trabajo de fondo que recibe la misma conexión no hereda el tope.
 - `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`.
 - `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
 - `LiveNoticesMultiCopyTests` (E18): un aviso confirmado cruza de copia, un rollback no publica y sin Redis llega un `resync` a los 30 segundos.
