@@ -5,7 +5,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 public enum FormActionDeliveryEventKind { Retry, RetryRecipient, Review }
 
 /// <summary>Autoría de un reintento o revisión, independiente del envío vigente y de la retención de la cola.</summary>
-public sealed class FormActionDeliveryEvent : Entity, ITenantOwned
+public sealed class FormActionDeliveryEvent : Entity, ITenantOwned, IGrowsWithoutBound
 {
     private FormActionDeliveryEvent() { }
     private FormActionDeliveryEvent(Guid id) : base(id) { }

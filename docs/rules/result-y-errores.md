@@ -14,6 +14,8 @@ public const string HasUsersCode = "Roles.Role.HasUsers";
 public static Error HasUsers(int userCount) => Error.Conflict(HasUsersCode,
     "The role still has users assigned.", new Dictionary<string, object?> { [UserCountKey] = userCount });
 ```
+### Cuando sí se lanza
+Si el estado solo lo puede producir un bug (una fila sembrada que falta, un pedido sin sesión detrás del permiso), el servicio escribe `?? throw Invariant.Broken("…")` (`Application/Common/Exceptions/Invariant.cs`). Lo que dependa de lo que mandó o puede hacer una persona no es un invariante. Además se reconocen `ConcurrencyConflictException`, el brazo `_ =>` o `default:` de un `switch` y el `throw;` que relanza.
 ### Tipo de error y status
 - Validation 400 · Unauthorized 401 · Forbidden 403 · NotFound 404 · Conflict 409 · PayloadTooLarge 413 · UnprocessableEntity 422 · TooManyRequests 429 · NotImplemented 501 · ServiceUnavailable 503; cualquier otro, 500 (`ProblemDetailsMapper.ToStatusCode`).
 - **Un recurso de otra organización devuelve 404**, nunca 403 ([multitenancy](multitenancy.md)).
@@ -30,7 +32,7 @@ public static Error HasUsers(int userCount) => Error.Conflict(HasUsersCode,
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `throw` por una regla de negocio | las excepciones son para bugs | la revisión (ningún test) |
+| `throw` por una regla de negocio | las excepciones son para bugs | `BusinessExceptionTests` |
 | `IsSuccess ? Ok(...) : BadRequest(...)` a mano en un controller | el status y el ProblemDetails salen del mapper | la revisión (ningún test) |
 | Texto para la persona en `Description` | el texto sale de `Errors.resx` | la revisión (ningún test) |
 | Un código declarado sin su texto en es y en | la persona vería la clave | `ErrorCodeTests`, `ResourceParityTests` |
@@ -41,6 +43,7 @@ public static Error HasUsers(int userCount) => Error.Conflict(HasUsersCode,
 - `Domain/Authorization/RoleErrors.cs` · `Api/ErrorHandling/ControllerResultExtensions.cs`
 ## Lo verifica
 - `ErrorCodeTests` (E0): formato de tres partes, códigos únicos, cada código declarado con su clave y las dos listas de excepciones.
+- `BusinessExceptionTests` (E0, KAN-688): ningún servicio de Application lanza fuera de lo reconocido; lo anterior está contado por archivo en `BusinessExceptionBaseline.txt` y solo baja.
 - `ResourceParityTests` (E1): las mismas claves y los mismos argumentos en es y en.
 - `ErrorHandlingTests` (E1): el status y el ProblemDetails de cada tipo, los errores por campo y la falla inesperada.
 - `ValidationProblemTests` (E1): títulos y detalles traducidos, y la metadata que no pisa `code`, `errors` ni `traceId`.

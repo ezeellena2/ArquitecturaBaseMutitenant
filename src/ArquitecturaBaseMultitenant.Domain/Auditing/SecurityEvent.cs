@@ -5,7 +5,7 @@ using System.Net.Sockets;
 namespace ArquitecturaBaseMultitenant.Domain.Auditing;
 
 /// <summary>Evento de seguridad global y append-only, sin direcciones ni secretos.</summary>
-public sealed class SecurityEvent : Entity
+public sealed class SecurityEvent : Entity, IGrowsWithoutBound
 {
     private SecurityEvent() { }
 

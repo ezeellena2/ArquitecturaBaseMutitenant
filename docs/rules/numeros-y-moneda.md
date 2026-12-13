@@ -32,7 +32,7 @@ public Money Round(int minorUnits) =>
 | `double` o `float` en una entidad | pierden centavos | `DecimalPrecisionTests` |
 | `decimal` sin `HasPrecision` en EF | la base elige la escala | `DecimalPrecisionTests` |
 | Un importe sin moneda | no se sabe cómo redondear ni mostrar | la revisión (ningún test) |
-| `Math.Round` sin `MidpointRounding` | redondea al par sin avisar | la revisión (ningún test) |
+| `Math.Round` sin `MidpointRounding` | redondea al par sin avisar | el build (`BannedSymbols.txt`, para `decimal`) |
 | Una lista o un `switch` de monedas o decimales | salen del catálogo | `ReferenceDataHardcodeTests` |
 | Un porcentaje como `12.5` | es una fracción | la revisión (ningún test) |
 | `ToString("N2")`, `ToString("C")` o `string.Format` con números para mostrar | el formato depende de la cultura | `NoManualFormattingTests` |
@@ -47,6 +47,7 @@ public Money Round(int minorUnits) =>
 ## Copiá de
 - `Domain/ValueObjects/Money.cs` · `Application/Common/Formatting/DisplayFormatter.cs` · `docs/contracts/format-cases.json`
 ## Lo verifica
+- `BannedSymbols.txt` (KAN-689): el build falla con un `Math.Round` o `decimal.Round` de `decimal` sin `MidpointRounding`.
 - `DecimalPrecisionTests` (E1): ninguna entidad usa `double` ni `float` y todo `decimal` tiene precisión.
 - `MoneyTests` (E1): no se opera entre monedas distintas y el redondeo es `AwayFromZero`.
 - `NoManualFormattingTests` (E0): nadie formatea números fuera de `DisplayFormatter` y los serializadores declarados.

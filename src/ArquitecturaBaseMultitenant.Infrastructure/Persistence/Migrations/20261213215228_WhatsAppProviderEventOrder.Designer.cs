@@ -1110,6 +1110,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<int>("MaxConcurrentPlatformKeyTurns")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(50);
+
+                    b.Property<int>("MaxConcurrentTurnsPerOrganization")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10);
+
                     b.Property<int>("MaxFormOffersPerDay")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -1434,6 +1444,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<DateTime?>("QueuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("ScopeTenantId")
                         .HasColumnType("uuid");
 
@@ -1467,7 +1480,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_AssistantTurnWorks_Open")
                         .HasFilter("\"Status\" = 'Pending' OR \"Status\" = 'Running'");
 
+                    b.HasIndex("Funding", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_AssistantTurnWorks_OpenByFunding")
+                        .HasFilter("\"ChannelId\" IS NULL AND (\"Status\" = 'Pending' OR \"Status\" = 'Running')");
+
                     b.HasIndex("OwnerUserId", "ScopeTenantId", "Id");
+
+                    b.HasIndex("ScopeTenantId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_AssistantTurnWorks_OpenByScope")
+                        .HasFilter("\"ChannelId\" IS NULL AND (\"Status\" = 'Pending' OR \"Status\" = 'Running')");
 
                     b.HasIndex("ScopeTenantId", "OwnerUserId", "ChannelId", "ChannelConversationId")
                         .IsUnique()

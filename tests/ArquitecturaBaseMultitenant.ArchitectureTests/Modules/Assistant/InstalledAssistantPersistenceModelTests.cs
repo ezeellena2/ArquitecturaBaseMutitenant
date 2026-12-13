@@ -96,7 +96,7 @@ public sealed class InstalledAssistantPersistenceModelTests
             "Access", "AuthoringHandoffKind", "AuthoringHandoffProposalId", "CallSequence", "CallStarted", "ChannelId",
             "ChannelConversationId", "CreatedAtUtc", "Culture", "DeadlineAtUtc",
             "Effort", "EngineVersion", "Funding",
-            "Id", "LeaseExpiresAtUtc", "LeaseId", "ModelId", "OwnerUserId", "ProviderModelId", "ScopeTenantId",
+            "Id", "LeaseExpiresAtUtc", "LeaseId", "ModelId", "OwnerUserId", "ProviderModelId", "QueuedAtUtc", "ScopeTenantId",
             "SessionStartedAtUtc", "Status", "StopRequested", "TenantKind", "TimeZoneId",
             // 0064 §11: el traceparent W3C de quien pidió el turno, ids de traza y nada del chat.
             "TraceParent",

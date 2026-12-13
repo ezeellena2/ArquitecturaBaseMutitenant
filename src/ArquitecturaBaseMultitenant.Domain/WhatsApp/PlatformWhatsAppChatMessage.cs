@@ -1,7 +1,9 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 /// <summary>Un mensaje de una consulta al número de Plataforma; su texto se guarda mientras exista la conversación (D4).</summary>
-public sealed class PlatformWhatsAppChatMessage : WhatsAppChatMessageBase
+public sealed class PlatformWhatsAppChatMessage : WhatsAppChatMessageBase, IGrowsWithoutBound
 {
     private PlatformWhatsAppChatMessage() { }
 

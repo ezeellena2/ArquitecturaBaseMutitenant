@@ -10,7 +10,36 @@ public interface IAssistantTurnRepository
     Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct);
     /// <summary>El vencimiento del lease de un turno que todavía corre con su lease vivo, o null (KAN-709).</summary>
     Task<DateTime?> FindLiveLeaseExpiryAsync(Guid turnId, DateTime nowUtc, CancellationToken ct);
-    Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct);
+    /// <summary>
+    /// El turno listo de <paramref name="turnId"/>, bloqueado con <c>FOR UPDATE SKIP LOCKED</c> dentro de la transacción del
+    /// llamador; null si no está listo o si otra copia lo tiene bloqueado.
+    /// </summary>
+    Task<AssistantTurnWork?> LockReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct);
+    /// <summary>
+    /// KAN-708: las consultas que ocupan un lugar y las que esperan antes que <paramref name="turn"/>, en su organización y, si
+    /// usa la clave de Plataforma, entre todas las que la usan. Con <paramref name="lockPlaces"/> toma antes los locks de esos
+    /// lugares, así dos copias que admiten a la vez cuentan una después de la otra.
+    /// </summary>
+    Task<AssistantTurnLoad> CountPlacesAsync(AssistantTurnWork turn, DateTime nowUtc, bool lockPlaces, CancellationToken ct);
+
+    /// <summary>
+    /// KAN-708: los locks de los lugares de una organización y, con <paramref name="platformKey"/>, de la clave de Plataforma.
+    /// Los toma también quien libera un lugar antes de despertar, así una consulta que está decidiendo esperar termina de anotarse
+    /// antes de que se busque a quién despertar (sin ellos podría quedar esperando sin nadie que la despierte).
+    /// </summary>
+    Task LockPlacesAsync(Guid? scopeTenantId, bool platformKey, CancellationToken ct);
+    /// <summary>
+    /// KAN-708: la consulta en espera más vieja (<see cref="AssistantTurnWork.QueuedAtUtc"/>) de la organización
+    /// <paramref name="scopeTenantId"/>, bloqueada con <c>FOR UPDATE SKIP LOCKED</c>; sin las de <paramref name="except"/>.
+    /// </summary>
+    Task<AssistantTurnWork?> LockNextQueuedAsync(Guid? scopeTenantId, IReadOnlyCollection<Guid> except, CancellationToken ct);
+    /// <summary>
+    /// KAN-708: la consulta en espera más vieja con la clave de Plataforma cuya organización tiene lugar: corren menos de
+    /// <paramref name="organizationPlaces"/> contando las pendientes más viejas y las de <paramref name="except"/> (las recién
+    /// despertadas). Una de una organización llena no puede arrancar: despertarla dejaría dormida a otra que sí puede.
+    /// </summary>
+    Task<AssistantTurnWork?> LockNextPlatformKeyQueuedAsync(IReadOnlyCollection<Guid> except, int organizationPlaces, DateTime nowUtc,
+        CancellationToken ct);
     Task<AssistantTurnWork?> GetWorkAsync(Guid turnId, bool forUpdate, CancellationToken ct);
     Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct);
     Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct);

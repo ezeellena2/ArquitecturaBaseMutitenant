@@ -1,13 +1,18 @@
 ---
 title: "Preparar las opciones de un catálogo"
 sidebarTitle: "Catálogos y opciones"
-description: "Reutilizá la misma lista de repuestos en varios formularios."
+description: "Armá una lista de opciones, como «Repuestos», y usala en varios formularios."
 orden: 1
 ---
 
+Un catálogo es una lista de opciones que usan las preguntas de elegir. Se arma una vez y la comparten todos los formularios: si cambiás una opción, cambia en todos.
+
 ## Dónde está
 
-**Formularios → Catálogos → Nuevo catálogo**.
+| Para… | Tocá | Pantalla |
+|---|---|---|
+| ver los catálogos | **Gestión de formularios › Catálogos** | **Catálogos** |
+| crear uno | **Nuevo catálogo** | el editor del catálogo |
 
 <Frame caption="Los campos del catálogo definen qué datos tiene cada opción.">
   <img src="/manual/formularios/img/catalogos.jpg" alt="Los campos del catálogo definen qué datos tiene cada opción." />
@@ -15,32 +20,72 @@ orden: 1
 
 ## Antes de empezar
 
-Necesitás administrar catálogos. Buscá primero si ya existe una lista con los datos que necesitás. Revisá qué formularios la usan antes de cambiarla.
+1. Necesitás **Administrar catálogos** para crear y cambiar; con **Ver catálogos** solo los mirás.
+2. Buscá antes si ya existe una lista parecida: en la columna **Lo usan** ves cuántos formularios usan cada catálogo.
 
 ## Paso a paso
 
-1. Nombrá el catálogo “Repuestos”. Definí los campos que distinguen cada opción, por ejemplo código y nombre.
-2. Guardá el catálogo antes de cargar valores en los campos nuevos.
-3. Con **Agregar opción**, cargá dos repuestos con códigos distintos. Revisá el orden y cómo se presenta cada uno a quien responde.
-4. Guardá y volvé a abrir el catálogo. En el formulario, agregá una pregunta para elegir de ese catálogo.
+<Steps>
+  <Step title="Creá el catálogo">
+    Tocá **Nuevo catálogo**, escribí el **Nombre del catálogo** («Repuestos») y elegí **De dónde salen las opciones**:
+    - **Escritas a mano**: para listas que mantiene una persona, como motivos, proveedores o zonas.
+    - **De los miembros**: se arma sola con los miembros de la organización que cumplen los filtros.
+    - **De los contactos de WhatsApp**: se arma sola con los contactos de Clientes, por etiqueta.
+
+    Tocá **Crear catálogo**.
+  </Step>
+  <Step title="Cargá las opciones">
+    En uno escrito a mano, tocá **Agregar opción** y completá el texto (lo que se ve en WhatsApp), el código (identifica la opción al importar) y, si querés, el detalle. Para muchas opciones, tocá **Importar**.
+  </Step>
+  <Step title="Sumá campos, si hacen falta">
+    Con **Agregar campos** le das a cada opción datos propios, como «Precio» o «Zona». Cada campo tiene **Nombre**, **Clave**, **Tipo** y **Papel**: **Dato** se muestra con la opción elegida y **Filtro** decide qué opciones ve cada persona.
+  </Step>
+  <Step title="Revisá cómo se ve en WhatsApp y guardá">
+    En **En WhatsApp** elegís qué va en el título y en la descripción de cada opción. Tocá **Guardar cambios**.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-Cada opción queda disponible según su estado y los filtros del formulario. Si dos personas ven listas distintas, revisá los datos de cada una y las condiciones que limitan las opciones.
+El catálogo queda **Activo** y se puede elegir en una pregunta **Elegir de un catálogo** del editor de formularios. Una opción dada de baja deja de ofrecerse, y lo ya respondido no cambia.
 
 ## Comportamientos no obvios
 
-Al importar una planilla, revisá por separado altas, cambios, bajas y errores antes de aplicar. Si elegís aplicar sin las filas con errores, esas filas quedan afuera. Una propuesta de catálogo pendiente de aprobación todavía necesita activación para su uso.
+<AccordionGroup>
+  <Accordion title="Pegar suma, un archivo reemplaza">
+    En **Importar**, **Pegar desde Excel** suma filas al catálogo. **Subir un archivo** lo reemplaza: lo que no viene se da de baja, no se borra. Antes de aplicar revisás las pestañas **Altas**, **Cambios**, **Bajas** y **Errores**. El archivo puede ser XLSX o CSV en UTF-8, de hasta 10 MiB y 10.000 filas.
+  </Accordion>
+  <Accordion title="Muchas bajas o errores piden confirmar">
+    Si el archivo da de baja muchas opciones o tiene muchas filas con errores, aparece **Antes de aplicar** y tenés que marcar lo que confirmás. **Aplicar sin las filas con errores** deja esas filas afuera.
+  </Accordion>
+  <Accordion title="Un catálogo puede quedar «No se puede usar»">
+    Pasa si no tiene opciones activas, si sus filtros quedaron viejos, si WhatsApp no está disponible (en uno de contactos) o si un rol o una empresa de los filtros ya no existe. El motivo aparece en el estado.
+  </Accordion>
+  <Accordion title="Lo que propone el asistente queda «Por aprobar»">
+    Un catálogo que armó el asistente llega **Por aprobar**, con quién lo pidió y cuándo. Lo podés editar o importar, pero ningún formulario lo usa hasta que tocás **Aprobar y activar**. **Descartar propuesta** lo borra y no se puede deshacer.
+  </Accordion>
+  <Accordion title="Lo que ves depende de tus permisos">
+    En uno de contactos, sin **Atender clientes** no ves los clientes de ejemplo. En uno de miembros, sin **Ver usuarios** ves solo los nombres.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **No se puede borrar: la eligió una respuesta. Podés darla de baja.** Conservá el historial de esa opción.
-- **Otra persona guardó el catálogo. Revisá de nuevo.** Volvé a comparar los cambios antes de aplicar la importación.
+| Mensaje | Qué hacer |
+|---|---|
+| «No se puede borrar: la eligió una respuesta. Podés darla de baja.» | Dala de baja: así se conserva en las respuestas viejas. |
+| «No se puede borrar: la usa un formulario. Podés darla de baja.» | Lo mismo: una opción que usa un filtro de un formulario no se borra. |
+| «Otra persona guardó el catálogo» | Elegí **Ver lo nuevo** o **Seguir editando**; tus cambios se conservan hasta que elijas. |
+| «Llegó a 10.000 opciones, el máximo de un catálogo.» | Partí la lista en dos catálogos o da de baja las que no se usan. |
+| «Guardá o descartá los cambios antes de importar.» | Tocá **Guardar cambios** y volvé a **Importar**. |
 
 ## Para probar
 
-Elegí “Filtro” en una respuesta de prueba. Dale de baja a esa opción. Abrí una carga nueva y la respuesta anterior. La primera debe excluir la opción inactiva y la segunda conservar la selección original.
+Elegí «Filtro» en una respuesta de prueba y después dale de baja a esa opción. En una carga nueva «Filtro» ya no aparece, y la respuesta anterior sigue mostrando «Filtro».
 
 ## Seguí con
 
-[Diseñar el formulario](/manual/formularios/publicar)
+<CardGroup cols={2}>
+  <Card title="Datos de las personas" href="/manual/formularios/datos-de-las-personas">Para que cada persona vea solo sus opciones.</Card>
+  <Card title="Crear y publicar" href="/manual/formularios/publicar">Usá el catálogo en un formulario.</Card>
+</CardGroup>

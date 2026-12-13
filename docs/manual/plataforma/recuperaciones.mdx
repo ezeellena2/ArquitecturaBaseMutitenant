@@ -1,13 +1,15 @@
 ---
 title: "Revisar un pedido de recuperación"
 sidebarTitle: "Recuperaciones"
-description: "Comprobá el método anterior y el nuevo antes de resolver una solicitud."
+description: "Comprobá el método anterior y el nuevo antes de aprobar o rechazar un pedido de «Recuperar mi cuenta»."
 orden: 2
 ---
 
+Cuando una persona pierde el correo o el número con el que entraba, pide **Recuperar mi cuenta** con un método nuevo que ya verificó. El pedido llega acá: si lo aprobás, ese método nuevo pasa a ser el principal de su cuenta.
+
 ## Dónde está
 
-**Plataforma → Recuperaciones**. La persona inicia el trámite desde [Recuperar tu cuenta](/manual/identidad/recuperar-tu-cuenta).
+**Plataforma → Recuperaciones**. Filtrá **Estado** por **Pendientes** y buscá por cuenta, correo o teléfono. La persona inicia el trámite desde [Recuperar tu cuenta](/manual/identidad/recuperar-tu-cuenta).
 
 <Frame caption="Compará el método de ingreso anterior y el nuevo antes de resolver el pedido.">
   <img src="/manual/plataforma/img/recuperaciones.jpg" alt="Compará el método de ingreso anterior y el nuevo antes de resolver el pedido." />
@@ -15,32 +17,69 @@ orden: 2
 
 ## Antes de empezar
 
-Necesitás autorización para resolver recuperaciones. Trabajá solo con un pedido de prueba y métodos controlados por el equipo. Verificar el método nuevo es un paso del trámite. La identidad de la persona requiere revisión aparte.
+1. Necesitás el permiso **Recuperaciones**.
+2. El sistema solo comprueba que la persona tiene el método **nuevo**. Que sea la dueña de la cuenta lo tiene que comprobar tu equipo por su cuenta, antes de aprobar.
 
 ## Paso a paso
 
-1. Abrí el pedido pendiente. Revisá la fecha, **Entraba con** y **Cuenta encontrada**.
-2. Contrastá la cuenta con la solicitud y comprobá el método nuevo verificado. Si no hay cuenta coincidente, solo se puede rechazar.
-3. Elegí la decisión que corresponda después de realizar las verificaciones del equipo. Completá la confirmación de identidad que solicite la pantalla.
-4. Volvé a abrir el pedido y revisá el resultado y **Resolvió**.
+<Steps>
+  <Step title="Abrí el pedido">
+    Tocá **Revisar** en un pedido pendiente.
+  </Step>
+  <Step title="Compará los datos">
+    Mirá la fecha del pedido, **Entraba con** (el método de antes), **Método nuevo** (ya verificado) y **Cuenta encontrada**.
+  </Step>
+  <Step title="Decidí">
+    Escribí el **Motivo** y tocá **Aprobar** o **Rechazar**. Confirmá con el código de tu app si te lo pide.
+  </Step>
+  <Step title="Revisá el resultado">
+    El pedido pasa a **Aprobado** o **Rechazado**. Con **Ver detalle** ves quién lo resolvió en **Resolvió** y el motivo.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-Si aprobás, el método nuevo pasa a ser el principal de la cuenta y se avisa a la persona. Rechazar conserva el método anterior. Las cuentas de operadores se gestionan por separado.
+| Decisión | Qué pasa |
+|---|---|
+| **Aprobar** | El método nuevo pasa a ser el principal de la cuenta; los demás métodos se conservan. Le avisamos al método nuevo y a los otros métodos de la cuenta. La persona entra después con el método nuevo: aprobar no abre una sesión. |
+| **Rechazar** | La cuenta no cambia. Le avisamos al método nuevo. |
+
+Los avisos nunca llevan el motivo.
 
 ## Comportamientos no obvios
 
-Un método que ya pertenece a otra cuenta impide la aprobación. Dos operadores pueden estar mirando un mismo pedido pendiente, pero solo puede quedar resuelto una vez.
+<AccordionGroup>
+  <Accordion title="Sin cuenta, solo se rechaza">
+    Si nadie entraba con el método de antes, **Cuenta encontrada** dice **Ninguna** y **Aprobar** queda apagado.
+  </Accordion>
+  <Accordion title="La cuenta también recibe un aviso al hacerse el pedido">
+    Apenas se hace el pedido, la cuenta recibe «Alguien pidió recuperar tu cuenta» en los métodos que todavía le sirven. Si la persona real no lo pidió, puede escribirle a soporte antes de que lo resuelvas.
+  </Accordion>
+  <Accordion title="Las cuentas de operador no se recuperan acá">
+    Un operador que perdió su método pide ayuda a otro operador. Ver [Operadores](/manual/plataforma/operadores).
+  </Accordion>
+  <Accordion title="Dos operadores a la vez">
+    Dos operadores pueden mirar el mismo pedido, pero solo queda resuelto una vez.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Ese método de ingreso ya es de otra cuenta.** Revisá los datos del pedido.
-- **Ese pedido ya se resolvió.** Actualizá la lista y consultá quién tomó la decisión.
+| Mensaje | Qué hacer |
+|---|---|
+| «Ese método de ingreso ya es de otra cuenta.» | Desde el pedido, alguien sumó ese método a otra cuenta. Rechazá el pedido. |
+| «Ese método de ingreso ya pertenece a esa cuenta.» | La persona ya lo recuperó por otro lado. Rechazá el pedido. |
+| «La cuenta es de un operador de la plataforma: no se recupera desde acá.» | Rechazalo y resolvelo desde [Operadores](/manual/plataforma/operadores). |
+| «Ese pedido ya se resolvió.» | Otro operador lo resolvió: actualizá la lista y mirá **Resolvió**. |
+| «Escribí el motivo.» | El motivo es obligatorio para aprobar y para rechazar. |
 
 ## Para probar
 
-Revisá un pedido sin cuenta coincidente y comprobá que la aprobación no esté disponible. Con un pedido de prueba ya resuelto, volvé a abrirlo y comprobá que no se pueda aplicar una segunda decisión.
+Revisá un pedido sin cuenta coincidente y comprobá que **Aprobar** esté apagado. Con un pedido de prueba con cuenta, aprobalo y entrá en otra pestaña con el método nuevo: tiene que entrar a esa cuenta. Volvé a abrir el pedido resuelto y comprobá que no se puede decidir otra vez.
 
 ## Seguí con
 
-[Comprobar el ingreso desde la cuenta de prueba](/manual/identidad/entrar)
+<CardGroup cols={2}>
+  <Card title="Cuentas" href="/manual/plataforma/cuentas">Las cuentas que necesitan recuperación.</Card>
+  <Card title="Recuperar tu cuenta" href="/manual/identidad/recuperar-tu-cuenta">Lo que hace la persona.</Card>
+</CardGroup>

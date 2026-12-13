@@ -1,0 +1,85 @@
+---
+title: "Configurar la organización y su dominio de correo"
+sidebarTitle: "Configuración"
+description: "Cambiá el nombre, el idioma, la zona horaria y la moneda, y verificá el dominio de correo de tu equipo."
+orden: 6
+---
+
+**Configuración** guarda los datos generales de la organización, que usan las demás pantallas como valores de entrada, y el **dominio de correo**: el dominio propio de tu equipo (por ejemplo `tallersur.com.ar`), que hace que esos correos queden administrados por la organización.
+
+## Dónde está
+
+**Administración** → **Configuración**.
+
+<Frame caption="Cambiá el nombre, el idioma, la zona horaria y la moneda, y verificá el dominio de correo de tu equipo.">
+  <img src="/manual/organizacion/img/configuracion.jpg" alt="Cambiá el nombre, el idioma, la zona horaria y la moneda, y verificá el dominio de correo de tu equipo." />
+</Frame>
+
+## Antes de empezar
+
+- Para ver la configuración necesitás **Ver la configuración**; para cambiarla o administrar el dominio, **Cambiar la configuración**.
+- Para verificar un dominio tenés que poder cargar un registro en su DNS, o pedírselo a quien lo administra.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Revisá los datos">
+    En **Datos de la organización**: **Nombre de la organización**, **Idioma y región predeterminados**, **Zona horaria predeterminada** y **Moneda predeterminada**. Tocá **Guardar cambios**: aparece **Guardamos la configuración.**
+  </Step>
+  <Step title="Agregá el dominio">
+    En **Dominio de correo**, tocá **Agregar dominio**, escribí el **Dominio** y tocá **Siguiente**.
+  </Step>
+  <Step title="Cargá el registro TXT">
+    En **Verificar …**, tocá **Copiar** y cargá ese registro TXT en el DNS del dominio.
+  </Step>
+  <Step title="Comprobá">
+    Tocá **Comprobar**. Si el registro todavía no aparece, el dominio queda **Pendiente**: volvé más tarde con **Verificar**. Cuando aparece, pasa a **Verificado**: **Verificamos ….**
+  </Step>
+</Steps>
+
+## Qué cambia
+
+- El idioma y región, la zona y la moneda son los de entrada de la organización. Una empresa nueva toma esta zona horaria si no elegís otra, y el país del idioma y región define qué identificación fiscal se pide al crear una empresa.
+- Con el dominio **Verificado**, los correos de ese dominio quedan administrados por la organización. La fila dice cuántos: **… correos administrados por …**
+- Una persona con un correo administrado puede entrar con él solo mientras sea miembro activo de la organización.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="El DNS puede tardar">
+    Un registro recién cargado puede tardar un rato en aparecer. Si **Comprobar** no lo encuentra, esperá y volvé a probar.
+  </Accordion>
+  <Accordion title="Quitar el dominio">
+    **Quitar** hace que los correos nuevos del dominio ya no queden administrados. Los que ya lo están siguen igual, así quien se fue no recupera el acceso con ese correo.
+  </Accordion>
+  <Accordion title="Un dominio es de una sola organización">
+    Si otra organización ya registró el dominio, no lo podés agregar.
+  </Accordion>
+  <Accordion title="Para resolver">
+    Un dominio **Pendiente** aparece en el inicio, en **Dominios por verificar**.
+  </Accordion>
+  <Accordion title="Si otra persona guardó antes">
+    Si alguien cambió la configuración mientras la editabas, al guardar se te pide revisar la versión más reciente.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Ingresá un dominio de correo válido.» | Escribí solo el dominio, sin `@` ni `https://`. |
+| «Ese dominio ya está registrado por una organización.» | Revisá que sea el tuyo. |
+| «No encontramos el registro TXT de verificación en el DNS.» | Revisá el registro cargado y esperá un rato. |
+| «No pudimos consultar el DNS ahora. Probá de nuevo en unos minutos.» | Volvé a tocar **Comprobar** más tarde. |
+| «Otra persona cambió esto. Revisá la versión más reciente antes de guardar.» | Mirá los datos actuales y volvé a guardar. |
+
+## Para probar
+
+Con un dominio de prueba que controles, agregalo y tocá **Comprobar** sin cargar el TXT: queda **Pendiente** y aparece en **Para resolver**. Cargá el TXT y comprobá de nuevo: pasa a **Verificado** y sale de **Para resolver**.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Empresas y sus miembros" href="/manual/organizacion/empresas">Crear empresas con estos valores.</Card>
+  <Card title="Usuarios" href="/manual/organizacion/usuarios">Qué pasa al quitar a alguien con un correo administrado.</Card>
+</CardGroup>

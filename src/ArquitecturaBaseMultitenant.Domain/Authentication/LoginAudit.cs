@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Domain.Authentication;
 
 /// <summary>Intento append-only sin dirección, código ni detalle de una excepción.</summary>
-public sealed class LoginAudit : Entity
+public sealed class LoginAudit : Entity, IGrowsWithoutBound
 {
     private LoginAudit() { }
 

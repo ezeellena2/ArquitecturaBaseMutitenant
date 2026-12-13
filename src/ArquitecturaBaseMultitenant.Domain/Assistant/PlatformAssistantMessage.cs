@@ -1,6 +1,8 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
-public sealed class PlatformAssistantMessage : AssistantMessageBase
+public sealed class PlatformAssistantMessage : AssistantMessageBase, IGrowsWithoutBound
 {
     private PlatformAssistantMessage() { }
 

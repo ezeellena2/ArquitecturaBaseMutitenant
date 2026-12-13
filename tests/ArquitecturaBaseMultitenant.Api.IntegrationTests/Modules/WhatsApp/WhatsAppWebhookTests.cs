@@ -585,9 +585,13 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
     {
         // KAN-676 (revisión del #76): GREEN de las 300 después de GREEN de las 200 solo mueve la hora. Ese guardado también
         // registra su evento de seguridad; sin él la auditoría rechaza el guardado y el aviso falla en cada reintento.
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        // Base propia: el alta siembra la configuración de Plataforma, y en la base de la clase eso fijaría las cuotas que las
+        // pruebas de cuota toman de arranque.
+        await using var isolatedFactory = new ApiFactory();
+        await isolatedFactory.InitializeAsync();
+        await using var host = WhatsAppAttentionJourney.Host(isolatedFactory, new FakeGraph());
         using var owner = WhatsAppAttentionJourney.Client(host);
-        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(isolatedFactory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
         using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
             Assert.Equal(HttpStatusCode.Created, connected.StatusCode);

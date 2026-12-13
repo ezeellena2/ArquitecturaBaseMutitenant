@@ -1,13 +1,19 @@
 ---
 title: "Diseñar y publicar un formulario"
 sidebarTitle: "Crear y publicar"
-description: "Elegí destinatarios, preguntas y canal. Identificá qué versión pueden responder."
+description: "Elegí para quién es, armá las preguntas y publicalo en la app o por WhatsApp."
 orden: 2
 ---
 
+Un formulario se arma en un borrador y se publica por versiones. Quien responde usa siempre la última versión publicada: lo que cambiás en el borrador no se ve hasta que publicás de nuevo.
+
 ## Dónde está
 
-En **Formularios**, elegí **Nuevo formulario**. Para reutilizar un diseño, abrí **Biblioteca**, revisá la plantilla y elegí **Usar esta plantilla**.
+| Para… | Tocá | Pantalla |
+|---|---|---|
+| empezar de cero | **Gestión de formularios › Formularios › Nuevo formulario › Desde cero** | **Nuevo formulario** |
+| partir de un modelo | **Nuevo formulario › Desde una plantilla** | **Biblioteca de formularios**: ver [Biblioteca](/manual/formularios/biblioteca) |
+| cambiar uno que ya existe | el formulario en la lista, pestaña **Diseño** | el editor |
 
 <Frame caption="En el editor elegís quién responde y dónde se completa el formulario.">
   <img src="/manual/formularios/img/publicar.jpg" alt="En el editor elegís quién responde y dónde se completa el formulario." />
@@ -15,37 +21,76 @@ En **Formularios**, elegí **Nuevo formulario**. Para reutilizar un diseño, abr
 
 ## Antes de empezar
 
-Necesitás administrar formularios. Si la plantilla trae catálogos, revisá también el permiso para administrarlos. Definí si van a responder miembros, clientes o ambos.
+1. Para diseñar necesitás **Diseñar formularios**, y para publicar, **Publicar formularios**.
+2. Si una pregunta va a elegir de una lista, [prepará el catálogo](/manual/formularios/catalogos) antes.
+3. Para publicar por WhatsApp, la organización tiene que tener un número conectado.
 
 ## Paso a paso
 
-1. Escribí el nombre y revisá **Para quién es**. En el ejemplo, elegí a los miembros de la organización.
-2. Agregá “Repuesto” desde el catálogo y “Cantidad” como número obligatorio. Si una pregunta depende de otra, probá cada opción en la vista previa.
-3. Elegí **Guardar borrador**. Volvé a abrirlo y revisá las preguntas y las reglas que haya traído la plantilla.
-4. En **Dónde se completa**, elegí **Solo en la app** para el ejemplo. Pulsá **Publicar en la app** y verificá el número de versión.
+<Steps>
+  <Step title="Completá los datos del formulario">
+    Escribí el **Nombre** y elegí **Para quién es**: **Empleados**, **Clientes** o **Empleados y clientes**. El **Prefijo de numeración** es opcional: si lo dejás vacío, sugerimos uno libre con el nombre.
+  </Step>
+  <Step title="Agregá las preguntas">
+    Tocá **Agregar pregunta**, escribí la **Pregunta** y elegí el **Tipo de respuesta**: Texto corto, Texto largo, Número, Fecha, Sí o no, Elegir una, Elegir varias, Foto, Documento, Cálculo, Bloque, Ubicación o Correo. Con **Agregar título** separás el formulario en secciones. Marcá **Obligatoria** donde corresponda.
+  </Step>
+  <Step title="Guardá">
+    Tocá **Guardar borrador** (o **Guardar cambios** en uno que ya existe).
+  </Step>
+  <Step title="Elegí dónde se completa y publicá">
+    En **Dónde se completa**, elegí **En la app y por WhatsApp** o **Solo en la app**, y tocá **Publicar en WhatsApp** o **Publicar en la app**. Revisá **Qué se publica**, los **Problemas** y los **Avisos**, y confirmá con **Publicar versión N**.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-| Situación | Qué esperar |
+| Situación | Qué pasa |
 |---|---|
-| Solo guardaste un borrador | Quien responde sigue usando la versión publicada, si existe. |
-| Solo miembros, sin número conectado | Se puede publicar en la app. |
-| Miembros y clientes, sin número conectado | La publicación en la app permite la carga de miembros. El canal de clientes queda pendiente. |
-| Solo clientes | Hoy responden por WhatsApp. Sin número conectado, no se completa la publicación para clientes. |
+| Solo guardaste el borrador | Quien responde sigue usando la versión publicada, si hay una. |
+| Publicaste solo en la app | Sale al instante: la etiqueta dice **Publicado · versión N**. |
+| Publicaste por WhatsApp | La etiqueta dice **Publicando la versión N** hasta que WhatsApp confirma; después, **Publicado · versión N**. |
+| Para empleados, sin número conectado | Se publica solo en la app, con el aviso «La organización no tiene un número de WhatsApp conectado. Para mandarlo cuando se conecte, hay que volver a publicar.» |
+| Solo para clientes, sin número conectado | No se puede publicar: los clientes responden solo por WhatsApp. |
+
+El prefijo queda fijo al publicar la primera versión: las respuestas se numeran, por ejemplo, REP-000001.
 
 ## Comportamientos no obvios
 
-Con WhatsApp, **Publicando** indica que el resultado todavía está pendiente. Usá **Consultar publicación** antes de repetir el intento. Conectar un número después de publicar solo en la app requiere volver a publicar para incorporar ese canal.
+<AccordionGroup>
+  <Accordion title="Si WhatsApp no contesta claro">
+    **Sin confirmar · versión N** quiere decir que todavía no sabemos si WhatsApp la recibió: lo seguimos consultando solos, y **Consultar publicación** pregunta ya. Si queda **Necesita revisión**, buscalo en el administrador de WhatsApp de Meta y tocá **Salió** o **No salió**. **Descartar esta publicación** la deja como no publicada.
+  </Accordion>
+  <Accordion title="Conectar un número después">
+    Si publicaste solo en la app y después conectás un número, tenés que volver a publicar para que salga por WhatsApp.
+  </Accordion>
+  <Accordion title="Lo que WhatsApp no muestra">
+    WhatsApp muestra hasta 20 opciones en una pregunta de elegir varias, no muestra listas que dependen de otra respuesta y pide una sola ubicación. Si el formulario usa algo de eso, la publicación lo marca en **Problemas** con **Ir a la pregunta**, o podés **Pasar a «Solo en la app»**.
+  </Accordion>
+  <Accordion title="La vista oficial">
+    Con el formulario publicado por WhatsApp, **Ver vista oficial** muestra cómo lo ve quien lo recibe, tal como lo arma WhatsApp.
+  </Accordion>
+  <Accordion title="Una sola publicación a la vez">
+    Mientras una versión se está publicando no se puede publicar otra: «Ya hay una publicación en curso para este formulario.»
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Escribí el nombre del formulario.** Completá el nombre del diseño.
-- **No se pudo publicar**. Revisá el motivo y qué versión sigue activa antes de volver a intentarlo.
+| Mensaje | Qué hacer |
+|---|---|
+| «Escribí el nombre del formulario.» | Completá el **Nombre**. |
+| «Agregá al menos una pregunta para publicar.» | Sumá una pregunta y guardá. |
+| «Primero guardá los cambios.» | Tocá **Guardar cambios** y volvé a publicar. |
+| «Este formulario es solo para clientes, y ellos responden por WhatsApp. Conectá un número o cambiá «Para quién es».» | Conectá un número en WhatsApp o elegí **Empleados**. |
+| «No se pudo publicar la versión N» | Abrí el motivo; si dice que la cuenta no está disponible, revisá el número en WhatsApp › Números y publicá de nuevo. La versión anterior sigue activa. |
 
 ## Para probar
 
-Publicá una primera versión, agregá otra pregunta al borrador y abrí una carga desde otra cuenta. La pregunta nueva solo debe aparecer después de publicar la siguiente versión. Comprobá también que un formulario exclusivo para clientes no habilite su carga web por un empleado.
+Publicá una primera versión solo en la app y agregá otra pregunta al borrador. Desde otra cuenta, abrí **Cargar**: la pregunta nueva no aparece hasta que publicás la versión 2.
 
 ## Seguí con
 
-[Cargar una respuesta](/manual/formularios/cargar) · [Configurar la aprobación](/manual/formularios/aprobar)
+<CardGroup cols={2}>
+  <Card title="Cargar una respuesta" href="/manual/formularios/cargar">Completarlo desde la app.</Card>
+  <Card title="Reglas y aprobaciones" href="/manual/formularios/aprobar">Que una respuesta pida aprobación o arme un PDF.</Card>
+</CardGroup>
