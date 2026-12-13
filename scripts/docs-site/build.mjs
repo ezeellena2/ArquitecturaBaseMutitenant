@@ -15,8 +15,10 @@ const githubBlob = 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blo
 export const sections = [
   { tab: 'Desarrollo', groups: [
     { group: 'Desarrollo', dir: 'architecture', pages: ['architecture/README'] },
-    { group: 'Arquitectura', dir: 'architecture', pages: ['architecture/backend', 'architecture/multitenancy', 'architecture/trabajos-de-fondo', 'architecture/datos-de-referencia', 'architecture/estandares', 'architecture/arbol'] },
-    { group: 'Áreas', dir: 'features', first: ['identidad', 'roles'] },
+    { group: 'Arquitectura', dir: 'architecture', pages: ['architecture/backend', 'architecture/multitenancy', 'architecture/datos-de-referencia', 'architecture/estandares', 'architecture/arbol'] },
+    { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/hangfire', 'architecture/wolverine'] },
+    { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio', 'features/organizaciones', 'features/roles', 'features/sitio-publico', 'features/plataforma'] },
+    { group: 'Módulos y contratos', dir: 'features', pages: ['features/formularios', 'features/whatsapp', 'features/asistente', 'features/reportes', 'features/mcp', 'features/contrato-http'] },
     { group: 'Recetas', dir: 'guides', pages: ['guides/leer-backend', 'guides/agregar-un-area', 'guides/permiso-nuevo', 'guides/prefijo-de-backend', 'guides/migracion', 'guides/agregar-una-accion-al-asistente', 'guides/agregar-una-herramienta-al-asistente', 'guides/e2e-whatsapp', 'guides/quitar-whatsapp', 'guides/quitar-formularios', 'guides/quitar-asistente', 'guides/quitar-integraciones'] },
     { group: 'Operación', dir: 'operations', first: [] },
     { group: 'Cómo trabajamos', dir: 'guides', pages: ['guides/conducir-una-etapa', 'guides/etapa-en-paralelo', 'guides/revisar-arquitectura', 'guides/bot-de-desarrollo', 'architecture/arnes', 'guides/agregar-un-arnes'] },
@@ -29,6 +31,14 @@ const publishedDirs = new Set(sections.flatMap(s => s.groups.map(g => g.dir)));
 // El manual (docs/manual/<área>/*.mdx) es la pestaña «Cómo funciona»: una carpeta por área, escrita
 // para quien usa el producto. Va en MDX tal cual (pasos, recuadros, tarjetas), sin escapar.
 const manualDir = 'manual';
+// Las fichas conservan su URL y su contenido técnico. El enlace lleva a la tarea correspondiente.
+const manualForFeature = {
+  identidad: 'identidad/index', personal: 'identidad/persona-o-empresa',
+  inicio: 'organizacion/index', organizaciones: 'organizacion/usuarios', roles: 'organizacion/roles',
+  'sitio-publico': 'organizacion/pagina-publica', plataforma: 'plataforma/index',
+  formularios: 'formularios/index', whatsapp: 'whatsapp/index', asistente: 'asistente/index',
+  reportes: 'asistente/reportes', mcp: 'organizacion/integraciones',
+};
 const frontmatterField = (src, field) => src.match(new RegExp(`^${field}:\\s*"?(.*?)"?\\s*$`, 'm'))?.[1];
 
 export function manualGroups(root = docsRoot) {
@@ -113,7 +123,13 @@ export function convert(source, fileRel) {
   // El estado de una decisión va en un recuadro: amarillo si ya no rige.
   const withState = fileRel.startsWith('decisions/') ? withRule.replace(/^\*\*Estado:\*\* (.+)$/m, (_, rest) =>
     /^reemplazada/.test(rest) ? `<Warning>\n**Estado:** ${rest}\n</Warning>` : `<Info>\n**Estado:** ${rest}\n</Info>`) : withRule;
-  return `---\ntitle: ${JSON.stringify(title)}\n---\n\n${withState.replace(/^\n+/, '')}`;
+  const topic = fileRel.startsWith('decisions/') && title.match(/^ADR \d+ · (.+)$/)?.[1];
+  const sidebar = topic ? `sidebarTitle: ${JSON.stringify(topic)}\n` : '';
+  const guide = fileRel.startsWith('features/') && manualForFeature[path.posix.basename(fileRel, '.md')];
+  const links = guide
+    ? `<Tip>¿Querés usar o probar esta función? [Ver el manual](/manual/${guide}) · [Recorridos de QA](/manual/pruebas/index)</Tip>\n\n`
+    : '';
+  return `---\ntitle: ${JSON.stringify(title)}\n${sidebar}---\n\n${links}${withState.replace(/^\n+/, '')}`;
 }
 
 // Una carpeta con portada agrupada (byIndex): cada «## Grupo» de su README es un grupo del menú, con las
@@ -124,7 +140,9 @@ export function indexGroups(dir, root = docsRoot) {
   for (const part of index.split(/^## /m).slice(1)) {
     const [heading, ...rest] = part.split('\n');
     // Solo cuentan las filas de las tablas: una lista o un párrafo puede nombrar páginas de otros grupos.
-    const rows = rest.filter(line => line.startsWith('|')).join('\n');
+    // La primera celda identifica la decisión. Las demás pueden citar decisiones de otros temas.
+    const rows = rest.filter(line => line.startsWith('|'))
+      .map(line => dir === 'decisions' ? line.split('|')[1] : line).join('\n');
     const pages = [...new Set([...rows.matchAll(/\]\(([\w-]+)\.md\)/g)].map(m => m[1]))];
     if (pages.length) groups.push({ group: heading.trim(), pages: pages.map(n => `${dir}/${webName(n)}`) });
   }
