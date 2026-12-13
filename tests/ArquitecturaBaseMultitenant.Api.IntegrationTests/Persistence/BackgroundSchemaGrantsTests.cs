@@ -24,6 +24,10 @@ public sealed partial class BackgroundSchemaGrantsTests(ApiFactory factory)
     [
         "messaging.wolverine_queue_work",
         "messaging.wolverine_queue_work_scheduled",
+        "messaging.wolverine_queue_outbox",
+        "messaging.wolverine_queue_outbox_scheduled",
+        "messaging.wolverine_queue_files",
+        "messaging.wolverine_queue_files_scheduled",
     ];
 
     static partial void ContributeAssistantMessagingTables(List<string> tables);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using JasperFx;
 using Microsoft.AspNetCore.TestHost;
@@ -34,7 +35,8 @@ public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
     public async Task Migrated_messaging_schema_matches_wolverine_configuration_and_runs_in_api_factory()
     {
         var ct = TestContext.Current.CancellationToken;
-        var expectedDedicatedQueues = new List<string>();
+        // Las colas del núcleo para lo que espera a un proveedor (KAN-694 y KAN-698), además de work.
+        var expectedDedicatedQueues = new List<string> { CoreQueueNames.Outbox, CoreQueueNames.Files };
         ContributeAssistantQueues(expectedDedicatedQueues);
         ContributeFormsQueues(expectedDedicatedQueues);
         ContributeWhatsAppQueues(expectedDedicatedQueues);

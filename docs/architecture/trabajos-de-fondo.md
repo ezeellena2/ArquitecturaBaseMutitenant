@@ -16,7 +16,10 @@ Las preguntas para cada trabajo salen de ahí: ¿una organización ruidosa frena
 | Lugar | Lugares por copia | Quién lo usa | Plazo |
 |---|---|---|---|
 | Cola `work` | 4 (`Queues:WorkParallelMessages`) | todo lo que no declara otra cola | 60 s si el mensaje no dice otro |
-| Cola `whatsapp` | 2 | descargas del chat y copia de avisos de formularios | según el mensaje |
+| Cola `outbox` | 1 | el drenaje de correo y WhatsApp (`KAN-694`) | 60 s |
+| Cola `files` | 2 | el borrado de archivos liberados (`KAN-698`) | 60 s |
+| Cola `whatsapp` | 2 | descargas del chat, copia de avisos de formularios, disparo de difusiones y retiro de Flows (`KAN-696`, `KAN-697`) | según el mensaje |
+| Cola `whatsappinbound` | 1 | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 3 min |
 | Cola `whatsappassistant` | 2 | IA del chat de WhatsApp y transcripción de audios | 2 min |
 | Cola `forms` | **1** (en serie) | publicaciones, acciones, reconciliaciones y avisos de Formularios | 30 min la publicación, 60 s lo demás |
 | Cola `assistant` | 4 (`TurnsPerCopy`) | turnos del Asistente | 3 min 30 s |
@@ -32,10 +35,10 @@ Veredicto: **bien**, **reservas** (anda, con un riesgo acotado o ya con ticket) 
 
 | # | Trabajo | Tipo y lugar | Lo dispara | Espera de afuera | Veredicto | Tickets |
 |---|---|---|---|---|---|---|
-| 1 | `messaging.drain-outbox` | mensaje, `work` | cada guardado con un correo o WhatsApp | correo, Meta (hasta 60 s por envío) | reservas | `KAN-694`, `KAN-490` |
+| 1 | `messaging.drain-outbox` | mensaje, `outbox` | cada guardado con un correo o WhatsApp | correo, Meta (hasta 60 s por envío) | reservas | `KAN-694`, `KAN-490` |
 | 2 | `identity.notify-account-recovery` | mensaje, `work` | pedido de «Recuperar mi cuenta» | nada (va al outbox) | bien | — |
 | 3 | `messaging.outbox-retention` | reloj, 03:30 | — | nada | reservas | `KAN-711` |
-| 4 | `whatsapp.drain-inbound` | mensaje, `work` | cada webhook de Meta | Meta (archivos de Flow) | reservas | `KAN-695` |
+| 4 | `whatsapp.drain-inbound` | mensaje, `whatsappinbound` | cada webhook de Meta | Meta (archivos de Flow) | reservas | `KAN-695` |
 | 5 | `whatsapp.download-chat-media` | mensaje, `whatsapp` | cada adjunto que llega | Meta, hasta 90 s | mal | `KAN-669` |
 | 6 | `whatsapp.transcribe-chat-audio` | mensaje, `whatsappassistant` | cada audio | proveedor de voz | reservas | `KAN-706` |
 | 7 | `whatsapp.run-assistant-turn` | mensaje, `whatsappassistant` | cada mensaje del chat (agrupa la ráfaga) | IA | reservas | `KAN-706` |
@@ -43,9 +46,9 @@ Veredicto: **bien**, **reservas** (anda, con un riesgo acotado o ya con ticket) 
 | 9 | `whatsapp.resend-lost-flow-reply` | mensaje, `work` | Meta avisa que perdió una respuesta de Flow | nada (outbox) | mal | `KAN-704` |
 | 10 | `whatsapp.check-waiting-notices` | mensaje, `work` | cada chat que empieza a esperar | nada (outbox) | reservas | `KAN-669` |
 | 11 | `whatsapp.waiting-notice` | reloj, cada 15 min | — | nada | bien | — |
-| 12 | `whatsapp.trigger-broadcast` | mensaje, `work` | crear o reanudar una difusión | Meta, hasta 20 consultas | mal | `KAN-696` |
+| 12 | `whatsapp.trigger-broadcast` | mensaje, `whatsapp` | crear o reanudar una difusión | Meta, hasta 20 consultas | mal | `KAN-696` |
 | 13 | `whatsapp.broadcast` | reloj, cada 5 min | — | Meta, en serie por organización | mal | `KAN-696` |
-| 14 | `whatsapp.check-flow-deprecation` | mensaje, `work` | retirar una versión de formulario | Meta, hasta 20 llamadas | mal | `KAN-697` |
+| 14 | `whatsapp.check-flow-deprecation` | mensaje, `whatsapp` | retirar una versión de formulario | Meta, hasta 20 llamadas | mal | `KAN-697` |
 | 15 | `whatsapp.flow-deprecation` | reloj, cada 15 min | — | Meta, en serie | reservas | `KAN-697` |
 | 16 | `whatsapp.template-sync` | reloj, cada hora | — | Meta, todas las cuentas en serie | mal | `KAN-703` |
 | 17 | `whatsapp.flow-session-cleanup` | reloj, cada hora | — | nada | reservas | `KAN-711` |
@@ -58,7 +61,7 @@ Veredicto: **bien**, **reservas** (anda, con un riesgo acotado o ya con ticket) 
 | 24 | `assistant.budget-alerts` | reloj, cada 10 min | — | nada | bien | — |
 | 25 | `assistant.retention` | reloj, cada 15 min | — | almacén | reservas | `KAN-682`, `KAN-711` |
 | 26 | `assistant.snapshot-retention` | reloj, cada 15 min | — | nada | reservas | `KAN-711` |
-| 27 | `files.delete-stored-files` | mensaje, `work` | liberar archivos | almacén | reservas | `KAN-698` |
+| 27 | `files.delete-stored-files` | mensaje, `files` | liberar archivos | almacén | reservas | `KAN-698` |
 | 28 | `files.safety-net` | reloj, cada hora | — | almacén | mal | `KAN-707`, `KAN-670` |
 | 29 | `identity.account-deletion` | reloj, cada hora | — | nada | reservas | — |
 | 30 | `identity.retention` | reloj, 03:10 | — | nada | mal | `KAN-710`, `KAN-711` |

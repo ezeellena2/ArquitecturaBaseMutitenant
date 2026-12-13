@@ -8,5 +8,7 @@ public sealed partial class BackgroundSchemaGrantsTests
         tables.Add("messaging.wolverine_queue_whatsapp_scheduled");
         tables.Add("messaging.wolverine_queue_whatsappassistant");
         tables.Add("messaging.wolverine_queue_whatsappassistant_scheduled");
+        tables.Add("messaging.wolverine_queue_whatsappinbound");
+        tables.Add("messaging.wolverine_queue_whatsappinbound_scheduled");
     }
 }
