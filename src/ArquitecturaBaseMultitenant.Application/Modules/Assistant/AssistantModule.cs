@@ -69,6 +69,7 @@ public static class AssistantModule
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, AssistantAccountDeletionParticipant>();
         services.AddScoped<IAssistantTurnService, AssistantTurnService>();
         services.AddScoped<IAssistantTurnDiscoveryService, AssistantTurnDiscoveryService>();
+        services.AddScoped<IAssistantTurnQueueService, AssistantTurnQueueService>();
         services.AddScoped<IAssistantTurnExecutionService, AssistantTurnExecutionService>();
         services.AddScoped<IQueuedMessageConsumer<ExecuteAssistantTurn>>(provider =>
             provider.GetRequiredService<IAssistantTurnExecutionService>());
@@ -77,6 +78,7 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnRequester>();
         services.AddScoped<AssistantTurnAdmissionGuard>();
         services.AddScoped<AssistantTurnSignalIssuer>();
+        services.AddScoped<AssistantTurnQueueGuard>();
         services.AddScoped<ILiveNoticeTopicGuard, AssistantLiveNoticeGuard>();
         services.AddScoped<AssistantTurnWriter>();
         services.AddScoped<AssistantExecutionIdentityResolver>();

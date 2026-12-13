@@ -138,6 +138,7 @@ Un tope, un plazo, un cupo, una espera o un valor por defecto de una regla de ne
 | El nombre de la app, el remitente y el logo de los correos y del bot (273) | Plataforma › Configuración, «Nombre y correos» | `Email:AppName`, `Email:Smtp:FromName` y `Email:LogoUrl` |
 | Las conversaciones del Inicio | el `retentionDays` del asistente de cada organización | ninguno |
 | Las cuotas de los doce perfiles | Plataforma › Configuración (E9) | `RateLimiting:<Perfil>`, solo para el seed |
+| Las consultas al Asistente a la vez: 10 por organización y 50 con la clave de IA de Plataforma (KAN-708) | Plataforma › IA, «Consultas a la vez» | ninguno: sin fila o sin dato, los de defecto |
 
 **Lo que se queda en `appsettings` o en el código, con su motivo:**
 

@@ -36,6 +36,8 @@ internal sealed partial class AssistantTurnWriter
         if (completed.IsFailure) return completed;
         work.Finish(status);
         signals.StageNotice(Owner, id);
+        // KAN-708: el lugar que deja lo toma la que espera.
+        await signals.WakeAfterFinishAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         // Deletion can race a provider callback; no deleted content is reconstructed.
         if (!mayWriteContent) return Result.Success();
         var safe = await privacy.CheckAsync(Owner, [], ct);
@@ -89,6 +91,7 @@ internal sealed partial class AssistantTurnWriter
         if (completed.IsFailure) return completed;
         work.Finish("Failed");
         signals.StageNotice(owner, id);
+        await signals.WakeAfterFinishAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         var turn = await turns.GetAsync(owner, work.Access, id, true, ct);
         if (turn is not null)
         {

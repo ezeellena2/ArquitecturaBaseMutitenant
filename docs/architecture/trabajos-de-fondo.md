@@ -14,10 +14,11 @@ Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Wolve
 | Cola `whatsappassistant` | 2 | IA y audios del chat de WhatsApp, y documentos que llegan por el chat | 60 s |
 | Cola `formpublications` | 1, en serie (`Forms:PublicationWorkerEnabled` la apaga) | las publicaciones de Formularios (`KAN-699`) | 60 s |
 | Cola `forms` | 2 (`Forms:ActionWorkerEnabled` la apaga) | acciones y documentos de Formularios | 60 s |
-| Cola `assistant` | 4 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente | 60 s |
+| Cola `assistant` | 25 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente, con lugares por organización y por clave de Plataforma (`KAN-708`) | 60 s |
 | Hangfire | 2 workers (`ScheduledJobs:WorkerCount`) | los trabajos por reloj, todos juntos | sin plazo: corre hasta terminar |
 
 - **Las colas atienden en orden de llegada:** ninguna reparte por organización. El turno por organización está decidido en la [ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md) y todavía no está programado.
+- **Los turnos del Asistente tienen lugares (`KAN-708`):** hasta 10 consultas a la vez por organización y hasta 50 entre todas las que usan la clave de Plataforma, configurables en Plataforma › IA. El turno sin lugar queda pendiente y en espera (`QueuedAtUtc`), sin lease y sin ocupar un lugar de la cola; lo despierta la consulta que termina, o la que empieza con lugar de sobra, y el stream le manda `queue` con cuántas tiene antes. Por eso la cola tiene 25 lugares por copia: un turno casi solo espera al proveedor ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) §6). Los turnos del chat de WhatsApp no cuentan para estos lugares.
 - **Hangfire corre cada trabajo una vez entre copias,** con un lock de PostgreSQL por id; si la vuelta anterior sigue corriendo, saltea la nueva. Un trabajo que recorre organizaciones lo hace de a una, con `TenantJobRunner`.
 - **El cron es UTC.**
 

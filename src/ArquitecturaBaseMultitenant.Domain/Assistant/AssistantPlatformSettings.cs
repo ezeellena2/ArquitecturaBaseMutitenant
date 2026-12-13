@@ -25,6 +25,10 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
     public int MaxRepliesPerDay { get; private set; } = AssistantAgentLimits.PlatformRepliesPerDay;
     public int MaxFormOffersPerDay { get; private set; } = AssistantAgentLimits.MaxCount;
     public int RetentionDays { get; private set; } = AssistantFeature.DefaultRetentionDays;
+    /// <summary>Las consultas de una organización que corren a la vez; las demás esperan su turno (KAN-708).</summary>
+    public int MaxConcurrentTurnsPerOrganization { get; private set; } = AssistantTurnPlaces.DefaultPerOrganization;
+    /// <summary>Las consultas con la clave de Plataforma que corren a la vez, sumando todas las organizaciones (KAN-708).</summary>
+    public int MaxConcurrentPlatformKeyTurns { get; private set; } = AssistantTurnPlaces.DefaultPlatformKey;
     public Money MonthlyOrganizationBudget { get; private set; } = null!;
     public Money? MonthlyPersonalBudget { get; private set; }
     [NotAudited] public byte[]? EncryptedApiKey { get; private set; }
@@ -57,6 +61,12 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
         MaxReplyLength = length ?? MaxReplyLength;
         MaxRepliesPerDay = replies ?? MaxRepliesPerDay;
         MaxFormOffersPerDay = offers ?? MaxFormOffersPerDay;
+    }
+
+    public void UpdateTurnPlaces(int? perOrganization, int? platformKey)
+    {
+        MaxConcurrentTurnsPerOrganization = perOrganization ?? MaxConcurrentTurnsPerOrganization;
+        MaxConcurrentPlatformKeyTurns = platformKey ?? MaxConcurrentPlatformKeyTurns;
     }
 
     public void ReplaceKey(byte[]? encryptedKey, string? suffix)

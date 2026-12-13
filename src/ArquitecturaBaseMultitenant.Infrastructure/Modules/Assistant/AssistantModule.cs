@@ -30,6 +30,7 @@ public static class AssistantModule
         services.AddScoped<AssistantSettingsReader>();
         services.AddScoped<IAssistantSettingsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
         services.AddScoped<IAssistantAgentLimitsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
+        services.AddScoped<IAssistantTurnPlacesReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
         services.AddScoped<IAssistantTurnRepository, AssistantTurnRepository>();
         services.AddScoped<AssistantTurnStore, TenantAssistantTurnStore>();
         services.AddScoped<AssistantTurnStore, PlatformAssistantTurnStore>();

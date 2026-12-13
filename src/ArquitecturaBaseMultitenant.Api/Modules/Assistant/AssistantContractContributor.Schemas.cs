@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
 
 internal sealed partial class AssistantContractContributor
 {
-    private static readonly string[] StreamNames = ["Start", "Delta", "Tool", "Title", "Done", "Error"];
+    private static readonly string[] StreamNames = ["Start", "Queue", "Delta", "Tool", "Title", "Done", "Error"];
 
     /// <summary>Una propuesta trae como mucho 40 campos (ADR 0068 §12).</summary>
     private static void DescribeProposals(OpenApiDocument document)
@@ -139,6 +139,10 @@ internal sealed partial class AssistantContractContributor
                     Domain.Assistant.AssistantAgentLimits.MaxCount);
                 DescribeAgentMaximum(fields, "maxFormOffersPerDay", Domain.Assistant.AssistantAgentLimits.MinCount,
                     Domain.Assistant.AssistantAgentLimits.MaxCount);
+                DescribeAgentMaximum(fields, "maxConcurrentTurnsPerOrganization", Domain.Assistant.AssistantTurnPlaces.Minimum,
+                    Domain.Assistant.AssistantTurnPlaces.MaxPerOrganization);
+                DescribeAgentMaximum(fields, "maxConcurrentPlatformKeyTurns", Domain.Assistant.AssistantTurnPlaces.Minimum,
+                    Domain.Assistant.AssistantTurnPlaces.MaxPlatformKey);
             }
 
             string[] requiredProjections = name switch

@@ -19,4 +19,12 @@ public sealed record PlatformAssistantSettingsResponse(Guid DefaultModelId, IRea
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxFormOffersPerDay { get; init; }
+
+    /// <summary>KAN-708: las consultas de una organización que corren a la vez.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxConcurrentTurnsPerOrganization { get; init; }
+
+    /// <summary>KAN-708: las consultas con la clave de Plataforma que corren a la vez, entre todas las organizaciones.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxConcurrentPlatformKeyTurns { get; init; }
 }

@@ -5,7 +5,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
-using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -26,7 +25,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
     public Task BindAttachmentsAsync(Guid owner, Access access, Guid conversationId, Guid messageId, IReadOnlyList<Guid> ids, CancellationToken ct) => attachments.BindAsync(owner, access, conversationId, messageId, ids, ct);
     /// <summary>
     /// Un turno listo para tomar: pendiente, o en curso con el lease vencido. 0064 §6: lo que selló un motor más nuevo espera a la
-    /// copia que lo conoce; vencido, esta lo cierra y devuelve el cupo. <see cref="ReserveAsync"/> repite este criterio en SQL,
+    /// copia que lo conoce; vencido, esta lo cierra y devuelve el cupo. <see cref="LockReadyAsync"/> repite este criterio en SQL,
     /// porque bloquea la fila con <c>FOR UPDATE SKIP LOCKED</c>.
     /// </summary>
     private static Expression<Func<AssistantTurnWork, bool>> Ready(DateTime nowUtc) => row =>
@@ -63,11 +62,11 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
             .Select(row => row.LeaseExpiresAtUtc)
             .FirstOrDefaultAsync(ct);
 
-    public async Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
+    public async Task<AssistantTurnWork?> LockReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct)
     {
         db.RequireTransaction();
         // El mismo criterio que Ready, en SQL para bloquear la fila.
-        var row = await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
+        return await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
             SELECT * FROM platform."AssistantTurnWorks"
             WHERE "Id" = {turnId}
               AND "ChannelId" IS NULL
@@ -75,15 +74,71 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
               AND ("EngineVersion" <= {AssistantTurnWork.CurrentEngineVersion} OR "DeadlineAtUtc" <= {nowUtc})
             FOR UPDATE SKIP LOCKED
             """).SingleOrDefaultAsync(ct);
-        if (row is null) return null;
-        var lease = Guid.NewGuid();
-        return row.Claim(lease, nowUtc, leaseDuration) ? ToDiscovery(row, lease) : null;
     }
 
-    private static AssistantTurnDiscovery ToDiscovery(AssistantTurnWork row, Guid? leaseId = null) =>
-        new(row.Id, new ExecutionActor(row.OwnerUserId!.Value, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
-        { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc },
-            row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent, leaseId);
+    /// <summary>
+    /// KAN-708: corren las que están <c>Running</c> con el lease vivo (una copia caída deja de contar al vencer); esperan antes
+    /// las pendientes más viejas, por llegada. Los locks (el de la organización y, con la clave de Plataforma, el global) se
+    /// toman ordenados, así dos reservas nunca se cruzan. Las consultas salen del índice parcial de las abiertas.
+    /// </summary>
+    public async Task<AssistantTurnLoad> CountPlacesAsync(AssistantTurnWork turn, DateTime nowUtc, bool lockPlaces, CancellationToken ct)
+    {
+        var platformKey = turn.Funding == AssistantKeyFunding.PlatformKey;
+        if (lockPlaces) await LockPlacesAsync(turn.ScopeTenantId, platformKey, ct);
+        // Sin organización (Plataforma) se compara con IS NULL: un uuid nulo sin tipo no se puede comparar y no usa el índice.
+        var scope = turn.ScopeTenantId ?? Guid.Empty;
+        var platformScope = turn.ScopeTenantId is null;
+        var organization = await db.Database.SqlQuery<PlaceCount>($"""
+            SELECT count(*) FILTER (WHERE "Status" = 'Running' AND "LeaseExpiresAtUtc" > {nowUtc})::int AS "Running",
+                   count(*) FILTER (WHERE "Status" = 'Pending' AND ("CreatedAtUtc", "Id") < ({turn.CreatedAtUtc}, {turn.Id}))::int AS "Ahead"
+            FROM platform."AssistantTurnWorks"
+            WHERE ("ScopeTenantId" = {scope} OR ({platformScope} AND "ScopeTenantId" IS NULL)) AND "ChannelId" IS NULL AND "Id" <> {turn.Id}
+              AND ("Status" = 'Pending' OR "Status" = 'Running')
+            """).SingleAsync(ct);
+        if (!platformKey) return new(organization.Running, organization.Ahead, 0, 0);
+        var funding = nameof(AssistantKeyFunding.PlatformKey);
+        var key = await db.Database.SqlQuery<PlaceCount>($"""
+            SELECT count(*) FILTER (WHERE "Status" = 'Running' AND "LeaseExpiresAtUtc" > {nowUtc})::int AS "Running",
+                   count(*) FILTER (WHERE "Status" = 'Pending' AND "QueuedAtUtc" IS NOT NULL
+                       AND ("CreatedAtUtc", "Id") < ({turn.CreatedAtUtc}, {turn.Id}))::int AS "Ahead"
+            FROM platform."AssistantTurnWorks"
+            WHERE "Funding" = {funding} AND "ChannelId" IS NULL AND "Id" <> {turn.Id}
+              AND ("Status" = 'Pending' OR "Status" = 'Running')
+            """).SingleAsync(ct);
+        return new(organization.Running, organization.Ahead, key.Running, key.Ahead);
+    }
+
+    internal sealed record PlaceCount(int Running, int Ahead);
+
+    public Task LockPlacesAsync(Guid? scopeTenantId, bool platformKey, CancellationToken ct) =>
+        db.AcquireAdvisoryLocksAsync(platformKey
+            ? [AssistantLockKeys.TurnPlaces(scopeTenantId), AssistantLockKeys.PlatformKeyTurnPlaces]
+            : [AssistantLockKeys.TurnPlaces(scopeTenantId)], ct);
+
+    public async Task<AssistantTurnWork?> LockNextQueuedAsync(Guid? scopeTenantId, bool platformKey, IReadOnlyCollection<Guid> except,
+        CancellationToken ct)
+    {
+        db.RequireTransaction();
+        var skipped = except.ToArray();
+        var funding = nameof(AssistantKeyFunding.PlatformKey);
+        var scope = scopeTenantId ?? Guid.Empty;
+        var platformScope = scopeTenantId is null;
+        return platformKey
+            ? await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
+                SELECT * FROM platform."AssistantTurnWorks"
+                WHERE "ChannelId" IS NULL AND "Status" = 'Pending' AND "QueuedAtUtc" IS NOT NULL
+                  AND "Funding" = {funding} AND NOT ("Id" = ANY({skipped}))
+                ORDER BY "CreatedAtUtc", "Id" LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                """).SingleOrDefaultAsync(ct)
+            : await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
+                SELECT * FROM platform."AssistantTurnWorks"
+                WHERE "ChannelId" IS NULL AND "Status" = 'Pending' AND "QueuedAtUtc" IS NOT NULL
+                  AND ("ScopeTenantId" = {scope} OR ({platformScope} AND "ScopeTenantId" IS NULL)) AND NOT ("Id" = ANY({skipped}))
+                ORDER BY "CreatedAtUtc", "Id" LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                """).SingleOrDefaultAsync(ct);
+    }
 
     public async Task<AssistantTurnWork?> GetWorkAsync(Guid id, bool forUpdate, CancellationToken ct)
     {

@@ -21,11 +21,12 @@ public sealed class AssistantContractTests
             var send = paths[$"/api/{side}/assistant/conversations/{{id}}/messages"]!["post"]!;
             Assert.NotNull(send["responses"]!["200"]!["content"]!["text/event-stream"]);
             Assert.NotNull(send["responses"]!["200"]!["content"]!["application/json"]);
-            Assert.Equal(6, send["x-sse-events"]!.AsArray().Count);
+            // KAN-708: suma `queue`, la consulta en espera.
+            Assert.Equal(7, send["x-sse-events"]!.AsArray().Count);
         }
         var stream = document["components"]!["schemas"]!["AssistantStreamHttpResponse"]!;
         Assert.Equal("event", stream["discriminator"]!["propertyName"]!.GetValue<string>());
-        Assert.Equal(6, stream["oneOf"]!.AsArray().Count);
+        Assert.Equal(7, stream["oneOf"]!.AsArray().Count);
         Assert.NotNull(paths["/api/platform/tenants/{tenantId}/assistant/policy"]);
         var schemas = document["components"]!["schemas"]!.AsObject();
         foreach (var reference in References(document))

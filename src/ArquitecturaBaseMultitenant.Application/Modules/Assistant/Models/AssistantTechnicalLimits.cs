@@ -56,6 +56,11 @@ public static class AssistantTechnicalLimits
     /// una y repetir alguna. Lo que devuelven vuelve al proveedor solo si entra en <see cref="MaxInputTokens"/>.
     /// </summary>
     public const int MaxToolCallsPerStep = 16;
-    // ADR 0064 §12: the pending turns a copy takes per pass, as many as its four lanes start before a turn expires.
-    public const int TurnsPerCopy = 4;
+    /// <summary>
+    /// ADR 0064 §12 y KAN-708: los turnos que una copia corre a la vez en la cola <c>assistant</c>. Un turno casi solo espera al
+    /// proveedor (pide conexión de la base solo mientras dura cada sentencia, ADR 0076 §6), así que con dos copias alcanzan las
+    /// 50 consultas a la vez de la clave de Plataforma. Quién usa esos lugares lo deciden los topes de Plataforma por organización
+    /// y por clave (<see cref="Domain.Assistant.AssistantTurnPlaces"/>): una consulta sin lugar no ocupa el oyente.
+    /// </summary>
+    public const int TurnsPerCopy = 25;
 }
