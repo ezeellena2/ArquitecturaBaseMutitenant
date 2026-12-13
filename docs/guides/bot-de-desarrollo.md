@@ -57,9 +57,9 @@ Se arma una vez. Ningún secreto pasa por un agente ni queda en el repo.
 | Secretos del back (**Settings › Secrets and variables › Actions**) | `BOT_CLAUDE_TOKEN` (el token de `claude setup-token`, en una sola línea), `BOT_JIRA_EMAIL` y `BOT_JIRA_TOKEN` (tu cuenta de Atlassian y un token común) y `BOT_APP_PRIVATE_KEY` |
 | Variables del back | `BOT_JIRA_URL` (la dirección del sitio, `https://<sitio>.atlassian.net`) y `BOT_APP_ID` |
 | La App de GitHub del bot | La de ArquitecturaBase, instalada también en los dos repos de acá, con Contents, Pull requests y Actions en escritura y Metadata en lectura, sin Workflows. Es la única identidad con la que el bot escribe en GitHub |
-| Jira, el tablero de KAN | Las columnas «Para el bot» y «Plan por aprobar», entre «To Do» e «In Progress». Sus ids van en `STATUS_IDS` de `.github/bot/config.mjs`: sin ellos, el bot no arranca |
+| Jira, el tablero de KAN | Las columnas «Para el bot» y «Plan por aprobar», entre «Tareas por hacer» y «En curso». El bot nombra los estados como `STATUS` de `.github/bot/config.mjs` y los busca por su id en `STATUS_IDS`, que no depende del idioma de la cuenta: sin esos ids, el bot no arranca |
 | Jira, la automatización de KAN | Dos reglas que sólo corren si la tarjeta la movió el usuario: «Bot · Planificar» (al pasar a «Para el bot») y «Bot · Programar» (de «Plan por aprobar» a «En curso»). Las dos usan «Enviar una solicitud web» (POST) a `https://api.github.com/repos/ezeellena2/ArquitecturaBaseMutitenant/actions/workflows/<workflow>/dispatches` con el cuerpo `{"ref":"main","inputs":{"ticket":"{{issue.key}}"}}`, los encabezados `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`, `User-Agent: kan-bot-jira` y `Authorization: Bearer <token>`, marcado «Oculto». El token es uno fino tuyo, sólo para este repo y sólo con Actions en escritura |
-| GitHub, `main` de cada repo | La regla de la decisión 298: se entra por PR, con la aprobación de una persona y `build-and-test` en verde; tu push directo es la excepción y la App del bot no está en ella |
+| GitHub, `main` de cada repo | La protección de la rama ([ADR 0073](../decisions/0073-bot-de-desarrollo-en-github-actions.md)): se entra por PR, con la aprobación de una persona y `build-and-test` en verde; tu push directo es la excepción y la App del bot no está en ella |
 
 ## Al cambiar el orquestador
 
@@ -68,7 +68,7 @@ El orquestador vive en `.github/bot/` y lo corren los workflows `bot-*.yml`; los
 
 - Ningún agente con Bash comparte trabajo de GitHub con una credencial: los de una subtarea corren en `trabajar`, sólo con
   el token de Claude y contra un Jira que anota (`lib/journal.mjs`). Lo que pasa entre trabajos viaja sellado
-  (`lib/handoff.mjs`) y la rama, como paquete de git. Lo controla `tests/workflows.test.mjs`.
+  (`lib/handoff.mjs`) y la rama, como paquete de git. Lo controla `.github/bot/tests/workflows.test.mjs`.
 - Lo anotado se aplica sólo si la política del paso lo permite (`planPolicy`, `subtaskPolicy`): una política más amplia
   es una decisión, no un arreglo.
 - Nunca empuja a `main` ni lo que cambie `PROTECTED_PATHS` (`guardedFiles`, sin renombres ni distinguir mayúsculas).

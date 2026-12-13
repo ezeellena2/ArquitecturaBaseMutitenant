@@ -7,19 +7,18 @@ app y mucho volumen, qué pasa cuando falla un tercero, y cómo resuelve la segu
 errores y la operación. Es de solo lectura: no cambia código ni reglas. La decisión está en la
 [ADR 0059](../decisions/0059-revision-de-arquitectura.md).
 
-No reemplaza la revisión del cierre de cada etapa, con la lista de control de la skill `/puerta`, ni sus revisores
-adversariales por tema de riesgo (`AGENTS.md`, «Forma de trabajo»). Las reglas siguen en `docs/rules/`: esta revisión comprueba que el
+No reemplaza la revisión del código listo de cada etapa, con sus revisores de reglas, sus cazadores de bugs y sus
+adversariales por tema de riesgo ([conducir una etapa](conducir-una-etapa.md#la-revisión)). Las reglas siguen en `docs/rules/`: esta revisión comprueba que el
 desarrollo las cumple y mira lo que ninguna regla cubre, que es cómo se comporta con carga, con varias copias, con fallas y
 con entradas hostiles.
 
 ## Cuándo
 
-- **Una vez por desarrollo terminado:** el núcleo, WhatsApp y el Asistente antes del primer despliegue (E10); Formularios
-  una vez al cerrar el bloque E12–E25, antes de la prueba integral, partido en piezas.
+- **Una vez por desarrollo terminado:** el núcleo, WhatsApp y el Asistente antes del primer despliegue (E10); Formularios,
+  partido en piezas, antes de la prueba integral del bloque E12–E25.
 - **Otra vez** cuando el desarrollo cambia mucho o antes de pasar a «Gran escala», comparando con la revisión anterior.
-- **Con su costo a la vista.** En ArquitecturaBase cada revisión usó de 11 a 20 agentes, y las cinco, con sus arreglos,
-  llevaron el cupo semanal al 98 %. Antes de empezar se mira el cupo (`AGENTS.md`, «El cupo de la semana») y se corre una
-  revisión por vez.
+- **Con su costo a la vista.** Una revisión usa de 11 a 20 agentes, y varias seguidas, con sus arreglos, agotan el cupo
+  semanal. Antes de empezar se mira el cupo (`AGENTS.md`, «Sesiones y cupo») y se corre una revisión por vez.
 
 ## Horizontes
 
@@ -28,7 +27,7 @@ el más alto ([robustez proporcional](../rules/guardado.md)). Qué horizonte se 
 
 | Horizonte | Qué supone |
 | --- | --- |
-| **Hoy** | Varias organizaciones en las mismas copias de la Api, con dos o más copias detrás del balanceador (el E10 no fija un máximo de réplicas), la misma base PostgreSQL y el mismo Redis, con el volumen de unas decenas de organizaciones chicas o medianas. Lo que en ArquitecturaBase era «Varias copias» acá es «Hoy». |
+| **Hoy** | Varias organizaciones en las mismas copias de la Api, con dos o más copias detrás del balanceador (sin un máximo de réplicas), la misma base PostgreSQL y el mismo Redis, con el volumen de unas decenas de organizaciones chicas o medianas. |
 | **Gran escala** | Muchas organizaciones, millones de filas en las tablas principales, miles de personas activas en la misma hora y cientos de pedidos o mensajes por segundo en los picos. |
 
 En cualquier horizonte, cada despliegue hace convivir un rato las dos versiones: la migración corre antes, y la versión vieja
