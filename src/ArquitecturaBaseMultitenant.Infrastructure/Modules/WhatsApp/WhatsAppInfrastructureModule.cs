@@ -49,6 +49,9 @@ public static class WhatsAppInfrastructureModule
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
         services.AddQueuedMessageListener(WhatsAppModule.AssistantQueueName, maxParallelMessages: 2,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
+        // El drenaje de la entrada baja de Meta los archivos de Flow: va en su cola, fuera de work (KAN-695). DrainGate deja uno por copia.
+        services.AddQueuedMessageListener(WhatsAppModule.InboundQueueName, maxParallelMessages: 1,
+            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
         services.AddScheduledJob<WhatsAppWaitingNoticeJob>();

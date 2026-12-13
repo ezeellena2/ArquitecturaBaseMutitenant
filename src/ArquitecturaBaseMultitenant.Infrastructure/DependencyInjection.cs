@@ -115,6 +115,8 @@ public static class DependencyInjection
         services.AddScheduledJob<NotificationReadCleanupJob>();
         services.AddScheduledJob<RateLimitCounterCleanupJob>();
         services.AddScheduledJob<Files.StoredFileSafetyNetJob>();
+        // El borrado de archivos liberados espera al almacén externo: va en su cola, fuera de work (KAN-698).
+        services.AddQueuedMessageListener(Application.Models.Messaging.CoreQueueNames.Files, maxParallelMessages: 2);
         services.AddQueues(configuration, environment);
         services.AddStructuredData();
         services.AddConversationPorts();

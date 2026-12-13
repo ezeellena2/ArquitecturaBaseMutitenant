@@ -31,7 +31,7 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
-            executionTimeout: TimeSpan.FromMinutes(3)));
+            queue: "whatsappinbound", executionTimeout: TimeSpan.FromMinutes(3)));
         messages.Add(ExpectedQueuedMessage.For<RunWhatsAppAssistantTurn>(
             "whatsapp.run-assistant-turn",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
@@ -43,11 +43,11 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
-            runsAsPlatform: false));
+            queue: "whatsapp", runsAsPlatform: false));
         messages.Add(ExpectedQueuedMessage.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
-            runsAsPlatform: false,
+            queue: "whatsapp", runsAsPlatform: false,
             executionTimeout: TimeSpan.FromMinutes(2)));
         messages.Add(ExpectedQueuedMessage.For<ResendLostFlowReply>(
             "whatsapp.resend-lost-flow-reply",

@@ -41,6 +41,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             DefaultRetries,
             requiresKeyRing: true,
             runsAsPlatform: true,
+            queue: WhatsAppModule.InboundQueueName,
             executionTimeout: TimeSpan.FromMinutes(3),
             fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; la entrada se drena por lotes acotados.")),
         QueuedMessageDefinition.For<RunWhatsAppAssistantTurn>(
@@ -59,11 +60,13 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             "whatsapp.trigger-broadcast",
             DefaultRetries,
             requiresKeyRing: true,
+            queue: "whatsapp",
             fairness: QueuedMessageFairness.Bounded("Una señal por difusión programada; los envíos salen por el outbox, que reparte por organización.")),
         QueuedMessageDefinition.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",
             DefaultRetries,
             requiresKeyRing: true,
+            queue: "whatsapp",
             executionTimeout: TimeSpan.FromMinutes(2),
             fairness: QueuedMessageFairness.Bounded("Una revisión por formulario de Meta publicado, que una organización no publica en ráfaga.")),
         QueuedMessageDefinition.For<ResendLostFlowReply>(

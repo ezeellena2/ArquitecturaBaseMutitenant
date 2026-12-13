@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile, unlink, copyFile, rename } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, unlink, copyFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -10,18 +10,18 @@ import { ejecutarProceso } from '../comun/proceso.mjs';
 import { conCandado } from '../carril.mjs';
 import { ordenar } from './cola.mjs';
 import { inspeccionar } from './detectores/cola.mjs';
-import { analizar, revisarLineas, comandos, exigirResultado, esPrueba } from './controles.mjs';
+import { analizar, revisarLineas, revisarEnlaces, comandos, exigirResultado, esPrueba } from './controles.mjs';
+import { exigirRegresion, exigirRojo, pruebasRojas, manifiesto, guardar, invalidar, validarPr } from './entrega.mjs';
+import { registrar, consumo, metricas } from './metricas.mjs';
 
 const leerJson = async ruta => JSON.parse(await readFile(ruta,'utf8'));
 const unica = lista => [...new Set(lista)];
-const uso = 'ticket.mjs preparar|iniciar|ampliar|revisar|verificar|liberar KAN-123 [back/ruta front/ruta]';
+const uso = 'ticket.mjs preparar|iniciar|ampliar|rojo|revisar|verificar|entregar|validar-pr|liberar|metricas|consumo|revision KAN-123';
 const faltante = 'Actualizá el coordinador con actualizar.mjs o importá el corte completo con --stdin.';
-const guia = 'skills/ticket/';
-
 export async function guias(back, copiar = false) {
-  for (const nombre of ['SKILL.md','estandar.md']) {
-    const origen = join(back,'.agents',guia,nombre);
-    const destino = join(back,'.claude',guia,nombre);
+  for (const nombre of ['ticket/SKILL.md','ticket/estandar.md','pr/SKILL.md']) {
+    const origen = join(back,'.agents','skills',nombre);
+    const destino = join(back,'.claude','skills',nombre);
     const canon = await readFile(origen,'utf8');
     if (copiar) {
       await mkdir(dirname(destino),{recursive:true});
@@ -29,7 +29,7 @@ export async function guias(back, copiar = false) {
     }
     if (!existsSync(dirname(destino))) continue;
     if (!existsSync(destino) || (await readFile(destino,'utf8')).replaceAll('\r','') !== canon.replaceAll('\r',''))
-      throw new Error('Guías diferentes. Revisá cambios locales y ejecutá ticket.mjs sincronizar.');
+      throw new Error('Guías diferentes en '+nombre+'. Revisá cambios locales y ejecutá ticket.mjs sincronizar.');
   }
 }
 
@@ -127,6 +127,7 @@ async function inspeccionarCambios(roots, cambios) {
       : bytes && !bytes.includes(0) ? bytes.toString() : '';
     if (/^(?:<<<<<<< |=======\r?$|>>>>>>> )/m.test(agregado)) errores.push('Conflicto sin resolver en '+ruta);
     errores.push(...revisarLineas(ruta,agregado));
+    if (ruta.endsWith('.md') && existe) errores.push(...revisarEnlaces(roots,nombre,bytes.toString()));
     textos.push(agregado, ...lineas.filter(l=>l.startsWith('-')));
   }
   if (errores.length) throw new Error(errores.join('\n'));
@@ -141,27 +142,53 @@ function delimitar(local, reserva) {
   return nuevas;
 }
 
-async function comprobar(roots, reserva, t, local, indice, ejecutar, runner) {
+async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, estado) {
   const cambios = delimitar(local,reserva);
   const {texto,huella} = await inspeccionarCambios(roots,cambios);
   const riesgos = analizar(reserva.rutas, t.titulo+'\n'+texto);
   const informe = ficha(t,reserva.rutas,indice,riesgos,local);
-  const pasos = comandos(roots,reserva.rutas,cambios,riesgos);
-  if (!ejecutar) return informe+'\nSolo revisión estática. Falta ejecutar.\n'+pasos.map(p=>p.cmd.join(' ')).join('\n');
+  const rojo = accion==='rojo';
+  const pasos = rojo ? pruebasRojas(roots,cambios) : comandos(roots,reserva.rutas,cambios,riesgos);
+  if (accion==='revisar') return informe+'\nSolo revisión estática. Falta ejecutar.\n'+pasos.map(p=>p.cmd.join(' ')).join('\n');
+  if (accion==='entregar') {
+    const verde = reserva.verificado;
+    if (!verde || verde.huella!==huella || !verde.pasos ||
+        cambios.some(r=>verde.bases[r.split('/')[0]]!==local.bases[r.split('/')[0]]))
+      throw new Error('Falta verificar el cambio actual con pruebas. Una revisión estática sola no alcanza.');
+    const pruebas = await inspeccionarCambios(roots,cambios.filter(esPrueba));
+    exigirRegresion(cambios,reserva.rojo,pruebas.huella,t.error);
+    const archivos = await manifiesto(roots,cambios);
+    const final = await inspeccionar(roots);
+    if (local.cortes.join()!==final.cortes.join() ||
+        huella!==(await inspeccionarCambios(roots,delimitar(final,reserva))).huella)
+      throw new Error('Cambió el código durante la entrega.');
+    await guardar(join(dir,t.key+'.entrega.json'),{key:t.key,archivos,verde,rojo:reserva.rojo});
+    if (!reserva.entregado) await registrar(dir,t.key,'entrega');
+    await guardar(estado,{...reserva,entregado:true});
+    return ['Entrega comprobada para '+t.key+'. Falta revisión independiente.',...cambios].join('\n');
+  }
   const env = {...process.env, DOTNET_CLI_UI_LANGUAGE:'en',NO_COLOR:'1'};
   for (const k of ['NODE_TEST_CONTEXT','JIRA_EMAIL','JIRA_TOKEN','GITHUB_TOKEN']) delete env[k];
   for (const paso of pasos) {
     const resultado = await runner(paso.cmd,{ cwd:roots[paso.repo], timeoutMs:600000,
       env });
-    exigirResultado(paso,resultado);
+    if (rojo) exigirRojo(paso.tipo,resultado);
+    else exigirResultado(paso,resultado);
   }
   const final = await inspeccionar(roots);
   if (local.cortes.join() !== final.cortes.join() ||
       huella !== (await inspeccionarCambios(roots,delimitar(final,reserva))).huella)
     throw new Error('Cambió el código durante la verificación. Revisá de nuevo.');
-  const estado = pasos.length ? 'Controles ejecutados y verificados ('+pasos.length+').' :
+  const evidencia = {huella,bases:local.bases,pasos:pasos.length};
+  if (rojo) {
+    await guardar(estado,{...reserva,rojo:evidencia});
+    await registrar(dir,t.key,'rojo');
+    return 'Rojo confirmado antes del cambio. Conservá la prueba sin modificarla.\n'+cambios.join('\n');
+  }
+  await guardar(estado,{...reserva,verificado:evidencia});
+  const resultado = pasos.length ? 'Controles ejecutados y verificados ('+pasos.length+').' :
     'Solo revisión estática. Requiere comprobación manual específica.';
-  return [informe,estado,...pasos.map(p=>p.cmd.join(' ')),'Rutas modificadas',...cambios].join('\n');
+  return [informe,resultado,...pasos.map(p=>p.cmd.join(' ')),'Rutas modificadas',...cambios].join('\n');
 }
 
 export async function flujo(roots, args, runner = ejecutarProceso) {
@@ -170,12 +197,31 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
     await guias(roots.back,true);
     return 'Guías de ticket sincronizadas.';
   }
-  if (!['preparar','iniciar','ampliar','revisar','verificar','liberar'].includes(accion) || !/^KAN-[1-9]\d*$/.test(key))
-    throw new Error(uso);
   const dir = join(roots.back,'.local/arneses/coordinador');
+  if (accion==='metricas' && (!key || /^KAN-[1-9]\d*$/.test(key))) return metricas(dir,key);
+  if (!/^KAN-[1-9]\d*$/.test(key)) throw new Error(uso);
+  if (accion==='validar-pr') {
+    await guias(roots.back);
+    return validarPr(roots,dir,key,...rutas);
+  }
+  if (accion==='revision') {
+    if (rutas.length!==2 || !/^[1-9]\d{0,3}$/.test(rutas[0]) || !/^\d{1,5}$/.test(rutas[1])) throw new Error('Indicá vuelta y cantidad de hallazgos.');
+    await registrar(dir,key,accion,{vuelta:Number(rutas[0]),hallazgos:Number(rutas[1])});
+    if (Number(rutas[1])) await invalidar(dir,key);
+    return metricas(dir,key);
+  }
+  if (accion==='consumo') {
+    let entrada='';
+    process.stdin.setEncoding('utf8');
+    for await (const parte of process.stdin) entrada+=parte;
+    await registrar(dir,key,accion,consumo(rutas[0],rutas[1],entrada));
+    return metricas(dir,key);
+  }
+  if (!['preparar','iniciar','ampliar','revisar','rojo','verificar','entregar','liberar'].includes(accion)) throw new Error(uso);
   const estado = join(dir,'activo.json');
   const reserva = existsSync(estado) ? await leerJson(estado) : null;
   if (accion === 'liberar' && reserva?.key === key) {
+    await registrar(dir,key,'liberar');
     await unlink(estado);
     return 'Reserva local liberada sin cambiar Jira.';
   }
@@ -202,17 +248,35 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
     if (ocupadas.length) throw new Error('Cambios previos en '+ocupadas.join(', '));
     if (motivos.length) throw new Error('No iniciar · '+motivos.join(' · '));
     if (ampliar) {
-      const tmp = estado+'.'+process.pid;
-      await writeFile(tmp,JSON.stringify({...reserva,rutas:seleccion}),{flag:'wx',mode:0o600});
-      await rename(tmp,estado);
+      await invalidar(dir,key);
+      await guardar(estado,{...reserva,rutas:seleccion,verificado:null,entregado:false});
       return informe+'\nReserva ampliada.';
     }
     await writeFile(estado,JSON.stringify({key,rutas:seleccion,previas:local.rutas}),{flag:'wx',mode:0o600});
+    await invalidar(dir,key);
+    await registrar(dir,key,'inicio');
     return informe+'\nReserva local creada. Confirmá la toma en Jira según /ticket.';
   }
   if (motivos.length) throw new Error('No continuar · '+motivos.join(' · '));
-  const ejecutar = accion === 'verificar';
-  const trabajo = () => comprobar(roots,reserva,t,local,indice,ejecutar,runner);
+  const ejecutar = accion === 'verificar' || accion === 'rojo';
+  const trabajo = async () => {
+    const inicio = Date.now();
+    if (ejecutar) {
+      await invalidar(dir,key);
+      reserva.verificado=null;
+      reserva.entregado=false;
+      if (accion==='rojo') reserva.rojo=null;
+      await guardar(estado,reserva);
+    }
+    let ok=false;
+    try {
+      const salida = await comprobar(roots,reserva,t,local,indice,accion,runner,dir,estado);
+      ok = Boolean(accion!=='verificar' || (await leerJson(estado)).verificado?.pasos);
+      return salida;
+    } finally {
+      if (accion==='verificar') await registrar(dir,key,accion,{ok,ms:Date.now()-inicio});
+    }
+  };
   if (ejecutar && runner === ejecutarProceso && reserva.rutas.some(r=>/\.(cs|csproj|tsx?|resx|slnx|props|targets)$/.test(r)))
     return conCandado(roots.back,'pesada',trabajo,{esperaMaxima:600000});
   return trabajo();
@@ -220,6 +284,12 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const back = raizBackPorDefecto();
-  try { console.log(await flujo({back,front:raizFrontPorDefecto(back)},process.argv.slice(2))); }
+  const args = process.argv.slice(2);
+  const ejecutar = () => flujo({back,front:raizFrontPorDefecto(back)},args);
+  try {
+    const resultado = ['metricas','preparar'].includes(args[0]) ? await ejecutar() :
+      await conCandado(back,'coordinador-ticket',ejecutar,{esperaMaxima:3000});
+    console.log(resultado);
+  }
   catch (e) { console.error(e.message); process.exitCode = 1; }
 }
