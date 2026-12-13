@@ -148,7 +148,11 @@ internal sealed class LoadCommand(IServiceProvider services, Func<HttpClientHand
             intervalMs = (int)SampleInterval.TotalMilliseconds,
             limits = new Dictionary<string, int>
             {
-                ["app"] = pools.App, ["cache"] = pools.Cache, ["messaging"] = pools.Messaging, ["jobs"] = pools.Jobs, ["health"] = pools.Health,
+                ["app"] = pools.App,
+                ["cache"] = pools.Cache,
+                ["messaging"] = pools.Messaging,
+                ["jobs"] = pools.Jobs,
+                ["health"] = pools.Health,
             },
             samples,
         };
