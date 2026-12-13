@@ -31,6 +31,8 @@ public sealed class QueuedMessageFairnessArchitectureTests
         "whatsapp.copy-form-action-notice",
         "whatsapp.transcribe-chat-audio",
         "whatsapp.run-assistant-turn",
+        "whatsapp.resend-lost-flow-reply",
+        "files.delete-stored-files",
     ];
 
     /// <summary>

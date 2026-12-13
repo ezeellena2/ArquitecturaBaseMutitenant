@@ -17,7 +17,8 @@ internal sealed class WhatsAppChatFileReader(ApplicationDbContext context, ITena
             UNION ALL
             SELECT NULL::uuid AS "Value" WHERE EXISTS (
                 SELECT 1 FROM platform."PlatformWhatsAppChatFiles"
-                WHERE "State" IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" <= {dueBeforeUtc})
+                WHERE "State" IN ('Pending', 'Retrying')
+                    AND ("NextAttemptAtUtc" <= {dueBeforeUtc} OR "NextAttemptAtUtc" IS NULL AND "CreatedAtUtc" <= {dueBeforeUtc}))
             """).ToArrayAsync(ct);
         return new WhatsAppDueChatMediaTargetsRow([.. rows.OfType<Guid>()], rows.Any(row => row is null));
     }

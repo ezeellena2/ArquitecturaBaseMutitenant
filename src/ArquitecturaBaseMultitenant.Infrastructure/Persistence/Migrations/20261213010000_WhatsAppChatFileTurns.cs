@@ -12,11 +12,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             // ADR 0080 (KAN-669): el turno por organización de las descargas. La versión anterior no escribe estas columnas
-            // (ADR 0060): Attempts toma 0 de la base y NextAttemptAtUtc, now() al llegar el archivo, así que todo pendiente
-            // tiene próxima vez y el reclamo y el rescate filtran y ordenan por la columna, que es lo que ve el índice parcial.
-            // El default queda fuera del modelo: esta versión escribe siempre la columna (null en un vínculo terminado). Los
-            // pendientes que ya estaban vencen desde que llegaron. Los índices parciales van aparte, con CONCURRENTLY, en
-            // WhatsAppChatFileDueIndexes.
+            // (ADR 0060): Attempts toma 0 de la base y NextAttemptAtUtc, now() al llegar el archivo, así que el reclamo y el
+            // rescate filtran y ordenan por la columna, que es lo que ve el índice parcial. El default queda fuera del modelo:
+            // esta versión escribe siempre la columna (null en un vínculo terminado). Los pendientes que ya estaban quedan con
+            // la columna nula y vencen desde que llegaron: las consultas los aceptan aparte, sin rellenarlos acá, para no
+            // recorrer la tabla con el bloqueo de las columnas nuevas tomado. Los índices parciales van aparte, con
+            // CONCURRENTLY, en WhatsAppChatFileDueIndexes.
             migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
             migrationBuilder.AddColumn<int>(
                 name: "Attempts",
@@ -48,13 +49,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 type: "timestamp with time zone",
                 nullable: true);
 
-            migrationBuilder.Sql("""ALTER TABLE tenant."WhatsAppChatFiles" NO FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""UPDATE tenant."WhatsAppChatFiles" SET "NextAttemptAtUtc" = "CreatedAtUtc" WHERE "State" IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" IS NULL;""");
-            migrationBuilder.Sql("""ALTER TABLE tenant."WhatsAppChatFiles" FORCE ROW LEVEL SECURITY;""");
-            migrationBuilder.Sql("""UPDATE platform."PlatformWhatsAppChatFiles" SET "NextAttemptAtUtc" = "CreatedAtUtc" WHERE "State" IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" IS NULL;""");
             migrationBuilder.Sql("""ALTER TABLE tenant."WhatsAppChatFiles" ALTER COLUMN "NextAttemptAtUtc" SET DEFAULT now();""");
             migrationBuilder.Sql("""ALTER TABLE platform."PlatformWhatsAppChatFiles" ALTER COLUMN "NextAttemptAtUtc" SET DEFAULT now();""");
-            migrationBuilder.Sql("""CREATE FUNCTION tenant.list_whatsapp_organizations_with_due_chat_media(due_before_utc timestamp with time zone) RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $function$ SELECT DISTINCT file."TenantId" FROM tenant."WhatsAppChatFiles" AS file WHERE file."State" IN ('Pending', 'Retrying') AND file."NextAttemptAtUtc" <= due_before_utc ORDER BY file."TenantId" $function$;""");
+            migrationBuilder.Sql("""CREATE FUNCTION tenant.list_whatsapp_organizations_with_due_chat_media(due_before_utc timestamp with time zone) RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $function$ SELECT DISTINCT file."TenantId" FROM tenant."WhatsAppChatFiles" AS file WHERE file."State" IN ('Pending', 'Retrying') AND (file."NextAttemptAtUtc" <= due_before_utc OR file."NextAttemptAtUtc" IS NULL AND file."CreatedAtUtc" <= due_before_utc) ORDER BY file."TenantId" $function$;""");
             migrationBuilder.Sql("REVOKE ALL ON FUNCTION tenant.list_whatsapp_organizations_with_due_chat_media(timestamp with time zone) FROM PUBLIC;");
             migrationBuilder.Sql("GRANT EXECUTE ON FUNCTION tenant.list_whatsapp_organizations_with_due_chat_media(timestamp with time zone) TO mt_app;");
         }

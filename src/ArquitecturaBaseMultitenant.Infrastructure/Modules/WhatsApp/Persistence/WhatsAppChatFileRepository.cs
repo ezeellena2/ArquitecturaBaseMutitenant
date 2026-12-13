@@ -64,18 +64,19 @@ internal sealed class WhatsAppChatFileRepository(ApplicationDbContext context, I
         context.RequireTransaction();
         if (tenant.TenantKind == TenantKind.Personal) return null;
         ForgetLoaded(_ => true);
-        // Todo pendiente tiene próxima vez: la escribe esta versión y, para los que escribe la anterior, la base la pone por
-        // defecto al llegar (migración WhatsAppChatFileTurns, 0060). Así el índice parcial DueDownloads sirve al reclamo.
+        // Todo pendiente nuevo tiene próxima vez: la escribe esta versión y, para los que escribe la anterior, la base la pone
+        // por defecto al llegar (migración WhatsAppChatFileTurns, 0060). Solo los que ya estaban antes de la migración la
+        // tienen nula y vencen ya. Así el índice parcial DueDownloads sirve al reclamo.
         WhatsAppChatFileBase? link = tenant.TenantId is { } tenantId
             ? (await context.Set<WhatsAppChatFile>().FromSqlInterpolated($"""
                 SELECT * FROM tenant."WhatsAppChatFiles"
                 WHERE "TenantId" = {tenantId} AND "State" IN ('Pending', 'Retrying')
-                    AND "NextAttemptAtUtc" <= {nowUtc}
+                    AND ("NextAttemptAtUtc" <= {nowUtc} OR "NextAttemptAtUtc" IS NULL)
                 ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
                 """).ToArrayAsync(ct)).SingleOrDefault()
             : (await context.Set<PlatformWhatsAppChatFile>().FromSqlInterpolated($"""
                 SELECT * FROM platform."PlatformWhatsAppChatFiles"
-                WHERE "State" IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" <= {nowUtc}
+                WHERE "State" IN ('Pending', 'Retrying') AND ("NextAttemptAtUtc" <= {nowUtc} OR "NextAttemptAtUtc" IS NULL)
                 ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
                 """).ToArrayAsync(ct)).SingleOrDefault();
         if (link is null) return null;
@@ -88,12 +89,17 @@ internal sealed class WhatsAppChatFileRepository(ApplicationDbContext context, I
         if (tenant.TenantKind == TenantKind.Personal) return null;
         return tenant.TenantId is { } tenantId
             ? await context.Database.SqlQuery<DateTime?>($"""
-                SELECT MIN("NextAttemptAtUtc") AS "Value" FROM tenant."WhatsAppChatFiles"
-                WHERE "TenantId" = {tenantId} AND "State" IN ('Pending', 'Retrying')
+                SELECT LEAST(
+                    (SELECT MIN("NextAttemptAtUtc") FROM tenant."WhatsAppChatFiles"
+                     WHERE "TenantId" = {tenantId} AND "State" IN ('Pending', 'Retrying')),
+                    (SELECT MIN("CreatedAtUtc") FROM tenant."WhatsAppChatFiles"
+                     WHERE "TenantId" = {tenantId} AND "State" IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" IS NULL)) AS "Value"
                 """).SingleAsync(ct)
             : await context.Database.SqlQuery<DateTime?>($"""
-                SELECT MIN("NextAttemptAtUtc") AS "Value" FROM platform."PlatformWhatsAppChatFiles"
-                WHERE "State" IN ('Pending', 'Retrying')
+                SELECT LEAST(
+                    (SELECT MIN("NextAttemptAtUtc") FROM platform."PlatformWhatsAppChatFiles" WHERE "State" IN ('Pending', 'Retrying')),
+                    (SELECT MIN("CreatedAtUtc") FROM platform."PlatformWhatsAppChatFiles"
+                     WHERE "State" IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" IS NULL)) AS "Value"
                 """).SingleAsync(ct);
     }
 

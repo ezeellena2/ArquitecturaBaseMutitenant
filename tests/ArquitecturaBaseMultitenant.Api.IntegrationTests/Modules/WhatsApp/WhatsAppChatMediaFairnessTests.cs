@@ -163,8 +163,10 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
 
         // El agendado ya no es el vigente: cuando llega termina sin trabajar.
         var requests = transport.Requests;
+        var queued = (await ChatMediaTurns.QueuedAsync(host, tenantId, Ct)).Select(turn => turn.EnvelopeId).Order().ToArray();
         Assert.True((await ChatMediaTurns.RunAsync(host, new DownloadChatMedia(tenantId, scheduled.TurnId), Ct)).IsSuccess);
         Assert.Equal(requests, transport.Requests);
+        Assert.Equal(queued, (await ChatMediaTurns.QueuedAsync(host, tenantId, Ct)).Select(turn => turn.EnvelopeId).Order().ToArray());
         Assert.Equal(1, await CountAsync(host, tenantId, WhatsAppChatFileLinkState.Retrying));
     }
 

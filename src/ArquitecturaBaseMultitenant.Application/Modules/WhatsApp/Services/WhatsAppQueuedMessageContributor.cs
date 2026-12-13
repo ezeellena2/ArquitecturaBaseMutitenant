@@ -67,7 +67,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             DefaultRetries,
             requiresKeyRing: true,
             allowsSystemRouting: true,
-            fairness: QueuedMessageFairness.Bounded("Una por respuesta de Flow que Meta perdió: depende de una falla del proveedor, no del volumen de la organización.")),
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Una por respuesta de Flow que Meta perdió: una falla del proveedor la trae en ráfaga para una organización; pasa a turno en KAN-705 (ADR 0080).")),
         QueuedMessageDefinition.For<CheckWhatsAppWaitingNotices>(
             "whatsapp.check-waiting-notices",
             DefaultRetries,

@@ -48,8 +48,9 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
         }
 
         var processed = 0;
-        await using (var slot = await slots.TryTakeAsync(SlotScope(definition.Queue), message.TenantId ?? PlatformHolder, ct))
+        try
         {
+            await using var slot = await slots.TryTakeAsync(SlotScope(definition.Queue), message.TenantId ?? PlatformHolder, ct);
             if (slot is null)
             {
                 // Lo trabaja otra copia: sin la marca de este, su dueño (o el rescate) vuelve a encolar.
@@ -60,6 +61,13 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
 
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
             processed = await RunStretchAsync(message, definition, fairness, budget.Token, ct);
+        }
+        catch when (message.TurnId is null)
+        {
+            // Un turno de la versión anterior tomó la marca con un id que su reintento no conoce: la suelta para que el
+            // reintento pueda tomarla. Uno con id la conserva, porque su reintento trae el mismo.
+            await turns.ReleaseAsync(message, turnId, CancellationToken.None);
+            throw;
         }
 
         metrics.Worked(definition.Queue, processed);

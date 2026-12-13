@@ -10,6 +10,6 @@ internal sealed class StoredFileQueuedMessageContributor : IQueuedMessageContrib
     [
         QueuedMessageDefinition.For<DeleteStoredFiles>("files.delete-stored-files",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)],
-            fairness: QueuedMessageFairness.Bounded("Cada sobre borra un lote paginado de archivos liberados; la limpieza lo trae de a páginas acotadas.")),
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Cada sobre borra una página de archivos liberados, pero la limpieza encola todas las páginas de una organización a la vez; pasa a turno en KAN-705 (ADR 0080).")),
     ];
 }
