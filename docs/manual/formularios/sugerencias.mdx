@@ -1,0 +1,79 @@
+---
+title: "Sugerir el siguiente formulario y ver los que faltan"
+sidebarTitle: "Sugerencias"
+description: "Elegí qué formulario ofrece WhatsApp después de una respuesta, y revisá lo que la gente quiso registrar sin formulario."
+orden: 11
+---
+
+Después de recibir una respuesta por WhatsApp, el asistente puede ofrecer otro formulario, por ejemplo «Pedido de repuestos» después de «Visita técnica», con algunos datos ya completos. Y **Formularios que faltan** junta lo que la gente quiso registrar por WhatsApp sin un formulario que le sirviera.
+
+## Dónde está
+
+| Para… | Tocá | Pantalla |
+|---|---|---|
+| elegir qué sugerir | el formulario, pestaña **Sugerencias** | **Qué sugerir después** |
+| decir cuándo ofrecerlo | el formulario, pestaña **Diseño**, **Cuándo lo ofrece el asistente** | el editor |
+| ver lo que falta | **Gestión de formularios › Formularios que faltan** | **Formularios que faltan** |
+
+<Frame caption="Elegí qué formulario ofrece WhatsApp después de una respuesta, y revisá lo que la gente quiso registrar sin formulario.">
+  <img src="/manual/formularios/img/sugerencias.jpg" alt="Elegí qué formulario ofrece WhatsApp después de una respuesta, y revisá lo que la gente quiso registrar sin formulario." />
+</Frame>
+
+## Antes de empezar
+
+1. Para las sugerencias necesitás **Administrar sugerencias entre formularios**.
+2. **Formularios que faltan** pide **Diseñar formularios** y el asistente prendido.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Agregá la sugerencia">
+    En **Sugerencias**, tocá **Agregar sugerencia** y elegí el **Formulario a sugerir**.
+  </Step>
+  <Step title="Elegí cómo se ofrece">
+    En **Cómo se ofrece**: **La IA decide** (lo ofrece si encaja con lo que la persona está haciendo) o **Preguntar siempre** (lo ofrece después de completar este formulario si se cumplen las condiciones).
+  </Step>
+  <Step title="Prellená datos">
+    En **Datos para prellenar**, con **Agregar dato**, vinculá una **Pregunta de este formulario** con una **Pregunta del otro formulario**.
+  </Step>
+  <Step title="Guardá">
+    Tocá **Guardar sugerencias**.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Las sugerencias rigen desde que guardás, sin volver a publicar, y quedan en el historial. En la respuesta que nace de una sugerencia, el detalle muestra **Cómo empezó** y la **Cadena de respuestas**.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Si el formulario sugerido deja de estar disponible">
+    Si se dio de baja o se completa solo en la app, la sugerencia queda en pausa y vuelve sola cuando se reactiva o se habilita en WhatsApp.
+  </Accordion>
+  <Accordion title="Sin vueltas en círculo">
+    Una cadena de sugerencias nunca vuelve a ofrecer un formulario que ya apareció en ella.
+  </Accordion>
+  <Accordion title="Qué muestra «Formularios que faltan»">
+    Temas agrupados, sin nombres ni mensajes, con sus **Pedidos** y el **Último pedido**. Podés **Marcar como revisado**, **Descartar** o **Crear formulario**. Un tema descartado vuelve si alguien lo pregunta de nuevo.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Elegí el formulario y completá las preguntas que querés vincular.» | Completá la sugerencia o quitala. |
+| «El dato es de otro tipo o ya no está disponible.» | Vinculá preguntas del mismo tipo. |
+| «Otra persona cambió este tema. Revisá los datos actuales.» | Tocá **Ver lo nuevo**. |
+
+## Para probar
+
+Sugerí «Pedido de repuestos» con **Preguntar siempre** después de «Visita técnica» y vinculá el cliente. Respondé la visita por WhatsApp: el asistente ofrece el pedido con el cliente completo, y la respuesta del pedido muestra la cadena.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Crear y publicar" href="/manual/formularios/publicar">Habilitar el formulario en WhatsApp.</Card>
+  <Card title="El asistente" href="/manual/asistente/index">Cómo atiende por WhatsApp.</Card>
+</CardGroup>

@@ -1,10 +1,12 @@
 ---
 title: "Atención por WhatsApp"
-sidebarTitle: "Quién atiende cada chat"
-description: "Ubicá la bandeja correcta, revisá la conexión y distinguí los mensajes personales de la atención de la organización."
+sidebarTitle: "Resumen"
+description: "Conectá el número de tu organización, armá el bot y los equipos, atendé los chats y mandá difusiones."
 ordenArea: 4
 orden: 0
 ---
+
+WhatsApp conecta el número de tu organización con la app: los mensajes que te mandan llegan a **Chats**, un bot los recibe y los pasa al equipo que corresponde, y desde ahí los atienden las personas de la organización. También podés mandar plantillas y difusiones, y las personas pueden ver sus conversaciones con vos en su cuenta.
 
 <Frame caption="Consultá el estado de los números de la organización.">
   <img src="/manual/whatsapp/img/index.jpg" alt="Consultá el estado de los números de la organización." />
@@ -12,24 +14,63 @@ orden: 0
 
 ## ¿Desde dónde estás entrando?
 
-| Acceso | Qué podés hacer |
-|---|---|
-| Como persona | En **Mensajes**, consultá las conversaciones vinculadas a tu cuenta. Esta vista es de lectura. Para responder usá WhatsApp. |
-| Como empresa | En **Chats**, atendé la bandeja de clientes o miembros que te hayan habilitado. Revisá el equipo y el número que recibió el mensaje. |
-| Como administrador de la organización | En **Números** revisá la conexión y a quién atiende cada número. En **Equipos** revisá responsables y asistentes. |
-| Como operador de Plataforma | Trabajá con la atención propia de Plataforma y sus permisos. |
-
-## Antes de atender
-
-1. Confirmá la organización y la bandeja. Si un chat falta, limpiá los filtros y revisá el equipo.
-2. Si el número necesita reconectarse, pedí a quien lo administra que revise **Números**. Un teléfono visible en la lista puede estar desconectado.
-3. Fijate quién atiende. Si hay un asistente configurado, revisá la conversación antes de tomarla.
-
-<CardGroup cols={2}>
-  <Card title="Atender un chat" icon="comments" href="/manual/whatsapp/chats">Tomar, responder, pasar a otra persona y resolver.</Card>
-  <Card title="Avisar a un grupo" icon="bullhorn" href="/manual/whatsapp/difusiones">Revisar la plantilla y entender los resultados.</Card>
+<CardGroup cols={3}>
+  <Card title="Como empresa" icon="building" href="/manual/whatsapp/chats">
+    En el menú **WhatsApp**: **Chats**, **Contactos** y **Difusiones**. En **Administración › WhatsApp**: **Números**, **Bot**, **Equipos**, **Plantillas** y **Configuración**.
+  </Card>
+  <Card title="Como persona" icon="user" href="/manual/whatsapp/mensajes">
+    En **Mensajes**, tus conversaciones vinculadas con cada organización, para leer.
+  </Card>
+  <Card title="Como operador de Plataforma" icon="shield" href="/manual/whatsapp/whatsapp-de-la-plataforma">
+    El número de la plataforma, sus **Consultas** y los países que reciben códigos.
+  </Card>
 </CardGroup>
+
+## Circuito recomendado
+
+<Steps>
+  <Step title="Conectá el número">
+    En **Números**, **Conectar número** y seguí la ventana de Meta. [Conectar un número](/manual/whatsapp/conectar-un-numero).
+  </Step>
+  <Step title="Armá los equipos y el bot">
+    Creá los equipos de cada bandeja y el menú que los ofrece. [Bot y equipos](/manual/whatsapp/bot-y-equipos).
+  </Step>
+  <Step title="Atendé los chats">
+    Tomá, respondé y pasá cada conversación. [Atender un chat](/manual/whatsapp/chats).
+  </Step>
+  <Step title="Cuidá tus contactos">
+    Etiquetas, promociones e importación. [Contactos](/manual/whatsapp/contactos).
+  </Step>
+  <Step title="Plantillas y difusiones">
+    Creá plantillas, esperá que Meta las apruebe y mandá difusiones. [Plantillas](/manual/whatsapp/plantillas) · [Difusiones](/manual/whatsapp/difusiones).
+  </Step>
+</Steps>
+
+Además: [cargar los teléfonos de los empleados](/manual/whatsapp/cargar-telefonos) para invitarlos por WhatsApp, y [cuánto se guardan los mensajes](/manual/whatsapp/configuracion).
+
+## Si algo no sale
+
+- **No podés responder un chat:** mirá el aviso debajo del chat. Puede que hayan pasado 24 horas, que el número esté desconectado, que necesite reconectarse o que falte el medio de pago. [Conectar un número](/manual/whatsapp/conectar-un-numero).
+- **Una difusión quedó pausada:** tocá **Por qué está pausada**. [Difusiones](/manual/whatsapp/difusiones).
+- **No ves la sección WhatsApp:** tu organización no tiene el módulo habilitado o tu rol no tiene los permisos de WhatsApp.
+
+## Lo que conviene saber
+
+<AccordionGroup>
+  <Accordion title="Las 24 horas">
+    WhatsApp deja escribirle libremente a una persona hasta 24 horas después de su último mensaje. Pasado ese plazo solo se le puede mandar una plantilla aprobada por Meta.
+  </Accordion>
+  <Accordion title="Los mensajes gratis del mes">
+    Cada número muestra **«N de 1.000 gratis este mes»**. Sin medio de pago en Meta responde hasta ese número de mensajes por mes y no manda plantillas ni difusiones.
+  </Accordion>
+  <Accordion title="Clientes e Internos">
+    Si quien escribe tiene su número verificado en una cuenta de tu organización, su chat va a **Internos**; si no, a **Clientes**. Cada bandeja tiene su permiso: **Atender clientes** y **Atender internos**.
+  </Accordion>
+  <Accordion title="Si apagan el módulo">
+    No se borra nada: los chats, los contactos y las difusiones quedan como estaban, sin acceso. Las difusiones en curso quedan en pausa y siguen solas cuando se vuelve a prender.
+  </Accordion>
+</AccordionGroup>
 
 ## Para probar
 
-Usá un entorno de prueba con mensajes preparados. Con una cuenta habilitada solo para clientes, verificá que no aparezcan conversaciones internas. Cambiá al acceso personal y comprobá que no haya controles para tomar o pasar chats.
+Con una cuenta que tiene solo **Atender clientes**, abrí **Chats**: no tiene que aparecer la bandeja **Internos**. Entrá después como persona: en **Mensajes** no hay botones para tomar ni pasar chats.

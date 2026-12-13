@@ -29,6 +29,13 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
   assert.equal(new Set(pages).size, pages.length);
   const manual = tabs.find(tab => tab.tab === 'Cómo funciona');
   const home = read('index.mdx');
+  const background = tabs.flatMap(tab => tab.groups).find(group => group.pages.includes('architecture/trabajos-de-fondo'));
+  const inventory = read('architecture/trabajos-de-fondo.md');
+  for (const topic of ['workers-y-consumo', 'limpiezas-y-retencion']) {
+    const target = 'architecture/' + topic;
+    assert.ok(background.pages.includes(target), target);
+    assert.ok(inventory.includes('(/' + target + ')'), target);
+  }
   assert.equal(home.match(/^title: /gm)?.length, 1);
   for (const group of manual.groups.slice(1)) assert.ok(home.includes('/' + group.pages[0]), group.group);
   for (const target of ['architecture/hangfire', 'architecture/wolverine', 'manual/pruebas/index']) {

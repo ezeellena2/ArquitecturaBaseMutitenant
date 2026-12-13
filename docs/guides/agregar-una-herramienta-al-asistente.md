@@ -1,6 +1,6 @@
 # Agregar una lectura al Asistente
 
-Una lectura para el modelo no es una clase propia del Asistente: cada área declara sus lecturas una vez, en el catálogo de capacidades, y las leen el Asistente, el reporte y el MCP ([ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md)). Leé [Asistente](../features/asistente.md#lecturas-y-reportes-kan-335), [reportes](../features/reportes.md), [permisos](../rules/permisos.md), [capas y flujo](../rules/capas-y-flujo.md) y [tests](../rules/tests.md).
+Una lectura para el modelo no es una clase propia del Asistente: cada área declara sus lecturas una vez, en el catálogo de capacidades, y las leen el Asistente, el reporte y el MCP ([ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md)). Leé [Asistente](../features/asistente.md#lecturas-y-reportes), [reportes](../features/reportes.md), [permisos](../rules/permisos.md), [capas y flujo](../rules/capas-y-flujo.md) y [tests](../rules/tests.md).
 
 Una lectura solo lee: no escribe ni suma un permiso para el modelo ([0048](../decisions/0048-asistente.md)). Crear, editar o eliminar un registro no es una lectura: es una acción declarada, que prepara la IA y confirma la pantalla de siempre ([0068](../decisions/0068-acciones-del-asistente.md), [agregar una acción](agregar-una-accion-al-asistente.md)). Para contar o agrupar datos, no escribas una lectura: sumá un dataset ([cómo](../features/reportes.md#cómo-sumar-un-dataset-la-receta-para-cada-etapa)).
 

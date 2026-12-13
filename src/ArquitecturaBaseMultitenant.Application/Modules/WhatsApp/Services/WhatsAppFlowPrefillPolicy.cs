@@ -107,7 +107,7 @@ internal static class WhatsAppFlowPrefillPolicy
 
     private static PrefillValue? SealNumber(decimal number, int? decimals, string culture)
     {
-        if (decimal.Round(number, Math.Clamp(decimals ?? 0, 0, 6)) != number) return null;
+        if (decimal.Round(number, Math.Clamp(decimals ?? 0, 0, 6), MidpointRounding.AwayFromZero) != number) return null;
         var integral = VersionWireFormatter.FormatPlainDecimal(decimal.Truncate(Math.Abs(number)));
         if (integral.Length > StructuredAnswerRules.MaxNumberIntegerDigits) return null;
 

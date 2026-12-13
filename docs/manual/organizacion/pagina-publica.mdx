@@ -1,13 +1,15 @@
 ---
 title: "Publicar una página y verla como visitante"
 sidebarTitle: "Página pública"
-description: "Comprobá qué ve alguien que llega desde fuera de tu organización."
+description: "Armá la página de tu organización, publicala en su dirección y comprobá qué ve alguien de afuera."
 orden: 3
 ---
 
+La **página pública** es la tarjeta de tu organización que ve cualquiera, sin entrar: logo, nombre, descripción y datos de contacto, en su propia dirección. Las páginas publicadas también aparecen en el directorio **Empresas** del sitio.
+
 ## Dónde está
 
-Abrí **Página pública** desde la organización.
+**Administración** → **Página pública**.
 
 <Frame caption="Revisá la dirección, el estado de publicación y los datos que verán los visitantes.">
   <img src="/manual/organizacion/img/pagina-publica.jpg" alt="Revisá la dirección, el estado de publicación y los datos que verán los visitantes." />
@@ -15,32 +17,74 @@ Abrí **Página pública** desde la organización.
 
 ## Antes de empezar
 
-Necesitás permiso para administrar la página. Usá datos de contacto destinados a visitantes. Tené a mano una ventana privada para comprobar el resultado.
+- Necesitás el permiso **Administrar la página pública**.
+- Usá datos de contacto pensados para visitantes: todo lo que cargues se ve sin entrar.
+- Tené a mano una ventana privada para ver la página como alguien de afuera.
 
 ## Paso a paso
 
-1. Elegí la dirección de la página. Revisá el nombre, el logo y los datos de contacto.
-2. Guardá los cambios y comprobá el estado de **Publicación**.
-3. Activá el interruptor de **Publicación**. Comprobá el estado **Publicada** y abrí el enlace **Ver página** en la ventana privada.
-4. Buscá la organización en el directorio y compará la página que abre con la dirección que elegiste.
+<Steps>
+  <Step title="Elegí la dirección">
+    En **Dirección de la página** escribí la parte que va antes del dominio. Mientras escribís aparece **La dirección está disponible.**, **Esa dirección está reservada.** o **Esa dirección ya está en uso.**
+  </Step>
+  <Step title="Completá la página">
+    En **Página**: el **Logo** (**Subir imagen**), el **Nombre de la página** y la **Descripción**. En **Contacto**: **Correo de contacto**, **Teléfono**, **Dirección** y **Sitio web**. Con **Vista previa** ves cómo va a quedar.
+  </Step>
+  <Step title="Guardá">
+    Tocá **Guardar cambios**. Aparece **Guardamos la página.** y el estado queda en **Borrador**.
+  </Step>
+  <Step title="Publicá">
+    En **Publicación**, prendé el interruptor de **Visible en …**. Aparece **Publicamos tu página.** y el estado pasa a **Publicada**. Tocá **Ver página** para abrirla.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-Una página publicada permite consultar la información pública sin entrar como miembro. Para retirarla, apagá el interruptor de **Publicación** y confirmá con **Despublicar**. Volvé a abrir la dirección en una sesión nueva.
+- **Publicada**: cualquiera la ve en su dirección y aparece en **Empresas**, donde se busca por nombre.
+- Los cambios que guardes con la página publicada se ven enseguida.
+- Para retirarla, apagá el interruptor y confirmá **Despublicar** en **¿Despublicar la página?** Vuelve a **Borrador** y deja de verse. La podés volver a publicar cuando quieras.
+
+## Lo que ve un visitante
+
+- La tarjeta con el logo, el nombre, la descripción y los datos de contacto que cargaste; lo que dejaste vacío no aparece.
+- **Ingresá para continuar**, para entrar con su cuenta personal. Al terminar vuelve a tu página.
+- Si la página no está publicada, o la organización no está activa, ve **Esta página no está disponible** e **Ir a ArquitecturaBase**. No se dice por qué.
 
 ## Comportamientos no obvios
 
-**Guardamos la página.** confirma que se guardaron los datos. **Publicamos tu página.** confirma la publicación. Si Plataforma intervino, primero tiene que volver a permitir la publicación y después la organización tiene que publicarla.
+<AccordionGroup>
+  <Accordion title="Sin dirección no se publica">
+    Hasta que guardes una dirección, el interruptor queda trabado y al tocarlo aparece **Página sin dirección**: **Para publicarla, la página necesita una dirección.**
+  </Accordion>
+  <Accordion title="Cambiar la dirección">
+    La dirección vieja deja de funcionar al guardar la nueva. Avisá a quien tenga el enlace.
+  </Accordion>
+  <Accordion title="Despublicada por la plataforma">
+    Si la plataforma la revisó, el estado dice **Despublicada por la plataforma** y no la podés volver a publicar. **Ver el motivo y qué podés hacer** muestra el motivo y los pasos: **Corregí los datos de la página** y **Pedí a la plataforma que la habilite**. Ver [cómo interviene Plataforma](/manual/plataforma/moderacion-y-dominios).
+  </Accordion>
+  <Accordion title="Ser miembro no muestra el borrador">
+    Aunque entres con tu cuenta de la organización, la dirección pública muestra solo lo publicado.
+  </Accordion>
+  <Accordion title="Para resolver">
+    Mientras la página esté en borrador o despublicada por la plataforma, el inicio la muestra en **Para resolver**.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Para publicarla, la página necesita una dirección.** Elegí y guardá una dirección.
-- **Despublicada por la plataforma**. Revisá el motivo antes de solicitar que se habilite otra vez.
+| Mensaje | Qué hacer |
+|---|---|
+| «Elegí una imagen PNG, JPEG o WebP de hasta 512 KiB.» | Achicá o convertí el logo. |
+| «Esa dirección ya está en uso.» / «Esa dirección está reservada.» | Probá con otra dirección. |
+| «La plataforma bloqueó esta página. No podés volver a publicarla hasta que se habilite.» | Corregí los datos y pedile a la plataforma que la habilite. |
 
 ## Para probar
 
-Usá una organización de prueba. Sin iniciar sesión, verificá la página publicada y el directorio. Tras despublicar, repetí la búsqueda y abrí la dirección guardada. Ninguna de las dos vías debe mostrar el contenido retirado.
+Con una organización de prueba, publicá la página y abrí su dirección en una ventana privada: se ve la tarjeta. Buscala en **Empresas**: aparece. Despublicala y repetí las dos cosas: la dirección dice **Esta página no está disponible** y el directorio ya no la muestra.
 
 ## Seguí con
 
-[Cómo interviene Plataforma](/manual/plataforma/index)
+<CardGroup cols={2}>
+  <Card title="Cómo interviene Plataforma" href="/manual/plataforma/moderacion-y-dominios">Moderación de las páginas.</Card>
+  <Card title="Auditoría" href="/manual/organizacion/auditoria">Quién publicó o cambió la página.</Card>
+</CardGroup>

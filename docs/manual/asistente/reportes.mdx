@@ -7,7 +7,7 @@ orden: 2
 
 ## Dónde está
 
-Entrá **como empresa** y abrí el **Asistente**. El reporte aparece en la conversación.
+Entrá **como empresa** y abrí el **Asistente**. El reporte aparece como una tarjeta **Reporte** en la conversación.
 
 <Frame caption="La tarjeta muestra los resultados y las opciones de descarga.">
   <img src="/manual/asistente/img/reportes.jpg" alt="La tarjeta muestra los resultados y las opciones de descarga." />
@@ -15,31 +15,59 @@ Entrá **como empresa** y abrí el **Asistente**. El reporte aparece en la conve
 
 ## Antes de empezar
 
-Necesitás acceso a los datos. Algunas descargas requieren además permiso de exportación. Para una comparación simple, elegí una organización de prueba con pocas personas y conocé sus estados.
+- Necesitás permiso para ver esos datos en su pantalla: por ejemplo, **Ver usuarios** para contar miembros. Algunas descargas piden además el permiso de exportar.
+- Hay reportes de miembros, auditoría, chats de WhatsApp, catálogos y respuestas de formularios; los de un módulo aparecen solo si está prendido.
+- Para comparar, elegí una organización de prueba con pocas personas y conocé sus estados.
 
 ## Paso a paso
 
-1. Pedí “Contá los miembros por estado”. Si buscás un período, indicá qué fecha se tiene que considerar.
-2. Revisá las columnas y los grupos. Compará un grupo con la lista de **Usuarios** filtrada por el mismo estado.
-3. Si está disponible, elegí **Descargar Excel** o **Descargar CSV**.
-4. Compará los totales con los mismos filtros y anotá la hora de la descarga.
+<Steps>
+  <Step title="Pedí el reporte">
+    Por ejemplo, «Contá los miembros por estado». Si buscás un período, decí qué fecha tiene que mirar.
+  </Step>
+  <Step title="Revisá la tarjeta">
+    Muestra las **Primeras filas del reporte** y el total de filas. Compará un grupo con la lista de **Usuarios** filtrada por el mismo estado.
+  </Step>
+  <Step title="Descargalo">
+    Tocá **Descargar Excel** o **Descargar CSV**. La descarga trae todas las filas, hasta 10.000.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-El reporte queda vinculado al mensaje. Al volver a abrirlo o descargarlo, se consulta la información vigente con tus permisos actuales. Si cambiaron los usuarios desde la primera consulta, puede cambiar el resultado.
+El reporte queda en el mensaje, pero no guarda los datos: cada vez que abrís la tarjeta o descargás, se vuelve a calcular con la información y los permisos de ese momento. Si cambiaron los usuarios desde la primera vez, cambia el resultado.
 
 ## Comportamientos no obvios
 
-La vista previa muestra hasta 20 filas. Si hay más grupos, no calcules el total sumando solo las filas visibles. Al abrir el CSV, elegí el punto y coma como separador si todo aparece en una sola columna.
+<AccordionGroup>
+  <Accordion title="La tarjeta muestra hasta 20 filas">
+    Si hay más grupos, no sumes las filas visibles: usá el total o descargalo.
+  </Accordion>
+  <Accordion title="El CSV en Excel">
+    El CSV usa punto y coma. Si al abrirlo todo queda en una sola columna, elegí el punto y coma como separador.
+  </Accordion>
+  <Accordion title="Personas sin nombre">
+    Una persona sin nombre aparece con su correo a medias, por ejemplo «ju***@acme.com», para no confundir dos filas.
+  </Accordion>
+  <Accordion title="Un reporte por respuesta">
+    El Asistente arma un reporte por cada respuesta. Para otro corte de los mismos datos, pedíselo de nuevo.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **No se pudo armar el reporte.** Acotá el pedido a un período o agrupación.
-- **Ya no tenés el permiso para ver estos datos.** Revisá el acceso actual aunque la conversación sea anterior.
+| Mensaje | Qué hacer |
+|---|---|
+| «Este reporte ya no está disponible» con «Ya no tenés el permiso para ver los usuarios.» (o el permiso de esos datos) | Te quitaron el permiso; revisá tu acceso actual. |
+| «El módulo WhatsApp está apagado en la organización.» (o Formularios) | El módulo de esos datos se apagó. |
+| «Incluye a una persona que se dio de baja.» | El reporte ya no se puede mostrar. Pedí uno nuevo. |
+| «El reporte tiene demasiadas filas para descargarlo. Filtralo un poco más.» | Pedí el reporte con un filtro o un período más corto. |
+| «La consulta tardó demasiado. Probá con un filtro más acotado.» | Acotá el período o la agrupación. |
+| «No se pudo cargar el reporte.» | Tocá **Reintentar**. |
 
 ## Para probar
 
-Guardá una consulta con dos grupos de prueba. Cambiá el estado de un miembro y volvé a consultar. Comprobá que el total se conserve y se redistribuya entre los grupos. Retirá el permiso de lectura y verificá que volver al mensaje no permita descargar los datos.
+Pedí «Contá los miembros por estado» en una organización de prueba y anotá los totales. Cambiá el estado de un miembro y volvé a abrir la conversación: el total tiene que ser el mismo y redistribuirse entre los grupos. Quitale a la cuenta el permiso **Ver usuarios**: la tarjeta tiene que decir **Este reporte ya no está disponible** y no ofrecer la descarga.
 
 ## Seguí con
 
