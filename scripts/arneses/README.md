@@ -30,7 +30,7 @@ Abrí `.local/arneses/coordinador/cola.md`. Revisá primero los casos sin PR ide
 
 ## Flujo de un ticket
 
-La [guía versionada](../../.agents/skills/ticket/SKILL.md) manda para todos los agentes. Los comandos se ejecutan en la raíz del back. Si Claude tiene una copia distinta, revisá primero el diff de `.claude/skills/ticket` contra `.agents/skills/ticket`. `node scripts/arneses/coordinador/ticket.mjs sincronizar` copia solo `SKILL.md` y `estandar.md` desde la fuente versionada. En una sesión que ya leyó una copia vieja, volvé a leer la fuente.
+La [guía versionada](../../.agents/skills/ticket/SKILL.md) define el proceso y los estados. Este apartado solo describe la herramienta. Desde el back, ante una divergencia revisá los cambios locales de `.claude/skills/ticket` y `.claude/skills/pr` contra `.agents/skills/`. `node scripts/arneses/coordinador/ticket.mjs sincronizar` actualiza esas dos guías y el estándar de tickets. Volvé a leer la fuente si la sesión empezó con una copia vieja.
 
 El ejemplo usa una clave ficticia. Reemplazá la clave y las rutas por las del caso. Actualizá el corte como se indica arriba y confirmá quién trabaja en Jira. No pegues texto del ticket como comando.
 
@@ -38,18 +38,31 @@ El ejemplo usa una clave ficticia. Reemplazá la clave y las rutas por las del c
 node scripts/arneses/coordinador/ticket.mjs preparar KAN-90001
 node scripts/arneses/coordinador/ticket.mjs iniciar KAN-90001 back/src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleService.cs back/tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Roles/RoleServiceTests.cs
 node scripts/arneses/coordinador/ticket.mjs ampliar KAN-90001 front/src/areas/business/roles/pages/RoleEditorPage.tsx front/src/areas/business/roles/pages/RoleEditorPage.test.tsx
+# Antes del arreglo, con las pruebas permanentes ya escritas
+node scripts/arneses/coordinador/ticket.mjs rojo KAN-90001
+# Después del arreglo
 node scripts/arneses/coordinador/ticket.mjs revisar KAN-90001
 node scripts/arneses/coordinador/ticket.mjs verificar KAN-90001
+node scripts/arneses/coordinador/ticket.mjs entregar KAN-90001
 node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 ```
 
-- **Preparar** consulta sin reservar. Busca archivos por nombre, reglas de carpetas, planes con la clave, fichas, ADR, referencias y pruebas candidatas. Si Jira no identifica archivos, agregá rutas al comando. Confirmá la selección con el recorrido real, incluidos los comentarios de Jira.
-- **Iniciar** reserva un único ticket en `.local/arneses/coordinador/activo.json`. Indicá archivos exactos con prefijo `back/` o `front/` y las pruebas nuevas o existentes. **Ampliar** es opcional y va antes de tocar un archivo adicional. Ante un bloqueo o cruce, comprobá la causa y actualizá el corte. La reserva es local a este checkout. Las escrituras en Jira y GitHub son independientes.
-- **Revisar** analiza cambios preparados, sin preparar y archivos nuevos respecto de HEAD. Conserva aparte lo que ya estaba modificado antes de reservar. Frena ante nuevas rutas ajenas, conflictos y algunas infracciones de capas, permisos, hora y aislamiento. Combina las señales de rutas, título y líneas modificadas según [controles.mjs](coordinador/controles.mjs). No certifica la corrección semántica de un cambio.
-- **Verificar** repite el análisis sobre el estado actual y ejecuta los controles aplicables. Para C# usa build, pruebas dirigidas por clase y controles de arquitectura. Para el front usa Vitest, TypeScript y lint de archivos tocados. Para scripts de Node usa los archivos `.test.mjs` declarados. Los cambios de contrato ejecutan su comprobador. La fila pesada serializa las compilaciones. Un error, una suite sin casos válidos o cambios durante la ejecución impiden darla por buena. Si solo hay revisión estática, completá la comprobación pertinente. Las pruebas con proveedores reales requieren autorización previa.
-- **Liberar** borra únicamente la reserva local de esa clave. No cambia código ni estados. Los comandos no hacen commits, push, PR ni transiciones. No se usan para cerrar una etapa.
+| Acción | Qué comprueba |
+|---|---|
+| `preparar` | Consulta archivos, planes, fichas, ADR, referencias y pruebas sin reservar. Admite rutas explícitas. |
+| `iniciar` y `ampliar` | Una reserva por checkout en `.local/arneses/coordinador/activo.json`. Usá rutas completas desde `back/` o `front/`. Ampliá antes de editar. |
+| `rojo` | Con solo los tests modificados, exige una aserción fallida por archivo. No acepta fallos de compilación, filtros vacíos ni excepciones de entorno. Para .NET se ejecuta la clase y para Vitest o Node, el archivo. Revisá que falle por el motivo esperado. |
+| `revisar` | Analiza rutas nuevas y cambios respecto de HEAD. Aparta archivos ya sucios al reservar. Las reglas y comprobaciones están en [controles.mjs](coordinador/controles.mjs). |
+| `verificar` | Ejecuta pruebas dirigidas y controles de arquitectura, build, TypeScript, lint o contratos según corresponda. Invalida la verificación previa. |
+| `entregar` | Exige verificación vigente, archivos y base sin cambios. Para lógica de C#, TS y scripts de arneses requiere pruebas permanentes en el repo correspondiente. En errores exige que sean las que fallaron antes. |
+| `liberar` | Quita la reserva incluso si se abandona. No da por aprobado el trabajo. |
+| `validar-pr KAN-90001 back <sha>` | Antes de publicar, compara base, rutas y contenido del commit individual con la entrega. Usá el SHA completo y repetí con `front` si corresponde. |
+| `revision KAN-90001 1 2` | Registra dos hallazgos que requieren corrección en la primera vuelta. Cero indica aprobación. Se reemplaza el dato de la misma vuelta. |
+| `metricas [KAN-90001]` | Resume tiempo transcurrido, controles, intentos, entregas, hallazgos, devoluciones y consumo registrado localmente. |
 
-Pruebas del flujo con repositorios descartables y sin datos reales de Jira, incluidas en el conjunto de pruebas de arneses de CI
+Para importar consumo, pasá por entrada estándar la salida JSON de Claude o el JSONL de Codex a `node scripts/arneses/coordinador/ticket.mjs consumo KAN-90001 codex sesion1` (o `claude`). Usá solo una sesión atribuible al ticket. Para otras herramientas, `manual` lee un objeto con `tokensEntrada`, `tokensSalida` y `costoUsd` opcional. La misma sesión reemplaza el total anterior. Solo quedan contadores en `metricas.jsonl`. No se estiman tarifas ni horas de programación.
+
+El coordinador no escribe en Jira ni GitHub. La comprobación previa a publicar es local. La revisión independiente y CI siguen siendo necesarias. Pruebas del flujo incluidas en CI
 
 ```bash
 node --test "scripts/arneses/coordinador/*.test.mjs"
