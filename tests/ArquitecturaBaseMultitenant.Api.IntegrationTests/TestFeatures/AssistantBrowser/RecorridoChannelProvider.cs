@@ -42,10 +42,13 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider
         var end = prompt.IndexOf('\n');
         using var json = JsonDocument.Parse(end >= 0 ? prompt[..end] : prompt);
         var turn = json.RootElement;
-        var incoming = turn.GetProperty("messages").EnumerateArray().Where(item => item.GetProperty("isIncoming").GetBoolean())
-            .Select(item => item.GetProperty("text").GetString() ?? string.Empty).ToArray();
+        var history = turn.GetProperty("messages").EnumerateArray()
+            .Select(item => (Incoming: item.GetProperty("isIncoming").GetBoolean(), Text: item.GetProperty("text").GetString() ?? string.Empty))
+            .ToArray();
+        var incoming = history.Where(item => item.Incoming).Select(item => item.Text).ToArray();
         var last = incoming.Last();
-        if (ReplyToE24(last, incoming) is { } reply)
+        var e24 = new E24Turn(incoming, [.. history.Where(item => !item.Incoming).Select(item => item.Text)], Presentation(turn));
+        if (ReplyToE24(last, e24) is { } reply)
             return JsonSerializer.Serialize(new { actions = new[] { new { kind = "AnswerFromKnowledge", reply } } });
         if (last.Contains("E23:servicio", StringComparison.Ordinal))
         {
@@ -61,18 +64,41 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider
         return """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Sí, hacemos envíos a Córdoba."}]}""";
     }
 
-    private static string? ReplyToE24(string last, IReadOnlyList<string> history) => last switch
+    // El perfil del asistente que contesta viaja en los datos del turno (AssistantChannelTurnBuilder), no en las instrucciones fijas.
+    private static string? Presentation(JsonElement turn) =>
+        turn.TryGetProperty("profile", out var profile) && profile.ValueKind == JsonValueKind.Object &&
+        profile.TryGetProperty("presentation", out var presentation) && presentation.ValueKind == JsonValueKind.String
+            ? presentation.GetString() : null;
+
+    // E24: cada respuesta exige el perfil de su asistente (la marca «E24:perfil-…» de su presentación) y Ventas, además, la
+    // referencia que escribió la persona y la salida de Soporte en el historial. Un prompt con otro perfil o sin historial falla.
+    private static string? ReplyToE24(string last, E24Turn turn) => last switch
     {
-        "Consultar un pedido" or "¿Dónde está mi pedido?" when HasE24Reference(history) => "Soporte registró la referencia FICHA24.",
-        _ when last.StartsWith("E24:ventas.", StringComparison.Ordinal) => HasE24Reference(history)
-            ? "Ventas retomó la referencia FICHA24." : "Falta la referencia del intercambio anterior.",
-        _ when last.StartsWith("E24:principal.", StringComparison.Ordinal) => "El asistente principal recibió la consulta.",
-        _ when last.StartsWith("E24:baja.", StringComparison.Ordinal) => "El asistente principal sigue atendiendo al equipo.",
+        "Consultar un pedido" or "¿Dónde está mi pedido?" when HasE24Reference(turn.Incoming) =>
+            turn.As("soporte", "Soporte registró la referencia FICHA24."),
+        _ when last.StartsWith("E24:ventas.", StringComparison.Ordinal) =>
+            HasE24Reference(turn.Incoming) && turn.Outgoing.Contains("Soporte registró la referencia FICHA24.", StringComparer.Ordinal)
+                ? turn.As("ventas", "Ventas retomó la referencia FICHA24.") : "Falta la referencia del intercambio anterior.",
+        _ when last.StartsWith("E24:devuelto.", StringComparison.Ordinal) => turn.As("ventas", "Ventas vuelve a atender el chat."),
+        _ when last.StartsWith("E24:principal.", StringComparison.Ordinal) => turn.As("principal", "El asistente principal recibió la consulta."),
+        _ when last.StartsWith("E24:menu-libre.", StringComparison.Ordinal) =>
+            turn.As("principal", "El asistente principal atiende mientras no elegís un equipo."),
+        _ when last.StartsWith("E24:baja.", StringComparison.Ordinal) => turn.As("principal", "El asistente principal sigue atendiendo al equipo."),
         _ => null,
     };
 
     private static bool HasE24Reference(IReadOnlyList<string> history) =>
         history.Contains("Hola, mi referencia de prueba es FICHA24.", StringComparer.Ordinal);
+
+    private sealed record E24Turn(IReadOnlyList<string> Incoming, IReadOnlyList<string> Outgoing, string? Presentation)
+    {
+        internal const string WrongProfile = "El perfil del asistente no corresponde a este equipo.";
+
+        internal string As(string profile, string reply) =>
+            Presentation?.Contains($"E24:perfil-{profile}", StringComparison.Ordinal) == true ? reply : WrongProfile;
+
+        public override string ToString() => nameof(E24Turn);
+    }
 
     private sealed class StubClient : IChatClient
     {
