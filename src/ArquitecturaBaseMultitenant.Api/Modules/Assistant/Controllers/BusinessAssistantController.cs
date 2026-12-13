@@ -26,6 +26,8 @@ public sealed class BusinessAssistantController(IAssistantConversationService se
 {
     [HttpPost("audio")]
     [AssistantUploadSlot]
+    [RequestSizeLimit(AssistantUploadSlotAttribute.MaxAudioMultipartBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AssistantUploadSlotAttribute.MaxAudioMultipartBytes)]
     [IdempotencyDurable(RememberMalformedMultipart = true)]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [Consumes("multipart/form-data")]

@@ -16,6 +16,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace ArquitecturaBaseMultitenant.Api;
 
@@ -27,6 +28,8 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddHttpContextAccessor();
+        // KAN-685: el tope de toda ruta que no declare el suyo.
+        services.Configure<KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = RequestBodyLimits.Default);
         services.AddHostOnlyCookiePolicy();
         services.AddSecurityHeaders();
         services.AddAuthorization();
@@ -34,15 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ResourceNotFoundResultHandler>();
         services.AddScoped<IDisabledFeaturesHandler, DisabledFeatureHandler>();
-        services.AddAntiforgery(options =>
-        {
-            options.Cookie.Name = "__Host-MtSignupCsrf";
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-            options.Cookie.SameSite = SameSiteMode.Strict;
-            options.Cookie.HttpOnly = true;
-            options.FormFieldName = "__RequestVerificationToken";
-            options.HeaderName = "RequestVerificationToken";
-        });
+        services.AddSignupAntiforgery();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddSingleton<LiveNoticeStreamAuthorizer>();
         services.AddScoped<OpenIdPrincipalFactory>();
@@ -87,4 +82,15 @@ public static class DependencyInjection
 
         return services;
     }
+
+    private static void AddSignupAntiforgery(this IServiceCollection services) =>
+        services.AddAntiforgery(options =>
+        {
+            options.Cookie.Name = "__Host-MtSignupCsrf";
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.HttpOnly = true;
+            options.FormFieldName = "__RequestVerificationToken";
+            options.HeaderName = "RequestVerificationToken";
+        });
 }

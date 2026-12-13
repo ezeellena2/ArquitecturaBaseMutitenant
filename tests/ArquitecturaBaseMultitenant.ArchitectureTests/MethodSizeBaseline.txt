@@ -4,7 +4,6 @@
 src/ArquitecturaBaseMultitenant.Api/Authorization/PermissionAuthorizationHandler.cs | PermissionAuthorizationHandler.HandleRequirementAsync(AuthorizationHandlerContext, PermissionRequirement) | 27 | -
 src/ArquitecturaBaseMultitenant.Api/Controllers/Auth/ConnectController.cs | ConnectController.Authorize(CancellationToken) | 32 | 87
 src/ArquitecturaBaseMultitenant.Api/Controllers/Auth/ExternalLoginController.cs | ExternalLoginController.Callback(CancellationToken) | 27 | -
-src/ArquitecturaBaseMultitenant.Api/DependencyInjection.cs | DependencyInjection.AddPresentation(IServiceCollection) | - | 61
 src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotencyFilter.cs | IdempotencyFilter.ExecuteDurableAsync(ResourceExecutingContext, ResourceExecutionDelegate, Guid, IdempotencyDurableAttribute) | - | 71
 src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotencyFilter.cs | IdempotencyFilter.OnResourceExecutionAsync(ResourceExecutingContext, ResourceExecutionDelegate) | - | 79
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Examples.cs | AssistantContractContributor.AddSuccessExample(IOpenApiResponse, string, HttpMethod, OpenApiDocument) | - | 102
