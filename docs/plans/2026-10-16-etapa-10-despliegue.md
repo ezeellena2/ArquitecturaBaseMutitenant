@@ -29,6 +29,10 @@ En orden, por lo que bloquea primero:
 
 Del usuario, en paralelo: la suscripción de Azure, el dominio, la cuenta de Cloudflare y Meta de producción (abajo); decidir la retención de las respuestas de Formularios, el antivirus del almacenamiento y si «Módulos y suscripciones» va antes o después de la 10 (ningún documento las ordena entre sí).
 
+### Puerta de costos en producción (obligatoria)
+
+**Pedido del usuario del 2026-12-13: sin esta revisión no se sube a producción.** Antes del primer despliegue real, y antes de promover cada imagen nueva, se repasan uno por uno los tickets abiertos de la épica [KAN-842 «Costo en producción»](https://ezequielellena0003.atlassian.net/browse/KAN-842): logs y trazas de más, consultas repetidas en caminos calientes, memoria sin tope y tablas que crecen sin necesidad. Cada uno queda arreglado o lo descarta el usuario por escrito. Hoy son KAN-835 a KAN-841, todos High; sumar también KAN-27 (conexiones de producción). Se buscan tickets nuevos con `parent = KAN-842 AND statusCategory != Done`.
+
 ## Contrato · K1
 
 El Coordinador publica `docs/contracts/openapi.json`, DTO HTTP, stubs 501 sin efectos, errores/textos es/en y pruebas de contrato. Front ejecuta `npm run contracts`. No se modifican rutas existentes ni se agrega administración de exportaciones, salvo Turnstile, que suma un encabezado y un error a cinco rutas sin cambiar sus cuerpos ([borde §3.2](2026-10-16-etapa-10-borde-y-bots.md#32-contrato-va-en-k1)).

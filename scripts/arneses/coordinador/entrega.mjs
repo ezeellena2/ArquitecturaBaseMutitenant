@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { git } from '../comun/git.mjs';
 import { fallosDeTests, resumenDeTests } from '../verificar.mjs';
 import { comandos, esPrueba } from './controles.mjs';
+import { comprobarCommit } from '../../docs-site/impacto.mjs';
 
 export async function guardar(ruta,datos) {
   const tmp = ruta+'.'+randomUUID();
@@ -106,5 +107,6 @@ export async function validarPr(roots,dir,key,repo,sha) {
     vistos.add(path);
   }
   if (vistos.size !== Object.keys(esperados).length) throw new Error('El commit no coincide con el alcance verificado.');
+  await comprobarCommit(roots,repo,padres[1],sha,await git(cwd,['log','-1','--format=%B',sha]),entrega);
   return key+' · '+repo+' · el commit coincide con la entrega local ('+vistos.size+' archivos).';
 }

@@ -8,6 +8,10 @@ WhatsApp es un módulo: manda códigos, invitaciones y avisos desde el número d
 
 Cada instalación usa su propia app de Meta, porque una app tiene **una sola** URL de webhook y Meta firma cada aviso con el secreto de esa app. La decisión vigente son dos apps: una de desarrollo, con el túnel y una cuenta de prueba, y otra de producción, del portafolio de la plataforma. La de producción es **plan** ([Despliegue en Azure](azure.md)).
 
+La app de desarrollo tiene que estar **publicada** (en modo live): sin publicar solo recibe los webhooks de prueba del panel, nunca los mensajes reales. Con el acceso estándar de Meta, solo conectan números las personas que tienen un rol en la app.
+
+**El agente de IA de Meta va apagado** en los números conectados: WhatsApp Manager ofrece uno que responde solo, y con él como primer respondedor los mensajes llegan por el campo `standby` del webhook, que la app no lee.
+
 ### 2. Las claves
 
 | Para qué | Claves | Notas |
@@ -36,19 +40,44 @@ La Api atiende `GET /webhooks/whatsapp` (la verificación con `VerifyToken`) y `
 3. Opcional: fijá su id con `DevTunnel:TunnelId`, así la URL no cambia y no hay que tocar la app de Meta.
 4. `aspire run` y cargá `https://<túnel>/webhooks/whatsapp` en la app de desarrollo.
 
-Si otro proyecto comparte la app y el número de prueba, levantá uno por vez.
+Si otro proyecto comparte la app y el número de prueba, levantá uno por vez: con los dos arriba, a los dos les llega cada mensaje y contestan los dos bots. **Si no llega un webhook**, mirá primero la URL cargada en la app de Meta, antes que el túnel o la Api.
 
 ### 4. El alta embebida
 
-En la app de Meta, Facebook Login for Business con una configuración de Embedded Signup (su id va en `EmbeddedSignupConfigId`). En «Allowed domains» y «Valid OAuth redirect URIs» va el dominio principal exacto, sin comodín: en local `localtest.me` y `https://localtest.me:5174/`. El alta se abre solo ahí, porque la organización sale de la sesión.
+En la app de Meta, Facebook Login for Business con una configuración creada desde la plantilla de Embedded Signup (su id va en `EmbeddedSignupConfigId`), con los productos que se ofrecen. En OAuth van prendidos los seis interruptores: Client OAuth, Web OAuth, Enforce HTTPS, Embedded Browser OAuth, Strict Mode y el ingreso con el SDK de JavaScript. En «Allowed domains» y «Valid OAuth redirect URIs» va el dominio principal exacto, sin comodín: en local `localtest.me` y `https://localtest.me:5174/`. El alta se abre solo ahí, porque la organización sale de la sesión.
+
+El acceso de la configuración de desarrollo vence a los 60 días: renovalo antes, y después comprobá un envío y un webhook reales. El código no lo renueva solo.
+
+Al terminar el alta, la Api canjea el código en el servidor, suscribe la app a la cuenta de WhatsApp (`POST /<WABA_ID>/subscribed_apps`) y registra el número con un PIN de 6 dígitos, que queda como verificación en dos pasos del número; al reconectar un número vigente usa el que guardó. En Coexistencia (la app WhatsApp Business que la persona ya usa) no hay registro. Al desconectar el último número vigente de una cuenta, la Api la desuscribe (`DELETE /<WABA_ID>/subscribed_apps`) y la app deja de recibir sus webhooks **en todos los entornos** que comparten esa app y esa cuenta: cada entorno usa su propia cuenta de prueba, o se vuelve a conectar el número donde haga falta.
 
 ### 5. Las plantillas
 
-Los avisos fuera de la ventana de 24 horas usan 16 plantillas aprobadas por Meta. Sus nombres están en `WhatsApp:Templates:*` (`appsettings.json`), y cuáles son, cuándo y cómo se crean está en [Plantillas de WhatsApp](../operations/whatsapp-plantillas.md). En una cuenta nueva hay que crearlas y aprobarlas antes de abrir.
+Los avisos fuera de la ventana de 24 horas usan 16 plantillas aprobadas por Meta. Sus nombres están en `WhatsApp:Templates:*` (`appsettings.json`), y cuáles son, cuándo y cómo se crean está en [Plantillas de WhatsApp](../operations/whatsapp-plantillas.md). En una cuenta nueva hay que crearlas y aprobarlas antes de abrir. Configurar un nombre no prueba que Meta lo haya aprobado. Para mandar plantillas y difusiones, la cuenta de WhatsApp tiene que tener un medio de pago (abajo).
 
 ### 6. Los cupos
 
-La Api limita por día los códigos y las invitaciones que salen del número de Plataforma, por debajo de su nivel de mensajería en Meta; cuando Meta lo sube, se suben (`WhatsApp__Quotas__*` y los demás de la [Referencia de configuración](referencia.md)). Los países que reciben códigos y la retención de los chats se editan en `/plataforma/whatsapp` ([Lo que se configura en pantalla](en-pantalla.md)).
+La Api limita por día los códigos y las invitaciones que salen del número de Plataforma, por debajo de su nivel de mensajería en Meta; cuando Meta lo sube, se suben (`WhatsApp__Quotas__*` y los demás de la [Referencia de configuración](referencia.md)), sin pasar del nivel nuevo menos lo que usan los códigos. Los países que reciben códigos y la retención de los chats se editan en `/plataforma/whatsapp` ([Lo que se configura en pantalla](en-pantalla.md)).
+
+Los códigos de ingreso cuentan por número de Plataforma y por día UTC:
+
+- `WhatsApp:DailyAuthCodeLimit` es el único total del día.
+- `WhatsApp:ProtectedAuthCodeFraction` guarda una parte del total, redondeada hacia arriba, para entrar con un teléfono ya verificado: los números nuevos usan el resto. Los verificados pueden usar todo el total.
+- `WhatsApp:DailyNewAuthCodeIpLimit` limita los códigos a números nuevos por dirección IP.
+- Al agotarse, la respuesta trae `Retry-After` hasta la medianoche UTC. Un código gasta cupo solo cuando queda encolado para salir, y una falla posterior en Meta no lo devuelve.
+
+### 7. El MCP de Meta para los agentes
+
+`.mcp.json` (Claude) y `.codex/config.toml` (Codex) registran el servidor oficial [WhatsApp Business Tools](https://developers.facebook.com/documentation/mcp/whatsapp-business-tools-mcp); el repo guarda solo su dirección. Para usarlo, autenticalo desde el cliente (en Claude, `/mcp` › `whatsapp_business_tools` › **Authenticate**) con una cuenta de Meta que administre el negocio y la app. La autorización queda en tu sesión y ninguna clave pasa por el agente.
+
+## Lo que pide Meta
+
+Según la documentación de Meta consultada el 2026-10-13:
+
+- **Alta embebida v4:** el `code` que devuelve vive 30 segundos. Coexistencia pide la app WhatsApp Business 2.24.17 o más nueva y admite 20 mensajes por segundo.
+- **Medio de pago:** sin él, Meta entrega solo los primeros 1.000 mensajes de servicio del mes de cada número y nunca una plantilla (error 131042). Se ve con `GET /<WABA_ID>?fields=primary_funding_id`: sin `primary_funding_id` no hay medio de pago. Cada organización le paga a Meta con su propia tarjeta.
+- **Precios:** por mensaje, según país y categoría. Argentina, en USD: marketing 0,0618; utility, authentication y service 0,0260.
+- **Altas de organizaciones y destinatarios:** los límites de Meta, que dependen de verificar la empresa y de App Review, están en [WhatsApp en producción](azure.md#whatsapp-en-producción).
+- **Graph API:** la Api usa la v26.0 (`WhatsApp:GraphApiVersion`); la v25.0 vence el 29/07/2028.
 
 ## Qué pasa si falta
 

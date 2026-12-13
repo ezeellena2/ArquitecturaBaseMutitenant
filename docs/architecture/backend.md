@@ -89,7 +89,7 @@ El mapa único está en [arbol.md](arbol.md). Roles es el [área de referencia](
 
 ### 4.3 Infrastructure
 
-[Persistencia](../rules/persistencia-ef.md), [módulos](../rules/modulos.md) y [configuración](../operations/configuracion.md).
+[Persistencia](../rules/persistencia-ef.md), [módulos](../rules/modulos.md) y [configuración](../despliegue/README.md).
 
 ### 4.4 Api
 
@@ -197,7 +197,7 @@ Los recorridos de ingreso, Google, métodos, invitaciones, enlaces y recuperaci�
 
 ## 15. WhatsApp: un módulo quitable
 
-[Módulos](../rules/modulos.md) define el límite quitable; [WhatsApp](../features/whatsapp.md) describe disponibilidad, webhook, bot, mensajes y cuotas. [Configuración](../operations/configuracion.md) y [plantillas](../operations/whatsapp-plantillas.md) explican la operación. El [Asistente](../features/asistente.md) usa la misma composición neutral.
+[Módulos](../rules/modulos.md) define el límite quitable; [WhatsApp](../features/whatsapp.md) describe disponibilidad, webhook, bot, mensajes y cuotas. [Configuración](../despliegue/README.md) y [plantillas](../operations/whatsapp-plantillas.md) explican la operación. El [Asistente](../features/asistente.md) usa la misma composición neutral.
 
 ## 16. Pipeline HTTP (`Program.cs`)
 
@@ -239,7 +239,7 @@ Antes del pipeline, `Program.cs` prepara la base: en Development, el bootstrap (
 - **Logging:** `[LoggerMessage]` obligatorio (`CA1848` como warning, que rompe el build). Nunca se registran códigos, tokens, enlaces, emails completos ni teléfonos. Cada log de negocio lleva un scope con `TenantId`.
 - **OpenAPI:** `/openapi/v1.json` y Swagger UI solo en Development. El build exporta `docs/contracts/openapi.json` con `Microsoft.Extensions.ApiDescription.Server`, como en ArquitecturaBase; el front lo usa para generar sus tipos. El CI falla si el archivo commiteado no coincide con el generado.
 - **Health:** `/health` agrega los chequeos de disponibilidad y `/alive` comprueba la vida del proceso. `dead-letters` degrada `/health` si hay fallas recientes en la cola de muertos. El muestreo corre cada 60 s con la conexión de Messaging y el chequeo HTTP lee la última muestra en memoria. `Queues:DeadLetterHealthWindowMinutes` fija la ventana (15 min por defecto). El rol de runtime se valida una sola vez al arrancar.
-- **Varias copias:** la Api corre en dos o más copias para todas las organizaciones. `/health` guarda su resultado dos segundos, así un sondeo frecuente no agota la base, y la actualización que comparten los sondeos corta a los 5 s con Unhealthy; su chequeo de la base usa un pool aparte de una sola conexión, y el pool de cada copia queda por debajo del límite del servidor. Los proxies de confianza se declaran en `ForwardedHeaders` con `KnownProxies` o `KnownNetworks`, o con `TrustAll` para un ingress que no expone la Api, sin combinarlo con las listas (`ForwardedHeadersExtensions`, con `ForwardLimit = 1`); con uno mal configurado, todas las organizaciones comparten la cuota de una sola dirección. La guarda que impide arrancar sin declararlos fuera de Development y Testing está pendiente (E10, [runbook](../operations/runbook.md)). El apagado da 30 s (`HostOptions:ShutdownTimeout`, con margen para `OutboxOptions`: 15 s + 10 s < 30 s), y el envío de un correo tiene su plazo dentro de ese margen. Cada trabajo de fondo que borra o avisa corre una vez entre copias ([concurrencia](../rules/concurrencia.md)).
+- **Varias copias:** la Api corre en dos o más copias para todas las organizaciones. `/health` guarda su resultado dos segundos, así un sondeo frecuente no agota la base, y la actualización que comparten los sondeos corta a los 5 s con Unhealthy; su chequeo de la base usa un pool aparte de una sola conexión, y el pool de cada copia queda por debajo del límite del servidor. Los proxies de confianza se declaran en `ForwardedHeaders` con `KnownProxies` o `KnownNetworks`, o con `TrustAll` para un ingress que no expone la Api, sin combinarlo con las listas (`ForwardedHeadersExtensions`, con `ForwardLimit = 1`); con uno mal configurado, todas las organizaciones comparten la cuota de una sola dirección. La guarda que impide arrancar sin declararlos fuera de Development y Testing está pendiente (E10, [Despliegue](../despliegue/azure.md)). El apagado da 30 s (`HostOptions:ShutdownTimeout`, con margen para `OutboxOptions`: 15 s + 10 s < 30 s), y el envío de un correo tiene su plazo dentro de ese margen. Cada trabajo de fondo que borra o avisa corre una vez entre copias ([concurrencia](../rules/concurrencia.md)).
 - **Rate limiting (cuotas):** [ficha](../rules/cuotas.md).
   - `RateLimitMiddleware` corre en dos pasadas (§16): antes de resolver la organización cuenta `ip` (`publicIp` en el sitio público) e `identity`, y después, `tenant`. Cada ruta suma su perfil en la pasada que corresponde a su partición. Quedan afuera los assets, los probes y `/connect`.
   - Los perfiles son los de `RateLimitProfile`, y sus valores los guarda la configuración de Plataforma. Redis admite cada pedido con un script, en ventanas fijas UTC; sin Redis cuenta PostgreSQL, con continuidad en los dos sentidos.
@@ -297,7 +297,7 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, ...) : ISch
 
 Hangfire guarda siempre la misma llamada, `ScheduledJobDispatcher.RunAsync(id, ct)`, sin reintentos y con `[SkipWhenRunning]`, que toma un advisory lock por id en una conexión sin pool y lo suelta al terminar o si la copia se cae. Al arrancar, el catálogo se sincroniza, y un id que una copia vieja no conoce se saltea.
 
-**El presupuesto de conexiones** sale de `DatabaseConnections`, que arma una cadena por uso (la app, las lecturas propias de la caché, Wolverine, Hangfire y la salud) con su `ApplicationName` y el tope de `DatabasePoolOptions` (`Database:Pools`; los valores, en [configuración](../operations/configuracion.md)). Los locks de los trabajos por reloj usan una cadena aparte sin pool, a lo sumo una conexión por worker de Hangfire. El número final de conexiones y de copias se fija con el despliegue (E10). Los esquemas `messaging` y `hangfire` quedan fuera del modelo de EF, son de `mt_owner` y `mt_app` tiene solo DML; el tablero de Hangfire se describe en el [manual de operación](../operations/runbook.md#el-tablero-de-trabajos-opshangfire).
+**El presupuesto de conexiones** sale de `DatabaseConnections`, que arma una cadena por uso (la app, las lecturas propias de la caché, Wolverine, Hangfire y la salud) con su `ApplicationName` y el tope de `DatabasePoolOptions` (`Database:Pools`; los valores, en [configuración](../despliegue/README.md)). Los locks de los trabajos por reloj usan una cadena aparte sin pool, a lo sumo una conexión por worker de Hangfire. El número final de conexiones y de copias se fija con el despliegue (E10). Los esquemas `messaging` y `hangfire` quedan fuera del modelo de EF, son de `mt_owner` y `mt_app` tiene solo DML; el tablero de Hangfire se describe en el [Despliegue](../despliegue/salud-y-ops.md#el-tablero-opshangfire).
 
 ## 22. Qué corre el CI
 

@@ -33,6 +33,10 @@ Fuera de Testing, la Api siembra antes de atender. Mientras no exista ningún op
 | `Seed:PlatformOwner:Email` existe y es un correo válido | `Seed:PlatformOwner:Email is required when no platform operator exists.` o `… must be a valid email address.` |
 | `Seed:PlatformOwner:FirstName` y `LastName` no superan el largo permitido | `Seed:PlatformOwner name parts exceed the allowed length.` |
 | `Seed:PlatformOwner:Phone`, si está, es un móvil internacional | `Seed:PlatformOwner:Phone must be an international mobile number.` |
+| Si el correo ya existe, es un método verificado y no administrado por una organización | `Seed:PlatformOwner:Email must reference a verified, unmanaged email method.` |
+| El `Phone` solo se siembra en la cuenta del operador configurado, nunca en una cuenta común ni en uno que ya verificó otra cuenta | `Seed:PlatformOwner:Phone cannot verify an ordinary account.`, `… requires the configured platform operator.` o `… belongs to another account.` |
+
+La siembra es la misma en todos los ambientes y corre con un lock, así dos copias que arrancan a la vez no la duplican: datos de referencia, el cliente OIDC `web`, los documentos legales, los ajustes de Plataforma (con las cuotas de arranque de `RateLimiting:*`) y lo que aporta cada módulo. Nunca crea personas ni organizaciones de ejemplo. El operador inicial es una cuenta sin acceso Personal ni contraseña, con el correo como método principal verificado; los nombres se aplican solo al crearla, y si el correo ya era de una cuenta, esa cuenta pasa a ser operadora. Con un operador ya creado, los arranques siguientes no tocan sus datos y solo aseguran el `Phone`, si está configurado. `Seed:PlatformOwner:DisplayName` es el nombre de antes: se usa solo si no hay `FirstName` ni `LastName` (una de las dos vacía ya cuenta como cargada).
 
 ## 4. Las opciones, al iniciar el host
 
@@ -46,6 +50,7 @@ Después, el host valida todas las opciones registradas con `ValidateOnStart`. S
 - **WhatsApp**: `PhoneNumberId` sin `AccessToken`; `AppSecret` y `VerifyToken` van juntas; `AppId` y `EmbeddedSignupConfigId` van juntas y piden las dos del webhook; `VerifyToken` de al menos 32 caracteres fuera de Development y Testing; `Authentication:LoginCode:LifetimeMinutes` tiene que ser 10. Ver [WhatsApp y Meta](whatsapp-y-meta.md).
 - **Cola de salida**: la entrega más lenta más `CompletionTimeoutSeconds` tiene que entrar en el apagado del host (`HostOptions:ShutdownTimeout`, 30 s).
 - **Asistente**: `Assistant:UseFakeChatClient` solo en Testing o en el E2E aislado.
+- **Formularios**: los plazos de las planillas de catálogo (`Forms:CatalogFiles:BodyTimeout` y `RequestTimeout`) y del Excel de respuestas (`Forms:RecordExports:Budget`) no pueden pasar los 5 minutos que dura como mucho la barrera de esas operaciones.
 - **Rangos y coherencia**: pools, colas, trabajos programados, vidas de sesión, topes y cuotas se validan con sus rangos; la [Referencia](referencia.md) dice cuáles.
 
 ## 5. Al armar el pipeline

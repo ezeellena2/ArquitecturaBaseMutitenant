@@ -35,7 +35,9 @@ El catálogo de modelos y precios vive en la base y se edita en la pestaña de c
 
 Todas las claves guardadas se cifran con Data Protection, cuyo anillo vive en `platform.DataProtectionKeys` y, fuera de desarrollo, lo protege el certificado `DataProtection:Certificate` ([Identidad y certificados](identidad-y-certificados.md)). Para no mezclar anillos, cada copia compara al arrancar sus claves con un valor de control guardado en `platform.AiKeyRingControls`: la primera copia que tiene una clave escribe su control y las demás lo recalculan.
 
-Lo que tenés que hacer es una sola cosa: **cargar en todas las copias el mismo certificado y la misma configuración**. Nunca se borra ni se cambia un control para que pase una copia: si dos copias no coinciden, primero se decide cuál es el anillo correcto, porque lo cifrado con el otro no se puede leer.
+Una copia no coincide si una clave suya tiene un control distinto (otros bytes bajo el mismo id, u otro nombre de aplicación), si no puede abrir una clave que tiene control (le falta el certificado con que se protegió) o si ya hay controles y ninguna de sus claves tiene uno (el anillo de otra instalación). Una clave sin control que la copia no abre no la frena, así la rotación automática de Data Protection no detiene a nadie.
+
+Lo que tenés que hacer es una sola cosa: **cargar en todas las copias el mismo certificado y la misma configuración**, y reiniciar la que no coincide. Nunca se borra ni se cambia un control para que pase una copia (`mt_app` solo puede leerlos y agregarlos): si dos copias no coinciden, primero se decide cuál es el anillo correcto, porque lo cifrado con el otro no se puede leer.
 
 ### Interruptores
 
@@ -46,7 +48,7 @@ Lo que tenés que hacer es una sola cosa: **cargar en todas las copias el mismo 
 - **Sin clave de Anthropic**, el asistente muestra que no está configurado, con un acceso a la configuración solo para quien tiene permiso. No se llama a Anthropic al arrancar ni se usa un proveedor falso.
 - **Una clave rechazada** al guardarla da el error `Assistant.Settings.KeyRejected`, sin mostrar la clave.
 - **Sin clave de OpenAI**, el audio queda para escuchar y, si esperaba al asistente, se deriva con «No pudimos pasar este audio a texto». Esta clave no se valida al arrancar.
-- **Una copia con otro anillo no queda lista**: el chequeo `ai-keyring` de `/health` queda en `Unhealthy`, nombrando solo el id de la clave, y la copia no toma turnos del asistente ni nada de la cola de salida. El veredicto dura hasta reiniciarla con el certificado correcto ([Salud, telemetría y /ops](salud-y-ops.md)).
+- **Una copia con otro anillo no queda lista**: el chequeo `ai-keyring` de `/health` queda en `Unhealthy`, nombrando solo el id de la clave, y la copia no toma turnos del asistente, nada de la cola de salida ni otro trabajo de fondo que necesite el anillo (entradas, difusiones y plantillas de WhatsApp, publicaciones de formularios). El veredicto dura hasta reiniciarla con el certificado correcto ([Salud, telemetría y /ops](salud-y-ops.md)).
 - **`Assistant:UseFakeChatClient=true` fuera de Testing**, o de un ambiente `E2E` con `Assistant:IsolatedE2E=true`, frena el arranque: el proveedor falso es solo para las pruebas.
 
 ## Dónde está en el código
