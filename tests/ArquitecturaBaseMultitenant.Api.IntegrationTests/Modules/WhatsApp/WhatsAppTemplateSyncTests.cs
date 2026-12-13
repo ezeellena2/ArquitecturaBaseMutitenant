@@ -217,6 +217,31 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         Assert.Equal(WhatsAppTemplateStatus.Rejected, states[wabaC]);
     }
 
+    /// <summary>
+    /// KAN-678 (revisión del #75): el ciclo pierde su lugar justo cuando Meta acaba de crear una plantilla que faltaba. Igual se
+    /// guarda como propia: cortada ahí, la vuelta siguiente la importaría como ajena y la plantilla nunca se aprobaría.
+    /// </summary>
+    [Fact]
+    public async Task A_cycle_that_loses_its_place_while_meta_creates_a_template_still_records_it_as_owned()
+    {
+        var templates = new FakeTemplates();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (wabaB, _) = await TemplateMissingInSecondAccountAsync(owner, templates);
+        using var lease = new CancellationTokenSource();
+        templates.AfterCreate = wabaId => wabaId == wabaB ? lease.CancelAsync() : Task.CompletedTask;
+
+        // La vuelta puede terminar cortada después (frena antes de la cuenta siguiente): eso es lo esperado.
+        _ = await Record.ExceptionAsync(() => host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(lease.Token, Ct));
+
+        Assert.True(lease.IsCancellationRequested);
+        await using var check = host.Services.CreateAsyncScope();
+        var state = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppTemplateState>().AsNoTracking()
+            .SingleAsync(row => row.WabaId == wabaB, Ct);
+        Assert.False(state.IsUnowned);
+    }
+
     [Fact]
     public async Task With_the_module_off_the_sync_does_not_create_the_missing_templates_in_meta()
     {
