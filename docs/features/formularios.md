@@ -122,6 +122,15 @@ El editor configura cuándo puede ofrecerse un formulario publicado y qué formu
 
 «Armar desde un texto» prepara una regla y la deja para revisión. El editor la guarda por el contrato habitual de reglas. «Formularios que faltan» requiere `forms.manage` y Asistente habilitado. Muestra temas agrupados y permite revisarlos o descartarlos con control de concurrencia. La administración de plantillas mantiene su propio conjunto de pestañas. [Configuración y presupuesto del Asistente](asistente.md#casos-de-whatsapp-e23).
 
+## Documentos recibidos y catálogos propuestos (E25)
+
+- **Bandeja.** Gestión de formularios › Documentos recibidos (`/org/formularios/documentos`) requiere `formrecords.read`. La búsqueda y los filtros por formulario, remitente, empresa, fecha y estado viajan en el cuerpo. El panel abre el original privado. Revisar, pasar al formulario, descartar y volver a abrir requieren el permiso vigente para atender la bandeja de origen. Los documentos recibidos, propuestos, sin clasificar, cargados, cargados automáticamente y descartados conservan su estado. La fila informa el motivo cuando la lectura queda pendiente o falla. La campana señala documentos por revisar y grupos de documentos parecidos.
+- **Lectura y revisión.** El borrador de un formulario configura el reconocimiento, las preguntas, las validaciones fijas, los cruces con catálogos, la detección de repetidos y la pregunta que recibe el original. Publicar sella la lectura. Las plantillas de Plataforma la pueden incluir y las copias conservan las validaciones con candado. Las estadísticas toman los últimos 30 días. Los ejemplos de correcciones requieren `formrecords.read` y quedan para consulta humana.
+- **Pasar al formulario.** La persona confirma el pase para disparar las reglas normales de la respuesta. Si falta un dato obligatorio, se abre la carga con los valores disponibles. Un posible repetido pide confirmación. La respuesta queda a nombre de quien mandó el documento, enlaza el original y registra quién lo revisó. La misma recepción se usa al reintentar y se vuelve a comprobar el permiso. Quien pasó el documento queda fuera de la aprobación, salvo que la regla sellada permita decidir a quien cargó.
+- **Armar y cargar.** Desde un documento sin clasificar, «Armar formulario con la IA» requiere además `forms.manage` y Asistente habilitado. La propuesta puede sugerir una plantilla publicada. La persona crea un borrador, lo revisa y lo publica. Publicar vuelve a preparar el documento de origen dentro de su cupo de relecturas. «Cargar solo si es seguro» usa reconocimiento sin duda, validaciones y control de repetidos, y las últimas 20 cargas confirmadas sin correcciones en los datos pertinentes. La actividad de la respuesta conserva el momento de la carga automática y su vínculo de origen.
+- **Vigencia y configuración.** La zona «Documentos recibidos» de Configuración de Formularios reúne las cargas por planilla, las páginas de un PDF, las relecturas por persona, el mínimo para sugerir por similitud, el vencimiento de propuestas y la retención de descartados o sin clasificar. Los límites efectivos se resuelven con el máximo de Plataforma. Los plazos vencidos cierran propuestas y purgan lo que corresponde. El original que usa una respuesta se conserva con ella. Las filas anteriores usan los valores predeterminados para los ajustes nuevos.
+- **Catálogos.** «Crear catálogo» desde una propuesta deja el catálogo **Por aprobar**, con canal, fecha y autor cuando está disponible. Se puede editar e importar en ese estado. `formcatalogs.manage` permite «Descartar propuesta» o «Aprobar y activar», con control de versión. Un catálogo por aprobar queda fuera de las opciones utilizables por los formularios. [Autoría en el asistente](asistente.md#autoría-y-audio-en-inicio-e25) · [Recepción por WhatsApp](whatsapp.md#documentos-y-autoría-por-whatsapp-e25).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
@@ -137,6 +146,8 @@ El editor configura cuándo puede ofrecerse un formulario publicado y qué formu
 | `ArquitecturaBaseMutitenantFront/src/modules/forms` | pantallas, hooks y textos del front |
 
 ## Lo verifica
+
+`FormDocumentReaderTests`, `FormDocumentRecordTests`, `FormDocumentAutoLoadTests`, `FormDocumentAuthoringTests`, `FormAuthoringCatalogTransactionTests` y `FormReadingEvidenceMigrationTests` cubren lectura, carga, autoría y migración.
 
 - Configuración de Formularios: `FormSettingsActionSourceTests` y los escenarios de `forms.settings.edit` de `AssistantActionContractTests` verifican el destino y la versión. MCP expone el [límite de archivos](mcp.md#forms_settings_edit_v1) y los [límites documentales](mcp.md#forms_settings_edit_v2).
 - Domain: `FormCatalogTests`, `FormCatalogItemTests`, `FormCatalogFieldTests` y `FormOptionTitleTests` (el corte de 30); de las respuestas, `FormRecordConditionTests` y `FormRecordsReadDomainTests`.

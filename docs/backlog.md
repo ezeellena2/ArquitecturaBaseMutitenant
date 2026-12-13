@@ -507,6 +507,17 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 | Galería | 23 comparaciones con los tableros vigentes, incluidas variantes a 320 px. La lista, la cabecera, el hilo y el detalle identifican al asistente que respondió. |
 | Proveedores reales | La recepción y el envío con Meta real y la prueba del modelo real quedan en I1 de E10. |
 
+## Verificación de la etapa 25-documentos
+
+| Comprobación | Resultado |
+| --- | --- |
+| Contrato y calificación local | OpenAPI, tipos del front y 932 ejemplos verificados. La lectura y el armado se prueban con fixtures y respuestas simuladas. |
+| E2E local y recorrido | Pendiente a 1440 y 390 px. Incluye un comprobante de WhatsApp con el original precargado, un documento sin reconocer, un catálogo desde un Excel y la revisión de un borrador por chat. |
+| Galería | Pendiente sobre los tableros vigentes a 1440, 390 y 320 px. Las dos pantallas de Meta en el celular se prueban en I1. |
+| I1 de E10 | Calificar los perfiles de leer y armar con IA real y confirmar el Flow r14 con Meta en el celular, incluida la respuesta que omite el original (O38). Probar almacenamiento en la nube y antivirus. |
+
+Después de esta verificación quedan la [revisión de arquitectura de Formularios](guides/revisar-arquitectura.md) y la prueba integral del bloque E12–E25 que incluye Acciones y Costuras.
+
 ## De la revisión de seguridad del borde (2026-12-12)
 
 - **Passkeys (WebAuthn) como método de ingreso.** Lo más resistente al phishing; se suma a código y Google sin sacar ninguno. Dónde: `docs/features/identidad.md`, ADR 0033 y una etapa propia.
