@@ -27,6 +27,11 @@ public sealed class WhatsAppTemplateState : Entity
     /// Meta no garantiza el orden y uno más viejo no pisa lo guardado (KAN-676). Null hasta el primero que la trae.
     /// </summary>
     public DateTime? StatusEventAtUtc { get; private set; }
+    /// <summary>
+    /// La hora de Meta de la última categoría aplicada. Va aparte de la del estado: <c>template_category_update</c> y
+    /// <c>message_template_status_update</c> llegan por separado, y una categoría nueva no vuelve viejo un estado (KAN-676).
+    /// </summary>
+    public DateTime? CategoryEventAtUtc { get; private set; }
 
     public static WhatsAppTemplateState Create(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc) =>
         NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: true, pendingDeletion: false);
@@ -75,29 +80,42 @@ public sealed class WhatsAppTemplateState : Entity
     }
 
     /// <summary>
-    /// Aplica lo que vino de Meta; lo que no vino queda como estaba. Con <paramref name="occurredAtUtc"/> anterior al último
-    /// aplicado no cambia nada y devuelve false: es un aviso viejo que llegó tarde (KAN-676).
+    /// Aplica lo que vino de Meta; lo que no vino queda como estaba. El estado y la categoría llevan cada uno su hora: lo que
+    /// llega con <paramref name="occurredAtUtc"/> anterior a la última aplicada de su tipo no se aplica, y si no queda nada que
+    /// aplicar devuelve false (un aviso viejo que llegó tarde, KAN-676). Sin hora, se aplica como llega y no la mueve.
     /// </summary>
     public bool Apply(string? metaTemplateId, WhatsAppTemplateStatus? status, WhatsAppTemplateCategory? category, string? rejectionReason,
         DateTime nowUtc, DateTime? occurredAtUtc = null)
     {
-        if (IsOlderThanApplied(occurredAtUtc)) return false;
-        if (occurredAtUtc is { } at) StatusEventAtUtc = at;
+        // Un aviso sin estado ni categoría (solo el id) se ordena como un estado.
+        var statusFresh = (status is not null || category is null) && !IsOlder(occurredAtUtc, StatusEventAtUtc);
+        var categoryFresh = category is not null && !IsOlder(occurredAtUtc, CategoryEventAtUtc);
+        if (!statusFresh && !categoryFresh) return false;
         if (metaTemplateId is { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier }) MetaTemplateId = metaTemplateId;
-        if (status is { } next)
+        if (statusFresh)
         {
-            Status = next;
-            RejectionReason = next == WhatsAppTemplateStatus.Rejected && rejectionReason is { Length: > 0 and <= TextLimits.ShortName }
-                ? rejectionReason : null;
+            if (status is { } next)
+            {
+                Status = next;
+                RejectionReason = next == WhatsAppTemplateStatus.Rejected && rejectionReason is { Length: > 0 and <= TextLimits.ShortName }
+                    ? rejectionReason : null;
+            }
+            if (occurredAtUtc is { } at) StatusEventAtUtc = at;
         }
-        if (category is { } kind) Category = kind;
+        if (categoryFresh)
+        {
+            Category = category!.Value;
+            if (occurredAtUtc is { } at) CategoryEventAtUtc = at;
+        }
         UpdatedAtUtc = nowUtc;
         return true;
     }
 
-    /// <summary>Un aviso de Meta anterior al último aplicado: llegó tarde y no se aplica (KAN-676).</summary>
-    public bool IsOlderThanApplied(DateTime? occurredAtUtc) =>
-        occurredAtUtc is { } at && StatusEventAtUtc is { } last && at < last;
+    /// <summary>Un estado de Meta (también el borrado) anterior al último aplicado: llegó tarde y no se aplica (KAN-676).</summary>
+    public bool IsStatusOlderThanApplied(DateTime? occurredAtUtc) => IsOlder(occurredAtUtc, StatusEventAtUtc);
+
+    private static bool IsOlder(DateTime? occurredAtUtc, DateTime? lastAppliedAtUtc) =>
+        occurredAtUtc is { } at && lastAppliedAtUtc is { } last && at < last;
 
     /// <summary>La sincronización lee componentes; los webhooks de estado no modifican el encabezado.</summary>
     public void ReadHeader(WhatsAppTemplateHeaderFormat? headerFormat) => HeaderFormat = headerFormat;

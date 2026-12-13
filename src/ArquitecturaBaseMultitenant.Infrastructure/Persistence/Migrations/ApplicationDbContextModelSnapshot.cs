@@ -9202,6 +9202,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<DateTime?>("CategoryEventAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("HeaderFormat")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");

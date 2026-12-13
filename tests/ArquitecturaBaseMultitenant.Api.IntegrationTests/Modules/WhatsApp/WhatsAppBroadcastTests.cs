@@ -23,6 +23,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -1000,6 +1001,41 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
             .Set<WhatsAppBroadcastRecipient>().AsNoTracking()
             .CountAsync(recipient => recipient.Status == WhatsAppRecipientStatus.Sent, Ct);
         Assert.Equal(2, sentCount);
+    }
+
+    [Fact]
+    public async Task A_dispatch_also_waits_for_the_lock_the_previous_version_takes_on_the_sending_number()
+    {
+        // KAN-675 con dos versiones a la vez (ADR 0060): la anterior cuenta el tope bajo el lock del número que envía. Mientras
+        // una copia vieja lo tiene, la nueva no cuenta ni envía; lo toma después del de la organización y sigue al soltarse.
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: new FakeTemplates { MessagingLimit = 10 });
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        await StageDueBroadcastAsync(host, owner, anonymous, "Promo lock anterior", "promo_lock_anterior", WhatsAppAttentionJourney.NewPhone());
+
+        async Task<bool> DispatchOnceAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+            var dispatched = await scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastDispatchService>().DispatchNextAsync(Ct);
+            Assert.True(dispatched.IsSuccess);
+            return dispatched.Value;
+        }
+
+        await using var previousScope = host.Services.CreateAsyncScope();
+        previousScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+        var db = previousScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var channelId = await db.Set<WhatsAppChannel>().AsNoTracking()
+            .Where(channel => channel.OrganizationId == tenant).Select(channel => channel.Id).SingleAsync(Ct);
+        await using var previousVersion = await db.Database.BeginTransactionAsync(Ct);
+        await db.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenant, "whatsapp-broadcast", channelId)], Ct);
+
+        var dispatch = DispatchOnceAsync();
+        var first = await Task.WhenAny(dispatch, Task.Delay(TimeSpan.FromSeconds(2), Ct));
+        Assert.False(ReferenceEquals(first, dispatch), "El envío no esperó el lock del número que toma la versión anterior.");
+        await previousVersion.CommitAsync(Ct);
+        Assert.True(await dispatch);
     }
 
     private static async Task<Guid> StageDueBroadcastAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient anonymous,

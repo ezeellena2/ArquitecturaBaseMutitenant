@@ -7,9 +7,10 @@ public interface IWhatsAppBroadcastRepository
 {
     /// <summary>
     /// Serializa entre copias de la Api el conteo del tope de 24 h y el envío de las difusiones de la organización: el tope se
-    /// cuenta sobre todos sus números, así que el lock es de la organización y no del número (KAN-675).
+    /// cuenta sobre todos sus números, así que el lock es de la organización y no del número (KAN-675). Mientras pueda correr
+    /// la versión anterior, que cuenta bajo el lock del número que envía, toma también ese, siempre después del de la organización.
     /// </summary>
-    Task LockDailyLimitAsync(CancellationToken ct);
+    Task LockDailyLimitAsync(Guid channelId, CancellationToken ct);
     /// <summary>La difusión con el lock de su fila (la cancelación y el envío no se cruzan); con versión, la exige.</summary>
     Task<WhatsAppBroadcast?> GetForUpdateAsync(Guid id, uint? expectedVersion, CancellationToken ct);
     /// <summary>Los primeros destinatarios que todavía no salieron.</summary>

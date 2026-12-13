@@ -241,11 +241,12 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
         if (id is not null && (id.Length > WhatsAppTextLimits.MetaIdentifier || !id.All(char.IsAsciiDigit))) id = null;
         if (Text(change, "field") == "template_category_update")
             return new(wabaId, new WhatsAppMetaTemplate(id, name, language, null, WhatsAppMetaTemplateValues.Category(Text(value, "new_category")), null)
-                { OccurredAtUtc = occurredAtUtc });
+            { OccurredAtUtc = occurredAtUtc });
         var status = Text(value, "event");
         return new(wabaId, new WhatsAppMetaTemplate(id, name, language, WhatsAppMetaTemplateValues.Status(status),
             WhatsAppMetaTemplateValues.Category(Text(value, "message_template_category")), WhatsAppMetaTemplateValues.Reason(Text(value, "reason")),
-            WhatsAppMetaTemplateValues.IsDeleted(status)) { OccurredAtUtc = occurredAtUtc });
+            WhatsAppMetaTemplateValues.IsDeleted(status))
+        { OccurredAtUtc = occurredAtUtc });
     }
 
     /// <summary>

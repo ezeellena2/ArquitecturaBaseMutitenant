@@ -50,12 +50,12 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
             var language = WhatsAppTemplateBase.ToMetaLanguage(update.MetaLanguage);
             seen.Add((update.MetaName, language));
             var state = current.Find(value => value.MetaName == update.MetaName && value.MetaLanguage == language);
-            // La hora del aviso, o la de la lista entera de la sincronización: lo más viejo que lo aplicado no pisa nada (KAN-676).
+            // La hora del aviso, o la de la lista entera de la sincronización: lo más viejo que lo aplicado no pisa nada, y el
+            // estado y la categoría se comparan cada uno con su propia hora (KAN-676).
             var occurredAtUtc = update.OccurredAtUtc ?? fullListAtUtc;
-            if (state is not null && state.IsOlderThanApplied(occurredAtUtc)) continue;
             if (update.Deleted)
             {
-                if (state is not null) { states.Remove(state); current.Remove(state); }
+                if (state is not null && !state.IsStatusOlderThanApplied(occurredAtUtc)) { states.Remove(state); current.Remove(state); }
                 continue;
             }
             seenNames.Add(update.MetaName);

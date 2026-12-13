@@ -268,6 +268,25 @@ public sealed class WhatsAppTemplateAndBroadcastTests
     }
 
     [Fact]
+    public void A_newer_category_does_not_make_an_older_status_stale()
+    {
+        var state = WhatsAppTemplateState.Create("waba-order", "promo", "es_AR", WhatsAppTemplateCategory.Marketing, Now);
+
+        // KAN-676: llega primero el cambio de categoría (minuto 2) y después la aprobación, que es del minuto 1: la aprobación
+        // vale igual, porque el estado y la categoría llevan cada uno su hora.
+        Assert.True(state.Apply(null, null, WhatsAppTemplateCategory.Utility, null, Now, Now.AddMinutes(2)));
+        Assert.True(state.Apply(null, WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null, Now, Now.AddMinutes(1)));
+        Assert.Equal((WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, Now.AddMinutes(1), Now.AddMinutes(2)),
+            (state.Status, state.Category, state.StatusEventAtUtc, state.CategoryEventAtUtc));
+
+        // Una categoría más vieja que la aplicada no la pisa, y un borrado más viejo que el estado tampoco aplica.
+        Assert.False(state.Apply(null, null, WhatsAppTemplateCategory.Marketing, null, Now, Now.AddMinutes(1)));
+        Assert.Equal(WhatsAppTemplateCategory.Utility, state.Category);
+        Assert.True(state.IsStatusOlderThanApplied(Now));
+        Assert.False(state.IsStatusOlderThanApplied(Now.AddMinutes(1)));
+    }
+
+    [Fact]
     public void A_quality_notice_older_than_the_last_applied_one_changes_nothing()
     {
         var channel = WhatsAppChannel.Connect(Guid.CreateVersion7(), null, "pn-quality", "waba-quality",

@@ -6,9 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// KAN-676: la hora de Meta del último aviso aplicado al estado de una plantilla y a la calidad del número, para que un
-    /// aviso viejo que llega tarde no pise uno nuevo. Son columnas nulas que solo ordenan: la versión anterior las ignora, una
-    /// fila sin hora acepta el próximo aviso, y el <c>Down</c> las borra sin daño.
+    /// KAN-676: la hora de Meta del último aviso aplicado al estado y, aparte, a la categoría de una plantilla, y a la calidad del
+    /// número, para que un aviso viejo que llega tarde no pise uno nuevo. Son columnas nulas que solo ordenan: la versión anterior
+    /// las ignora, una fila sin hora acepta el próximo aviso, y el <c>Down</c> las borra sin daño.
     /// </summary>
     public partial class WhatsAppProviderEventOrder : Migration
     {
@@ -16,6 +16,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
+            migrationBuilder.AddColumn<DateTime>(
+                name: "CategoryEventAtUtc",
+                schema: "identity",
+                table: "WhatsAppTemplateStates",
+                type: "timestamp with time zone",
+                nullable: true);
+
             migrationBuilder.AddColumn<DateTime>(
                 name: "StatusEventAtUtc",
                 schema: "identity",
@@ -35,6 +42,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
+            migrationBuilder.DropColumn(
+                name: "CategoryEventAtUtc",
+                schema: "identity",
+                table: "WhatsAppTemplateStates");
+
             migrationBuilder.DropColumn(
                 name: "StatusEventAtUtc",
                 schema: "identity",
