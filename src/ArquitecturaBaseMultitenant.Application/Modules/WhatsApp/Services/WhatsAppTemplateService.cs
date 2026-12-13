@@ -17,13 +17,16 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// aprueba; una aprobada no se edita, se duplica desde el front. Borrar la quita también de Meta.
 /// </summary>
 internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IWhatsAppTemplateRepository templates, WhatsAppTemplateIssuer issuer,
-    WhatsAppTemplateStateWriter states, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
+    WhatsAppTemplateStateWriter states, WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
     ILogger<WhatsAppTemplateService> logger) : IWhatsAppTemplateService
 {
     public Task<Result<WhatsAppTemplateListResponse>> ListAsync(WhatsAppTemplateListRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<WhatsAppTemplateListResponse>(logger, clock, "WhatsAppTemplateList", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            var requested = await unitOfWork.ExecuteInTransactionAsync(ct => refresh.RequestAsync(false, ct),
+                CommitPolicy.OnSuccess, cancellationToken);
+            if (requested.IsFailure) return requested.Error;
             var page = await reader.ListAsync(false, request, cancellationToken);
             return new WhatsAppTemplateListResponse(page.Map(WhatsAppTemplateResponseBuilder.Response),
                 await reader.CountAsync(false, WhatsAppTemplateStatus.Approved, cancellationToken), null, null);

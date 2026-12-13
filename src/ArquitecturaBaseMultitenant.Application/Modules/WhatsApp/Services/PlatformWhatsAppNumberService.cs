@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class PlatformWhatsAppNumberService(IWhatsAppChannelReader reader, IWhatsAppChannelRepository channels,
     WhatsAppChannelCreator creator, WhatsAppChannelAuditWriter audit,
-    IWhatsAppChannelSettings settings, IWhatsAppChannelCache cache, IUnitOfWork unitOfWork, IRequestValidator validator,
+    IWhatsAppChannelSettings settings, IWhatsAppChannelCache cache, WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator,
     TimeProvider clock, ILogger<PlatformWhatsAppNumberService> logger) : IPlatformWhatsAppNumberService
 {
     public Task<Result<PlatformWhatsAppNumberResponse>> GetAsync(CancellationToken cancellationToken) =>
@@ -38,7 +38,8 @@ internal sealed class PlatformWhatsAppNumberService(IWhatsAppChannelReader reade
             try
             {
                 saved = await unitOfWork.ExecuteInTransactionAsync(
-                    ct => creator.ConnectPlatformAsync(step.Value.Input, step.Value.Connected!, ct, step.Value.FromSelection),
+                    async ct => await refresh.ConnectedAsync(await creator.ConnectPlatformAsync(
+                        step.Value.Input, step.Value.Connected!, ct, step.Value.FromSelection), platform: true, ct),
                     CommitPolicy.OnSuccess, cancellationToken);
             }
             catch (UniqueConstraintViolationException exception) when (WhatsAppChannelCreator.ConflictFor(exception) is { } conflict)

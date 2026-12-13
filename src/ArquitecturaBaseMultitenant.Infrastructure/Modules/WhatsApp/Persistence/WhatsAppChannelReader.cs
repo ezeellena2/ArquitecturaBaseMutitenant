@@ -203,9 +203,25 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
                 .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken))
                 .ToArrayAsync(ct);
 
-    public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAllTemplateAccountsAsync(CancellationToken ct) =>
-        Accounts(await Active().OrderBy(value => value.ConnectedAtUtc).ThenBy(value => value.Id)
+    public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListPendingTemplateAccountsAsync(
+        IReadOnlyCollection<Guid> organizationsWithMissing, CancellationToken ct)
+    {
+        var missing = organizationsWithMissing.ToArray();
+        var pending = context.Set<WhatsAppTemplateState>().AsNoTracking()
+            .Where(state => state.PendingDeletion || state.Status == WhatsAppTemplateStatus.Pending)
+            .Select(state => state.WabaId);
+        return Accounts(await Active()
+            // La de Plataforma es una sola y va siempre: sus plantillas del sistema también se crean a mano en Meta.
+            .Where(value => value.OrganizationId == null || pending.Contains(value.WabaId)
+                || (value.OrganizationId != null && missing.Contains(value.OrganizationId.Value)))
+            .OrderBy(value => value.ConnectedAtUtc).ThenBy(value => value.Id)
             .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken)).ToArrayAsync(ct));
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithMissingTemplatesAsync(CancellationToken ct) =>
+        await context.Database.SqlQuery<Guid>(
+            $"SELECT tenant.list_organizations_with_missing_whatsapp_templates({clock.GetUtcNow().UtcDateTime}) AS \"Value\"")
+            .ToArrayAsync(ct);
 
     public Task<bool> HasActiveAccountAsync(string wabaId, CancellationToken ct) => Active().AnyAsync(value => value.WabaId == wabaId, ct);
 

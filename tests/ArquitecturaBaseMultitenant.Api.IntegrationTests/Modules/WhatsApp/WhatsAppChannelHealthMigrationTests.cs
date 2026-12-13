@@ -40,6 +40,17 @@ public sealed class WhatsAppChannelHealthMigrationTests
         await using var db = new ApplicationDbContext(options.Options, new NoTenant());
         var migrator = db.GetService<IMigrator>();
 
+        // Conectar el número deja un sobre de sincronización de plantillas, y el Down de la cola se niega a bajar con sobres
+        // (ADR 0060): se vacían, así la vuelta atrás llega a las guardias que esta prueba mira.
+        await db.Database.ExecuteSqlAsync($"""
+            DO $$ DECLARE queue text; BEGIN
+                FOR queue IN SELECT tablename FROM pg_catalog.pg_tables
+                    WHERE schemaname = 'messaging' AND tablename LIKE 'wolverine\_queue\_%' LOOP
+                    EXECUTE format('DELETE FROM messaging.%I', queue);
+                END LOOP;
+            END $$;
+            """, ct);
+
         // Sin la exclusión, otra organización queda vigente en la misma cuenta: la exclusión no se agrega.
         await migrator.MigrateAsync(BeforeBoth, ct);
         Assert.False(await ExclusionExistsAsync());

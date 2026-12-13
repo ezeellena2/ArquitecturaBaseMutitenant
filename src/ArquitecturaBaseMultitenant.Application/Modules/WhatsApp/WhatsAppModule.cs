@@ -241,7 +241,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppContactService, WhatsAppContactService>();
         services.AddScoped<IWhatsAppTemplateService, WhatsAppTemplateService>();
         services.AddScoped<IPlatformWhatsAppTemplateService, PlatformWhatsAppTemplateService>();
-        services.AddScoped<IWhatsAppTemplateSyncService, WhatsAppTemplateSyncService>();
+        AddTemplateSync(services);
         services.AddScoped<WhatsAppTemplateIssuer>();
         services.AddScoped<WhatsAppTemplateStateWriter>();
         services.AddScoped<WhatsAppTemplateResponseBuilder>();
@@ -274,5 +274,14 @@ public static class WhatsAppModule
         services.AddScoped<PersonalWhatsAppChatLinkGuard>();
         services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;
+    }
+
+    private static void AddTemplateSync(IServiceCollection services)
+    {
+        services.AddScoped<IWhatsAppTemplateSyncService, WhatsAppTemplateSyncService>();
+        services.AddScoped<IWhatsAppTemplateSyncTriggerService, WhatsAppTemplateSyncTriggerService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.SyncWhatsAppTemplates>>(provider =>
+            provider.GetRequiredService<IWhatsAppTemplateSyncTriggerService>());
+        services.AddScoped<WhatsAppTemplateRefreshRequester>();
     }
 }

@@ -81,7 +81,7 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
             },
             plainApproved,
         ];
-        await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
+        await WhatsAppTemplateSyncTests.SyncOrganizationAsync(host, tenantId);
 
         await using var scope = host.Services.CreateAsyncScope();
         using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
@@ -94,7 +94,7 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
         Assert.Equal(WhatsAppTemplateHeaderFormat.Document, Assert.Single(ruleOptions.Items, item => item.Id == documentId).HeaderFormat);
 
         templates.Accounts[wabaId] = [plainApproved with { HeaderFormat = WhatsAppTemplateHeaderFormat.Document }, templates.Accounts[wabaId][0]];
-        await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
+        await WhatsAppTemplateSyncTests.SyncOrganizationAsync(host, tenantId);
         Assert.Equal(WhatsAppTemplateHeaderFormat.Document, (await reader.FindAsync(false, plainId, Ct))?.HeaderFormat);
     }
 

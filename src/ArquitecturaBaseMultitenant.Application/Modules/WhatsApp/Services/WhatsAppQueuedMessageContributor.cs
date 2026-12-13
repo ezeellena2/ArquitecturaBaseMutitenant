@@ -56,6 +56,10 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por documento que llega por WhatsApp: una organización los recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with { ResolvesTenantKind = true },
+        QueuedMessageDefinition.For<SyncWhatsAppTemplates>(
+            "whatsapp.sync-templates", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
+            executionTimeout: TimeSpan.FromMinutes(3),
+            fairness: QueuedMessageFairness.Bounded("Una por número conectado y, al abrir la pantalla, como mucho una cada diez minutos por cuenta.")),
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             DefaultRetries,

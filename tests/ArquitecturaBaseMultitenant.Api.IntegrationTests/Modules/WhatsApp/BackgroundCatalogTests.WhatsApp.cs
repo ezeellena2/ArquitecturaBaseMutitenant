@@ -36,6 +36,10 @@ public sealed partial class BackgroundCatalogTests
             "whatsapp.run-assistant-turn",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
             queue: "whatsappassistant", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2)));
+        messages.Add(ExpectedQueuedMessage.For<SyncWhatsAppTemplates>(
+            "whatsapp.sync-templates",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "whatsapp", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(3)));
         messages.Add(ExpectedQueuedMessage.For<TranscribeWhatsAppChatAudio>(
             "whatsapp.transcribe-chat-audio",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
