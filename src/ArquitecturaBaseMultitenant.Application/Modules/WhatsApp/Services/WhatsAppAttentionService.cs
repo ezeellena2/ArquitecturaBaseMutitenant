@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -10,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -67,9 +69,10 @@ internal sealed class WhatsAppAttentionService(IWhatsAppAttentionRepository sett
         OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAttentionPin", async () =>
             await ChangeChatAsync(inbox, id, version, assistantMode: false, (chat, _, _) => chat.PinAttention(pinned), ct));
 
-    public Task<Result<VersionResponse>> ResolveAsync(WhatsAppInbox inbox, Guid id, uint version, CancellationToken ct) =>
-        OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAttentionResolve", async () =>
-            await ChangeChatAsync(inbox, id, version, assistantMode: false, (chat, _, nowUtc) => chat.ResolveAttention(nowUtc), ct));
+    public Task<Result<VersionResponse>> ResolveAsync(WhatsAppInbox inbox, Guid id, uint? version, CancellationToken ct) =>
+        OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAttentionResolve", async () => version is { } expected
+            ? await ChangeChatAsync(inbox, id, expected, assistantMode: false, (chat, _, nowUtc) => chat.ResolveAttention(nowUtc), ct)
+            : FieldErrors.Validation("version", ValidationTexts.Required));
 
     private async Task<Result<VersionResponse>> ChangeChatAsync(WhatsAppInbox inbox, Guid id, uint version, bool assistantMode,
         Action<WhatsAppChat, Guid, DateTime> update, CancellationToken ct)

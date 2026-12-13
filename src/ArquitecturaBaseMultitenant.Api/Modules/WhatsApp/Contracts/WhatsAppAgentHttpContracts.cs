@@ -19,6 +19,7 @@ public sealed record UpdateWhatsAppAttentionHttpRequest(WhatsAppInboxAttentionRe
 
 public sealed record UpdateWhatsAppPinHttpRequest(bool Pinned, uint Version);
 
-public sealed record ConversationVersionHttpRequest(uint Version);
+/// <summary>La versión es obligatoria: sin ella responde 400 en <c>version</c>, no 409 (concurrencia).</summary>
+public sealed record ConversationVersionHttpRequest(uint? Version);
 
 public sealed record SendWhatsAppSuggestionHttpRequest(IReadOnlyList<Guid>? FieldIds);

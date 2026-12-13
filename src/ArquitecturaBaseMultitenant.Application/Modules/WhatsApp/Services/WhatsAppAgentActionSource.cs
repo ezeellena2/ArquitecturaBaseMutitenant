@@ -23,6 +23,8 @@ internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, I
     IConversationAgentConfigurationPolicy? policy = null, IConversationAgentFormReader? forms = null, IWhatsAppTeamReader? teams = null) : IAssistantActionPreparationSource
 {
     private const string ActionId = "assistant.agent.edit";
+    /// <summary>Las rutas de asistentes piden WhatsApp y el asistente; la acción declara los dos.</summary>
+    private const string AssistantModule = "assistant";
     internal const string ActionKey = ActionId + "@2";
     internal const string SaveRoute = "PUT api/organization/whatsapp/assistant/agents/{id}";
 
@@ -32,7 +34,7 @@ internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, I
         {
             Id = ActionId, Version = 2, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage), Module = WhatsAppFeature.Key,
-            SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page, Screen = AssistantActionScreen.WhatsAppAgentDetails,
+            AlsoRequires = [AssistantModule], SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page, Screen = AssistantActionScreen.WhatsAppAgentDetails,
             Target = AgentTarget, Fields = WhatsAppAgentActionFields.All,
         },
         .. DeclareManagementActions(),

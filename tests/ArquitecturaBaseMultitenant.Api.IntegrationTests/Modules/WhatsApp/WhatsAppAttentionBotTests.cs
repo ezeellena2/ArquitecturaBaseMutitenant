@@ -143,9 +143,18 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         Assert.Equal((WhatsAppInbox.Internal, (Guid?)staff), (internalChat.Inbox, internalChat.TeamId));
         Assert.Null(internalChat.AssistantTeamMenuOutboxId);
 
+        // El menú se mostró con varios asistentes; si dan de baja al segundo antes de que elija, su elección vale igual.
+        var lateChooser = NewPhone();
+        await InboundAsync(host, visitor, numberId, lateChooser, Text("Hola"));
+        Assert.NotNull((await CustomerChatAsync(host, tenant, lateChooser)).Chat.AssistantTeamMenuOutboxId);
+
         var agent = (await reader.GetAsync(second.Id, Ct)).Value;
         Assert.True((await agents.SetActiveAsync(second.Id, false, agent.Version, Ct)).IsSuccess);
         Assert.False(await reader.HasMultipleActiveAsync(Ct));
+        await InboundAsync(host, visitor, numberId, lateChooser, Choice("list_reply", salesChoice, "Ventas"));
+        var (chosen, _, _) = await CustomerChatAsync(host, tenant, lateChooser);
+        Assert.Equal(sales, chosen.TeamId);
+        Assert.Null(chosen.AssistantTeamMenuOutboxId);
         var oneAgent = NewPhone();
         await InboundAsync(host, visitor, numberId, oneAgent, Text("Hola"));
         var (withoutMenu, _, messages) = await CustomerChatAsync(host, tenant, oneAgent);

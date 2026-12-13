@@ -55,7 +55,7 @@ internal sealed class AssistantActionCatalog
         var granted = access == Access.Business ? await _permissions.GetBusinessPermissionsAsync(userId, ct) : null;
         var offered = new List<AssistantActionDefinition>();
         foreach (var action in candidates)
-            if ((action.Module is null || await _features.IsEnabledAsync(action.Module, ct))
+            if (await ModulesEnabledAsync(action, ct)
                 && await HoldsAsync(userId, action.Requirement, granted, null, ct)) offered.Add(action);
         return offered;
     }
@@ -106,7 +106,7 @@ internal sealed class AssistantActionCatalog
         if (entry is null || _user.UserId is not { } userId || _user.Access is not { } access || !IsOfAccess(entry.Action.Requirement.Kind, access))
             return new(AssistantProposalUnavailableReason.Version, null, null);
         var action = entry.Action;
-        if (action.Module is not null && !await _features.IsEnabledAsync(action.Module, ct)) return new(AssistantProposalUnavailableReason.Module, action, null);
+        if (!await ModulesEnabledAsync(action, ct)) return new(AssistantProposalUnavailableReason.Module, action, null);
         var granted = access == Access.Business ? await _permissions.GetBusinessPermissionsAsync(userId, ct) : null;
         var held = action.Requirement is { Kind: AssistantActionRequirementKind.Company, CompanyField: { } companyField }
             ? await HoldsInCompanyAsync(action, CompanyOf(values, companyField), ct)
@@ -131,6 +131,14 @@ internal sealed class AssistantActionCatalog
     };
 
     // La IA no tiene permisos propios: cuentan los efectivos de quien pide, con lo incluido (0068 §3, 260).
+    /// <summary>Todos los módulos que pide la ruta que guarda, como su <c>[FeatureGate]</c>.</summary>
+    private async Task<bool> ModulesEnabledAsync(AssistantActionDefinition action, CancellationToken ct)
+    {
+        foreach (var module in action.Modules)
+            if (!await _features.IsEnabledAsync(module, ct)) return false;
+        return true;
+    }
+
     private async Task<bool> HoldsAsync(Guid userId, AssistantActionRequirement requirement, BusinessPermissions? granted,
         Guid? companyId, CancellationToken ct)
     {

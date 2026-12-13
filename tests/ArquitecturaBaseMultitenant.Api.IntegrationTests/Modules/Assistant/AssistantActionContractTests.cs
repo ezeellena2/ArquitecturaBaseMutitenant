@@ -189,11 +189,14 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
             await AssertProblemAsync(foreign, HttpStatusCode.NotFound, AssistantErrors.ProposalNotFoundCode);
         // Con el módulo apagado no se ofrece: la misma persona, con el requisito, en una organización sin el asistente.
         var withoutAssistant = await OrganizationJourney.StageAsync(factory, scenario.Requester, "Sin asistente " + definition.Id, Ct);
-        // Lo apagado es el asistente: una acción de un módulo se ofrece con su módulo prendido.
-        if (definition.Module is { } module) await EnableModuleAsync(withoutAssistant, module);
+        // Lo apagado es el asistente: una acción de un módulo se ofrece con sus módulos prendidos, y una cuya ruta pide también el
+        // asistente (los asistentes de WhatsApp, los temas) no se ofrece, porque su ruta respondería 404.
+        foreach (var module in definition.Modules.Where(module => module != AssistantFeature.Key))
+            await EnableModuleAsync(withoutAssistant, module);
         await AccountJourney.AuthorizeAsync(client, "business", Ct, withoutAssistant);
         var elsewhere = await AssistantExecutionActorTests.CaptureAsync(client);
-        Assert.Contains(action, await OfferedAsync(elsewhere));
+        if (definition.Modules.Contains(AssistantFeature.Key)) Assert.DoesNotContain(action, await OfferedAsync(elsewhere));
+        else Assert.Contains(action, await OfferedAsync(elsewhere));
         Assert.True((await ListAsync(elsewhere)).IsFailure);
         // Desde otro acceso no aparece.
         await AccountJourney.AuthorizeAsync(client, "consumer", Ct);

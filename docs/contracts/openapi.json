@@ -188112,16 +188112,17 @@
         }
       },
       "ConversationVersionHttpRequest": {
-        "required": [
-          "version"
-        ],
         "type": "object",
         "properties": {
           "version": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "uint32"
           }
-        }
+        },
+        "description": "La versión es obligatoria: sin ella responde 400 en `version`, no 409 (concurrencia)."
       },
       "CopyFormHttpRequest": {
         "type": "object",
@@ -188770,7 +188771,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "maxLength": 60,
+            "maxLength": 120,
             "type": [
               "null",
               "string"

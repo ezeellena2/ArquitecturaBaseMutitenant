@@ -8,6 +8,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Common;
 /// <list type="bullet">
 /// <item><see cref="ToAsciiIdentifier"/> arma un identificador ASCII en minúsculas separado por <c>_</c> o <c>-</c>;</item>
 /// <item><see cref="NormalizeKey"/> arma una clave única estable en NFC y mayúsculas invariantes (roles, códigos, equipos);</item>
+/// <item><see cref="NormalizeNameKey"/> hace lo mismo con los espacios internos colapsados (nombres de asistentes);</item>
 /// <item><see cref="FoldDiacritics"/> quita marcas diacríticas en minúsculas invariantes (encabezados y comparaciones).</item>
 /// </list>
 /// </summary>
@@ -40,6 +41,16 @@ public static class IdentifierNormalizer
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         return value.Trim().Normalize(NormalizationForm.FormC).ToUpperInvariant().Normalize(NormalizationForm.FormC);
+    }
+
+    /// <summary>
+    /// Clave única de un nombre visible: como <see cref="NormalizeKey"/>, pero con los espacios internos colapsados a uno, así
+    /// «Delta Ventas» y «Delta  Ventas» chocan.
+    /// </summary>
+    public static string NormalizeNameKey(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        return NormalizeKey(string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
     }
 
     /// <summary>

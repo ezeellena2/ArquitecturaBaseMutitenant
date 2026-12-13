@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
@@ -84,6 +85,63 @@ public sealed class AssistantAgentDirectoryTests(ApiFactory factory)
             using var scope = Enter(tenant);
             return await scope.ServiceProvider.GetRequiredService<IConversationAgentSettings>().CreateAsync(name, Ct);
         }
+    }
+
+    [Fact]
+    public async Task Names_are_organization_names_with_inner_spaces_collapsed_when_created_and_edited()
+    {
+        var tenant = await OrganizationAsync("Nombres de asistentes");
+        using var scope = Enter(tenant);
+        var reader = scope.ServiceProvider.GetRequiredService<IConversationAgentReader>();
+        var settings = scope.ServiceProvider.GetRequiredService<IConversationAgentSettings>();
+
+        var created = (await settings.CreateAsync(" Delta   Ventas ", Ct)).Value;
+        Assert.Equal("Delta Ventas", created.Name);
+        Assert.Equal(ConversationAgentErrors.NameDuplicateCode, (await settings.CreateAsync("delta \t VENTAS", Ct)).Error.Code);
+        Assert.True((await settings.CreateAsync(new string('n', TextLimits.OrganizationName), Ct)).IsSuccess);
+        var tooLong = await settings.CreateAsync(new string('m', TextLimits.OrganizationName + 1), Ct);
+        Assert.Contains("name", Assert.IsType<ValidationError>(tooLong.Error).Errors.Keys);
+
+        var detail = (await reader.GetAsync(created.Id, Ct)).Value;
+        var renamed = await settings.SaveAsync(created.Id,
+            detail with { Profile = new ConversationAgentProfile("Delta    Norte", "Taller", "", "", "", "", "") }, Ct);
+        Assert.True(renamed.IsSuccess, renamed.Error.Code);
+        Assert.Equal("Delta Norte", (await reader.GetAsync(created.Id, Ct)).Value.Identity!.Name);
+        Assert.Equal(ConversationAgentErrors.NameDuplicateCode, (await settings.CreateAsync("Delta  Norte", Ct)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_primary_without_its_stored_key_keeps_its_version_and_its_name_when_another_assistant_is_created()
+    {
+        var tenant = await OrganizationAsync("Principal sin clave");
+        using (var setup = Enter(tenant))
+        {
+            var empty = (await setup.ServiceProvider.GetRequiredService<IConversationAgentReader>().GetAsync(Ct)).Value;
+            var profile = new ConversationAgentProfile("Delta", "Taller", "", "", "", "", "");
+            Assert.True((await setup.ServiceProvider.GetRequiredService<IConversationAgentSettings>()
+                .SaveAsync(empty with { Profile = profile }, Ct)).IsSuccess);
+        }
+        // Como quedó un principal de E23 después de la migración que agregó la clave.
+        await using (var admin = new NpgsqlConnection(factory.AdminConnectionString))
+        {
+            await admin.OpenAsync(Ct);
+            await using var enter = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, false)", admin);
+            enter.Parameters.AddWithValue("tenant", tenant.ToString());
+            await enter.ExecuteNonQueryAsync(Ct);
+            await using var clear = new NpgsqlCommand("""UPDATE tenant."AssistantAgents" SET "NormalizedName" = NULL WHERE "IsPrimary" """, admin);
+            Assert.Equal(1, await clear.ExecuteNonQueryAsync(Ct));
+        }
+        using var scope = Enter(tenant);
+        var reader = scope.ServiceProvider.GetRequiredService<IConversationAgentReader>();
+        var settings = scope.ServiceProvider.GetRequiredService<IConversationAgentSettings>();
+        var before = (await reader.GetAsync(Ct)).Value.Version;
+
+        Assert.True((await settings.CreateAsync("Ventas", Ct)).IsSuccess);
+        Assert.Equal(ConversationAgentErrors.NameDuplicateCode, (await settings.CreateAsync(" DELTA ", Ct)).Error.Code);
+
+        var primary = (await reader.GetAsync(Ct)).Value;
+        Assert.Equal(before, primary.Version);
+        Assert.Equal("Delta", primary.Identity!.Name);
     }
 
     private async Task<Guid> OrganizationAsync(string name)

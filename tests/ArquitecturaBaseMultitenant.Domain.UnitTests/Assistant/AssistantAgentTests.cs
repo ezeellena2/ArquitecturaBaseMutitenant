@@ -33,4 +33,15 @@ public sealed class AssistantAgentTests
         Assert.Equal(primary.Cases, secondary.Cases);
         Assert.Equal(primary.Limits, secondary.Limits);
     }
+
+    [Fact]
+    public void Names_that_differ_only_in_inner_spaces_share_their_unique_key()
+    {
+        var primary = AssistantAgent.CreatePrimary();
+        var single = AssistantAgent.CopyFrom(primary, "Delta Ventas", null);
+        var spaced = AssistantAgent.CopyFrom(primary, "Delta \t Ventas", null);
+
+        Assert.Equal("DELTA VENTAS", single.NormalizedName);
+        Assert.Equal(single.NormalizedName, spaced.NormalizedName);
+    }
 }

@@ -23,6 +23,8 @@ internal abstract class ConversationTopicActionSource<TTopic>(IConversationTopic
         Kind = AssistantActionKind.Other,
         Requirement = AssistantActionRequirement.Organization(permission),
         Module = module,
+        // Los temas los arma el asistente: las dos rutas piden también su módulo.
+        AlsoRequires = ["assistant"],
         SaveRoute = $"POST {route}/{{id}}/dismiss",
         Target = new($"GET {route}"),
         Confirmation = AssistantActionConfirmation.RemoveConfirmation,

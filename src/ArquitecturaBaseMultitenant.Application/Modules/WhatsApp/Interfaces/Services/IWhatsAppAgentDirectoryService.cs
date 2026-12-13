@@ -14,7 +14,7 @@ public interface IWhatsAppAgentDirectoryService
     Task<Result<WhatsAppAgentDetailResponse>> GetAsync(Guid id, CancellationToken ct);
     Task<Result<WhatsAppAgentFilterCountsResponse>> CountAsync(string? search, CancellationToken ct);
     Task<Result<ConversationAgentVersions>> SaveAsync(Guid id, ConversationAgentConfig config, CancellationToken ct);
-    Task<Result<VersionResponse>> SetActiveAsync(Guid id, bool active, uint version, CancellationToken ct);
+    Task<Result<VersionResponse>> SetActiveAsync(Guid id, bool active, uint? version, CancellationToken ct);
     Task<Result<IdempotentReplayResponse<WhatsAppAgentDetailResponse>>> CreateAsync(string? name, CancellationToken ct);
     Task<Result<ConversationAgentTestResult>> TestAsync(Guid id, WhatsAppInbox inbox, IReadOnlyList<string> messages, CancellationToken ct);
 }

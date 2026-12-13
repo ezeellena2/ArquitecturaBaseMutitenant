@@ -41,7 +41,7 @@ internal sealed class WhatsAppAttentionActionSource(IWhatsAppAttentionReader set
         {
             Id = ActionId, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage), Module = WhatsAppFeature.Key,
-            SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page, Screen = AssistantActionScreen.WhatsAppAttention,
+            AlsoRequires = ["assistant"], SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page, Screen = AssistantActionScreen.WhatsAppAttention,
             Target = new("GET api/organization/whatsapp/attention"), Fields = Fields,
         },
     ];

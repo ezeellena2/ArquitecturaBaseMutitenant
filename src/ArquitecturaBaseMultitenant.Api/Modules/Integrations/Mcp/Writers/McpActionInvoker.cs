@@ -155,7 +155,8 @@ internal sealed class McpActionInvoker(IEnumerable<IMcpActionWriter> writers, IC
         CancellationToken ct)
     {
         var requirement = action.Requirement;
-        if (requirement.Permission is not { } permission) return CapabilityErrors.NotAvailable;
+        if (requirement.Permission is not { } permission || !await McpCapabilityCatalog.AlsoRequiredModulesOnAsync(caller, action, ct))
+            return CapabilityErrors.NotAvailable;
         if (requirement.Kind == AssistantActionRequirementKind.Organization)
         {
             if (!await caller.CanInvokeAsync(Access.Business, [permission], action.Module, null, ct)) return CapabilityErrors.NotAvailable;

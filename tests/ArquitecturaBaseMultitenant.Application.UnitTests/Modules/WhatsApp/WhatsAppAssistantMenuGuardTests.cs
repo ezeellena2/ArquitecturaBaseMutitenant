@@ -86,6 +86,22 @@ public sealed class WhatsAppAssistantMenuGuardTests
         Assert.Null(chat.AssistantTeamMenuOutboxId);
     }
 
+    [Fact]
+    public async Task An_option_of_the_pending_menu_routes_even_after_the_other_assistants_were_retired()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var chat = Open(WhatsAppInbox.Customers);
+        chat.AwaitAssistantTeamMenu(Guid.NewGuid());
+        var agents = InterfaceStub.Of<IConversationAgentReader>(new()
+        {
+            [nameof(IConversationAgentReader.HasMultipleActiveAsync)] = _ => Task.FromResult(false),
+        });
+        var guard = new WhatsAppAssistantMenuGuard(agents, InterfaceStub.Of<IWhatsAppChatRepository>([]), new FakeTimeProvider(NowUtc));
+
+        Assert.True(await guard.CanRouteAsync(chat, false, NowUtc, ct, choosesOption: true));
+        Assert.NotNull(chat.AssistantTeamMenuOutboxId);
+    }
+
     private static WhatsAppChat Open(WhatsAppInbox inbox)
     {
         var phone = PhoneNumber.Create("+5491155550123").Value;

@@ -40,8 +40,11 @@ public sealed class AssistantAgent : Entity, ITenantOwned, IAuditable, IVersione
     public void SetName(string name)
     {
         Name = name.Trim();
-        NormalizedName = Name.Length == 0 ? null : IdentifierNormalizer.NormalizeKey(Name);
+        NormalizedName = Name.Length == 0 ? null : NameKey(Name);
     }
+
+    /// <summary>La clave con la que compite un nombre por la unicidad de la organización.</summary>
+    public static string NameKey(string name) => IdentifierNormalizer.NormalizeNameKey(name);
 
     public Result Deactivate()
     {

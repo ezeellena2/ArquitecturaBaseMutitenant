@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -10,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -46,8 +48,10 @@ internal sealed class WhatsAppAgentDirectoryService(IConversationAgentReader age
     public Task<Result<ConversationAgentVersions>> SaveAsync(Guid id, ConversationAgentConfig config, CancellationToken ct) =>
         OperationLog.RunAsync<ConversationAgentVersions>(logger, clock, "WhatsAppAgentSave", () => settings.SaveAsync(id, config, ct));
 
-    public Task<Result<VersionResponse>> SetActiveAsync(Guid id, bool active, uint version, CancellationToken ct) =>
-        OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAgentSetActive", () => settings.SetActiveAsync(id, active, version, ct));
+    public Task<Result<VersionResponse>> SetActiveAsync(Guid id, bool active, uint? version, CancellationToken ct) =>
+        OperationLog.RunAsync<VersionResponse>(logger, clock, "WhatsAppAgentSetActive", async () => version is { } expected
+            ? await settings.SetActiveAsync(id, active, expected, ct)
+            : FieldErrors.Validation("version", ValidationTexts.Required));
 
     public Task<Result<WhatsAppAgentDetailResponse>> GetAsync(Guid id, CancellationToken ct) =>
         OperationLog.RunAsync<WhatsAppAgentDetailResponse>(logger, clock, "WhatsAppAgentDetail", () => detail.ReadAsync(id, ct));

@@ -424,9 +424,10 @@ public sealed partial class AssistantActionDeclarationTests
         }
 
         var gates = Declared<FeatureGateAttribute>(route).SelectMany(gate => gate.Features).ToHashSet(StringComparer.Ordinal);
-        if (action.Module is null ? gates.Count > 0 : !gates.Contains(action.Module))
+        // Todos los módulos de la compuerta, no uno: sin cualquiera la ruta responde 404 y la acción no se tiene que ofrecer.
+        if ((action.Module is null && action.AlsoRequires.Count > 0) || !gates.SetEquals(action.Modules))
         {
-            yield return $"{action.Key}: el módulo no es el [FeatureGate] de {action.SaveRoute}";
+            yield return $"{action.Key}: los módulos no son los del [FeatureGate] de {action.SaveRoute}";
         }
     }
 

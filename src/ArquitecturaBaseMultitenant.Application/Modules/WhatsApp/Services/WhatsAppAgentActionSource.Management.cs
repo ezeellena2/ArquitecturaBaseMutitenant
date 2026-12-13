@@ -30,13 +30,15 @@ internal sealed partial class WhatsAppAgentActionSource
         new()
         {
             Id = "assistants.create", Version = 1, Kind = AssistantActionKind.Create, Module = WhatsAppFeature.Key,
+            AlsoRequires = [AssistantModule],
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage),
             SaveRoute = CreateRoute, Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.WhatsAppAgentCreate,
-            Fields = [new() { Name = "name", Type = AssistantActionFieldType.Text, MaxLength = TextLimits.ShortName, Required = true }],
+            Fields = [new() { Name = "name", Type = AssistantActionFieldType.Text, MaxLength = TextLimits.OrganizationName, Required = true }],
         },
         new()
         {
             Id = "assistants.remove", Version = 1, Kind = AssistantActionKind.Other, Module = WhatsAppFeature.Key,
+            AlsoRequires = [AssistantModule],
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage),
             Target = AgentTarget, SaveRoute = RemoveRoute, Confirmation = AssistantActionConfirmation.RemoveConfirmation,
             Screen = AssistantActionScreen.WhatsAppAgents,
@@ -44,6 +46,7 @@ internal sealed partial class WhatsAppAgentActionSource
         new()
         {
             Id = "whatsappteams.assistant.edit", Version = 1, Kind = AssistantActionKind.Edit, Module = WhatsAppFeature.Key,
+            AlsoRequires = [AssistantModule],
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage),
             Target = new("GET api/organization/whatsapp/teams/{id}"),
             SaveRoute = AssignRoute, Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.WhatsAppTeamAssistant,

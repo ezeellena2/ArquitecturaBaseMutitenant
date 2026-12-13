@@ -17,5 +17,5 @@ public interface IWhatsAppAttentionService
     Task<Result<PagedResult<StructuredOfferFormOption>>> ListAgentFormOptionsAsync(ConversationAgentFormOptionsRequest request, CancellationToken ct);
     Task<Result<VersionResponse>> SwitchToAssistantAsync(WhatsAppInbox inbox, Guid id, bool pinned, uint version, CancellationToken ct);
     Task<Result<VersionResponse>> PinAsync(WhatsAppInbox inbox, Guid id, bool pinned, uint version, CancellationToken ct);
-    Task<Result<VersionResponse>> ResolveAsync(WhatsAppInbox inbox, Guid id, uint version, CancellationToken ct);
+    Task<Result<VersionResponse>> ResolveAsync(WhatsAppInbox inbox, Guid id, uint? version, CancellationToken ct);
 }

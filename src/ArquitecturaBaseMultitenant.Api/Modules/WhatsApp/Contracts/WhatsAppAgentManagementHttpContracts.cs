@@ -27,7 +27,7 @@ public sealed record WhatsAppAgentListHttpQuery(int? Page, int? PageSize, string
 
 public sealed record CreateWhatsAppAgentHttpRequest(string? Name)
 {
-    public const int MaxNameLength = TextLimits.ShortName;
+    public const int MaxNameLength = TextLimits.OrganizationName;
 
     public override string ToString() => nameof(CreateWhatsAppAgentHttpRequest);
 }

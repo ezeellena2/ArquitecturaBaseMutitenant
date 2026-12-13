@@ -1,10 +1,12 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
@@ -62,6 +64,20 @@ public sealed class McpCapabilityCatalogTests
         Assert.Equal(CapabilityErrors.NotAvailable, denied.Error);
     }
 
+    [Fact]
+    public async Task An_action_is_listed_only_while_every_module_its_save_route_requires_is_on()
+    {
+        var caller = new IntegrationCapabilityCaller(new CurrentIntegration(), new CountingPermissions(Projection(includeCompany: false)),
+            new Companies(), new Features("whatsapp"));
+        var catalog = new McpCapabilityCatalog([], new ReportQueryPolicy([]), caller, new ReadOnly(new Source()), [new Actions()],
+            [new Writer()]);
+
+        var listed = await catalog.ListAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains(listed, entry => entry.Tool.Name == "numbers_edit_v1");
+        Assert.DoesNotContain(listed, entry => entry.Tool.Name == "assistants_create_v1");
+    }
+
     private static BusinessPermissions Projection(bool includeCompany) => new(OrganizationGrant,
         includeCompany ? new Dictionary<Guid, IReadOnlyList<string>> { [Company] = ["company.users.read"] }
             : new Dictionary<Guid, IReadOnlyList<string>>(), OrganizationGrant)
@@ -116,12 +132,51 @@ public sealed class McpCapabilityCatalogTests
         public Access? Access => Domain.Users.Access.Business;
     }
 
-    private sealed class Features : IFeatureService
+    private sealed class Features(params string[] modules) : IFeatureService
     {
         public Task<bool> IsEnabledAsync(string key, CancellationToken cancellationToken) =>
-            Task.FromResult(key == "integrations");
+            Task.FromResult(key == "integrations" || modules.Contains(key));
 
         public Task<IReadOnlyList<string>> ListEnabledAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class Actions : IAssistantActionSaveSource
+    {
+        public IReadOnlyList<AssistantActionDefinition> Definitions { get; } =
+        [
+            Define("numbers.edit", []),
+            Define("assistants.create", ["assistant"]),
+        ];
+
+        private static AssistantActionDefinition Define(string id, IReadOnlyList<string> alsoRequires) => new()
+        {
+            Id = id, Version = 1, Kind = AssistantActionKind.Create, Module = "whatsapp", AlsoRequires = alsoRequires,
+            Requirement = AssistantActionRequirement.Organization(OrganizationGrant[0]), SaveRoute = Writer.Route,
+            Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.WhatsAppAgentCreate,
+        };
+
+        public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<Result<AssistantActionSaveRequest>> ValidateAsync(AssistantActionResolution resolution, uint? expectedVersion,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class Writer : IMcpActionWriter
+    {
+        internal const string Route = "POST api/organization/whatsapp/assistant/agents";
+
+        public IReadOnlyList<string> SaveRoutes { get; } = [Route];
+
+        public Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 

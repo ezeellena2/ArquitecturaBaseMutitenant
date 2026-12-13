@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
@@ -91,6 +92,14 @@ public sealed class WhatsAppAgentManagementHttpTests(ApiFactory factory)
         var counts = (await browser.GetFromJsonAsync<WhatsAppAgentFilterCountsResponse>(Agents + "/filter-counts", Ct))!;
         Assert.Equal(new WhatsAppAgentFilterCountsResponse(12, 12, 0), counts);
 
+        foreach (var change in new[] { "deactivation", "reactivation" })
+        {
+            // Sin versión es un pedido inválido, no un choque con otra edición.
+            using var withoutVersion = await browser.PostAsJsonAsync($"{Agents}/{detail.Id:D}/{change}", new { }, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, withoutVersion.StatusCode);
+            using var problem = JsonDocument.Parse(await withoutVersion.Content.ReadAsStringAsync(Ct));
+            Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty("version", out _));
+        }
         using var removed = await browser.PostAsJsonAsync($"{Agents}/{detail.Id:D}/deactivation", new { detail.Version }, Ct);
         Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
         var deactivated = await removed.Content.ReadFromJsonAsync<VersionResponse>(Ct);

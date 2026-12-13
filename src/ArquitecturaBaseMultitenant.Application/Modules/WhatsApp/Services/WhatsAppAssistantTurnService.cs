@@ -99,9 +99,14 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
             var agentId = prepared is null ? message.AgentId : prepared.Turn.AgentId;
             if (agentId is { } selected && !await resolver.LockActiveAsync(selected, token))
             {
-                // La baja llegó durante la llamada. Se cierra esta ráfaga y el mensaje siguiente vuelve a resolver su asistente.
-                chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc);
-                return Result.Success();
+                // La baja llegó durante la llamada. Se descarta su respuesta y el mensaje siguiente vuelve a resolver su asistente.
+                if (proposal is not null)
+                {
+                    chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc);
+                    return Result.Success();
+                }
+                // Sin respuesta que descartar, el chat deriva igual, atribuido al principal y nunca al asistente dado de baja.
+                agentId = null;
             }
             var config = await resolver.ReadStartedAsync(agentId, token);
             var nowUtc = clock.GetUtcNow().UtcDateTime;

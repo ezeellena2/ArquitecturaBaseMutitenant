@@ -179,6 +179,51 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         Assert.NotNull(action.OutboxMessageId);
     }
 
+    [Fact]
+    public async Task Giving_up_a_turn_of_a_retired_secondary_still_hands_the_chat_to_a_person_on_behalf_of_the_primary()
+    {
+        var model = new FakeAgent { Retirement = RetirementMoment.Queued };
+        await using var graphHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var cloudHost = graphHost.WithFakeCloud();
+        await using var host = cloudHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IConversationAgent>(model);
+            services.AddSingleton<IConversationAgentReader>(model);
+        }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await EnableAssistantAsync(host.Services, tenantId);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        await using var organization = host.Services.CreateAsyncScope();
+        var services = organization.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var attention = services.GetRequiredService<IWhatsAppAttentionService>();
+        var settings = (await attention.GetAsync(Ct)).Value;
+        Assert.True((await attention.SaveAsync(settings with
+        {
+            Customers = new(WhatsAppAttentionMode.Assistant, WhatsAppAttentionReturnRule.Never, null, settings.Customers.Version),
+        }, Ct)).IsSuccess);
+
+        using var visitor = WhatsAppAttentionJourney.Client(host);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Consulta inicial", Ct);
+        var chat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.WaId == phone, Ct);
+        var queued = Burst(tenantId, chat) with { AgentId = model.SecondaryId };
+
+        await services.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>().GiveUpAsync(queued, Ct);
+
+        Assert.Equal(0, model.Proposals);
+        var stored = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+        Assert.NotNull(stored.NeedsPersonAtUtc);
+        Assert.Null(stored.AssistantBurstMessageId);
+        var handoff = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.ChatId == chat.Id, Ct);
+        Assert.Equal(model.PrimaryId, handoff.AgentId);
+    }
+
     private static RunWhatsAppAssistantTurn Burst(Guid tenantId, WhatsAppChat chat, bool manual = false) =>
         new(tenantId, chat.Id, Assert.IsType<Guid>(chat.AssistantBurstMessageId), Assert.IsType<DateTime>(chat.TurnDueAtUtc), manual);
 

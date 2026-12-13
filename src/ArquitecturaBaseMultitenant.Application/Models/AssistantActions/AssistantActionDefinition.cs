@@ -21,6 +21,17 @@ public sealed record AssistantActionDefinition
     /// <summary>La clave del módulo que prende la acción, si es de un módulo; <c>null</c> en el núcleo.</summary>
     public string? Module { get; init; }
 
+    /// <summary>
+    /// Los otros módulos que también pide la ruta que guarda (su <c>[FeatureGate]</c> con todos), como el asistente para dar de
+    /// alta un asistente de WhatsApp: sin cualquiera de ellos, la acción no se ofrece ni se aplica.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> AlsoRequires { get; init; } = [];
+
+    /// <summary>Todos los módulos que tienen que estar prendidos: <see cref="Module"/> y <see cref="AlsoRequires"/>.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> Modules => Module is null ? AlsoRequires : [Module, .. AlsoRequires];
+
     /// <summary>La ruta que guarda, con su verbo: <c>POST api/users/invitations</c>.</summary>
     public required string SaveRoute { get; init; }
 
