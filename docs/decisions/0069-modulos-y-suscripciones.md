@@ -53,7 +53,7 @@ Antes de decidir pidió investigar, para no tener que rehacer la 12 a la 25 desp
 4. **Un solo lugar decide los topes.**
    - **Qué declara cada módulo:** sus topes, con la clave, el valor de entrada, el mínimo y de dónde sale el máximo de la plataforma.
    - **El tope de una organización** es el menor entre el máximo de la plataforma y lo primero que haya: el valor que fijó Plataforma para esa organización (con motivo y vencimiento), el valor del plan o el máximo de la plataforma.
-   - **El valor de la organización:** lo que configura cada organización se valida contra ese tope, como dice la [regla de negocio en pantalla](../operations/configuracion.md#reglas-de-negocio-en-pantalla-270).
+   - **El valor de la organización:** lo que configura cada organización se valida contra ese tope, como dice la [regla de negocio en pantalla](../despliegue/en-pantalla.md).
    - **Desde la E14,** todo tope con «máximo de la plataforma» se lee por ese resolvedor, y ningún módulo lee la configuración de otro. Las «Costuras de módulos» lo arman con los máximos de hoy. La etapa del cobro suma el valor de Plataforma y el del plan, sin tocar los módulos.
 5. **Apagar un módulo no borra datos.**
    - **Mientras está apagado,** los datos quedan y el módulo responde 404, como hoy.

@@ -26,7 +26,7 @@ Los chequeos de `/health`:
 
 1. **En el orquestador**, apuntá la prueba de vida y la de arranque a `/alive`, y la de disponibilidad a `/health`. Un `Degraded` responde 200 a propósito: alertá por ese estado o por las métricas, no por el código HTTP.
 2. **Para la telemetría**, definí `OTEL_EXPORTER_OTLP_ENDPOINT` con la dirección de tu colector OTLP. En local no hace falta: `aspire run` la inyecta y las trazas, métricas y logs se ven en el panel de Aspire. Sin esa variable no se exporta nada, y no hay otro exportador.
-3. **Para los logs**, fuera de Development y Testing la consola escribe una línea JSON por log, con hora UTC y los scopes: el `traceId` del pedido y los ids de la persona y de la organización. El `traceId` es el código que ve una persona en un error, y con él se busca en los logs. Los niveles se ajustan con `Logging:LogLevel:*` (los de `appsettings.json` ya bajan el ruido de ASP.NET Core, Hangfire y Wolverine). Los logs nunca llevan correos, teléfonos, códigos ni enlaces completos ([logs](../rules/logs.md)).
+3. **Para los logs**, fuera de Development y Testing la consola escribe una línea JSON por log, con hora UTC y los scopes: el `traceId` del pedido y los ids de la persona y de la organización. El `traceId` es el código que ve una persona en un error, y con él se busca en los logs. Los niveles se ajustan con `Logging:LogLevel:*` (los de `appsettings.json` ya bajan el ruido de ASP.NET Core, Hangfire y Wolverine). En desarrollo, `Logging:Debug:LogLevel:Default` queda en `Warning`: el proveedor Debug manda cada línea a la ventana Salida de Visual Studio y, con el depurador conectado, frena todo el proceso (lo controla `BuildConfigurationTests`). Los logs nunca llevan correos, teléfonos, códigos ni enlaces completos ([logs](../rules/logs.md)).
 
 ### Qué se mide
 
@@ -44,7 +44,25 @@ Para entrar:
 
 Responde solo en el host exacto del dominio principal. Desde un subdominio, desde otro host, sin el permiso o en cualquier otra ruta de `/ops`, da 404; sin sesión de Plataforma, redirige a `/plataforma`. El permiso se revisa en cada pedido.
 
-Los mensajes de Wolverine no están en este tablero: viven en el esquema `messaging` y se miran por la telemetría y por la cola de muertos, `messaging.wolverine_dead_letters`, que vence a los 14 días (`Queues:DeadLetterRetentionDays`).
+Qué mirar:
+
+- **Servers:** una fila por copia viva. Una copia que dejó de latir sale sola a los `ScheduledJobs:ServerTimeoutSeconds`.
+- **Recurring jobs:** cada trabajo programado registrado, con su cron y su última corrida.
+- **Failed:** una corrida fallida no se reintenta; la vez siguiente vuelve a correr, y la fallida vence sola a los `ScheduledJobs:FailedRetentionDays`. El detalle muestra solo el tipo de la falla; el error completo se busca en los logs.
+- **Deleted** en una corrida programada quiere decir que la vez anterior seguía corriendo en alguna copia y esta se salteó, no que falló.
+
+Los mensajes de Wolverine no están en este tablero: viven en el esquema `messaging` y se miran por la telemetría y por la cola de muertos, `messaging.wolverine_dead_letters`, que vence a los 14 días (`Queues:DeadLetterRetentionDays`). Un mensaje que agotó sus intentos no se reprocesa a mano con SQL: se corrige el consumidor, y la cola de muertos queda para el diagnóstico.
+
+## El apagado
+
+El host espera hasta 30 segundos al apagarse (`HostOptions:ShutdownTimeout`); si el despliegue fija la clave raíz de .NET `shutdownTimeoutSeconds`, manda esa. La cola de salida compara su entrega más lenta contra ese valor al arrancar ([Correo](correo.md#la-cola-de-salida)). El orquestador tiene que dar más gracia que eso antes de matar el proceso.
+
+## Al recuperar el servicio
+
+- Se investiga por `traceId` y por identificadores técnicos.
+- No se apagan la autenticación ni RLS, ni se cambian a mano en SQL los estados de una cuenta u organización o un `tenant_id`.
+- No se resuelve un efecto duplicado repitiéndolo a mano: la cola de salida, las exportaciones y la baja trabajan con reservas que vencen y se reintentan solas.
+- Sin Redis, las copias siguen con PostgreSQL ([Redis y caché](redis-y-cache.md)).
 
 ## Qué pasa si falta
 

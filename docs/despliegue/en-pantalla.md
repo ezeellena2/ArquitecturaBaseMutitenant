@@ -1,6 +1,8 @@
 # Lo que se configura en pantalla
 
-Una parte de la configuración no va en archivos ni en variables de entorno: la cargan Plataforma o cada organización desde una pantalla, se guarda en la base y se lee en cada uso, así un cambio vale enseguida en todas las copias sin desplegar. La regla es la de [reglas de negocio en pantalla](../operations/configuracion.md#reglas-de-negocio-en-pantalla-270): **ningún tope, plazo o valor por defecto de negocio va fijo en el código ni en `appsettings`**, y tampoco las claves de proveedores de una organización.
+Una parte de la configuración no va en archivos ni en variables de entorno: la cargan Plataforma o cada organización desde una pantalla, se guarda en la base y se lee en cada uso, así un cambio vale enseguida en todas las copias sin desplegar.
+
+**La regla: ningún tope, plazo, cupo, espera o valor por defecto de negocio va fijo en el código ni en `appsettings`**, y tampoco las claves de proveedores de una organización. Va en la configuración de su dueño, con su valor por defecto, su mínimo y su máximo, se guarda con revisión (un cambio sobre una versión vieja da 409) y se lee de la base en cada uso. Cada organización ajusta lo suyo dentro del máximo que fija Plataforma, y lo que no es de ninguna organización lo fija Plataforma. Un tope de un módulo con máximo de Plataforma se declara en el aporte del módulo, `ModuleLimitResolver` da ese máximo en cada uso y la organización elige dentro de él ([módulos habilitados](../rules/modulos-habilitados.md)).
 
 ## Qué se configura y dónde
 
@@ -36,7 +38,28 @@ Algunas claves de `appsettings` sirven solo de respaldo mientras la pantalla no 
 - `WhatsApp:PhoneNumberId` y `WhatsApp:AccessToken`: el número de Plataforma; al arrancar se copia a `identity.WhatsAppChannels`.
 - `Assistant:Platform:ApiKey`: la clave de Anthropic; una clave guardada en pantalla manda sobre ella.
 
-Cuando una clave de respaldo deja de usarse, se retira en dos despliegues, porque conviven dos versiones de la Api ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)).
+Cuando una clave de respaldo deja de usarse, se retira en dos despliegues, porque conviven dos versiones de la Api ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)): primero sale la versión que lee la base, y la clave se borra con la reconstrucción siguiente.
+
+## Lo que se queda en archivos y por qué
+
+En `appsettings` (o fijo en el código) queda solo lo secreto, lo que fija un proveedor, lo técnico y lo que frena el abuso o el costo. Lo demás va a una pantalla.
+
+| Valor | Dónde | Motivo |
+|---|---|---|
+| Vigencia, largo, intentos, espera para reenviar y bloqueo de los códigos de ingreso | `Authentication:LoginCode` | seguridad: frenan la adivinación, y valen igual para todas las organizaciones |
+| Vigencia de una invitación | `Authentication:Invitations:LifetimeDays` | seguridad: es lo que dura un enlace que da acceso a una organización |
+| Vida del código de autorización, del token, del refresh y de la cookie | `Authentication:Lifetimes` | seguridad de la sesión |
+| Emisor de la app autenticadora de los operadores | `Email:AppName` | queda guardado en cada autenticador al vincularlo: cambiarlo en pantalla dejaría el mismo factor con dos nombres |
+| Topes diarios de correo | `Email:Quotas` | costo y abuso ([ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md)) |
+| Cupos de códigos y de invitaciones por WhatsApp | `WhatsApp:DailyAuthCodeLimit` y vecinas, `WhatsApp:Quotas` | costo y abuso: Meta cobra cada mensaje, y si marca el número de Plataforma por calidad se cae el ingreso por WhatsApp de todos |
+| Nombres de las plantillas de Meta | `WhatsApp:Templates` | los fija el proveedor al aprobarlas |
+| Versión de Graph, esperas y reintentos de la entrada y de la cola de salida | `WhatsApp:GraphApiVersion`, `InboundLeaseSeconds`, `InboundMaxAttempts`, `Messaging:Outbox` | técnico |
+| Copia global de la entrada de WhatsApp y sus estados de entrega (90 días) | fijo en `WhatsAppMessageRetentionService` | técnico: descarta un webhook repetido y une cada estado con su mensaje; nadie la ve, y el texto se borra al pasar a la organización |
+| Filas terminadas de la cola de salida (30 días) | fijo en `OutboxRetentionPolicy` | técnico: es una cola, no un historial; conserva la de una invitación pendiente |
+| Lote de la baja de cuentas y vigencia de la idempotencia | `AccountDeletion`, `Idempotency` | técnico |
+| Tiempos, concurrencia y subidas del asistente | `Assistant` | técnico y de costo; el cupo de cada organización va en su pantalla ([ADR 0064](../decisions/0064-reglas-de-toda-la-ia.md)) |
+
+Los valores de cada clave están en la [Referencia de configuración](referencia.md).
 
 ## Qué pasa si falta
 

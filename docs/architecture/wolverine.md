@@ -15,7 +15,7 @@
 |---|---|
 | La pantalla muestra un proceso pendiente | Confirmá que se guardó y que el consumidor de esa cola está habilitado. Compará la antigüedad del pendiente con la actividad de la cola. |
 | Un intento falló | Revisá la política declarada para ese tipo. Un fallo transitorio puede tener reintentos diferidos. Un fallo permanente va a la cola de errores. |
-| Se agotaron los intentos | Buscá el tipo y la hora en la telemetría de Wolverine y en la cola de errores según la [guía de operación](../operations/runbook.md). Conservá el identificador de seguimiento. Evitá reinsertar mensajes a mano. |
+| Se agotaron los intentos | Buscá el tipo y la hora en la telemetría de Wolverine y en la cola de errores según la [guía de operación](../despliegue/salud-y-ops.md#el-tablero-opshangfire). Conservá el identificador de seguimiento. Evitá reinsertar mensajes a mano. |
 | El proceso terminó pero el aviso no llegó | Separá el estado del negocio del estado del envío. El registro de envíos de correo y WhatsApp y el sobre que pide procesarlo cumplen funciones distintas. Comprobá la entrega antes de volver a enviar. |
 
 El tablero de Hangfire muestra las corridas por reloj. Para una publicación, por ejemplo, buscá `forms.execute-publication` en la cola `forms`. No esperes una fila por formulario en ese tablero.

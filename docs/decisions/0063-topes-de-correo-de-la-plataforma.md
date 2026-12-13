@@ -4,14 +4,14 @@
 
 ## Contexto
 
-El cupo de correo es de la cuenta que manda, no de cada organización. El Gmail de producción da unos 500 correos por día, y **los comparte con ArquitecturaBase** ([configuración](../operations/configuracion.md), [runbook](../operations/runbook.md)). Si el Dueño de una organización manda 400 invitaciones en una mañana, ese día no les llegan los códigos de ingreso a los demás, ni en las otras organizaciones ni en ArquitecturaBase.
+El cupo de correo es de la cuenta que manda, no de cada organización. El Gmail de producción da unos 500 correos por día, y **los comparte con ArquitecturaBase** ([configuración](../despliegue/README.md), [Despliegue](../despliegue/azure.md)). Si el Dueño de una organización manda 400 invitaciones en una mañana, ese día no les llegan los códigos de ingreso a los demás, ni en las otras organizaciones ni en ArquitecturaBase.
 
 Hoy hay topes por destino y por dirección ([0043](0043-las-pantallas-dicen-si-hay-cuenta.md); `LoginCode:MaxRequestsPerWindow` y los perfiles `LoginCode` y `LoginVerify` de [cuotas](../rules/cuotas.md)), por ventanas cortas y no por día. No hay ninguno global ni ninguno de invitaciones: invitar cuenta solo en las cuotas generales de pedidos.
 
 ## Decisión
 
 1. **Un tope global de la plataforma,** en 24 horas móviles, por debajo del cupo de la cuenta. Cuenta todo correo con un código o una invitación. Los códigos frenan antes, en el tope menos una reserva para invitaciones, así un abuso de los códigos no deja sin invitar. Al 80 % y al llegar queda un aviso en el log, para la alerta de operaciones.
-2. **Mientras la cuenta sea compartida con ArquitecturaBase,** el tope global del multitenant es su parte del cupo: la suma de los topes de los dos queda por debajo del cupo, con lugar para los otros correos (avisos y resúmenes). Las dos apps no comparten base, así que esa es la forma de contar lo que manda la otra. Antes de producción conviene separar las cuentas, o pasar a un servicio transaccional ([runbook](../operations/runbook.md)).
+2. **Mientras la cuenta sea compartida con ArquitecturaBase,** el tope global del multitenant es su parte del cupo: la suma de los topes de los dos queda por debajo del cupo, con lugar para los otros correos (avisos y resúmenes). Las dos apps no comparten base, así que esa es la forma de contar lo que manda la otra. Antes de producción conviene separar las cuentas, o pasar a un servicio transaccional ([Despliegue](../despliegue/azure.md)).
 3. **Uno diario de invitaciones por persona que invita,** en 24 horas móviles, sume las organizaciones que sume. Incluye a los operadores que invitan desde Plataforma.
 4. **Uno diario de invitaciones por organización** (la adaptación al multitenant): sin él, una organización deja sin códigos a las demás.
 5. **Siguen los de hoy** (por destino, `LoginCode:MaxRequestsPerWindow`, y por dirección, con los perfiles de cuotas), y se suman dos diarios, como en ArquitecturaBase: uno de códigos por dirección y otro por cuenta para los códigos de Mi cuenta. Una dirección IPv6 cuenta por su /64.

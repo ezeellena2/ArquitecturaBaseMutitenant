@@ -29,7 +29,7 @@ En el multitenant pesa más que en ArquitecturaBase:
   El outbox ya reserva solo los canales registrados (`OutboxDispatchStore`).
 - **Lo que la app vuelve a abrir** (un JSON guardado, un comprobante sellado) ignora los miembros que no conoce.
 - **Volver a la imagen anterior** se hace solo con un esquema compatible; las migraciones no se revierten automáticamente
-  ([manual de operación](../operations/runbook.md)).
+  ([Despliegue](../despliegue/azure.md)).
 - **Los mensajes de Wolverine y los trabajos de Hangfire** (precisión de la [0076](0076-mensajeria-y-trabajos-programados.md) §8):
   - un mensaje tiene una identidad fija, declarada en su contribuidor y desatada del nombre de la clase, y cambia solo
     sumando campos optativos;
