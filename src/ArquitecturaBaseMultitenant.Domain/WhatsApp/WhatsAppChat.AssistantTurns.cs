@@ -31,11 +31,14 @@ public sealed partial class WhatsAppChat
         NextAttemptAtUtc = untilUtc;
     }
 
-    /// <summary>Anota un intento fallido de la ráfaga en curso y la próxima vez que vence.</summary>
-    public void ScheduleAssistantBurstRetry(DateTime nextAttemptAtUtc)
+    /// <summary>
+    /// Anota un intento fallido de la ráfaga que se procesó (<paramref name="messageId"/>, <paramref name="dueAtUtc"/>) y la
+    /// próxima vez que vence. Si en el medio llegó otro mensaje, la ráfaga es otra y sigue con sus propios intentos.
+    /// </summary>
+    public void ScheduleAssistantBurstRetry(Guid messageId, DateTime dueAtUtc, DateTime nextAttemptAtUtc)
     {
         RequireUtc(nextAttemptAtUtc);
-        if (AssistantBurstMessageId is null || TurnDueAtUtc is null) return;
+        if (!HoldsAssistantBurst(messageId, dueAtUtc)) return;
         Attempts++;
         NextAttemptAtUtc = nextAttemptAtUtc;
     }
@@ -91,6 +94,10 @@ public sealed partial class WhatsAppChat
         NextAttemptAtUtc = dueAtUtc;
         return dueAtUtc;
     }
+
+    /// <summary>Si la ráfaga pendiente es todavía la de <paramref name="messageId"/> con ese vencimiento, sin mirar quién atiende.</summary>
+    public bool HoldsAssistantBurst(Guid messageId, DateTime dueAtUtc) =>
+        AssistantBurstMessageId == messageId && TurnDueAtUtc == StoredInstant.Truncate(dueAtUtc);
 
     public bool IsAssistantBurstCurrent(Guid messageId, DateTime dueAtUtc, bool manual = false) =>
         AttentionMode == (manual ? WhatsAppAttentionMode.Person : WhatsAppAttentionMode.Assistant) &&

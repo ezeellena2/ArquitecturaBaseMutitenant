@@ -67,8 +67,9 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
 
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
-                if (policy.Owns(turn) && await chats.GetByIdForUpdateAsync(item.Id, c) is { } chat)
-                    chat.ScheduleAssistantBurstRetry(nextAttemptAtUtc.Value);
+                if (policy.Owns(turn) && item is { Version: { } messageId, VersionAtUtc: { } dueAtUtc }
+                    && await chats.GetByIdForUpdateAsync(item.Id, c) is { } chat)
+                    chat.ScheduleAssistantBurstRetry(messageId, dueAtUtc, nextAttemptAtUtc.Value);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
         });
@@ -94,15 +95,17 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         });
 
     /// <summary>
-    /// La ráfaga que el chat espera ahora, con el asistente que le toca hoy; null si ya no tiene o, con
-    /// <paramref name="dueOnly"/>, si un mensaje nuevo la corrió para más tarde (vuelve a vencer sola).
+    /// La ráfaga que el turno reclamó, con el asistente que le toca hoy; null si ya no tiene, si llegó otro mensaje y la
+    /// ráfaga es otra (sigue con sus propios intentos y su vencimiento) o, con <paramref name="dueOnly"/>, si un mensaje nuevo
+    /// la corrió para más tarde (vuelve a vencer sola). Las escrituras vuelven a comprobarla bajo el lock del chat.
     /// </summary>
     private async Task<RunWhatsAppAssistantTurn?> CurrentBurstAsync(RunWhatsAppAssistantTurns turn, OrganizationTurnItem item,
         bool dueOnly, CancellationToken ct)
     {
         if (!policy.Owns(turn) || await chats.FindForAssistantTurnAsync(item.Id, ct) is not
             { AssistantBurstMessageId: { } messageId, TurnDueAtUtc: { } dueAtUtc } chat
-            || dueOnly && dueAtUtc > clock.GetUtcNow().UtcDateTime)
+            || dueOnly && dueAtUtc > clock.GetUtcNow().UtcDateTime
+            || item is { Version: { } claimed, VersionAtUtc: { } claimedDueAtUtc } && !chat.HoldsAssistantBurst(claimed, claimedDueAtUtc))
             return null;
         return new RunWhatsAppAssistantTurn(turn.TenantId, chat.Id, messageId, dueAtUtc, chat.AttentionMode == WhatsAppAttentionMode.Person)
         {

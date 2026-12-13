@@ -221,7 +221,12 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
                 """), expectedVersion: null, ct);
             if (chat is null) return null;
             chat.ClaimAssistantBurst(claimedUntilUtc);
-            return new OrganizationTurnItem(chat.Id, chat.Attempts);
+            // La ráfaga reclamada: si llega otro mensaje mientras se procesa, el reintento no se le aplica a la nueva.
+            return new OrganizationTurnItem(chat.Id, chat.Attempts)
+            {
+                Version = chat.AssistantBurstMessageId,
+                VersionAtUtc = chat.TurnDueAtUtc,
+            };
         }
 
         // Un mensaje ya cargado en este alcance no se refresca con el FromSql: se olvida antes de reclamar.
