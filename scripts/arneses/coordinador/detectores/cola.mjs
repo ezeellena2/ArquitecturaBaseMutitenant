@@ -26,18 +26,20 @@ async function regresiones(ctx) {
   return { fallos, enlace:'../regresiones/' + ultimo.replace(/json$/, 'md') };
 }
 
-async function inspeccionar(raices) {
-  const cambios = [], historial = [], cortes = [];
+export async function inspeccionar(raices) {
+  const cambios = [], historial = [], cortes = [], rutas = [];
   for (const repo of Object.keys(REPOS)) {
     const raiz = raices[repo];
     if (!raiz) throw new Error('Falta el repo ' + repo);
     const estado = await git(raiz, ['--no-optional-locks','status','--porcelain=v1','-z','--no-renames','-uall']);
-    cambios.push(...estado.split('\0').filter(Boolean).map(s => s.slice(3)));
+    const archivos = estado.split('\0').filter(Boolean).map(s => s.slice(3));
+    cambios.push(...archivos);
+    rutas.push(...archivos.map(r => repo + '/' + r));
     const log = await git(raiz, ['log','-n','200','--format=%h %s']);
     cortes.push(repo + ' ' + log.split(' ')[0]);
     historial.push(...log.trim().split(/\r?\n/).map(l => repo + '/' + l));
   }
-  return { cambios, historial, cortes };
+  return { cambios, historial, cortes, rutas };
 }
 
 const ticket = k => '[' + k + '](' + sitio + '/browse/' + k + ')';

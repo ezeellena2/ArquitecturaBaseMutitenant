@@ -5,7 +5,15 @@ description: Toma un ticket de Jira del proyecto KAN (un error, una mejora o una
 
 # /ticket KAN-<n> · /ticket repaso <filtro>
 
-Sirve igual para Claude y para Antigravity.
+Esta es la guía única para Codex, Claude, Antigravity y cualquier otro agente. Si otra copia difiere, manda este archivo versionado del back. Leé los [comandos y límites](../../../scripts/arneses/README.md#flujo-de-un-ticket). Trabajá desde el back aunque el ticket sea solo de front.
+
+## Control común de un ticket individual
+
+1. **Antes de tomarlo**, actualizá el corte de Jira y los PR de ambos repos. Ejecutá `node scripts/arneses/coordinador/ticket.mjs preparar KAN-<n>`. Leé el ticket, comentarios, planes, reglas y referencias de la ficha. Confirmá el estado vigente y los cruces en ambas plataformas. El repaso termina sin reservar ni mover nada.
+2. **Antes de editar o pasar a En curso**, ejecutá `node scripts/arneses/coordinador/ticket.mjs iniciar KAN-<n> <rutas>` con los archivos y las pruebas dirigidas, incluidos los nuevos. Una reserva local por checkout. Si algo bloquea, resolvé el motivo antes de seguir. La reserva no concede permiso para escribir en Jira ni reemplaza la comprobación del dueño.
+3. Seguí el análisis, las premisas, la elección del freno y la decisión del usuario de los pasos siguientes. Para lógica, demostrá el fallo con la prueba dirigida y corregí solo con autorización. Si el alcance crece, agregá las rutas antes de editarlas con `ampliar`.
+4. **Antes de entregar**, ejecutá `node scripts/arneses/coordinador/ticket.mjs revisar KAN-<n>`. Revisá las nuevas reglas y riesgos detectados en el diff. Después corré `node scripts/arneses/coordinador/ticket.mjs verificar KAN-<n>` una vez. Cuenta como el build y las pruebas que efectivamente ejecutó. Completá las comprobaciones manuales y cualquier control faltante. Una ejecución fallida, incompleta o sobre otro código queda pendiente. Informá las rutas, las pruebas y sus límites. Sin commit directo en main para estos tickets.
+5. Al entregar o dejar el trabajo, ejecutá `node scripts/arneses/coordinador/ticket.mjs liberar KAN-<n>`. No liberes una reserva ajena. Para retomar el mismo trabajo, comprobá primero quién lo tiene. El PR y los estados siguen el flujo de esta guía.
 
 - **Jira:** el sitio es `ezequielellena0003.atlassian.net` y el proyecto, `KAN`.
   - Claude entra con el conector de Atlassian.
@@ -19,7 +27,7 @@ Sirve igual para Claude y para Antigravity.
 ## 1. Tomar el ticket
 
 1. **Leé el ticket entero,** con sus comentarios.
-2. **Movelo:** si está en «To Do», pasalo a «In Progress» y comentá «En análisis (Claude)» o «En análisis (Antigravity)». Si ya está en «In Progress» con otro, frená y avisale al usuario.
+2. **Movelo** solo tras reservarlo y con autorización para escribir en Jira. Si está en «To Do», pasalo a «In Progress» y comentá «En análisis» con el nombre real del agente. Si ya está en «In Progress» con otro, frená y avisale al usuario.
 3. **Buscá con qué se cruza,** en tres lugares:
    - **En Jira:** los tickets que nombran los mismos archivos, con JQL `project = KAN AND text ~ "<Archivo>"`, los de su mismo épico y los que su comentario marca como «se cruza con…».
    - **En los planes:** `grep -n "<T0N-MM>\|KAN-<n>" docs/plans/*.md`, con los números de sus etiquetas `antigravity-T0N-MM`. Si una tarea de un plan lo cubre, esa tarea manda: sus archivos, su test, su línea `Tarea:` y lo que el plan espera antes de arrancar. Por ejemplo, `docs/plans/2026-11-08-etapa-18-fotos-y-documentos.md` espera el código listo de la E17. Los otros tickets de esa tarea van en este mismo chat.

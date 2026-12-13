@@ -28,6 +28,33 @@ Si usás conectores, pasá el corte completo por entrada estándar a `actualizar
 
 Abrí `.local/arneses/coordinador/cola.md`. Revisá primero los casos sin PR identificado y tomá de a uno según [ticket](../../.agents/skills/ticket/SKILL.md). Ordena primero por tipo (errores antes que tareas) y prioridad. El último informe de regresiones de las últimas 24 horas desempata por cantidad de casos fallidos y luego se usa el número de KAN. Aparta decisiones de KAN-11, bloqueos entrantes abiertos, menciones en títulos de PR o en los últimos 200 commits por repo y coincidencias de archivo con cambios locales o trabajo en curso. Las coincidencias por nombre pueden ser parciales o falsas. Verificá el ticket y el código. Un corte de más de 24 horas deja de sugerir candidatos.
 
+## Flujo de un ticket
+
+La [guía versionada](../../.agents/skills/ticket/SKILL.md) manda para todos los agentes. Los comandos se ejecutan en la raíz del back. Si Claude tiene una copia distinta, revisá primero el diff de `.claude/skills/ticket` contra `.agents/skills/ticket`. `node scripts/arneses/coordinador/ticket.mjs sincronizar` copia solo `SKILL.md` y `estandar.md` desde la fuente versionada. En una sesión que ya leyó una copia vieja, volvé a leer la fuente.
+
+El ejemplo usa una clave ficticia. Reemplazá la clave y las rutas por las del caso. Actualizá el corte como se indica arriba y confirmá quién trabaja en Jira. No pegues texto del ticket como comando.
+
+```bash
+node scripts/arneses/coordinador/ticket.mjs preparar KAN-90001
+node scripts/arneses/coordinador/ticket.mjs iniciar KAN-90001 back/src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleService.cs back/tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Roles/RoleServiceTests.cs
+node scripts/arneses/coordinador/ticket.mjs ampliar KAN-90001 front/src/areas/business/roles/pages/RoleEditorPage.tsx front/src/areas/business/roles/pages/RoleEditorPage.test.tsx
+node scripts/arneses/coordinador/ticket.mjs revisar KAN-90001
+node scripts/arneses/coordinador/ticket.mjs verificar KAN-90001
+node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
+```
+
+- **Preparar** consulta sin reservar. Busca archivos por nombre, reglas de carpetas, planes con la clave, fichas, ADR, referencias y pruebas candidatas. Si Jira no identifica archivos, agregá rutas al comando. Confirmá la selección con el recorrido real, incluidos los comentarios de Jira.
+- **Iniciar** reserva un único ticket en `.local/arneses/coordinador/activo.json`. Indicá archivos exactos con prefijo `back/` o `front/` y las pruebas nuevas o existentes. **Ampliar** es opcional y va antes de tocar un archivo adicional. Ante un bloqueo o cruce, comprobá la causa y actualizá el corte. La reserva es local a este checkout. Las escrituras en Jira y GitHub son independientes.
+- **Revisar** analiza cambios preparados, sin preparar y archivos nuevos respecto de HEAD. Conserva aparte lo que ya estaba modificado antes de reservar. Frena ante nuevas rutas ajenas, conflictos y algunas infracciones de capas, permisos, hora y aislamiento. Combina las señales de rutas, título y líneas modificadas según [controles.mjs](coordinador/controles.mjs). No certifica la corrección semántica de un cambio.
+- **Verificar** repite el análisis sobre el estado actual y ejecuta los controles aplicables. Para C# usa build, pruebas dirigidas por clase y controles de arquitectura. Para el front usa Vitest, TypeScript y lint de archivos tocados. Para scripts de Node usa los archivos `.test.mjs` declarados. Los cambios de contrato ejecutan su comprobador. La fila pesada serializa las compilaciones. Un error, una suite sin casos válidos o cambios durante la ejecución impiden darla por buena. Si solo hay revisión estática, completá la comprobación pertinente. Las pruebas con proveedores reales requieren autorización previa.
+- **Liberar** borra únicamente la reserva local de esa clave. No cambia código ni estados. Los comandos no hacen commits, push, PR ni transiciones. No se usan para cerrar una etapa.
+
+Pruebas del flujo con repositorios descartables y sin datos reales de Jira, incluidas en el conjunto de pruebas de arneses de CI
+
+```bash
+node --test "scripts/arneses/coordinador/*.test.mjs"
+```
+
 ## Cómo reproducir el piloto de Excel
 
 ```bash

@@ -1,5 +1,7 @@
 # ArquitecturaBaseMultitenant: reglas para agentes
 
+**Tickets KAN individuales, para cualquier agente.** Antes de tomar o editar, leé la [guía única de tickets](.agents/skills/ticket/SKILL.md) y ejecutá desde el back `node scripts/arneses/coordinador/ticket.mjs preparar KAN-<n>`. Seguí la reserva, la revisión del cambio y la verificación de esa guía. Si una copia local difiere, manda la versionada. [Comandos y límites](scripts/arneses/README.md#flujo-de-un-ticket).
+
 Versión multitenant **B2B + B2C** de `../ArquitecturaBase`, como Mercado Libre y para cualquier tipo de negocio: una persona tiene una sola cuenta con dos accesos que no se mezclan, **como persona** (B2C) y **como empresa** (B2B); cada organización puede tener su página pública en un subdominio, y las personas interactúan con ella. La plantilla trae los accesos y la mecánica; no trae módulos de negocio. Usa .NET 10, Aspire 13.6 y PostgreSQL. El front vive en `../ArquitecturaBaseMutitenantFront`. Este archivo es el índice de reglas.
 
 Las reglas que mandan están en este archivo y en las fichas de [`docs/rules/`](docs/rules/README.md). El panorama de la arquitectura está en dos documentos:
