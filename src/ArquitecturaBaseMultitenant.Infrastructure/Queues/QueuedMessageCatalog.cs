@@ -255,6 +255,12 @@ internal sealed class QueuedMessageRetryPolicy(QueuedMessageCatalog catalog) : I
     // Wolverine agrega los intentos al mismo match con Then y admite hasta 25 esperas por llamada a ScheduleRetry.
     private const int ScheduleRetryBatchSize = 25;
 
+    /// <summary>
+    /// Cada espera se alarga al azar hasta un 25 % (KAN-680): si un proveedor se cae, los mensajes que fallaron juntos no
+    /// vuelven todos en el mismo instante a tirarlo otra vez. Solo alarga, así ninguna espera queda por debajo de la declarada.
+    /// </summary>
+    internal const double RetryJitter = 0.25;
+
     public void Apply(IReadOnlyList<HandlerChain> chains, GenerationRules rules, IServiceContainer container)
     {
         foreach (var chain in chains)
@@ -276,10 +282,19 @@ internal sealed class QueuedMessageRetryPolicy(QueuedMessageCatalog catalog) : I
 
             if (definition.RetryDelays.Count > 0)
             {
+                // El azar es de la regla entera (Wolverine admite uno por regla): se declara con la primera tanda y vale para todas.
                 IFailureActions retries = chain.OnAnyException();
+                var jittered = false;
                 foreach (var delays in definition.RetryDelays.Chunk(ScheduleRetryBatchSize))
                 {
-                    retries = retries.ScheduleRetry(delays).Then;
+                    var scheduled = retries.ScheduleRetry(delays);
+                    if (!jittered)
+                    {
+                        scheduled.WithBoundedJitter(RetryJitter);
+                        jittered = true;
+                    }
+
+                    retries = scheduled.Then;
                 }
             }
             else

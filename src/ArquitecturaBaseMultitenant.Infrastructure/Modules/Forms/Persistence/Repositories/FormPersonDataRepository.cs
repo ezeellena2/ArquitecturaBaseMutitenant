@@ -60,6 +60,7 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
         return await context.Set<FormPersonDataValues>().FromSql($"""
                 SELECT *, xmin FROM tenant."FormPersonDataValues"
                 WHERE "TenantId" = {tenantId} AND ("Values" -> {key}) IS NOT NULL
+                ORDER BY "Id"
                 FOR UPDATE
                 """)
             .ToListAsync(ct);

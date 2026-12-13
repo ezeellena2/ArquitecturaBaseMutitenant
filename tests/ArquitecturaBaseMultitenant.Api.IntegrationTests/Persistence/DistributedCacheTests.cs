@@ -55,6 +55,36 @@ public sealed class DistributedCacheTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Many_reads_of_an_empty_key_at_once_load_it_from_postgres_only_once()
+    {
+        // KAN-679: la clave vacía (vencida o nueva) la carga un solo pedido; los demás esperan ese valor.
+        var reads = new TenantReads();
+        await using var host = Host(reads);
+        var (tenantId, _) = await NewOrganizationAsync(host.Services);
+        var statuses = host.Services.GetRequiredService<ITenantStatusCache>();
+        reads.PauseNext();
+
+        var all = Enumerable.Range(0, 50).Select(_ => Task.Run(() => statuses.GetStatusAsync(tenantId, Ct), Ct)).ToArray();
+        await reads.Paused.Task.WaitAsync(Wait, Ct);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), Ct);
+        reads.Resume.TrySetResult();
+
+        Assert.All(await Task.WhenAll(all), status => Assert.Equal(TenantStatus.Active, status));
+        Assert.Equal(1, reads.Count);
+    }
+
+    [Fact]
+    public void Each_entry_expires_a_little_earlier_at_random_and_never_later()
+    {
+        var expiration = TimeSpan.FromMinutes(5);
+
+        var spread = Enumerable.Range(0, 50).Select(_ => SharedCache.Spread(expiration)).ToArray();
+
+        Assert.All(spread, value => Assert.InRange(value, expiration * (1 - SharedCache.ExpirationSpread), expiration));
+        Assert.True(spread.Distinct().Count() > 1);
+    }
+
+    [Fact]
     public async Task Replicas_share_the_data_protection_keys_of_their_cookies()
     {
         await using var first = Host();

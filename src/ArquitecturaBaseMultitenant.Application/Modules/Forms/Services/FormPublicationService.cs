@@ -177,22 +177,25 @@ internal sealed partial class FormPublicationService(
             // y la que pierde no llega a tocarlo. La otra responde como si ya estuviera resuelta.
             await using var resolving = await channelGuard.TryHoldResolutionAsync(request.PublicationId, cancellationToken);
             if (resolving is null) return FormPublicationErrors.NotResolvable;
+            // Si el lugar se pierde a mitad de camino, otra resolución ya puede haber empezado: se corta (KAN-678).
+            using var held = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, resolving.LeaseLost);
+            var token = held.Token;
 
-            var stored = await reader.FindPublicationAsync(request.FormId, request.PublicationId, cancellationToken);
+            var stored = await reader.FindPublicationAsync(request.FormId, request.PublicationId, token);
             if (stored is null) return FormPublicationErrors.NotFound;
             if (stored.State != FormPublicationState.NeedsReview) return FormPublicationErrors.NotResolvable;
 
             var published = request.Outcome == FormPublicationResolutionOutcome.Published;
 
             // Paso 2 (§6.4): fuera de toda UoW, el canal aplica la decisión en sus propios bindings sin tocar Meta.
-            var channelResolved = await channel.ResolvePublicationAsync(request.PublicationId, published, cancellationToken);
+            var channelResolved = await channel.ResolvePublicationAsync(request.PublicationId, published, token);
             if (channelResolved.IsFailure) return channelResolved.Error;
 
             // Paso 3 (§6.4): en su única UoW bajo el bloqueo de la fila de estado, cierra la publicación y activa la versión si salió.
             var resolved = await unitOfWork.ExecuteInTransactionAsync(
                 ct => ResolveCoreAsync(request.FormId, request.PublicationId, published, userId, ct),
                 CommitPolicy.OnSuccess,
-                cancellationToken);
+                token);
             if (resolved.IsFailure) return resolved.Error;
 
             LogPublicationResolved(logger, request.FormId, request.PublicationId, published);
