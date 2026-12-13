@@ -34,7 +34,7 @@ public sealed class InvitationDeliveryMigrationTests
     public async Task Down_goes_back_when_nothing_is_lost_and_refuses_to_lose_a_pending_invitation_that_did_not_go_out()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         var options = new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false };
         using var client = isolated.CreateClient(options);

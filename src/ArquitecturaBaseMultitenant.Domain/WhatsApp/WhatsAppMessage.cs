@@ -6,6 +6,7 @@ public sealed class WhatsAppMessage : Entity, IVersioned
 {
     public const int MaxProtectedFlowResponseBytes = 96 * 1024;
     public const string LocationContentType = "location";
+    public const string ContactContentType = "contacts";
     public const string InboundEventType = "inbound";
     public const string EchoEventType = "echo";
     /// <summary>El motivo de un <c>status: failed</c> de un número de organización, que la cola lleva a sus tablas (B5).</summary>

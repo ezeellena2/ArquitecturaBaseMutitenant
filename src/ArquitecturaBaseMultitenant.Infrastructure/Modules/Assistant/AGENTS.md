@@ -1,3 +1,3 @@
-Adaptadores técnicos de módulos / asistente.
-Leé [docs/features/asistente.md](../../../../docs/features/asistente.md).
-Copiá de [AnthropicChatClientFactory.cs](AnthropicChatClientFactory.cs).
+Adaptadores del módulo Asistente.
+Leé [modulos](../../../../docs/rules/modulos.md) y [Asistente](../../../../docs/features/asistente.md).
+Copiá de [AssistantModule.cs](AssistantModule.cs).

@@ -1,3 +1,3 @@
-Modelos de entrada y salida de Messaging.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
-Copiá de [EmailMessage.cs](EmailMessage.cs).
+Modelos de la cola de mensajes y del outbox.
+Leé [trabajos-de-fondo](../../../../docs/rules/trabajos-de-fondo.md).
+Copiá de [QueuedMessageDefinition.cs](QueuedMessageDefinition.cs).

@@ -1,3 +1,3 @@
-Pruebas de unidad: módulos / WhatsApp.
-Leé [docs/features/whatsapp.md](../../../../docs/features/whatsapp.md).
+Pruebas de unidad del módulo WhatsApp.
+Leé [tests](../../../../docs/rules/tests.md) y [WhatsApp](../../../../docs/features/whatsapp.md).
 Copiá de [DependencyInjectionTests.cs](DependencyInjectionTests.cs).

@@ -1,3 +1,3 @@
-Exportación Markdown/PDF de chats del asistente.
-Leé [capas-y-flujo](../../../../../docs/rules/capas-y-flujo.md).
+Exportación de chats a Markdown y PDF.
+Leé [archivos](../../../../../docs/rules/archivos.md).
 Copiá de [AssistantExportRenderer.cs](AssistantExportRenderer.cs).

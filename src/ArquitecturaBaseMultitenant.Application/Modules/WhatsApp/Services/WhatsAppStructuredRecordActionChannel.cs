@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppStructuredRecordActionChannel(ITenantContext tenant, IWhatsAppModuleState module, IWhatsAppFormActionReader reader,
     IWhatsAppTemplateReader templates, WhatsAppFormActionTargetResolver targets, WhatsAppFormActionNoticeIssuer issuer,
-    IAccountCultureReader cultures) : IStructuredRecordActionChannel
+    IAccountCultureReader cultures, WhatsAppDocumentOfferIssuer documentOffers) : IStructuredRecordActionChannel
 {
     public async Task<PagedResult<StructuredActionTemplate>> ListTemplatesAsync(PagedRequest page, CancellationToken ct) =>
         !await EnabledAsync(ct) ? PagedResult.Empty<StructuredActionTemplate>(page)
@@ -35,8 +35,25 @@ internal sealed class WhatsAppStructuredRecordActionChannel(ITenantContext tenan
     public async Task<IReadOnlyList<StructuredActionState>> ReadStatesAsync(IReadOnlyCollection<Guid> keys, CancellationToken ct) =>
         [.. (await reader.ListStatesAsync(keys, ct)).Select(row => row.ToStructuredState())];
 
+    public async Task<StructuredActionReach> LockDocumentOriginAsync(StructuredDocumentOrigin origin, CancellationToken ct)
+    {
+        if (!await EnabledAsync(ct) || await issuer.LockDocumentOriginAsync(origin, ct) is not { } chat) return new(false, null);
+        var culture = chat.Inbox == WhatsAppInbox.Customers && await targets.VerifiedAccountAsync(chat.WaId, ct) is { } account
+            ? await cultures.FindByUserIdAsync(account, ct) : null;
+        return new(true, chat.WindowOpenUntilUtc, culture);
+    }
+
     public async Task<Result<StructuredActionReceipt>> SendAsync(StructuredActionMessage message, CancellationToken ct) =>
         await EnabledAsync(ct) ? await issuer.IssueAsync(message, tenant.RequiredTenantId, ct) : StructuredActionErrors.NoConversation;
+
+    public async Task<bool> LockDocumentOfferAsync(StructuredDocumentOrigin origin, CancellationToken ct) =>
+        await EnabledAsync(ct) && await documentOffers.LockAsync(origin, ct);
+
+    public Task<bool> HasDocumentOfferAsync(Guid conversationId, Guid documentId, CancellationToken ct) =>
+        documentOffers.HasOfferAsync(conversationId, documentId, ct);
+
+    public Task<Result> OfferDocumentAsync(StructuredDocumentOffer offer, CancellationToken ct) =>
+        documentOffers.IssueAsync(offer, ct);
 
     private Task<bool> EnabledAsync(CancellationToken ct) => tenant.TenantId is { } organization
         ? module.IsEnabledAsync(organization, ct) : Task.FromResult(false);

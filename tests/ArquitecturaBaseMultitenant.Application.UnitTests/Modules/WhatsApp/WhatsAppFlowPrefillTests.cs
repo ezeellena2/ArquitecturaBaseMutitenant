@@ -9,6 +9,39 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
 public sealed class WhatsAppFlowPrefillTests
 {
     [Fact]
+    public void A_document_version_uses_r14_and_switches_visibility_without_prefilling_a_media_picker()
+    {
+        var file = Question(StructuredQuestionType.Document) with { Required = true, MinFiles = 1, MaxFiles = 1 };
+        var version = Version([file]);
+        var r13 = WhatsAppFlowBuilder.BuildPublishedProfile(version);
+        var r14 = WhatsAppFlowBuilder.BuildPublishedProfile(version with { ReadsDocuments = true, DocumentAttachmentFieldId = file.FieldId });
+
+        Assert.Equal(WhatsAppFlowLimits.PrefillProfile, r13.Profile);
+        Assert.DoesNotContain(WhatsAppFlowBuilder.DocumentRetainedVisible, r13.FlowJson, StringComparison.Ordinal);
+        Assert.Equal(WhatsAppFlowLimits.DocumentProfile, r14.Profile);
+        var document = JsonNode.Parse(r14.FlowJson)!;
+        var first = document["screens"]!.AsArray()[0]!;
+        var form = first["layout"]!["children"]!.AsArray().First(item => item!["type"]!.GetValue<string>() == "Form")!;
+        var children = form["children"]!.AsArray();
+        var picker = children.First(item => item!["type"]!.GetValue<string>() == "DocumentPicker")!;
+        var retained = children.First(item => item!["type"]!.GetValue<string>() == "If")!;
+        Assert.Equal("${data.sys_doc_picker}", picker["visible"]!.GetValue<string>());
+        Assert.Equal("${data.sys_doc_retained}", retained["condition"]!.GetValue<string>());
+        Assert.Null(form["init-values"]);
+        Assert.Contains(WhatsAppFlowBuilder.FieldKey(file.FieldId), r14.FieldMapJson, StringComparison.Ordinal);
+
+        var withoutLink = WhatsAppFlowReplyVerifier.Verify("{}", r14.Profile, r14.FieldMapJson, "es-AR", offerJson: null);
+        var withLink = WhatsAppFlowReplyVerifier.Verify("{}", r14.Profile, r14.FieldMapJson, "es-AR", offerJson: null, file.FieldId);
+        var otherField = WhatsAppFlowReplyVerifier.Verify("{}", r14.Profile, r14.FieldMapJson, "es-AR", offerJson: null, Guid.CreateVersion7());
+        var oldProfile = WhatsAppFlowReplyVerifier.Verify("{}", r13.Profile, r13.FieldMapJson, "es-AR", offerJson: null, file.FieldId);
+        Assert.Equal(WhatsAppFlowReplyVerifyOutcome.Rejected, withoutLink.Outcome);
+        Assert.Equal(WhatsAppFlowReplyVerifyOutcome.Verified, withLink.Outcome);
+        Assert.Empty(withLink.Files!);
+        Assert.Equal(WhatsAppFlowReplyVerifyOutcome.Rejected, otherField.Outcome);
+        Assert.Equal(WhatsAppFlowReplyVerifyOutcome.Rejected, oldProfile.Outcome);
+    }
+
+    [Fact]
     public void An_r13_binding_prefills_only_the_offered_scalar_values_and_keeps_r12_unmodified()
     {
         var item = Guid.NewGuid();
@@ -52,7 +85,7 @@ public sealed class WhatsAppFlowPrefillTests
         Assert.Equal("true", initial[WhatsAppFlowBuilder.FieldKey(yesNo.FieldId)]!.GetValue<string>());
         Assert.Equal(5, accepted.Count);
         Assert.Contains(accepted, value => value.FieldId == choice.FieldId && value.Value == "Repuesto" && value.ItemId == item);
-        Assert.Contains(accepted, value => value.FieldId == number.FieldId && value.Value == "1.234");
+        Assert.Contains(accepted, value => value.FieldId == number.FieldId && value.Value == "1.234" && value.Label == number.Label);
         Assert.DoesNotContain(accepted, value => value.FieldId == multi.FieldId || value.FieldId == photo.FieldId || value.FieldId == document.FieldId);
 
         var legacy = WhatsAppFlowBuilder.Build(version);

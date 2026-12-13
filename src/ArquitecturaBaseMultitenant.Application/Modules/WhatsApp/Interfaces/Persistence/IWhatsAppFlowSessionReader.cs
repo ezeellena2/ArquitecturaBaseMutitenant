@@ -8,6 +8,12 @@ public interface IWhatsAppFlowSessionReader
     /// <summary>De qué conversación y bandeja salió la sesión, quién la mandó y cuándo; <c>null</c> si no es de la organización.</summary>
     Task<WhatsAppFlowSessionOriginRow?> FindOriginAsync(Guid sessionId, CancellationToken ct);
 
+    /// <summary>Prellenado sellado de los envíos de documentos visibles en la página del chat.</summary>
+    Task<IReadOnlyList<WhatsAppSentDocumentPrefillRow>> ListDocumentPrefillsAsync(
+        Guid chatId, WhatsAppInbox inbox, IReadOnlyCollection<Guid> messageIds, DateTime cutoffUtc, CancellationToken ct);
+
+    Task<bool> HasDeliveredDocumentOfferAsync(Guid chatId, Guid documentId, CancellationToken ct) => Task.FromResult(false);
+
     /// <summary>
     /// Por cada vínculo pedido que todavía tiene trabajo abierto, el último vencimiento de esas sesiones y cuántas son (E17, B9 y B12):
     /// una sesión sin capturar vigente, o vencida pero con su respuesta recibida a tiempo y todavía sin capturar (tomada o esperando en
@@ -15,6 +21,11 @@ public interface IWhatsAppFlowSessionReader
     /// </summary>
     Task<IReadOnlyList<WhatsAppFlowOpenSessionsRow>> ListOpenSessionsAsync(IReadOnlyCollection<Guid> bindingIds, DateTime nowUtc,
         CancellationToken ct);
+}
+
+public sealed record WhatsAppSentDocumentPrefillRow(Guid MessageId, string? ProtectedPrefill, bool OriginalAttached)
+{
+    public override string ToString() => nameof(WhatsAppSentDocumentPrefillRow);
 }
 
 /// <summary>Un vínculo con sesiones abiertas, el último vencimiento entre ellas (E17, B9) y cuántas son (B12).</summary>

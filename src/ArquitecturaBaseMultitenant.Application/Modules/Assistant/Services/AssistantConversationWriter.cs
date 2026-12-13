@@ -1,7 +1,5 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -21,14 +19,13 @@ internal sealed record AssistantDurableWrite(IdempotentReference Reference, Assi
     };
 }
 
-internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantConversationRepository repository,
-    IPlatformAssistantConversationRepository platform, IAssistantDurableRepository durable,
-    IIdempotentRequestContext context, AssistantConversationPolicy policy, AssistantSnapshotPrivacyGuard privacy,
-    ITenantContext tenant, TimeProvider clock)
+internal sealed class AssistantConversationWriter(AssistantConversationWriteGuard scope, IAssistantConversationRepository repository,
+    IPlatformAssistantConversationRepository platform, IAssistantDurableRepository durable, AssistantConversationPolicy policy,
+    AssistantSnapshotPrivacyGuard privacy, AssistantAudioCleanupWriter audio, TimeProvider clock)
 {
     internal async Task<Result<AssistantDurableWrite>> CreateAsync(CancellationToken ct)
     {
-        var request = context.Request ?? throw new InvalidOperationException("A durable request context is required.");
+        var request = scope.Request;
         var states = await privacy.LockAsync(Owner, [], ct);
         if (states.IsFailure) return states.Error;
         await durable.LockAsync(Owner, Access, request.Key, null, ct);
@@ -43,8 +40,8 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
 
     internal async Task<Result<AssistantDurableWrite>> QuickAsync(AssistantQuickPreparation prepared, CancellationToken ct)
     {
-        var request = context.Request ?? throw new InvalidOperationException("A durable request context is required.");
-        if (prepared.OwnerUserId != Owner || prepared.Access != Access || prepared.TenantId != tenant.TenantId)
+        var request = scope.Request;
+        if (!scope.Matches(prepared.OwnerUserId, prepared.Access, prepared.TenantId))
             return AssistantErrors.ConversationNotFound;
         if (prepared.Request != request) return RequestErrors.IdempotencyKeyReused;
         var key = prepared.Key;
@@ -103,7 +100,7 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
         if ((await policy.ListConversationSubjectsAsync(Owner, Access, id, ct)).Except(subjects).Any()) return RequestErrors.InProgress;
         // KAN-51: la regla del GET sobre los estados bloqueados. Si una cuenta citada empezó la baja, la conversación sin
         // guardar ya no existe: guardarla desde una pestaña vieja la dejaría legible, exportable y fuera de la retención.
-        var deleted = AssistantConversationPolicy.InspectDeletedSubjects(Owner, row.IsSaved, subjects, states.Value);
+        var deleted = AssistantConversationReadPolicy.InspectDeletedSubjects(Owner, row.IsSaved, subjects, states.Value);
         if (deleted.IsFailure) return deleted.Error;
         // Guardada, es de solo lectura, como para un turno o una subida: dejar de guardarla la haría desaparecer sin aviso.
         if (deleted.Value.Count > 0 && input.IsSaved == false) return AssistantErrors.ConversationNotFound;
@@ -122,6 +119,7 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
         CheckVersion(row, version);
         await durable.StageFileCleanupAsync(Owner, Access, id, clock.GetUtcNow().UtcDateTime, ct);
         await durable.RemoveContentAsync(Owner, Access, id, ct);
+        if (Access == Access.Business) await audio.RemoveConversationAsync(Owner, id, ct);
         // Global technical work survives this cascade long enough to settle accounting.
         if (row is PlatformAssistantConversation global) platform.Remove(global);
         else repository.Remove((AssistantConversation)row);
@@ -157,8 +155,8 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
         }
     }
 
-    private Guid Owner => user.UserId ?? throw new InvalidOperationException("A session is required.");
-    private Access Access => user.Access ?? throw new InvalidOperationException("An access is required.");
+    private Guid Owner => scope.Owner;
+    private Access Access => scope.Access;
     private IAssistantConversation Create()
     {
         if (Access == Access.Platform)

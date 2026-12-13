@@ -32,6 +32,7 @@ public sealed class FormRecord : Entity, ITenantOwned, IVersioned
     public uint Version { get; private set; }
     public Guid? CorrectionOfRecordId { get; private set; }
     public Guid? SuggestedByRecordId { get; private set; }
+    public Guid? SourceDocumentId { get; private set; }
     public string? CorrectionReason { get; private set; }
     public Guid? CorrectedByUserId { get; private set; }
     public DateTime? CorrectedAtUtc { get; private set; }
@@ -96,8 +97,16 @@ public sealed class FormRecord : Entity, ITenantOwned, IVersioned
         var replacement = CreateCore(DefinitionId, versionId, Number, sourceKey, Channel, RespondentKind,
             RespondentUserId, RespondentContactId, [.. RespondentCompanyIds], SubmittedAtUtc, atUtc);
         replacement.SuggestedByRecordId = SuggestedByRecordId;
+        replacement.SourceDocumentId = SourceDocumentId;
         replacement.RecordCorrection(Id, reason, actorId, atUtc);
         return replacement;
+    }
+
+    public void SealDocumentSource(Guid documentId)
+    {
+        if (documentId == Guid.Empty) throw new ArgumentException("A source document is required.", nameof(documentId));
+        if (SourceDocumentId is not null) throw new InvalidOperationException("The source document is already sealed.");
+        SourceDocumentId = documentId;
     }
 
     public void SealSuggestionSource(Guid previousRecordId)

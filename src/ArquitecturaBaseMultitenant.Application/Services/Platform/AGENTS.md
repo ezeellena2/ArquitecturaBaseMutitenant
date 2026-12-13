@@ -1,3 +1,3 @@
-Servicios de aplicación y sus helpers de Plataforma.
-Leé [docs/features/plataforma.md](../../../../docs/features/plataforma.md).
-Copiá de [PlatformAccountDeletionService.cs](PlatformAccountDeletionService.cs).
+Servicios de Plataforma.
+Leé [Plataforma](../../../../docs/features/plataforma.md) y [multitenancy](../../../../docs/rules/multitenancy.md).
+Copiá de [PlatformAccountService.cs](PlatformAccountService.cs).

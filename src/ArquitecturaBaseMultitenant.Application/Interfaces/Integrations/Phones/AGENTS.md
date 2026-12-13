@@ -1,3 +1,3 @@
-Puertos de integraciones externas para teléfonos.
-Leé [docs/rules/telefonos.md](../../../../../docs/rules/telefonos.md).
+Puertos para interpretar y mostrar teléfonos.
+Leé [telefonos](../../../../../docs/rules/telefonos.md).
 Copiá de [IPhoneNumberDisplayFormatter.cs](IPhoneNumberDisplayFormatter.cs).

@@ -20,6 +20,8 @@ public sealed record WhatsAppWebhookMessage(string PhoneNumberId, string Wamid, 
     string? Text, string? ReplyId, DateTime OccurredAtUtc, string? ContentType = null, string? ProfileName = null,
     string? FlowResponse = null, WhatsAppWebhookMedia? Media = null, StructuredRecordLocation? Location = null)
 {
+    public string? LocationAddress { get; init; }
+    public WhatsAppSharedContact? SharedContact { get; init; }
     public override string ToString() => nameof(WhatsAppWebhookMessage);
 }
 /// <summary>Un mensaje enviado desde la app WhatsApp Business del celular en coexistencia (<c>smb_message_echoes</c>, B10).</summary>

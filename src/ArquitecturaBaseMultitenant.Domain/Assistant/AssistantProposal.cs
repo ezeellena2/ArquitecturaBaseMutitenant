@@ -11,6 +11,9 @@ namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 public sealed class AssistantProposal : Entity, IAssistantMessageItem, IVersioned
 {
     public const string ActionKind = "Action";
+    public const string FormKind = "Form";
+    public const string CatalogKind = "Catalog";
+    public const string CatalogImportKind = "CatalogImport";
     public const int ActionIdLength = 80;
     public const int AppliedLocationLength = 2048;
     /// <summary>Las claves de los intentos de guardar que se conservan; la más vieja sale primero.</summary>
@@ -25,8 +28,10 @@ public sealed class AssistantProposal : Entity, IAssistantMessageItem, IVersione
     public Guid MessageId { get; private set; }
     public Guid OwnerUserId { get; private set; }
     public string Kind { get; private set; } = ActionKind;
-    public string ActionId { get; private set; } = string.Empty;
-    public int ActionVersion { get; private set; }
+    public string? ActionId { get; private set; }
+    public int? ActionVersion { get; private set; }
+    /// <summary>Presentación validada por Forms y los datos que usa para crear el borrador.</summary>
+    public string? Content { get; private set; }
     /// <summary>JSON: lo que escribió el modelo (el destino y cada campo), el id resuelto y la duda; nunca un nombre.</summary>
     public string Values { get; private set; } = "{}";
     public Guid? TargetId { get; private set; }
@@ -41,28 +46,54 @@ public sealed class AssistantProposal : Entity, IAssistantMessageItem, IVersione
     /// <summary>El id con versión de la acción, como <c>users.invite@1</c>.</summary>
     public string ActionKey => $"{ActionId}@{ActionVersion}";
 
+    public static bool IsAuthoringKind(string kind) => kind is FormKind or CatalogKind or CatalogImportKind;
+
+    public static IReadOnlyList<string> ReplacementKinds(string kind) => kind switch
+    {
+        ActionKind or FormKind => [kind],
+        CatalogKind or CatalogImportKind => [CatalogKind, CatalogImportKind],
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public static AssistantProposal CreateAuthoring(Guid id, Guid conversationId, Guid messageId, Guid ownerUserId,
+        string kind, string content, DateTime nowUtc)
+    {
+        if (!IsAuthoringKind(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
+        ArgumentException.ThrowIfNullOrWhiteSpace(content);
+        using var envelope = JsonDocument.Parse(content);
+        if (envelope.RootElement.ValueKind != JsonValueKind.Object)
+            throw new ArgumentException("An authoring proposal needs an object payload.", nameof(content));
+        var proposal = New(id, conversationId, messageId, ownerUserId, nowUtc);
+        proposal.Kind = kind;
+        proposal.Content = content;
+        return proposal;
+    }
+
     public static AssistantProposal Create(Guid id, Guid conversationId, Guid messageId, Guid ownerUserId, string actionId, int actionVersion,
         string values, Guid? targetId, uint? baseVersion, DateTime nowUtc)
     {
-        if (conversationId == Guid.Empty) throw new ArgumentException("A conversation is required.", nameof(conversationId));
-        if (messageId == Guid.Empty) throw new ArgumentException("A message is required.", nameof(messageId));
-        if (ownerUserId == Guid.Empty) throw new ArgumentException("An owner is required.", nameof(ownerUserId));
         ArgumentException.ThrowIfNullOrWhiteSpace(actionId);
         if (actionId.Length > ActionIdLength) throw new ArgumentException("The action id is too long.", nameof(actionId));
         ArgumentOutOfRangeException.ThrowIfLessThan(actionVersion, 1);
         ArgumentException.ThrowIfNullOrWhiteSpace(values);
         if (targetId == Guid.Empty) throw new ArgumentException("An empty target is not a target.", nameof(targetId));
+        var proposal = New(id, conversationId, messageId, ownerUserId, nowUtc);
+        (proposal.ActionId, proposal.ActionVersion, proposal.Values, proposal.TargetId, proposal.BaseVersion) =
+            (actionId, actionVersion, values, targetId, baseVersion);
+        return proposal;
+    }
+
+    private static AssistantProposal New(Guid id, Guid conversationId, Guid messageId, Guid ownerUserId, DateTime nowUtc)
+    {
+        if (conversationId == Guid.Empty) throw new ArgumentException("A conversation is required.", nameof(conversationId));
+        if (messageId == Guid.Empty) throw new ArgumentException("A message is required.", nameof(messageId));
+        if (ownerUserId == Guid.Empty) throw new ArgumentException("An owner is required.", nameof(ownerUserId));
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC is required.", nameof(nowUtc));
         return new AssistantProposal(id)
         {
             ConversationId = conversationId,
             MessageId = messageId,
             OwnerUserId = ownerUserId,
-            ActionId = actionId,
-            ActionVersion = actionVersion,
-            Values = values,
-            TargetId = targetId,
-            BaseVersion = baseVersion,
             State = AssistantProposalStatus.New,
             CreatedAtUtc = nowUtc,
         };
@@ -93,7 +124,8 @@ public sealed class AssistantProposal : Entity, IAssistantMessageItem, IVersione
     {
         if (key == Guid.Empty) throw new ArgumentException("An attempt key cannot be empty.", nameof(key));
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC is required.", nameof(nowUtc));
-        if (State != AssistantProposalStatus.New) throw new InvalidOperationException("Only a new proposal takes attempts.");
+        if (Kind != ActionKind || State != AssistantProposalStatus.New)
+            throw new InvalidOperationException("Only a new action proposal takes attempts.");
         var keys = ReadAttemptKeys().Append(new AssistantProposalAttemptKey(key, nowUtc)).TakeLast(MaxAttemptKeys).ToArray();
         AttemptKeys = JsonSerializer.Serialize(keys);
     }

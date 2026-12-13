@@ -1,3 +1,3 @@
-Casos de uso, modelos y puertos de la aplicación.
-Leé [docs/rules/capas-y-flujo.md](../../docs/rules/capas-y-flujo.md).
-Copiá de [ConcurrencyConflictException.cs](Common/Exceptions/ConcurrencyConflictException.cs).
+Casos de uso, modelos, validadores y puertos.
+Leé [capas-y-flujo](../../docs/rules/capas-y-flujo.md) y [guardado](../../docs/rules/guardado.md).
+Copiá de [RoleService.cs](Services/Roles/RoleService.cs).

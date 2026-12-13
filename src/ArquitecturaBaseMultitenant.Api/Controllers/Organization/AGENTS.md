@@ -1,3 +1,3 @@
-Controllers HTTP de organización.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
-Copiá de [CompaniesController.cs](CompaniesController.cs).
+Controllers del acceso empresa.
+Leé [api-http](../../../../docs/rules/api-http.md) y [Organizaciones](../../../../docs/features/organizaciones.md).
+Copiá de [RolesController.cs](RolesController.cs).

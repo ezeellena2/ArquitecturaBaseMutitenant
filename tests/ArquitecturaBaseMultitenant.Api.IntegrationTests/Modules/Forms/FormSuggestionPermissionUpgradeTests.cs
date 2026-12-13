@@ -21,7 +21,7 @@ public sealed class FormSuggestionPermissionUpgradeTests
     [Fact]
     public async Task Owners_receive_one_grant_through_RLS_and_only_changed_organizations_advance_their_roles_generation()
     {
-        await using var factory = new ApiFactory { BackgroundJobs = false };
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities(backgroundJobs: false);
         await factory.InitializeAsync();
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(factory, client, Ct);

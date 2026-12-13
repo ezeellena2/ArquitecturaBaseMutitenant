@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -16,9 +17,10 @@ internal sealed class WhatsAppFormActionNoticeIssuer(IWhatsAppFormActionReader r
     internal async Task<Result<StructuredActionReceipt>> IssueAsync(StructuredActionMessage message, Guid organization, CancellationToken ct)
     {
         if (await reader.FindOutboxAsync(message.Key, ct) is { } existing) return new StructuredActionReceipt(message.Key, existing);
-        var candidate = await reader.FindChatAsync(message.Recipient, ct);
-        if (candidate is null || await chats.GetByIdForUpdateAsync(candidate.Id, ct) is not { } chat
-            || !await targets.MatchesAsync(chat, message.Recipient, ct)) return StructuredActionErrors.NoConversation;
+        var chat = message.DocumentOrigin is { } origin
+            ? origin.Sender == message.Recipient ? await LockDocumentOriginAsync(origin, ct) : null
+            : await LockRecipientChatAsync(message.Recipient, ct);
+        if (chat is null) return StructuredActionErrors.NoConversation;
 
         if (await reader.FindOutboxAsync(message.Key, ct) is { } concurrent) return new StructuredActionReceipt(message.Key, concurrent);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
@@ -37,4 +39,15 @@ internal sealed class WhatsAppFormActionNoticeIssuer(IWhatsAppFormActionReader r
         await notices.ChatAsync(chat, ct);
         return new StructuredActionReceipt(message.Key, outboxId, route.Location?.AccountId ?? message.Document?.LocationAccountId);
     }
+
+    internal async Task<WhatsAppChat?> LockDocumentOriginAsync(StructuredDocumentOrigin origin, CancellationToken ct,
+        bool requireAssistant = true) =>
+        await chats.GetByIdForUpdateAsync(origin.ConversationId, ct) is { } chat
+        && (!requireAssistant || chat.AttentionMode == WhatsAppAttentionMode.Assistant)
+        && chat.ChannelId == origin.ChannelId && await targets.MatchesAsync(chat, origin.Sender, ct) ? chat : null;
+
+    private async Task<WhatsAppChat?> LockRecipientChatAsync(StructuredRecipient recipient, CancellationToken ct) =>
+        await reader.FindChatAsync(recipient, ct) is { } candidate
+        && await chats.GetByIdForUpdateAsync(candidate.Id, ct) is { } chat
+        && await targets.MatchesAsync(chat, recipient, ct) ? chat : null;
 }

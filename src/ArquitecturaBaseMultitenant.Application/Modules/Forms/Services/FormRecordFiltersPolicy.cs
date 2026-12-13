@@ -157,7 +157,7 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
         }).ToArray();
     }
 
-    private static Result<(HashSet<Guid> Ids, bool WithoutCompany)> DecideCompanies(IReadOnlyList<string>? companies)
+    internal static Result<(HashSet<Guid> Ids, bool WithoutCompany)> DecideCompanies(IReadOnlyList<string>? companies)
     {
         var ids = new HashSet<Guid>();
         var withoutCompany = false;
@@ -171,8 +171,8 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
         return (ids, withoutCompany);
     }
 
-    private static Result<(HashSet<Guid> Members, HashSet<Guid> Contacts)> DecideRespondents(
-        IReadOnlyList<FormRecordRespondentInput>? respondents)
+    internal static Result<(HashSet<Guid> Members, HashSet<Guid> Contacts)> DecideRespondents(
+        IReadOnlyList<FormRecordRespondentInput?>? respondents, string field = RespondentsField)
     {
         var members = new HashSet<Guid>();
         var contacts = new HashSet<Guid>();
@@ -185,14 +185,14 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
                 _ => null,
             };
             if (target is null || respondent!.Id is not { } id || id == Guid.Empty)
-                return FormRecordFilterErrors.FieldInvalid(RespondentsField);
+                return FormRecordFilterErrors.FieldInvalid(field);
             target.Add(id);
         }
 
         return (members, contacts);
     }
 
-    private Result<(DateTime? FromUtc, DateTime? ToUtc)> DecideReceived(FormRecordReceivedInput? received, string? timeZoneId)
+    internal Result<(DateTime? FromUtc, DateTime? ToUtc)> DecideReceived(FormRecordReceivedInput? received, string? timeZoneId)
     {
         if (received is null) return (null, null);
         if (received.Preset is { } preset)

@@ -40,6 +40,8 @@
   "/org/formularios/catalogos/nuevo",
   "/org/formularios/configuracion",
   "/org/formularios/documentos",
+  "/org/formularios/documentos/:documentId/cargar",
+  "/org/formularios/documentos/:id/armar",
   "/org/formularios/faltan",
   "/org/formularios/nuevo",
   "/org/pagina",

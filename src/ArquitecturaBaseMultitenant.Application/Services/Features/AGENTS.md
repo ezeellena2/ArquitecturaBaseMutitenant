@@ -1,3 +1,3 @@
-Helpers del núcleo de Features: los topes de los módulos.
-Leé [docs/rules/modulos-habilitados.md](../../../../docs/rules/modulos-habilitados.md).
+Helpers de los módulos habilitados: sus topes.
+Leé [modulos-habilitados](../../../../docs/rules/modulos-habilitados.md).
 Copiá de [ModuleLimitResolver.cs](ModuleLimitResolver.cs).

@@ -1,0 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+
+internal interface IAssistantAudioTranscriptionService : IQueuedMessageConsumer<TranscribeAssistantAudio>;

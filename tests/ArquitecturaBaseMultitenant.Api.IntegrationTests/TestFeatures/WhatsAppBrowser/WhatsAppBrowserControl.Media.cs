@@ -24,16 +24,22 @@ public sealed partial class WhatsAppBrowserControl
     private Task<int> OrganizationInboundMediaAsync(OrganizationNumber number, ScenarioCursor scenario,
         string kind, HttpClient client, DateTime nowUtc, CancellationToken ct)
     {
-        var audio = kind == "orgInboundAudio";
-        var type = audio ? "audio" : "image";
-        var file = _services.GetRequiredService<RecorridoWhatsAppMediaClient>().Stage(number.PhoneNumberId, audio ? "audio" : "photo");
+        var (type, fixture) = kind switch
+        {
+            "orgInboundAudio" => ("audio", "audio"),
+            "orgInboundPhoto" => ("image", "photo"),
+            "orgInboundReceipt" => ("document", "e25Receipt"),
+            "orgInboundUnknownDocument" => ("document", "e25Unknown"),
+            _ => throw new InvalidOperationException("Unknown synthetic inbound medium."),
+        };
+        var file = _services.GetRequiredService<RecorridoWhatsAppMediaClient>().Stage(number.PhoneNumberId, fixture);
         var message = new Dictionary<string, object>
         {
             ["from"] = scenario.Phone[1..],
             ["id"] = $"wamid.fixture.{type}." + Guid.NewGuid().ToString("N"),
             ["timestamp"] = MessageTimestamp(nowUtc),
             ["type"] = type,
-            [type] = new { id = file.Id, mime_type = file.MimeType, sha256 = file.Sha256 },
+            [type] = new { id = file.Id, mime_type = file.MimeType, sha256 = file.Sha256, filename = file.FileName },
         };
         return PostOrganizationWebhookAsync(number, message, client, ct);
     }

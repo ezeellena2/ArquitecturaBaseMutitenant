@@ -1,3 +1,3 @@
-Proyecto de pruebas de unidad.
-Leé [docs/rules/capas-y-flujo.md](../../docs/rules/capas-y-flujo.md).
+Pruebas de unidad del dominio.
+Leé [tests](../../docs/rules/tests.md).
 Copiá de [RoleAssignmentTests.cs](Authorization/RoleAssignmentTests.cs).

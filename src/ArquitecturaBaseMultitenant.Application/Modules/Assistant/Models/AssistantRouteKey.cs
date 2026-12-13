@@ -31,6 +31,7 @@ public enum AssistantRouteKey
     [JsonStringEnumMemberName("business.whatsapp.agents")] BusinessWhatsAppAgents,
     [JsonStringEnumMemberName("business.whatsapp.agentDetails")] BusinessWhatsAppAgentDetails,
     [JsonStringEnumMemberName("business.whatsapp.teams")] BusinessWhatsAppTeams,
+    [JsonStringEnumMemberName("business.forms.documents")] BusinessFormDocuments,
 }
 
 /// <summary>
@@ -59,6 +60,7 @@ public static class AssistantActionScreenRoutes
         AssistantActionScreen.WhatsAppAttention => AssistantRouteKey.BusinessWhatsAppAttention,
         AssistantActionScreen.WhatsAppUnansweredTopics => AssistantRouteKey.BusinessWhatsAppUnanswered,
         AssistantActionScreen.MissingForms => AssistantRouteKey.BusinessFormMissing,
+        AssistantActionScreen.FormDocuments => AssistantRouteKey.BusinessFormDocuments,
         _ => throw new ArgumentOutOfRangeException(nameof(screen), screen, "Pantalla sin traducción."),
     };
 }

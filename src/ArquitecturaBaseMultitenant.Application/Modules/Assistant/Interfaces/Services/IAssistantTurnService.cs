@@ -1,13 +1,17 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 
 public interface IAssistantTurnService
 {
     Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct);
+    Task<Result> StartHomeAuthoringAsync(Guid turnId, Guid leaseId, int sequence, AssistantHomeAuthoringKind kind, CancellationToken ct) =>
+        Task.FromResult<Result>(AssistantErrors.TurnNotFound);
     Task<Result> BeginCallAsync(Guid turnId, Guid leaseId, int sequence, CancellationToken ct);
     Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid turnId, Guid leaseId, CancellationToken ct);
     Task<Result> FinishTitleAsync(Guid turnId, Guid leaseId, uint conversationVersion, string? title, AssistantCallUsage? usage, CancellationToken ct);
@@ -16,8 +20,12 @@ public interface IAssistantTurnService
     Task<Result> RecoverAsync(Guid turnId, Guid leaseId, CancellationToken ct);
     Task<Result> RecordToolAsync(Guid turnId, Guid leaseId, string key, AssistantToolState state, CancellationToken ct);
     Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments, CancellationToken ct);
+    Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments,
+        StructuredAuthoringExampleOffer? example, CancellationToken ct) => ExecuteToolAsync(turnId, leaseId, key, arguments, ct);
     Task<Result> CompleteAsync(Guid turnId, Guid leaseId, string status, string? code, CancellationToken ct);
     Task<Result<bool>> CheckExecutionAsync(Guid turnId, Guid leaseId, CancellationToken ct);
+    Task<Result<bool>> CanForwardAuthoringAsync(Guid turnId, Guid leaseId, IReadOnlySet<string> keys, CancellationToken ct) =>
+        Task.FromResult(Result.Success(keys.Count == 0));
     Task<Result<AssistantTurnRead>> ReadAsync(Guid turnId, int afterSequence, CancellationToken ct);
     Task<Result<IdempotentReplayResponse>> ReplayAsync(IdempotentReference reference, CancellationToken ct);
 }

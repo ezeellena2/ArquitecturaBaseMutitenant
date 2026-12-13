@@ -166,6 +166,7 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
                     && chats.Any(chat => chat.Id == message.ChatId))))
             .ExecuteUpdateAsync(update => update.SetProperty(message => message.Text, (string?)null)
                 .SetProperty(message => message.FormNoticeName, (string?)null)
+                .SetProperty(message => message.SharedContactData, (string?)null)
                 .SetProperty(message => message.LocationAccountId, (Guid?)null), ct);
     }
 

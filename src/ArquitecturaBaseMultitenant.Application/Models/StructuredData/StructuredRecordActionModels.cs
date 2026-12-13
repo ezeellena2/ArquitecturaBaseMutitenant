@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -23,6 +24,8 @@ public sealed record StructuredActionMessage(Guid Key, StructuredRecipient Recip
     StructuredActionLocation? Location = null, StructuredActionNotice? Notice = null, Guid? OrganizationRoleId = null,
     Guid? RecordId = null)
 {
+    public StructuredDocumentOrigin? DocumentOrigin { get; init; }
+
     public override string ToString() => nameof(StructuredActionMessage);
 }
 

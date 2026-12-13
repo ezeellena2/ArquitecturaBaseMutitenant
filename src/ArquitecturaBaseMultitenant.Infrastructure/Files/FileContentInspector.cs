@@ -6,23 +6,36 @@ using SkiaSharp;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
-internal sealed class FileContentInspector : IFileContentInspector
+internal sealed class FileContentInspector(BoundedPdfReader pdf) : IFileContentInspector
 {
     private const int MaximumSide = 16_384;
     private const int MaximumPixels = 32 * 1024 * 1024;
     private const int ThumbnailSide = 320;
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
-    public FileContentInspection? Inspect(Stream content)
+    public Task<FileContentInspection?> InspectAsync(Stream content, CancellationToken ct) => InspectAsync(content, preserveProtectedPdf: false, ct);
+
+    public Task<FileContentInspection?> InspectForPrivateDocumentReviewAsync(Stream content, CancellationToken ct) =>
+        InspectAsync(content, preserveProtectedPdf: true, ct);
+
+    private async Task<FileContentInspection?> InspectAsync(Stream content, bool preserveProtectedPdf, CancellationToken ct)
     {
         content.Position = 0;
         if (content.Length == 0) return null;
-        Span<byte> header = stackalloc byte[32];
-        var read = content.ReadAtLeast(header, (int)Math.Min(content.Length, header.Length));
+        var header = new byte[32];
+        var read = await content.ReadAtLeastAsync(header, (int)Math.Min(content.Length, header.Length), false, ct);
+        if (read == 0) return null;
         content.Position = 0;
         try
         {
-            var signature = header[..read];
+            if (FileSignaturePolicy.Matches(FileMediaTypes.Pdf, header.AsSpan(0, read)))
+            {
+                var result = await pdf.InspectAsync(content, ct);
+                var accepted = result.Kind == PdfInspectionKind.Plain || preserveProtectedPdf &&
+                    result.Kind is PdfInspectionKind.RequiresPassword or PdfInspectionKind.RestrictionsOnly or PdfInspectionKind.LimitExceeded;
+                return accepted ? new FileContentInspection(FileMediaTypes.Pdf) : null;
+            }
+            var signature = header.AsSpan(0, read);
             if (MatchesImage(signature))
                 return InspectImage(content);
             if (FileDocumentInspection.Recognizes(signature)) return FileDocumentInspection.Inspect(content, signature);
@@ -30,7 +43,7 @@ internal sealed class FileContentInspector : IFileContentInspector
             return InspectText(content);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or FormatException or ArgumentException or InvalidOperationException
-            or System.Xml.XmlException or PdfSharp.Pdf.IO.PdfReaderException)
+            or System.Xml.XmlException)
         {
             return null;
         }

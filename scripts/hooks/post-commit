@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Después de cada commit en main: sube main a GitHub en segundo plano, así el CI corre sobre cada commit.
+# Si GitHub tiene commits nuevos, primero los integra. Lo hace scripts/hooks/sincronizar-main.sh. Ver README.md.
+[ "$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" = main ] || exit 0
+raiz=$(git rev-parse --show-toplevel)
+mkdir -p "$raiz/.local/hooks"
+nohup bash "$raiz/scripts/hooks/sincronizar-main.sh" "$raiz" >> "$raiz/.local/hooks/sincronizar.log" 2>&1 &
+exit 0

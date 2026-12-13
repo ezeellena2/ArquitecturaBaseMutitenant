@@ -5,6 +5,10 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// <summary>Errores del borrador de un formulario y sus preguntas (E14, §4, y sus filtros, E16); los textos están en FormsTexts.</summary>
 public static class FormDraftErrors
 {
+    public const string ReadingInvalidCode = "Forms.Draft.ReadingInvalid";
+    public static Error ReadingInvalid(string field) =>
+        Field(ReadingInvalidCode, "Check the document reading.", field, ErrorType.Validation);
+
     public const string AppOnlyForCustomersCode = "Forms.Draft.AppOnlyForCustomers";
     public static readonly Error AppOnlyForCustomers =
         Field(AppOnlyForCustomersCode, "Customers answer only on WhatsApp.", "appOnly", ErrorType.Validation);

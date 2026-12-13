@@ -15,8 +15,17 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// </summary>
 internal sealed class AssistantTurnAdmissionGuard(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
     AssistantSnapshotPrivacyGuard privacy, AssistantConversationPolicy policy, IAfterCommit afterCommit,
-    IAssistantTurnNotifier notifier)
+    IAssistantTurnNotifier notifier, AssistantAudioWriter audio, IAssistantAudioRepository audioRows)
 {
+    internal Task<Result> BindAudioAsync(ExecutionActor actor, Guid conversationId, Guid requestId, CancellationToken ct) =>
+        actor.Access == Domain.Users.Access.Business ? audio.BindAsync(actor.OwnerUserId, conversationId, requestId, ct)
+            : Task.FromResult(Result.Failure(AssistantAudioErrors.NotFound));
+
+    internal void AttachAudioToMessage(Guid messageId, Guid audioRequestId) => audioRows.AttachToMessage(messageId, audioRequestId);
+
+    internal Task<bool> HasAudioAsync(ExecutionActor actor, Guid conversationId, CancellationToken ct) =>
+        actor.Access == Domain.Users.Access.Business ? audioRows.HasBoundAsync(actor.OwnerUserId, conversationId, ct) : Task.FromResult(false);
+
     internal void NotifyStopAfterCommit(Guid turnId) =>
         afterCommit.Add(ct => notifier.NotifyStopAsync(turnId, ct));
     /// <summary>Las cuentas citadas primero: nunca se toman después de los locks de la conversación.</summary>

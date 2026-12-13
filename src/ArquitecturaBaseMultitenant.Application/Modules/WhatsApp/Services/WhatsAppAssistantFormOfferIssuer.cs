@@ -1,3 +1,6 @@
+using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -34,8 +37,10 @@ internal sealed class WhatsAppAssistantFormOfferIssuer(
     }
 
     internal async Task<Result<SendWhatsAppFormResponse>> IssueOperatorSuggestionAsync(WhatsAppLockedFormSend locked, Guid definitionId, Guid versionId,
-        string formName, IReadOnlyList<StructuredCapturedValue> prefill, Guid suggestedByRecordId, CancellationToken ct)
+        string formName, IReadOnlyList<StructuredCapturedValue> prefill, Guid? suggestedByRecordId, CancellationToken ct,
+        StructuredDocumentOffer? document = null)
     {
+        if (document is not null && document.Origin.Sender != locked.Verified.Recipient) return WhatsAppErrors.ChatFormUnavailable;
         var offer = await ResolveAsync(locked.Chat, locked.Verified, definitionId, versionId, requireOfferWhen: false, ct);
         if (offer.IsFailure)
         {
@@ -44,8 +49,34 @@ internal sealed class WhatsAppAssistantFormOfferIssuer(
                 return WhatsAppErrors.SuggestionVersionChanged(formName);
             return offer.Error;
         }
-        return await issuer.OfferByOperatorAsync(locked, offer.Value.Form, offer.Value.Binding, offer.Value.Culture, offer.Value.Body,
-            prefill, suggestedByRecordId, ct);
+        return await issuer.OfferByOperatorAsync(locked, offer.Value.Form, offer.Value.Binding, offer.Value.Culture, Body(offer.Value, document),
+            prefill, suggestedByRecordId, ct, document);
+    }
+
+    internal async Task<Result<WhatsAppAssistantFormOfferReceipt>> IssueDocumentAsync(WhatsAppChat chat, StructuredDocumentOffer document,
+        CancellationToken ct)
+    {
+        var verified = await policy.VerifyAssistantOfferAsync(chat, ct, documentBatch: document.Spreadsheet is not null);
+        if (verified.IsFailure) return verified.Error;
+        if (document.Origin.Sender != verified.Value.Recipient) return WhatsAppErrors.ChatFormUnavailable;
+        var offer = await ResolveAsync(chat, verified.Value, document.DefinitionId, document.VersionId, requireOfferWhen: false, ct);
+        if (offer.IsFailure) return offer.Error;
+        var body = Body(offer.Value, document);
+        var remainingLength = WhatsAppTextLimits.FlowMessageBody - body.Length - 1;
+        if (remainingLength > 0 && WhatsAppReplyPolicy.Check(document.Explanation, remainingLength) is { IsSuccess: true } explanation)
+            body += "\n" + explanation.Value;
+
+        return await issuer.OfferByAssistantAsync(chat, verified.Value, offer.Value.Form, offer.Value.Binding,
+            offer.Value.Culture, body, document.Prefill, suggestedByRecordId: null, agentId: null, ct, document);
+    }
+
+    private static string Body(ResolvedOffer offer, StructuredDocumentOffer? document)
+    {
+        if (document?.Spreadsheet is not { } row) return offer.Body;
+        var template = WhatsAppTexts.Get("Flow.DocumentSpreadsheetOffer", offer.Culture);
+        var text = DisplayFormatter.FormatResource(template, CultureInfo.GetCultureInfo(offer.Culture),
+            row.Position, row.Count, document.Summary ?? document.Name);
+        return TextNormalizer.Truncate(text, WhatsAppTextLimits.FlowMessageBody) ?? offer.Body;
     }
 
     internal Task<bool> HasReplacementVersionAsync(Guid definitionId, Guid versionId, StructuredRecipientKind recipientKind, CancellationToken ct) =>

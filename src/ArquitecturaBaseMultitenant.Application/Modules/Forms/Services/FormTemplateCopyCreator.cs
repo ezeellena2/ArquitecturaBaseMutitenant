@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormTemplateCopyCreator(IFormTemplateRepository templates, IFormTemplateUsageRepository usage,
     IFormDefinitionRepository definitions, IFormCatalogRepository catalogs, FormTemplateDraftBuilder drafts,
-    FormPrefixResolver prefixes, IFormPdfDesignRepository pdf, TimeProvider clock)
+    FormPrefixResolver prefixes, IFormPdfDesignRepository pdf, IFormAuthoringOutcomeRepository authoring, TimeProvider clock)
 {
     internal async Task<Result<FormTemplateUseProposalResponse>> GetProposalAsync(Guid templateId, CancellationToken ct)
     {
@@ -18,15 +18,17 @@ internal sealed class FormTemplateCopyCreator(IFormTemplateRepository templates,
     }
 
     internal async Task<Result<CopyResult>> CopyAsync(UseFormTemplateRequest request, Guid actorId, bool canCopyCatalogs,
-        CancellationToken ct)
+        CancellationToken ct, int? expectedVersion = null)
     {
         await usage.LockAsync(request.TemplateId, ct);
         var version = await LoadPublishedVersionAsync(await templates.GetPublishedForShareAsync(request.TemplateId, ct), ct);
-        if (version is null) return FormTemplateErrors.NotFound;
+        if (version is null || expectedVersion is { } expected && version.Number != expected) return FormTemplateErrors.NotFound;
         var source = FormTemplateDraft.Read(version.Snapshot);
         if (source.Catalogs.Count > 0 && !canCopyCatalogs) return FormTemplateErrors.CatalogPermissionRequired;
 
         await definitions.LockPrefixAsync(ct);
+        if (expectedVersion is not null && request.Name is { } proposedName &&
+            await authoring.NameExistsAsync(FormAuthoringKind.Form, proposedName, ct)) return FormProposalErrors.NameInUse;
         // Sin prefijo pedido, el mismo que propone la pantalla de uso: el sugerido por la plantilla, o el primero libre desde él.
         var requested = request.Prefix ?? (source.SuggestedPrefix is { Length: > 0 } suggested && FormDefinition.IsValidPrefix(suggested)
             ? await prefixes.ProposeTemplateAsync(suggested, ct) : null);

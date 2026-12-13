@@ -42,6 +42,7 @@ public enum FormTemplateChangeTarget
     [JsonStringEnumMemberName("catalog")] Catalog,
     [JsonStringEnumMemberName("rule")] Rule,
     [JsonStringEnumMemberName("setting")] Setting,
+    [JsonStringEnumMemberName("reading")] Reading,
 }
 
 public sealed record FormTemplateChange(FormTemplateChangeKind Kind, FormTemplateChangeTarget Target, string Ref, string Label);

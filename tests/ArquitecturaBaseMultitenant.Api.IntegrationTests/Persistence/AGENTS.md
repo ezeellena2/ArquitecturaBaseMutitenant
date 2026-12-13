@@ -1,3 +1,3 @@
-Pruebas de integración: persistencia.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas de persistencia y migraciones.
+Leé [tests](../../../docs/rules/tests.md) y [persistencia-ef](../../../docs/rules/persistencia-ef.md).
 Copiá de [AccountRecoveryNoticeMigrationTests.cs](AccountRecoveryNoticeMigrationTests.cs).

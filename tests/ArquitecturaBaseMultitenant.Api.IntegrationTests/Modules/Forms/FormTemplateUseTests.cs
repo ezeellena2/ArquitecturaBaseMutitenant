@@ -31,7 +31,7 @@ public sealed class FormTemplateUseTests(ApiFactory factory)
     {
         var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Organización con copia recuperable");
         using var owner = client;
-        var (templateId, _) = await SeedPublishedTemplateAsync();
+        var (templateId, _) = await SeedPublishedTemplateAsync(factory);
         var template = $"{FormsTestData.Forms}/templates/{templateId:D}";
         var key = Guid.NewGuid();
         using var created = await UseAsync(owner, template, null, key);
@@ -72,7 +72,7 @@ public sealed class FormTemplateUseTests(ApiFactory factory)
         var (second, otherTenantId, _) = await FormsTestData.BusinessAsync(factory, "Segunda organización de biblioteca");
         using var other = second;
         using var limited = await FormsTestData.MemberAsync(factory, ownTenantId, Permissions.Forms.Manage);
-        var (templateId, fieldId) = await SeedPublishedTemplateAsync();
+        var (templateId, fieldId) = await SeedPublishedTemplateAsync(factory);
         var template = $"{FormsTestData.Forms}/templates/{templateId:D}";
         using var proposed = await own.GetAsync(template + "/use-proposal", Ct);
         Assert.Equal(HttpStatusCode.OK, proposed.StatusCode);
@@ -176,14 +176,15 @@ public sealed class FormTemplateUseTests(ApiFactory factory)
         return option;
     }
 
-    private async Task<(Guid TemplateId, Guid FieldId)> SeedPublishedTemplateAsync()
+    internal static async Task<(Guid TemplateId, Guid FieldId)> SeedPublishedTemplateAsync(ApiFactory factory,
+        string categoryName = "Copias de biblioteca", string templateName = "Visita para copiar")
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<ApplicationDbContext>();
         var position = await db.Set<FormTemplateCategory>().MaxAsync(category => (int?)category.Position, Ct) ?? 0;
-        var category = FormTemplateCategory.Create("Copias de biblioteca", position + 1).Value;
-        var template = FormTemplate.Create("Visita para copiar", category.Id).Value;
+        var category = FormTemplateCategory.Create(categoryName, position + 1).Value;
+        var template = FormTemplate.Create(templateName, category.Id).Value;
         var field = Guid.CreateVersion7();
         var catalog = Guid.CreateVersion7();
         var draft = new FormTemplateDraft(template.Name, null, "LBR", "Enviar", FormAudience.Employees,

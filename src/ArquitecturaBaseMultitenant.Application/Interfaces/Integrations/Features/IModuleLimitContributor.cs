@@ -12,4 +12,13 @@ public interface IModuleLimitContributor
 
     /// <summary>El máximo de la plataforma de una clave de <see cref="Limits"/>, cargado según su clase.</summary>
     Task<ModuleLimitValue> ReadPlatformMaximumAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Los máximos pedidos juntos. Un aporte que guarda varios en la misma fila puede proyectarlos en una lectura.</summary>
+    async Task<IReadOnlyDictionary<string, ModuleLimitValue>> ReadPlatformMaximumsAsync(IReadOnlyCollection<string> keys,
+        CancellationToken cancellationToken)
+    {
+        var maximums = new Dictionary<string, ModuleLimitValue>(keys.Count, StringComparer.Ordinal);
+        foreach (var key in keys) maximums.Add(key, await ReadPlatformMaximumAsync(key, cancellationToken));
+        return maximums;
+    }
 }

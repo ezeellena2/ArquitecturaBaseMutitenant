@@ -24,6 +24,8 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
             SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_assistant_actions({nowUtc}) AS id
             UNION
             SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_chat_audio({nowUtc}) AS id
+            UNION
+            SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_shared_contacts({nowUtc}) AS id
             """)
             .ToArrayAsync(ct);
     public async Task<IReadOnlyList<WhatsAppChatMessage>> ListExpiredMessagesAsync(DateTime beforeUtc, int limit, CancellationToken ct)
@@ -33,10 +35,12 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
         var rows = await context.Set<WhatsAppChatMessage>().FromSqlInterpolated($"""
             SELECT * FROM tenant."WhatsAppChatMessages"
             WHERE "TenantId" = {tenantId} AND "CreatedAtUtc" <= {beforeUtc}
-                AND ("Text" IS NOT NULL OR "AuthorName" IS NOT NULL OR "Transcript" IS NOT NULL OR "TranscriptionFailed" IS NOT NULL)
+                AND ("Text" IS NOT NULL OR "AuthorName" IS NOT NULL OR "Transcript" IS NOT NULL OR "TranscriptionFailed" IS NOT NULL
+                    OR "SharedContactData" IS NOT NULL)
             ORDER BY "CreatedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct);
         Written(rows, message => message.Transcript);
+        Written(rows, message => message.SharedContactData);
         return Written(rows, message => message.Text);
     }
 

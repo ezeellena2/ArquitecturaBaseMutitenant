@@ -1,3 +1,3 @@
-Entidades, valores y errores de invitaciones.
-Leé [docs/features/organizaciones.md](../../../docs/features/organizaciones.md).
+La invitación y sus errores.
+Leé [Organizaciones](../../../docs/features/organizaciones.md) y [multitenancy](../../../docs/rules/multitenancy.md).
 Copiá de [Invitation.cs](Invitation.cs).

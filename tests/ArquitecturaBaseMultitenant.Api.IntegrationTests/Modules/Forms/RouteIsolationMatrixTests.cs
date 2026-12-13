@@ -1,3 +1,4 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -32,6 +33,7 @@ public sealed partial class RouteIsolationMatrixTests
         AddOwnRecordCases(cases);
         AddWorkflowPlaceholderCases(cases);
         AddFormAssistantCases(cases);
+        AddDocumentCases(cases);
         foreach (var route in new[]
         {
             "GET /api/platform/forms/templates/{id:guid}", "GET /api/platform/forms/templates/{id:guid}/versions",
@@ -49,10 +51,16 @@ public sealed partial class RouteIsolationMatrixTests
             cases[route] = Shared("La biblioteca comparte la versión publicada. FormTemplateLibraryVisibilityTests y FormTemplateUseTests comprueban que cada organización solo ve y modifica sus copias");
 
         static string ForeignPath(World w) => $"{FormsRoot}/{w.B("forms.catalog")}";
+        static string PendingPath(World w) => $"{FormsRoot}/{w.B("forms.proposed-catalog")}";
+        static uint PendingVersion(World w) => uint.Parse(w.ForeignText["forms.proposed-catalog.version"], CultureInfo.InvariantCulture);
         static Probe As(string path, object? body = null) => new(Caller.Business, path, body);
 
         cases[$"GET {FormsRoot}/{{id:guid}}"] = Foreign(w => As(ForeignPath(w)));
-        cases[$"PUT {FormsRoot}/{{id:guid}}"] = Foreign(w => As(ForeignPath(w), new { name = "Matriz", isActive = true, version = 1 }));
+        cases[$"PUT {FormsRoot}/{{id:guid}}"] = Foreign(
+            w => As(ForeignPath(w), new { name = "Matriz", isActive = true, version = 1 }),
+            w => As(PendingPath(w), new { name = "Matriz revisada", isActive = false, version = PendingVersion(w) }));
+        cases[$"DELETE {FormsRoot}/{{id:guid}}"] = Foreign(w => As($"{PendingPath(w)}?version={PendingVersion(w)}"));
+        cases[$"POST {FormsRoot}/{{id:guid}}/approval"] = Foreign(w => As(PendingPath(w) + "/approval", new { version = PendingVersion(w) }));
         cases[$"GET {FormsRoot}/{{id:guid}}/items"] = Foreign(w => As(ForeignPath(w) + "/items"));
         cases[$"POST {FormsRoot}/{{id:guid}}/imports/previews"] = Foreign(w => As(ForeignPath(w) + "/imports/previews", ImportForm(null)));
         cases[$"POST {FormsRoot}/{{id:guid}}/imports"] = Foreign(w => As(ForeignPath(w) + "/imports", ImportForm(new string('0', 64))));
@@ -259,6 +267,24 @@ public sealed partial class RouteIsolationMatrixTests
                 $"{DefinitionsRoot}/missing/{world.B("forms.missing-topic")}/{action}", new { version = 1 }));
     }
 
+    private static async Task SeedPendingCatalogAsync(World world)
+    {
+        using var scope = world.Factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(world.OrganizationB);
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var catalog = FormCatalog.CreateManual(world.OrganizationMark + " propuesta", null, FormCatalogValueType.Text,
+            new(world.OwnerB.UserId, FormCatalogProposalChannel.Home, nowUtc));
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().Add(catalog);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        world.Foreign["forms.proposed-catalog"] = catalog.Id;
+        world.ForeignText["forms.proposed-catalog.version"] = catalog.Version.ToString(CultureInfo.InvariantCulture);
+    }
+
     private static async Task SeedFormsAsync(World world)
     {
         await FormsTestData.EnableAsync(world.Factory, world.OrganizationA);
@@ -269,6 +295,7 @@ public sealed partial class RouteIsolationMatrixTests
             ("B", "Matriz ajena"))).Id;
         world.OpenDoors.Add((Caller.Business, $"{FormsRoot}/{world.A("forms.catalog")}"));
         world.SeededTables.AddRange(["tenant.FormCatalogs", "tenant.FormCatalogItems"]);
+        await SeedPendingCatalogAsync(world);
 
         // Un formulario publicado con una respuesta en cada lado; los de B llevan la marca en el nombre y en el valor.
         var own = await FormsTestData.SeedPublishedFormAsync(world.Factory, world.OrganizationA, world.OwnerA.UserId, "Matriz propia",
@@ -282,6 +309,7 @@ public sealed partial class RouteIsolationMatrixTests
         (world.Foreign["forms.execution"], world.Foreign["forms.recipient"]) = await SeedWorkflowAsync(world, world.OrganizationB,
             world.OwnerB.UserId, foreign.FormId, foreign.RecordIds[0]);
         world.Foreign["forms.entry-field"] = foreign.FieldId;
+        await SeedDocumentCasesAsync(world);
 
         var missing = new FormMissingTopic(world.OrganizationMark, "Un formulario que falta en la organización B", FormsRecordsStartUtc);
         await SeedMissingTopicAsync(world, missing);

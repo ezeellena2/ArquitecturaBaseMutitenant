@@ -1,3 +1,3 @@
-Servicios de aplicación y sus helpers de empresas.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
-Copiá de [CompaniesRegistration.cs](CompaniesRegistration.cs).
+Servicios de empresas y sus miembros.
+Leé [Organizaciones](../../../../docs/features/organizaciones.md) y [guardado](../../../../docs/rules/guardado.md).
+Copiá de [CompanyMembershipService.cs](CompanyMembershipService.cs).

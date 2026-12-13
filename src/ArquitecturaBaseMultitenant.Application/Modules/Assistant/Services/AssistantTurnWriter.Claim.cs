@@ -1,6 +1,8 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
@@ -11,7 +13,9 @@ internal sealed partial class AssistantTurnWriter
         var loaded = await LoadAsync(id, null, true, ct);
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
-        var recover = work.CallStarted || work.CallSequence != 0 || work.StopRequested || work.DeadlineAtUtc <= clock.GetUtcNow().UtcDateTime;
+        var handoff = work.AuthoringHandoffKind is not null;
+        var resume = handoff && await usage.IsAuthoringCheckpointAsync(Binding, id, work.CallSequence, ct);
+        var recover = work.CallStarted || work.CallSequence != 0 && !resume || work.StopRequested || work.DeadlineAtUtc <= clock.GetUtcNow().UtcDateTime;
         if (!work.Claim(lease, clock.GetUtcNow().UtcDateTime, signals.LeaseDuration)) return AssistantErrors.TurnInProgress;
         var admitted = await durable.GetByIdAsync(Owner, Access, turn.BindingId, ct)
             ?? throw new InvalidOperationException("The admitted turn binding is missing.");
@@ -40,16 +44,38 @@ internal sealed partial class AssistantTurnWriter
         {
             var system = Resources.AssistantTexts.ResourceManager.GetString("Runtime.SystemPrompt", System.Globalization.CultureInfo.GetCultureInfo(work.Culture))
                 ?? throw new InvalidOperationException("The assistant system resource is missing.");
+            if (handoff)
+            {
+                var qualified = Resources.AssistantTexts.ResourceManager.GetString("Runtime.HomeQualifiedAuthoring",
+                    System.Globalization.CultureInfo.GetCultureInfo(work.Culture))
+                    ?? throw new InvalidOperationException("The authoring system resource is missing.");
+                system += "\n\n" + qualified;
+            }
             prompt.Add(new(Microsoft.Extensions.AI.ChatRole.System, system));
             foreach (var message in messages.Where(row => row.Id != turn.AssistantMessageId))
-                prompt.Add(new(message.Role == AssistantMessageRole.User ? Microsoft.Extensions.AI.ChatRole.User : Microsoft.Extensions.AI.ChatRole.Assistant, message.Text));
+                prompt.Add(new(message.Role == AssistantMessageRole.User ? Microsoft.Extensions.AI.ChatRole.User : Microsoft.Extensions.AI.ChatRole.Assistant, message.PromptText()));
         }
-        return new AssistantTurnExecution(id, lease, prompt, [], new AssistantChatBinding(
+        IReadOnlyList<string> sealedKeys = recover || turn is not AssistantTurn local ? [] : local.ReadOfferedActions();
+        var authoring = handoff && !recover && homeAuthoring is not null && turn is AssistantTurn authoringTurn
+            ? await homeAuthoring.ReadToolsAsync(authoringTurn, work, ct) : AssistantAuthoringTools.ReadSealed(sealedKeys);
+        if (handoff && !recover && authoring.Count == 0) return AccessErrors.Wrong;
+        var offeredHandoff = !handoff && !recover && work.EngineVersion == AssistantTurnWork.HomeAuthoringHandoffEngineVersion
+            ? AssistantHomeAuthoringTool.ReadSealed(sealedKeys) : null;
+        var binding = new AssistantChatBinding(
             work.Funding == AssistantKeyFunding.OwnKey ? AssistantMode.OwnKey : AssistantMode.PlatformKey,
-            work.ModelId, work.ProviderModelId, Enum.Parse<AssistantEffort>(work.Effort)), recover, turn.ConversationId,
+            work.ModelId, work.ProviderModelId, Enum.Parse<AssistantEffort>(work.Effort))
+        { OffersAuthoring = authoring.Count > 0 };
+        return new AssistantTurnExecution(id, lease, prompt, [], binding, recover, turn.ConversationId,
             messages.Where(row => row.Id != turn.AssistantMessageId).ToArray(), work.DeadlineAtUtc,
             recover ? null : new AssistantRequestPlace(work.Culture, work.TimeZoneId),
-            // 0068 §6: lo que selló el turno al aceptarlo; solo se proponen esas, y cada llamada vuelve a autorizar.
-            recover || turn is not AssistantTurn local ? null : local.ReadOfferedActions());
+            handoff ? [] : AssistantAuthoringTools.WithoutAuthoring(sealedKeys))
+        {
+            OfferedAuthoring = authoring,
+            OfferedHomeHandoff = offeredHandoff,
+            CanContinueAuthoring = offeredHandoff is { Count: > 0 }
+                && turn is AssistantTurn previous && homeAuthoring is not null && await homeAuthoring.CanContinueAsync(previous, work, ct),
+            StartCallSequence = resume ? work.CallSequence + 1 : 1,
+            MaxOutputTokens = AssistantCostPolicy.OutputTokens(title: false, authoring: binding.OffersAuthoring),
+        };
     }
 }

@@ -14,15 +14,17 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Resuelve un pedido dentro de la transacción del chat y deja listo el Flow que ya había sellado el envío.</summary>
 internal sealed class WhatsAppFlowLocationWriter(IWhatsAppFlowSessionRepository sessions, IPayloadProtector protector,
-    IOutbox outbox, WhatsAppConversationMessageWriter messages, IUserStatusReader users, IStructuredFormSource forms)
+    IOutbox outbox, WhatsAppConversationMessageWriter messages, IUserStatusReader users, IStructuredFormSource forms,
+    WhatsAppChatPrefillWriter? prefill = null)
 {
     public async Task<WhatsAppChatMessage?> RecordAsync(WhatsAppInboundContext context, WhatsAppChat chat, Guid organizationId,
-        DateTime occurredAtUtc, DateTime nowUtc, CancellationToken ct)
+        DateTime occurredAtUtc, DateTime nowUtc, CancellationToken ct, bool allowChatPrefill = true)
     {
         var source = context.Message;
-        var point = source.ContentType == WhatsAppMessage.LocationContentType && source.EncryptedText is { } protectedPoint
-            ? WhatsAppFlowLocationPayload.Read<StructuredRecordLocation>(protector.TryUnprotect(protectedPoint, organizationId))
+        var location = source.ContentType == WhatsAppMessage.LocationContentType && source.EncryptedText is { } protectedPoint
+            ? WhatsAppFlowLocationPayload.Read<WhatsAppSharedLocation>(protector.TryUnprotect(protectedPoint, organizationId))
             : null;
+        var point = location?.Point();
         var isSkip = WhatsAppFlowLocationReply.TryParse(source.ReplyId, out var target);
         if (point is null && !isSkip) return null;
 
@@ -39,7 +41,9 @@ internal sealed class WhatsAppFlowLocationWriter(IWhatsAppFlowSessionRepository 
         var resolved = session is not null && await forms.IsAvailableAsync(ct)
             && await ResolveAsync(session, chat, point, locationAccountId, organizationId, occurredAtUtc, nowUtc, ct);
         if (point is null && !resolved) return null;
-        return WhatsAppChatMessage.InboundLocation(chat.Id, source.Wamid, resolved ? session!.Id : null,
+        var sent = resolved ? session!.Id : allowChatPrefill && session is null && point is not null && location is not null && prefill is not null
+            ? await prefill.RecordLocationAsync(chat, organizationId, occurredAtUtc, nowUtc, location, locationAccountId, ct) : null;
+        return WhatsAppChatMessage.InboundLocation(chat.Id, source.Wamid, sent,
             point is null ? null : WhatsAppFlowLocationPayload.Write(point), occurredAtUtc, locationAccountId);
     }
 

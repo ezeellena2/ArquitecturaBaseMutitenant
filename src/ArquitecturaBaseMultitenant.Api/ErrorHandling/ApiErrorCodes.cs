@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
 namespace ArquitecturaBaseMultitenant.Api.ErrorHandling;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Api.ErrorHandling;
 internal static class ApiErrorCodes
 {
     public const string Unexpected = "General.Unexpected";
-    public const string InvalidRequest = "Request.Invalid";
+    public const string InvalidRequest = RequestErrors.InvalidRequestCode;
     public const string InProgress = "Request.InProgress";
     public const string IdempotencyKeyRequired = "Request.IdempotencyKeyRequired";
     public const string IdempotencyKeyReused = "Request.IdempotencyKeyReused";

@@ -1,3 +1,3 @@
-Pruebas de integración: Api.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas del contrato HTTP transversal.
+Leé [tests](../../../docs/rules/tests.md) y [api-http](../../../docs/rules/api-http.md).
 Copiá de [IdempotencyModeContractTests.cs](IdempotencyModeContractTests.cs).

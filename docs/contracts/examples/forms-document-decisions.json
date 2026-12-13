@@ -1,0 +1,376 @@
+{
+  "examples": [
+    {
+      "name": "Documento no encontrado",
+      "method": "GET",
+      "path": "/api/organization/forms/documents/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "Documento no encontrado",
+      "method": "GET",
+      "path": "/api/organization/forms/documents/{id}/content",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "Guardar correcciones un documento inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/documents/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "Guardar correcciones sin acceso a la bandeja",
+      "method": "PUT",
+      "path": "/api/organization/forms/documents/{id}",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No atendés la bandeja de donde llegó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.InboxForbidden"
+      }
+    },
+    {
+      "name": "Guardar correcciones con una versión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/documents/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "Volver a leer un documento inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reading",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "Volver a leer sin acceso a la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reading",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No atendés la bandeja de donde llegó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.InboxForbidden"
+      }
+    },
+    {
+      "name": "Volver a leer con una versión vieja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reading",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "Descartar un documento inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/discard",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "Descartar sin acceso a la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/discard",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No atendés la bandeja de donde llegó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.InboxForbidden"
+      }
+    },
+    {
+      "name": "Descartar con una versión vieja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/discard",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "Reabrir un documento inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reopen",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "Reabrir sin acceso a la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reopen",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No atendés la bandeja de donde llegó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.InboxForbidden"
+      }
+    },
+    {
+      "name": "Reabrir con una versión vieja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reopen",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "Pasar a respuesta un documento inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "Pasar a respuesta sin acceso a la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No atendés la bandeja de donde llegó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.InboxForbidden"
+      }
+    },
+    {
+      "name": "Pasar a respuesta con una versión vieja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "Volver a leer sin lectura previa",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reading",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El documento no tiene una lectura que se pueda volver a usar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.ReadingUnavailable"
+      }
+    },
+    {
+      "name": "Reabrir un documento que sigue propuesto",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reopen",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese documento no está descartado.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotDiscarded"
+      }
+    },
+    {
+      "name": "Guardar correcciones sin valores",
+      "method": "PUT",
+      "path": "/api/organization/forms/documents/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá las respuestas marcadas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.AnswersInvalid"
+      }
+    },
+    {
+      "name": "Guardar una corrección",
+      "method": "PUT",
+      "path": "/api/organization/forms/documents/{id}",
+      "status": 200,
+      "body": {
+        "version": 1
+      }
+    },
+    {
+      "name": "Descartar un documento propuesto",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/discard",
+      "status": 200,
+      "body": {
+        "version": 2
+      }
+    },
+    {
+      "name": "Guardar correcciones un documento descartado",
+      "method": "PUT",
+      "path": "/api/organization/forms/documents/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese documento ya se confirmó o se descartó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.AlreadyResolved"
+      }
+    },
+    {
+      "name": "Volver a leer un documento descartado",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reading",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese documento ya se confirmó o se descartó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.AlreadyResolved"
+      }
+    },
+    {
+      "name": "Descartar un documento descartado",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/discard",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese documento ya se confirmó o se descartó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.AlreadyResolved"
+      }
+    },
+    {
+      "name": "Pasar a respuesta un documento descartado",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese documento ya se confirmó o se descartó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.AlreadyResolved"
+      }
+    },
+    {
+      "name": "Reabrir un documento descartado",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reopen",
+      "status": 200,
+      "body": {
+        "version": 3
+      }
+    },
+    {
+      "name": "Encolar una nueva lectura de un documento propuesto",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reading",
+      "status": 200,
+      "body": {
+        "version": 4
+      }
+    }
+  ]
+}

@@ -55,6 +55,7 @@ public static class WhatsAppFlowLimits
     public const string LogicProfile = "flow-static-7.3-r11";
     public const string EmailProfile = "flow-static-7.3-r12";
     public const string PrefillProfile = "flow-static-7.3-r13";
+    public const string DocumentProfile = "flow-static-7.3-r14";
     public const string FlowJsonVersion = "7.3";
     public const string ScreenId = "FORM";
 
@@ -94,7 +95,9 @@ public static class WhatsAppFlowLimits
     public static bool IsValidPickerFileSize(int bytes) =>
         bytes is >= BytesPerKiB and <= MaxPickerFileBytes && bytes % BytesPerKiB == 0;
 
-    public static bool IsLogicProfile(string profile) => profile is LogicProfile or EmailProfile or PrefillProfile;
+    public static bool IsPrefillProfile(string profile) => profile is PrefillProfile or DocumentProfile;
+
+    public static bool IsLogicProfile(string profile) => profile is LogicProfile or EmailProfile || IsPrefillProfile(profile);
 }
 
 /// <summary>

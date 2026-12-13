@@ -182,7 +182,8 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             binding.Profile,
             binding.FieldMap,
             session.Culture,
-            offerJson);
+            offerJson,
+            session.SourceAttachmentFieldId);
 
         if (verification.Outcome == WhatsAppFlowReplyVerifyOutcome.UnknownProfile)
         {
@@ -219,23 +220,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             capturedValues = [.. capturedValues, new(point.FieldId, Location: point.Point)];
         }
 
-        var respondent = session.Inbox == WhatsAppInbox.Internal
-            ? StructuredRecipient.Member(session.RecipientUserId ?? Guid.Empty)
-            : StructuredRecipient.Contact(session.RecipientContactId ?? Guid.Empty);
-        var capture = new StructuredRecordCapture(
-            $"whatsapp:{session.Id:D}",
-            Guid.Empty,
-            session.VersionId,
-            respondent,
-            message.OccurredAtUtc,
-            capturedValues,
-            session.Culture)
-        {
-            Rows = verification.Rows,
-            SuggestedByRecordId = session.SuggestedByRecordId,
-            InvalidFieldIds = verification.InvalidFieldIds,
-            LocationAccountId = session.LocationAccountId,
-        };
+        var capture = BuildCapture(session, capturedValues, verification, message.OccurredAtUtc);
 
         var pending = new WhatsAppPendingFlowCapture(
             claim,
@@ -259,6 +244,31 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         }
 
         return WhatsAppFlowReplyClaimResult.ReadyToCapture(pending);
+    }
+
+    private static StructuredRecordCapture BuildCapture(WhatsAppFlowSession session, IReadOnlyList<StructuredCapturedValue> capturedValues,
+        WhatsAppFlowReplyVerification verification, DateTime occurredAtUtc)
+    {
+        var respondent = session.Inbox == WhatsAppInbox.Internal
+            ? StructuredRecipient.Member(session.RecipientUserId ?? Guid.Empty)
+            : StructuredRecipient.Contact(session.RecipientContactId ?? Guid.Empty);
+        return new StructuredRecordCapture(
+            session.SourceRef is { } documentId ? StructuredRecordCapture.DocumentSourceKey(documentId) : $"whatsapp:{session.Id:D}",
+            Guid.Empty,
+            session.VersionId,
+            respondent,
+            occurredAtUtc,
+            capturedValues,
+            session.Culture)
+        {
+            Rows = verification.Rows,
+            SuggestedByRecordId = session.SuggestedByRecordId,
+            SourceDocumentId = session.SourceRef,
+            SourceConversationId = session.SourceRef is null ? null : session.ConversationId,
+            SourceAttachmentFieldId = session.SourceAttachmentFieldId,
+            InvalidFieldIds = verification.InvalidFieldIds,
+            LocationAccountId = session.LocationAccountId,
+        };
     }
 
     public async Task<WhatsAppFlowSession?> FindReceivingSessionAsync(WhatsAppMessage message, CancellationToken ct) =>

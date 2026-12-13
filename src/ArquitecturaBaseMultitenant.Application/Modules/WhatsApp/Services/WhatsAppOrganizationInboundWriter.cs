@@ -32,23 +32,32 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         var previousTeamId = entry.Chat?.TeamId;
         var previousWaitingSinceUtc = entry.Chat?.WaitingSinceUtc;
         if (message.IsEcho) await ConsumeEchoAsync(channel, entry, message, ct);
-        var location = !message.IsEcho && await ConsumeInboundAsync(context, channel, entry, nowUtc, ct);
+        var privateInput = !message.IsEcho && await ConsumeInboundAsync(context, channel, entry, nowUtc, ct);
         var chat = entry.Chat!;
         if (!message.IsEcho)
-            await links.RecordInboundAsync(chat, context, entry.OccurredAtUtc, location, ct);
-        if (!location)
+            await links.RecordInboundAsync(chat, context, entry.OccurredAtUtc, privateInput, ct);
+        if (!privateInput)
             await links.CopyAsync(chat.Id, message.Direction, entry.Text, entry.Media, entry.OccurredAtUtc,
                 !message.IsEcho && context.OriginalMethodOwned ? message.OriginalUserId : null, ct);
-        if (!message.IsEcho && !location)
+        if (!message.IsEcho && !privateInput)
         {
             // Una difusión: la baja por su botón, por mensaje completo de baja o la respuesta del contacto (B6, KAN-52).
-            var isUnsubscribe = entry.Customer is not null && WhatsAppOptOutPolicy.IsOptOut(entry.Text, message.ReplyId);
+            var isUnsubscribe = entry.Customer is not null && !WhatsAppDocumentChoicePayload.TryRead(message.ReplyId, out _, out _)
+                && WhatsAppOptOutPolicy.IsOptOut(entry.Text, message.ReplyId);
             if (entry.Customer is not null)
                 await recipients.RecordInboundAsync(entry.Customer, isUnsubscribe, entry.OccurredAtUtc, ct);
-            await attention.RespondAsync(context, chat, entry.Customer, entry.StartsWithBot, entry.OccurredAtUtc,
-                isUnsubscribe, entry.EnablesMenu, ct);
-            if (entry.AssistantInput is { } received)
-                await attention.ScheduleAssistantAsync(channel.OrganizationId.Value, chat, received, message.ReplyId, nowUtc, ct);
+            var button = new WhatsAppAuthoringButtonContext(message.ReplyId, entry.AssistantBeforeInbound, context.AuthoringSender);
+            var consumed = entry.AssistantInput is not null && !isUnsubscribe
+                && (await attention.TryDocumentChoiceAsync(chat, channel, button, nowUtc, ct)
+                    || (entry.StartsWithBot || chat.AssistantTeamMenuOutboxId is not null)
+                    && await attention.TryAuthoringButtonAsync(chat, button, nowUtc, ct));
+            if (!consumed)
+            {
+                await attention.RespondAsync(context, chat, entry.Customer, entry.StartsWithBot, entry.OccurredAtUtc,
+                    isUnsubscribe, entry.EnablesMenu, ct);
+                if (entry.AssistantInput is { } received)
+                    await attention.ScheduleAssistantAsync(channel.OrganizationId.Value, chat, received, button, nowUtc, ct);
+            }
         }
         context.WaitingChange = (chat, previousTeamId, previousWaitingSinceUtc);
         message.ClearPersonalData();
@@ -75,18 +84,25 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         entry.StartsWithBot = newConversation && !continuesWithOperator && !answeredFromPhone;
         var created = chat is null;
         chat ??= entry.Chat = Open(channel, entry, nowUtc);
+        entry.AssistantBeforeInbound = chat.AttentionMode == WhatsAppAttentionMode.Assistant;
         entry.EnablesMenu = await attention.ApplyInboundAsync(chat, created, entry.StartsWithBot, entry.OccurredAtUtc, ct);
         entry.Customer?.RecordConversation(entry.OccurredAtUtc);
         chat.RecordInbound(entry.OccurredAtUtc, entry.Text, answeredFromPhone);
-        var location = await content.RecordLocationAsync(context, chat, channel.OrganizationId!.Value, entry.OccurredAtUtc, nowUtc, ct);
-        var received = location ?? WhatsAppChatMessage.Inbound(chat.Id, message.Wamid, entry.Text, entry.Media, entry.OccurredAtUtc);
-        if (!answeredFromPhone && chat.LastInboundAtUtc == entry.OccurredAtUtc)
+        var current = !answeredFromPhone && chat.LastInboundAtUtc == entry.OccurredAtUtc;
+        var location = await content.RecordLocationAsync(context, chat, channel.OrganizationId!.Value, entry.OccurredAtUtc, nowUtc, current, ct);
+        var contact = message.ContentType == WhatsAppMessage.ContactContentType;
+        var sharedContact = contact
+            ? await content.RecordContactAsync(context, chat, channel.OrganizationId.Value, entry.OccurredAtUtc, nowUtc, current, ct)
+            : null;
+        var received = location ?? sharedContact
+            ?? WhatsAppChatMessage.Inbound(chat.Id, message.Wamid, entry.Text, entry.Media, entry.OccurredAtUtc);
+        if (current)
             chat.InvalidateAssistantDraft(cancelPending: received.Kind != WhatsAppChatMessageKind.Text);
         chats.Add(received);
         await content.RecordAttachmentAsync(message, received, channel.OrganizationId, ct);
-        if (location is null && !answeredFromPhone && chat.LastInboundAtUtc == entry.OccurredAtUtc)
+        if (location is null && !contact && current)
             entry.AssistantInput = received;
-        return location is not null;
+        return location is not null || contact;
     }
 
     /// <summary>
@@ -114,9 +130,13 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         var member = await members.FindMemberUserIdAsync(waId, ct);
         await chats.LockAsync(channel.Id, waId.Value, ct);
         var chat = await chats.GetAsync(channel.Id, waId.Value, member is null ? WhatsAppInbox.Customers : WhatsAppInbox.Internal, ct);
+        if (chat is not null && (WhatsAppAssistantButtonPayload.TryRead(message.ReplyId, out _, out _)
+            || WhatsAppDocumentChoicePayload.TryRead(message.ReplyId, out _, out _)))
+            chat = await chats.GetByIdForUpdateAsync(chat.Id, ct);
         var customer = member is null ? await CustomerAsync(waId, nowUtc, ct) : null;
         return new Entry(waId, member, customer, chat, message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc,
-            message.ContentType == WhatsAppMessage.LocationContentType ? null : content.Unprotect(message.EncryptedText), MediaKind(message.ContentType));
+            message.ContentType is WhatsAppMessage.LocationContentType or WhatsAppMessage.ContactContentType
+                ? null : content.Unprotect(message.EncryptedText), MediaKind(message.ContentType));
     }
 
     private WhatsAppChat Open(WhatsAppInboundChannel channel, Entry entry, DateTime startedAtUtc)
@@ -138,6 +158,7 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         public string? Text { get; } = text;
         public WhatsAppMediaKind? Media { get; } = media;
         public bool StartsWithBot { get; set; }
+        public bool AssistantBeforeInbound { get; set; }
         public bool EnablesMenu { get; set; }
         public WhatsAppChatMessage? AssistantInput { get; set; }
 

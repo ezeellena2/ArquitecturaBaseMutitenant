@@ -102,14 +102,17 @@ internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogR
     private async Task<IReadOnlyList<FormDraftLogicIssue>> FindCatalogIssuesAsync(FormDraft draft, FormDraft? previousDraft,
         Func<CancellationToken, Task<bool>>? canReadCatalogs, CancellationToken ct)
     {
-        if (!draft.Questions.Any(question => question.VisibleIf is { Count: > 0 }
+        var readingMatches = (draft.Reading?.Fields ?? []).Select((field, index) => (Field: field, Index: index))
+            .Where(row => row.Field.CatalogMatch is { CatalogFieldId: not null }).ToArray();
+        if (readingMatches.Length == 0 && !draft.Questions.Any(question => question.VisibleIf is { Count: > 0 }
             || question.Calculation?.Tokens.Any(token => token.Kind == FormFormulaTokenKind.CatalogField) == true))
             return [];
 
         var sources = draft.Questions.ToDictionary(question => question.FieldId);
         var conditions = CatalogConditions(draft.Questions, sources);
         var fields = CatalogFields(draft.Questions, sources);
-        var catalogIds = conditions.Select(condition => condition.CatalogId).Concat(fields.Select(field => field.CatalogId)).Distinct().ToArray();
+        var catalogIds = conditions.Select(condition => condition.CatalogId).Concat(fields.Select(field => field.CatalogId))
+            .Concat(readingMatches.Select(row => row.Field.CatalogMatch!.CatalogId)).Distinct().ToArray();
         if (catalogIds.Length == 0) return [];
         var previousByQuestion = (previousDraft?.Questions ?? []).ToDictionary(question => question.FieldId);
         CatalogCondition[] changedConditions = [.. conditions.Select(condition => condition with
@@ -117,8 +120,10 @@ internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogR
             Options = [.. condition.Options.Where(id => !UsedByPrevious(condition, id, previousByQuestion))],
         }).Where(condition => condition.Options.Length > 0)];
         var changedFields = fields.Where(field => !FieldUsedByPrevious(field, previousByQuestion)).ToArray();
-        if (canReadCatalogs is not null && (changedConditions.Length > 0 || changedFields.Length > 0) && !await canReadCatalogs(ct))
-            return [.. changedConditions.Select(InvalidOption), .. changedFields.Select(InvalidField)];
+        var previousMatches = (previousDraft?.Reading?.Fields ?? []).ToDictionary(field => field.FieldId, field => field.CatalogMatch);
+        var changedMatches = readingMatches.Where(row => previousMatches.GetValueOrDefault(row.Field.FieldId) != row.Field.CatalogMatch).ToArray();
+        if (canReadCatalogs is not null && (changedConditions.Length > 0 || changedFields.Length > 0 || changedMatches.Length > 0) && !await canReadCatalogs(ct))
+            return [.. changedConditions.Select(InvalidOption), .. changedFields.Select(InvalidField), .. changedMatches.Select(InvalidReading)];
 
         var optionIds = conditions.SelectMany(condition => condition.Options).Distinct().ToArray();
         var byCatalog = (await catalogReader.ListLogicReferencesAsync(catalogIds, optionIds, ct)).ToDictionary(catalog => catalog.Id);
@@ -129,7 +134,17 @@ internal sealed class FormLogicPolicy(ICurrencyCatalog currencies, IFormCatalogR
                 && KeptAfterCatalogChange(condition, previousByQuestion)))];
         var optionIssues = await FindCatalogOptionIssuesAsync(conditions, changedConditions, byCatalog,
             previousByQuestion, publishing: canReadCatalogs is null, ct);
-        return [.. optionIssues, .. FindCatalogFieldIssues(fields, byCatalog, previousByQuestion).DistinctBy(issue => issue.QuestionIndex)];
+        var missingMatches = changedMatches.Where(row => row.Field.CatalogMatch is { } match
+            && byCatalog.GetValueOrDefault(match.CatalogId)?.Fields.Any(field => field.Id == match.CatalogFieldId && field.IsActive) != true);
+        return [.. optionIssues, .. FindCatalogFieldIssues(fields, byCatalog, previousByQuestion).DistinctBy(issue => issue.QuestionIndex),
+            .. missingMatches.Select(InvalidReading)];
+
+        FormDraftLogicIssue InvalidReading((FormReadingField Field, int Index) row)
+        {
+            var questionIndex = draft.Questions.Select((question, index) => (question.FieldId, Index: index))
+                .First(question => question.FieldId == row.Field.FieldId).Index;
+            return new(questionIndex, FormDraftErrors.ReadingInvalid($"reading.fields.{row.Index}.catalogMatch"));
+        }
     }
 
     private static IEnumerable<FormDraftLogicIssue> FindCatalogFieldIssues(IReadOnlyList<CatalogFieldReference> fields,

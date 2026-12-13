@@ -21,6 +21,7 @@ public sealed class FormVersion : Entity, ITenantOwned
     public bool PublishedWithoutNumber { get; private set; }
     public string QuestionsJson { get; private set; } = "[]";
     public string? TitlesJson { get; private set; }
+    public string? ReadingJson { get; private set; }
     public string SubmitLabel { get; private set; } = string.Empty;
     public string ContentHash { get; private set; } = string.Empty;
     public DateTime CreatedAtUtc { get; private set; }
@@ -54,6 +55,7 @@ public sealed class FormVersion : Entity, ITenantOwned
             PublishedWithoutNumber = publishWithoutNumber && !draft.AppOnly,
             QuestionsJson = questionsJson,
             TitlesJson = titlesJson,
+            ReadingJson = draft.Reading?.ToJson(),
             SubmitLabel = draft.SubmitLabel,
             ContentHash = draft.ComputeContentHash(definition.Name),
             CreatedAtUtc = createdAtUtc,
@@ -109,6 +111,7 @@ public sealed class FormVersion : Entity, ITenantOwned
     public IReadOnlyList<FormDraftQuestion> ReadQuestions() => FormDraft.QuestionsFromJson(QuestionsJson);
 
     public IReadOnlyList<FormDraftTitle> ReadTitles() => FormDraft.TitlesFromJson(TitlesJson);
+    public FormReading? ReadReading() => FormReading.Read(ReadingJson);
 
     public int ReadMaxFileBytes() => MaxFileBytes ?? FormFileLimits.DefaultFileMiB * FormFileLimits.BytesPerMiB;
 }

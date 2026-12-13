@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -15,8 +14,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormApprovalService(IFormRecordRepository records, IFormApprovalRepository approvals,
-    ICurrentUser currentUser, IRequestValidator validator, IUserStatusReader accounts, ILoginMethodRepository accountLocks,
-    IMemberRepository members, FormActionRoleGuard roles,
+    ICurrentUser currentUser, IRequestValidator validator, FormActionRoleGuard roles,
     FormActionPlanBuilder plan, FormApprovalNoticeIssuer notices, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormApprovalService> logger) : IFormApprovalService
 {
@@ -31,15 +29,9 @@ internal sealed class FormApprovalService(IFormRecordRepository records, IFormAp
 
             var saved = await unitOfWork.ExecuteInTransactionAsync<Result<(FormApprovalTask Task, FormRecordState State)>>(async token =>
             {
-                // Cuenta y después miembro, el orden de las bajas y los cambios de rol de Usuarios: una que desactiva a quien
-                // decide o le quita el rol espera a esta decisión, o esta lee lo que dejó.
-                await accountLocks.LockUserAsync(userId, token);
-                var identity = await accounts.LockDeletionStatesAsync([userId], token);
-                if (identity.IsFailure) return identity.Error;
-                if (identity.Value.Any(status => status.HasDeletionStarted) || await accounts.GetStatusAsync(userId, token) != UserStatus.Active)
-                    return Forbidden;
-                if (await members.GetByUserIdAsync(userId, token) is not { } member) return Forbidden;
-                await members.LockAsync(member.Id, token);
+                var approver = await roles.LockApproverAsync(userId, token);
+                if (approver.IsFailure) return approver.Error;
+                if (!approver.Value) return Forbidden;
 
                 var record = await records.LockAsync(recordId, token);
                 if (record is null || record.DefinitionId != definitionId
@@ -49,7 +41,7 @@ internal sealed class FormApprovalService(IFormRecordRepository records, IFormAp
                 var heldRoles = await roles.ApprovalRolesAsync(userId, token);
                 if (heldRoles is null) return Forbidden;
                 if (!heldRoles.Contains(task.RoleId)) return FormApprovalErrors.RoleRequired;
-                if (!task.SubmitterMayDecide && (record.RespondentUserId == userId || record.CorrectedByUserId == userId))
+                if (task.Excludes(userId, record))
                     return FormApprovalErrors.OwnRecord;
                 if (task.State != FormApprovalState.Open || record.State != FormRecordState.PendingApproval)
                     return FormApprovalErrors.AlreadyDecided;

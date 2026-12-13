@@ -360,7 +360,10 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
             case ("tenant.AssistantConversations", "assistant_retention_discovery"):
             case ("tenant.AssistantConversationActivities", "assistant_retention_discovery"):
             case ("tenant.AssistantAttachments", "assistant_retention_discovery"):
+            case ("tenant.AssistantAudios", "assistant_retention_discovery"):
             case ("tenant.AssistantFileCleanups", "assistant_retention_discovery"):
+            case ("tenant.FormDocuments", "form_document_retention_discovery"):
+            case ("tenant.FormOrganizationSettings", "form_document_retention_discovery"):
             case ("tenant.Invitations", "invitation_discovery"):
             case ("tenant.DurableIdempotencyBindings", "durable_idempotency_cleanup_discovery"):
             case ("tenant.WindowQuotaCounters", "window_quota_cleanup_discovery"):

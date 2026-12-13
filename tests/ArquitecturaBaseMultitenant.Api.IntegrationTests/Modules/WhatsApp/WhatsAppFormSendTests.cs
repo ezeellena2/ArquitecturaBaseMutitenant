@@ -1208,16 +1208,16 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
             };
         }
 
-        public async Task<string> WaitForFlowPayloadAsync(CancellationToken ct)
+        public async Task<string> WaitForFlowPayloadAsync(CancellationToken ct) => (await WaitForFlowPayloadsAsync(1, ct))[0];
+
+        public async Task<IReadOnlyList<string>> WaitForFlowPayloadsAsync(int count, CancellationToken ct)
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
             deadline.CancelAfter(TimeSpan.FromSeconds(15));
             while (true)
             {
-                foreach (var body in _payloads)
-                {
-                    if (body.Contains("\"flow_token\"", StringComparison.Ordinal)) return body;
-                }
+                var flows = _payloads.Where(body => body.Contains("\"flow_token\"", StringComparison.Ordinal)).ToArray();
+                if (flows.Length >= count) return flows;
                 await Task.Delay(50, deadline.Token);
             }
         }

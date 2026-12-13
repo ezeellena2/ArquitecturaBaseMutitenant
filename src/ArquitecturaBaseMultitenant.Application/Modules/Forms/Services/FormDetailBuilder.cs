@@ -76,6 +76,8 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             MaxFileMiB = await fileSettings.EffectiveMaxFileMiBAsync(ct),
             AppOnly = draft.AppOnly,
             OfferWhen = row.OfferWhen,
+            Reading = FormReadingResponse.Of(draft.Reading),
+            AutoLoad = row.AutoLoad ?? false,
         };
     }
 
@@ -175,6 +177,8 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             MaxFileMiB = context.MaxFileMiB,
             AppOnly = draft.AppOnly,
             OfferWhen = definition.OfferWhen,
+            Reading = FormReadingResponse.Of(draft.Reading),
+            AutoLoad = definition.AutoLoad ?? false,
         };
     }
 

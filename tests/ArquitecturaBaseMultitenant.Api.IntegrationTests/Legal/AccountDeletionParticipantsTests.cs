@@ -118,6 +118,7 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
         foreach (var module in new[] { "WhatsApp", "Assistant", "Forms" })
             if (InstalledModules.IsInstalled(module))
                 expected.Add(module + "AccountDeletionParticipant");
+        if (InstalledModules.IsInstalled("Forms")) expected.Add("FormDocumentAccountDeletionParticipant");
         Assert.Equal(expected.Order(StringComparer.Ordinal), participants.Select(p => p.GetType().Name).Order(StringComparer.Ordinal));
         var membershipParticipant = Assert.Single(participants,
             participant => participant.GetType().Name == "MembershipDeletionParticipant");

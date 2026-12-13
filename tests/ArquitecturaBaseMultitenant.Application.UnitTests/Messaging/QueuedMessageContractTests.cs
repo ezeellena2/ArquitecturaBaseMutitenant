@@ -9,6 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Wolverine;
+using Wolverine.Postgresql;
+using Wolverine.Postgresql.Transport;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Messaging;
 
@@ -266,6 +269,34 @@ public sealed class QueuedMessageContractTests
 
         invalidRegistrations.AddQueuedMessageListener("dedicated", 2);
         Assert.Throws<InvalidOperationException>(() => invalidRegistrations.AddQueuedMessageListener("dedicated", 4));
+    }
+
+    [Fact]
+    public void A_disabled_dedicated_listener_and_its_publisher_share_the_normalized_postgresql_queue()
+    {
+        const string connection = "Host=127.0.0.1;Port=5432;Database=probe;Username=mt_app;Password=test";
+        const string queue = "dedicated-queue";
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("ConnectionStrings:appdb", connection)])
+            .Build();
+        var services = new ServiceCollection();
+        services.AddQueues(configuration, new ProbeHostEnvironment());
+        services.AddQueuedMessageListener(queue, maxParallelMessages: 1, static _ => false);
+        services.AddSingleton<IQueuedMessageContributor>(new DedicatedQueueContributor(queue));
+        using var provider = services.BuildServiceProvider();
+        var catalog = provider.GetRequiredService<QueuedMessageCatalog>();
+        var options = new WolverineOptions();
+        options.UsePostgresqlPersistenceAndTransport(connection, QueuesRegistration.SchemaName);
+
+        new QueuedMessageContributorsExtension(catalog, configuration, provider).Configure(options);
+
+        var transport = Assert.Single(options.Transports.OfType<PostgresqlTransport>());
+        var endpoint = Assert.Single(transport.Queues);
+        Assert.Equal("dedicated_queue", endpoint.Name);
+        Assert.Equal(queue, endpoint.EndpointName);
+        Assert.False(endpoint.IsListener);
+        Assert.Equal("""SELECT EXISTS (SELECT 1 FROM "messaging"."wolverine_queue_dedicated_queue")""",
+            QueuedMessageBacklog.WaitingSql(queue));
     }
 
     private static ServiceProvider BuildProvider(IEnumerable<KeyValuePair<string, string?>> values)

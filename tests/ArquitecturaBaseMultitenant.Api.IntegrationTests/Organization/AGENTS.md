@@ -1,3 +1,3 @@
-Pruebas de integración: organización.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
-Copiá de [CompaniesTests.cs](CompaniesTests.cs).
+Pruebas del acceso empresa.
+Leé [tests](../../../docs/rules/tests.md) y [Organizaciones](../../../docs/features/organizaciones.md).
+Copiá de [RolesTests.cs](RolesTests.cs).

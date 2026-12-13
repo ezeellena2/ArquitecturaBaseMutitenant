@@ -1,3 +1,3 @@
-Servicios de aplicación y sus helpers de sitio público.
-Leé [docs/features/sitio-publico.md](../../../../docs/features/sitio-publico.md).
+Servicios del sitio público y el directorio.
+Leé [Sitio público](../../../../docs/features/sitio-publico.md) y [paginado-y-busqueda](../../../../docs/rules/paginado-y-busqueda.md).
 Copiá de [DirectoryService.cs](DirectoryService.cs).

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using Microsoft.Extensions.AI;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -11,7 +12,17 @@ public sealed record AssistantTurnRead(IReadOnlyList<AssistantTurnFrame> Frames,
 public sealed record AssistantTurnExecution(Guid TurnId, Guid LeaseId, IReadOnlyList<ChatMessage> Messages,
     IReadOnlyList<AITool> Tools, AssistantChatBinding Binding, bool RecoverOnly,
     Guid ConversationId = default, IReadOnlyList<AssistantMessageResponse>? ContextMessages = null, DateTime DeadlineAtUtc = default,
-    AssistantRequestPlace? Requester = null, IReadOnlyList<string>? OfferedActions = null);
+    AssistantRequestPlace? Requester = null, IReadOnlyList<string>? OfferedActions = null)
+{
+    public IReadOnlySet<string>? OfferedAuthoring { get; init; }
+    public IReadOnlySet<string>? OfferedHomeHandoff { get; init; }
+    public StructuredAuthoringExampleOffer? DocumentAuthoringExample { get; init; }
+    /// <summary>Permisos vivos que siguen haciendo falta al enviar el ejemplo o las plantillas al proveedor.</summary>
+    public IReadOnlyList<string>? DocumentAuthoringPermissions { get; init; }
+    public bool CanContinueAuthoring { get; init; }
+    public int StartCallSequence { get; init; } = 1;
+    public int MaxOutputTokens { get; init; } = AssistantTechnicalLimits.MaxOutputTokens;
+}
 /// <summary>La cultura y la zona del perfil de quien pidió el turno, con las que va la hora del pedido (0064 §9).</summary>
 public sealed record AssistantRequestPlace(string Culture, string TimeZoneId);
 public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> SubjectUserIds)
@@ -25,9 +36,20 @@ public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> Sub
     public AssistantReportDraft? Report { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
+    public AssistantAuthoringToolDraft? Authoring { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public StructuredAuthoringDecline? VerifiedDecline { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> SubjectLabels { get; init; } = [];
 }
-public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, string ProviderModelId, AssistantEffort Effort);
+public sealed record AssistantAuthoringToolDraft(Guid Id, StructuredAuthoringDraft Proposal);
+public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, string ProviderModelId, AssistantEffort Effort)
+{
+    /// <summary>La ejecución fija este indicador únicamente para un turno de autoría admitido.</summary>
+    public bool OffersAuthoring { get; init; }
+}
 /// <summary><c>Readable</c>: false si su rol o su estado los escribió una versión más nueva; la conversación no se arma (0064 §6).</summary>
 public sealed record AssistantHistoryMessageRow(Guid Id, string Role, bool PrivacySubjectsKnown, Guid[] SubjectUserIds, bool Readable);
 /// <summary>

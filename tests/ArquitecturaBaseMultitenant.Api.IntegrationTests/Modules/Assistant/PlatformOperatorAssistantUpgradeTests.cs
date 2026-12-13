@@ -38,7 +38,7 @@ public sealed class PlatformOperatorAssistantUpgradeTests
         }, PlatformPermissions.LegacyBootstrap);
         Assert.All(PlatformPermissions.LegacyBootstrap.Concat(Added).Concat(LaterUpgrades),
             permission => Assert.Contains(permission, PlatformPermissions.All));
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         var ids = new List<Guid>();
         for (var i = 0; i < 8; i++)
@@ -105,7 +105,7 @@ public sealed class PlatformOperatorAssistantUpgradeTests
     [Fact]
     public async Task Audit_insert_failure_rolls_back_grants_and_migration_history()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         using var client = AssistantTestData.Client(factory);
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
@@ -148,7 +148,7 @@ public sealed class PlatformOperatorAssistantUpgradeTests
     [Fact]
     public async Task Legacy_manager_can_configure_after_upgrade_and_individual_revocation_survives_seed_and_restart()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         using var manager = AssistantTestData.Client(factory);
         var account = await ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns.AssistantTurnTestSession.PlatformAccountAsync(factory, manager);

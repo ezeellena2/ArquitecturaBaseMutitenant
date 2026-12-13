@@ -16,6 +16,7 @@ internal sealed class FormsModelContributor : IPersistenceModelContributor
     {
         [typeof(FormPublicationWork)] = Schemas.Platform,
         [typeof(FormMetaCallCounter)] = Schemas.Platform,
+        [typeof(FormBankEntity)] = Schemas.Platform,
         [typeof(FormPlatformSettings)] = Schemas.Platform,
         [typeof(FormTemplate)] = Schemas.Platform,
         [typeof(FormTemplateCategory)] = Schemas.Platform,

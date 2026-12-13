@@ -18,12 +18,9 @@ public sealed record FormCatalogResponse(Guid Id, string Name, string? Descripti
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FormCatalogProposalResponse? Proposal { get; init; }
-}
 
-public enum FormCatalogProposalChannel
-{
-    [JsonStringEnumMemberName("home")] Home,
-    [JsonStringEnumMemberName("whatsApp")] WhatsApp,
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsProposal { get; init; }
 }
 
 public sealed record FormCatalogProposalResponse(string? RequestedBy, FormCatalogProposalChannel Channel, DateTime RequestedAtUtc)

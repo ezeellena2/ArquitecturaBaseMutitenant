@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -18,12 +19,37 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
 public sealed class AssistantSettingsTests
 {
+    [Fact]
+    public async Task Authoring_selects_the_qualified_model_with_the_same_own_key_and_limits()
+    {
+        const string authoringModelId = "fixture-authoring";
+        var fixture = new Fixture(authoringModelId);
+        var authoringModel = fixture.Model with
+        {
+            Id = Guid.CreateVersion7(),
+            ProviderModelId = authoringModelId,
+            Technical = fixture.Model.Technical! with { MaxOutputTokens = AssistantTechnicalLimits.AuthoringMaxOutputTokens },
+        };
+        fixture.ExtraModels.Add(authoringModel);
+        fixture.Organization = new(AssistantMode.OwnKey, fixture.Model.Id, AssistantEffort.Low, 8, fixture.Price, 30, true, "1234", 1);
+
+        var ct = TestContext.Current.CancellationToken;
+        var normal = await fixture.Policy.ResolveAsync(ct);
+        var authoring = await fixture.Policy.ResolveAuthoringAsync(ct);
+        Assert.Equal(fixture.Model.Id, normal.Value.Model.Id);
+        Assert.Equal(authoringModel.Id, authoring.Value.Model.Id);
+        Assert.Equal(AssistantMode.OwnKey, authoring.Value.Mode);
+        Assert.Equal(normal.Value.DailyMessageLimit, authoring.Value.DailyMessageLimit);
+        Assert.Equal(normal.Value.MonthlyBudget, authoring.Value.MonthlyBudget);
+    }
+
     [Fact]
     public async Task Own_key_uses_live_platform_retention_without_changing_its_own_limits()
     {
@@ -276,13 +302,14 @@ public sealed class AssistantSettingsTests
         public bool AllowOwn { get; set; } = true;
         public bool Recipient { get; set; } = true;
         public AssistantConfigurationPolicy Policy { get; }
-        public Fixture()
+        public Fixture(string? authoringModelId = null)
         {
             Model = new(Guid.CreateVersion7(), "Fixture", AssistantProvider.Anthropic, "fixture-model", Price, Price, true, 1, AssistantModelReferenceBuilder.ToResponse(AssistantModelReferenceBuilder.ToDomain(Technical())));
             Platform = new(Model.Id, [Model.Id], AssistantEffort.Low, 50, Price, Price, false, 30, true, "0000", 1);
             var connection = new AssistantConnectionPolicy(this, this, this);
             var limits = new ModuleLimitResolver([new AssistantModuleLimitContributor(this)]);
-            Policy = new(this, this, this, this, this, connection, limits);
+            var options = Options.Create(new AssistantOptions { Authoring = new AssistantAuthoringOptions { ProviderModelId = authoringModelId } });
+            Policy = new(this, this, this, this, this, connection, limits, new AssistantAuthoringModelPolicy(options));
             Builder = new(this, this, this, this, connection, limits);
         }
         public Guid? UserId { get; } = Guid.CreateVersion7();

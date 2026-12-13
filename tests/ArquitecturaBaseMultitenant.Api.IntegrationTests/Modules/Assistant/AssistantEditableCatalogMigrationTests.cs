@@ -20,7 +20,7 @@ public sealed class AssistantEditableCatalogMigrationTests
     public async Task Upgrade_preserves_prices_settings_and_unknown_rows_with_audited_known_backfill_and_real_down_up()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         await isolated.Services.SeedDatabaseAsync(ct);
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);

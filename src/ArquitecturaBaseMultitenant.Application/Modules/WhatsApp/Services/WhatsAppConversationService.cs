@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppConversationService(WhatsAppConversationEditor editor, WhatsAppTransferOptionsBuilder options,
     WhatsAppConversationResponseBuilder responses, IWhatsAppAssistantTurnReader assistant, IFeatureService features,
-    IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
+    WhatsAppDocumentActionPolicy documents, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
     ILogger<WhatsAppConversationService> logger)
     : IWhatsAppConversationService, IWhatsAppUntakenService
 {
@@ -44,7 +44,8 @@ internal sealed class WhatsAppConversationService(WhatsAppConversationEditor edi
             var draft = assistantEnabled && conversation.Value.Conversation.AttentionMode == WhatsAppAttentionMode.Person
                 ? await assistant.FindDraftAsync(box, id, cancellationToken) : null;
             var suggestions = await assistant.ListFormSuggestionsAsync(box, id, WhatsAppFormSuggestionKind.Operator,
-                clock.GetUtcNow().UtcDateTime - WhatsAppChatBase.Window, cancellationToken, includeAssistant: !assistantEnabled);
+                clock.GetUtcNow().UtcDateTime - WhatsAppChatBase.Window, cancellationToken, includeAssistant: !assistantEnabled,
+                includeDocuments: await documents.CanReadAsync(box, cancellationToken));
             return conversation.Value with { AssistantDraft = draft, Suggestions = suggestions.Count == 0 ? null : suggestions };
         });
 

@@ -1,3 +1,3 @@
-Servicios de aplicación y sus helpers de Home.
-Leé [docs/features/inicio.md](../../../../docs/features/inicio.md).
-Copiá de [HomeRegistration.cs](HomeRegistration.cs).
+Servicio del inicio y «Para resolver».
+Leé [Inicio](../../../../docs/features/inicio.md).
+Copiá de [HomeService.cs](HomeService.cs).

@@ -45,9 +45,13 @@ public static class ConversationCasePolicy
     }
 
     public static ConversationAgentCase[] ActiveCases(ConversationAgentConfig config, StructuredConversationInbox inbox, ConversationInputKind? input) =>
-        [.. config.Cases.Where(item => item.Active && Allows(config, inbox, item.Action.Kind) && (item.Input == ConversationInputKind.Any || item.Input == input)
+        [.. config.Cases.Where(item => item.Active && Allows(config, inbox, item.Action.Kind) && AppliesToInput(item, input)
                 && (item.Audience == ConversationCaseAudience.Both
                     || (item.Audience == ConversationCaseAudience.Customers && inbox == StructuredConversationInbox.Customers)
                     || (item.Audience == ConversationCaseAudience.Internal && inbox == StructuredConversationInbox.Internal)))
             .OrderBy(item => item.IsFallback == true).ThenBy(item => item.Position).ThenBy(item => item.Id)];
+
+    private static bool AppliesToInput(ConversationAgentCase item, ConversationInputKind? input) =>
+        item.Input == input || item.Input == ConversationInputKind.Any &&
+            (input != ConversationInputKind.Document || item.IsFallback == true);
 }

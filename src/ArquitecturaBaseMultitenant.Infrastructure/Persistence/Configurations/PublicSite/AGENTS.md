@@ -1,3 +1,3 @@
-Configuraciones EF del esquema sitio público.
-Leé [docs/features/sitio-publico.md](../../../../../docs/features/sitio-publico.md).
+Configuraciones EF del esquema del sitio público.
+Leé [persistencia-ef](../../../../../docs/rules/persistencia-ef.md) y [multitenancy](../../../../../docs/rules/multitenancy.md).
 Copiá de [PublicPageConfiguration.cs](PublicPageConfiguration.cs).

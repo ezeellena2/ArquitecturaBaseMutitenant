@@ -335,7 +335,7 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
     [Fact]
     public async Task Rls_isolates_flow_bindings_across_organizations_and_migration_roundtrips_with_data_guard()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
@@ -415,6 +415,7 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
 
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Equal("A WhatsApp Flow binding cannot be represented by the previous schema.", refused.MessageText);
         Assert.True(await IsRlsForcedAsync(isolated.AdminConnectionString));
 
         // Sin filas, Down baja limpio y Up vuelve a crear la tabla con RLS forzada, permisos y sin cambios pendientes del modelo.

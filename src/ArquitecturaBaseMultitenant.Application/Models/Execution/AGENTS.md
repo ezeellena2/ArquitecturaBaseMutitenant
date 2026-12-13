@@ -1,3 +1,3 @@
-Modelos de entrada y salida de contexto de ejecución.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
+Contexto de ejecución (hoy vacía; el actor vive en `Models/Request`).
+Leé [capas-y-flujo](../../../../docs/rules/capas-y-flujo.md).
 Copiá de [ExecutionActor.cs](../Request/ExecutionActor.cs).

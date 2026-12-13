@@ -1,3 +1,3 @@
-Servicios de aplicación y sus helpers de ingreso.
-Leé [docs/features/identidad.md](../../../../docs/features/identidad.md).
-Copiá de [AccessSwitchPolicy.cs](AccessSwitchPolicy.cs).
+Servicios del ingreso, el registro y la recuperación de cuenta.
+Leé [Identidad](../../../../docs/features/identidad.md) y [guardado](../../../../docs/rules/guardado.md).
+Copiá de [AccountService.cs](AccountService.cs).

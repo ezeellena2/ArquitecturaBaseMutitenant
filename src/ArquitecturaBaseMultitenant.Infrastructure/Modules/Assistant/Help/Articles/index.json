@@ -253,6 +253,21 @@
     }
   },
   {
+    "topicKey": "forms.documents",
+    "routeKey": "business.forms.documents",
+    "accesses": ["Business"],
+    "permission": "formrecords.read",
+    "module": "forms",
+    "titles": {
+      "es": "Documentos recibidos",
+      "en": "Received documents"
+    },
+    "files": {
+      "es": "forms/documents.es.md",
+      "en": "forms/documents.en.md"
+    }
+  },
+  {
     "topicKey": "platform.formTemplates",
     "routeKey": "platform.formTemplates",
     "accesses": ["Platform"],

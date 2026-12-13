@@ -18,12 +18,16 @@ internal sealed class WhatsAppAssistantActionConfiguration : IEntityTypeConfigur
         builder.Property(action => action.Kind).HasMaxLength(TextLimits.ShortName);
         builder.Property(action => action.State).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(action => action.Details).HasColumnName("Why").HasConversion(WhatsAppChatContentConverter.Organization);
+        builder.Property(action => action.Proposal).HasConversion(WhatsAppChatContentConverter.Organization);
         builder.Property(action => action.QuotaWindowKey).HasMaxLength(WindowQuotaKey.WindowKeyMaxLength);
         builder.Property(action => action.QuotaSubjectHash).HasMaxLength(WindowQuotaKey.SubjectHashLength);
         builder.HasIndex(action => new { action.TenantId, action.ChatId, action.TurnId, action.Position }).IsUnique();
         builder.HasIndex(action => new { action.TenantId, action.OutboxMessageId }).IsUnique().HasFilter("\"OutboxMessageId\" IS NOT NULL");
         builder.HasIndex(action => new { action.TenantId, action.MessageId }).IsUnique().HasFilter("\"MessageId\" IS NOT NULL");
         builder.HasIndex(action => new { action.TenantId, action.ChatId, action.DecidedAtUtc, action.Id });
+        builder.HasIndex(action => new { action.TenantId, action.ChatId, action.DecidedAtUtc, action.Id },
+                "IX_WhatsAppAssistantActions_LatestProposal")
+            .HasFilter("\"ProposalId\" IS NOT NULL");
         builder.HasIndex(action => new { action.TenantId, action.DecidedAtUtc, action.Id })
             .HasFilter("\"Why\" IS NOT NULL");
         builder.HasIndex(action => new { action.TenantId, action.ChatId, action.DefinitionId, action.DeclinedAtUtc })

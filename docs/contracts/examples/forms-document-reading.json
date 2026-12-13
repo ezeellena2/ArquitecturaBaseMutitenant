@@ -1,0 +1,124 @@
+{
+  "examples": [
+    {
+      "name": "Confirmación humana de un documento corregido",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 200,
+      "body": {
+        "recordId": "00000000-0000-4000-8000-000000000001",
+        "displayNumber": "ACT-000001",
+        "version": 1
+      }
+    },
+    {
+      "name": "Precisión por pregunta con lecturas y correcciones",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/reading/stats",
+      "status": 200,
+      "body": {
+        "confirmedRun": 2,
+        "precision": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000002",
+            "label": "Resumen",
+            "read": 3,
+            "confirmed": 2,
+            "corrected": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sin permiso para ver las correcciones",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/reading/examples",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No tenés permiso para realizar esta acción.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Http.Forbidden"
+      }
+    },
+    {
+      "name": "Corrección con valor leído, confirmado y persona revisora",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/reading/examples",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "documentId": "00000000-0000-4000-8000-000000000003",
+            "fieldId": "00000000-0000-4000-8000-000000000002",
+            "proposed": {
+              "kind": "text",
+              "text": "Leído"
+            },
+            "confirmed": {
+              "kind": "text",
+              "text": "Corregido"
+            },
+            "correctedBy": "Lucía Revisora",
+            "correctedAtUtc": "2026-11-27T12:00:00Z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Página de correcciones por encima del máximo",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/reading/examples",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Precisión de una organización ajena",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/reading/stats",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Correcciones de una organización ajena",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/reading/examples",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    }
+  ]
+}

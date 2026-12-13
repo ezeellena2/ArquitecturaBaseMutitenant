@@ -469,5 +469,8 @@ public sealed record FormDashboardSettingsResponse(
 public sealed record FormRecordSourceDocumentResponse(Guid Id, string FileName,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReviewedBy = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? AutoLoadedAtUtc { get; init; }
+
     public override string ToString() => nameof(FormRecordSourceDocumentResponse);
 }

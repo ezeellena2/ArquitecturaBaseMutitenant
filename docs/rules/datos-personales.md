@@ -1,38 +1,49 @@
 # Términos, privacidad y datos personales
 
-**Regla:** El uso exige aceptar términos y privacidad vigentes, con versión y fecha registradas. LoginMethods es la fuente única de contactos de ingreso. La baja conserva auditoría y elimina o anonimiza datos según su política.
+**Regla:** usar la plataforma exige aceptar los términos y la privacidad vigentes, con versión y fecha registradas. `LoginMethods` es la única fuente de los contactos de ingreso, y la baja conserva la auditoría y borra o anonimiza cada dato según su política.
 
 ## Cómo se hace
-- LegalDocuments/LegalDocumentContents conservan cada versión publicada por idioma; no se editan.
-- LegalAcceptances guarda cuenta, documento, versión, fecha UTC, IP y user agent; al eliminar la cuenta conserva la prueba y retira IP/agente.
-- Registro guarda consentimiento explícito vigente en la misma UoW que crea identidad; Google usa formulario POST con antiforgery.
-- LegalAcceptanceMiddleware bloquea con 403 Legal.AcceptanceRequired la identidad autenticada que debe aceptar una versión nueva.
-- Los [recorridos de registro, invitaciones, métodos y baja](../features/identidad.md) definen sus contratos y excepciones.
-- Un módulo con datos personales registra IAccountDeletionParticipant; trabaja dentro del alcance y UoW del llamador, sin Enter ni SaveChanges propios.
-- Cada paso de baja es idempotente; la identidad se anonimiza, los contactos se liberan y la auditoría se conserva.
-- La copia compartida y su retención legal se definen en [Personal](../features/personal.md); nunca se atribuye historia al dueño actual de un contacto.
-- La exportación personal prevista usa solo datos de la cuenta, su espacio y su lado compartido; [WhatsApp](../features/whatsapp.md) mantiene su inventario.
-- Rechazos por destino ocupado/inexistente no emiten códigos ficticios ni avisos al dueño; el resultado privado del operador exige probar su identidad.
-- **Retención de los datos del ingreso** ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)): códigos a los 30 días; ingresos a los 12 meses, salvo el último exitoso de cada cuenta («Último ingreso»); autorizaciones y tokens de OpenIddict a los 14 días de vencidos o revocados; invitaciones cerradas a los 30 días, salvo la última de cada destino de cada persona invitada, y nunca una pendiente. Se purga por lotes de 500, en transacciones cortas y por condición (sin auditoría por fila), sin un rol que saltee RLS: `IdentityRetentionJob` en el scope global y `InvitationRetentionJob` con `TenantJobRunner`. Una purga recorre todas las organizaciones, también las suspendidas y las cerradas (`RunBusinessesAsync`): la retención no depende de que estén activas. El log de cada purga dice cuántas filas borró, nunca cuáles. Los plazos salen de «Privacidad y retención» de la configuración de Plataforma (decisión 272, `IPlatformSettingsReader.FindRetentionPeriodsAsync`), y sin configuración, de `IdentityRetentionPeriods.Default`.
-- **Cada tabla del núcleo con datos personales nombra quién la purga,** o por qué se conserva (la auditoría, la prueba legal, la identidad anonimizada), en `PersonalDataPurgeTests`. `PersonalDataPurgeTests` arma solo el modelo del núcleo. Un módulo que nace con tablas con datos personales suma su propia guarda con el mismo criterio, como Formularios con `FormsPersonalDataPurgeTests` (E12), con las pistas del núcleo y las suyas cuando una columna guarda datos de una persona sin decirlo en su nombre (`TextValue`, `MemberId` y `FileName`). El Asistente y WhatsApp deciden su retención y la prueban sus tests (ADR 0062).
-- **Los chats de WhatsApp de una organización** guardan el contenido de cada mensaje los días que elige la organización en su configuración de WhatsApp (90 de entrada, de 1 al máximo que fija Plataforma, 3650 de entrada), y los de Plataforma, los de la suya (decisión 272, que cambia la D4 de [WhatsApp](../features/whatsapp.md)); un mensaje vencido queda sin contenido, y la vista previa y la copia vinculada vencen con él (`WhatsAppMessageRetentionJob`, cada organización con `TenantJobRunner`). Su contenido va cifrado con la clave de la instalación atada a la organización ([ADR 0065](../decisions/0065-contenido-del-chat-cifrado.md)): una copia de la base sin el certificado no lo lee. La ubicación y el texto de un envío de formulario se vacían antes, al cerrar la captura o al vencer el envío (E14). En la baja, la copia vinculada sigue la política de [Personal](../features/personal.md).
-- **Los comprobantes fiscales** (ARCA, decisión 246, sin programar): el comprobante, su pedido, su PDF y la numeración se conservan durante el plazo fiscal que fija el negocio. No los borran desconectar ARCA, quitar el módulo ni un pedido de borrado de datos personales; la purga al vencer el plazo queda para después.
+1. **Legales:** `LegalDocuments` y `LegalDocumentContents` guardan cada versión publicada por idioma, y no se editan.
+2. **Aceptación:** `LegalAcceptances` guarda la cuenta, el documento, la versión, la fecha UTC, la IP y el agente del navegador. Al eliminar la cuenta se conserva la prueba y se retiran la IP y el agente.
+3. **Registro:** el consentimiento explícito vigente se guarda en la misma unidad de trabajo que crea la identidad; Google entra por un formulario `POST` con antiforgery.
+4. **Versión nueva:** `LegalAcceptanceMiddleware` responde 403 `Legal.AcceptanceRequired` a quien tiene que aceptarla.
+5. **Contactos de ingreso:** se agregan y cambian con `LoginMethodEditor`, probando la posesión. Los recorridos de registro, invitaciones, métodos y baja están en [Identidad](../features/identidad.md).
+6. **Baja:** un módulo con datos personales registra un `IAccountDeletionParticipant`, que trabaja dentro del alcance y la unidad de trabajo de quien lo llama, sin `Enter` ni `SaveChanges` propios. Cada paso es idempotente: la identidad se anonimiza, los contactos se liberan y la auditoría queda.
+7. **Toda tabla con datos personales** nombra quién la purga o por qué se conserva (la auditoría, la prueba legal, la identidad anonimizada): el núcleo, en `PersonalDataPurgeTests`; un módulo, en su propia guarda, como `FormsPersonalDataPurgeTests`.
+
+### Retención de los datos del ingreso ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md))
+- Los plazos salen de «Privacidad y retención» de la configuración de Plataforma (`IPlatformSettingsReader.FindRetentionPeriodsAsync`), y sin configuración, de `IdentityRetentionPeriods.Default`.
+- Se purgan los códigos, los ingresos (salvo el último exitoso de cada cuenta), las autorizaciones y tokens vencidos o revocados, y las invitaciones cerradas (salvo la última de cada destino de cada persona invitada; nunca una pendiente).
+- Por lotes de 500, en transacciones cortas, por condición y sin auditoría por fila, y sin un rol que saltee RLS: `IdentityRetentionJob` en el alcance global e `InvitationRetentionJob` con `TenantJobRunner`.
+- La purga recorre todas las organizaciones, también las suspendidas y las cerradas (`RunBusinessesAsync`). Su log dice cuántas filas borró, nunca cuáles.
+
+### Otros datos
+- **Datos compartidos:** la copia de la persona y su retención legal están en [Personal](../features/personal.md). Nunca se atribuye historia al dueño actual de un contacto.
+- **Chats de WhatsApp:** el contenido se guarda cifrado ([ADR 0065](../decisions/0065-contenido-del-chat-cifrado.md)) los días que elige cada organización, dentro del máximo de Plataforma; el detalle está en [WhatsApp](../features/whatsapp.md).
+- **Exportación personal (prevista):** solo los datos de la cuenta, de su espacio y de su lado de lo compartido.
+- **Rechazos por un destino ocupado o inexistente:** no mandan códigos ficticios ni avisan al dueño; el resultado privado para el operador exige que pruebe su identidad.
+- **Comprobantes fiscales (sin programar):** se conservan durante el plazo fiscal; no los borran desconectar el proveedor, quitar el módulo ni un pedido de borrado.
 
 ## Prohibido
-- Aceptación booleana sin versión/fecha; editar legales publicados; borrar auditoría o identidad física.
-- Saltear la gracia de baja; exportar datos empresariales como personales.
-- Contactos de ingreso fuera de LoginMethods o escribir las copias de AspNetUsers a mano.
-- Activar métodos sin probar posesión; vincular Google sin OAuth/sesión; dejar la cuenta sin respaldo propio o activo.
-- Una tabla nueva con datos personales sin purga declarada, o una purga con un rol que saltee RLS.
+| Qué | Por qué | Lo frena |
+|---|---|---|
+| Una aceptación booleana sin versión ni fecha, o editar un legal publicado | se pierde la prueba de qué aceptó | `LegalAcceptanceTests` |
+| Borrar la auditoría o la identidad física en la baja | la historia tiene que seguir nombrando a alguien | `IdentityRetentionTests` |
+| Saltear la gracia de la baja, o exportar datos de una empresa como personales | la persona puede arrepentirse; lo de la empresa no es suyo | la revisión (ningún test) |
+| Leer o escribir contactos de ingreso fuera de `LoginMethods`, o las copias de `AspNetUsers` a mano | una sola fuente de verdad | `IdentityStorageAccessTests` |
+| Activar un método sin probar la posesión, o dejar la cuenta sin un método propio activo | se toma una cuenta ajena | la revisión (ningún test) |
+| Una tabla con datos personales sin purga declarada, o purgar con un rol que saltea RLS | el dato quedaría para siempre o cruzaría organizaciones | `PersonalDataPurgeTests` |
 
 ## Copiá de
-- `Domain/Legal/LegalDocument.cs` y `LegalAcceptance.cs` (E3).
-- `Domain/Authentication/LoginMethod.cs` y `Application/Services/Identity/LoginMethodEditor.cs` (E3).
+- `Domain/Legal/LegalDocument.cs` y `LegalAcceptance.cs`.
+- `Domain/Authentication/LoginMethod.cs` y `Application/Services/Identity/LoginMethodEditor.cs`.
 
 ## Lo verifica
-- `IdentityStorageAccessTests` (E2), `SensitiveToStringLoggingTests` (E0), `PersonalDataPurgeTests` (E12, ADR 0062).
-- `IdentityRetentionTests` (E12) e `InvitationRetentionTests` (E12), de integración: cada plazo, la última que queda, dos organizaciones sin cruce y la auditoría que sigue nombrando a quien no tiene nombre; `InvitationRetentionAdversarialTests` (E12), una organización suspendida o cerrada también se purga, e `IdentityRetentionAdversarialTests` (E12), el log dice cuántos tokens y autorizaciones podó.
-- `FormsPersonalDataPurgeTests` (E12): cada tabla de Formularios con datos personales dice quién la purga o por qué se conserva, con las pistas del núcleo y las que suma cada etapa.
+- `PersonalDataPurgeTests` (E12): cada tabla del núcleo con datos personales dice quién la purga o por qué se conserva.
+- `IdentityRetentionTests` (E12): cada plazo, la última que queda, dos organizaciones sin cruce y la auditoría que sigue nombrando a quien ya no tiene nombre.
+- `InvitationRetentionAdversarialTests` (E12): una organización suspendida o cerrada también se purga.
+- `IdentityStorageAccessTests` (E2): solo los adaptadores declarados leen las tablas globales de identidad.
+- `SensitiveToStringLoggingTests` (E0): un pedido con datos personales no los muestra al loguearse.
 
 ## Detalle
-[Identidad](../features/identidad.md), [Personal](../features/personal.md), [ADR 0035](../decisions/0035-baja-de-cuenta.md) y [ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md).
+[Identidad](../features/identidad.md) · [Personal](../features/personal.md) · [ADR 0035](../decisions/0035-baja-de-cuenta.md) · [ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)

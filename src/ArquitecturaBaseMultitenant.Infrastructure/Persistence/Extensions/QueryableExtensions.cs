@@ -160,7 +160,15 @@ public static class QueryableExtensions
     public static IQueryable<T> ApplySearch<T>(
         this IQueryable<T> query,
         string? search,
-        params Expression<Func<T, string?>>[] searchableFields)
+        params Expression<Func<T, string?>>[] searchableFields) =>
+        FilterByText(query, search, entireField: false, searchableFields);
+
+    internal static IQueryable<T> ApplyExactSearch<T>(
+        this IQueryable<T> query, string search, Expression<Func<T, string?>> searchableField) =>
+        FilterByText(query, search, entireField: true, searchableField);
+
+    private static IQueryable<T> FilterByText<T>(
+        IQueryable<T> query, string? search, bool entireField, params Expression<Func<T, string?>>[] searchableFields)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(searchableFields);
@@ -175,7 +183,8 @@ public static class QueryableExtensions
         }
 
         var parameter = Expression.Parameter(typeof(T), "entry");
-        var rawPattern = $"%{EscapeLike(search.Trim())}%";
+        var escaped = EscapeLike(search.Trim());
+        var rawPattern = entireField ? escaped : $"%{escaped}%";
         Expression<Func<string>> patternAccessor = () => rawPattern;
         var normalizedPattern = Expression.Call(UnaccentMethod, Expression.Call(patternAccessor.Body, LowerMethod));
         var efFunctions = Expression.Property(null, typeof(EF), nameof(EF.Functions));

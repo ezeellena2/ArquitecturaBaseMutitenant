@@ -1,3 +1,3 @@
-Modelos de entrada y salida.
-Leé [docs/rules/numeros-y-moneda.md](../../../docs/rules/numeros-y-moneda.md).
-Copiá de [OrganizationAuditModels.cs](Auditing/OrganizationAuditModels.cs).
+Modelos de entrada y salida, un subdirectorio por área.
+Leé [capas-y-flujo](../../../docs/rules/capas-y-flujo.md) y [paginado-y-busqueda](../../../docs/rules/paginado-y-busqueda.md).
+Copiá de [ListRolesRequest.cs](Roles/ListRolesRequest.cs).

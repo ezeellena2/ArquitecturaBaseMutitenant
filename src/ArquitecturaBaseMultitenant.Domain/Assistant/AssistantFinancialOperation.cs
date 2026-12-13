@@ -22,6 +22,8 @@ public sealed class AssistantFinancialOperation : Entity
     public Money ReservedCost { get; private set; } = null!;
     public AssistantPriceSnapshot Price { get; private set; } = null!;
     public AssistantPriceSnapshot? TitlePrice { get; private set; }
+    public AssistantPriceSnapshot? AuthoringPrice { get; private set; }
+    public int? AuthoringAfterSequence { get; private set; }
     public AssistantFinancialState State { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime? CompletedAtUtc { get; private set; }
@@ -61,6 +63,33 @@ public sealed class AssistantFinancialOperation : Entity
     }
     public bool IsBoundTo(AssistantFinancialBinding binding) => UserId == binding.UserId && Access == binding.Access
         && ScopeTenantId == binding.ScopeTenantId && ChannelId == binding.ChannelId && ChannelConversationId == binding.ChannelConversationId;
+
+    /// <summary>El costo de los pasos de autoría pertenece a la misma consulta ya invocada, con una tarifa independiente.</summary>
+    public bool TrySealAuthoringPrice(int afterSequence, AssistantPriceSnapshot price, Money reservation)
+    {
+        ArgumentNullException.ThrowIfNull(price);
+        ArgumentNullException.ThrowIfNull(reservation);
+        if (State != AssistantFinancialState.Invoked || Access != Access.Business || UserId is null || AuthoringPrice is not null)
+            return false;
+        if (afterSequence <= 0 || reservation.Amount < ReservedCost.Amount || reservation.Round(12).Amount != reservation.Amount
+            || !reservation.Currency.Equals(ReservedCost.Currency) || !price.Input.Currency.Equals(ReservedCost.Currency))
+            throw new ArgumentException("A handoff reserves at least the original amount in the same currency.");
+        AuthoringPrice = price;
+        AuthoringAfterSequence = afterSequence;
+        ReservedCost = reservation;
+        return true;
+    }
+
+    public bool UsesAuthoringPriceFor(int sequence) => AuthoringAfterSequence is { } cut && sequence > cut;
+
+    public AssistantPriceSnapshot PriceForCall(int sequence, bool title)
+    {
+        if (title) return TitlePrice ?? throw new InvalidOperationException("The turn did not reserve a title call.");
+        return UsesAuthoringPriceFor(sequence)
+            ? AuthoringPrice ?? throw new InvalidOperationException("The authoring call has no sealed price.")
+            : Price;
+    }
+
     public void MarkInvoked()
     {
         if (State != AssistantFinancialState.Reserved) throw new InvalidOperationException("A released or completed reservation cannot invoke a provider.");

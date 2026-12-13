@@ -55,12 +55,12 @@ internal sealed class FormRecordService(
                         var result = await writer.WriteAsync(new FormRecordWriteRequest(capture), nowUtc, innerCt);
                         if (result.IsFailure) return result.Error;
                         var outcome = result.Value;
-                        if (outcome.NewQuestions is not { } questions)
+                        if (outcome.NewQuestions is null)
                             return await MatchCaptureAsync(outcome.Snapshot, capture, retained, innerCt);
 
                         hiddenFields = outcome.Snapshot.HiddenFieldIds;
                         linkedFiles = VisibleFiles(capture.Files, hiddenFields);
-                        var linked = fileWriter.Add(outcome.Snapshot.RecordId, questions, outcome.MaxFileBytes, linkedFiles);
+                        var linked = await fileWriter.AddWithOriginalAsync(outcome, outcome.MaxFileBytes, linkedFiles, innerCt);
                         if (linked.IsFailure) return linked.Error;
                         mayHaveCommitted = linkedFiles.Count != 0;
                         return outcome.Snapshot;
@@ -100,7 +100,7 @@ internal sealed class FormRecordService(
             if (snapshot.HiddenFieldIds.Length > 0)
                 expectedFiles = [.. expectedFiles.Where(file => !snapshot.HiddenFieldIds.Contains(file.FieldId))];
             if (!FormRecordWriter.MatchesExistingSnapshot(snapshot, capture)
-                || !await fileWriter.MatchesAsync(snapshot.RecordId, expectedFiles, ct))
+                || !await fileWriter.MatchesAsync(snapshot.RecordId, expectedFiles, ct, capture.SourceAttachmentFieldId))
                 return FormRecordErrors.ReplayConflict;
 
             var culture = await ResolveCultureAsync(capture, ct);
@@ -111,7 +111,7 @@ internal sealed class FormRecordService(
         StructuredRecordCapture capture, HashSet<string> retained, CancellationToken ct)
     {
         var sameFiles = await fileWriter.MatchesCaptureAsync(snapshot.RecordId,
-            VisibleFiles(capture.Files, snapshot.HiddenFieldIds), retained, ct);
+            VisibleFiles(capture.Files, snapshot.HiddenFieldIds), retained, ct, capture.SourceAttachmentFieldId);
         return sameFiles && FormRecordWriter.MatchesExistingSnapshot(snapshot, capture)
             ? snapshot
             : FormRecordErrors.ReplayConflict;

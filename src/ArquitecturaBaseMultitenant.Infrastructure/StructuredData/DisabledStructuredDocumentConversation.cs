@@ -1,0 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
+
+internal sealed class DisabledStructuredDocumentConversation : IStructuredDocumentConversation, IStructuredDocumentChoiceSink { }

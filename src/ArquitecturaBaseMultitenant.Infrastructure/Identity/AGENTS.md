@@ -1,3 +1,3 @@
-Adaptadores técnicos de identidad.
-Leé [docs/features/identidad.md](../../../docs/features/identidad.md).
-Copiá de [ApplicationUser.cs](ApplicationUser.cs).
+Adaptadores de identidad: usuario, ingreso y lectores de cuenta.
+Leé [Identidad](../../../docs/features/identidad.md) y [datos-personales](../../../docs/rules/datos-personales.md).
+Copiá de [UserStatusReader.cs](UserStatusReader.cs).

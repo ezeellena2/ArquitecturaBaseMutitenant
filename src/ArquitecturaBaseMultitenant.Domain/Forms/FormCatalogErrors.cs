@@ -51,6 +51,10 @@ public static class FormCatalogErrors
             new Dictionary<string, string[]> { [$"items.{index}.value"] = [ValueInvalidCode + "." + valueType] }, ErrorType.Validation);
     public const string MoveOutOfRangeCode = "Forms.Catalog.MoveOutOfRange";
     public static readonly Error MoveOutOfRange = Error.Conflict(MoveOutOfRangeCode, "It can't move any further.");
+    public const string NotProposedCode = "Forms.Catalog.NotProposed";
+    public static readonly Error NotProposed = Error.Conflict(NotProposedCode, "That catalog isn't waiting for approval.");
+    public const string ApprovalPendingCode = "Forms.Catalog.ApprovalPending";
+    public static readonly Error ApprovalPending = Error.Conflict(ApprovalPendingCode, "To activate it, use “Approve and activate”.");
     public const string InactiveCode = "Forms.Catalog.Inactive";
     public static readonly Error Inactive = Error.Conflict(InactiveCode, "The catalog is deactivated.");
     public const string WrongSourceCode = "Forms.Catalog.WrongSource";

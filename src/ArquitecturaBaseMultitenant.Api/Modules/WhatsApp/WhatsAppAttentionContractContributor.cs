@@ -37,6 +37,7 @@ internal sealed partial class WhatsAppAttentionContractContributor(IEnumerable<I
         ("WhatsAppNumberSelectionResponse", "candidates", 100),
         ("WhatsAppChatMessageFormResponse", "values", WhatsAppFeature.MaxFlowQuestions),
         ("WhatsAppChatMessageFormResponse", "files", StructuredRecordFileResponse.MaxFilesPerResponse),
+        ("WhatsAppFormDocumentPrefillResponse", "fieldLabels", WhatsAppFeature.MaxFlowQuestions),
     ];
 
     private static readonly (string Schema, string Property, int MaxLength)[] Lengths =

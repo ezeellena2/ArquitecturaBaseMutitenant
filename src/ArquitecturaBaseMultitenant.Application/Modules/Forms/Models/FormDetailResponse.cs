@@ -51,6 +51,10 @@ public sealed record FormQuestionResponse(Guid FieldId, FormQuestionType Type, s
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FormPhotoSource? PhotoSource { get; init; }
 
+    /// <summary>Nombre del catálogo existente en la vista previa de autoría cuando la persona puede leerlo.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CatalogName { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MinFiles { get; init; }
 

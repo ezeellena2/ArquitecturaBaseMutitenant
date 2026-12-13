@@ -32,7 +32,7 @@ public sealed class FormsPermissionUpgradeTests
     [Fact]
     public async Task Existing_owners_receive_the_missing_forms_permissions_once_and_other_roles_do_not()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(factory, client, Ct);

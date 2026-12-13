@@ -1,3 +1,3 @@
-Adaptadores HTTP de uso común / logs.
-Leé [docs/rules/logs.md](../../../../docs/rules/logs.md).
+`OperationLog` y los logs de excepción.
+Leé [logs](../../../../docs/rules/logs.md).
 Copiá de [OperationLog.cs](OperationLog.cs).

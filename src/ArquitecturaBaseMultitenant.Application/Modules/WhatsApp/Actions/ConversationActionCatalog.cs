@@ -27,7 +27,8 @@ internal sealed class ConversationActionCatalog
     internal WhatsAppConversationMenu Seal(ConversationAgentConfig config, StructuredConversationInbox inbox,
         ConversationInputKind? input, IReadOnlyList<StructuredFormOfferCandidate> candidates, string culture)
     {
-        var cases = ConversationCasePolicy.WithOfferedForms(ConversationCasePolicy.ActiveCases(config, inbox, input), candidates).ToArray();
+        var cases = ConversationCasePolicy.WithOfferedForms(ConversationCasePolicy.ActiveCases(config, inbox, input), candidates)
+            .Where(item => _strategies[item.Action.Kind].CanSealInCaseMenu).ToArray();
         var available = cases.Select(item => item.Action.Kind).ToHashSet();
         if (ConversationCasePolicy.Allows(config, inbox, ConversationActionKind.Handoff)) available.Add(ConversationActionKind.Handoff);
         if (ConversationCasePolicy.Allows(config, inbox, ConversationActionKind.Ignore)) available.Add(ConversationActionKind.Ignore);

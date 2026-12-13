@@ -166,7 +166,12 @@ internal sealed class QueuedMessageContributorsExtension(
         {
             if (listener.IsEnabled is not null && !listener.IsEnabled(serviceProvider))
             {
-                _ = transport?.Queues[listener.QueueName];
+                if (transport is not null)
+                {
+                    var endpoint = transport.Queues[transport.MaybeCorrectName(listener.QueueName)];
+                    endpoint.EndpointName = listener.QueueName;
+                }
+
                 continue;
             }
 

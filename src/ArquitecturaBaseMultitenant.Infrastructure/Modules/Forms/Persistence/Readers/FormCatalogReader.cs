@@ -78,7 +78,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
     {
         var tenantId = tenantContext.RequiredTenantId;
         var catalogs = context.Set<FormCatalog>().AsNoTracking().Where(catalog => catalog.TenantId == tenantId && catalog.Id == catalogId);
-        var row = await Project(catalogs).SingleOrDefaultAsync(ct);
+        var row = await Project(catalogs, includeProposal: true).SingleOrDefaultAsync(ct);
         return row is null ? null : ToSummary(row);
     }
 
@@ -464,8 +464,10 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         items.Select(item => new FormCatalogOptionRow(item.Id, item.Code, item.CodeNormalized, item.Text, item.Position, item.IsActive));
 
     // Sin ordenar por estado ni por Lo usan, esas columnas no se calculan: se resuelven al leer solo las filas de la página.
-    private static IQueryable<CatalogProjection> Project(IQueryable<FormCatalog> catalogs, bool includePresentation = false) =>
-        Project(catalogs.Select(catalog => new CatalogWithStatus { Catalog = catalog, Status = 0, UsedByCount = 0 }), includePresentation);
+    private static IQueryable<CatalogProjection> Project(IQueryable<FormCatalog> catalogs, bool includePresentation = false,
+        bool includeProposal = false) =>
+        Project(catalogs.Select(catalog => new CatalogWithStatus { Catalog = catalog, Status = 0, UsedByCount = 0 }),
+            includePresentation, includeProposal);
 
     private IQueryable<CatalogProjection> ProjectWithStatus(Guid tenantId, IQueryable<FormCatalog> catalogs,
         bool contactsChannelAvailable) =>
@@ -485,7 +487,8 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
                     active.FormId == reference.FormId && active.IsActiveVersion))),
         }));
 
-    private static IQueryable<CatalogProjection> Project(IQueryable<CatalogWithStatus> catalogs, bool includePresentation = false) =>
+    private static IQueryable<CatalogProjection> Project(IQueryable<CatalogWithStatus> catalogs, bool includePresentation = false,
+        bool includeProposal = false) =>
         catalogs.Select(row => new CatalogProjection
         {
             Id = row.Catalog.Id,
@@ -495,6 +498,8 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             ValueType = row.Catalog.ValueType,
             Filters = row.Catalog.Filters,
             IsActive = row.Catalog.IsActive,
+            ProposalState = row.Catalog.ProposalState,
+            Proposal = includeProposal ? row.Catalog.Proposal : null,
             TotalItems = row.Catalog.OptionCount,
             ActiveItems = row.Catalog.ActiveOptionCount,
             OptionsCount = row.Catalog.Source == FormCatalogSource.Manual ? row.Catalog.OptionCount : null,
@@ -550,7 +555,11 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
 
     private static FormCatalogStoredRow ToSummary(CatalogProjection row) => new(row.Id, row.Name, row.Description, row.Source,
         row.ValueType, row.Filters is null ? null : Domain.Forms.FormCatalogFilters.FromJson(row.Filters), row.IsActive, row.TotalItems,
-        row.ActiveItems, DateTime.SpecifyKind(row.ModifiedAtUtc, DateTimeKind.Utc), row.ModifiedBy, row.Version);
+        row.ActiveItems, DateTime.SpecifyKind(row.ModifiedAtUtc, DateTimeKind.Utc), row.ModifiedBy, row.Version)
+    {
+        ProposalState = row.ProposalState,
+        Proposal = row.Proposal is { } proposal ? FormCatalogProposal.FromJson(proposal) : null,
+    };
 
     /// <summary>Un catálogo con lo que se ordena y se cuenta en la base.</summary>
     private sealed class CatalogProjection
@@ -562,6 +571,8 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         public FormCatalogValueType ValueType { get; init; }
         public string? Filters { get; init; }
         public bool IsActive { get; init; }
+        public FormCatalogProposalState? ProposalState { get; init; }
+        public string? Proposal { get; init; }
         public int TotalItems { get; init; }
         public int ActiveItems { get; init; }
         public int? OptionsCount { get; init; }

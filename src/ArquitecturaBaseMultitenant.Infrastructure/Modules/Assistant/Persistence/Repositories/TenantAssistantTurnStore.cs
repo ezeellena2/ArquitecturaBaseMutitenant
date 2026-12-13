@@ -20,9 +20,10 @@ internal sealed class TenantAssistantTurnStore(ApplicationDbContext db, ITenantC
         var tracked = Db.Set<AssistantMessage>().Local.SingleOrDefault(value => value.Id == turn.AssistantMessageId && value.TenantId == tenant.RequiredTenantId);
         if (tracked is not null && Db.Entry(tracked).State == EntityState.Unchanged) Db.Entry(tracked).State = EntityState.Detached;
         var accessValue = access.ToString();
+        // El estado se actualiza en el mensaje del asistente. Sólo un mensaje del usuario puede tener audio.
         var row = await Db.Set<AssistantMessage>().FromSqlInterpolated($"""
             SELECT m."TenantId", m."Id", m."ConversationId", m."Role", m."Status", m."CreatedAtUtc", m."SubjectUserIds", m."PrivacySubjectsKnown", m.xmin,
-              NULL::text AS "Text", NULL::boolean AS "PositiveFeedback", NULL::text AS "ToolKey",
+              NULL::uuid AS "AudioRequestId", NULL::text AS "Text", NULL::boolean AS "PositiveFeedback", NULL::text AS "ToolKey",
               NULL::bigint AS "ToolDurationMilliseconds", NULL::text AS "ToolState", NULL::text AS "LinksJson", NULL::jsonb AS "SubjectLabelsJson"
             FROM tenant."AssistantMessages" m
             JOIN tenant."AssistantConversations" c ON c."TenantId" = m."TenantId" AND c."Id" = m."ConversationId"

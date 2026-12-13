@@ -36,6 +36,21 @@ public static class FormsModule
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
         services.AddSingleton<IAuditTextSource, FormsAuditTextSource>();
         services.AddScoped<IFormCatalogService, FormCatalogService>();
+        services.AddScoped<FormCatalogCreator>();
+        services.AddScoped<FormAuthoringGuard>();
+        services.AddScoped<FormAuthoringBuilder>();
+        services.AddScoped<FormAuthoringExampleBuilder>();
+        services.AddScoped<FormDocumentAuthoringLibraryResolver>();
+        services.AddScoped<FormDocumentAuthoringPolicy>();
+        services.AddScoped<FormDocumentAuthoringBuilder>();
+        services.AddScoped<FormDocumentDraftWriter>();
+        services.AddScoped<IFormDocumentAuthoringService, FormDocumentAuthoringService>();
+        services.AddScoped<IDurableIdempotencyContributor, FormDocumentDraftIdempotencyContributor>();
+        services.AddScoped<IStructuredAuthoring, FormStructuredAuthoring>();
+        services.AddScoped<IStructuredAuthoringCreator, FormStructuredAuthoringCreator>();
+        services.AddScoped<FormProposalCreator>();
+        services.AddScoped<IFormProposalService, FormProposalService>();
+        services.AddScoped<IFormReadingEvidenceService, FormReadingEvidenceService>();
         services.AddScoped<IFormTemplateCategoryService, FormTemplateCategoryService>();
         services.AddScoped<IFormTemplateService, FormTemplateService>();
         services.AddScoped<FormTemplateAuditWriter>();
@@ -58,10 +73,14 @@ public static class FormsModule
         services.AddScoped<FormPersonDataEditor>();
         services.AddScoped<FormPersonDataValueEditor>();
         services.AddScoped<FormCatalogFileResolver>();
+        services.AddScoped<FormCatalogImportAuthoringPolicy>();
+        services.AddScoped<FormCatalogSpreadsheetAuthoringBuilder>();
         services.AddScoped<IAssistantActionSource, FormCatalogActionSource>();
+        services.AddScoped<IAssistantActionSource, FormCatalogProposalActionSource>();
         services.AddScoped<IAssistantActionSource, FormPersonDataActionSource>();
         services.AddScoped<IAssistantActionSource, FormDefinitionActionSource>();
         services.AddScoped<IAssistantActionSource, FormSettingsActionSource>();
+        services.AddScoped<IAssistantActionSource, FormDocumentActionSource>();
         services.AddScoped<IAssistantActionSource, FormRecordActionSource>();
         services.AddScoped<IAssistantActionSource, FormMissingTopicActionSource>();
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();
@@ -72,6 +91,33 @@ public static class FormsModule
         services.AddScoped<IFormRuleProposalService, FormRuleProposalService>();
         services.AddScoped<IFormMissingTopicService, FormMissingTopicService>();
         services.AddScoped<IStructuredMissingFormSink, FormMissingTopicSink>();
+        services.AddScoped<IFormDocumentReceiveService, FormDocumentReceiveService>();
+        services.AddScoped<IStructuredDocumentSink, FormStructuredDocumentSink>();
+        services.AddScoped<IStructuredDocumentChoiceSink, FormDocumentChoiceWriter>();
+        services.AddScoped<FormDocumentTopicWriter>();
+        services.AddScoped<FormDocumentReadingPolicy>();
+        services.AddScoped<FormDocumentCandidateBuilder>();
+        services.AddScoped<FormDocumentValuePolicy>();
+        services.AddScoped<FormDocumentQuotaGuard>();
+        services.AddScoped<FormDocumentContentResolver>();
+        services.AddScoped<FormDocumentReadingWriter>();
+        services.AddScoped<FormDocumentSheetBuilder>();
+        services.AddScoped<FormDocumentNoticeIssuer>();
+        services.AddScoped<FormAutoLoadGuard>();
+        services.AddScoped<FormAutoLoadWriter>();
+        services.AddScoped<IStructuredDocumentOfferSource, FormDocumentOfferSource>();
+        services.AddScoped<IFormDocumentOfferService, FormDocumentOfferService>();
+        services.AddScoped<IFormAutoLoadRowService, FormAutoLoadRowService>();
+        services.AddScoped<IFormAutoLoadService, FormAutoLoadService>();
+        services.AddScoped<IQueuedMessageConsumer<AutoLoadFormDocument>>(provider => provider.GetRequiredService<IFormAutoLoadService>());
+        services.AddScoped<IFormDocumentReadStateService, FormDocumentReadStateService>();
+        services.AddScoped<IFormDocumentReclassificationService, FormDocumentReclassificationService>();
+        services.AddScoped<IFormDocumentService, FormDocumentService>();
+        services.AddScoped<IFormPublishedDocumentRereadService, FormPublishedDocumentRereadService>();
+        services.AddScoped<IQueuedMessageConsumer<PreparePublishedFormDocumentRereads>>(provider =>
+            provider.GetRequiredService<IFormPublishedDocumentRereadService>());
+        services.AddScoped<IQueuedMessageConsumer<ReadFormDocument>>(provider => provider.GetRequiredService<IFormDocumentService>());
+        services.AddScoped<IQueuedMessageConsumer<ExtractFormDocument>>(provider => provider.GetRequiredService<IFormDocumentService>());
         services.AddScoped<ConversationTopicWriter<FormMissingTopic>>();
         services.AddScoped<IFormSuggestionService, FormSuggestionService>();
         services.AddScoped<FormSuggestionAccessGuard>();
@@ -87,6 +133,7 @@ public static class FormsModule
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();
         services.AddScoped<FormLogicPolicy>();
+        services.AddScoped<FormBankEntityResolver>();
         services.AddScoped<FormRecipientFilterPolicy>();
         services.AddScoped<FormDetailBuilder>();
         services.AddScoped<FormListBuilder>();
@@ -136,10 +183,18 @@ public static class FormsModule
             FormStructuredSource>();
         services.AddScoped<FormRecordNumberIssuer>();
         services.AddScoped<FormRecordCardBuilder>();
+        services.AddScoped<FormDocumentCaptureWriter>();
         services.AddScoped<FormRecordWriter>();
+        services.AddScoped<FormDocumentSignaturePolicy>();
+        services.AddScoped<FormDocumentConfirmationPolicy>();
+        services.AddScoped<FormDocumentRecordPolicy>();
+        services.AddScoped<FormDocumentRecordWriter>();
+        services.AddScoped<IFormDocumentRecordService, FormDocumentRecordService>();
+        services.AddScoped<IDurableIdempotencyContributor, FormDocumentRecordIdempotencyContributor>();
         services.AddScoped<FormRecordRespondentGuard>();
         services.AddScoped<FormRecordFileWriter>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files.IFileUseContributor, FormsFileUseContributor>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files.IFileUseContributor, FormDocumentFileUseContributor>();
         services.AddScoped<IFormRecordService, FormRecordService>();
         services.AddScoped<IFormEntryService, FormEntryService>();
         services.AddScoped<IFormEntrySubmitService, FormEntrySubmitService>();
@@ -147,6 +202,12 @@ public static class FormsModule
         services.AddScoped<IDurableIdempotencyContributor, FormEntryIdempotencyContributor>();
         services.AddScoped<FormEntryOptionsResolver>();
         services.AddScoped<IFormRecordQueryService, FormRecordQueryService>();
+        services.AddScoped<IFormDocumentQueryService, FormDocumentQueryService>();
+        services.AddScoped<FormDocumentDetailBuilder>();
+        services.AddScoped<IFormDocumentReviewService, FormDocumentReviewService>();
+        services.AddScoped<IFormDocumentLifecycleService, FormDocumentLifecycleService>();
+        services.AddScoped<IFormDocumentRetentionService, FormDocumentRetentionService>();
+        services.AddScoped<INotificationSource, FormDocumentNotificationSource>();
         services.AddScoped<IFormRecordExportService, FormRecordExportService>();
         services.AddScoped<FormRecordQueryResolver>();
         services.AddScoped<IFormSubmissionReportPolicy, FormSubmissionReportPolicy>();
@@ -156,6 +217,7 @@ public static class FormsModule
         services.AddScoped<FormRecordRowBuilder>();
         services.AddScoped<FormRecordFacetsBuilder>();
         services.AddScoped<FormRecordDetailBuilder>();
+        services.AddScoped<FormDocumentCorrectionWriter>();
         services.AddScoped<IFormDashboardService, FormDashboardService>();
         services.AddScoped<FormDashboardBuilder>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink,
@@ -164,6 +226,8 @@ public static class FormsModule
             FormRecordSource>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant,
             FormsAccountDeletionParticipant>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant,
+            FormDocumentAccountDeletionParticipant>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant,
             FormsMembershipEndParticipant>();
         return services;

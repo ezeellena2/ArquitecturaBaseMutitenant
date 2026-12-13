@@ -12,11 +12,18 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantConfigurationPolicy(IAssistantSettingsReader settings, IAssistantModelReader models,
     ITenantAdminReader owners, ITenantContext tenant, ICurrentUser user, AssistantConnectionPolicy connection,
-    ModuleLimitResolver limits) : IAssistantConfigurationPolicy
+    ModuleLimitResolver limits, AssistantAuthoringModelPolicy authoring) : IAssistantConfigurationPolicy
 {
-    public async Task<Result<AssistantRuntimeConfiguration>> ResolveAsync(CancellationToken cancellationToken)
+    public Task<Result<AssistantRuntimeConfiguration>> ResolveAsync(CancellationToken cancellationToken) =>
+        ResolveAsync(authoringRequested: false, cancellationToken);
+
+    public Task<Result<AssistantRuntimeConfiguration>> ResolveAuthoringAsync(CancellationToken cancellationToken) =>
+        ResolveAsync(authoringRequested: true, cancellationToken);
+
+    private async Task<Result<AssistantRuntimeConfiguration>> ResolveAsync(bool authoringRequested, CancellationToken cancellationToken)
     {
         if (user.UserId is null || user.Access is null) return AssistantErrors.SettingsNotConfigured;
+        if (authoringRequested && user.Access != Access.Business) return AssistantErrors.SettingsNotConfigured;
         var platform = await settings.FindPlatformAsync(cancellationToken);
         var organization = user.Access == Access.Business ? await settings.FindOrganizationAsync(cancellationToken) : null;
         var mode = organization?.Mode ?? AssistantMode.PlatformKey;
@@ -31,14 +38,17 @@ internal sealed class AssistantConfigurationPolicy(IAssistantSettingsReader sett
         // organización; con la de la plataforma, el del modelo por defecto, que es el de la clave: frena a todas.
         if (await connection.IsUnsupportedAsync(mode == AssistantMode.OwnKey ? modelId : platform.DefaultModelId, cancellationToken))
             return AssistantErrors.ProviderUnsupportedProvider;
-        var model = (await models.ListAllAsync(cancellationToken)).SingleOrDefault(value => value.Id == modelId);
         var effort = organization?.Effort ?? platform.Effort;
-        if (model is null || !AssistantModelCompatibilityPolicy.Supports(model, effort) || mode == AssistantMode.PlatformKey && !platform.AllowedModelIds.Contains(modelId))
+        var available = await models.ListAllAsync(cancellationToken);
+        var model = authoringRequested ? available.SingleOrDefault(value => authoring.IsQualified(value, effort))
+            : available.SingleOrDefault(value => value.Id == modelId);
+        if (model is null || !AssistantModelCompatibilityPolicy.Supports(model, effort)
+            || mode == AssistantMode.PlatformKey && !platform.AllowedModelIds.Contains(model.Id))
             return AssistantErrors.ModelNotAllowed;
         if (!(mode == AssistantMode.PlatformKey ? platform.HasKey : organization!.HasKey)) return AssistantErrors.SettingsNotConfigured;
         // 0064 §7: antes de reservar se prueba descifrar la clave, sin el proveedor; una ilegible no gasta cupo.
         if (await connection.IsKeyUnreadableAsync(mode, cancellationToken)) return AssistantErrors.ProviderKeyUnreadable;
-        var titleModel = (await models.ListAllAsync(cancellationToken))
+        var titleModel = available
             .Where(value => AssistantModelCompatibilityPolicy.Supports(value, AssistantEffort.Low)
                 && (mode == AssistantMode.OwnKey || platform.AllowedModelIds.Contains(value.Id)))
             .OrderBy(value => value.InputPricePerMillion.Amount + value.OutputPricePerMillion.Amount)

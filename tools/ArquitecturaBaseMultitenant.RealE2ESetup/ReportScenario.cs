@@ -26,6 +26,9 @@ internal static class ReportScenario
     private const string ToolKey = "report";
     private const string PreloadCallId = "report-datasets-preload";
     private const string ReportCallId = "e2e-report";
+    private const string CatalogPrompt = "Armá un catálogo de repuestos desde este Excel del recorrido.";
+    private const string CatalogCallId = "e2e-catalog-spreadsheet";
+    private const string CatalogTool = "propose_catalog";
 
     /// <summary>Reemplaza la fábrica que dejó <c>RecorridoAssistantModule</c> por una que envuelve a su modelo falso.</summary>
     public static void Configure(IServiceCollection services)
@@ -120,6 +123,31 @@ internal static class ReportScenario
                     yield break;
                 }
                 reply = answered is not null && IsAccepted(answered.Result) ? Reported : NotReported;
+            }
+            else if (written == CatalogPrompt)
+            {
+                var answered = results.FirstOrDefault(row => row.CallId == CatalogCallId);
+                if (answered is null)
+                {
+                    if (options?.Tools?.Any(tool => tool.Name == CatalogTool) != true)
+                        throw new InvalidOperationException("The Testing turn must offer spreadsheet catalog authoring.");
+                    var catalog = new Dictionary<string, object?>
+                    {
+                        ["name"] = "Repuestos del recorrido E25",
+                        ["source"] = "manual",
+                        ["valueType"] = "text",
+                        ["columns"] = new Dictionary<string, int> { ["code"] = 1, ["text"] = 2 },
+                        ["hasHeaderRow"] = true,
+                    };
+                    yield return new ChatResponseUpdate
+                    {
+                        Role = ChatRole.Assistant,
+                        Contents = [new FunctionCallContent(CatalogCallId, CatalogTool, catalog)],
+                    };
+                    yield return Usage(ChatFinishReason.ToolCalls);
+                    yield break;
+                }
+                reply = IsAccepted(answered.Result) ? "Preparé el catálogo a partir de la planilla." : "La planilla no pudo proponerse.";
             }
             else if (written.Contains(DatasetsMarker, StringComparison.Ordinal))
             {

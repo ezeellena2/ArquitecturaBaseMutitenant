@@ -17,7 +17,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed record WhatsAppBuiltFlowSession(WhatsAppFlowSession Session, WhatsAppOutboundMessage Outbound, string BodyText,
     WhatsAppOutboundMessage? LocationSkip = null)
 {
+    internal IReadOnlyList<WhatsAppStoredPrefillValue> AcceptedPrefill { get; init; } = [];
     public override string ToString() => nameof(WhatsAppBuiltFlowSession);
+}
+
+internal sealed record WhatsAppFlowReissue(DateTime ExpiresAtUtc, WhatsAppFlowLocationState? LocationState,
+    string? ProtectedLocation, Guid? LocationAccountId)
+{
+    public override string ToString() => nameof(WhatsAppFlowReissue);
 }
 
 /// <summary>
@@ -48,7 +55,8 @@ internal sealed class WhatsAppFlowSessionBuilder(
         DateTime nowUtc,
         int effectiveSessionHours,
         DateTime replyExpiresAtUtc,
-        IReadOnlyList<StructuredCapturedValue>? prefill = null)
+        IReadOnlyList<StructuredCapturedValue>? prefill = null, Guid? sourceDocumentId = null,
+        StructuredDocumentAttachment? attachment = null, WhatsAppFlowReissue? reissue = null)
     {
         var runtimeOptions = new Dictionary<Guid, IReadOnlyList<WhatsAppFlowRuntimeOption>>();
         var storedOffers = new List<WhatsAppStoredFieldOffer>();
@@ -90,6 +98,13 @@ internal sealed class WhatsAppFlowSessionBuilder(
         }
 
         var runtimeData = WhatsAppFlowBuilder.BuildRuntimeData(sendable.Version, culture, runtimeOptions) ?? new JsonObject();
+        if (sourceDocumentId is not null && binding.Profile != WhatsAppFlowLimits.DocumentProfile)
+            throw new InvalidOperationException("A source document can only be offered using a document profile.");
+        var retainsDocument = binding.Profile == WhatsAppFlowLimits.DocumentProfile && sendable.Version.DocumentAttachmentFieldId is not null;
+        if (attachment is not null && (!retainsDocument || attachment.DocumentId != sourceDocumentId
+            || attachment.AttachmentFieldId != sendable.Version.DocumentAttachmentFieldId))
+            throw new InvalidOperationException("The retained document must match the attachment field of the published flow.");
+        if (retainsDocument) WhatsAppFlowBuilder.SetRetainedDocumentData(runtimeData, attachment, culture);
         var acceptedPrefill = prefill is { Count: > 0 }
             ? WhatsAppFlowPrefillPolicy.Append(binding, sendable.Version, runtimeOptions, prefill, culture, runtimeData)
             : [];
@@ -97,7 +112,7 @@ internal sealed class WhatsAppFlowSessionBuilder(
 
         var rawToken = tokens.Generate();
         var tokenHash = tokens.Hash(rawToken);
-        var expiresAtUtc = nowUtc.AddHours(Math.Max(1, effectiveSessionHours));
+        var expiresAtUtc = reissue?.ExpiresAtUtc ?? nowUtc.AddHours(Math.Max(1, effectiveSessionHours));
 
         var session = recipient.Kind == StructuredRecipientKind.Member
             ? WhatsAppFlowSession.CreateForMember(
@@ -129,6 +144,8 @@ internal sealed class WhatsAppFlowSessionBuilder(
                 protectedOffer,
                 offerHash);
 
+        if (sourceDocumentId is { } documentId) session.SealSourceDocument(documentId, attachment?.AttachmentFieldId);
+
         if (acceptedPrefill.Count != 0)
             session.SetProtectedPrefill(protector.Protect(JsonSerializer.Serialize(acceptedPrefill, OfferJson), tenantContext.RequiredTenantId));
 
@@ -158,9 +175,14 @@ internal sealed class WhatsAppFlowSessionBuilder(
             Flow: flowPayload);
         outbound.Validate();
 
-        return sendable.Version.Questions.FirstOrDefault(question => question.Type == StructuredQuestionType.Location) is { } location
+        if (reissue?.LocationState is not null)
+            session.SealReplacementLocation(reissue.ProtectedLocation, reissue.LocationAccountId);
+        if (reissue?.LocationAccountId is { } sourceAccount && acceptedPrefill.Count != 0)
+            session.AttributeChatPrefillToAccount(sourceAccount);
+        var built = reissue is null && sendable.Version.Questions.FirstOrDefault(question => question.Type == StructuredQuestionType.Location) is { } location
             ? BuildLocationRequest(session, outbound, location)
             : new WhatsAppBuiltFlowSession(session, outbound, bodyText);
+        return built with { AcceptedPrefill = acceptedPrefill };
     }
 
     private WhatsAppBuiltFlowSession BuildLocationRequest(WhatsAppFlowSession session, WhatsAppOutboundMessage flow,

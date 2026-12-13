@@ -14,8 +14,10 @@ internal sealed partial class AssistantContractContributor
 
     private static bool AppliesToAudio(string code, HttpMethod method) => method == HttpMethod.Get
         ? code == "Assistant.Audio.NotFound"
-        : code is "Assistant.Audio.Unreadable" or "Assistant.Attachment.UploadBusy" or "Assistant.Attachment.UploadQueueFull"
-            or "Assistant.Attachment.UploadTimedOut" or "Assistant.Limit.DailyReached" or "Assistant.Limit.MonthlyReached";
+        : code is "Assistant.Audio.NotFound" or "Assistant.Audio.Unreadable" or "Assistant.Settings.NotConfigured"
+            or "Assistant.Notice.AcceptanceRequired" or "Assistant.Attachment.UploadBusy" or "Assistant.Attachment.UploadQueueFull"
+            or "Assistant.Attachment.UploadTimedOut" or "Assistant.Audio.RequestConflict"
+            or "Assistant.Limit.DailyReached" or "Assistant.Limit.MonthlyReached";
 
     private static void DescribeAudio(OpenApiOperation operation, string path, HttpMethod method)
     {

@@ -24,6 +24,8 @@ internal sealed class AssistantFinancialOperationConfiguration : IEntityTypeConf
         builder.OwnsOne(value => value.Price, price => AssistantFinancialMapping.Price(price, "Price"));
         builder.Navigation(value => value.Price).IsRequired();
         builder.OwnsOne(value => value.TitlePrice, price => AssistantFinancialMapping.Price(price, "TitlePrice"));
+        builder.Property(value => value.AuthoringPrice).HasColumnType("jsonb")
+            .HasConversion(value => AssistantAuthoringPriceJson.Write(value!), stored => AssistantAuthoringPriceJson.Read(stored));
         builder.HasOne<AssistantBudgetMonth>().WithMany().HasForeignKey(value => value.BudgetMonthId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(value => new { value.UserId, value.DayUtc });
         builder.HasIndex(value => new { value.BudgetMonthId, value.Funding, value.State });

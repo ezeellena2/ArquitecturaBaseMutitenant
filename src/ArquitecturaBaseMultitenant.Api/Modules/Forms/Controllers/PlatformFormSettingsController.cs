@@ -38,5 +38,5 @@ public sealed class PlatformFormSettingsController(IFormSettingsService settings
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Update([FromBody] UpdateFormSettingsHttpRequest request, CancellationToken ct) =>
-        (await settings.UpdatePlatformAsync(new(request.MaxFileMiB, request.Version), ct)).ToActionResult(this);
+        (await settings.UpdatePlatformAsync(request.ToApplication(), ct)).ToActionResult(this);
 }

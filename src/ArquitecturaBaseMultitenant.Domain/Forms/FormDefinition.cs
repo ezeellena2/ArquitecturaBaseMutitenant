@@ -31,6 +31,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     public FormAudience Audience { get; private set; }
     public bool AppOnly { get; private set; }
     public string? OfferWhen { get; private set; }
+    public bool? AutoLoad { get; private set; }
     public Guid? SourceTemplateId { get; private set; }
     public int? SourceTemplateVersion { get; private set; }
     /// <summary>El borrador como jsonb (<see cref="FormDraft"/>).</summary>
@@ -40,7 +41,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     private FormDraft? _readDraft;
 
     public static Result<FormDefinition> Create(string? name, string prefix, FormAudience audience, string? submitLabel,
-        IReadOnlyList<FormDraftQuestionInput> questions, IReadOnlyList<FormDraftTitleInput> titles)
+        IReadOnlyList<FormDraftQuestionInput> questions, IReadOnlyList<FormDraftTitleInput> titles, FormReading? reading = null)
     {
         var cleanName = CleanName(name);
         if (!IsValidPrefix(prefix)) return FormDefinitionErrors.PrefixInvalid;
@@ -48,7 +49,10 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         var built = FormDraft.Build(current: null, audience, submitLabel, questions, titles, publishedFieldIds: null);
         if (built.IsFailure) return built.Error;
 
-        return New(cleanName, prefix, audience, built.Value);
+        if (reading is null) return New(cleanName, prefix, audience, built.Value);
+        var mapped = FormReadingPolicy.ResolveClientFields(reading, questions, built.Value.Questions);
+        var checkedReading = FormReadingPolicy.Validate(mapped, built.Value, null);
+        return checkedReading.IsFailure ? checkedReading.Error : New(cleanName, prefix, audience, built.Value with { Reading = checkedReading.Value });
     }
 
     /// <summary>
@@ -98,7 +102,8 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
 
     public Result<FormDraftSaveResult> SaveDraft(string? name, string prefix, FormAudience audience, string? submitLabel,
         IReadOnlyList<FormDraftQuestionInput> questions, IReadOnlyList<FormDraftTitleInput> titles, bool isPrefixLocked,
-        IReadOnlySet<Guid>? publishedFieldIds = null, bool? appOnly = null)
+        IReadOnlySet<Guid>? publishedFieldIds = null, bool? appOnly = null,
+        bool readingSupplied = false, FormReading? reading = null)
     {
         var cleanName = CleanName(name);
         var current = ReadDraft();
@@ -109,7 +114,34 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         var built = FormDraft.Build(current, audience, submitLabel, questions, titles, publishedFieldIds, appOnly ?? current.AppOnly);
         if (built.IsFailure) return built.Error;
 
-        var nextJson = built.Value.ToJson();
+        var next = built.Value;
+        if (readingSupplied && reading is not null)
+        {
+            var mapped = FormReadingPolicy.ResolveClientFields(reading, questions, next.Questions);
+            var validated = FormReadingPolicy.Validate(mapped, next, current.Reading);
+            if (validated.IsFailure) return validated.Error;
+            var configured = validated.Value;
+            next = next with
+            {
+                Reading = configured with
+                {
+                    WrittenByAi = current.Reading is { WrittenByAi: true } old
+                && string.Equals(old.Recognition, configured.Recognition, StringComparison.Ordinal)
+                }
+            };
+        }
+        else if (readingSupplied)
+        {
+            if (current.Reading?.Fields.Any(field => field.LockedValidations is { Count: > 0 }) == true)
+                return FormDraftErrors.ReadingInvalid("reading");
+            next = next with { Reading = null };
+        }
+        else
+        {
+            next = next with { Reading = FormReadingPolicy.KeepForExistingFields(current.Reading, next.Questions) };
+        }
+
+        var nextJson = next.ToJson();
         var currentJson = current.ToJson();
         var changed = false;
 
@@ -133,14 +165,14 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
 
         if (!string.Equals(currentJson, nextJson, StringComparison.Ordinal))
         {
-            AppOnly = built.Value.AppOnly;
+            AppOnly = next.AppOnly;
             Draft = nextJson;
             _readDraftJson = nextJson;
-            _readDraft = built.Value;
+            _readDraft = next;
             changed = true;
         }
 
-        return new FormDraftSaveResult(_readDraft ?? built.Value, changed);
+        return new FormDraftSaveResult(_readDraft ?? next, changed);
     }
 
     public Result ChangePrefix(string prefix, bool isPrefixLocked)
@@ -169,6 +201,13 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         }
 
         return _readDraft;
+    }
+
+    public bool SetAutoLoad(bool enabled)
+    {
+        var changed = (AutoLoad ?? false) != enabled;
+        if (changed) AutoLoad = enabled;
+        return changed;
     }
 
     public string ComputeContentHash() => ReadDraft().ComputeContentHash(Name);

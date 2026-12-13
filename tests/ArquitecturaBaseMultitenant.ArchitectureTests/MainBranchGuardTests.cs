@@ -1,0 +1,49 @@
+namespace ArquitecturaBaseMultitenant.ArchitectureTests;
+
+/// <summary>
+/// main estuvo días en rojo sin que nadie lo viera, con 11 commits que nunca se subieron (13/12). Lo cuidan tres piezas:
+/// el formato antes de cada commit, la subida de main después de cada uno (y cada 15 minutos) y el aviso del CI cuando
+/// main falla. Ver scripts/hooks/README.md.
+/// </summary>
+public sealed class MainBranchGuardTests
+{
+    private static string Hook(string name) => File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "scripts", "hooks", name));
+
+    [Fact]
+    public void The_pre_commit_hook_checks_the_format_the_ci_checks_on_the_staged_files()
+    {
+        var hook = Hook("pre-commit");
+
+        Assert.Contains("git diff --cached --name-only", hook, StringComparison.Ordinal);
+        Assert.Contains("dotnet format whitespace \"$proyecto\" --folder --verify-no-changes", hook, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_commit_on_main_syncs_and_pushes_main_without_touching_uncommitted_work()
+    {
+        Assert.Contains("scripts/hooks/sincronizar-main.sh", Hook("post-commit"), StringComparison.Ordinal);
+
+        var sync = Hook("sincronizar-main.sh");
+        Assert.Contains("git merge --ff-only", sync, StringComparison.Ordinal);
+        Assert.Contains("git merge-tree --write-tree", sync, StringComparison.Ordinal);
+        Assert.Contains("git update-ref refs/heads/main \"$mezcla\" \"$local_\"", sync, StringComparison.Ordinal);
+        Assert.Contains("git push --quiet origin main", sync, StringComparison.Ordinal);
+        Assert.DoesNotContain("--force", sync, StringComparison.Ordinal);
+        Assert.DoesNotContain("git reset", sync, StringComparison.Ordinal);
+        Assert.DoesNotContain("git stash", sync, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_ci_opens_the_main_is_red_issue_when_main_fails()
+    {
+        var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
+        var job = workflow[workflow.IndexOf("  aviso-main:", StringComparison.Ordinal)..];
+
+        Assert.Contains("needs: build-and-test", job, StringComparison.Ordinal);
+        Assert.Contains("github.ref == 'refs/heads/main'", job, StringComparison.Ordinal);
+        Assert.Contains("issues: write", job, StringComparison.Ordinal);
+        Assert.Contains("titulo=\"main en rojo\"", job, StringComparison.Ordinal);
+        Assert.Contains("gh issue create", job, StringComparison.Ordinal);
+        Assert.Contains("gh issue close", job, StringComparison.Ordinal);
+    }
+}

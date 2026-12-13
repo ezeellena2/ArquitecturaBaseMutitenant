@@ -105,11 +105,16 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             if (flowResponse is null) text ??= Caption(message, type);
             // Solo identificadores de respuestas que ofrece el bot; nunca un token recibido.
             reply = BotButtons.IsKnown(reply) || WhatsAppFlowLocationReply.TryParse(reply, out _) ||
-                WhatsAppAssistantButtonPayload.TryRead(reply, out _, out _) ? reply : null;
+                WhatsAppAssistantButtonPayload.TryRead(reply, out _, out _) || WhatsAppDocumentChoicePayload.TryRead(reply, out _, out _) ? reply : null;
             // Se conserva el tipo (D7). Solo los adjuntos admitidos llevan metadatos para descargar después.
             var contentType = kind == WhatsAppMessageKind.Unsupported ? Short(type) : null;
+            var point = type == WhatsAppMessage.LocationContentType ? ReadLocation(message) : null;
             messages.Add(new(number, id, sender.Value.Value, kind, text, reply, time, contentType, profiles.GetValueOrDefault(from), flowResponse,
-                ReadMedia(message, contentType), type == WhatsAppMessage.LocationContentType ? ReadLocation(message) : null));
+                ReadMedia(message, contentType), point)
+            {
+                LocationAddress = point is null ? null : ReadLocationAddress(message),
+                SharedContact = type == WhatsAppMessage.ContactContentType ? ReadSharedContact(message) : null,
+            });
         }
     }
 
@@ -120,6 +125,41 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             || !Property(value, "longitude", out var lng) || lng.ValueKind != JsonValueKind.Number || !lng.TryGetDecimal(out var longitude))
             return null;
         return StructuredRecordLocation.Create(latitude, longitude);
+    }
+
+    private static string? ReadLocationAddress(JsonElement message)
+    {
+        if (!Property(message, WhatsAppMessage.LocationContentType, out var location)) return null;
+        var address = TextNormalizer.CleanName(Text(location, "address"));
+        return address is { Length: <= TextLimits.Description } ? address : null;
+    }
+
+    private WhatsAppSharedContact? ReadSharedContact(JsonElement message)
+    {
+        if (!Array(message, WhatsAppMessage.ContactContentType, out var cards) || cards.GetArrayLength() != 1
+            || !Property(cards[0], "name", out var nameData) || !Array(cards[0], "phones", out var numbers)
+            || numbers.GetArrayLength() != 1)
+            return null;
+        var name = TextNormalizer.CleanName(Text(nameData, "formatted_name"));
+        if (name is not { Length: <= TextLimits.PersonDisplayName }) return null;
+        var number = numbers[0];
+        var written = Text(number, "phone");
+        var waId = Text(number, "wa_id");
+        var reported = ReadSharedPhone(waId, isWaId: true);
+        var explicitPhone = ReadSharedPhone(written, isWaId: false);
+        if (reported is not null && explicitPhone is not null && reported != explicitPhone) return null;
+        return (reported ?? explicitPhone) is { } phone ? new WhatsAppSharedContact(name, phone) : null;
+    }
+
+    private string? ReadSharedPhone(string? number, bool isWaId)
+    {
+        if (number is not { Length: > 0 and <= TextLimits.PhoneNumber }) return null;
+        var text = number.Trim();
+        if (isWaId ? !text.All(char.IsAsciiDigit) : !text.StartsWith('+')
+            || text.Skip(1).Any(character => !char.IsAsciiDigit(character) && character is not (' ' or '-' or '(' or ')' or '.')))
+            return null;
+        var parsed = phones.Parse(null, isWaId ? WhatsAppMetaPhone.Normalize(text) : text, PhoneUsage.Any);
+        return parsed.IsSuccess ? parsed.Value.Value : null;
     }
 
     /// <summary>

@@ -53,9 +53,17 @@ internal sealed class FormDraftEditor(
     /// guardar el borrador con las preguntas que ya estaban vinculadas (<paramref name="currentDraft"/>).
     /// </summary>
     public async Task<Result> ValidateCatalogsAsync(IReadOnlyList<FormQuestionInput>? questions, FormDraft? currentDraft,
-        CancellationToken ct)
+        CancellationToken ct, bool requireActive = false, Guid? authoringOwner = null)
     {
-        if (questions is not { Count: > 0 }) return Result.Success();
+        var validated = await ValidateCatalogSourcesAsync(questions, currentDraft, ct, requireActive, authoringOwner);
+        return validated.IsFailure ? Result.Failure(validated.Error) : Result.Success();
+    }
+
+    internal async Task<Result<Dictionary<Guid, FormCatalogFieldSourceRow>>> ValidateCatalogSourcesAsync(
+        IReadOnlyList<FormQuestionInput>? questions, FormDraft? currentDraft, CancellationToken ct,
+        bool requireActive = false, Guid? authoringOwner = null)
+    {
+        if (questions is not { Count: > 0 }) return new Dictionary<Guid, FormCatalogFieldSourceRow>();
         var ids = CatalogIdsOf(questions);
         var linked = (currentDraft?.Questions ?? [])
             .Where(question => question.CatalogId is not null)
@@ -72,10 +80,10 @@ internal sealed class FormDraftEditor(
             if (question.CatalogId is not { } catalogId) continue;
             if (question.Type is not (FormQuestionType.Choice or FormQuestionType.MultiChoice) || catalogId == Guid.Empty)
                 return FormDraftErrors.QuestionInvalid(index);
-            if (!found.TryGetValue(catalogId, out var catalog))
+            if (!found.TryGetValue(catalogId, out var catalog) || requireActive && !catalog.IsActive)
                 return FormDraftErrors.CatalogUnavailable(index);
             var alreadyLinked = question.FieldId is { } fieldId && linked.TryGetValue(fieldId, out var linkedId) && linkedId == catalogId;
-            if (!alreadyLinked && !(canLinkCatalogs ??= await CanReadCatalogsAsync(ct)))
+            if (!alreadyLinked && !(canLinkCatalogs ??= await CanReadCatalogsAsync(authoringOwner ?? user.UserId, ct)))
                 return FormDraftErrors.CatalogUnavailable(index);
 
             if (question.Presentation is { } own)
@@ -91,7 +99,7 @@ internal sealed class FormDraftEditor(
             }
         }
 
-        return Result.Success();
+        return found;
     }
 
     /// <summary>
@@ -102,22 +110,27 @@ internal sealed class FormDraftEditor(
         IReadOnlyList<FormQuestionInput>? questions, FormAudience audience, FormDraft? currentDraft, CancellationToken ct) =>
         recipientFilters.DecideAsync(questions, audience, currentDraft, ct);
 
-    private Task<bool> CanReadCatalogsAsync(CancellationToken ct) => user.UserId is { } userId
+    private Task<bool> CanReadCatalogsAsync(CancellationToken ct) => CanReadCatalogsAsync(user.UserId, ct);
+
+    private Task<bool> CanReadCatalogsAsync(Guid? owner, CancellationToken ct) => owner is { } userId
         ? permissions.HasPermissionAsync(userId, Permissions.Forms.CatalogsRead, ct)
         : Task.FromResult(false);
 
     /// <summary>Comprueba fuera de la UoW las reglas puras del alta (prefijo explícito, topes de preguntas/opciones y forma).</summary>
     public static Error? CheckBeforeCreate(CreateFormRequest request)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        if (request.Prefix is not null && !FormDefinition.IsValidPrefix(request.Prefix))
-            return FormDefinitionErrors.PrefixInvalid;
+        var probe = BuildNewDraft(request);
+        return probe.IsFailure ? probe.Error : FormRecipientFilterPolicy.CheckShape(request.Questions);
+    }
 
+    internal static Result<FormDefinition> BuildNewDraft(CreateFormRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Prefix is not null && !FormDefinition.IsValidPrefix(request.Prefix)) return FormDefinitionErrors.PrefixInvalid;
         var questions = ToDraftQuestions(request.Questions, recipientFilters: null);
         if (questions.IsFailure) return questions.Error;
-        var probe = FormDefinition.Create(request.Name, request.Prefix ?? FormDefinition.DefaultPrefixRoot,
-            request.Audience!.Value, request.SubmitLabel, questions.Value, ToDraftTitles(request.Titles));
-        return probe.IsFailure ? probe.Error : FormRecipientFilterPolicy.CheckShape(request.Questions);
+        return FormDefinition.Create(request.Name, request.Prefix ?? FormDefinition.DefaultPrefixRoot,
+            request.Audience!.Value, request.SubmitLabel, questions.Value, ToDraftTitles(request.Titles), request.Reading);
     }
 
     /// <summary>Comprueba fuera de la UoW el formato del prefijo y los topes puros de preguntas y opciones del borrador.</summary>
@@ -158,9 +171,19 @@ internal sealed class FormDraftEditor(
     public Task<Result> ValidatePrefixChangeAsync(FormDefinition definition, string? requestedPrefix, bool isPrefixLocked,
         CancellationToken ct) => prefixes.ValidateChangeAsync(definition, requestedPrefix, isPrefixLocked, ct);
 
+    /// <summary>Después de tomar los locks de referencias y de prefijo, usa el mismo editor que el alta.</summary>
+    internal async Task<Result<FormDefinition>> CreateValidatedAsync(CreateFormRequest request, CancellationToken ct,
+        bool requireActiveCatalogs = false, Guid? authoringOwner = null)
+    {
+        var catalogsCheck = await ValidateCatalogsAsync(request.Questions, currentDraft: null, ct, requireActiveCatalogs, authoringOwner);
+        if (catalogsCheck.IsFailure) return catalogsCheck.Error;
+        var filters = await DecideRecipientFiltersAsync(request.Questions, request.Audience!.Value, currentDraft: null, ct);
+        return filters.IsFailure ? filters.Error : await CreateAsync(request, filters.Value, ct, authoringOwner);
+    }
+
     /// <summary>Con el prefijo pedido, si está libre, o sin él con el que se propone desde el nombre (E14, §4).</summary>
     public async Task<Result<FormDefinition>> CreateAsync(CreateFormRequest request,
-        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?> recipientFilters, CancellationToken ct)
+        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?> recipientFilters, CancellationToken ct, Guid? authoringOwner = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         var prefix = await prefixes.ResolveForCreateAsync(request.Name, request.Prefix, ct);
@@ -168,9 +191,10 @@ internal sealed class FormDraftEditor(
         var questions = await ReadQuestionsAsync(request.Questions, recipientFilters, previousDraft: null, ct);
         if (questions.IsFailure) return questions.Error;
         var created = FormDefinition.Create(request.Name, prefix.Value, request.Audience!.Value, request.SubmitLabel,
-            questions.Value, ToDraftTitles(request.Titles));
+            questions.Value, ToDraftTitles(request.Titles), request.Reading);
         if (created.IsFailure) return created.Error;
-        var invalid = await logic.CheckCatalogReferencesAsync(created.Value.ReadDraft(), null, CanReadCatalogsAsync, ct);
+        var invalid = await logic.CheckCatalogReferencesAsync(created.Value.ReadDraft(), null,
+            token => CanReadCatalogsAsync(authoringOwner ?? user.UserId, token), ct);
         if (invalid is not null) return invalid;
 
         repository.Add(created.Value);
@@ -188,14 +212,18 @@ internal sealed class FormDraftEditor(
         var questions = await ReadQuestionsAsync(request.Questions, recipientFilters, previous, ct);
         if (questions.IsFailure) return questions.Error;
         var saved = definition.SaveDraft(request.Name, request.Prefix!, request.Audience!.Value, request.SubmitLabel,
-            questions.Value, ToDraftTitles(request.Titles), isPrefixLocked, publishedFieldIds, request.AppOnly);
+            questions.Value, ToDraftTitles(request.Titles), isPrefixLocked, publishedFieldIds, request.AppOnly, request.ReadingSupplied, request.Reading);
         if (saved.IsFailure) return saved.Error;
         var invalid = await logic.CheckCatalogReferencesAsync(saved.Value.Draft, previous, CanReadCatalogsAsync, ct);
         if (invalid is not null) return invalid;
 
         var offerChanged = request.OfferWhen is { } offer ? definition.SetOfferWhen(offer) : Result.Success(false);
         if (offerChanged.IsFailure) return offerChanged.Error;
-        if (saved.Value.Changed || offerChanged.Value) repository.MarkUpdated(definition);
+        var supportsAutomaticLoad = FormAutoLoadPolicy.CanEnable(saved.Value.Draft.Reading, saved.Value.Draft.Questions);
+        if (request.AutoLoad == true && !supportsAutomaticLoad) return FormDraftErrors.ReadingInvalid("autoLoad");
+        var autoLoadChanged = request.AutoLoad is { } autoLoad ? definition.SetAutoLoad(autoLoad)
+            : !supportsAutomaticLoad && definition.SetAutoLoad(false);
+        if (saved.Value.Changed || offerChanged.Value || autoLoadChanged) repository.MarkUpdated(definition);
         else repository.Touch(definition);
 
         return saved.Value.Draft;

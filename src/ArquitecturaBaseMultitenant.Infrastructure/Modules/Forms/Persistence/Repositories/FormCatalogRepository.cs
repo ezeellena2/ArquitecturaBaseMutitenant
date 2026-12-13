@@ -248,6 +248,13 @@ internal sealed class FormCatalogRepository(ApplicationDbContext context, ITenan
         context.Set<FormCatalogItem>().Remove(item);
     }
 
+    public void Remove(FormCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        _ = RequireTenant();
+        context.Set<FormCatalog>().Remove(catalog);
+    }
+
     /// <summary>Lo que contiene la lista de campos de un catálogo con un campo activo que toma sus valores de <paramref name="catalogId"/>.</summary>
     private static string FieldSourceProbe(Guid catalogId) =>
         JsonSerializer.Serialize(new[] { new { sourceCatalogId = catalogId.ToString("D"), isActive = true } });

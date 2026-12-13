@@ -26,6 +26,14 @@ internal sealed class WhatsAppConversationLinkRepository(ApplicationDbContext co
                 """).SingleOrDefaultAsync(ct);
     }
 
+    public Task<bool> IsLinkedAsync(Guid chatId, Guid accountId, DateTime receivedAtUtc, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<WhatsAppConversationLink>().AsNoTracking()
+            .AnyAsync(value => value.BusinessTenantId == tenantId && value.ChatId == chatId && value.AccountId == accountId
+                && value.State == WhatsAppConversationLinkState.Linked && value.LinkedAtUtc <= receivedAtUtc, ct);
+    }
+
     public Task<WhatsAppConversationLink?> GetAsync(Guid id, CancellationToken ct)
     {
         context.RequireTransaction();

@@ -60,7 +60,7 @@ internal sealed class AssistantProposalService(IAssistantProposalRepository prop
         if (allowed.IsFailure) return allowed.Error;
         var proposal = await proposals.FindAsync(user.UserId ?? throw new InvalidOperationException("A session is required."),
             user.Access ?? throw new InvalidOperationException("An access is required."), proposalId, ct);
-        if (proposal is null) return AssistantErrors.ProposalNotFound;
+        if (proposal is not { Kind: AssistantProposal.ActionKind }) return AssistantErrors.ProposalNotFound;
         return await builder.BuildAsync(proposal, ct);
     }
 

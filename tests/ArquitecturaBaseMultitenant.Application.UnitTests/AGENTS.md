@@ -1,3 +1,3 @@
-Proyecto de pruebas de unidad.
-Leé [docs/rules/capas-y-flujo.md](../../docs/rules/capas-y-flujo.md).
-Copiá de [ModuleServiceControlProbe.cs](ModuleServiceControlProbe.cs).
+Pruebas de unidad de Application.
+Leé [tests](../../docs/rules/tests.md).
+Copiá de [RoleServiceWriteTests.cs](Services/Roles/RoleServiceWriteTests.cs).

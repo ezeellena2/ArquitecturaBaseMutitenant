@@ -89,6 +89,7 @@ internal sealed class WhatsAppStructuredFormChannel(
 
         var outcomes = new List<BindingExecutionOutcome>(prepared.Value.Count);
         WhatsAppBuiltFlow? earlierProfile = null;
+        WhatsAppBuiltFlow? priorPrefill = null;
         foreach (var binding in prepared.Value)
         {
             if (!distinctAccounts.TryGetValue(binding.WabaId, out var account)
@@ -100,8 +101,16 @@ internal sealed class WhatsAppStructuredFormChannel(
                 continue;
             }
 
-            var wireFlow = binding.Profile == WhatsAppFlowLimits.PrefillProfile
-                ? built
+            if (binding.Profile == WhatsAppFlowLimits.DocumentProfile && built.Profile != binding.Profile)
+            {
+                await publicationService.CompleteStepAsync(binding.Id,
+                    new WhatsAppFlowStepCompletion(binding.Step, WhatsAppFlowBindingState.Failed, ErrorCode: WhatsAppErrors.FlowProviderRejectedCode), ct);
+                outcomes.Add(new BindingExecutionOutcome(WhatsAppFlowBindingState.Failed, true, false, WhatsAppErrors.FlowProviderRejectedCode, []));
+                continue;
+            }
+
+            var wireFlow = binding.Profile == built.Profile ? built : binding.Profile == WhatsAppFlowLimits.PrefillProfile
+                ? priorPrefill ??= WhatsAppFlowBuilder.BuildPublishedProfile(request.Version with { ReadsDocuments = false, DocumentAttachmentFieldId = null })
                 : earlierProfile ??= WhatsAppFlowBuilder.Build(request.Version);
             outcomes.Add(await ExecuteBindingAsync(binding, token, wireFlow, ct));
         }

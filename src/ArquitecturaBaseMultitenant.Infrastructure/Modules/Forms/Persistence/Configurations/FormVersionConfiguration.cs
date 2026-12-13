@@ -24,6 +24,7 @@ internal sealed class FormVersionConfiguration : IEntityTypeConfiguration<FormVe
         builder.Property(version => version.AppOnly).HasDefaultValue(false);
         builder.Property(version => version.PublishedWithoutNumber).HasDefaultValue(false);
         builder.Property(version => version.QuestionsJson).HasColumnName("Questions").HasColumnType("jsonb").IsRequired();
+        builder.Property(version => version.ReadingJson).HasColumnName("Reading").HasColumnType("jsonb");
         builder.Property(version => version.TitlesJson).HasColumnName("Titles").HasColumnType("jsonb");
         builder.Property(version => version.SubmitLabel).HasMaxLength(FormsTextLimits.SubmitLabel).IsRequired();
         builder.Property(version => version.ContentHash).HasMaxLength(FormsTextLimits.ContentHash).IsRequired();

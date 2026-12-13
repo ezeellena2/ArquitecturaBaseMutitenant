@@ -16,11 +16,12 @@ internal static class FileAudioVideoInspection
     private const uint Video = 0x76696465; // vide
 
     public static bool Recognizes(ReadOnlySpan<byte> header) =>
-        IsIsoMedia(header) || header.StartsWith("ID3"u8) || header.StartsWith("#!AMR"u8)
+        IsIsoMedia(header) || FileWebmInspection.Recognizes(header) || header.StartsWith("ID3"u8) || header.StartsWith("#!AMR"u8)
         || header.StartsWith("OggS"u8) || HasAudioFrameSync(header);
 
     public static FileContentInspection? Inspect(Stream input, ReadOnlySpan<byte> header)
     {
+        if (FileWebmInspection.Recognizes(header)) return FileWebmInspection.Inspect(input);
         if (IsIsoMedia(header))
         {
             var brand = header[8..12];

@@ -211,9 +211,9 @@ public sealed partial class BuildConfigurationTests
             return;
         }
 
-        // El front sigue en checkout v4.2.2: la suba a v7.0.1 fue solo del back.
+        // El front sigue en checkout v4.2.2: la suba a v7.0.1 (f747be02d) fue solo del back.
         AssertActionPins(File.ReadAllText(workflowPath), ["checkout", "setup-node"],
-            new Dictionary<string, (string, string)>(ActionPins, StringComparer.Ordinal)
+            new Dictionary<string, (string Sha, string Version)>(ActionPins, StringComparer.Ordinal)
             {
                 ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
             });
@@ -384,6 +384,7 @@ public sealed partial class BuildConfigurationTests
     private static void AssertActionPins(string workflow, IReadOnlyCollection<string> expectedActions,
         Dictionary<string, (string Sha, string Version)>? pins = null)
     {
+        pins ??= ActionPins;
         // Cada trabajo del CI usa sus acciones: la misma puede aparecer varias veces, siempre fijada al mismo commit.
         var matches = ActionReference().Matches(workflow);
         Assert.Equal(expectedActions.Order(StringComparer.Ordinal),
@@ -392,7 +393,7 @@ public sealed partial class BuildConfigurationTests
         {
             var action = match.Groups["action"].Value;
             Assert.Contains(action, expectedActions);
-            var expected = (pins ?? ActionPins)[action];
+            var expected = pins[action];
             Assert.Equal(expected.Sha, match.Groups["sha"].Value);
             Assert.Equal(expected.Version, match.Groups["version"].Value);
         }

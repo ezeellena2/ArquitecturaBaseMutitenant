@@ -10,16 +10,16 @@ internal static class FormActionDeliveryPolicy
     { State: StructuredActionDeliveryState.Failed, FailureCode: StructuredActionErrors.RecordNotCurrentCode }
         ? new(FormActionRecipientState.NotApplicable, null, state.ReviewedAtUtc, state.ReviewedBy)
         : new(state.State switch
-    {
-        StructuredActionDeliveryState.Sent => FormActionRecipientState.Sent,
-        StructuredActionDeliveryState.Delivered => FormActionRecipientState.Delivered,
-        StructuredActionDeliveryState.Read => FormActionRecipientState.Read,
-        StructuredActionDeliveryState.Failed when state.FailureCode == StructuredActionErrors.NoLongerInRoleCode =>
-            FormActionRecipientState.NotApplicable,
-        StructuredActionDeliveryState.Failed => FormActionRecipientState.Failed,
-        StructuredActionDeliveryState.Unconfirmed => FormActionRecipientState.Unconfirmed,
-        _ => FormActionRecipientState.Pending,
-    }, state.State == StructuredActionDeliveryState.Failed ? FailureCode(state.FailureCode) : null,
+        {
+            StructuredActionDeliveryState.Sent => FormActionRecipientState.Sent,
+            StructuredActionDeliveryState.Delivered => FormActionRecipientState.Delivered,
+            StructuredActionDeliveryState.Read => FormActionRecipientState.Read,
+            StructuredActionDeliveryState.Failed when state.FailureCode == StructuredActionErrors.NoLongerInRoleCode =>
+                FormActionRecipientState.NotApplicable,
+            StructuredActionDeliveryState.Failed => FormActionRecipientState.Failed,
+            StructuredActionDeliveryState.Unconfirmed => FormActionRecipientState.Unconfirmed,
+            _ => FormActionRecipientState.Pending,
+        }, state.State == StructuredActionDeliveryState.Failed ? FailureCode(state.FailureCode) : null,
         state.ReviewedAtUtc, state.ReviewedBy);
 
     internal static string FailureCode(string? code) => code switch
