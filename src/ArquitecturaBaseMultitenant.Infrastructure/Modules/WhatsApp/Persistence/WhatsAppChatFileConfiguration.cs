@@ -21,8 +21,14 @@ internal sealed class WhatsAppChatFileConfiguration : IEntityTypeConfiguration<W
         builder.HasIndex(file => new { file.TenantId, file.MessageId }).IsUnique();
         builder.HasIndex(file => new { file.TenantId, file.FileId }).IsUnique().HasFilter("\"FileId\" IS NOT NULL");
         builder.HasIndex(file => new { file.TenantId, file.CreatedAtUtc, file.MessageId });
+        // ADR 0080: los pendientes del turno de cada organización y el descubrimiento del rescate; CONCURRENTLY en migración.
+        builder.HasIndex(file => new { file.TenantId, file.NextAttemptAtUtc }, "IX_WhatsAppChatFiles_DueDownloads")
+            .HasFilter(DueDownloadsFilter);
         ConfigureLink(builder, WhatsAppChatContentConverter.OrganizationFileName);
     }
+
+    /// <summary>Los vínculos que esperan su descarga, la parte que ven los índices parciales del turno (ADR 0080).</summary>
+    internal const string DueDownloadsFilter = "\"State\" IN ('Pending', 'Retrying')";
 
     internal static void ConfigureLink<T>(EntityTypeBuilder<T> builder, WhatsAppChatContentConverter converter) where T : WhatsAppChatFileBase
     {
@@ -31,6 +37,8 @@ internal sealed class WhatsAppChatFileConfiguration : IEntityTypeConfiguration<W
         builder.Property(file => file.MediaType).HasMaxLength(TextLimits.FileMediaType);
         builder.Property(file => file.Sha256).HasMaxLength(TextLimits.FileSha256);
         builder.Property(file => file.DeclaredFileName).HasConversion(converter).HasColumnType("bytea");
+        // La migración le da 0 por defecto en la base, para los vínculos que escribe la versión anterior (ADR 0060).
+        builder.Property(file => file.Attempts);
         builder.Ignore(file => file.CanDownload);
     }
 }

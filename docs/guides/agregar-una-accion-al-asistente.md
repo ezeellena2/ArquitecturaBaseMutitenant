@@ -2,7 +2,7 @@
 
 Sirve para que la IA pueda preparar crear, editar o eliminar algo de un área, y que la persona lo confirme en la pantalla de siempre. La regla y su porqué están en la [ADR 0068](../decisions/0068-acciones-del-asistente.md); leé también [Asistente](../features/asistente.md), [permisos](../rules/permisos.md), [capas y flujo](../rules/capas-y-flujo.md) y [tests](../rules/tests.md).
 
-La mecánica (el puerto, el registro, las tres piezas de IA, la tarjeta y la batería genérica) se programa en la etapa «Acciones del asistente», antes de la E12. Esta receta vale desde entonces. Para una lectura sin escribir, seguí [agregar una lectura](agregar-una-herramienta-al-asistente.md), que declara una `IReadCapabilitySource` del catálogo de capacidades (KAN-335).
+La mecánica (el puerto, el registro, las piezas de IA, la tarjeta y la batería genérica) ya está en el núcleo: un área solo declara sus acciones. Para una lectura sin escribir, seguí [agregar una lectura](agregar-una-herramienta-al-asistente.md), que declara una `IReadCapabilitySource` del catálogo de capacidades.
 
 ## Antes de empezar
 
@@ -24,9 +24,9 @@ La mecánica (el puerto, el registro, las tres piezas de IA, la tarjeta y la bat
      - la pantalla, de la lista cerrada del núcleo (`AssistantActionScreen`), y el efecto fuera del sistema. Una pantalla nueva suma su valor y su traducción a `AssistantRouteKey` en el módulo;
      - los campos;
      - para editar o eliminar, qué lectura de la pantalla encuentra el registro.
-   - **Registrala** como `IAssistantActionSource` en `<Área>Registration.cs` o, si es de un módulo, en su `<Módulo>Module.cs` de Application, como los servicios de `WhatsAppModule.cs`.
+   - **Registrala** como `IAssistantActionSource` en `<Área>Registration.cs` o, si es de un módulo, en su `<Módulo>Module.cs` de Application, como `FormCatalogActionSource` en `FormsModule.cs`.
 2. **Los campos son los de la pantalla,** no los del pedido HTTP: lo que la persona ve, y nada más.
-   - **El tipo sale de la lista cerrada:** `Text`, `LongText`, `WholeNumber` (el `Integer` de la 0068, `integer` en el JSON), `DecimalNumber` (el `Decimal`, `decimal`), `Money`, `Date`, `Boolean`, `Email`, `Phone`, `TaxId`, `Choice`, `Choices`, `Record`, `Consent` o `Items`, y cada campo lleva su límite.
+   - **El tipo sale de la lista cerrada:** `Text`, `LongText`, `WholeNumber` (`integer` en el JSON), `DecimalNumber` (`decimal`), `Money`, `Date`, `Boolean`, `Email`, `Phone`, `TaxId`, `Choice`, `Choices`, `Record`, `Consent` o `Items`, y cada campo lleva su límite.
    - **Un campo puede depender de otro** (`DependsOn`), como los roles de la empresa elegida.
    - **Las listas, al editar,** se cambian con «sumar» y «quitar».
    - **Un consentimiento** es `Consent`: llega sin tildar.
@@ -36,7 +36,7 @@ La mecánica (el puerto, el registro, las tres piezas de IA, la tarjeta y la bat
 3. **Resolvé y validá sin guardar.**
    - **`ListChoicesAsync`:** solo para un `Choice` o un `Choices` (un rol, un formulario, un catálogo), con su reader, 20 por página y solo lo que quien pide puede dar.
    - **`ResolveAsync`:** convierte cada texto o referencia en un id.
-     - Usá los readers del área, con RLS, y la `Policy` que usa el `Guard` de la ruta. Si la regla todavía vive en el `Guard`, separala en una `Policy` pura y que la usen los dos. Lo que tiene quien pide lo lee `DelegationPermissionsResolver` (B3 de las acciones), nunca el `Guard`.
+     - Usá los readers del área, con RLS, y la `Policy` que usa el `Guard` de la ruta. Si la regla todavía vive en el `Guard`, separala en una `Policy` pura y que la usen los dos. Lo que tiene quien pide lo lee `DelegationPermissionsResolver`, nunca el `Guard`.
      - Sobre datos públicos o compartidos, filtrá además por la organización del claim: RLS deja ver lo publicado de todas.
      - Sin coincidencia es un error con la ruta del campo, y con varias, una duda («Revisá»). Un destino con varios parecidos vuelve con el código `Ambiguous` de su `<Entidad>Errors`, con su texto en es y en.
      - Elegir por nombre, leer un elemento de un `Choices`, aplicar sus operaciones y paginar un catálogo cerrado es de `AssistantActionInputs`, y los topes, de `AssistantActionLimits`: no los copies en la fuente (`AssistantActionDeclarationTests` lo frena). La empresa y los roles por su nombre, de `CompanyActionResolver` y `RoleActionResolver`. Buscá con el lector del área (`ApplySearch`, de a una página) y leé por id solo lo que nombra la propuesta; nunca la lista entera.
@@ -70,7 +70,7 @@ La mecánica (el puerto, el registro, las tres piezas de IA, la tarjeta y la bat
    - **Los casos de la acción:** uno válido, uno inválido, uno ambiguo, uno con instrucciones escondidas (en un adjunto o en un nombre) y uno con algo de otra organización o de otra empresa.
    - **El escenario de la batería genérica,** en `TestFeatures/AssistantActions/` (un `IAssistantActionScenarioSource` del área, sumado a la lista de `AssistantActionContractTests`, que falla si una acción registrada no tiene el suyo): prepara la organización, quién pide, el registro de destino, otra organización y, si la acción elige una empresa, el caso de otra empresa, y da el cuerpo HTTP de su caso válido como lo manda la pantalla: con la sesión que lo envía, la clave del intento si la ruta crea y la versión que mostró la propuesta.
    - **Con eso, la batería** prueba sola los permisos, el aislamiento, la validación, que no escriba, los efectos, la revocación en el medio, la versión y el guardado único. No escribas tests que la repitan.
-   - **La revisión adversarial:** si la acción da permisos o sale del sistema, la hace el cierre de la etapa, una vez por tema de riesgo, como manda [AGENTS.md](../../AGENTS.md) (código primero, 2026-11-26).
+   - **La revisión adversarial:** si la acción da permisos o sale del sistema, la hace la revisión del código listo de la etapa, una vez por tema de riesgo ([conducir una etapa](conducir-una-etapa.md#la-revisión)).
 7. **Calificala y ofrecela.**
    - La acción entra registrada y sin ofrecer.
    - Sus casos se califican con el modelo real contra cada modelo con el que se va a ofrecer, con el visto bueno del usuario, y se anota su costo.
@@ -81,7 +81,7 @@ La mecánica (el puerto, el registro, las tres piezas de IA, la tarjeta y la bat
 
 ## Ejemplo: «Proveedores»
 
-**Si es un catálogo a mano** de la E12, no hay que programar nada: lo cubren las acciones de las opciones de un catálogo.
+**Si es un catálogo cargado a mano** en Formularios, no hay que programar nada: lo cubren las acciones de las opciones de un catálogo.
 
 **Si es un área programada** ([agregar un área](agregar-un-area.md)), con su diálogo «Nuevo proveedor», `POST api/suppliers` con `[HasPermission(Permissions.Suppliers.Manage)]` e `[Idempotent]`, y su pedido de alta:
 - **`SupplierActionSource`** declara tres acciones:
@@ -109,4 +109,4 @@ No hace falta una herramienta, un prompt, una tarjeta ni tests a mano para la IA
 - **La batería genérica** (con Docker): una teoría por acción.
 - **En el front:** el adaptador dibuja todo lo propuesto y manda lo que se ve.
 
-Al terminar la tarea van su test dirigido y el build (en el front, los tests de esa pantalla, `tsc -b` y el lint de lo tocado), como pide el código primero de [AGENTS.md](../../AGENTS.md). La batería de integración y la suite completa van una vez, en la puerta.
+Al terminar la tarea van su test dirigido y el build (en el front, los tests de esa pantalla, `tsc -b` y el lint de lo tocado). La batería de integración y la suite completa van una vez, en la revisión del código listo de la etapa.

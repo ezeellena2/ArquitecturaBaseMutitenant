@@ -102,6 +102,22 @@ public static class QueuesRegistration
         return services;
     }
 
+    /// <summary>
+    /// Consume <typeparamref name="TTurn"/> como turno de una organización (ADR 0080): el consumidor es el turno común, que corre
+    /// el <see cref="IOrganizationTurnWork{TTurn}"/> que registra el módulo.
+    /// </summary>
+    public static IServiceCollection AddOrganizationTurn<TTurn>(this IServiceCollection services)
+        where TTurn : class, IOrganizationTurnMessage
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddSingleton<OrganizationTurnMetrics>();
+        services.TryAddScoped<OrganizationTurnQueue>();
+        services.TryAddScoped<IOrganizationTurnQueue>(provider => provider.GetRequiredService<OrganizationTurnQueue>());
+        services.AddScoped<IQueuedMessageConsumer<TTurn>, OrganizationTurnConsumer<TTurn>>();
+        return services;
+    }
+
     public static IServiceCollection AddQueues(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -113,6 +129,9 @@ public static class QueuesRegistration
 
         services.TryAddSingleton<QueuedMessageCatalog>();
         services.TryAddSingleton<QueuedMessageBacklog>();
+        services.TryAddSingleton<OrganizationTurnMetrics>();
+        services.TryAddScoped<OrganizationTurnQueue>();
+        services.TryAddScoped<IOrganizationTurnQueue>(provider => provider.GetRequiredService<OrganizationTurnQueue>());
 
         if (Assembly.GetEntryAssembly()?.GetName().Name is OpenApiExporterEntryAssembly
             || !DatabaseConnections.IsConfigured(configuration))

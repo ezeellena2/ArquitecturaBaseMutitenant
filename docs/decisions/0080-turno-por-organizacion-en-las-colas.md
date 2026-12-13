@@ -1,6 +1,8 @@
 # ADR 0080 · Un turno por organización en las colas de Wolverine
 
-**Estado:** aceptada el 2026-12-12 por el usuario. Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encola lo que una organización puede mandar en ráfaga) y reemplaza el «reparto justo por organización» que la ficha [trabajos de fondo](../rules/trabajos-de-fondo.md) pedía para la cola `whatsapp` sin decir cómo. Se programa en `KAN-669`, primero con `DownloadChatMedia`.
+**Estado:** vigente · **Programada:** parcial (E17) · **Aceptada:** 2026-12-12
+
+Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encola lo que una organización puede mandar en ráfaga) y reemplaza el «reparto justo por organización» que la ficha [trabajos de fondo](../rules/trabajos-de-fondo.md) pedía para la cola `whatsapp` sin decir cómo. Programada en `KAN-669` con `DownloadChatMedia`; lo que todavía va por ítem pasa a turno en `KAN-705`.
 
 ## Contexto
 
@@ -17,15 +19,18 @@
   - **`PerOrganizationTurn`:** lo que una organización puede generar en ráfaga.
   - **`Bounded`**, con el motivo escrito: lo que ya llega acotado por organización. Por ejemplo, un turno del Asistente con su cupo, una publicación de Formularios por formulario, o una señal de drenaje `runsAsPlatform`.
 
-  Ningún mensaje queda sin declarar.
-- **En `PerOrganizationTurn`, el trabajo pendiente es una fila de la tabla del módulo** (con RLS y en su estado), no un sobre por ítem. Por ejemplo, `WhatsAppChatFiles` en `Pending`. El sobre de la cola es solo el turno: `Guid? TenantId` y nada más, como pide la 0076 §4.
-- **El productor**, en la misma unidad de trabajo que guarda la fila, encola el turno solo si la organización no tenía otro ítem pendiente en esa cola. Una ráfaga de 600 fotos deja 600 filas y un solo turno.
+  Ningún mensaje queda sin declarar. Mientras un mensaje que una organización puede mandar en ráfaga no pasa a turno, se declara **`PerItemUntilTurn`**, con el motivo y su ticket: una deuda escrita, cuya lista solo baja (`KAN-705`; agregado al programarla en `KAN-669`).
+- **En `PerOrganizationTurn`, el trabajo pendiente es una fila de la tabla del módulo** (con RLS y en su estado), no un sobre por ítem. Por ejemplo, `WhatsAppChatFiles` en `Pending`. El sobre de la cola es solo el turno (`IOrganizationTurnMessage`): `Guid? TenantId` y el id del turno, `Guid? TurnId`, y nada más, como pide la 0076 §4.
+- **El productor**, en la misma unidad de trabajo que guarda la fila, encola el turno solo si la organización no tiene un turno vigente en esa cola (§2). Una ráfaga de 600 fotos deja 600 filas y un solo turno.
 
 ### 2. El turno trabaja un tramo y vuelve al final de la fila
 
-- **Al empezar, el turno toma el lugar de su organización en esa cola entre copias:** `IExclusiveSlots`, con la clave `turn:<cola>:<organización>`. Si el lugar está tomado, termina sin hacer nada, porque el dueño del lugar ya va a volver a encolar. Así una organización nunca ocupa más de un lugar a la vez, y un turno repetido no cuesta nada.
-- **Trabaja un tramo acotado:** los ítems vencidos más viejos, hasta un tope de cantidad y de tiempo que declara el módulo. En `DownloadChatMedia` son 5 archivos o 20 segundos.
-- **Si la organización todavía tiene ítems vencidos, vuelve a encolar su turno, que entra al final de la cola.** Si tiene ítems que vencen más tarde, lo agenda para cuando venza el próximo.
+- **Cada organización tiene a lo sumo un turno vigente por cola:** una marca compartida entre copias (`IOrganizationTurnQueue`, en Redis con la etiqueta `{turn}`), con el id del turno y un vencimiento. Encolar un turno es poner la marca con un id nuevo si no hay otra (`SET NX`, por la espera del envío más un margen de 30 min) y mandar el turno con ese id; si ya hay marca, no se encola nada, salvo que la marca sea de un turno agendado para más tarde que el nuevo: entonces el nuevo la reemplaza y el agendado, al llegar, termina sin trabajar (un archivo que llega mientras los demás esperan un reintento no espera hasta una hora). La marca guarda también cuándo corre su turno. Así el productor y el rescate nunca suman una segunda cadena: la de la organización grande no se duplica aunque la cola esté atrasada.
+- **Al empezar, el turno vuelve a tomar la marca** (la suya, o ninguna) por su plazo más el margen. Si es de otro turno, este es de más: termina sin trabajar y sin volver a encolar. Un turno de la versión anterior llega sin id (0060) y trabaja solo si no hay marca; con la marca de otro, su archivo sigue pendiente en la tabla y lo baja la cadena vigente.
+- **Después toma el lugar de su organización en esa cola entre copias:** `IExclusiveSlots`, con la clave `turn:<cola>:<organización>`. Si el lugar está tomado, suelta su marca y termina sin trabajar; la cadena la sigue el dueño del lugar o el rescate. Así una organización nunca ocupa más de un lugar a la vez.
+- **Trabaja un tramo acotado:** los ítems vencidos más viejos, hasta un tope de cantidad y de tiempo que declara el módulo. En `DownloadChatMedia` son 5 archivos o 20 segundos. Es un tope para empezar ítems: el que ya empezó termina dentro del plazo del consumidor (2 minutos), así que un tramo puede pasarse hasta ese plazo; cortar una descarga a medias se perdería y habría que repetirla.
+- **Al terminar suelta el lugar y la marca y, si la organización todavía tiene ítems vencidos, vuelve a encolar su turno con una marca nueva, que entra al final de la cola.** Si tiene ítems que vencen más tarde, lo agenda para cuando venza el próximo. Si en el medio otro tomó la marca (el productor), no encola: ya hay una cadena. Si el tramo lanza, la marca queda, y el reintento del mismo sobre la vuelve a tomar.
+- **Si Redis no responde, la marca abre:** se encola igual y el turno se da por vigente, porque una organización nunca se queda sin turno; queda en el log. Sin Redis configurado, la marca es de la copia (0058).
 - Con N organizaciones activas, la cola tiene a lo sumo N turnos, y cada una avanza un tramo por vuelta. Lo que espera la organización B es un tramo de cada una de las que tiene delante, no todo lo que mandaron.
 
 ### 3. Los reintentos son por ítem, en la tabla
@@ -36,8 +41,8 @@
 
 ### 4. El rescate
 
-- **Un turno puede perderse:** si llega a la cola de muertos, o si el productor vio un pendiente que el turno ya estaba terminando y no encoló, nadie vuelve a despertar a esa organización.
-- **Lo cubre un trabajo recurrente por módulo, cada 5 minutos.** Descubre con una sola consulta (`SECURITY DEFINER`, `KAN-456`) las organizaciones con ítems vencidos hace más de 2 minutos y les encola un turno. Un turno de más no cuesta nada (§2), así que el rescate no necesita saber si ya había uno.
+- **Un turno puede perderse:** si llega a la cola de muertos, si su copia se cae, si la transacción que lo encolaba se deshace después de poner la marca (la marca queda sin turno hasta que vence: la espera más 30 min, o el plazo del turno más 30 min), o si el productor encontró la marca de un turno que ya estaba terminando y que no llegó a ver la fila nueva. Entonces nadie vuelve a despertar a esa organización.
+- **Lo cubre un trabajo recurrente por módulo, cada 5 minutos.** Descubre con una sola consulta (`SECURITY DEFINER`, `KAN-456`) las organizaciones con ítems vencidos hace más de 2 minutos y les encola un turno con la misma marca (§2): si la organización ya tiene un turno vigente, por ejemplo con la cola atrasada, no suma otro. Una marca que vence con la cadena todavía en la cola deja, como mucho, un turno de más que se descarta al llegar.
 
 ### 5. La capacidad
 
@@ -49,10 +54,11 @@
 
 - **En el núcleo:**
   - la forma de reparto en `QueuedMessageDefinition`;
-  - una pieza común de Infrastructure que toma el lugar, corre el tramo, vuelve a encolar y registra métricas por cola, sin la organización en las etiquetas (`MetricTagsTests`);
+  - la marca del turno vigente: el puerto `IOrganizationTurnQueue` de Application, con su implementación en Redis y la de la copia;
+  - una pieza común de Infrastructure que toma la marca y el lugar, corre el tramo, vuelve a encolar y registra métricas por cola, sin la organización en las etiquetas (`MetricTagsTests`);
   - el puerto de Application con el que el servicio del módulo declara cómo se leen los ítems vencidos, cómo se procesa uno y cómo se anota el reintento.
-- **En el módulo:** las columnas de su tabla, el índice parcial por organización y vencimiento, su servicio y su trabajo de rescate.
-- **Lo verifica `QueuedMessageFairnessArchitectureTests`:** cada mensaje declara su reparto; un `Bounded` tiene motivo; un `PerOrganizationTurn` lleva solo `TenantId`; y solo las tablas de mensajes `PerOrganizationTurn` tienen columnas de reintento.
+- **En el módulo:** las columnas de su tabla (todo ítem que espera nace con su próxima vez puesta, y la base le da `now()` por defecto a los que escribe la versión anterior, así las consultas y el índice parcial usan la columna directa; los que ya esperaban antes de la migración quedan con la columna nula y las consultas los aceptan aparte, sin rellenarlos con la tabla bloqueada), el índice parcial por organización y vencimiento, su servicio y su trabajo de rescate.
+- **Lo verifica `QueuedMessageFairnessArchitectureTests`:** cada mensaje declara su reparto; un `Bounded` tiene motivo; un `PerOrganizationTurn` es un `IOrganizationTurnMessage` que lleva solo `TenantId` y `TurnId` (este último opcional, para leer los sobres viejos); y solo las tablas de mensajes `PerOrganizationTurn` tienen columnas de reintento.
 - **La conducta la cubre una integración por módulo:** 600 ítems de A y 1 de B, con el proveedor lento, y B termina antes que el último de A.
 
 ## Alternativas descartadas
@@ -64,12 +70,12 @@
 
 ## Consecuencias
 
-- **`KAN-669` lo programa en `DownloadChatMedia`:** migración de `WhatsAppChatFiles` con `Attempts`, `NextAttemptAtUtc` e índice parcial; el mensaje pasa a ser el turno de la organización; y la red de rescate de WhatsApp. Por la 0060, durante el despliegue la versión anterior sigue consumiendo los `DownloadChatMedia` por ítem que queden en la cola, y la nueva los acepta y los convierte en turno.
+- **`KAN-669` lo programa en `DownloadChatMedia`:** migración de `WhatsAppChatFiles` con `Attempts`, `NextAttemptAtUtc` e índice parcial; el mensaje pasa a ser el turno de la organización; y la red de rescate de WhatsApp. Por la 0060, durante el despliegue la versión anterior sigue consumiendo los `DownloadChatMedia` por ítem que queden en la cola, y la nueva los acepta y los atiende como turno si la organización no tiene uno vigente. Al revés, una copia vieja que recibe un turno nuevo (sin `ChatId` ni `MessageId`) no encuentra qué bajar y lo da por atendido: la cadena se corta, su marca vence y la retoma el rescate. **Es una excepción acotada a la regla de la 0060** (un mensaje nuevo se lee un despliegue antes de escribirse): mientras convivan las dos versiones, una organización puede esperar hasta unos 35 minutos (la marca más el rescate) para bajar archivos nuevos, y nada se pierde, porque lo pendiente está en la tabla. Volver a la imagen anterior sí deja quietos los pendientes que esperan solo su turno, porque la versión vieja no los descubre: se bajan al reinstalar esta versión. Por eso no se vuelve atrás de esta versión con descargas pendientes salvo que haga falta, y si se vuelve, se reinstala antes de que venzan (un día).
 - **El mismo ticket clasifica los demás mensajes de las cuatro colas.** Pasa a `PerOrganizationTurn` cada uno que una organización pueda mandar en ráfaga; `CopyWhatsAppFormActionNotice` es el primer candidato.
 - **La ficha de trabajos de fondo** cambia «con reparto justo por organización» por esta regla, y suma el test a su lista cuando exista.
 
 ## Verificación
 
 - `QueuedMessageFairnessArchitectureTests` (§6).
-- `WhatsAppChatMediaFairnessTests`: 600 de A y 1 de B, un solo turno de A en la cola, el turno repetido que termina sin trabajar, el reintento por ítem y el rescate de un turno perdido.
+- `WhatsAppChatMediaFairnessTests`: 600 de A y 1 de B, un solo turno de A en la cola, el turno que no es el vigente (con un id viejo o sin id) que termina sin trabajar, el reintento por ítem, el rescate que no suma otra cadena con la cola atrasada y el que retoma un turno perdido cuando su marca venció.
 - `MetricTagsTests` y `QueuedMessageShapeTests`, con la forma nueva.
