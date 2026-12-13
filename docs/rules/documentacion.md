@@ -14,7 +14,7 @@
 | una receta paso a paso | vivo | `docs/guides/` | para qué sirve y los pasos |
 | cómo configurar, levantar y desplegar | vivo | `docs/despliegue/` | una página por tema; cada clave de configuración, en `configuracion.json` (lo compara con el código `ConfigurationInventoryTests`), del que la web arma la referencia |
 | cómo configurar u operar | vivo | `docs/operations/` | una sección por tarea |
-| por qué se eligió algo | decisión | `docs/decisions/` | `Estado`, `Contexto`, `Decisión` y `Consecuencias`; si entra en una línea, solo la fila del índice |
+| por qué se eligió algo | decisión | `docs/decisions/` | `**Estado:** vigente\|enmendada\|heredada\|reemplazada por NNNN · **Programada:** sí\|parcial (E#)\|no (E#)` en una línea, `Contexto`, `Decisión`, `Consecuencias` y, si cambió, `Enmiendas`; si entra en una línea, solo la fila del índice, de 40 palabras como mucho, en la tabla de su tema |
 | qué encontró una revisión de arquitectura | decisión | [`docs/reviews/`](../reviews/README.md) | `AAAA-MM-DD-arquitectura-<desarrollo>.md`, según su [guía](../guides/revisar-arquitectura.md); vale para los commits que nombra: no se reescribe, la reemplaza la revisión siguiente |
 | qué se va a hacer en una etapa | de paso | `docs/plans/` | [etapa en paralelo](../guides/etapa-en-paralelo.md), 4.000 palabras como mucho |
 | la spec de una etapa | de paso | `docs/plans/formularios/` | [plantilla](../plans/formularios/plantilla.md), 4.000 palabras como mucho |
@@ -25,7 +25,7 @@
 3. **Una spec que no entra en 4.000 palabras** sigue en `NN-parte-<tema>.md`, con secciones enteras y sus mismos números, y la principal dice en una tabla qué hay en cada parte. Es la misma etapa: `alinear-etapas` cuenta las secciones de todas sus partes.
 4. **Un vivo** no declara estado: si está ahí, vale hoy. Cambia en el mismo commit que el código, y lo planeado lleva `(E#)`. Un cambio que se ve en una pantalla toca también la página del manual de esa tarea, si existe.
 5. **Una ficha funcional que el detector marca** y sigue siendo cierta lleva `**Revisado:** AAAA-MM-DD` debajo del título.
-6. **Una decisión** cambia con una enmienda en su fila del índice o con una decisión nueva que reemplaza a la anterior. Del archivo solo cambia el estado.
+6. **Una decisión** cambia con una enmienda fechada al final de su archivo, en «Enmiendas» (si la enmienda no entra en la fila, la decisión recibe archivo), o con una decisión nueva que la reemplaza. El cuerpo no se reescribe; cambian el estado y la fila, que dice siempre lo vigente.
 7. **Al cerrar una etapa,** se suma a `ClosedStages` en los dos repos, lo que sirve de su plan pasa a sus vivos y el plan se retira con `git rm` (queda en `git log --diff-filter=D -- <ruta>`).
 8. **La web (Mintlify)** se arma sola en cada push a `main` con `manual/`, `despliegue/`, `rules/`, `features/`, `architecture/`, `guides/`, `operations/` y `decisions/` ([`scripts/docs-site/`](../../scripts/docs-site/build.mjs) y la rama `docs-site`, que escribe solo CI). Se edita siempre el Markdown de `docs/`, nunca la web ni esa rama.
 9. **Para saber qué está viejo:** `node scripts/arneses/arnes.mjs estado-docs --detectar`, que no gasta tokens. Una contradicción de sentido solo la ve quien lee.
@@ -43,7 +43,7 @@
 - `docs/decisions/0046-nombre-y-apellido.md`, para una decisión.
 - `docs/plans/formularios/plantilla.md`, para una spec.
 ## Lo verifica
-- `estado-docs.test.mjs` (E11): los detectores del arnés `estado-docs` (carpeta, estado, largo, huérfanos y anuncios vencidos).
+- `estado-docs.test.mjs` (E11): los detectores del arnés `estado-docs` (carpeta, estado, el estado cerrado de una decisión, largo, huérfanos y anuncios vencidos).
 - `HarnessTests` (E0): el formato y los enlaces de las fichas, y `ClosedStages` igual en los dos repos.
 - `build.test.mjs` (E24): la web pone la regla de cada ficha en un recuadro y falla si una ficha queda fuera del menú.
 ## Detalle

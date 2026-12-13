@@ -36,10 +36,20 @@ function deSecciones(ctx, archivo, texto) {
   return null;
 }
 
+// El estado de una decisión (docs/rules/documentacion.md): una palabra cerrada y, si rige, si está programada.
+const ESTADO_DE_DECISION = /^(?:vigente|enmendada|heredada(?:, enmendada)?|reemplazada por .+)$/;
+const PROGRAMADA = /\*\*Programada:\*\* (?:sí|(?:parcial|no)(?: \(E[\w-]+\))?)(?: ·|$)/;
+
 function deDecision(ctx, archivo, texto, estado) {
   const faltan = [...(estado ? [] : ['Estado']), ...faltantes(ctx, texto, SECCIONES_DE_DECISION)];
-  if (faltan.length === 0) return null;
-  return ctx.crear({ archivo, linea: 1, tipo: 'formato-decision', clave: 'secciones', real: `${archivo}: falta ${enPalabras(faltan)}`, accion: 'humano' });
+  if (faltan.length > 0) {
+    return ctx.crear({ archivo, linea: 1, tipo: 'formato-decision', clave: 'secciones', real: `${archivo}: falta ${enPalabras(faltan)}`, accion: 'humano' });
+  }
+  const palabra = palabraDe(estado);
+  const rige = !palabra.startsWith('reemplazada');
+  if (ESTADO_DE_DECISION.test(palabra) && (!rige || PROGRAMADA.test(estado.texto))) return null;
+  const real = `${archivo}: el estado va como «**Estado:** vigente|enmendada|heredada|reemplazada por NNNN · **Programada:** sí|parcial|no, con la etapa si la hay»`;
+  return ctx.crear({ archivo, linea: estado.linea, tipo: 'estado-de-decision', clave: 'estado', real, accion: 'humano' });
 }
 
 /** Cada documento está en una carpeta de la ficha y tiene la forma de su clase. */

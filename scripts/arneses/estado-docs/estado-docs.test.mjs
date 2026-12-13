@@ -68,12 +68,22 @@ test('formato: una ficha funcional termina en Carpetas y Lo verifica', async () 
 });
 
 test('formato: una decisión lleva estado, contexto y decisión, en las dos formas del estado', async () => {
-  const buena = '# 0001\n\nEstado: aceptada el 2026-10-01.\n\n## Contexto\n## Decisión';
-  const tambien = '# 0002\n\n**Estado:** reemplazada por la 0003.\n\n## Contexto\n## Decisión';
+  const buena = '# 0001\n\n**Estado:** enmendada · **Programada:** parcial (E25) · **Aceptada:** 2026-10-01\n\n## Contexto\n## Decisión';
+  const tambien = '# 0002\n\n**Estado:** reemplazada por la 0003 el 2026-10-06\n\n## Contexto\n## Decisión';
   assert.deepEqual(await formato.detectar(contexto({ archivos: { 'docs/decisions/0001-uno.md': buena, 'docs/decisions/0002-dos.md': tambien } })), []);
   const mala = await formato.detectar(contexto({ archivos: { 'docs/decisions/0003-tres.md': '# 0003\n\n## Contexto' } }));
   assert.deepEqual(tipos(mala), ['formato-decision']);
   assert.match(mala[0].real, /falta Estado y Decisión/);
+});
+
+test('formato: el estado de una decisión usa las palabras cerradas y dice si está programada', async () => {
+  const conCuerpo = (estado) => `# 0004\n\n${estado}\n\n## Contexto\n## Decisión`;
+  for (const vieja of ['Estado: aceptada el 2026-10-01.', '**Estado:** vigente', '**Estado:** aceptada · **Programada:** sí', '**Estado:** vigente · **Programada:** quizás']) {
+    assert.deepEqual(tipos(await formato.detectar(contexto({ archivos: { 'docs/decisions/0004-c.md': conCuerpo(vieja) } }))), ['estado-de-decision'], vieja);
+  }
+  for (const buena of ['**Estado:** heredada, enmendada · **Programada:** no (E10)', '**Estado:** vigente · **Programada:** no']) {
+    assert.deepEqual(await formato.detectar(contexto({ archivos: { 'docs/decisions/0004-c.md': conCuerpo(buena) } })), [], buena);
+  }
 });
 
 test('formato: una revisión de arquitectura tiene su carpeta y no pide secciones, pero sí que alguien la enlace', async () => {
