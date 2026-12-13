@@ -1,6 +1,8 @@
 # Personal: receta de un módulo B2C
 
-Personal es el acceso Consumer de una cuenta. Cada persona tiene un espacio personal, separado de cada organización a la que entra con Business. Compartir la identidad no comparte los datos ni los permisos. La plantilla aporta los accesos y esta receta; los módulos de negocio los agrega cada producto. La referencia de casos de uso sigue siendo [Roles](roles.md); las reglas de aislamiento están en [multitenancy](../rules/multitenancy.md).
+**Revisado:** 2026-12-13
+
+Personal es el acceso Consumer de una cuenta. Cada persona tiene un espacio personal, separado de cada organización a la que entra con Business. Compartir la identidad no comparte los datos ni los permisos. La plantilla aporta los accesos y esta receta; los módulos de negocio los agrega cada producto. La referencia de casos de uso sigue siendo [Roles](roles.md); las reglas de aislamiento están en [multitenancy](../rules/multitenancy.md). Cómo entra una persona a su espacio: [Persona o empresa](../manual/identidad/persona-o-empresa.mdx).
 
 ## El dato privado y sus rutas
 
@@ -44,7 +46,13 @@ Toda entidad `IConsumerBusinessShared` define su método de reemplazo de la copi
 
 Un módulo con una obligación de retención declara una política `IRetainedOnConsumerDeletion` **en Application**, bajo `Interfaces/Integrations/Legal`: identifica el tipo compartido, el motivo y el plazo. Su implementación se registra explícitamente con el módulo. La entidad de Domain no implementa un puerto de Application ni conoce la política legal del worker. Sin política, la copia se reemplaza al procesar la baja; con política, se registra el vencimiento y el worker la reemplaza al vencer. El plazo no habilita lecturas de la cuenta ni cambia el aislamiento de las partes.
 
-El participante de eliminación actúa en el espacio personal, dentro del alcance y la transacción abiertos por el worker; conserva RLS `Parties`, no llama `Enter`, no abre otra UoW y no guarda por su cuenta. La auditoría ya escrita se conserva y nunca contiene la copia personal. Si un módulo guarda otros datos privados de una identidad, registra también su `IAccountDeletionParticipant`. Además de la baja, cada tabla del módulo con datos personales nombra quién la purga y a qué plazo, o por qué se conserva ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)). El ledger global `ConsumerDataRetention` conserva sólo claves técnicas, motivo, vencimiento y marca finalizada. El vencimiento no se reprograma al repetir o cambiar una política. `AccountDeletionProcessingService` procesa hasta100 vencidos, entrando al espacio personal antes de su UoW; el repositorio revalida bajo `SKIP LOCKED`, y reemplazo y marca se confirman juntos. Los detalles están en [multitenancy §3.2](../architecture/multitenancy.md#32-baja-de-una-cuenta-adr-0035), la [ADR 0035](../decisions/0035-baja-de-cuenta.md) y [datos personales](../rules/datos-personales.md).
+El participante de eliminación actúa en el espacio personal, dentro del alcance y la transacción abiertos por el worker; conserva RLS `Parties`, no llama `Enter`, no abre otra UoW y no guarda por su cuenta. La auditoría ya escrita se conserva y nunca contiene la copia personal. Si un módulo guarda otros datos privados de una identidad, registra también su `IAccountDeletionParticipant`. Además de la baja, cada tabla del módulo con datos personales nombra quién la purga y a qué plazo, o por qué se conserva ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)).
+
+- El ledger global `ConsumerDataRetention` conserva solo claves técnicas, motivo, vencimiento y marca de finalizado. El vencimiento no se reprograma al repetir o cambiar una política.
+- `AccountDeletionProcessingService` procesa por corrida hasta `AccountDeletionOptions.BatchSize` vencidos, entrando al espacio personal antes de su transacción.
+- El repositorio revalida cada vencido bajo `SKIP LOCKED`, y el reemplazo y la marca se confirman juntos.
+
+Los detalles están en [Identidad · Baja de la cuenta](identidad.md#baja-de-la-cuenta), la [ADR 0035](../decisions/0035-baja-de-cuenta.md) y [datos personales](../rules/datos-personales.md).
 
 ## Carpetas
 
@@ -61,29 +69,14 @@ En el front, el módulo va en `src/areas/personal/<módulo>/`, con `api/`, `comp
 
 ## Referencia ejecutable y pruebas de un módulo
 
-Copiá `TestFeatures/Isolation/PersonalWidgetsController.cs`, `PersonalWidgetService.cs`, `PersonalWidgetPersistence.cs` y `PersonalWidgetContracts.cs` para el flujo privado, y `DealsController.cs`, `DealService.cs`, `DealPersistence.cs` y `Deal.cs` para una interacción. `Widget` ya es `ITenantOwned`, auditable, versionado y de borrado lógico. Su constructor nuevo no recibe tenant; el interceptor lo sella. `PersonalIsolationFactory` compone `ApiFactory` con un modelo y application part propios, y conserva las migraciones, el rol runtime, la UoW y los cinco interceptores. Las tablas sintéticas las crea `IsolationSchema`; no llevan migraciones productivas.
+Copiá `TestFeatures/Isolation/PersonalWidgetsController.cs`, `PersonalWidgetService.cs`, `PersonalWidgetPersistence.cs` y `PersonalWidgetContracts.cs` para el flujo privado, y `DealsController.cs`, `DealService.cs`, `DealPersistence.cs` y `Deal.cs` para una interacción. `Widget` ya es `ITenantOwned`, auditable, versionado y de borrado lógico. Su constructor nuevo no recibe tenant; el interceptor lo sella. `PersonalIsolationFactory` compone `ApiFactory` con un modelo y application part propios, y conserva las migraciones, el rol runtime, la UoW y los interceptores de producción. Las tablas sintéticas las crea `IsolationSchema`; no llevan migraciones productivas.
 
 Los tests de un módulo real deben probar dos personas que listan, leen, editan y borran sin alcanzar lo ajeno; Consumer y Business de la misma identidad sin mezclar sus datos; 401 sin sesión; 403 por acceso equivocado y por falta de permiso Business; versión vieja sin pisar; replay sin duplicar; y paginado real. Si hay interacción, sumá las dos partes, un tercero, transiciones, publicación, módulo apagado y copia sin datos de cuenta ni datos personales auditados. Copiá `PersonalIsolationTests` y `EngagementTests`, con los participantes de la baja cuando haya datos personales.
 
-## Diez preguntas para la puerta de documentación a ciegas (T20)
-
-Estas preguntas quedan escritas antes de la puerta. El agente de T20 sólo lee los `AGENTS.md` del repositorio y debe ubicar la receta y contestar:
-
-1. ¿Qué ficha explica cómo agregar un módulo B2C y qué ejemplo permite copiar su CRUD sin agregar negocio a producción?
-2. ¿Qué atributo pide una ruta privada Consumer y necesita permisos o roles personales explícitos?
-3. ¿Qué interfaz y esquema usa el dato privado de una persona, y de dónde sale su tenant?
-4. ¿Dónde se declara un módulo opcional Consumer o Both y qué atributo lo oculta cuando está apagado?
-5. ¿Qué interfaz, esquema y atributo de ruta corresponden a lo publicado por una organización?
-6. ¿Qué interfaz y esquema usa la interacción, qué ve la empresa y cómo se excluyen sus datos personales de la auditoría?
-7. ¿Quién decide las transiciones de cada parte y qué autorización extra exige una bandeja Business real?
-8. ¿Cómo se reemplaza la copia al dar de baja una cuenta y en qué capa se declara una retención con motivo y plazo?
-9. ¿Dónde van el módulo personal y su enlace en el front, y dónde va su publicación?
-10. ¿Qué pruebas verifican el aislamiento entre personas y entre accesos, y cuáles verifican la interacción con empresas?
-
 ## Lo verifica
 
-- `PersonalIsolationTests` (E7): CRUD cruzado de Kevin y Carla con 404; Consumer/Business de Kevin con datos separados y 403 `Tenancy.Access.Wrong`; CRUD Consumer con permisos efectivos vacíos; 401 sin sesión; replay del alta; versiones viejas de edición y borrado; guardado sin cambios que avanza la versión; paginado, búsqueda con acentos y comodines literales limitada a la persona.
-- `EngagementTests` (E7) y `PartyPolicyTests` (E7): las dos partes y los terceros, estados, copia mínima, auditoría sin nombre, publicación, gates e idempotencia del sitio resuelto.
+- `PersonalIsolationTests`: CRUD cruzado entre dos personas con 404; Consumer/Business de una misma cuenta con datos separados y 403 `Tenancy.Access.Wrong`; CRUD Consumer con permisos efectivos vacíos; 401 sin sesión; replay del alta; versiones viejas de edición y borrado; guardado sin cambios que avanza la versión; paginado, búsqueda con acentos y comodines literales limitada a la persona.
+- `EngagementTests` y `PartyPolicyTests`: las dos partes y los terceros, estados, copia mínima, auditoría sin nombre, publicación, gates e idempotencia del sitio resuelto.
 - `CrossTenantIsolationTests`, `PublicAndSharedRowsTests`, `ModelFiltersTests`, `RlsBarrierTests` e `IsolationSchemaTests`: filtros, rol runtime, RLS y esquema sintético equivalentes a la barrera real.
-- `AccountDeletionTests`, `AccountDeletionParticipantsTests` y `AccountDeletionProcessingTests`: reemplazo de la copia, retención al vencer y participantes repetibles de T07.
-- `HarnessTests`: ficha, carpetas y punteros breves `AGENTS.md` / `CLAUDE.md`. `PermissionAuthorizationTests` y `ResourceParityTests` protegen permisos y traducciones. Las diez respuestas de T20 comprueban que los punteros permitan encontrar estas reglas.
+- `AccountDeletionTests`, `AccountDeletionParticipantsTests` y `AccountDeletionProcessingTests`: reemplazo de la copia, retención al vencer y participantes repetibles.
+- `HarnessTests`: ficha, carpetas y punteros breves `AGENTS.md` / `CLAUDE.md`. `PermissionAuthorizationTests` y `ResourceParityTests` protegen permisos y traducciones.

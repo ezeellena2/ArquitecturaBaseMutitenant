@@ -1,34 +1,85 @@
 ---
 title: "Organización y empresas"
 sidebarTitle: "Entender el inicio"
-description: "Qué cambia al entrar como empresa, dónde encontrar los pendientes y cómo reconocer tu alcance."
+description: "Qué es una organización, cómo se arma y dónde está cada tarea de administración."
 ordenArea: 2
 orden: 0
 ---
 
-Una **organización** reúne a las personas que trabajan juntas. Puede tener varias **empresas**. Por ejemplo, en la organización Taller Sur podés administrar la empresa Centro y consultar Norte. Tu acceso personal sigue separado.
+Una **organización** reúne a las personas que trabajan juntas y puede tener varias **empresas**. Por ejemplo, en la organización Taller Sur podés administrar la empresa Centro y solo consultar Norte. Lo que hacés como empresa no se mezcla con tu espacio personal.
+
+Quien registra la organización queda como **Dueño**, con todos los permisos, y como **Administrador** de la primera empresa. Lo demás se reparte con roles.
 
 <Frame caption="Las tarjetas llevan a cada área y Para resolver reúne tus pendientes.">
   <img src="/manual/organizacion/img/index.jpg" alt="Las tarjetas llevan a cada área y Para resolver reúne tus pendientes." />
 </Frame>
 
-## Cómo orientarte
+## Dónde está
 
-1. [Entrá como empresa](/manual/identidad/persona-o-empresa) y revisá la organización en **Perfiles**.
-2. Si administrás la organización, buscá las tarjetas de las áreas a las que tenés acceso. Si solo tenés permisos de empresa, buscá **Tus empresas**.
-3. En **Para resolver**, abrí un pendiente que te corresponda. Si reenviás una invitación vencida, volvé al inicio y comprobá que ya no figura como vencida.
+[Entrá como empresa](/manual/identidad/persona-o-empresa). Todo lo de esta sección está en el menú **Administración**: **Usuarios** y **Roles y permisos** (dentro de **Gestión de usuarios**), **Empresas**, **Configuración**, **Página pública** y **Auditoría**. Cada persona ve solo las que le permiten sus roles.
 
-**Nada para resolver** significa que no hay pendientes que vos puedas atender. Otra persona puede tener pendientes en la misma organización.
+## Cómo se arma una organización
+
+<Steps>
+  <Step title="Configurala">
+    Nombre, idioma, zona horaria y moneda, y el dominio de correo si tu equipo usa uno propio. Ver [Configuración y dominio de correo](/manual/organizacion/configuracion).
+  </Step>
+  <Step title="Sumá las empresas">
+    Creá las otras empresas del grupo. Ver [Empresas y sus miembros](/manual/organizacion/empresas).
+  </Step>
+  <Step title="Armá los roles">
+    Decidí qué puede hacer cada tipo de persona y dónde. Ver [Roles y permisos](/manual/organizacion/roles).
+  </Step>
+  <Step title="Invitá a tu equipo">
+    Cada persona entra con su cuenta y los roles que le des. Ver [Usuarios](/manual/organizacion/usuarios).
+  </Step>
+  <Step title="Publicá tu página">
+    Si querés que te encuentren desde afuera. Ver [Página pública](/manual/organizacion/pagina-publica).
+  </Step>
+  <Step title="Revisá la auditoría">
+    Quién hizo qué y cuándo. Ver [Auditoría](/manual/organizacion/auditoria).
+  </Step>
+</Steps>
+
+## El inicio
+
+- Si administrás la organización, ves tarjetas con las áreas a las que tenés acceso. Si solo tenés permisos en algunas empresas, ves **Tus empresas**.
+- **Para resolver** reúne los pendientes que podés atender: **Invitaciones vencidas**, **Cuentas por borrar**, **Dominios por verificar**, **Páginas en borrador** y **Páginas despublicadas por la plataforma**. **Ver todos** abre la lista con ese filtro.
+- **Nada para resolver** significa que no hay pendientes para vos. Otra persona puede tener los suyos.
 
 ## Elegí una tarea
 
 | Necesito… | Dónde empezar |
 |---|---|
-| Incorporar a alguien o sumar una empresa | [Usuarios y empresas](/manual/organizacion/usuarios) |
+| Incorporar a alguien, cambiarle los roles o darlo de baja | [Usuarios](/manual/organizacion/usuarios) |
 | Decidir qué puede hacer cada persona | [Roles y permisos](/manual/organizacion/roles) |
-| Compartir la página con visitantes | [Publicación y directorio](/manual/organizacion/pagina-publica) |
+| Crear una empresa o sumarle miembros | [Empresas y sus miembros](/manual/organizacion/empresas) |
+| Cambiar el nombre, el idioma o el dominio de correo | [Configuración y dominio de correo](/manual/organizacion/configuracion) |
+| Compartir la página con visitantes | [Página pública](/manual/organizacion/pagina-publica) |
+| Saber quién hizo un cambio | [Auditoría](/manual/organizacion/auditoria) |
 | Conectar un sistema externo | [Integraciones](/manual/organizacion/integraciones) |
+
+## Lo que conviene saber
+
+<AccordionGroup>
+  <Accordion title="Dueño y Administrador">
+    **Dueño** es el rol con todos los permisos de la organización, y siempre tiene que quedar al menos uno activo. **Administrador** es el rol que maneja una empresa, y cada empresa necesita al menos uno. Los dos son **De sistema**: no se cambian.
+  </Accordion>
+  <Accordion title="Nadie da lo que no tiene">
+    Solo podés dar un rol con permisos que vos tenés, y solo podés cambiarle los roles, dar de baja o quitar a alguien si tenés todos sus permisos. Si no, aparece **No podés dar ni quitar un rol con permisos que no tenés.** o **Esta persona tiene permisos que vos no tenés: no podés cambiarle los roles, darla de baja, reactivarla ni quitarla.**
+  </Accordion>
+  <Accordion title="Si alguien se va">
+    Darlo de baja o quitarlo de la organización le corta el acceso a la organización y a sus empresas. Su cuenta y su espacio personal siguen funcionando.
+  </Accordion>
+</AccordionGroup>
 
 ## Para probar
 
-Entrá con dos miembros de la misma organización, uno con permisos de administración y otro que solo trabaja en Centro. Compará las tarjetas y los pendientes. El segundo debe ver Centro y sus acciones habilitadas. Cambiá de organización y verificá que desaparezcan los datos de Taller Sur.
+Entrá con dos miembros de la misma organización: uno con permisos de administración y otro que solo trabaja en Centro. El primero ve las tarjetas de las áreas; el segundo ve **Tus empresas** con Centro y no ve Norte. Cambiá de organización y verificá que desaparezcan los datos de Taller Sur.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Usuarios" href="/manual/organizacion/usuarios">Invitá a tu equipo.</Card>
+  <Card title="Roles y permisos" href="/manual/organizacion/roles">Decidí qué puede hacer cada uno.</Card>
+</CardGroup>

@@ -56,7 +56,7 @@ Los avisos fuera de la ventana de 24 horas usan 16 plantillas aprobadas por Meta
 
 ### 6. Los cupos
 
-La Api limita por día los códigos y las invitaciones que salen del número de Plataforma, por debajo de su nivel de mensajería en Meta; cuando Meta lo sube, se suben (`WhatsApp__Quotas__*` y los demás de la [Referencia de configuración](referencia.md)), sin pasar del nivel nuevo menos lo que usan los códigos. Los países que reciben códigos y la retención de los chats se editan en `/plataforma/whatsapp` ([Lo que se configura en pantalla](en-pantalla.md)).
+La Api limita por día los códigos y las invitaciones que salen del número de Plataforma, por debajo de su nivel de mensajería en Meta; cuando Meta lo sube, se suben (`WhatsApp__Quotas__*` y los demás de la [Referencia de configuración](referencia.md)), sin pasar del nivel nuevo menos lo que usan los códigos. Los países que reciben códigos y la retención de los chats se editan en Plataforma, en **Configuración** › **WhatsApp** (`/plataforma/configuracion`; [Lo que se configura en pantalla](en-pantalla.md)).
 
 Los códigos de ingreso cuentan por número de Plataforma y por día UTC:
 

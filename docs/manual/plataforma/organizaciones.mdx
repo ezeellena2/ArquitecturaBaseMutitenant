@@ -1,46 +1,100 @@
 ---
-title: "Revisar una organización y sus módulos"
-sidebarTitle: "Organizaciones y módulos"
-description: "Investigá por qué falta una función y verificá el alcance de una habilitación."
+title: "Crear, aprobar y cambiar el estado de una organización"
+sidebarTitle: "Organizaciones"
+description: "Revisá una organización y aprobala, rechazala, suspendela, reactivala o cerrala; o creala desde Plataforma."
 orden: 1
 ---
 
+Cada organización pasa por un circuito de estados. Desde **Organizaciones** ves en qué estado está, quiénes son sus Dueños y qué pasó con ella, y la movés de un estado a otro.
+
 ## Dónde está
 
-**Plataforma → Organizaciones**. Buscá la organización y abrí su ficha.
+**Plataforma → Organizaciones**. Buscá por nombre o correo y filtrá por **Estado** u **Origen** (**Autoservicio** o **Creada por la plataforma**). Tocá **Ver ficha** para abrirla.
 
-<Frame caption="En la ficha de la organización podés consultar qué módulos están disponibles.">
-  <img src="/manual/plataforma/img/organizaciones.jpg" alt="En la ficha de la organización podés consultar qué módulos están disponibles." />
+<Frame caption="En la ficha de la organización ves su estado, su historial y sus Dueños.">
+  <img src="/manual/plataforma/img/organizaciones.jpg" alt="En la ficha de la organización ves su estado, su historial y sus Dueños." />
 </Frame>
 
 ## Antes de empezar
 
-Necesitás permiso para consultar organizaciones. Para modificar su configuración necesitás además permiso de administración. Usá una organización de prueba sin envíos externos pendientes.
+1. Para consultar necesitás **Ver organizaciones**; para crear o cambiar el estado, **Administrar organizaciones**.
+2. Revisá en la ficha **Historial** (qué pasó y por qué) y **Dueños** (quién la administra y su último ingreso).
 
-## Paso a paso
+## Paso a paso: cambiar el estado
 
-1. Confirmá el nombre y el estado. Revisá **Historial** y **Dueños**.
-2. En **Módulos**, buscá la función y compará **Origen** con el vencimiento de la prueba, si lo tiene.
-3. Si corresponde habilitarla, revisá la acción y la fecha antes de confirmar. Para probar una habilitación temporal elegí una fecha de fin.
-4. Volvé a leer la ficha. Desde la sesión del miembro autorizado, entrá a la organización y comprobá la función. Contrastá el cambio con **Auditoría**.
+<Steps>
+  <Step title="Abrí la ficha">
+    Las organizaciones nuevas que esperan tu decisión figuran como **Espera aprobación**.
+  </Step>
+  <Step title="Elegí la acción">
+    Según el estado: **Aprobar** o **Rechazar**; **Suspender**; **Reactivar** o **Cerrar**; o **Reintentar el alta**. En el celular, todas están en el menú **⋮**.
+  </Step>
+  <Step title="Escribí el motivo y confirmá">
+    Leé qué va a pasar, escribí el **Motivo** y confirmá. **Reintentar el alta** no pide motivo.
+  </Step>
+</Steps>
+
+## Paso a paso: crear una organización
+
+<Steps>
+  <Step title="Abrí el alta">
+    En **Organizaciones**, tocá **Crear organización**.
+  </Step>
+  <Step title="Completá los datos">
+    **Nombre de la organización**, **Primera empresa**, **Correo del Dueño**, **Zona horaria** e **Idioma y región**.
+  </Step>
+  <Step title="Creala">
+    Tocá **Crear organización**. Ves **Creamos *organización* e invitamos a *correo* como Dueño.**
+  </Step>
+</Steps>
+
+La organización queda activa y la persona recibe una invitación: al aceptarla queda como Dueño y como Administrador de la primera empresa.
 
 ## Qué cambia
 
-La habilitación aplica al espacio seleccionado. El miembro sigue necesitando sus propios permisos. Una habilitación vigente por otro origen puede mantener el módulo disponible al terminar una prueba.
+| Estado | Cómo llega | Qué podés hacer | ¿Avisamos? |
+|---|---|---|---|
+| **Espera aprobación** | Alguien la registró y el alta de organizaciones **Requiere aprobación** | **Aprobar** (pasa a **Activa**) o **Rechazar** (pasa a **Cerrada**) | Sí, a sus Dueños, en los dos casos |
+| **Activa** | Aprobada, creada por la plataforma o con el alta **Abierta** | **Suspender** | No |
+| **Suspendida** | La suspendió un operador | **Reactivar** o **Cerrar** | No |
+| **Falló el alta** | El alta quedó a medias | **Reintentar el alta** | No |
+| **Cerrada** | Rechazada o cerrada | Nada: queda de solo lectura | — |
+
+- **Suspender**: nadie entra a la organización y se cierran las sesiones abiertas en ella. Los perfiles personales de sus miembros siguen funcionando.
+- **Cerrar** no se puede deshacer. Los datos se conservan hasta la purga y nadie vuelve a entrar.
+- Cómo se registran las organizaciones nuevas se elige en [Configuración](/manual/plataforma/configuracion).
 
 ## Comportamientos no obvios
 
-Al volver a habilitar un módulo puede reanudarse trabajo pendiente. Antes de hacerlo, revisá los posibles avisos. **Cerrar** una organización es irreversible. Para probar un cambio de disponibilidad, limitate al módulo de prueba.
+<AccordionGroup>
+  <Accordion title="Una organización activa no se cierra directo">
+    Primero se suspende; desde **Suspendida** aparece **Cerrar**.
+  </Accordion>
+  <Accordion title="El motivo no llega a la organización">
+    Los avisos de aprobación y rechazo no incluyen el motivo que escribiste. El motivo se ve en el **Historial** y en la Auditoría.
+  </Accordion>
+  <Accordion title="Dueño invitado">
+    Si la creaste desde Plataforma y la persona todavía no aceptó, en **Dueños** aparece el correo invitado.
+  </Accordion>
+  <Accordion title="Las otras pestañas">
+    **Módulos** sirve para prender funciones ([Módulos](/manual/plataforma/modulos)). **Dominio verificado** y **Página pública** necesitan **Administrar organizaciones** ([Página pública y dominios](/manual/plataforma/moderacion-y-dominios)).
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Ninguna organización coincide con los filtros**. Usá **Limpiar filtros** y verificá el nombre.
-- **Todavía no hay historial**. Comprobá el destino elegido antes de asumir que cambió su estado.
+- **Ninguna organización coincide con los filtros**. Usá **Limpiar filtros** y revisá el nombre.
+- **Todavía no hay historial**. Comprobá que abriste la organización correcta antes de suponer que no cambió.
+- **Escribí el motivo.** Al confirmar, el motivo es obligatorio.
+- **La organización no puede pasar a ese estado.** u **Otra persona cambió esto. Revisá la versión más reciente antes de guardar.** Otro operador la cambió antes: cerrá el diálogo, mirá el estado nuevo y decidí de nuevo.
 
 ## Para probar
 
-Tomá dos organizaciones de prueba. Habilitá la función en una y compará a dos miembros con permisos distintos. Verificá que el cambio no alcance a la segunda organización y que el historial de auditoría corresponda a la primera.
+Registrá una organización de prueba con el alta en **Requiere aprobación**. Aparece en **Espera aprobación**; aprobala y comprobá que su Dueño entra como empresa. Después suspendela: el Dueño ya no entra a la organización, pero sí a su espacio personal. Reactivala y comprobá que vuelve a entrar con los mismos roles.
 
 ## Seguí con
 
-[Permisos dentro de una organización](/manual/organizacion/roles)
+<CardGroup cols={2}>
+  <Card title="Módulos" href="/manual/plataforma/modulos">Prender o apagar una función para una organización.</Card>
+  <Card title="Permisos dentro de una organización" href="/manual/organizacion/roles">Lo que decide cada organización.</Card>
+</CardGroup>
