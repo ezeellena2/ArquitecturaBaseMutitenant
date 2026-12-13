@@ -1,12 +1,10 @@
 # ADR 0069 · Módulos y suscripciones: un solo permiso de uso, con tres maneras de prenderlo
 
-**Estado:** aceptada por el usuario el 2026-11-23. Se programa en dos etapas:
-- **«Costuras de módulos»:** va antes de la E12 y no tiene pantallas;
-- **«Módulos y suscripciones»:** va después de la E25. La factura de cada cobro sale con la etapa de ARCA que emite comprobantes.
-
-Precisa la 0028 («Módulos por organización», en el [índice](README.md)): el módulo sigue siendo distinto del permiso, y un módulo apagado sigue respondiendo 404.
+**Estado:** vigente · **Programada:** parcial · **Aceptada:** 2026-11-23
 
 ## Contexto
+
+Precisa la 0028 («Módulos por organización», en el [índice](README.md)): el módulo sigue siendo distinto del permiso, y un módulo apagado sigue respondiendo 404.
 
 Hoy Plataforma prende o apaga cada módulo de una organización: WhatsApp, el Asistente y, desde la E12, Formularios (`forms`).
 - **Cómo se guarda:** en `platform.TenantFeatures`, con una fila por organización y módulo. Cada fila lleva su origen (`Plan`, `Manual` o `Trial`) y, si es una prueba, su vencimiento.

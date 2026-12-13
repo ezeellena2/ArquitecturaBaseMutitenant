@@ -1,6 +1,6 @@
 # ADR 0044 · La sesión de Plataforma va aparte
 
-Estado: aceptada el 2026-10-06 por el dueño del producto. Completa la [0042](0042-operadores-de-plataforma.md).
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-10-06
 
 ## Contexto
 

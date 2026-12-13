@@ -1,8 +1,6 @@
 # ADR 0070 · El motor que contesta WhatsApp: un turno con pasos fijos y un menú de acciones declaradas
 
-**Estado:** aceptada el 2026-11-23. Es una decisión técnica, tomada al planificar porque el usuario pidió que la IA que contesta WhatsApp use patrones de diseño, sea robusta, no esté «atada con pinzas» y permita sumar desarrollos nuevos fácil. No cambia lo que ve una persona: eso lo fija la spec de la [E23](../plans/formularios/23-asistente.md) y su [parte de datos y contrato](../plans/formularios/23-parte-datos-y-contrato.md#cómo-responde).
-- **Lo que precisa:** las tareas B4 y B5 de la E23 y la B3 de la E24.
-- **De qué parte:** la [0054](0054-respuestas-redactadas-por-el-asistente.md) (las respuestas redactadas), la [0064](0064-reglas-de-toda-la-ia.md) (las reglas de toda la IA) y la [0068](0068-acciones-del-asistente.md) (el alcance de solo lectura y el catálogo que filtra y sella).
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-11-23
 
 ## Contexto
 
@@ -18,7 +16,7 @@ Sin ese reparto, el servicio del turno junta un `switch` por acción y un `if` p
 
      | Paso | Pieza | Qué hace |
      |---|---|---|
-     | Tomar el chat | `WhatsAppAssistantWorker` | toma los chats con `TurnDueAtUtc` vencido, usando esa fecha como lease. La cola es una sola y durable, y corre una vez entre copias ([concurrencia](../rules/concurrencia.md)); no toma nada si el anillo de esta copia no coincide (`IKeyRingReadiness`, [0064](0064-reglas-de-toda-la-ia.md) §11) |
+     | Tomar el chat | `WhatsAppAssistantTurnService` (mensaje `RunWhatsAppAssistantTurn` de la cola, [0076](0076-mensajeria-y-trabajos-programados.md)) | toma los chats con `TurnDueAtUtc` vencido, usando esa fecha como lease. La cola es una sola y durable, y corre una vez entre copias ([concurrencia](../rules/concurrencia.md)); no toma nada si el anillo de esta copia no coincide (`IKeyRingReadiness`, [0064](0064-reglas-de-toda-la-ia.md) §11) |
      | Ver si corresponde | `WhatsAppAssistantTurnPolicy` | el modo Asistente, la ventana de 24 horas y el tope del mes |
      | Elegir quién contesta | `WhatsAppAgentResolver` (E24) | el asistente del equipo, o el principal |
      | Armar el turno | `WhatsAppConversationTurnBuilder` | arma `ConversationTurn` con los mensajes, los candidatos que da Formularios por su puerto, lo ya hecho y las acciones permitidas en la bandeja, con su descripción. El pedido al modelo lo arma el Assistant (`AssistantTurnBuilder`, B4) |

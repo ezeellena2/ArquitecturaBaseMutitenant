@@ -1,6 +1,6 @@
 # ADR 0066 · Lo que no se sabe si salió por WhatsApp queda «Sin confirmar»
 
-**Estado:** aceptada por el usuario el 2026-11-18 (decisión 240 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), pregunta N1 de la tanda 5 del traspaso 15). Toma H7, H2, H8, H9 y H31 de la revisión de WhatsApp de ArquitecturaBase (su traspaso 13, `03-whatsapp-y-asistente.md`). Cambia la decisión 80 y precisa la [0038](0038-whatsapp-de-atencion.md). Programada en la B5, la B6 y la B7 de la [base de la 12, segunda parte](../plans/formularios/base-de-la-12-segunda-parte.md) (`8bf60727`, `802a9819` y `08c5d7a7`). Nada de ArquitecturaBase pasó todavía su prueba integral.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-18
 
 ## Contexto
 
@@ -39,3 +39,9 @@ La 80 lo había aceptado («la cola del núcleo no suma un estado incierto»), y
 
 - **Mantener la 80:** el cliente puede recibir dos veces el mismo mensaje.
 - **Pausar cada chat 6 s entre mensajes** (H12 de ArquitecturaBase): se evalúa después, al ver si la salida de acá ya ordena por chat.
+
+## Enmiendas
+
+**2026-12-07.** La [0076](0076-mensajeria-y-trabajos-programados.md) la precisa: `OutboxMessage` sigue siendo el registro de lo que sale a una persona, y Wolverine solo despierta el despacho (punto 8).
+
+**2026-12-08.** Todo envío del outbox lleva un vencimiento (`DiscardAfterUtc`), contado desde que puede salir: los códigos, a los 10 minutos; las invitaciones y los Flows, con su propio vencimiento, y los demás canales, con los plazos que se configuran en Plataforma. Lo que vence antes de salir queda «No se pudo enviar» con `Outbox.Delivery.Expired`, sin reintento.

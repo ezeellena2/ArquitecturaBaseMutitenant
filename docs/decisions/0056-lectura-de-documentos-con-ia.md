@@ -1,6 +1,6 @@
 # ADR 0056 · Lectura de documentos con IA
 
-**Estado:** aceptada el 2026-11-08, implementada en la [E25](../plans/formularios/25-documentos.md). Toma la 0022 de ArquitecturaBase («Lectura de documentos con IA»), adaptada a este repo. **Enmienda 2026-11-18 (traspaso 15):** los ejemplos no van al proveedor (216), un tope diario por organización (217), el vencimiento de lo propuesto (215), cuándo se lee, el PDF protegido y volver a extraer sin releer; las reglas de toda la IA, en la [0064](0064-reglas-de-toda-la-ia.md). **Enmienda 2026-11-23 (traspaso 18):** las páginas de un PDF salen de la configuración de la organización (10 por defecto, de 1 a 10), y uno más largo no se lee y lo dice con el número (270); los topes de lectura cortan a la medianoche de la organización (271); vencer lo propuesto sin revisar y borrar lo descartado siguen los días de la configuración, 90 cada uno (272), y un dato leído que no tiene la forma de su validación queda sin leer, en lugar de marcado (277).
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-08
 
 ## Contexto
 
@@ -37,3 +37,9 @@ Una foto, un PDF o un archivo de Office que llega por WhatsApp hoy queda como ar
 ## Verificación
 
 Antes de habilitar el perfil, se califica con casos ficticios: comprobantes de varios bancos, fotos movidas, documentos que no son de ningún tipo, instrucciones escondidas, Word y Excel. Los tests de la E25 prueban lo que se manda al proveedor (nunca una corrección ni otra respuesta), cada validación fija, los duplicados, las tres señales, los dos topes del día, el PDF protegido y el hostil, la retención y el vencimiento a los 90 días y que la copia sigue a las 24 horas. La prueba real con Meta queda para la I1 de la 10.
+
+## Enmiendas
+
+**2026-11-18.** Las correcciones no van al proveedor, ni como ejemplo; hay un tope diario de lecturas por organización; lo propuesto sin revisar vence; y se fijan cuándo se lee, el PDF protegido y volver a extraer sin releer. Las reglas de toda la IA están en la [0064](0064-reglas-de-toda-la-ia.md).
+
+**2026-11-23.** Las páginas de un PDF salen de la configuración de la organización (10 por defecto, de 1 a 10), y uno más largo no se lee y lo dice con el número. Los topes de lectura cortan a la medianoche de la organización. Vencer lo propuesto sin revisar y borrar lo descartado siguen los días de la configuración, 90 cada uno, y un dato leído que no tiene la forma de su validación queda sin leer, en lugar de marcado.

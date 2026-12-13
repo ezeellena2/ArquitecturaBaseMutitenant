@@ -1,6 +1,6 @@
 # ADR 0042 · Operadores de plataforma
 
-Estado: aceptada el 2026-10-03 por el dueño del producto, con el tablero «Cuentas y operadores» del lienzo. Las decisiones 16 y 17 de la Etapa 5 la completan. Reemplaza los roles Owner y Support del plan original.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-10-03
 
 ## Contexto
 
@@ -8,7 +8,7 @@ El plan original daba a los operadores dos roles fijos, Owner y Support. El tabl
 
 ## Decisión
 
-- **Permisos:** cada operador tiene sus permisos elegidos uno por uno entre las nueve claves de `PlatformPermissions`. No hay roles de plataforma.
+- **Permisos:** cada operador tiene sus permisos elegidos uno por uno entre las claves de `PlatformPermissions`. No hay roles de plataforma.
 - **Alta:** a un operador se lo invita por correo. La invitación crea una identidad exclusiva de Plataforma. Si el correo ya tiene cuenta, se rechaza: es la excepción de la [0041](0041-no-revelar-cuentas.md), porque «Invitar operador» pide `platform.operators.manage`, un permiso de confianza.
 - **La invitación vence (precisión del 2026-10-04, la eligió el dueño del producto con el lienzo v90):**
   - queda pendiente hasta el primer ingreso con código a Plataforma, y vence a los 7 días, como la invitación a una organización;
@@ -32,3 +32,7 @@ El plan original daba a los operadores dos roles fijos, Owner y Support. El tabl
 - **La invitación con vencimiento (2026-10-04)** cambia lo que entregó T16, que crea la cuenta activa en el momento: hace falta el estado pendiente, el vencimiento, reenviar y revocar, con sus tests. La [decisión 23 del plan de la Etapa 5](../features/plataforma.md) queda corregida.
 - **T16** suma la invitación de operadores. También los controles de que un operador no entra como persona ni a una organización: en `ConnectService`, en la elección del acceso y en las invitaciones, con sus tests.
 - **Docs que todavía hablan de «rol Owner» o «rol de plataforma»:** `arbol.md` y `backend.md` §11. Se corrigen en la consolidación.
+
+## Enmiendas
+
+**2026-10-04.** La invitación de un operador queda pendiente hasta su primer ingreso y vence a los 7 días, con «Reenviar invitación» y «Revocar invitación» (el detalle, en la Decisión).
