@@ -11,7 +11,7 @@
 | 2. Punteros por carpeta | Responsabilidad y enlace a su ficha o feature | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) en cada carpeta del mapa (§3) | 1 a 3 líneas en las carpetas de capa; una línea, a `docs/features/<área>.md`, en las carpetas de un área |
 | 3. Verificación | Tests de arquitectura, analizadores, `BannedSymbols.txt`, `CodeMetricsConfig.txt` (el umbral de CA1502), `TreatWarningsAsErrors` | `tests/*.ArchitectureTests`, `.editorconfig` | una verificación por regla |
 
-Además hay **recetas** (`docs/guides/`: prefijo de backend (E1), migración (E2), agregar un área y permiso nuevo (E4), quitar WhatsApp (E8), revisar la arquitectura de un desarrollo ([ADR 0059](../decisions/0059-revision-de-arquitectura.md))) y un **área de referencia** (Roles): código real para copiar, no ejemplos inventados.
+Además hay **recetas** paso a paso en `docs/guides/` (la tabla del `AGENTS.md` raíz enlaza la de cada tarea) y un **área de referencia** (Roles): código real para copiar, no ejemplos inventados.
 
 **Cómo llega cada nivel al agente:**
 - **Claude Code** carga el `CLAUDE.md` de la raíz al empezar y el de cada subcarpeta cuando lee archivos de ella.
@@ -62,13 +62,15 @@ La tabla está solo en el [`AGENTS.md` raíz](../../AGENTS.md#antes-de-escribir-
 2. un `AGENTS.md` o una ficha tiene un enlace roto, sea a una ficha, a un archivo "Copiá de" o a una sección (salvo los marcados `(E#)` de una etapa que todavía no cerró);
 3. una ficha no tiene las secciones del formato (§2), o su "Lo verifica" nombra una clase C# `*Tests` sin método `[Fact]`/`[Theory]` o un archivo `.test.mjs`, `.test.ts` o `.test.tsx` que no existe, salvo que lleve `(E#)` de una etapa que todavía no cerró o diga `Pendiente:`; revisa el repo hermano cuando está presente;
 4. el `AGENTS.md` raíz pasa las 140 líneas, o un puntero pasa las 3.
-5. la cadena de `AGENTS.md` que carga un agente, desde la raíz hasta una carpeta, suma más de 30 KB (base de la 12): las reglas tienen que entrar enteras al empezar. La más larga mide hoy unos 22 KB.
+5. la cadena de `AGENTS.md` que carga un agente, desde la raíz hasta una carpeta, suma más de 30 KB: las reglas tienen que entrar enteras al empezar.
 
-Las etapas cerradas viven en una lista explícita de `HarnessStage`, que usan `HarnessTests` y se actualiza en el cierre de cada etapa (plan, puerta 7; desde el 2026-11-27, la fase de cierre del conductor). Las etapas pueden cerrarse fuera de orden; una referencia o test se exige solo cuando su etapa está en la lista. En particular, cerrar E6 después de E4 no cierra E5.
+El `AGENTS.md` raíz está cerca de sus dos topes (las 140 líneas y casi todo el peso de la cadena): lo que se suma ahí se compensa acortando otra fila o llevándolo a una ficha.
+
+Las etapas cerradas viven en una lista explícita de `HarnessStage`, que usan `HarnessTests` y se actualiza en el cierre de cada etapa, en la fase de cierre del conductor. Las etapas pueden cerrarse fuera de orden; una referencia o test se exige solo cuando su etapa está en la lista. En particular, cerrar E6 después de E4 no cierra E5.
 
 Así, mover un archivo modelo o renombrar un test rompe el build hasta que se actualiza la guía: la documentación no puede quedar vieja en silencio.
 
-Hasta que ambos repos estén en GitHub, cada CI usa solo su propio checkout. Los enlaces al repo hermano se verifican cuando ese checkout está presente; el checkout cruzado y su verificación obligatoria se incorporan cuando ambos repos estén en GitHub.
+Cada CI usa solo su propio checkout: los enlaces y los tests del repo hermano se verifican cuando ese checkout está al lado, como en la máquina de quien programa, y en CI se saltean.
 
 ## 6. Mantenimiento
 
