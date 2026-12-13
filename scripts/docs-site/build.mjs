@@ -19,6 +19,7 @@ export const sections = [
     { group: 'Guías', dir: 'guides', first: [] },
     { group: 'Operación', dir: 'operations', first: [] },
   ] },
+  { tab: 'Despliegue', groups: [{ group: 'Despliegue', dir: 'despliegue', first: ['README', 'levantar-en-local', 'secretos', 'referencia', 'arranque', 'en-pantalla', 'base-de-datos', 'redis-y-cache', 'identidad-y-certificados', 'correo', 'whatsapp-y-meta', 'ia', 'dominios-y-proxies', 'salud-y-ops', 'archivos', 'front', 'azure'] }] },
   { tab: 'Reglas', groups: [{ group: 'Reglas', dir: 'rules', first: ['README'], byIndex: true }] },
   { tab: 'Decisiones', groups: [{ group: 'Decisiones (ADR)', dir: 'decisions', first: ['README'] }] },
 ];
@@ -104,7 +105,9 @@ export function convert(source, fileRel) {
     return escaped.replace(/\]\(([^)\s]+)\)/g, (_, t) => `](${rewriteLink(t, fileRel)})`);
   }).join('\n');
   // La regla de una ficha (docs/rules) va en un recuadro arriba.
-  const withRule = body.replace(/^\*\*Regla:\*\* (.+)$/m, '<Info>\n**Regla:** $1\n</Info>');
+  // Las marcas de etapa «(E12)» son para el arnés (HarnessTests): en la web no se muestran.
+  const withRule = (fileRel.startsWith('rules/') ? body.replace(/ ?\(E\d+[a-z]?(?:, [^)]*)?\)/g, '') : body)
+    .replace(/^\*\*Regla:\*\* (.+)$/m, '<Info>\n**Regla:** $1\n</Info>');
   return `---\ntitle: ${JSON.stringify(title)}\n---\n\n${withRule.replace(/^\n+/, '')}`;
 }
 
@@ -125,8 +128,32 @@ export function indexGroups(dir, root = docsRoot) {
   return groups;
 }
 
+// La referencia de configuración no se escribe a mano: sale de docs/despliegue/configuracion.json, el inventario
+// que ConfigurationInventoryTests compara con el código.
+const inventoryFile = 'despliegue/configuracion.json';
+const cell = value => (value === null || value === undefined || value === '' ? '—' : String(value).replace(/\|/g, '\\|').replace(/\n/g, ' '));
+export function referencePage(inventory) {
+  const groups = new Map();
+  for (const key of inventory.claves) groups.set(key.grupo, [...(groups.get(key.grupo) ?? []), key]);
+  const lines = ['# Referencia de configuración', '',
+    'Cada clave que lee el sistema, generada desde el inventario `docs/despliegue/configuracion.json`. En producción cada una se carga como variable de entorno (la columna **Variable**); en local, donde dice **En local**. Las marcadas **planeada** todavía no existen en el código.', ''];
+  for (const [group, keys] of groups) {
+    lines.push(`## ${group}`, '', '| Clave | Variable | Para qué | Por defecto | Secreta | Obligatoria en producción | En local |', '|---|---|---|---|---|---|---|');
+    for (const k of keys) {
+      const name = `\`${k.clave}\`${k.estado === 'planeada' ? ` (planeada${k.tarea ? `, ${k.tarea}` : ''})` : ''}`;
+      const variable = k.grupo === 'Front' || k.grupo === 'AppHost' ? '—' : `\`${k.clave.replace(/:/g, '__')}\``;
+      const fallback = k.defecto === null || k.defecto === undefined ? '—' : `\`${cell(k.defecto)}\``;
+      lines.push(`| ${name} | ${variable} | ${cell(k.descripcion)} | ${fallback} | ${k.secreto ? 'sí' : 'no'} | ${k.obligatoriaEnProduccion ? 'sí' : 'no'} | ${cell(k.enLocal)} |`);
+    }
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
 const pagesOf = ({ dir, first }) => {
-  const names = fs.readdirSync(path.join(docsRoot, dir)).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3)).sort();
+  const names = fs.readdirSync(path.join(docsRoot, dir)).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3));
+  if (fs.existsSync(path.join(docsRoot, dir, 'configuracion.json')) && dir === path.posix.dirname(inventoryFile)) names.push('referencia');
+  names.sort();
   return [...first.filter(n => names.includes(n)), ...names.filter(n => !first.includes(n))].map(n => `${dir}/${webName(n)}`);
 };
 
@@ -140,10 +167,20 @@ export function build(outDir) {
       fs.writeFileSync(path.join(outDir, dir, `${webName(file.slice(0, -3))}.md`), convert(src, `${dir}/${file}`));
     }
   }
+  const inventory = path.join(docsRoot, inventoryFile);
+  if (fs.existsSync(inventory)) {
+    const page = referencePage(JSON.parse(fs.readFileSync(inventory, 'utf8')));
+    fs.writeFileSync(path.join(outDir, path.posix.dirname(inventoryFile), 'referencia.md'), convert(page, 'despliegue/referencia.md'));
+  }
   const manual = manualGroups();
   for (const page of manual.flatMap(g => g.pages)) {
     fs.mkdirSync(path.dirname(path.join(outDir, page)), { recursive: true });
     fs.copyFileSync(path.join(docsRoot, `${page}.mdx`), path.join(outDir, `${page}.mdx`));
+  }
+  // Las capturas de cada área (docs/manual/<área>/img/, las saca scripts/capturas-manual.mjs del front).
+  for (const area of new Set(manual.flatMap(g => g.pages).map(p => path.posix.dirname(p)))) {
+    const images = path.join(docsRoot, area, 'img');
+    if (fs.existsSync(images)) fs.cpSync(images, path.join(outDir, area, 'img'), { recursive: true });
   }
   fs.copyFileSync(path.join(here, 'index.mdx'), path.join(outDir, 'index.mdx'));
   const config = {
