@@ -1,0 +1,50 @@
+name: Publicar la web de la documentación
+
+# La web (Mintlify) se arma con docs/: este trabajo convierte cada Markdown en algo que MDX acepte
+# (scripts/docs-site/build.mjs), lo valida y lo deja en la rama `docs-site`, que Mintlify publica sola.
+# Esa rama la escribe solo este trabajo, con un único commit que pisa al anterior: nadie trabaja en ella.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'scripts/docs-site/**'
+      - '.github/workflows/docs-site.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: docs-site
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    name: Armar y publicar la web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Probar el convertidor
+        run: node --test scripts/docs-site/build.test.mjs
+
+      - name: Armar la copia para Mintlify
+        run: node scripts/docs-site/build.mjs "$RUNNER_TEMP/site"
+
+      - name: Validar con la CLI de Mintlify
+        working-directory: ${{ runner.temp }}/site
+        run: |
+          npx --yes mint@latest validate
+          npx --yes mint@latest broken-links
+
+      - name: Publicar en la rama docs-site
+        working-directory: ${{ runner.temp }}/site
+        run: |
+          git init -q -b docs-site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "docs: web armada desde ${GITHUB_SHA::8}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" docs-site

@@ -1,0 +1,31 @@
+---
+title: "ArquitecturaBaseMultitenant"
+description: "Cómo funciona la plantilla multitenant B2B + B2C: arquitectura, reglas, áreas y decisiones."
+---
+
+Esta web se arma sola con la carpeta `docs/` del repositorio: cada commit a `main` la actualiza. Para cambiar algo, se edita el Markdown en el repo, nunca acá.
+
+Una persona tiene una sola cuenta con dos accesos que no se mezclan: **como persona** (B2C) y **como empresa** (B2B). Cada organización puede tener su página pública en un subdominio. La plantilla trae los accesos y la mecánica; no trae módulos de negocio. Usa .NET 10, Aspire y PostgreSQL.
+
+## Por dónde empezar
+
+<CardGroup cols={2}>
+  <Card title="Arquitectura del backend" icon="layer-group" href="/architecture/backend">
+    Capas, patrones y carpetas.
+  </Card>
+  <Card title="Multitenancy" icon="building" href="/architecture/multitenancy">
+    Organizaciones, empresas y aislamiento.
+  </Card>
+  <Card title="Reglas" icon="scale-balanced" href="/rules/index">
+    Una ficha por tema: la regla, cómo se hace y qué está prohibido.
+  </Card>
+  <Card title="Decisiones" icon="signs-post" href="/decisions/index">
+    Por qué se eligió cada cosa (ADR).
+  </Card>
+  <Card title="Áreas" icon="puzzle-piece" href="/features/identidad">
+    Qué hace cada área y cuáles son sus límites.
+  </Card>
+  <Card title="Guías" icon="book" href="/guides/agregar-un-area">
+    Recetas paso a paso: agregar un área, un permiso, una migración.
+  </Card>
+</CardGroup>

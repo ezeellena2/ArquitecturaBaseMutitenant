@@ -24,6 +24,7 @@
 - **Revisado:** si el detector marca una ficha funcional y sigue siendo cierta, se le agrega `**Revisado:** AAAA-MM-DD` debajo del título.
 - **Decisiones:** un cambio va como enmienda en su fila del índice o como decisión nueva que reemplaza a la anterior. Del archivo solo cambia el estado.
 - **Al cerrar una etapa:** se suma a `ClosedStages` en los dos repos, lo que sirve de su plan pasa a sus vivos y el plan se retira con `git rm`. Queda en la historia: `git log --diff-filter=D -- <ruta>`.
+- **La web (Mintlify):** se arma sola con `rules/`, `features/`, `architecture/`, `guides/`, `operations/` y `decisions/` en cada push a `main` ([`scripts/docs-site/`](../../scripts/docs-site/build.mjs) y la rama `docs-site`, que escribe solo CI). Se edita siempre el Markdown de `docs/`, nunca la web ni esa rama.
 - **Para saber qué está viejo:** `node scripts/arneses/arnes.mjs estado-docs --detectar`, que no gasta tokens. Lo que no aparece está al día hasta donde ve un script: una contradicción de sentido solo la ve quien lee.
 
 ## Prohibido
