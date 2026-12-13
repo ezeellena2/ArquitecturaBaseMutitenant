@@ -1,3 +1,3 @@
-Pruebas de unidad: puertos neutrales de datos estructurados y sus versiones apagadas.
-Leé [docs/rules/modulos.md](../../../docs/rules/modulos.md) y [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas de los puertos neutrales de datos estructurados y sus versiones apagadas.
+Leé [tests](../../../docs/rules/tests.md) y [modulos](../../../docs/rules/modulos.md).
 Copiá de [DisabledStructuredDataPortsTests.cs](DisabledStructuredDataPortsTests.cs).

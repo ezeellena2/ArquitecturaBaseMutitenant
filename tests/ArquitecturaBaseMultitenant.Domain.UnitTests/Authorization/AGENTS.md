@@ -1,3 +1,3 @@
-Pruebas de unidad: roles y permisos.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas de roles y permisos.
+Leé [tests](../../../docs/rules/tests.md) y [permisos](../../../docs/rules/permisos.md).
 Copiá de [RoleAssignmentTests.cs](RoleAssignmentTests.cs).

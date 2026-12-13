@@ -1,3 +1,3 @@
-Controllers HTTP de acceso personal.
-Leé [docs/features/personal.md](../../../../docs/features/personal.md).
-Copiá de [RoleService.cs](../../../ArquitecturaBaseMultitenant.Application/Services/Roles/RoleService.cs).
+Controllers del acceso personal (hoy vacía).
+Leé [api-http](../../../../docs/rules/api-http.md) y [Personal](../../../../docs/features/personal.md).
+Copiá de [RolesController.cs](../Organization/RolesController.cs).

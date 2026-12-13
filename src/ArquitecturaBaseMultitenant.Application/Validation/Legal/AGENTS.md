@@ -1,3 +1,3 @@
-Validadores de entrada de documentos legales.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
+Validadores de documentos legales y bajas.
+Leé [validacion](../../../../docs/rules/validacion.md) y [datos-personales](../../../../docs/rules/datos-personales.md).
 Copiá de [AcceptLegalRequestValidator.cs](AcceptLegalRequestValidator.cs).

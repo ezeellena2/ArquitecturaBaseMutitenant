@@ -1,3 +1,3 @@
-Pruebas de integración: ingreso.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas del ingreso y el registro.
+Leé [tests](../../../docs/rules/tests.md) y [Identidad](../../../docs/features/identidad.md).
 Copiá de [AccountGoogleProtocolTests.cs](AccountGoogleProtocolTests.cs).

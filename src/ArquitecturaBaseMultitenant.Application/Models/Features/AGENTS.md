@@ -1,3 +1,3 @@
-Modelos de entrada y salida de Features.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
+Modelos de los módulos habilitados y sus topes.
+Leé [modulos-habilitados](../../../../docs/rules/modulos-habilitados.md).
 Copiá de [TenantFeatureRow.cs](TenantFeatureRow.cs).

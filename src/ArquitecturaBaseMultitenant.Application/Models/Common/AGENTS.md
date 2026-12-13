@@ -1,3 +1,3 @@
-Modelos de entrada y salida de uso común.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
-Copiá de [PhoneInputRequest.cs](PhoneInputRequest.cs).
+Modelos compartidos: versión de una edición, teléfono y topes de planillas.
+Leé [concurrencia](../../../../docs/rules/concurrencia.md) y [telefonos](../../../../docs/rules/telefonos.md).
+Copiá de [VersionResponse.cs](VersionResponse.cs).

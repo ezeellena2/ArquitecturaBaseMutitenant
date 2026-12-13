@@ -1,3 +1,3 @@
-Pruebas de unidad: módulos / formularios.
-Leé [docs/plans/formularios/12-catalogos.md](../../../../docs/plans/formularios/12-catalogos.md).
+Pruebas de unidad del módulo Formularios.
+Leé [tests](../../../../docs/rules/tests.md) y [Formularios](../../../../docs/features/formularios.md).
 Copiá de [UpdateFormCatalogRequestValidatorTests.cs](UpdateFormCatalogRequestValidatorTests.cs).

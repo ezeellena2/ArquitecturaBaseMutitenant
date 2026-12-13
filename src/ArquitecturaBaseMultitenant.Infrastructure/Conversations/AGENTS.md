@@ -1,3 +1,3 @@
-Adaptadores técnicos de los puertos neutrales de conversación.
-Leé [módulos](../../../docs/rules/modulos.md).
-Copiá de [DisabledStructuredFormSource.cs](../StructuredData/DisabledStructuredFormSource.cs).
+Versiones apagadas de los puertos neutrales de conversación, sin módulo instalado.
+Leé [modulos](../../../docs/rules/modulos.md).
+Copiá de [DisabledConversationAgent.cs](DisabledConversationAgent.cs).

@@ -1,3 +1,3 @@
-Validadores de entrada de identidad.
-Leé [docs/features/identidad.md](../../../../docs/features/identidad.md).
+Validadores de los métodos de ingreso.
+Leé [validacion](../../../../docs/rules/validacion.md) y [emails](../../../../docs/rules/emails.md).
 Copiá de [AddLoginEmailRequestValidator.cs](AddLoginEmailRequestValidator.cs).

@@ -1,3 +1,3 @@
-Pruebas de arquitectura: Support.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Soporte de las pruebas de arquitectura.
+Leé [tests](../../../docs/rules/tests.md).
 Copiá de [CallSites.cs](CallSites.cs).

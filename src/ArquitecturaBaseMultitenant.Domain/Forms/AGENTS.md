@@ -1,3 +1,3 @@
-Entidades, valores y errores de los catálogos de Formularios.
-Leé [docs/plans/formularios/12-catalogos.md](../../../docs/plans/formularios/12-catalogos.md).
+Entidades, valores y errores del módulo Formularios.
+Leé [modulos](../../../docs/rules/modulos.md) y [Formularios](../../../docs/features/formularios.md).
 Copiá de [FormCatalogErrors.cs](FormCatalogErrors.cs).

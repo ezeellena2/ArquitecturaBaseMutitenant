@@ -1,3 +1,3 @@
-Pruebas de integración: Tenancy.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
-Copiá de [AccessStatusCacheTests.cs](AccessStatusCacheTests.cs).
+Pruebas de aislamiento entre organizaciones.
+Leé [tests](../../../docs/rules/tests.md) y [multitenancy](../../../docs/rules/multitenancy.md).
+Copiá de [CrossTenantIsolationTests.cs](CrossTenantIsolationTests.cs).

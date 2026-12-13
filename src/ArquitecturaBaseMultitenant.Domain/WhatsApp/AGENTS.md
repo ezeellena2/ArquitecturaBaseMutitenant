@@ -1,3 +1,3 @@
-Entidades, valores y errores de WhatsApp.
-Leé [docs/features/whatsapp.md](../../../docs/features/whatsapp.md).
+Entidades, valores y errores del módulo WhatsApp.
+Leé [modulos](../../../docs/rules/modulos.md) y [WhatsApp](../../../docs/features/whatsapp.md).
 Copiá de [WhatsAppCodeErrors.cs](WhatsAppCodeErrors.cs).

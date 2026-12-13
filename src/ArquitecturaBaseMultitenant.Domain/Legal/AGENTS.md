@@ -1,3 +1,3 @@
-Entidades, valores y errores de documentos legales.
-Leé [docs/rules/modulos.md](../../../docs/rules/modulos.md).
-Copiá de [AccountDeletionCancelTicket.cs](AccountDeletionCancelTicket.cs).
+Documentos legales, aceptaciones y bajas de cuenta.
+Leé [datos-personales](../../../docs/rules/datos-personales.md).
+Copiá de [LegalDocument.cs](LegalDocument.cs).

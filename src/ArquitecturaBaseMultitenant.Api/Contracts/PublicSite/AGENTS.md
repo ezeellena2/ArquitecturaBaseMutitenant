@@ -1,3 +1,3 @@
-Contratos de petición y respuesta HTTP de sitio público.
-Leé [docs/features/sitio-publico.md](../../../../docs/features/sitio-publico.md).
+Contratos HTTP del sitio público y el directorio.
+Leé [api-http](../../../../docs/rules/api-http.md) y [Sitio público](../../../../docs/features/sitio-publico.md).
 Copiá de [DirectoryQuery.cs](DirectoryQuery.cs).

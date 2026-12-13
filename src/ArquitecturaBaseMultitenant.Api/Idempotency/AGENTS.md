@@ -1,3 +1,3 @@
-Adaptadores HTTP de idempotencia.
-Leé [docs/rules/idempotencia.md](../../../docs/rules/idempotencia.md).
+Filtro y atributos de idempotencia de los POST.
+Leé [idempotencia](../../../docs/rules/idempotencia.md).
 Copiá de [IdempotencyFilter.cs](IdempotencyFilter.cs).

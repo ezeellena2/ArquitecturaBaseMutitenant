@@ -1,3 +1,3 @@
-Entidades, valores y errores de Features.
-Leé [docs/rules/modulos-habilitados.md](../../../docs/rules/modulos-habilitados.md).
+Catálogo de features y su habilitación por organización.
+Leé [modulos-habilitados](../../../docs/rules/modulos-habilitados.md).
 Copiá de [Features.cs](Features.cs).

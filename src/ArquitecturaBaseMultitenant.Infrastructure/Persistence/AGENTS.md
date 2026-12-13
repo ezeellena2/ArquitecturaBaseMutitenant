@@ -1,3 +1,2 @@
-Adaptadores técnicos de persistencia.
-Leé [docs/rules/persistencia-ef.md](../../../docs/rules/persistencia-ef.md).
-Copiá de [TenantContext.cs](TenantContext.cs).
+EF Core: contexto, configuraciones, repositorios, lectores, RLS y migraciones.
+Leé [persistencia-ef](../../../docs/rules/persistencia-ef.md) y [guardado](../../../docs/rules/guardado.md).

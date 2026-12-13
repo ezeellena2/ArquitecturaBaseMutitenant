@@ -1,3 +1,3 @@
-Contratos de petición y respuesta HTTP de organización.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
-Copiá de [CompaniesHttpRequests.cs](CompaniesHttpRequests.cs).
+Contratos HTTP del acceso empresa.
+Leé [api-http](../../../../docs/rules/api-http.md) y [Organizaciones](../../../../docs/features/organizaciones.md).
+Copiá de [RolesHttpRequests.cs](RolesHttpRequests.cs).

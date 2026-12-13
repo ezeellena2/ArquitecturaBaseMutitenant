@@ -1,3 +1,3 @@
-Pruebas de integración: datos de referencia.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas de los datos de referencia.
+Leé [tests](../../../docs/rules/tests.md) y [datos-de-referencia](../../../docs/rules/datos-de-referencia.md).
 Copiá de [ReferenceDataApiTests.cs](ReferenceDataApiTests.cs).

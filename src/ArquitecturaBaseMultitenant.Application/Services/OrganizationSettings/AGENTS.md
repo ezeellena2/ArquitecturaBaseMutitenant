@@ -1,3 +1,3 @@
-Servicios de aplicación y sus helpers de Organization Settings.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
-Copiá de [LoginMethodDomainLinker.cs](LoginMethodDomainLinker.cs).
+Servicios de la configuración y los dominios de la organización.
+Leé [Organizaciones](../../../../docs/features/organizaciones.md) y [guardado](../../../../docs/rules/guardado.md).
+Copiá de [OrganizationDomainService.cs](OrganizationDomainService.cs).

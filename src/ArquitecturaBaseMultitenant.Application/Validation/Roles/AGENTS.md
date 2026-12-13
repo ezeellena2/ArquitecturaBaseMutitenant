@@ -1,3 +1,3 @@
-Validadores de entrada de roles.
-Leé [docs/features/roles.md](../../../../docs/features/roles.md).
+Validadores de roles, el área de referencia.
+Leé [validacion](../../../../docs/rules/validacion.md).
 Copiá de [CreateRoleRequestValidator.cs](CreateRoleRequestValidator.cs).

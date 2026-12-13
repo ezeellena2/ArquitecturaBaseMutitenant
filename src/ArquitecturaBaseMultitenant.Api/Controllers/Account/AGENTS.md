@@ -1,3 +1,3 @@
-Controllers HTTP de cuenta.
-Leé [docs/features/identidad.md](../../../../docs/features/identidad.md).
-Copiá de [AccountDeletionController.cs](AccountDeletionController.cs).
+Controllers de la cuenta de la persona.
+Leé [api-http](../../../../docs/rules/api-http.md) y [Identidad](../../../../docs/features/identidad.md).
+Copiá de [MeController.cs](MeController.cs).

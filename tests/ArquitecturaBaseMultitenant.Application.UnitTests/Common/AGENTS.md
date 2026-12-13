@@ -1,3 +1,3 @@
-Pruebas de unidad: uso común.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas de las piezas comunes.
+Leé [tests](../../../docs/rules/tests.md) y [duplicacion](../../../docs/rules/duplicacion.md).
 Copiá de [CultureProfilesTests.cs](CultureProfilesTests.cs).

@@ -1,3 +1,3 @@
-Modelos de entrada y salida de Tenancy.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
-Copiá de [ActiveTenantAdminEmail.cs](ActiveTenantAdminEmail.cs).
+Modelos de organizaciones, miembros y dominios.
+Leé [multitenancy](../../../../docs/rules/multitenancy.md) y [Organizaciones](../../../../docs/features/organizaciones.md).
+Copiá de [MemberRow.cs](MemberRow.cs).
