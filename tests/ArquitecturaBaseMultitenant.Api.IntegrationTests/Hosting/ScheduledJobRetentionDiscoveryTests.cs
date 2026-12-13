@@ -129,6 +129,46 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         }
     }
 
+    /// <summary>
+    /// KAN-682: la misma regla para todo el catálogo, también para el trabajo que se agregue mañana (su red de seguridad corre
+    /// como uno más): con organizaciones sin nada pendiente, ninguno entra a ninguna.
+    /// </summary>
+    [Fact]
+    public async Task With_nothing_pending_no_scheduled_job_enters_an_organization()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var probe = new TenantEntrySqlProbe();
+        await using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            foreach (var hosted in services.Where(descriptor =>
+                descriptor.ServiceType == typeof(IHostedService)
+                && descriptor.ImplementationType?.FullName?.StartsWith("Hangfire.", StringComparison.Ordinal) == true).ToArray())
+            {
+                services.Remove(hosted);
+            }
+
+            ConfigureModuleFakes(services);
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
+        }));
+        using var _ = host.CreateClient();
+        await SeedFiftyBusinessAndFifteenPersonalScopesAsync(host.Services);
+        var jobs = host.Services.GetRequiredService<ScheduledJobCatalog>().All;
+        Assert.NotEmpty(jobs);
+
+        var entered = new List<string>();
+        foreach (var job in jobs.OrderBy(job => job.Id, StringComparer.Ordinal))
+        {
+            probe.Arm();
+            await using (var scope = host.Services.CreateAsyncScope())
+                await ((IScheduledJob)scope.ServiceProvider.GetRequiredService(job.JobType)).RunAsync(Ct);
+            var snapshot = probe.Disarm();
+            if (snapshot.EnteredTenants.Length > 0) entered.Add($"{job.Id}: {snapshot.EnteredTenants.Length}");
+        }
+
+        Assert.Empty(entered);
+    }
+
     internal static async Task RunJobAsync<TJob>(WebApplicationFactory<Program> host) where TJob : IScheduledJob
     {
         await using var scope = host.Services.CreateAsyncScope();

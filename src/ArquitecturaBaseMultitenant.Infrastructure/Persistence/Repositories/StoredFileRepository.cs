@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,39 @@ internal sealed partial class StoredFileRepository(ApplicationDbContext context,
                 FROM locked WHERE file."Id" = locked."Id" AND file."ReleasedAtUtc" IS NULL
                 RETURNING file."Id" AS "Value"
                 """).ToArrayAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<RescuedFileRow>> ClaimReleasedPageAsync(DateTime cutoffUtc, DateTime nowUtc,
+        CancellationToken ct)
+    {
+        context.RequireTransaction();
+        const int limit = StoredFileCleanupPolicy.BatchSize;
+        var maxHours = StoredFileCleanupPolicy.MaxRescueDelay.TotalHours;
+        // El 10 es MaxRescueAttempts, como literal. SKIP LOCKED: lo que otro está borrando no espera ni se cuenta.
+        FormattableString command = tenant.TenantId is { } tenantId
+            ? (FormattableString)$"""
+                WITH due AS (
+                    SELECT "Id" FROM tenant."StoredFiles"
+                    WHERE "TenantId" = {tenantId} AND "ReleasedAtUtc" < {cutoffUtc} AND "CleanupAttempts" < 10
+                      AND ("CleanupDueAtUtc" IS NULL OR "CleanupDueAtUtc" <= {nowUtc})
+                    ORDER BY "ReleasedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED)
+                UPDATE tenant."StoredFiles" AS file SET "CleanupAttempts" = file."CleanupAttempts" + 1,
+                    "CleanupDueAtUtc" = {nowUtc} + LEAST(power(2, file."CleanupAttempts"), {maxHours}) * interval '1 hour'
+                FROM due WHERE file."TenantId" = {tenantId} AND file."Id" = due."Id"
+                RETURNING file."Id", file."CleanupAttempts" AS "Attempts"
+                """
+            : (FormattableString)$"""
+                WITH due AS (
+                    SELECT "Id" FROM platform."PlatformStoredFiles"
+                    WHERE "ReleasedAtUtc" < {cutoffUtc} AND "CleanupAttempts" < 10
+                      AND ("CleanupDueAtUtc" IS NULL OR "CleanupDueAtUtc" <= {nowUtc})
+                    ORDER BY "ReleasedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED)
+                UPDATE platform."PlatformStoredFiles" AS file SET "CleanupAttempts" = file."CleanupAttempts" + 1,
+                    "CleanupDueAtUtc" = {nowUtc} + LEAST(power(2, file."CleanupAttempts"), {maxHours}) * interval '1 hour'
+                FROM due WHERE file."Id" = due."Id"
+                RETURNING file."Id", file."CleanupAttempts" AS "Attempts"
+                """;
+        return await context.Database.SqlQuery<RescuedFileRow>(command).ToArrayAsync(ct);
     }
 
     public Task DeleteReleasedAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken ct)

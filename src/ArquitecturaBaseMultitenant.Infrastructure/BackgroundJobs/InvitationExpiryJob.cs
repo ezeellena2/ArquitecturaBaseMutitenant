@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -32,26 +31,13 @@ internal sealed partial class InvitationExpiryJob(
                 .ListOrganizationIdsWithUnrecordedExpiriesAsync(clock.GetUtcNow().UtcDateTime, ct);
         }
 
-        await runner.RunAsync(tenantIds, async (services, token) =>
+        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(tenantId => runner.Lane(tenantId, async (services, token) =>
         {
-            try
-            {
-                var expiries = services.GetRequiredService<IInvitationExpiryService>();
-                while (!token.IsCancellationRequested)
-                {
-                    var recorded = await expiries.RecordExpiredAsync(token);
-                    if (recorded.IsFailure)
-                    {
-                        LogFailed(logger, recorded.Error.Code);
-                        break;
-                    }
-
-                    if (recorded.Value == 0) break;
-                }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-            catch (Exception exception) { ExceptionLog.Write(logger, nameof(InvitationExpiryJob), exception); }
-        }, ct);
+            var recorded = await services.GetRequiredService<IInvitationExpiryService>().RecordExpiredAsync(token);
+            if (recorded.IsSuccess) return recorded.Value != 0;
+            LogFailed(logger, recorded.Error.Code);
+            return false;
+        }))], ct);
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Invitation expiry recording failed: {Failure}")]

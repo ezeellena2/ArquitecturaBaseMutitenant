@@ -16,6 +16,12 @@ public abstract class StoredFileBase : Entity
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime? ReleasedAtUtc { get; private set; }
 
+    /// <summary>Cuántas veces el rescate volvió a encolar el borrado. Lo escribe solo su reclamo en SQL.</summary>
+    public int CleanupAttempts { get; private set; }
+
+    /// <summary>Antes de este momento el rescate no vuelve sobre el archivo. Null: todavía no pasó.</summary>
+    public DateTime? CleanupDueAtUtc { get; private set; }
+
     protected void Initialize(StoredFileData data, DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(data);

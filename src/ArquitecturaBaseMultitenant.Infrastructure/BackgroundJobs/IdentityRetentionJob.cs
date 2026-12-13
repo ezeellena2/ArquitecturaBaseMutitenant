@@ -24,77 +24,69 @@ internal sealed partial class IdentityRetentionJob(
 
     public async Task RunAsync(CancellationToken ct)
     {
-        await RunStepAsync(PurgeLoginCodesAsync, ct);
-        await RunStepAsync(PurgeLoginAuditsAsync, ct);
-        await RunStepAsync(PruneSessionsAsync, ct);
-        await RunStepAsync(PurgeMessageQuotaBucketsAsync, ct);
-    }
-
-    // Una purga que falla no frena a las otras.
-    private async Task RunStepAsync(Func<CancellationToken, Task> step, CancellationToken ct)
-    {
-        try { await step(ct); }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception exception) { ExceptionLog.Write(logger, nameof(IdentityRetentionJob), exception); }
-    }
-
-    private async Task PurgeLoginCodesAsync(CancellationToken ct)
-    {
-        var total = 0;
-        while (!ct.IsCancellationRequested)
-        {
-            var removed = await InScopeAsync(service => service.PurgeLoginCodesAsync(ct));
-            if (removed.IsFailure) { LogFailed(logger, removed.Error.Code); break; }
-            total += removed.Value;
-            if (removed.Value == 0) break;
-        }
-        if (total > 0) LogRemoved(logger, total, "login codes");
-    }
-
-    private async Task PurgeMessageQuotaBucketsAsync(CancellationToken ct)
-    {
-        var total = 0;
-        while (!ct.IsCancellationRequested)
-        {
-            var removed = await InScopeAsync(service => service.PurgeMessageQuotaBucketsAsync(ct));
-            if (removed.IsFailure) { LogFailed(logger, removed.Error.Code); break; }
-            total += removed.Value;
-            if (removed.Value == 0) break;
-        }
-        if (total > 0) LogRemoved(logger, total, "message quota counters");
-    }
-
-    private async Task PurgeLoginAuditsAsync(CancellationToken ct)
-    {
-        var total = 0;
-        RetentionCursor? after = null;
-        do
-        {
-            var batch = await InScopeAsync(service => service.PurgeLoginAuditsAsync(after, ct));
-            if (batch.IsFailure) { LogFailed(logger, batch.Error.Code); break; }
-            total += batch.Value.Removed;
-            after = batch.Value.Next;
-        }
-        while (after is not null && !ct.IsCancellationRequested);
-        if (total > 0) LogRemoved(logger, total, "sign-ins");
-    }
-
-    private async Task PruneSessionsAsync(CancellationToken ct)
-    {
-        long tokens = 0;
-        long authorizations = 0;
+        var codes = new Tally("login codes");
+        var audits = new Tally("sign-ins");
+        var tokens = new Tally("OpenIddict tokens");
+        var authorizations = new Tally("OpenIddict authorizations");
+        var buckets = new Tally("message quota counters");
+        RetentionCursor? afterAudit = null;
         DateTime? from = null;
-        do
-        {
-            var tranche = await InScopeAsync(service => service.PruneSessionsAsync(from, ct));
-            if (tranche.IsFailure) { LogFailed(logger, tranche.Error.Code); break; }
-            tokens += tranche.Value.Tokens;
-            authorizations += tranche.Value.Authorizations;
-            from = tranche.Value.NextFromUtc;
-        }
-        while (from is not null && !ct.IsCancellationRequested);
-        if (tokens > 0) LogRemoved(logger, tokens, "OpenIddict tokens");
-        if (authorizations > 0) LogRemoved(logger, authorizations, "OpenIddict authorizations");
+
+        // Un carril por clase de dato: una purga que falla no frena a las otras y ninguna gasta sola el presupuesto.
+        CleanupLane[] lanes =
+        [
+            async token =>
+            {
+                var removed = await InScopeAsync(service => service.PurgeLoginCodesAsync(token));
+                if (removed.IsFailure) return Fail(removed.Error.Code);
+                codes.Total += removed.Value;
+                return removed.Value != 0;
+            },
+            async token =>
+            {
+                var batch = await InScopeAsync(service => service.PurgeLoginAuditsAsync(afterAudit, token));
+                if (batch.IsFailure) return Fail(batch.Error.Code);
+                audits.Total += batch.Value.Removed;
+                afterAudit = batch.Value.Next;
+                return afterAudit is not null;
+            },
+            async token =>
+            {
+                var tranche = await InScopeAsync(service => service.PruneSessionsAsync(from, token));
+                if (tranche.IsFailure) return Fail(tranche.Error.Code);
+                tokens.Total += tranche.Value.Tokens;
+                authorizations.Total += tranche.Value.Authorizations;
+                from = tranche.Value.NextFromUtc;
+                return from is not null;
+            },
+            async token =>
+            {
+                var removed = await InScopeAsync(service => service.PurgeMessageQuotaBucketsAsync(token));
+                if (removed.IsFailure) return Fail(removed.Error.Code);
+                buckets.Total += removed.Value;
+                return removed.Value != 0;
+            },
+        ];
+
+        TimeProvider clock;
+        await using (var scope = scopes.CreateAsyncScope())
+            clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+        await CleanupDrain.RunAsync(clock, lanes, ct, exception => ExceptionLog.Write(logger, nameof(IdentityRetentionJob), exception));
+
+        foreach (var tally in (Tally[])[codes, audits, tokens, authorizations, buckets])
+            if (tally.Total > 0) LogRemoved(logger, tally.Total, tally.Kind);
+    }
+
+    private bool Fail(string failure)
+    {
+        LogFailed(logger, failure);
+        return false;
+    }
+
+    private sealed class Tally(string kind)
+    {
+        public string Kind { get; } = kind;
+        public long Total { get; set; }
     }
 
     // Un lote o un tramo, cada uno en su scope y su transacción.

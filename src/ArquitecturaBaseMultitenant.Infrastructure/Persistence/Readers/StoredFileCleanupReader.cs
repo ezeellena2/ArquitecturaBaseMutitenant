@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
-using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,31 +35,10 @@ internal sealed class StoredFileCleanupReader(ApplicationDbContext context, ITen
         return references.ToArray();
     }
 
-    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithReleasedFilesAsync(DateTime cutoffUtc, CancellationToken ct) =>
+    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithReleasedFilesAsync(DateTime cutoffUtc, DateTime nowUtc,
+        CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(
-            $"SELECT platform.find_organizations_with_released_files({cutoffUtc}) AS \"Value\"").ToArrayAsync(ct);
-
-    public async Task<IReadOnlyList<ReleasedFileCursorRow>> ListReleasedPageAsync(DateTime cutoffUtc, RetentionCursor? after,
-        CancellationToken ct)
-    {
-        var afterAtUtc = after?.AtUtc ?? DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
-        var afterId = after?.Id ?? Guid.Empty;
-        const int limit = StoredFileCleanupPolicy.BatchSize;
-        // La comparación por tupla conserva el seek en el índice aun cuando se liberó un lote en el mismo instante.
-        FormattableString query = tenant.TenantId is { } tenantId
-            ? (FormattableString)$"""
-                SELECT "ReleasedAtUtc" AS "AtUtc", "Id" FROM tenant."StoredFiles"
-                WHERE "TenantId" = {tenantId} AND "ReleasedAtUtc" < {cutoffUtc}
-                  AND ("ReleasedAtUtc", "Id") > ({afterAtUtc}, {afterId})
-                ORDER BY "ReleasedAtUtc", "Id" LIMIT {limit}
-                """
-            : (FormattableString)$"""
-                SELECT "ReleasedAtUtc" AS "AtUtc", "Id" FROM platform."PlatformStoredFiles"
-                WHERE "ReleasedAtUtc" < {cutoffUtc} AND ("ReleasedAtUtc", "Id") > ({afterAtUtc}, {afterId})
-                ORDER BY "ReleasedAtUtc", "Id" LIMIT {limit}
-                """;
-        return await context.Database.SqlQuery<ReleasedFileCursorRow>(query).ToArrayAsync(ct);
-    }
+            $"SELECT platform.find_organizations_with_released_files({cutoffUtc}, {nowUtc}) AS \"Value\"").ToArrayAsync(ct);
 
     private static Task<ReleasedFileRow[]> ReleasedAsync<T>(DbSet<T> set, Guid[] ids, CancellationToken ct) where T : StoredFileBase =>
         set.AsNoTracking().Where(row => row.ReleasedAtUtc != null && ids.Contains(row.Id))

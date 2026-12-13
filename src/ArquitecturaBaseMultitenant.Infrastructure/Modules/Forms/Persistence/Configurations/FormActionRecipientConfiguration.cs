@@ -23,5 +23,8 @@ internal sealed class FormActionRecipientConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(row => new { row.TenantId, row.UserId }).HasFilter("\"UserId\" IS NOT NULL");
         builder.HasIndex(row => new { row.TenantId, row.OutboxMessageId }).HasFilter("\"OutboxMessageId\" IS NOT NULL");
         builder.HasIndex(row => new { row.TenantId, row.LocationAccountId }).HasFilter("\"LocationAccountId\" IS NOT NULL");
+        // El rescate parte de los destinatarios sin resolver, no de todas las acciones terminadas (KAN-702).
+        builder.HasIndex(row => new { row.TenantId, row.ExecutionId }, "IX_FormActionRecipients_Unresolved")
+            .HasFilter($"\"State\" = '{nameof(FormActionRecipientState.Failed)}' OR (\"State\" = '{nameof(FormActionRecipientState.Unconfirmed)}' AND \"FailureCode\" IS DISTINCT FROM '{FormActionRecipient.ReviewedFailureCode}')");
     }
 }

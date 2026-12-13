@@ -34,5 +34,7 @@ internal static class StoredFileMapping
                 value => ScopedProtectedText.Unprotect(FileNamePurpose, scope, value) ?? string.Empty);
         builder.Property(file => file.MediaType).HasMaxLength(TextLimits.FileMediaType).IsRequired();
         builder.Property(file => file.Sha256).HasMaxLength(TextLimits.FileSha256).IsRequired();
+        // La versión anterior inserta sin la columna.
+        builder.Property(file => file.CleanupAttempts).HasDefaultValue(0);
     }
 }

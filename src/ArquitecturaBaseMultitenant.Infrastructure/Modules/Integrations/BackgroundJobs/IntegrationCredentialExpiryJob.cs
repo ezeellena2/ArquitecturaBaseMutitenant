@@ -29,25 +29,22 @@ internal sealed partial class IntegrationCredentialExpiryJob(IServiceScopeFactor
             withFeedback = await feedbackWork.ListOrganizationIdsAsync(cancellationToken);
         }
 
-        await runner.RunAsync(expiring, (services, ct) => DrainAsync(
-            services.GetRequiredService<IIntegrationCredentialExpiryService>().NotifyAsync, ct), cancellationToken);
-        await runner.RunAsync(withFeedback, (services, ct) => DrainAsync(
-            services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync, ct), cancellationToken);
+        CleanupLane[] lanes =
+        [
+            .. expiring.Select(id => runner.Lane(id, (services, ct) =>
+                BatchAsync(services.GetRequiredService<IIntegrationCredentialExpiryService>().NotifyAsync, ct))),
+            .. withFeedback.Select(id => runner.Lane(id, (services, ct) =>
+                BatchAsync(services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync, ct))),
+        ];
+        await CleanupDrain.RunAsync(clock, lanes, cancellationToken);
     }
 
-    private async Task DrainAsync(Func<CancellationToken, Task<Result<int>>> batch, CancellationToken ct)
+    private async Task<bool> BatchAsync(Func<CancellationToken, Task<Result<int>>> batch, CancellationToken ct)
     {
-        while (true)
-        {
-            ct.ThrowIfCancellationRequested();
-            var result = await batch(ct);
-            if (result.IsFailure)
-            {
-                LogFailed(logger, result.Error.Code);
-                return;
-            }
-            if (result.Value == 0) return;
-        }
+        var result = await batch(ct);
+        if (result.IsSuccess) return result.Value != 0;
+        LogFailed(logger, result.Error.Code);
+        return false;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Recurring integration maintenance failed: {Failure}")]

@@ -4,7 +4,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
-using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,7 +68,8 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
     private async Task RequeueReleasedAsync(DateTime cutoffUtc, CancellationToken ct)
     {
         var ownerIds = await scopes.RunInScopeAsync(null, (services, token) => services
-            .GetRequiredService<IStoredFileCleanupReader>().ListOrganizationsWithReleasedFilesAsync(cutoffUtc, token), ct);
+            .GetRequiredService<IStoredFileCleanupReader>()
+            .ListOrganizationsWithReleasedFilesAsync(cutoffUtc, clock.GetUtcNow().UtcDateTime, token), ct);
 
         await RunPlatformAsync(EnqueueScopeAsync, ct);
         await scopes.RunAsync(ownerIds, EnqueueScopeAsync, ct);
@@ -77,14 +77,12 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         async Task EnqueueScopeAsync(IServiceProvider services, CancellationToken token)
         {
             var cleanup = services.GetRequiredService<IStoredFileCleanupService>();
-            RetentionCursor? after = null;
-            do
+            for (var page = 0; page < StoredFileCleanupPolicy.MaxPagesPerRun; page++)
             {
-                var result = await cleanup.RequeueReleasedPageAsync(cutoffUtc, after, token);
+                var result = await cleanup.RequeueReleasedPageAsync(cutoffUtc, token);
                 if (result.IsFailure) throw new InvalidOperationException(result.Error.Code);
-                after = result.Value;
+                if (result.Value < StoredFileCleanupPolicy.BatchSize) return;
             }
-            while (after is not null);
         }
     }
 
