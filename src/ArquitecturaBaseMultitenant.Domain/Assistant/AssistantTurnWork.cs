@@ -154,10 +154,39 @@ public sealed class AssistantTurnWork : Entity
         return true;
     }
 
+    /// <summary>
+    /// KAN-708: desde cuándo espera un lugar sin que nadie lo vaya a despertar; null si no espera o si ya lo despertaron. El
+    /// tiempo de espera no cuenta para su plazo: al despertarlo o al tomarlo se le suma al plazo.
+    /// </summary>
+    public DateTime? QueuedAtUtc { get; private set; }
+
+    /// <summary>La consulta no tiene lugar todavía: queda pendiente y en espera, sin lease.</summary>
+    public void Wait(DateTime nowUtc)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("A UTC instant is required.", nameof(nowUtc));
+        if (IsTerminal) return;
+        // La que estaba en curso en una copia caída vuelve a pendiente: espera su lugar como las demás y la despierta otra.
+        if (Status == AssistantTurnStatus.Running && LeaseExpiresAtUtc <= nowUtc)
+        {
+            Status = AssistantTurnStatus.Pending; LeaseId = null; LeaseExpiresAtUtc = null;
+        }
+        QueuedAtUtc ??= nowUtc;
+    }
+
+    /// <summary>Se liberó un lugar: deja de esperar, con el plazo corrido lo que esperó, y quien la despierta la encola.</summary>
+    public void Wake(DateTime nowUtc)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("A UTC instant is required.", nameof(nowUtc));
+        if (QueuedAtUtc is not { } queuedAtUtc) return;
+        if (nowUtc > queuedAtUtc) DeadlineAtUtc = DeadlineAtUtc.Add(nowUtc - queuedAtUtc);
+        QueuedAtUtc = null;
+    }
+
     public bool Claim(Guid lease, DateTime nowUtc, TimeSpan leaseDuration)
     {
         if (lease == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("A UTC lease is required.");
         if (IsTerminal || (LeaseExpiresAtUtc > nowUtc && LeaseId != lease)) return false;
+        Wake(nowUtc);
         LeaseId = lease; LeaseExpiresAtUtc = nowUtc.Add(leaseDuration); Status = AssistantTurnStatus.Running;
         return true;
     }
@@ -172,6 +201,6 @@ public sealed class AssistantTurnWork : Entity
     public void Finish(string status)
     {
         if (status is not ("Complete" or "Stopped" or "Failed")) throw new ArgumentException("A terminal status is required.", nameof(status));
-        Status = Enum.Parse<AssistantTurnStatus>(status); LeaseExpiresAtUtc = null; LeaseId = null;
+        Status = Enum.Parse<AssistantTurnStatus>(status); LeaseExpiresAtUtc = null; LeaseId = null; QueuedAtUtc = null;
     }
 }

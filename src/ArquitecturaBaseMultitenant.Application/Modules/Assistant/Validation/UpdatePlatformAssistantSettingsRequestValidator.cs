@@ -23,6 +23,10 @@ internal sealed class UpdatePlatformAssistantSettingsRequestValidator : Abstract
             .WithMessage(_ => AssistantTexts.Get("Assistant.Validation.LimitsInvalid"));
         RuleFor(request => request.MaxFormOffersPerDay).InclusiveBetween(AssistantAgentLimits.MinCount, AssistantAgentLimits.MaxCount)
             .WithMessage(_ => AssistantTexts.Get("Assistant.Validation.LimitsInvalid"));
+        RuleFor(request => request.MaxConcurrentTurnsPerOrganization).InclusiveBetween(AssistantTurnPlaces.Minimum, AssistantTurnPlaces.MaxPerOrganization)
+            .WithMessage(_ => AssistantTexts.Get("Assistant.Validation.LimitsInvalid"));
+        RuleFor(request => request.MaxConcurrentPlatformKeyTurns).InclusiveBetween(AssistantTurnPlaces.Minimum, AssistantTurnPlaces.MaxPlatformKey)
+            .WithMessage(_ => AssistantTexts.Get("Assistant.Validation.LimitsInvalid"));
         this.KeyAndVersion(request => request.KeyAction, request => request.ApiKey, request => request.Version);
     }
 }

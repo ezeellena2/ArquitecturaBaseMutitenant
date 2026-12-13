@@ -16,7 +16,7 @@ internal sealed partial class AssistantTurnWriter
         var handoff = work.AuthoringHandoffKind is not null;
         var resume = handoff && await usage.IsAuthoringCheckpointAsync(Binding, id, work.CallSequence, ct);
         var recover = work.CallStarted || work.CallSequence != 0 && !resume || work.StopRequested || work.DeadlineAtUtc <= clock.GetUtcNow().UtcDateTime;
-        if (!work.Claim(lease, clock.GetUtcNow().UtcDateTime, signals.LeaseDuration)) return AssistantErrors.TurnInProgress;
+        if (!await signals.ClaimAsync(work, lease, clock.GetUtcNow().UtcDateTime, ct)) return AssistantErrors.TurnInProgress;
         var admitted = await durable.GetByIdAsync(Owner, Access, turn.BindingId, ct)
             ?? throw new InvalidOperationException("The admitted turn binding is missing.");
         turn.CaptureAdmissionVersion(admitted.Version);

@@ -7,7 +7,22 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
 
 internal sealed partial class AssistantContractContributor
 {
-    private static readonly string[] StreamNames = ["Start", "Delta", "Tool", "Title", "Done", "Error"];
+    private static readonly string[] StreamNames = ["Start", "Queue", "Delta", "Tool", "Title", "Done", "Error"];
+
+    /// <summary>Los topes de los agentes y los lugares de las consultas del Inicio que configura Plataforma.</summary>
+    private static void DescribePlatformSettingsLimits(IDictionary<string, IOpenApiSchema> fields)
+    {
+        DescribeAgentMaximum(fields, "maxReplyLength", Domain.Assistant.AssistantAgentLimits.MinReplyLength,
+            Domain.Assistant.AssistantAgentLimits.MaxReplyLength);
+        DescribeAgentMaximum(fields, "maxRepliesPerDay", Domain.Assistant.AssistantAgentLimits.MinCount,
+            Domain.Assistant.AssistantAgentLimits.MaxCount);
+        DescribeAgentMaximum(fields, "maxFormOffersPerDay", Domain.Assistant.AssistantAgentLimits.MinCount,
+            Domain.Assistant.AssistantAgentLimits.MaxCount);
+        DescribeAgentMaximum(fields, "maxConcurrentTurnsPerOrganization", Domain.Assistant.AssistantTurnPlaces.Minimum,
+            Domain.Assistant.AssistantTurnPlaces.MaxPerOrganization);
+        DescribeAgentMaximum(fields, "maxConcurrentPlatformKeyTurns", Domain.Assistant.AssistantTurnPlaces.Minimum,
+            Domain.Assistant.AssistantTurnPlaces.MaxPlatformKey);
+    }
 
     /// <summary>Una propuesta trae como mucho 40 campos (ADR 0068 §12).</summary>
     private static void DescribeProposals(OpenApiDocument document)
@@ -132,14 +147,7 @@ internal sealed partial class AssistantContractContributor
                 retentionDays.Maximum = Convert.ToString(Domain.Assistant.AssistantFeature.MaxRetentionDays, System.Globalization.CultureInfo.InvariantCulture);
             }
             if (name is "UpdatePlatformAssistantSettingsHttpRequest" && mutable.Properties is { } fields)
-            {
-                DescribeAgentMaximum(fields, "maxReplyLength", Domain.Assistant.AssistantAgentLimits.MinReplyLength,
-                    Domain.Assistant.AssistantAgentLimits.MaxReplyLength);
-                DescribeAgentMaximum(fields, "maxRepliesPerDay", Domain.Assistant.AssistantAgentLimits.MinCount,
-                    Domain.Assistant.AssistantAgentLimits.MaxCount);
-                DescribeAgentMaximum(fields, "maxFormOffersPerDay", Domain.Assistant.AssistantAgentLimits.MinCount,
-                    Domain.Assistant.AssistantAgentLimits.MaxCount);
-            }
+                DescribePlatformSettingsLimits(fields);
 
             string[] requiredProjections = name switch
             {

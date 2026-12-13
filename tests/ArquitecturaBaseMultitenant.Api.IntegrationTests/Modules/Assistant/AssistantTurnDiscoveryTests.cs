@@ -63,7 +63,9 @@ public sealed class AssistantTurnDiscoveryTests
             var repo1 = scope1.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
             var res = await uow1.ExecuteInTransactionAsync(async ct =>
             {
-                var claimed = await repo1.ReserveAsync(turnId, nowUtc, TimeSpan.FromSeconds(45), ct);
+                var row = await repo1.LockReadyAsync(turnId, nowUtc, ct);
+                var lease = Guid.NewGuid();
+                var claimed = row is not null && row.Claim(lease, nowUtc, TimeSpan.FromSeconds(45)) ? (TurnId: row.Id, LeaseId: lease) : default((Guid TurnId, Guid LeaseId)?);
                 firstReserved.TrySetResult();
                 await releaseFirst.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
                 return Result.Success(claimed);
@@ -90,8 +92,7 @@ public sealed class AssistantTurnDiscoveryTests
         var firstWinner = await firstTask;
 
         Assert.NotNull(firstWinner);
-        Assert.Equal(turnId, firstWinner.TurnId);
-        Assert.NotNull(firstWinner.LeaseId);
+        Assert.Equal(turnId, firstWinner.Value.TurnId);
         Assert.Null(secondAttempt);
 
         // While the lease is active, a third pass takes nothing.
@@ -104,7 +105,7 @@ public sealed class AssistantTurnDiscoveryTests
         }
 
         // Foreign lease cannot reclaim a reserved turn, whereas an expired lease reopens for a new pass.
-        var originalLease = firstWinner.LeaseId.Value;
+        var originalLease = firstWinner.Value.LeaseId;
         using (var checkScope = factory.Services.CreateScope())
         {
             var services = checkScope.ServiceProvider;

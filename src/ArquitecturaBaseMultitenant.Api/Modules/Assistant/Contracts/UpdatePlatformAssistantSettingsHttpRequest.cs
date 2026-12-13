@@ -8,6 +8,8 @@ public sealed record UpdatePlatformAssistantSettingsHttpRequest(Guid? DefaultMod
     public int? MaxReplyLength { get; init; }
     public int? MaxRepliesPerDay { get; init; }
     public int? MaxFormOffersPerDay { get; init; }
+    public int? MaxConcurrentTurnsPerOrganization { get; init; }
+    public int? MaxConcurrentPlatformKeyTurns { get; init; }
 
     public override string ToString() => "UpdatePlatformAssistantSettingsHttpRequest { [REDACTED] }";
 }
