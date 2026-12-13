@@ -394,7 +394,7 @@ public sealed partial class BuildConfigurationTests
     [GeneratedRegex(@"\bNuGetAudit\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?true\b)[^<\s]+|\bNuGetAuditLevel\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?low\b)[^<\s]+"
         + @"|\bNuGetAuditMode\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?all\b)[^<\s]+|TreatWarningsAsErrors\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*[""']?false\b"
         + @"|<(?:NoWarn|WarningsNotAsErrors)\b[^<>]*>[^<]*?\bNU19\d\d\b|\b(?:NoWarn|WarningsNotAsErrors)\b\s*[=:]\s*(?:""[^""<]*?|'[^'<]*?|[^\s<]*?)\bNU19\d\d\b|<auditSources\b"
-        + @"|^(?<indent>[ \t]*)(?:NoWarn|WarningsNotAsErrors)[ \t]*:[ \t]*[|>][+-]?\d?[ \t]*(?:#[^\r\n]*)?\r?\n(?:\k<indent>[ \t]+[^\r\n]*\r?\n)*?\k<indent>[ \t]+[^\r\n]*?\bNU19\d\d\b",
+        + @"|^(?<indent>[ \t]*)(?:NoWarn|WarningsNotAsErrors)[ \t]*:[ \t]*[|>][+-]?\d?[ \t]*(?:#[^\r\n]*)?\r?\n(?:\k<indent>[ \t][^\r\n]*\r?\n)*?\k<indent>[ \t][^\r\n]*?\bNU19\d\d\b",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex AuditWeakening();
 
