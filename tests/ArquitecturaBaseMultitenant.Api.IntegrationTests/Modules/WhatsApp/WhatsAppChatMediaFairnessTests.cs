@@ -133,6 +133,41 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
         Assert.Equal(10, await CountAsync(host, acme, WhatsAppChatFileLinkState.Stored));
     }
 
+    [Fact]
+    public async Task A_new_file_does_not_wait_behind_a_turn_scheduled_for_a_retry()
+    {
+        using var transport = new SlowMetaMedia(TimeSpan.Zero) { Unavailable = true };
+        await using var configured = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        await using var host = configured.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<IWhatsAppMediaClient, WhatsAppMediaClient>().ConfigurePrimaryHttpMessageHandler(() => transport)));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phone = await ConnectAsync(owner);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        var clock = host.Services.GetRequiredService<TimeProvider>();
+
+        // Meta falla: el único archivo espera su reintento y el turno queda agendado para entonces.
+        await ReceiveAsync(host, anonymous, clock, phone, customer, 1);
+        Assert.True((await ChatMediaTurns.RunQueuedAsync(host, tenantId, Ct)).IsSuccess);
+        Assert.Equal(1, await CountAsync(host, tenantId, WhatsAppChatFileLinkState.Retrying));
+        var scheduled = Assert.Single(await ChatMediaTurns.QueuedAsync(host, tenantId, Ct));
+        Assert.True(scheduled.Scheduled);
+
+        // Llega otro archivo: su turno vence ya y reemplaza al agendado, en vez de esperar el reintento.
+        transport.Unavailable = false;
+        await ReceiveAsync(host, anonymous, clock, phone, customer, 1);
+        var now = Assert.Single(await ChatMediaTurns.QueuedAsync(host, tenantId, Ct), turn => !turn.Scheduled);
+        Assert.True((await ChatMediaTurns.RunAsync(host, new DownloadChatMedia(tenantId, now.TurnId), Ct)).IsSuccess);
+        Assert.Equal(1, await CountAsync(host, tenantId, WhatsAppChatFileLinkState.Stored));
+
+        // El agendado ya no es el vigente: cuando llega termina sin trabajar.
+        var requests = transport.Requests;
+        Assert.True((await ChatMediaTurns.RunAsync(host, new DownloadChatMedia(tenantId, scheduled.TurnId), Ct)).IsSuccess);
+        Assert.Equal(requests, transport.Requests);
+        Assert.Equal(1, await CountAsync(host, tenantId, WhatsAppChatFileLinkState.Retrying));
+    }
+
     private static async Task RescueAsync(WebApplicationFactory<Program> host)
     {
         await using var scope = host.Services.CreateAsyncScope();
@@ -176,18 +211,8 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
         InTenantAsync(host, tenantId, sp => Db(sp).Set<WhatsAppChatFile>().CountAsync(file => file.State == state, Ct));
 
     /// <summary>Los turnos de la organización en la cola <c>whatsapp</c>, inmediatos y agendados.</summary>
-    private static async Task<long> TurnsAsync(WebApplicationFactory<Program> host, Guid tenantId)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        // El sobre es binario; el mensaje adentro es JSON, con la organización escrita como texto.
-        var tenant = System.Text.Encoding.UTF8.GetBytes(tenantId.ToString("D"));
-        return await Db(scope.ServiceProvider).Database.SqlQuery<long>($"""
-            SELECT (SELECT count(*) FROM messaging.wolverine_queue_whatsapp
-                    WHERE message_type = {ChatMediaTurns.Identity} AND position({tenant} in body) > 0)
-                 + (SELECT count(*) FROM messaging.wolverine_queue_whatsapp_scheduled
-                    WHERE message_type = {ChatMediaTurns.Identity} AND position({tenant} in body) > 0) AS "Value"
-            """).SingleAsync(Ct);
-    }
+    private static async Task<long> TurnsAsync(WebApplicationFactory<Program> host, Guid tenantId) =>
+        (await ChatMediaTurns.QueuedAsync(host, tenantId, Ct)).Count;
 
     private static ApplicationDbContext Db(IServiceProvider sp) => sp.GetRequiredService<ApplicationDbContext>();
 

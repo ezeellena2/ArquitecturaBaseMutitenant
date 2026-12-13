@@ -6,18 +6,20 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 /// </summary>
 internal sealed class LocalOrganizationTurnMarks(TimeProvider clock) : IOrganizationTurnMarks
 {
-    private readonly Dictionary<string, (Guid TurnId, DateTimeOffset ExpiresAt)> _marks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Guid TurnId, DateTimeOffset DueAt, DateTimeOffset ExpiresAt)> _marks = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
 
-    public Task<bool> TryHoldAsync(string key, Guid turnId, TimeSpan expiry, CancellationToken ct)
+    public Task<bool> TryHoldAsync(string key, Guid turnId, DateTimeOffset dueAt, bool replaceLater, TimeSpan expiry,
+        CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         var now = clock.GetUtcNow();
         lock (_gate)
         {
-            if (_marks.TryGetValue(key, out var mark) && mark.ExpiresAt > now && mark.TurnId != turnId)
+            if (_marks.TryGetValue(key, out var mark) && mark.ExpiresAt > now && mark.TurnId != turnId
+                && (!replaceLater || mark.DueAt <= dueAt))
                 return Task.FromResult(false);
-            _marks[key] = (turnId, now + expiry);
+            _marks[key] = (turnId, dueAt, now + expiry);
             return Task.FromResult(true);
         }
     }
