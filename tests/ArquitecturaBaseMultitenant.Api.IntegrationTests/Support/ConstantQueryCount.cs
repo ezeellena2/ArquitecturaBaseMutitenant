@@ -36,17 +36,27 @@ internal static class ConstantQueryCount
     }
 
     /// <summary>
-    /// Pide una página por GET con <c>pageSize</c> (o <c>limit</c>, si es un cursor) y exige que vuelvan justo esas filas.
+    /// Una ruta instalada cuyo origen es un módulo que se quitó: con 10 y con 100 responde la página vacía, sin consultas de
+    /// más. Lo piden las guías para quitar módulos, así la línea base del inventario no crece.
+    /// </summary>
+    internal static Task<(RequestSqlRecorder.Command[] Small, RequestSqlRecorder.Command[] Large)> AssertEmptyAsync(
+        RequestSqlRecorder recorder, string route, HttpClient client, string path, CancellationToken ct) =>
+        AssertAsync(recorder, route, size => GetPageAsync(client, path, size, ct, rows: 0));
+
+    /// <summary>
+    /// Pide una página por GET con <c>pageSize</c> (o <c>limit</c>, si es un cursor) y exige que vuelvan justo esas filas,
+    /// o <paramref name="rows"/> cuando no son las pedidas.
     /// </summary>
     internal static async Task GetPageAsync(HttpClient client, string path, int size, CancellationToken ct,
-        string sizeParameter = "pageSize")
+        string sizeParameter = "pageSize", int? rows = null)
     {
         var separator = path.Contains('?', StringComparison.Ordinal) ? '&' : '?';
         using var response = await client.GetAsync($"{path}{separator}{sizeParameter}={size}", ct);
         Assert.True(response.IsSuccessStatusCode, $"{path}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(ct)}");
         using var result = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
-        Assert.True(result.RootElement.GetProperty("items").GetArrayLength() == size,
-            $"{path}: pidió {size} filas y volvieron {result.RootElement.GetProperty("items").GetArrayLength()}; faltan datos para medir.");
+        var returned = result.RootElement.GetProperty("items").GetArrayLength();
+        Assert.True(returned == (rows ?? size),
+            $"{path}: pidió {size} filas, esperaba {rows ?? size} y volvieron {returned}; revisá los datos sembrados.");
     }
 
     // La consulta que más creció de una página a la otra: casi siempre, la del N+1.
