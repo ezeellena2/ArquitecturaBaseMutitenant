@@ -27,7 +27,7 @@ internal sealed partial class FormActionSafetyNetParticipant(
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var cutoffUtc = isStartup ? nowUtc : nowUtc - MinimumReadyAge;
         var tenantIds = await executions.ListOrganizationsWithReadyActionsAsync(cutoffUtc, nowUtc, kinds, BatchSize, cancellationToken);
-        if (tenantIds.Count == 0 || await backlog.HasWaitingAsync(FormsModule.PublicationQueue, cancellationToken))
+        if (tenantIds.Count == 0 || await backlog.HasWaitingAsync(FormsModule.ActionQueue, cancellationToken))
             return;
         await tenants.RunAsync(tenantIds, async (services, ct) =>
         {

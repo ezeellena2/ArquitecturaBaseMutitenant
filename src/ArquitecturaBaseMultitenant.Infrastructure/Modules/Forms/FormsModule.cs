@@ -25,8 +25,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 /// </summary>
 public static class FormsModule
 {
-    /// <summary>La cola dedicada de las publicaciones (KAN-427): la escucha el oyente y la mira el rescate antes de reencolar.</summary>
-    internal const string PublicationQueue = "forms";
+    /// <summary>La cola de las acciones y los documentos (KAN-427): la escucha su oyente y la mira el rescate antes de reencolar.</summary>
+    internal const string ActionQueue = "forms";
+
+    /// <summary>La cola de las publicaciones, que pueden tardar media hora con Meta lento (KAN-699): no frena a <see cref="ActionQueue"/>.</summary>
+    internal const string PublicationQueue = "formpublications";
 
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
@@ -91,14 +94,7 @@ public static class FormsModule
         services.AddScoped<IFormDocumentActionReader, FormDocumentActionReader>();
         services.AddScoped<IFormRecordCardFileReader>(provider => provider.GetRequiredService<FormRecordReader>());
         services.AddScoped<IFormDashboardSettingsRepository, FormDashboardSettingsRepository>();
-        services.AddQueuedMessageListener(
-            PublicationQueue,
-            1,
-            static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.PublicationWorkerEnabled);
-        services.AddSingleton<FormPublicationRunner>();
-        services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
-        services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();
-        services.AddScoped<IBackgroundSafetyNetParticipant, FormActionSafetyNetParticipant>();
+        AddBackgroundWork(services);
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.
@@ -107,5 +103,22 @@ public static class FormsModule
             provider.GetRequiredService<ITenantContext>(), provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<FormsOptions>>(), provider.GetRequiredService<ILogger<FormWorkLeaseStore>>()));
         return services;
+    }
+
+    /// <summary>Los oyentes de las colas de Formularios, el corredor de las publicaciones y sus rescates.</summary>
+    private static void AddBackgroundWork(IServiceCollection services)
+    {
+        services.AddQueuedMessageListener(
+            PublicationQueue,
+            1,
+            static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.PublicationWorkerEnabled);
+        services.AddQueuedMessageListener(
+            ActionQueue,
+            2,
+            static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.ActionWorkerEnabled);
+        services.AddSingleton<FormPublicationRunner>();
+        services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
+        services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, FormActionSafetyNetParticipant>();
     }
 }

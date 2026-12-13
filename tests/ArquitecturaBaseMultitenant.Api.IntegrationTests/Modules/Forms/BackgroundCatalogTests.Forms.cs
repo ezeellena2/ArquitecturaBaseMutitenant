@@ -15,13 +15,14 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<ExecuteFormPublication>(
             "forms.execute-publication",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
-            queue: "forms",
+            queue: "formpublications",
             executionTimeout: TimeSpan.FromMinutes(30)));
         messages.Add(ExpectedQueuedMessage.For<ExecuteFormAction>(
             "forms.execute-action",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             queue: "forms",
-            runsAsPlatform: false));
+            runsAsPlatform: false,
+            executionTimeout: TimeSpan.FromMinutes(5)));
         messages.Add(ExpectedQueuedMessage.For<ReconcileFormAction>(
             "forms.reconcile-action",
             [
