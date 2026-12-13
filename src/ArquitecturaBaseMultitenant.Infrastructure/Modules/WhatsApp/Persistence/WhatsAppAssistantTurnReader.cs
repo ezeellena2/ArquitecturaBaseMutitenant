@@ -98,13 +98,13 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
     {
         var tenantId = tenant.RequiredTenantId;
         return (from channel in db.Set<WhatsAppChannel>().AsNoTracking()
-                         where channel.OrganizationId == tenantId && channel.Id == channelId
-                         join binding in db.Set<WhatsAppFlowBinding>().AsNoTracking().Where(binding => binding.TenantId == tenantId)
-                             on channel.WabaId equals binding.WabaId
-                         where versions.Contains(binding.VersionId) && binding.State == WhatsAppFlowBindingState.Published
-                             && binding.DeprecationState == null
-                             && (binding.Profile == WhatsAppFlowLimits.PrefillProfile || binding.Profile == WhatsAppFlowLimits.DocumentProfile)
-                         select new { binding.VersionId, binding.Profile }).ToDictionaryAsync(row => row.VersionId, row => row.Profile, ct);
+                where channel.OrganizationId == tenantId && channel.Id == channelId
+                join binding in db.Set<WhatsAppFlowBinding>().AsNoTracking().Where(binding => binding.TenantId == tenantId)
+                    on channel.WabaId equals binding.WabaId
+                where versions.Contains(binding.VersionId) && binding.State == WhatsAppFlowBindingState.Published
+                    && binding.DeprecationState == null
+                    && (binding.Profile == WhatsAppFlowLimits.PrefillProfile || binding.Profile == WhatsAppFlowLimits.DocumentProfile)
+                select new { binding.VersionId, binding.Profile }).ToDictionaryAsync(row => row.VersionId, row => row.Profile, ct);
     }
 
     private static List<WhatsAppFormSuggestionPrefillResponse>? ToPreview(WhatsAppFormSuggestionPayload payload)

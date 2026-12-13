@@ -26,8 +26,13 @@ public sealed class FormDocumentCorrection : Entity, ITenantOwned
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC is required.", nameof(nowUtc));
         return new FormDocumentCorrection
         {
-            DocumentId = documentId, DefinitionId = definitionId, FieldId = fieldId, Proposed = proposed, Confirmed = confirmed,
-            CorrectedByUserId = reviewerId, CorrectedAtUtc = nowUtc,
+            DocumentId = documentId,
+            DefinitionId = definitionId,
+            FieldId = fieldId,
+            Proposed = proposed,
+            Confirmed = confirmed,
+            CorrectedByUserId = reviewerId,
+            CorrectedAtUtc = nowUtc,
         };
     }
 }

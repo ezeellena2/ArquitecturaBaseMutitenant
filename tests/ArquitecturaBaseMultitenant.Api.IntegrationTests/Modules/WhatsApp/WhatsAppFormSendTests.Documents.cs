@@ -224,7 +224,10 @@ public sealed partial class WhatsAppFormSendTests
     {
         using var created = await PostIdempotentAsync(client, FormsRoot, new
         {
-            name = "Acta de visita", prefix = "ACT", audience = "Customers", submitLabel = "Registrar",
+            name = "Acta de visita",
+            prefix = "ACT",
+            audience = "Customers",
+            submitLabel = "Registrar",
             questions = new object[]
             {
                 new { type = "ShortText", label = "Resumen", required = true, maxLength = 80 },
@@ -238,7 +241,10 @@ public sealed partial class WhatsAppFormSendTests
         var attachmentId = draft.GetProperty("questions")[1].GetProperty("fieldId").GetGuid();
         using var updated = await client.PutAsJsonAsync($"{FormsRoot}/{formId}/draft", new
         {
-            name = "Acta de visita", prefix = "ACT", audience = "Customers", submitLabel = "Registrar",
+            name = "Acta de visita",
+            prefix = "ACT",
+            audience = "Customers",
+            submitLabel = "Registrar",
             version = draft.GetProperty("version").GetUInt32(),
             questions = new object[]
             {
@@ -247,9 +253,11 @@ public sealed partial class WhatsAppFormSendTests
             },
             reading = new
             {
-                recognition = "Acta de visita con sector", writtenByAi = false,
+                recognition = "Acta de visita con sector",
+                writtenByAi = false,
                 fields = new[] { new { fieldId, data = "Sector", validations = Array.Empty<string>() } },
-                duplicateFieldIds = Array.Empty<Guid>(), attachmentFieldId = attachmentId,
+                duplicateFieldIds = Array.Empty<Guid>(),
+                attachmentFieldId = attachmentId,
             },
         }, Ct);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);

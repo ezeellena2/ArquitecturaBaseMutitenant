@@ -45,8 +45,11 @@ public sealed partial class FormDocumentRecordTests(ApiFactory factory)
         using var profile = await client.GetFromJsonAsync<JsonDocument>("/api/me", Ct);
         using var named = await client.PutAsJsonAsync("/api/me", new
         {
-            firstName = "Lucía", lastName = "Revisora", culture = "es-AR",
-            timeZoneId = "America/Argentina/Buenos_Aires", version = profile!.RootElement.GetProperty("version").GetUInt32(),
+            firstName = "Lucía",
+            lastName = "Revisora",
+            culture = "es-AR",
+            timeZoneId = "America/Argentina/Buenos_Aires",
+            version = profile!.RootElement.GetProperty("version").GetUInt32(),
         }, Ct);
         Assert.Equal(HttpStatusCode.OK, named.StatusCode);
         var form = await SeedFormAsync(tenantId, reviewerId);

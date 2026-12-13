@@ -63,7 +63,8 @@ internal sealed partial class AssistantTurnWriter
             ? AssistantHomeAuthoringTool.ReadSealed(sealedKeys) : null;
         var binding = new AssistantChatBinding(
             work.Funding == AssistantKeyFunding.OwnKey ? AssistantMode.OwnKey : AssistantMode.PlatformKey,
-            work.ModelId, work.ProviderModelId, Enum.Parse<AssistantEffort>(work.Effort)) { OffersAuthoring = authoring.Count > 0 };
+            work.ModelId, work.ProviderModelId, Enum.Parse<AssistantEffort>(work.Effort))
+        { OffersAuthoring = authoring.Count > 0 };
         return new AssistantTurnExecution(id, lease, prompt, [], binding, recover, turn.ConversationId,
             messages.Where(row => row.Id != turn.AssistantMessageId).ToArray(), work.DeadlineAtUtc,
             recover ? null : new AssistantRequestPlace(work.Culture, work.TimeZoneId),

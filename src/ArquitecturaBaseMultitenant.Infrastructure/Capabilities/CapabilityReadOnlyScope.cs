@@ -61,7 +61,8 @@ internal sealed partial class CapabilityReadOnlyScope(IServiceScopeFactory scope
         await using var validation = scopes.CreateAsyncScope();
         var factory = validation.ServiceProvider.GetRequiredService<IExecutionActorFactory>();
         var actor = await factory.RevalidateAsync(new ExecutionActor(linkedAccountId, Access.Business, access.TenantId,
-            string.Empty, string.Empty) { TenantKind = TenantKind.Business }, ct);
+            string.Empty, string.Empty)
+        { TenantKind = TenantKind.Business }, ct);
         return actor.IsSuccess ? await RunCoreAsync(work, actor.Value, null, ct) : actor.Error;
     }
 

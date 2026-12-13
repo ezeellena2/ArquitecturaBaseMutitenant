@@ -78,7 +78,8 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
     private static FormCatalogRow ToRow(FormCatalogStoredRow catalog, FormCatalogUnusableReason? reason, int? usedByCount) =>
         new(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             catalog.Source == FormCatalogSource.Manual ? catalog.TotalItems : null, catalog.IsActive, catalog.IsActive && reason is null,
-            reason, usedByCount) { IsProposal = catalog.IsPendingProposal };
+            reason, usedByCount)
+        { IsProposal = catalog.IsPendingProposal };
 
     /// <summary>
     /// Los campos del detalle en su orden, primero los activos y después los quitados, con el nombre de su fuente, cuántas opciones

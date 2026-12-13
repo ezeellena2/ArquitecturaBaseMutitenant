@@ -416,7 +416,8 @@ public sealed class AssistantTurnWriterTests
     private sealed class StubPermissionService(Guid tenantId, bool homeAuthoring) : IPermissionService
     {
         private readonly BusinessPermissions _permissions = new(homeAuthoring ? [Permissions.Assistant.Use, Permissions.Forms.Manage] : [Permissions.Assistant.Use],
-            new Dictionary<Guid, IReadOnlyList<string>>(), [Permissions.Assistant.Use]) { TenantId = tenantId };
+            new Dictionary<Guid, IReadOnlyList<string>>(), [Permissions.Assistant.Use])
+        { TenantId = tenantId };
         public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Assigned);
         public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Organization);
         public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Organization);

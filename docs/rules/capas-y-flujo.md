@@ -38,7 +38,7 @@
 | `ConversationAction` | Valida una acción del menú del canal de WhatsApp y prepara su salida dentro del turno ([0070](../decisions/0070-motor-que-contesta-whatsapp.md)). |
 | `Invoker` | Autoriza y ejecuta una capacidad del catálogo, igual para todos los canales (`CapabilityInvoker`, [0074](../decisions/0074-ia-integral-reportes-y-mcp.md)). |
 ### Lo que no es helper
-- **Fuentes del catálogo** ([reportes](../features/reportes.md)): `ReadSource` (`IReadCapabilitySource`, en `Application/Services/<Área>/`) ejecuta cada lectura con el `I<X>Service` de su controller, y autoriza `CapabilityInvoker`. `DatasetSource` (`IReportDatasetSource`, junto a los readers) arma un `IQueryable` sin seguimiento y se registra con `AddReportDataset<X>()`.
+- **Sufijos de las fuentes del catálogo** ([reportes](../features/reportes.md)): `ReadSource` (`IReadCapabilitySource`, en `Application/Services/<Área>/`) ejecuta cada lectura con el `I<X>Service` de su controller, y autoriza `CapabilityInvoker`. `DatasetSource` (`IReportDatasetSource`, junto a los readers) arma un `IQueryable` sin seguimiento y se registra con `AddReportDataset<X>()`.
 - **Escritores de MCP:** cada `McpWriter` de la Api implementa `IMcpActionWriter` para las rutas de guardado del catálogo y llama al mismo servicio que el controller ([ADR 0068](../decisions/0068-acciones-del-asistente.md)).
 - **Actor de un trabajo de fondo:** `IExecutionActorFactory` captura la identidad firmada del pedido y la revalida contra la cuenta y la membresía antes de usarla; `IExecutionActorScope.Enter` la aplica sin HTTP ni transacción. Nunca sale del cuerpo, de un header ni de un argumento de la IA ([asistente](../features/asistente.md)).
 ## Prohibido

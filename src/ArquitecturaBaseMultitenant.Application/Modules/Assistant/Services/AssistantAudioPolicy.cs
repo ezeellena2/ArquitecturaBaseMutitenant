@@ -23,7 +23,8 @@ internal sealed class AssistantAudioPolicy(AssistantAudioAccessPolicy access,
         if (monthly is null) return AssistantErrors.SettingsNotConfigured;
         var finance = new AssistantFinanceAdmission(operationId, new AssistantFinancialBinding(actor.OwnerUserId, Access.Business, organizationId),
             AssistantMode.PlatformKey, daily, monthly, prepared.Value.OrganizationTimeZoneId,
-            AssistantPriceSnapshotBuilder.Build(model, AssistantModelReferenceBuilder.Build(model)), null) { SingleCall = true };
+            AssistantPriceSnapshotBuilder.Build(model, AssistantModelReferenceBuilder.Build(model)), null)
+        { SingleCall = true };
         var admitted = await admission.CheckAsync(finance, ct);
         return admitted.IsFailure ? admitted.Error : finance;
     }

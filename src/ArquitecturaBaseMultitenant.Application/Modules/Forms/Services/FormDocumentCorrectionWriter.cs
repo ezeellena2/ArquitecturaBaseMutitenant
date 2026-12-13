@@ -13,8 +13,11 @@ internal sealed class FormDocumentCorrectionWriter(IFormDocumentCorrectionReposi
     internal void Add(FormDocument document, StructuredCapturedValue? proposed, StructuredCapturedValue? confirmed)
     {
         ArgumentNullException.ThrowIfNull(document);
-        if (document is not { State: FormDocumentState.Confirmed, DefinitionId: { } definitionId,
-            ReviewedByUserId: { } reviewer, ReviewedAtUtc: { } reviewedAtUtc })
+        if (document is not
+            {
+                State: FormDocumentState.Confirmed, DefinitionId: { } definitionId,
+                ReviewedByUserId: { } reviewer, ReviewedAtUtc: { } reviewedAtUtc
+            })
             throw new InvalidOperationException("A confirmed document with a human reviewer is required.");
         if ((proposed?.FieldId ?? confirmed?.FieldId) is not { } fieldId) return;
         if (proposed is not null && confirmed is not null && proposed.FieldId != confirmed.FieldId)

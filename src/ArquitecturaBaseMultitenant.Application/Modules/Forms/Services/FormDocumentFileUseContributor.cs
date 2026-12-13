@@ -17,9 +17,14 @@ internal sealed class FormDocumentFileUseContributor(ICurrentUser user, IFeature
     private static readonly FileUseDefinition Definition = new(FormDocument.FileUse,
         new Dictionary<string, long?>(StringComparer.Ordinal)
         {
-            [FileMediaTypes.Jpeg] = null, [FileMediaTypes.Png] = null, [FileMediaTypes.Pdf] = null,
-            [FileMediaTypes.WordOpenXml] = null, [FileMediaTypes.ExcelOpenXml] = null, [FileMediaTypes.PlainText] = null,
-        }, CreateImageThumbnail: true) { AllowsRetainedReferences = true };
+            [FileMediaTypes.Jpeg] = null,
+            [FileMediaTypes.Png] = null,
+            [FileMediaTypes.Pdf] = null,
+            [FileMediaTypes.WordOpenXml] = null,
+            [FileMediaTypes.ExcelOpenXml] = null,
+            [FileMediaTypes.PlainText] = null,
+        }, CreateImageThumbnail: true)
+    { AllowsRetainedReferences = true };
 
     public IReadOnlyList<FileUseDefinition> Uses => [Definition with { ReadPolicy = this }];
     public Error NotFound => FormDocumentErrors.NotFound;

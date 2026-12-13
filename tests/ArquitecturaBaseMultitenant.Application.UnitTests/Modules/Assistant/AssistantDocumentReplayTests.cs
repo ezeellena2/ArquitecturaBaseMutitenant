@@ -28,7 +28,9 @@ public sealed class AssistantDocumentReplayTests
         var target = new StructuredDocumentCandidate(Guid.NewGuid(), Guid.NewGuid(), "Remito", "Entrega", []);
         var job = new StructuredDocumentInput(new StructuredDocumentText("Ejemplo"), [target])
         {
-            OperationId = Guid.NewGuid(), ChannelId = Guid.NewGuid(), DocumentId = Guid.NewGuid(),
+            OperationId = Guid.NewGuid(),
+            ChannelId = Guid.NewGuid(),
+            DocumentId = Guid.NewGuid(),
             BeforeProviderAttempt = _ => throw new InvalidOperationException("El replay no llega al proveedor."),
         };
         var result = new StructuredDocumentExtraction([new(new StructuredCapturedValue(Guid.NewGuid(), Text: "REM-4"))]);
@@ -57,7 +59,9 @@ public sealed class AssistantDocumentReplayTests
         var scope = Guid.NewGuid();
         var job = new StructuredDocumentInput(new StructuredDocumentText("Ejemplo"), [])
         {
-            OperationId = Guid.NewGuid(), ChannelId = Guid.NewGuid(), DocumentId = Guid.NewGuid(),
+            OperationId = Guid.NewGuid(),
+            ChannelId = Guid.NewGuid(),
+            DocumentId = Guid.NewGuid(),
         };
         var ledger = new ReplayLedger(scope, job, Result.Failure<string?>(ConversationAgentErrors.Uncertain));
         var reader = new AssistantDocumentReader(null!, null!, null!, ledger, null!,

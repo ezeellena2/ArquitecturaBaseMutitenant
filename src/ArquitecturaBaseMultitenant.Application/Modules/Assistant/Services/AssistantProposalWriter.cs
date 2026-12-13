@@ -78,7 +78,7 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
             _ => throw new ArgumentOutOfRangeException(nameof(accepted)),
         };
         var correction = accepted.Kind == StructuredAuthoringKind.Form && await turns.GetWorkAsync(turn.Id, false, ct) is
-            { AuthoringHandoffKind: AssistantHomeAuthoringKind.Continue, AuthoringHandoffProposalId: { } corrected } ? corrected : (Guid?)null;
+        { AuthoringHandoffKind: AssistantHomeAuthoringKind.Continue, AuthoringHandoffProposalId: { } corrected } ? corrected : (Guid?)null;
         var previous = await proposals.LockNewAsync(turn.ConversationId, AssistantProposal.ReplacementKinds(kind), ct);
         // El recibo de Forms ya aplicado no se reemplaza. Los locks de las propuestas y el recibo se consultan en la misma unidad.
         var outcomes = await authoring.GetOutcomesAsync([.. previous.Select(row => row.Id)], ct);

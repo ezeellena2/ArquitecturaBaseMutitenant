@@ -118,8 +118,16 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
                     join file in AvailableFiles(tenantId) on document.FileId equals file.Id
                     join version in versions on document.VersionId equals (Guid?)version.Id into published
                     from version in published.DefaultIfEmpty()
-                    select new { Row = row, document.DefinitionId, Version = version, document.Proposed,
-                        document.CandidateDefinitionIds, document.DuplicateOfId, file.ByteLength };
+                    select new
+                    {
+                        Row = row,
+                        document.DefinitionId,
+                        Version = version,
+                        document.Proposed,
+                        document.CandidateDefinitionIds,
+                        document.DuplicateOfId,
+                        file.ByteLength
+                    };
         var detail = await query.SingleOrDefaultAsync(ct);
         if (detail is null) return null;
 

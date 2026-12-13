@@ -88,8 +88,15 @@ public sealed record AssistantMessageProposalResponse(Guid Id, AssistantProposal
             };
             return this with
             {
-                State = AssistantProposalState.Unavailable, UnavailableReason = reason, Content = null, CreatedId = null, CatalogId = null, TurnId = null,
-                ChangedQuestionIds = null, CatalogNames = null, ExamplePreview = null,
+                State = AssistantProposalState.Unavailable,
+                UnavailableReason = reason,
+                Content = null,
+                CreatedId = null,
+                CatalogId = null,
+                TurnId = null,
+                ChangedQuestionIds = null,
+                CatalogNames = null,
+                ExamplePreview = null,
             };
         }
         return visibility.CreatedId is { } destination ? this with { State = AssistantProposalState.Applied, CreatedId = destination, TurnId = null } : this;
@@ -119,8 +126,11 @@ public sealed record AssistantMessageProposalResponse(Guid Id, AssistantProposal
         var authoring = AssistantTurnJson.Restore<StructuredAuthoringDraft>(content);
         return new(id, wireKind, null, null, shown)
         {
-            Content = authoring.Content, CatalogId = authoring.CatalogId, ChangedQuestionIds = authoring.ChangedQuestionIds,
-            CatalogNames = authoring.CatalogNames, ExamplePreview = authoring.ExamplePreview,
+            Content = authoring.Content,
+            CatalogId = authoring.CatalogId,
+            ChangedQuestionIds = authoring.ChangedQuestionIds,
+            CatalogNames = authoring.CatalogNames,
+            ExamplePreview = authoring.ExamplePreview,
         };
     }
 }

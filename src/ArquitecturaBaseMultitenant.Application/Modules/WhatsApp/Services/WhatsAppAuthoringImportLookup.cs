@@ -32,7 +32,7 @@ internal sealed class WhatsAppAuthoringImportLookup(ICurrentUser user, IWhatsApp
     {
         if (user.Access != Access.Business || user.UserId != spreadsheet.OwnerId || !await IsCurrentAsync(spreadsheet, ct)
             || await files.FindActiveAsync(WhatsAppChatMediaPolicy.Use, spreadsheet.AttachmentId, ct) is not
-                { MediaType: FileMediaTypes.ExcelOpenXml } file
+            { MediaType: FileMediaTypes.ExcelOpenXml } file
             || await storage.OpenReadAsync(file.StorageKey, ct) is not { } stream) return StructuredAuthoringErrors.ProposalNotFound;
         return new StructuredAuthoringFile("whatsapp.xlsx", stream);
     }

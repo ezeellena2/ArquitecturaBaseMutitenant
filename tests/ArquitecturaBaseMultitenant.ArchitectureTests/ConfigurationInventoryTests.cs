@@ -232,8 +232,8 @@ public sealed partial class ConfigurationInventoryTests
                 ? type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Where(nested => Leaves(section, nested, 0).Any())
                 : new[] { type };
             foreach (var target in targets)
-            foreach (var key in Leaves(section, target, 0))
-                yield return (key, target.FullName ?? target.Name);
+                foreach (var key in Leaves(section, target, 0))
+                    yield return (key, target.FullName ?? target.Name);
         }
 
         foreach (var (section, typeName) in LiteralBindings)
@@ -310,8 +310,8 @@ public sealed partial class ConfigurationInventoryTests
         var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in Directory.EnumerateFiles(Path.Combine(FrontRoot, "src"), "*.*", SearchOption.AllDirectories)
             .Where(path => path.EndsWith(".ts", StringComparison.Ordinal) || path.EndsWith(".tsx", StringComparison.Ordinal)))
-        foreach (Match match in ViteVariable().Matches(File.ReadAllText(path)))
-            keys.TryAdd(match.Groups["name"].Value, Path.GetRelativePath(FrontRoot, path));
+            foreach (Match match in ViteVariable().Matches(File.ReadAllText(path)))
+                keys.TryAdd(match.Groups["name"].Value, Path.GetRelativePath(FrontRoot, path));
         return keys;
     }
 
@@ -319,9 +319,9 @@ public sealed partial class ConfigurationInventoryTests
     {
         var typeConstants = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var type in BackendAssemblies.SelectMany(assembly => assembly.GetTypes()))
-        foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Where(field => field.IsLiteral && field.FieldType == typeof(string)))
-            typeConstants.TryAdd(type.Name + "." + field.Name, (string)field.GetRawConstantValue()!);
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(field => field.IsLiteral && field.FieldType == typeof(string)))
+                typeConstants.TryAdd(type.Name + "." + field.Name, (string)field.GetRawConstantValue()!);
 
         var total = new SourceScan(new(StringComparer.OrdinalIgnoreCase), [], [], []);
         foreach (var path in SourceFiles("*.cs"))

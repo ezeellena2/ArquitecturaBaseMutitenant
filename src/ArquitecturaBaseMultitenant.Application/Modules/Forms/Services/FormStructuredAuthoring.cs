@@ -35,10 +35,16 @@ internal sealed class FormStructuredAuthoring(FormAuthoringGuard guard, IFormAut
             var forms = await reader.ListFormsAsync(page, ct);
             return Bound(forms.Items.Select(row => new
             {
-                row.Id, row.Name, row.Prefix, row.Audience,
+                row.Id,
+                row.Name,
+                row.Prefix,
+                row.Audience,
                 questions = FormDraft.FromJson(row.Draft).Questions.Select(question => new
                 {
-                    question.FieldId, question.Label, question.Type, question.Required,
+                    question.FieldId,
+                    question.Label,
+                    question.Type,
+                    question.Required,
                 }).ToArray(),
             }), forms.HasNext);
         }
@@ -46,7 +52,10 @@ internal sealed class FormStructuredAuthoring(FormAuthoringGuard guard, IFormAut
         var catalogs = await reader.ListCatalogsAsync(page, ct);
         return Bound(catalogs.Items.Select(row => new
         {
-            row.Id, row.Name, row.Source, row.ValueType,
+            row.Id,
+            row.Name,
+            row.Source,
+            row.ValueType,
             fields = FormCatalogField.ListFromJson(row.Fields).Where(field => field.IsActive)
                 .Select(field => new { field.Key, field.Name, field.Type }).ToArray(),
         }), catalogs.HasNext);

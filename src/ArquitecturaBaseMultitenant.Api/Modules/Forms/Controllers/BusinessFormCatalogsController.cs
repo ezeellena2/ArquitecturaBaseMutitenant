@@ -232,7 +232,8 @@ public sealed class BusinessFormCatalogsController(
     public async Task<IActionResult> ApplyImport([FromRoute] Guid id, [FromForm] ApplyFormCatalogImportHttpRequest request,
         CancellationToken cancellationToken) =>
         (await imports.ApplyAsync(new ApplyFormCatalogImportRequest(id, request.File?.FileName, request.File?.OpenReadStream(), request.Mode,
-            request.Sha256, request.Version, request.SkipErrorRows, request.ConfirmedDeactivations) { Source = request.Source },
+            request.Sha256, request.Version, request.SkipErrorRows, request.ConfirmedDeactivations)
+        { Source = request.Source },
             cancellationToken)).ToActionResult(this);
 
     [HttpGet("{id:guid}/export")]

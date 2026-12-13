@@ -36,7 +36,7 @@ internal sealed class WhatsAppAuthoringTurnWriter(IWhatsAppChatRepository chats,
         {
             if (!await CanClarifyAsync(request.AccountId, token) || request.ClarificationActionId is not { } id
                 || await actions.FindAsync(chat.Inbox, chat.Id, id, token) is not
-                    { Kind: WhatsAppAuthoringNoticeWriter.ClarificationKind, State: WhatsAppAssistantActionState.Applied } clarification
+                { Kind: WhatsAppAuthoringNoticeWriter.ClarificationKind, State: WhatsAppAssistantActionState.Applied } clarification
                 || WhatsAppAssistantActionDetails.Read(clarification.Details)?.AuthoringQuestionFor != request.AccountId) return false;
             await handoff.WriteHandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, message,
                 clock.GetUtcNow().UtcDateTime, token, reasonCode: "AuthoringUnclear", agentId: request.Turn.AgentId,

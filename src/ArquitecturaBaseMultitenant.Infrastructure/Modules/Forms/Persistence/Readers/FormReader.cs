@@ -542,7 +542,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     version.ContentHash,
                     version.MaxFileBytes,
                     version.AppOnly,
-                    version.PublishedWithoutNumber) { ReadingJson = version.ReadingJson }).SingleOrDefaultAsync(ct);
+                    version.PublishedWithoutNumber)
+                { ReadingJson = version.ReadingJson }).SingleOrDefaultAsync(ct);
     }
 
     public async Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(

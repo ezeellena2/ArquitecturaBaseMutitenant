@@ -36,7 +36,10 @@ public sealed class WhatsAppDocumentChoiceWebhookTests
 
     private static object Entry(string kind, string id, string wamid) => new
     {
-        id = wamid, from = "541143215678", timestamp = "1791400000", type = "interactive",
+        id = wamid,
+        from = "541143215678",
+        timestamp = "1791400000",
+        type = "interactive",
         interactive = new Dictionary<string, object> { ["type"] = kind, [kind] = new { id, title = "Opción" } },
     };
 }

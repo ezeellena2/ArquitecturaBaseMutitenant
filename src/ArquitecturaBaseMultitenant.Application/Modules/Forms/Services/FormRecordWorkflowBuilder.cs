@@ -27,7 +27,8 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
         {
             var detail = await inboxes.CanAttendAsync(document.SourceInbox, ct) ? (Guid?)document.Id : null;
             activity.Add(History(FormWorkflowMoment.Received, FormWorkflowActivityKind.DocumentPass, passedAt, Actor(context, passedBy), null)
-                with { DocumentId = detail });
+                with
+            { DocumentId = detail });
         }
         AddDecisions(row, approval, context, activity);
         foreach (var execution in row.Executions)

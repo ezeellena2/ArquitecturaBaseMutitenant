@@ -73,9 +73,17 @@ public sealed partial class FormDocument : Entity, ITenantOwned, IVersioned
         if (companyId == Guid.Empty) throw new ArgumentException("The source company must be valid.", nameof(companyId));
         return new FormDocument
         {
-            FileId = fileId, SourceMessageId = sourceMessageId, ConversationId = conversationId, Inbox = inbox, CompanyId = companyId,
-            SenderUserId = senderUserId, SenderContactId = senderContactId, SourceRow = sourceRow,
-            ReceivedAtUtc = receivedAtUtc, LastChangedAtUtc = receivedAtUtc, State = FormDocumentState.Received,
+            FileId = fileId,
+            SourceMessageId = sourceMessageId,
+            ConversationId = conversationId,
+            Inbox = inbox,
+            CompanyId = companyId,
+            SenderUserId = senderUserId,
+            SenderContactId = senderContactId,
+            SourceRow = sourceRow,
+            ReceivedAtUtc = receivedAtUtc,
+            LastChangedAtUtc = receivedAtUtc,
+            State = FormDocumentState.Received,
         };
     }
 

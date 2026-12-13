@@ -54,7 +54,9 @@ public sealed class FormCatalogProposalLifecycleTests(ApiFactory factory)
 
         using var saved = await owner.PutAsJsonAsync(path, new
         {
-            name = "Proveedores revisados", isActive = false, catalog.Version,
+            name = "Proveedores revisados",
+            isActive = false,
+            catalog.Version,
             items = new[] { new { localId = "new-option", code = "A", text = "Proveedor A", isActive = true } },
         }, Ct);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);

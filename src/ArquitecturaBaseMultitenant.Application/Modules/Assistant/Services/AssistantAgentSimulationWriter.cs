@@ -19,7 +19,8 @@ internal sealed class AssistantAgentSimulationWriter(IAssistantTurnRepository tu
         if (visible.IsFailure) return visible.Error;
         var binding = new AssistantFinancialBinding(actor.OwnerUserId, actor.Access, actor.TenantId);
         var admission = await limits.ReserveAsync(new AssistantFinanceAdmission(id, binding, model.Binding.Mode, dailyLimit,
-            model.Budget, place.TimeZoneId, model.Price, null) { SingleCall = model.OffersAuthoring }, ct);
+            model.Budget, place.TimeZoneId, model.Price, null)
+        { SingleCall = model.OffersAuthoring }, ct);
         if (admission.IsFailure) return admission.Error;
         var now = clock.GetUtcNow().UtcDateTime;
         var deadline = now.Add(options.Value.TurnTimeout);

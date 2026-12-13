@@ -157,7 +157,10 @@ public sealed partial class FormDocumentAuthoringTests
         var question = competing.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
         var update = new
         {
-            name = "Acta de visita", prefix = "VIS", audience = "Employees", submitLabel = "Registrar",
+            name = "Acta de visita",
+            prefix = "VIS",
+            audience = "Employees",
+            submitLabel = "Registrar",
             version = competing.GetProperty("version").GetUInt32(),
             questions = new[] { new { fieldId = question, type = "ShortText", label = "Sector", required = true } },
             reading = new { recognition = "", fields = Array.Empty<object>(), duplicateFieldIds = Array.Empty<Guid>() },
@@ -191,7 +194,10 @@ public sealed partial class FormDocumentAuthoringTests
     {
         using var response = await FormsTestData.PostIdempotentAsync(client, FormsTestData.Forms, new
         {
-            name, prefix, audience = "Employees", submitLabel = "Registrar",
+            name,
+            prefix,
+            audience = "Employees",
+            submitLabel = "Registrar",
             questions = new[] { new { type = "ShortText", label = "Sector", required = true } },
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

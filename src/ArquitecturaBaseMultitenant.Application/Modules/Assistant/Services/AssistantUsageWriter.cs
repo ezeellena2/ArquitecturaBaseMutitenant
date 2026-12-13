@@ -55,7 +55,7 @@ internal sealed class AssistantUsageWriter(IAssistantFinanceRepository repositor
             return AssistantErrors.TurnInProgress;
         await repository.LockAsync(binding, id, ct);
         if (await repository.GetOperationAsync(binding, id, ct) is not
-                { State: AssistantFinancialState.Invoked, AuthoringAfterSequence: null, BudgetMonthId: { } monthId, MonthlyBudget: { } budget } operation)
+            { State: AssistantFinancialState.Invoked, AuthoringAfterSequence: null, BudgetMonthId: { } monthId, MonthlyBudget: { } budget } operation)
             return AssistantErrors.TurnInProgress;
         if (liveBudget is null || !AssistantContractPolicy.IsValidBudget(liveBudget) || !liveBudget.Currency.Equals(budget.Currency)
             || !price.Input.Currency.Equals(operation.ReservedCost.Currency)) return AssistantErrors.SettingsNotConfigured;

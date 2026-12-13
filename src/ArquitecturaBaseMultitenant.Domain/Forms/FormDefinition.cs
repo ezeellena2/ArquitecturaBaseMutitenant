@@ -121,8 +121,14 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
             var validated = FormReadingPolicy.Validate(mapped, next, current.Reading);
             if (validated.IsFailure) return validated.Error;
             var configured = validated.Value;
-            next = next with { Reading = configured with { WrittenByAi = current.Reading is { WrittenByAi: true } old
-                && string.Equals(old.Recognition, configured.Recognition, StringComparison.Ordinal) } };
+            next = next with
+            {
+                Reading = configured with
+                {
+                    WrittenByAi = current.Reading is { WrittenByAi: true } old
+                && string.Equals(old.Recognition, configured.Recognition, StringComparison.Ordinal)
+                }
+            };
         }
         else if (readingSupplied)
         {
