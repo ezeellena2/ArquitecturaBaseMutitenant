@@ -74,11 +74,7 @@ public static class AssistantModule
         services.AddScoped<IQueuedMessageConsumer<ExecuteAssistantTurn>>(provider =>
             provider.GetRequiredService<IAssistantTurnExecutionService>());
         services.AddSingleton<IQueuedMessageContributor, AssistantQueuedMessageContributor>();
-        services.AddScoped<AssistantTurnPreparationBuilder>();
-        services.AddScoped<AssistantTurnRequester>();
-        services.AddScoped<AssistantTurnAdmissionGuard>();
-        services.AddScoped<AssistantTurnSignalIssuer>();
-        services.AddScoped<AssistantTurnQueueGuard>();
+        AddTurnPieces(services);
         services.AddScoped<ILiveNoticeTopicGuard, AssistantLiveNoticeGuard>();
         services.AddScoped<AssistantTurnWriter>();
         services.AddScoped<AssistantExecutionIdentityResolver>();
@@ -170,5 +166,15 @@ public static class AssistantModule
         services.AddScoped<IModuleCapabilityContributor, AssistantCapabilityContributor>();
         services.AddSingleton<IErrorTextSource, AssistantErrorTextSource>();
         return services;
+    }
+
+    /// <summary>Las piezas que preparan, admiten y avisan cada turno del Inicio (KAN-708: sus lugares).</summary>
+    private static void AddTurnPieces(IServiceCollection services)
+    {
+        services.AddScoped<AssistantTurnPreparationBuilder>();
+        services.AddScoped<AssistantTurnRequester>();
+        services.AddScoped<AssistantTurnAdmissionGuard>();
+        services.AddScoped<AssistantTurnSignalIssuer>();
+        services.AddScoped<AssistantTurnQueueGuard>();
     }
 }

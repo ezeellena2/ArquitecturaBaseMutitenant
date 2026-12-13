@@ -27,10 +27,7 @@ public static class AssistantModule
     public static IServiceCollection AddAssistantModule(this IServiceCollection services)
     {
         services.AddSingleton<IPersistenceModelContributor, AssistantModelContributor>();
-        services.AddScoped<AssistantSettingsReader>();
-        services.AddScoped<IAssistantSettingsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
-        services.AddScoped<IAssistantAgentLimitsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
-        services.AddScoped<IAssistantTurnPlacesReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
+        AddSettingsReaders(services);
         services.AddScoped<IAssistantTurnRepository, AssistantTurnRepository>();
         services.AddScoped<AssistantTurnStore, TenantAssistantTurnStore>();
         services.AddScoped<AssistantTurnStore, PlatformAssistantTurnStore>();
@@ -113,5 +110,14 @@ public static class AssistantModule
             Help.RepositoryHelpArticleReader>();
         services.AddScoped<IModuleDataSeedContributor, AssistantReferenceDataSeed>();
         return services;
+    }
+
+    /// <summary>Un solo lector de la configuración de Plataforma, visto por cada puerto que la lee.</summary>
+    private static void AddSettingsReaders(IServiceCollection services)
+    {
+        services.AddScoped<AssistantSettingsReader>();
+        services.AddScoped<IAssistantSettingsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
+        services.AddScoped<IAssistantAgentLimitsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
+        services.AddScoped<IAssistantTurnPlacesReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
     }
 }

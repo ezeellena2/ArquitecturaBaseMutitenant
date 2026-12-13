@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>Encola los turnos y sus guardias durables y registra las invalidaciones de la sesión que los inició.</summary>
 internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOptions<AssistantOptions> options,
-    ILiveNoticeOutbox liveNotices, IAssistantTurnRepository turns)
+    ILiveNoticeOutbox liveNotices, IAssistantTurnRepository turns, IAssistantTurnPlacesReader places)
 {
     public TimeSpan LeaseDuration => options.Value.LeaseDuration;
 
@@ -58,13 +58,14 @@ internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOpt
     private async Task WakeNextAsync(AssistantTurnWork turn, bool organization, bool platformKey, DateTime nowUtc, CancellationToken ct)
     {
         List<Guid> woken = [turn.Id];
-        if (organization && await turns.LockNextQueuedAsync(turn.ScopeTenantId, false, woken, ct) is { } next)
+        if (organization && await turns.LockNextQueuedAsync(turn.ScopeTenantId, woken, ct) is { } next)
         {
             next.Wake(nowUtc);
             woken.Add(next.Id);
             await messageQueue.SendAsync(new ExecuteAssistantTurn(next.Id), ct);
         }
-        if (platformKey && await turns.LockNextQueuedAsync(null, true, woken, ct) is { } other)
+        if (platformKey && await turns.LockNextPlatformKeyQueuedAsync(woken,
+                (await places.ReadTurnPlacesAsync(ct)).PerOrganization, nowUtc, ct) is { } other)
         {
             other.Wake(nowUtc);
             await messageQueue.SendAsync(new ExecuteAssistantTurn(other.Id), ct);

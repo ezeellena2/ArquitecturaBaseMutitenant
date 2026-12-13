@@ -10,7 +10,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
     /// defecto en la base, y cada turno anota desde cuándo espera su lugar (<c>QueuedAtUtc</c>, nula: la versión anterior no la
     /// escribe ni la lee, ADR 0060). Los índices parciales de las consultas abiertas, por organización y por clave, van primero,
     /// fuera de la transacción y con CONCURRENTLY, cada creación precedida de su <c>DROP INDEX CONCURRENTLY IF EXISTS</c>, así un
-    /// corte es repetible; el modelo ya los tiene.
+    /// corte es repetible; el modelo ya los tiene. Las columnas cambian con las dos tablas bloqueadas juntas antes del primer DDL, en
+    /// el orden en que las toma la reserva de un turno (la fila del turno y después los topes): la migración no queda con una
+    /// tabla ya cambiada esperando la otra.
     /// </summary>
     public partial class AssistantTurnPlaces : Migration
     {
@@ -25,6 +27,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql("RESET lock_timeout;", suppressTransaction: true);
 
             migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
+            migrationBuilder.Sql("""LOCK TABLE platform."AssistantTurnWorks", platform."AssistantPlatformSettings" IN ACCESS EXCLUSIVE MODE;""");
             migrationBuilder.AddColumn<DateTime>(
                 name: "QueuedAtUtc",
                 schema: "platform",
@@ -58,6 +61,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql("RESET lock_timeout;", suppressTransaction: true);
 
             migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
+            migrationBuilder.Sql("""LOCK TABLE platform."AssistantTurnWorks", platform."AssistantPlatformSettings" IN ACCESS EXCLUSIVE MODE;""");
             migrationBuilder.DropColumn(
                 name: "QueuedAtUtc",
                 schema: "platform",

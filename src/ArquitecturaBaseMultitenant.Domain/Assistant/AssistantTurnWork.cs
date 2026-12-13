@@ -165,6 +165,11 @@ public sealed class AssistantTurnWork : Entity
     {
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("A UTC instant is required.", nameof(nowUtc));
         if (IsTerminal) return;
+        // La que estaba en curso en una copia caída vuelve a pendiente: espera su lugar como las demás y la despierta otra.
+        if (Status == AssistantTurnStatus.Running && LeaseExpiresAtUtc <= nowUtc)
+        {
+            Status = AssistantTurnStatus.Pending; LeaseId = null; LeaseExpiresAtUtc = null;
+        }
         QueuedAtUtc ??= nowUtc;
     }
 

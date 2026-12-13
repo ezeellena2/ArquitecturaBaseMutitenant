@@ -12,11 +12,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal static class AssistantTurnQueuePolicy
 {
     /// <summary>
-    /// Solo una consulta pendiente que va a llamar al proveedor necesita lugar. La que se detuvo, la de un motor más nuevo o la
-    /// que venció sin haber esperado se cierran enseguida, sin llamar a nadie; una ya en curso con el lease vencido se retoma.
+    /// Solo una consulta que va a llamar al proveedor necesita lugar: la pendiente y la que estaba en curso en una copia caída
+    /// (su lease vencido ya no cuenta y otra pudo tomar su lugar). La que se detuvo, la de un motor más nuevo o la que venció sin
+    /// haber esperado se cierran enseguida, sin llamar a nadie.
     /// </summary>
     internal static bool NeedsPlace(AssistantTurnWork turn, DateTime nowUtc) =>
-        turn.ChannelId is null && turn.Status == AssistantTurnStatus.Pending && !turn.StopRequested
+        turn.ChannelId is null && !turn.StopRequested
+        && (turn.Status == AssistantTurnStatus.Pending || turn.Status == AssistantTurnStatus.Running && turn.LeaseExpiresAtUtc <= nowUtc)
         && turn.EngineVersion <= AssistantTurnWork.CurrentEngineVersion
         && (turn.DeadlineAtUtc > nowUtc || turn.QueuedAtUtc is not null);
 

@@ -60,7 +60,7 @@ public sealed class AssistantTurnQueuePolicyTests
     }
 
     [Fact]
-    public void Only_a_pending_home_turn_that_will_call_the_provider_needs_a_place()
+    public void Only_a_home_turn_that_will_call_the_provider_needs_a_place()
     {
         var pending = Create();
         var stopped = Create();
@@ -70,12 +70,22 @@ public sealed class AssistantTurnQueuePolicyTests
         waitedPastItsDeadline.Wait(NowUtc.AddMinutes(-4));
         var running = Create();
         Assert.True(running.Claim(Guid.NewGuid(), NowUtc, TimeSpan.FromSeconds(10)));
+        // La de una copia caída: su lease venció, ya no cuenta como en curso y tiene que volver a pasar la admisión.
+        var crashed = Create();
+        Assert.True(crashed.Claim(Guid.NewGuid(), NowUtc.AddMinutes(-1), TimeSpan.FromSeconds(10)));
 
         Assert.True(AssistantTurnQueuePolicy.NeedsPlace(pending, NowUtc));
         Assert.True(AssistantTurnQueuePolicy.NeedsPlace(waitedPastItsDeadline, NowUtc));
         Assert.False(AssistantTurnQueuePolicy.NeedsPlace(stopped, NowUtc));
         Assert.False(AssistantTurnQueuePolicy.NeedsPlace(expired, NowUtc));
         Assert.False(AssistantTurnQueuePolicy.NeedsPlace(running, NowUtc));
+        Assert.True(AssistantTurnQueuePolicy.NeedsPlace(crashed, NowUtc));
+
+        // Sin lugar, vuelve a pendiente y en espera, sin el lease de la copia caída.
+        crashed.Wait(NowUtc);
+        Assert.Equal(AssistantTurnStatus.Pending, crashed.Status);
+        Assert.Null(crashed.LeaseId);
+        Assert.Equal(NowUtc, crashed.QueuedAtUtc);
     }
 
     private static AssistantTurnWork Create(DateTime? deadlineAtUtc = null) => AssistantTurnWork.Create(Guid.NewGuid(), Guid.NewGuid(),

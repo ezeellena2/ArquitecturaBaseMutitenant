@@ -104,6 +104,59 @@ public sealed class AssistantTurnPlacesTests
         Assert.Equal(5, rows.Count(row => row.Funding == AssistantKeyFunding.PlatformKey && row.Status == AssistantTurnStatus.Running));
     }
 
+    [Fact]
+    public async Task A_freed_platform_key_place_wakes_the_oldest_turn_whose_organization_has_room()
+    {
+        await using var factory = new ApiFactory { BackgroundJobs = false };
+        await factory.InitializeAsync();
+        await LimitAsync(factory, perOrganization: 1, platformKey: 2);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var acme = await SeedAsync(factory, Guid.NewGuid(), 2, AssistantKeyFunding.PlatformKey, nowUtc.AddMinutes(-3));
+        var beta = (await SeedAsync(factory, Guid.NewGuid(), 1, AssistantKeyFunding.PlatformKey, nowUtc.AddMinutes(-2)))[0];
+        var gamma = (await SeedAsync(factory, Guid.NewGuid(), 1, AssistantKeyFunding.PlatformKey, nowUtc.AddMinutes(-1)))[0];
+
+        // Corren la primera de Acme y Beta; esperan la segunda de Acme (la más vieja, sin lugar en Acme) y Gamma.
+        Assert.Equal([acme[0], beta], [.. (await ReserveAllAsync(factory, [acme[0], beta])).Order()]);
+        Assert.Empty(await ReserveAllAsync(factory, [acme[1], gamma]));
+
+        // Beta termina: se despierta Gamma, que sí puede arrancar, y no la segunda de Acme.
+        await FinishAsync(factory, beta);
+        var rows = await WorksAsync(factory);
+        var woken = Assert.Single(rows, row => row.Status == AssistantTurnStatus.Pending && row.QueuedAtUtc == null);
+        Assert.Equal(gamma, woken.Id);
+        Assert.Equal([gamma], await ReserveAllAsync(factory, [acme[1], gamma]));
+    }
+
+    [Fact]
+    public async Task A_turn_of_a_crashed_copy_waits_for_its_place_again_instead_of_passing_the_limit()
+    {
+        await using var factory = new ApiFactory { BackgroundJobs = false };
+        await factory.InitializeAsync();
+        await LimitAsync(factory, perOrganization: 1, platformKey: 5);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var turns = await SeedAsync(factory, Guid.NewGuid(), 2, AssistantKeyFunding.OwnKey, nowUtc.AddMinutes(-1));
+        Assert.Equal([turns[0]], await ReserveAllAsync(factory, turns));
+
+        // La copia que reclamó la primera se cae antes de llamar al proveedor: su lease vence y la segunda toma el lugar.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var expiredAtUtc = nowUtc.AddMinutes(-1);
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+                UPDATE platform."AssistantTurnWorks" SET "LeaseExpiresAtUtc" = {expiredAtUtc} WHERE "Id" = {turns[0]}
+                """, Ct);
+        }
+        Assert.Equal([turns[1]], await ReserveAllAsync(factory, [turns[1]]));
+
+        // La guardia de la primera la vuelve a reservar: no arranca por encima del tope, espera su lugar.
+        Assert.Empty(await ReserveAllAsync(factory, [turns[0]]));
+        var rows = await WorksAsync(factory);
+        Assert.Single(rows, row => row.Status == AssistantTurnStatus.Running);
+        var waiting = Assert.Single(rows, row => row.Id == turns[0]);
+        Assert.Equal(AssistantTurnStatus.Pending, waiting.Status);
+        Assert.NotNull(waiting.QueuedAtUtc);
+        Assert.Null(waiting.LeaseId);
+    }
+
     private static async Task LimitAsync(ApiFactory factory, int perOrganization, int platformKey)
     {
         using var scope = factory.Services.CreateScope();

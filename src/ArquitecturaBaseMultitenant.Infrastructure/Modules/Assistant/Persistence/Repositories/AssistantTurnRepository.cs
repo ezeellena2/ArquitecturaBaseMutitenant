@@ -115,29 +115,40 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
             ? [AssistantLockKeys.TurnPlaces(scopeTenantId), AssistantLockKeys.PlatformKeyTurnPlaces]
             : [AssistantLockKeys.TurnPlaces(scopeTenantId)], ct);
 
-    public async Task<AssistantTurnWork?> LockNextQueuedAsync(Guid? scopeTenantId, bool platformKey, IReadOnlyCollection<Guid> except,
-        CancellationToken ct)
+    public async Task<AssistantTurnWork?> LockNextQueuedAsync(Guid? scopeTenantId, IReadOnlyCollection<Guid> except, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        var skipped = except.ToArray();
+        var scope = scopeTenantId ?? Guid.Empty;
+        var platformScope = scopeTenantId is null;
+        return await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
+            SELECT * FROM platform."AssistantTurnWorks"
+            WHERE "ChannelId" IS NULL AND "Status" = 'Pending' AND "QueuedAtUtc" IS NOT NULL
+              AND ("ScopeTenantId" = {scope} OR ({platformScope} AND "ScopeTenantId" IS NULL)) AND NOT ("Id" = ANY({skipped}))
+            ORDER BY "CreatedAtUtc", "Id" LIMIT 1
+            FOR UPDATE SKIP LOCKED
+            """).SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<AssistantTurnWork?> LockNextPlatformKeyQueuedAsync(IReadOnlyCollection<Guid> except, int organizationPlaces,
+        DateTime nowUtc, CancellationToken ct)
     {
         db.RequireTransaction();
         var skipped = except.ToArray();
         var funding = nameof(AssistantKeyFunding.PlatformKey);
-        var scope = scopeTenantId ?? Guid.Empty;
-        var platformScope = scopeTenantId is null;
-        return platformKey
-            ? await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
-                SELECT * FROM platform."AssistantTurnWorks"
-                WHERE "ChannelId" IS NULL AND "Status" = 'Pending' AND "QueuedAtUtc" IS NOT NULL
-                  AND "Funding" = {funding} AND NOT ("Id" = ANY({skipped}))
-                ORDER BY "CreatedAtUtc", "Id" LIMIT 1
-                FOR UPDATE SKIP LOCKED
-                """).SingleOrDefaultAsync(ct)
-            : await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
-                SELECT * FROM platform."AssistantTurnWorks"
-                WHERE "ChannelId" IS NULL AND "Status" = 'Pending' AND "QueuedAtUtc" IS NOT NULL
-                  AND ("ScopeTenantId" = {scope} OR ({platformScope} AND "ScopeTenantId" IS NULL)) AND NOT ("Id" = ANY({skipped}))
-                ORDER BY "CreatedAtUtc", "Id" LIMIT 1
-                FOR UPDATE SKIP LOCKED
-                """).SingleOrDefaultAsync(ct);
+        // El mismo criterio que CountPlacesAsync para su organización, más las recién despertadas, que ya van a tomar su lugar.
+        return await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
+            SELECT * FROM platform."AssistantTurnWorks" AS w
+            WHERE w."ChannelId" IS NULL AND w."Status" = 'Pending' AND w."QueuedAtUtc" IS NOT NULL
+              AND w."Funding" = {funding} AND NOT (w."Id" = ANY({skipped}))
+              AND (SELECT count(*) FROM platform."AssistantTurnWorks" AS o
+                   WHERE o."ScopeTenantId" IS NOT DISTINCT FROM w."ScopeTenantId" AND o."ChannelId" IS NULL AND o."Id" <> w."Id"
+                     AND ((o."Status" = 'Running' AND o."LeaseExpiresAtUtc" > {nowUtc})
+                       OR (o."Status" = 'Pending' AND ((o."CreatedAtUtc", o."Id") < (w."CreatedAtUtc", w."Id") OR o."Id" = ANY({skipped}))))
+                  ) < {organizationPlaces}
+            ORDER BY w."CreatedAtUtc", w."Id" LIMIT 1
+            FOR UPDATE OF w SKIP LOCKED
+            """).SingleOrDefaultAsync(ct);
     }
 
     public async Task<AssistantTurnWork?> GetWorkAsync(Guid id, bool forUpdate, CancellationToken ct)

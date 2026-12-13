@@ -213,11 +213,11 @@ public sealed class AssistantTurnDiscoveryServiceTests
                 return Task.CompletedTask;
             },
         });
-        var signals = new AssistantTurnSignalIssuer(queue, Options.Create(options), new FakeLiveNoticeOutbox(), turns);
         var places = InterfaceStub.Of<IAssistantTurnPlacesReader>(new()
         {
             ["ReadTurnPlacesAsync"] = _ => Task.FromResult(new AssistantTurnPlaceLimitsRow(10, 50)),
         });
+        var signals = new AssistantTurnSignalIssuer(queue, Options.Create(options), new FakeLiveNoticeOutbox(), turns, places);
         var notifier = InterfaceStub.Of<IAssistantTurnNotifier>(new()
         {
             ["NotifyUpdatedAsync"] = args =>
@@ -274,8 +274,10 @@ public sealed class AssistantTurnDiscoveryServiceTests
             return Task.FromResult(Load);
         }
         public Task LockPlacesAsync(Guid? scopeTenantId, bool platformKey, CancellationToken ct) => Task.CompletedTask;
-        public Task<AssistantTurnWork?> LockNextQueuedAsync(Guid? scopeTenantId, bool platformKey, IReadOnlyCollection<Guid> except, CancellationToken ct) =>
+        public Task<AssistantTurnWork?> LockNextQueuedAsync(Guid? scopeTenantId, IReadOnlyCollection<Guid> except, CancellationToken ct) =>
             Task.FromResult(Queued.FirstOrDefault(item => item.QueuedAtUtc is not null && !except.Contains(item.Id)));
+        public Task<AssistantTurnWork?> LockNextPlatformKeyQueuedAsync(IReadOnlyCollection<Guid> except, int organizationPlaces, DateTime nowUtc,
+            CancellationToken ct) => LockNextQueuedAsync(null, except, ct);
         public Task<AssistantTurnWork?> GetWorkAsync(Guid turnId, bool forUpdate, CancellationToken ct) => throw new NotSupportedException();
         public Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct) => throw new NotSupportedException();
         public Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => throw new NotSupportedException();
