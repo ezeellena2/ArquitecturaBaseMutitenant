@@ -1,6 +1,6 @@
 # ADR 0065 · El contenido del chat de WhatsApp se guarda cifrado
 
-**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-11-18
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-18
 
 ## Contexto
 
@@ -53,3 +53,7 @@ Ya se cifran la entrada global (`EncryptedText`), la salida del outbox (destino 
 - **Cifrar en PostgreSQL (pgcrypto):** la clave viajaría en las consultas.
 
 Detalle: [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad) y [datos personales](../rules/datos-personales.md).
+
+## Enmiendas
+
+**2026-12-13.** El propósito de la copia vinculada (`engagement.*`, punto 3) es `ArquitecturaBaseMultitenant.WhatsApp.LinkedContent.v1`, sin subpropósito; el de `tenant.*` y `platform.*` es `ArquitecturaBaseMultitenant.WhatsApp.ChatContent.v1`. Los dos están en `WhatsAppChatContentConverter`.

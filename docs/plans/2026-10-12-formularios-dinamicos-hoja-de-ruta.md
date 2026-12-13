@@ -140,7 +140,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - lo que suma se ve en todas las pantallas que ya existen: un tipo de pregunta nuevo, en la planilla, el detalle, el Excel y el PDF, si ya están;
 - nada nombra, prueba ni dibuja algo de una etapa posterior: eso pasa a esa etapa.
 
-**La base, antes de la E12:** lo que lista el [plan de desarrollo](2026-09-27-plan-de-desarrollo.md#etapas-12-a-25-formularios-por-whatsapp): los botones (la F5 que sale de la 10) y la campana en el núcleo, donde también se avisa la versión nueva. La prueba con Meta de la E14 en adelante pide una organización con su número conectado, y queda para cuando esté la I1 de la 10 (123). Después van la [segunda parte de la base](formularios/base-de-la-12-segunda-parte.md) (214) y [Acciones del asistente](formularios/acciones-del-asistente.md) (268).
+**La base, antes de la E12:** lo que lista el [plan de desarrollo](2026-09-27-plan-de-desarrollo.md#etapas-12-a-25-formularios-por-whatsapp): los botones (la F5 que sale de la 10) y la campana en el núcleo, donde también se avisa la versión nueva. La prueba con Meta de la E14 en adelante pide una organización con su número conectado, y queda para cuando esté la I1 de la 10 (123). Después van la segunda parte de la base (214) y [Acciones del asistente](../features/asistente.md) (268).
 
 **Criterios.** En todas las etapas rige la lista de control de la skill `/puerta`: doce puntos que salen de los 142 problemas de los reviews de ArquitecturaBase ([§4](#4-lo-que-aprendimos-en-arquitecturabase)). Cada etapa suma los suyos. El plan de la etapa los toma como lista de control, y cada punto que aplica lleva su test.
 
@@ -149,7 +149,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Nace el módulo `Forms`,** con su feature, sus permisos de catálogos y «Gestión de formularios» con solo «Catálogos».
 - **A mano, de los miembros o de los contactos de WhatsApp** (55), con tipo de valor, carga de una vez (XLSX, CSV o pegar), exportar y la plantilla. Hasta 10.000 opciones (42). Un contacto sin nombre toma el de su perfil (81).
 - **Guardar todo junto,** mandando y escribiendo solo lo que cambió. «Ordenar por…» Texto o Código se aplica al guardar (224).
-- **Spec:** [formularios/12-catalogos.md](formularios/12-catalogos.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - los números y las fechas de un archivo se leen con la cultura del pedido, y lo ambiguo se rechaza;
   - ninguna lectura trae las 10.000 opciones para quedarse con pocas;
@@ -162,7 +162,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Campos por opción** (hasta 20, 42), con tipo y reglas, y valores en jsonb con índice GIN; columnas al pegar, importar y exportar.
 - **Qué se ve en WhatsApp:** qué campos van al título y a la descripción de cada opción, con la vista previa del catálogo (36).
 - **Ordenar por un campo,** como «Rubro», con el sentido de su tipo (224).
-- **Spec:** [formularios/13-campos.md](formularios/13-campos.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:** las cuatro lecciones de gravedad alta del review E2 de allá, cada una con su test (están en el resumen).
 
 ### E14 · Formularios: crear, publicar, mandar y recibir (AB 1)
@@ -173,7 +173,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Mandar** desde el chat, a un empleado (Internos) o a un cliente (Clientes), según para quién es el formulario (49 y 50), con una sesión que dura el tiempo para contestar que elige la organización (24 horas por defecto, de 1 a 168; 270). Las opciones de catálogo viajan en el mensaje, con ids locales a la oferta. Lo que seguro no salió por la cola de WhatsApp se reintenta solo, y lo que no se sabe si salió queda «Sin confirmar» para una persona (240).
 - **Recibir:** la respuesta numerada, idempotente, con los campos de catálogo sellados, y su tarjeta en el chat y en «Mensajes». La captura va sin `ExecutionActor`, porque un cliente no tiene cuenta.
 - **Módulo:** los puertos neutrales de los formularios y el retiro probado.
-- **Spec:** [formularios/14-formularios.md](formularios/14-formularios.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - una publicación incierta se consulta y, si sigue incierta, la resuelve una persona («salió» o «no salió»); lo definitivo termina en «No se pudo»;
   - los reintentos se acotan (5 fallas y 15 minutos), y un mensaje trabado no frena a los demás;
@@ -189,7 +189,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **El detalle:** la vista rápida al costado y la pantalla completa, con ↑ ↓ en el orden de la planilla.
 - **Excel** con los filtros aplicados; «elegir varias» unido con «; ». El diálogo dice qué exporta con los chips de la planilla (226).
 - **El tablero de cada formulario** (57): gráficos armados solos desde los tipos de las preguntas, ajustables por cada persona.
-- **Spec:** [formularios/15-respuestas.md](formularios/15-respuestas.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - para exportar, una consulta de ids ordenados e hidratación por lotes; una exportación a la vez por persona;
   - la misma regla en memoria y en SQL («sin respuesta» sobre una pregunta que no existía);
@@ -201,7 +201,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 
 - **Datos de las personas,** como «Zona», por organización y por miembro (42), con el permiso nuevo `formpersondata.manage`.
 - **El papel «Filtro»** de un campo, y los **filtros por destinatario** en una pregunta de catálogo: a quien no tiene el dato no se le manda, y se dice por qué. Al publicar, dos avisos que no frenan (37).
-- **Spec:** [formularios/16-datos-de-las-personas.md](formularios/16-datos-de-las-personas.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - nunca se retira el filtro ni se manda la lista entera;
   - nada nombra opciones que la persona no puede leer, tampoco la vista previa;
@@ -212,7 +212,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Copiar un formulario** (74), con su borrador y un prefijo nuevo; las etapas siguientes suman lo suyo a la copia.
 - **Dar de baja** conserva la versión activa y los envíos abiertos; **reactivar** es publicar una versión nueva; **borrar** es lógico, sin respuestas ni envíos abiertos, y deja el prefijo reservado.
 - **Deprecar los Flows** por WABA de la organización, como operación durable, al vencer el último envío, también los de una publicación descartada (225).
-- **Spec:** [formularios/17-ciclo-de-vida.md](formularios/17-ciclo-de-vida.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - un rechazo de Meta al deprecar se clasifica y tiene una salida: no se repite para siempre;
   - un solo filtro de disponibilidad para todo lo que ofrece formularios.
@@ -224,7 +224,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Ver:** visor y descarga solo por la Api, con `formrecords.read`, también en la planilla y el detalle. El antivirus está en la lista de lanzamiento.
 - **Archivos en el chat** (48): el operador ve y baja lo que le mandan, y manda fotos y archivos desde el compositor, dentro de las 24 horas.
 - **La Configuración de Formularios** (270), de la organización y de Plataforma, con «Tamaño máximo de un archivo»; las etapas siguientes suman ahí sus valores.
-- **Spec:** [formularios/18-fotos-y-documentos.md](formularios/18-fotos-y-documentos.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - las dimensiones de una foto se rechazan por el encabezado, antes de decodificar; el tipo sale del contenido, nunca de la extensión;
   - el nombre de descarga lleva la extensión del tipo verificado y sin caracteres de formato (U+202E);
@@ -237,7 +237,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Cálculos:** una pregunta «Cálculo» con las cuatro operaciones sobre números de la respuesta, campos del catálogo y la suma de una pregunta del bloque, que también va dentro del bloque, por ítem (233). Se calcula al llegar la respuesta (54) y redondea al par (232).
 - **El bloque** (146, 177 y 178): preguntas que se cargan varias veces, con un mínimo y un máximo de ítems; se agrega con «Agregar bloque», y en WhatsApp va una pantalla por ítem, hasta 10.
 - **En las respuestas:** la planilla, el detalle y el Excel los muestran; el Excel, con una fila por ítem y hasta 100.000 filas (227).
-- **Spec:** [formularios/19-condiciones-calculos-y-lineas.md](formularios/19-condiciones-calculos-y-lineas.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - antes de programar, se prueban con Meta el componente `If`, una pantalla por ítem con «¿Agregás otro ítem?» y un archivo dentro de un `If`, en un celular, con el `routing_model` declarado: allá, sin él, responder «No» cortaba el formulario;
   - el servidor nunca confía en lo que llega: vuelve a evaluar condiciones y cálculos;
@@ -254,7 +254,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **«Dónde se completa»** (229): cada formulario elige «En la app y por WhatsApp» o «Solo en la app». Sin número conectado, todo se carga en la app (98). Lo que WhatsApp no puede mostrar, como una lista dependiente, un catálogo a mano demasiado grande o un mínimo de más de 10 ítems, frena al publicar, con «Pasar a «Solo en la app»».
 - **La pregunta «Ubicación»** (230): «Usar mi ubicación» en la web y, por WhatsApp, el pedido de Meta antes del Flow.
 - **El cálculo se ve en gris** mientras se carga, y vale el del servidor (234).
-- **Spec:** [formularios/20-cargar-desde-la-web.md](formularios/20-cargar-desde-la-web.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - un solo lugar valida y numera; los archivos que se suben se verifican igual que los de WhatsApp;
   - repetir el envío con las mismas respuestas devuelve el primer resultado, aunque después cambie la versión o se dé de baja el formulario;
@@ -274,7 +274,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Avisar a una persona y mandar por correo** (62), con el PDF adjunto si se elige, y la pregunta «Correo».
 - **El diseño del PDF:** una base bien hecha con logo, color, encabezado, secciones, mostrar u ocultar preguntas y firmas (59). El logo y los datos salen de la página pública, y el color se elige en cada formulario (82).
 - **Mandar el PDF a un cliente** de la organización (47), al chat del contacto elegido en el formulario (55).
-- **Spec:** [formularios/21-reglas-y-aprobacion.md](formularios/21-reglas-y-aprobacion.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - la configuración que usa un efecto se valida al reservar (un rol borrado colgaba una aprobación);
   - un destinatario inalcanzable no tumba a los demás;
@@ -289,7 +289,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Organización:** «Desde una plantilla», en «Nuevo formulario ▾» (79), crea una copia independiente en borrador, con sus catálogos y el diseño del PDF. Las reglas de ejemplo se muestran precargadas hasta que guarda las suyas (30 a 33). Nunca se publica sola.
 - **Privacidad:** la plataforma solo ve cuántas organizaciones usaron cada plantilla.
 - **Los estándares de un módulo** conviven con estas plantillas, con preguntas atadas y sus reglas activas (220): llegan con la segunda parte de ARCA, y esta etapa no cambia.
-- **Spec:** [formularios/22-biblioteca.md](formularios/22-biblioteca.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - la plataforma no tiene ninguna ruta que lea datos de una organización;
   - las referencias de una plantilla van por id local, nunca por nombre.
@@ -307,7 +307,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Desde el primer día:** la espera corta, el aislamiento por conversación y la medición.
 - **Costos:** dentro del tope mensual de IA de la organización (ADR 0051).
 - **Del traspaso 15:** los temas de «Preguntas sin respuesta» y «Formularios que faltan» se revisan antes de usarse con otros (219); Probar con hasta cinco mensajes; el servidor revisa cada acción antes de encolarla, y si la IA no contesta, deriva con «El asistente no pudo responder». El cupo, las fallas y el apagado, como toda la IA ([ADR 0064](../decisions/0064-reglas-de-toda-la-ia.md), 223).
-- **Spec:** [formularios/23-asistente.md](formularios/23-asistente.md).
+- **Ficha:** [Asistente](../features/asistente.md).
 - **Criterios:**
   - el modelo lee o propone, y ejecuta el módulo dueño;
   - un texto redactado que no pasa el validador no sale y deriva;
@@ -318,7 +318,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 
 - **Varios asistentes por organización,** cada uno con su perfil, sus casos y sus límites; el conocimiento lo comparten (46).
 - **Quién contesta: por equipo** (68). Cada equipo de la bandeja tiene su asistente, y un chat sin equipo lo contesta el principal.
-- **Spec:** [formularios/24-varios-asistentes.md](formularios/24-varios-asistentes.md).
+- **Ficha:** [Asistente](../features/asistente.md).
 - **Criterios:**
   - en cada chat se ve qué asistente contesta;
   - cambiar de equipo cambia el asistente desde el mensaje siguiente, con el mismo historial.
@@ -332,7 +332,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 - **Validaciones fijas:** un conjunto cerrado en el código, y la tabla de entidades del BCRA como dato de referencia; lo descartado se borra a los días de la Configuración, 90 de entrada (272); la lectura entra en el tope de la organización, con un tope por persona y por día (41).
 - **«Pasar al formulario»** desde la bandeja (99): la respuesta queda a nombre de quien mandó el documento, y dice quién la revisó.
 - **Del traspaso 15:** lo propuesto sin revisar vence a los días de la Configuración, 90 de entrada (215 y 272); las correcciones las ve una persona y no van a la IA (216); un tope diario de lecturas por organización (217); arma siempre un modelo calificado (218); por WhatsApp, una planilla con un pedido va a armar (221), y la IA puede proponer importar en un catálogo que existe (222).
-- **Spec:** [formularios/25-documentos.md](formularios/25-documentos.md).
+- **Ficha:** [Formularios](../features/formularios.md).
 - **Criterios:**
   - precargar un archivo en un Flow se prueba con Meta antes de planificar;
   - rigen las ADR [0056](../decisions/0056-lectura-de-documentos-con-ia.md) y [0057](../decisions/0057-la-ia-propone-y-una-persona-crea.md), de la lectura de documentos y de la IA que arma;
@@ -808,7 +808,7 @@ Del traspaso 15, WhatsApp y ARCA (tanda 5, 2026-11-18). El usuario eligió la re
 259. **Dos textos que se cortan con «…»** (la 174; 2026-11-20): el título de la barra de arriba del teléfono y el valor elegido en un campo cerrado de un renglón se cortan con «…», como los dibujan sus tableros. Por ejemplo, «Organización Taller del Sur…». Todo lo demás sigue entero y baja de renglón, como pide la 174, y la vista previa de la lista de chats sigue siendo la excepción de la 188.
 260. **Los permisos de un rol vuelven a las áreas plegables, y un permiso incluye a otro** (RO3-D de ArquitecturaBase, traspaso 16, 01, y su pregunta 69; reemplaza a la 212; 2026-11-23): el usuario eligió la forma de ArquitecturaBase, que es la de nuestro editor de antes de la 212. Cada área es una banda con la flecha, su casilla (vacía, parcial o completa), su nombre y su (i); abierta, cada permiso es una fila con su casilla y su nombre entero. Al entrar se abren las áreas que tienen algo, y un rol nuevo arranca con todas cerradas. Sin buscador, filtros, cuentas ni descripciones a la vista: qué permite cada permiso va en la (i) del área. El Dueño, y todo rol de sistema que no se cambia, se lee con tildes, sin casillas y con sus áreas cerradas. En el teléfono va la misma lista, con filas de 44 px, y la flecha y la casilla del área tienen cada una su zona de 44 px. Es igual en los roles de la organización, en los de una empresa y en los permisos de un operador de Plataforma. **Un permiso incluye a otro:** el que no sirve sin el «Ver» de su misma área lo incluye, dentro de cada catálogo y nunca entre áreas ni entre catálogos. Marcarlo marca lo incluido y lo deja apagado con su motivo («Lo incluye «Administrar usuarios».»). Lo que tiene una cuenta son los permisos de sus roles más lo que esos incluyen, y guardar un rol guarda lo pedido más lo incluido. Hoy entran `users`, `roles`, `companies`, `settings` y `company.members` en la organización y la empresa, y `platform.accounts`, `platform.tenants` y `platform.assistant` en Plataforma. `users.invite` y `roles.assign` se confirman contra sus pantallas. Cada etapa que suma un permiso declara lo que incluye: `formcatalogs.manage` (E12), `forms.manage` y `forms.publish` (E14) y la corrección de respuestas, en su etapa. Los nombres cortos de la 257 son los de las bandas.
 
-Del traspaso 16 (lo que cambió en ArquitecturaBase con su prueba integral, hasta el 21/11) y del 17 (su guía de diseño de los catálogos y formularios, del 22/11), el 2026-11-23. El usuario respondió de a una las preguntas 70 a 78 de allá: en la 70 se quedó con el ⋮ de acá, y en las demás eligió la de ArquitecturaBase. La 269 no contradice nada de acá y se adopta sin pregunta. Lo que cae sobre lo ya programado va en la segunda parte de la base, como pide la 214 ([spec](formularios/base-de-la-12-segunda-parte.md)); lo demás, en la spec de su etapa:
+Del traspaso 16 (lo que cambió en ArquitecturaBase con su prueba integral, hasta el 21/11) y del 17 (su guía de diseño de los catálogos y formularios, del 22/11), el 2026-11-23. El usuario respondió de a una las preguntas 70 a 78 de allá: en la 70 se quedó con el ⋮ de acá, y en las demás eligió la de ArquitecturaBase. La 269 no contradice nada de acá y se adopta sin pregunta. Lo que cae sobre lo ya programado va en la segunda parte de la base, como pide la 214 (spec); lo demás, en la spec de su etapa:
 
 261. **Las acciones de una fila van en su ⋮, y nunca un botón con texto, en todo el sistema** (pregunta 70 del traspaso 16; cambia la 83 en «Cargar»): el usuario se quedó con el ⋮ de acá y no con los íconos a la vista de ArquitecturaBase. Lo que se hace con una fila (cargar, revisar, restaurar, reactivar, descartar, reintentar) es una opción de su ⋮, con su ícono; donde importa el orden siguen ↑ ↓ ✎ 🗑 a la vista (127). Ir a otro lado sigue siendo un enlace, y lo que es un dato de la fila (el nombre que la abre, el número de la última respuesta) sigue siendo texto. «Cargar» de «Formularios» pasa a ser la primera opción del ⋮; en el teléfono la fila de la lista lo sigue ofreciendo con nuestra forma de fila.
 262. **Una sola pieza para elegir, en todo el sistema** (pregunta 74 del traspaso 17, que reemplaza la 71 del 16; DS1-A, DS2-A y su extensión del 22/11 de ArquitecturaBase; cambia la 141 y la 143): todo lo que se elige (una o varias opciones, también de dos a cuatro fijas, el Sí o No, los filtros y la carga de un formulario) va en la pieza `Picker`. Una casilla queda solo para un sí o no suelto que se marca («Incluir las fotos»). Sin radios, segmentados ni listas de casillas para elegir, ni un diálogo que solo sirve para elegir: elegir varios adentro de un diálogo que guarda es la pieza múltiple. Quedan afuera la vista previa que imita WhatsApp, las dos vistas de lo mismo (como «Por aprobar | Todas», 148) y los menús de acciones.
@@ -929,11 +929,11 @@ Las decisiones 290 a 299 son la tanda 1 de los traspasos 19 y 20 de Arquitectura
 298. **Los dos repos son públicos** (pregunta 96; cambia la P7 de la E10): ya lo eran, como en ArquitecturaBase. Los minutos de Actions no se cobran; `main` de cada repo se protege (PR aprobado y CI en verde, con el push directo del usuario como excepción) y publicar en producción pide su aprobación en el environment. Ningún secreto va en un repo, en un log ni en un artefacto.
 299. **El bot de desarrollo se arma ya en este repo** (pregunta 95; el usuario eligió no esperar los pilotos de ArquitecturaBase): el bot que toma un ticket de KAN y lo programa en GitHub Actions, con el diseño de ArquitecturaBase (BD1 a BD10 y su ADR 0035): seis agentes, cada uno de cero, y tres frenos de una persona (aprobar el plan, unir el PR y probarlo). Gasta de la misma suscripción que los chats. Mientras no exista la E10, no hay un dev en Azure donde probarlo, y eso lo resuelve su plan.
 
-La 300 es la tanda 2 de los mismos traspasos (Formularios), del 2026-11-29. Lo demás que trajo esa tanda no pedía pregunta y quedó en las specs: O52 completa la 266 en la [E21](formularios/21-parte-corregir-y-anular.md), O56 completa la 267 en la [E21](formularios/21-parte-datos-y-contrato.md), O54 va en la [E14](formularios/14-formularios.md) y O53, en el [backlog](../backlog.md#de-los-traspasos-19-y-20-tanda-2).
+La 300 es la tanda 2 de los mismos traspasos (Formularios), del 2026-11-29. Lo demás que trajo esa tanda no pedía pregunta y quedó en las specs: O52 completa la 266 en la [E21](../features/formularios.md), O56 completa la 267 en la [E21](../features/formularios.md), O54 va en la [E14](../features/formularios.md) y O53, en el [backlog](../backlog.md#de-los-traspasos-19-y-20-tanda-2).
 
 300. **Una respuesta de Flow que Meta no entrega se vuelve a pedir** (pregunta 87 del traspaso 19; O49 de ArquitecturaBase; E18): una respuesta con un archivo, contestada desde WhatsApp Web, puede no llegar nunca. En su lugar, Meta manda un estado `failed` con el wamid de ese mensaje **entrante** y el código 131052 («no pudo bajar el archivo»). El webhook guarda ese estado como cualquier recibo, por wamid, aunque ningún envío tenga ese id: es la única huella de la pérdida. En la misma transacción, la app busca a la persona en la organización dueña del número que recibió el mensaje, por su BSUID o su número, y le reenvía cada formulario abierto que pide un archivo, del mismo remitente, con «No me llegó tu respuesta al formulario «X». Completalo de nuevo, por favor.». Lo hace solo si ese remitente todavía puede mandarlo (el operador en atención manual, el asistente en el suyo) y con la ventana de 24 horas abierta. No se reenvía uno mandado después de la pérdida, ni uno cuyo reenvío ya espera en la salida, y un reintento de Meta con el mismo estado no reenvía de nuevo, porque su recibo ya existe.
 
-La 301 y la 302 son la tanda 4 (asistente y documentos), del 2026-11-29. Sin pregunta quedaron en las specs O45 en la [E25](formularios/25-parte-pasos.md), O59 en la [E23](formularios/23-parte-pagado-y-verificar.md) y la 291 en las decisiones de la [E23](formularios/23-asistente.md); O46 ya es la 280.
+La 301 y la 302 son la tanda 4 (asistente y documentos), del 2026-11-29. Sin pregunta quedaron en las specs O45 en la [E25](../features/formularios.md), O59 en la [E23](../features/asistente.md) y la 291 en las decisiones de la [E23](../features/asistente.md); O46 ya es la 280.
 
 301. **Un importe con signo se lee como lo muestra el comprobante** (pregunta 88 del traspaso 19; O47 de ArquitecturaBase, decidido allá el 25/11; E25): un débito que muestra «Importe -4.800,00» se lee y se guarda negativo, y quien revisa la propuesta lo corrige a mano. No hay una regla que le saque el signo a una transferencia. Cierra el riesgo que la E25 dejaba sin decidir.
 302. **Un formulario «Solo en la app» pedido por su nombre se responde con su enlace** (pregunta 89 del traspaso 19; O55 de ArquitecturaBase; completa la 258; E23): si lo que la persona pide por WhatsApp coincide con un único formulario activo «Solo en la app» de la organización (las mismas palabras, o el nombre más corto, de dos palabras o más, dentro del otro, sin tildes ni artículos), el asistente no registra el pedido en «Formularios que faltan» y contesta «El formulario «…» ya existe y se completa desde la app:» con el enlace a su carga. Con ninguno o con varios, el pedido sigue como siempre. El asistente sigue sin ofrecerlo por su cuenta (258): un pedido explícito no es una oferta.

@@ -28,6 +28,17 @@ Lo primero que ve un miembro al entrar a `/org`. Arriba, una tarjeta por área c
 
 La campana recibe cambios por `GET /api/live-notices` en las áreas de persona y organización. Los operadores usan `GET /api/platform/live-notices`. Los avisos indican qué datos volver a leer y se filtran por los permisos vigentes. La [ADR 0078](../decisions/0078-avisos-en-vivo-por-sse.md) describe el transporte y la reconexión.
 
+**El canal** (`LiveNoticeStreamResult`), con `Cache-Control: no-store` y sin buffer:
+
+| Línea | Cuándo |
+|---|---|
+| `: connected` | al abrir |
+| `event: notice` con `{topic, id, companyId?}` | un aviso confirmado que quien mira puede ver; `topic` es `whatsapp`, `assistant`, `forms`, `form-documents` o `notifications` |
+| `: heartbeat` | cada 30 s con Redis sano; antes de cada uno se revalida la sesión |
+| `event: resync` con `{}` | cada 30 s mientras Redis no responde |
+
+El servidor cierra el stream si la sesión, la membresía o la organización dejan de valer, y cuando Redis vuelve después de un corte, así el cliente reconecta y relee lo activo. Cambiar de acceso u organización cierra la conexión anterior.
+
 - `areas/business/home` del front pinta lo que devuelve la API. No deduce permisos: muestra las tarjetas y filas que vienen.
 - Un `Kind` que el front no conoce no se muestra.
 - Cada grupo muestra título, área y total real. Muestra hasta 10 filas; sólo si el total supera 10 agrega «Ver todos →» al listado filtrado. En la compu no hay columna «Área»; la empresa se identifica en el encabezado del grupo. Los atajos del teléfono usan los totales, y el subtítulo de cada fila muestra sólo su estado.

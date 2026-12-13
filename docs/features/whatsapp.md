@@ -49,7 +49,7 @@ Las rutas de atención están en el [contrato](../contracts/openapi.json).
 
 ## Modo de atención (E23)
 
-- Cada bandeja de organización tiene su modo inicial y su regla de retorno. La inactividad y la resolución se evalúan al llegar un mensaje. Una conversación fijada conserva su modo.
+- Cada bandeja de organización tiene su modo inicial y su regla de retorno. La inactividad y la resolución se evalúan al llegar un mensaje. Una conversación fijada conserva su modo. La regla «por inactividad» acepta de 5 a 1440 minutos y viene en 30 (`WhatsAppInboxAttention`).
 - Tomar o responder cambia el chat a atención manual, quita «Necesita una persona» e invalida el turno que estaba pendiente. Pasar a Asistente requiere `whatsapp.manage` además del permiso de atender la bandeja. El menú del bot se usa en Clientes en atención manual.
 - El historial de cambios de modo conserva la fecha, el motivo y la cuenta cuando intervino una persona. La baja de cuenta borra esa atribución. El historial vence con el plazo de retención de la organización y se purga en el mismo trabajo que el contenido del chat.
 - Los mensajes entrantes agrupan la ráfaga y guardan su señal en la misma transacción. El consumidor comprueba la ventana, el módulo, el modo y la entrada que abrió la ráfaga. Una respuesta del asistente se valida y encola una vez. Si una persona tomó el chat mientras tanto, el texto queda como borrador para esa bandeja.
@@ -60,7 +60,8 @@ Las rutas de atención están en el [contrato](../contracts/openapi.json).
 ## Fotos y documentos del chat (E18)
 
 - **Entrada:** cada adjunto que llega queda pendiente en `WhatsAppChatFiles` y la organización recibe un solo turno `DownloadChatMedia` en la cola `whatsapp`, que baja de a 5 archivos o 20 s y vuelve al final si queda trabajo; un fallo de Meta queda en la fila (desde 30 s, el doble cada vez, hasta 1 h, durante un día) y un rescate cada 5 minutos reencola el turno perdido ([0080](../decisions/0080-turno-por-organizacion-en-las-colas.md)). Verifica el contenido y el hash antes de asociarlo al mensaje; el chat muestra el estado de la descarga. La retención libera el archivo y su miniatura, incluso en mensajes sin texto ni autor.
-- **Salida:** las bandejas de Clientes, Internos y Plataforma tienen un `POST .../conversations/{id}/attachments` con idempotencia. El chat enlaza el archivo guardado con el envío, y la bandeja muestra el tipo. Si se apaga WhatsApp, el despacho aplaza el adjunto de la organización y su epígrafe de audio. La vigencia se comprueba justo antes de enviar a Meta. Las descargas de original y miniatura comprueban el permiso y el vínculo al abrir.
+- **Tipos y topes** (`WhatsAppChatMediaPolicy`, en MB decimales, como los da Meta): foto JPEG o PNG, hasta 5.000.000 bytes; audio (AAC, AMR, MP3, MP4, OGG) o video (MP4, 3GPP), hasta 16.000.000; documento PDF, Word, Excel, PowerPoint o texto, hasta 100.000.000 (`WhatsAppChatFileBase.MaxBytes`). Lo que llega de otro tipo o más grande queda `Skipped`, sin bajarse.
+- **Salida:** las bandejas de Clientes, Internos y Plataforma tienen un `POST .../conversations/{id}/attachments` con idempotencia. El chat enlaza el archivo guardado con el envío, y la bandeja muestra el tipo. Si se apaga WhatsApp, el despacho aplaza el adjunto de la organización y su epígrafe de audio. La vigencia se comprueba justo antes de enviar a Meta. El archivo sube primero a `POST /<número>/media`: si eso falla, no salió nada y se reintenta; una duda en `/messages` lo deja «Sin confirmar», como cualquier envío (`WhatsAppCloudClient`). Las descargas de original y miniatura comprueban el permiso y el vínculo al abrir.
 - **Texto de un audio (KAN-479):** al confirmar la aceptación del audio se anota su texto como otro mensaje del chat, con el mismo autor y su propio envío. Conserva el turno del audio frente a los mensajes posteriores del destino. El rechazo, la entrega y la revisión de cada envío se aplican al mensaje correspondiente. Si el texto vence, queda fallido sin salir. Si se reintenta, se reintenta solo el texto. Los audios ya confirmados con la versión anterior conservan su representación histórica, porque no se guardó el vínculo con el envío del texto.
 - **Respuestas de formularios:** las tarjetas muestran la captura, el reintento y el rechazo que permite «Mandar de nuevo». Los adjuntos de la respuesta son visibles en Organización con Formularios habilitado y `formrecords.read`. Personal conserva una tarjeta sin datos de los archivos.
 - **Respuesta perdida:** el aviso `131052` para un contacto conocido por su número se registra una vez y programa `ResendLostFlowReply`. El trabajo vuelve a buscar el envío propio tras la espera y, si corresponde, reenvía la misma versión de los formularios abiertos con archivos. Verifica el permiso del remitente original, la asignación y la ventana activa. El reenvío automático conserva el responsable y no toma el chat.
@@ -75,8 +76,58 @@ La copia personal requiere un vínculo vigente con el teléfono verificado y con
 
 ## Formularios con condiciones e ítems (E19)
 
-- **Perfil:** `flow-static-7.3-r11` compila condiciones, saltos de archivo admitidos y una pantalla por ítem. El cierre envía lo visitado. Los Flows previos conservan su perfil y se pueden responder. El chequeo de publicación marca la pregunta y el motivo cuando el canal no admite una condición.
+- **Perfil:** se publica con el perfil vigente ([Lo que exige Meta en un Flow](#lo-que-exige-meta-en-un-flow)); con condiciones o un bloque, el Flow lleva `routing_model`, saltos de archivo admitidos y una pantalla por ítem. El cierre envía lo visitado. Los Flows previos conservan su perfil y se pueden responder. El chequeo de publicación marca la pregunta y el motivo cuando el canal no admite una condición.
 - **Respuesta:** el webhook verifica las claves del Flow y la oferta sellada. Los ítems que siguen a un «No» se ignoran. La captura conserva un ítem visitado aunque quede vacío, descarta respuestas ocultas y sella los cálculos. La tarjeta muestra los ítems en orden y el importe con su moneda. La bandeja de Organización pide `formrecords.read` para mostrar valores y el recibo personal queda cifrado para su titular.
+
+## Lo que exige Meta en un Flow
+
+Lo arma `WhatsAppFlowBuilder` (con sus partes `.Screens`, `.Logic`, `.LogicPlan`, `.Conditions`, `.Prefill` y `.Documents`), con los topes de `WhatsAppFlowLimits` (`Domain/WhatsApp/WhatsAppFlowBinding.cs`); lo publica y lo verifica `WhatsAppFlowClient`, y lo manda `WhatsAppCloudClient`. Es Flow JSON `7.3`, estático (sin endpoint ni `data_api_version`), en la versión de Graph de `WhatsApp:GraphApiVersion`.
+
+**Perfiles.** Cada `WhatsAppFlowBinding` guarda el suyo y la respuesta se verifica con él, así una versión nueva no rompe lo ya mandado. Se aceptan respuestas de r9 a r14; una de un perfil que esta versión no conoce se deja para otra copia y, pasado un día, se rechaza.
+
+| Perfil | Qué lleva |
+|---|---|
+| `flow-static-7.3-r9` · `r10` | pantallas `FORM`, `FORM_A`, `FORM_B`… (Meta admite solo letras y guion bajo en el id): `SingleColumnLayout` > `Form` > controles + `Footer`, y la última hace `complete` con `field_<GuidN>: ${form.field_<GuidN>}`. r10 suma fotos y documentos |
+| `r11` · `r12` | condiciones y bloque, con `routing_model`; r12 es el mismo con una pregunta Correo |
+| `r13` | **el que se publica hoy** (`BuildPublishedProfile`): el de arriba que corresponda, más los valores iniciales (`init-values` desde `data`) |
+| `r14` | r13 con el original de un documento adjunto a la sesión (E25) |
+
+**Componentes.** Texto corto: `TextInput` con `max-chars` (Correo, con `input-type: email`). Texto largo: `TextArea` con `max-length`. Número: `TextInput` de texto con el patrón `WhatsAppFlowBuilder.NumberPattern`, de hasta 60 caracteres. Fecha: `CalendarPicker`. Sí/no: `RadioButtonsGroup` con ids `true` y `false`. Elegir una: `Dropdown`. Elegir varias: `CheckboxGroup`. Foto y Documento: `PhotoPicker` y `DocumentPicker`, con `min-uploaded-*`, `max-uploaded-*` y `max-file-size-kb`. Títulos de sección y de ítem: `TextSubheading`. `max-chars` y `max-length` van como números JSON, no como texto.
+
+**Límites** (`WhatsAppFlowLimits`, contados en UTF-16; no se recorta: «Comprobar» marca la pregunta y el texto):
+- etiqueta: 20; 30 en sí/no y elegir varias; 40 en fecha; 80 en foto y documento. Ayuda: 80; 300 en sí/no, elegir varias y archivos. Una «elegir una» con ayuda frena (`UnsupportedConfiguration`);
+- opción: 30, y su detalle, 300. Título de pantalla y de sección: 80. Botón: 35. Nombre del Flow: 80;
+- hasta 40 preguntas, 50 opciones propias (20 en elegir varias), 50 componentes por pantalla y 1 MiB de JSON (`TooManyComponents`).
+
+**Presupuesto de la respuesta.** 16 KiB; 64 KiB si hay una pregunta de archivo o un bloque. Se calcula el peor caso: 785 más, por pregunta, 42 y su valor (texto 2 + 6 × largo; número 62; fecha 12; sí/no 7; opción 38; elegir varias 38 por opción marcable; archivo 2 + 2.048 por archivo de su máximo). Si se pasa, no se publica (`ResponseTooLarge`, sobre el largo del primer texto).
+
+**Publicar** (`WhatsAppFlowClient`, con `InFlight` commiteado antes de cada POST):
+1. `GET {waba}/phone_numbers`: que la cuenta tenga números y ninguno sin medio de pago;
+2. `POST {waba}/flows` con `{name, categories: ["OTHER"]}`;
+3. `POST {flow}/assets`, multipart con `asset_type=FLOW_JSON`; los `validation_errors[].pointers[].path` se ubican en su pregunta y el texto de Meta se descarta;
+4. `POST {flow}/publish`;
+5. verificar: el `GET` del Flow (`status`, `validation_errors`, la WABA dueña y `health_status`); con `PUBLISHED`, la salud de los números y el asset bajado solo por https de `mmg.whatsapp.net` o `*.fbcdn.net`, sin redirecciones y de hasta 1 MiB, con su SHA-256 igual a `FlowJsonHash`. `DRAFT`, `PENDING` y `THROTTLED` se vuelven a mirar; `DEPRECATED` y `BLOCKED` fallan.
+
+El nombre del Flow es único en la cuenta: «Visita a cliente · v4 · ab63a1f9» (el formulario, la versión y los últimos 8 caracteres del id de la publicación), en NFC, con letras, dígitos, espacios y la puntuación común, y el formulario cortado con «…». No entra en `FlowJsonHash`.
+
+**Errores de Meta.** Incierto, que se verifica y no se repite: 5xx, 429, tiempo agotado, cuerpo ilegible (salvo un 401), un Create 2xx sin id y un error pasajero de Meta en una lectura. Definitivo: los demás 4xx, y un `validation_errors` (`ValidationFailed`, o `ValidationUnlocated` si no cae en ninguna pregunta). El 141006 (sin medio de pago), como código, subcódigo o en `health_status` con `can_send_message: BLOCKED`, es `WhatsApp.Flow.AccountUnavailable`. Lo que falla antes de llamar a Meta termina fallido, no «Sin confirmar».
+
+**Vista previa.** `GET {flow}?fields=preview.invalidate(false)` devuelve `preview_url`, que tiene que ser https de `business.facebook.com`, y `expires_at`. La vista oficial (`WhatsAppFlowPreviewLinkBuilder`) quita `debug` y suma `interactive=true`, `flow_action=navigate` y `flow_action_payload` con la primera pantalla y sus datos; Meta decodifica ese payload dos veces, así que cada `%` va como `%` (una opción «2 4 D 100%» rompía la vista). El enlace no pasa de 6.000 caracteres: si no entra, recorta las opciones de ejemplo de cada catálogo, de 20 para abajo. El marco lo habilita `MetaContentSecurityPolicySource` (`frame-src https://*.facebook.com`).
+
+**El mensaje.** `type: interactive`, `interactive.type: flow`, `action.name: flow` y `parameters`: `flow_message_version: "3"`, `flow_id` (o `flow_name`), `flow_token` (hasta 128), `flow_cta` (hasta 20), `flow_action: navigate` y `flow_action_payload: {screen: "FORM", data?}`. `data` lleva los textos del sistema y las opciones de cada catálogo; vacío no se manda, porque Android no abre un Flow con `data` vacío.
+
+**La respuesta.** Llega como `nfm_reply` con `name: flow` y `response_json` en texto, con `flow_token` y los `field_<GuidN>`. Hasta 4 niveles y 50 campos en la raíz (450 con condiciones o bloque). Elegir varias, fotos y documentos llegan como arreglos; el id de un archivo puede llegar como número JSON y se guarda como texto. Una pregunta opcional vacía llega omitida, no en `null`. Un número se lee con el separador del idioma de la sesión, y lo ambiguo da `WhatsApp.Flow.NumberAmbiguous`; una fecha, `yyyy-MM-dd`. Lo que pasa del presupuesto se guarda rechazado y visible.
+
+**Condiciones e ítems** (`WhatsAppFlowBuilder.Conditions` y `.LogicPlan`):
+- cada `If` lleva una sola comparación, porque Meta rechaza `&&` y `||`; el «y» se arma con `If` anidados, hasta 3;
+- varios valores de opciones propias leen `<clave>_shown`, que fija `update_data`; un catálogo llega con el mensaje y no puede fijarla;
+- una pantalla lee otra con `${screen.<pantalla>.form.<campo>}`;
+- ninguna pantalla que envía navega a otra rama: el «No» o el último ítem de un bloque al final van a una pantalla de cierre que envía todo lo visitado;
+- cada ítem del bloque usa `field_<GuidN>_r<n>`, hasta 10 ítems; `_r0` es «¿Agregás un ítem?», y lo que sigue a un «No» se ignora.
+
+Lo que no se puede mostrar frena al publicar con `WhatsApp.Flow.ConditionNotSupported` y su `reason`: `number`, `date` (con `gte` o `lte`), `multiple` (elegir varias), `file` (foto o documento), `email` (igualdad de correos), `catalogValues` (más de un valor de un catálogo), `chain` (más de tres en cadena o una que no se puede armar) y `unansweredConditional` («sin responder» sobre una pregunta que también tiene condición).
+
+**Lo que el código cumple de lo que ya se pagó:** commitear `InFlight` antes de cada POST y, ante una duda, verificar en vez de repetir; ningún texto fijo del Flow lleva una coma seguida de `]` o `}`, porque el cliente de los Flows la borra (por eso el patrón del número pone la coma primero); los topes van como números JSON; un `%` en la vista oficial va como `%`; y no se declara `data` vacío.
 
 ## Pedido de ubicación antes del formulario (E20)
 
@@ -119,6 +170,8 @@ El outbox cifra destino/payload, reclama con lease en una transacción, envía a
 ## Vínculos y privacidad
 
 `WhatsAppPhoneLinkObserver` recibe la posesión ya verificada por el núcleo dentro de su UoW, también durante un alta antes de agregar el método a EF. Relee el contacto bajo su lock: sólo vincula uno libre o el vínculo propio compatible; no toma el de otra cuenta ni cambia snapshots históricos. Quitar Phone limpia texto/`ContactId` por propietario y método originales y elimina físicamente el contacto si todavía pertenece a ese vínculo. Un contacto reasignado a B se conserva.
+
+**Estados del vínculo** (`engagement.WhatsAppConversationLinks`, `WhatsAppConversationLinkState`): un mensaje desde el teléfono verificado de una cuenta crea un vínculo `Unlinked`, sin el nombre de la cuenta, y cada mensaje anota `LastInboundAtUtc`. Pedir el código desde «Mi cuenta» guarda solo su id en `PendingCodeId`; el código o el botón del bot lo pasan a `Linked`, y desvincular vuelve a `Unlinked` sin copias ni vista previa. Solo un `Linked` copia mensajes y se ve en la organización y en «Mensajes»; un valor que esta versión no conoce cuenta como sin vínculo. «Mi cuenta» muestra hasta cuándo puede recibir avisos (`noticesUntilUtc`): `LastInboundAtUtc` más 24 h, solo si está `Linked`. Volver atrás la migración `WhatsAppFormActions` falla si queda algún `Unlinked` o un código pendiente.
 
 `WhatsAppAccountDeletionParticipant` limpia el paso global de baja por `OriginalUserId`; no afecta historia de B ni filas anónimas. Retira contactos aún propios. Conserva `OriginalUserId`/`OriginalMethodId` como IDs técnicos pseudónimos e inmutables y los metadatos de dedupe/entrega; la cuenta se anonimiza y los métodos se purgan. El outbox del núcleo bloquea y relee antes de cancelar pendientes, preserva `Sent` y termina esa limpieza antes de encolar el aviso final de eliminación, que sigue cifrado.
 
@@ -180,13 +233,13 @@ Lo que allá quedó para más adelante, o que acá se decide al planificar:
 
 Las reglas de Formularios pueden emitir avisos por WhatsApp. Se conserva el origen en la bandeja de la organización. Un texto o un PDF directo necesita una ventana de atención abierta. Fuera de esa ventana se usa una plantilla vigente y, si corresponde, un encabezado con documento. El despacho comprueba el destino, el consentimiento, la vigencia y el acceso al comprobante. La bandeja permite resolver un envío cuya recepción quedó sin confirmar antes de solicitar otro.
 
-«Mi cuenta» permite vincular un chat existente mediante un código enviado al número de ese chat. La solicitud comparte el cupo de códigos de WhatsApp y la confirmación se limita al vínculo que la originó. El vínculo da acceso a las copias personales según el alcance de la cuenta. El alta de plantillas con PDF y el envío de documentos requieren imágenes compatibles para actualizar y revertir, y la verificación operativa con Meta de I1 de la E10. [Reglas, aprobaciones y comprobantes](formularios.md#reglas-aprobaciones-y-comprobantes-e21) · [Verificación con Meta](../plans/formularios/21-parte-pasos-y-verificar.md#la-prueba-real-con-meta-en-la-i1-de-la-10).
+«Mi cuenta» permite vincular un chat existente mediante un código enviado al número de ese chat. La solicitud comparte el cupo de códigos de WhatsApp y la confirmación se limita al vínculo que la originó. El vínculo da acceso a las copias personales según el alcance de la cuenta. El alta de plantillas con PDF y el envío de documentos requieren imágenes compatibles para actualizar y revertir, y la verificación operativa con Meta de I1 de la E10. [Reglas, aprobaciones y comprobantes](formularios.md#reglas-aprobaciones-y-comprobantes-e21) · [Verificación con Meta](../operations/whatsapp-plantillas.md#plantillas-con-documento).
 
 ## Asistentes por equipo (E24)
 
 Cada equipo puede elegir un asistente de la organización o usar el principal. En Clientes, con varios asistentes activos, el menú permite elegir equipo al iniciar un chat. Si la persona escribe en vez de elegir, o toca una opción que ya no está, el bot le reenvía el menú una vez; al mensaje siguiente el chat deja de esperar y contesta el asistente principal, y una opción elegida después todavía lo pasa a ese equipo. Si el menú falla o se descarta en la cola, contesta el principal el último mensaje. En Internos se conserva la derivación de la bandeja. Cuando un chat pasa de equipo, la siguiente ráfaga usa el asistente del destino con el mismo historial. Volver un chat al asistente (a mano o por la regla de la bandeja) suelta a la persona que lo tenía y conserva su equipo, así que contesta el asistente de ese equipo; solo una conversación nueva vuelve al bot sin equipo (D11).
 
-La baja de un asistente secundario vuelve a resolver sus equipos y sus próximos turnos con el principal. Si la baja se confirma durante una respuesta del secundario, esa respuesta se descarta y el chat continúa en modo Asistente. La asignación al equipo valida el estado confirmado del asistente antes de guardar. [Configuración de asistentes](asistente.md#asistentes-por-equipo-e24) · [Spec de E24](../plans/formularios/24-varios-asistentes.md).
+La baja de un asistente secundario vuelve a resolver sus equipos y sus próximos turnos con el principal. Si la baja se confirma durante una respuesta del secundario, esa respuesta se descarta y el chat continúa en modo Asistente. La asignación al equipo valida el estado confirmado del asistente antes de guardar. [Configuración de asistentes](asistente.md#asistentes-por-equipo-e24) · [Spec de E24](asistente.md).
 
 ## Documentos y autoría por WhatsApp (E25)
 
