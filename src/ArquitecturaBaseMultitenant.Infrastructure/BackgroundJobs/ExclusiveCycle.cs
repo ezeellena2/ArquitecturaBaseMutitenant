@@ -7,12 +7,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// El ciclo de un trabajo periódico que corre una vez entre copias (concurrencia, «Varias copias»): la copia que toma el lugar del
 /// ciclo en <see cref="IExclusiveSlots"/> lo corre y lo conserva hasta el ciclo siguiente, así ni otra copia ni ella lo repiten. Lo
 /// suelta si la vuelta falla (lanza o dice que no terminó) o la copia se apaga, para que otra lo retome. Sin Redis el lugar es de
-/// la copia (ADR 0058): solo lo usa un trabajo que se puede repetir sin romper nada.
+/// la copia (ADR 0058): solo lo usa un trabajo que se puede repetir sin romper nada. Si el lugar se pierde mientras corre (la
+/// renovación encontró la clave vencida o de otro), el trabajo se corta por su token: otra copia ya puede haberlo tomado
+/// (KAN-678).
 /// </summary>
 internal sealed class ExclusiveCycle(IExclusiveSlots slots, string scope, ulong holderPrefix, TimeSpan period, TimeProvider clock)
 {
     private long? _heldCycle;
-    private IAsyncDisposable? _slot;
+    private IExclusiveSlot? _slot;
 
     /// <summary>Corre <paramref name="work"/> si esta copia toma el ciclo; false si otra lo tiene o esta ya lo corrió.</summary>
     internal Task<bool> TryRunAsync(Func<CancellationToken, Task> work, CancellationToken ct) =>
@@ -31,7 +33,8 @@ internal sealed class ExclusiveCycle(IExclusiveSlots slots, string scope, ulong 
         if (!await TryAcquireAsync(ct)) return false;
         try
         {
-            if (!await work(ct)) await ReleaseAsync();
+            using var held = CancellationTokenSource.CreateLinkedTokenSource(ct, _slot!.LeaseLost);
+            if (!await work(held.Token)) await ReleaseAsync();
             return true;
         }
         catch
