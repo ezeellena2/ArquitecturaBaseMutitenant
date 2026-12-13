@@ -47,6 +47,8 @@ public sealed class BusinessExceptionTests
     [InlineData("""if (found.Count > 5) throw new InvalidOperationException("Quota reached.");""")]
     [InlineData("""_ = found ?? throw new ArgumentException("Not found.");""")]
     [InlineData("""ArgumentOutOfRangeException.ThrowIfGreaterThan(found.Count, 5);""")]
+    [InlineData("""switch (request.Kind) { case 1: { throw new InvalidOperationException(); } }""")]
+    [InlineData("""switch (request.Kind) { default: { if (found is null) throw new InvalidOperationException(); break; } }""")]
     [InlineData("""var total = found.Count switch { 0 => throw new InvalidOperationException("Empty."), _ => 1 };""")]
     public void A_new_exception_after_reading_the_request_fails(string statement)
     {
@@ -61,6 +63,7 @@ public sealed class BusinessExceptionTests
     [InlineData("""if (request.Version != 1) throw new ConcurrencyConflictException();""")]
     [InlineData("""var name = request.Kind switch { 1 => "one", _ => throw new ArgumentOutOfRangeException() };""")]
     [InlineData("""switch (request.Kind) { case 1: break; default: throw new InvalidOperationException(); }""")]
+    [InlineData("""switch (request.Kind) { case 1: break; default: { throw new InvalidOperationException(); } }""")]
     [InlineData("""try { } catch { throw; }""")]
     [InlineData("""ArgumentNullException.ThrowIfNull(request);""")]
     public void The_recognized_guards_are_not_counted(string statement) => Assert.Equal(0, Count(Probe(statement)));
@@ -143,7 +146,12 @@ public sealed class BusinessExceptionTests
     /// <summary>El <c>_ =&gt;</c> de un <c>switch</c> o su <c>default:</c>: ahí no llega ningún valor previsto.</summary>
     private static bool IsDiscard(Microsoft.CodeAnalysis.SyntaxNode thrown) =>
         thrown.Parent is SwitchExpressionArmSyntax { Pattern: DiscardPatternSyntax }
-        || thrown.Parent is SwitchSectionSyntax section && section.Labels.Any(label => label is DefaultSwitchLabelSyntax);
+        || thrown.Parent is SwitchSectionSyntax section && IsDefault(section)
+        // `default: { throw …; }`: las llaves que son todo el cuerpo de la sección no cambian nada.
+        || thrown.Parent is BlockSyntax { Parent: SwitchSectionSyntax { Statements.Count: 1 } braced } && IsDefault(braced);
+
+    private static bool IsDefault(SwitchSectionSyntax section) =>
+        section.Labels.Any(label => label is DefaultSwitchLabelSyntax);
 
     private static Dictionary<string, int> ReadBaseline() =>
         File.ReadAllLines(BaselinePath)

@@ -43,7 +43,7 @@ Si el estado solo lo puede producir un bug (una fila sembrada que falta, un pedi
 - `Domain/Authorization/RoleErrors.cs` · `Api/ErrorHandling/ControllerResultExtensions.cs`
 ## Lo verifica
 - `ErrorCodeTests` (E0): formato de tres partes, códigos únicos, cada código declarado con su clave y las dos listas de excepciones.
-- `BusinessExceptionTests` (KAN-688): ningún servicio de Application lanza fuera de lo reconocido; lo anterior está contado por archivo en `BusinessExceptionBaseline.txt` y solo baja.
+- `BusinessExceptionTests` (E0, KAN-688): ningún servicio de Application lanza fuera de lo reconocido; lo anterior está contado por archivo en `BusinessExceptionBaseline.txt` y solo baja.
 - `ResourceParityTests` (E1): las mismas claves y los mismos argumentos en es y en.
 - `ErrorHandlingTests` (E1): el status y el ProblemDetails de cada tipo, los errores por campo y la falla inesperada.
 - `ValidationProblemTests` (E1): títulos y detalles traducidos, y la metadata que no pisa `code`, `errors` ni `traceId`.
