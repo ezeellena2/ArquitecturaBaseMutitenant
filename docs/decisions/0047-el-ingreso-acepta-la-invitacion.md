@@ -1,6 +1,6 @@
 # ADR 0047 · El ingreso con código acepta una invitación pendiente
 
-Estado: aceptada el 2026-10-07 por el dueño del producto. Completa la [0043](0043-las-pantallas-dicen-si-hay-cuenta.md).
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-10-07
 
 ## Contexto
 
@@ -28,3 +28,7 @@ Una organización creada desde Plataforma invita a su Dueño por correo, sin cre
 - **Back:** el pedido y la verificación del código reconocen las invitaciones vigentes y las aceptan en la misma transacción. Lleva tests de integración: con invitación vigente, vencida y revocada, por las dos puertas y con varias organizaciones. Probar el correo no registra una aceptación legal: el gate existente exige el consentimiento explícito antes de usar la aplicación.
 - **E2E real:** la Plataforma crea una organización y el Dueño invitado entra por «Ingresá como empresa» con el código, sin tocar el enlace.
 - **Plan:** A9 de los [arreglos antes de la Etapa 7](../architecture/backend.md).
+
+## Enmiendas
+
+**2026-10-14.** Vale igual para un teléfono invitado desde «Cargar teléfonos» de WhatsApp: la invitación se acepta con el código por WhatsApp a ese teléfono. Probar un teléfono nunca acepta una invitación dirigida a un correo, ni al revés (el detalle, en la Decisión).

@@ -1,8 +1,6 @@
 # ADR 0043 · Las pantallas dicen si un correo tiene cuenta
 
-Estado: aceptada el 2026-10-06 por el dueño del producto. Reemplaza la [0041](0041-no-revelar-cuentas.md).
-
-**Precisión E8, 2026-10-08:** se aplica igual a teléfonos, con errores bajo `phone`/`previousPhone`, número conservado y las acciones de registro/ingreso correspondientes. No se emiten códigos ficticios ni las plantillas de «método en uso». Ver [0049](0049-precisiones-whatsapp-y-asistente.md).
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-10-06
 
 ## Contexto
 
@@ -48,3 +46,7 @@ Las pantallas dicen claramente qué pasa con el correo, **antes** de mandar un c
 - **Tests:** los que exigían la misma respuesta con un correo libre y con uno ocupado pasan a exigir la respuesta propia de cada caso.
 - **Lienzo:** Diseño dibuja los estados nuevos en Ingreso, Registro, Registro-Empresa, Recuperar y Cuenta-Agregar, con sus `M-*`.
 - **Plan:** se programa como **A2** de los [arreglos antes de la Etapa 7](../architecture/backend.md). El E2E real suma un recorrido por cada caso.
+
+## Enmiendas
+
+**2026-10-08.** Vale igual para los teléfonos: los errores van bajo `phone` o `previousPhone`, se conserva el número escrito y se ofrecen las mismas acciones de registro o ingreso. No se emiten códigos ficticios ni las plantillas de «método en uso» ([0049](0049-precisiones-whatsapp-y-asistente.md)).

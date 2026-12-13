@@ -1,6 +1,6 @@
 # ADR 0052 · Caché compartida en Redis
 
-**Estado:** aceptada como decisión técnica, 2026-10-16; implementada en la E9. Ejecuta el alcance de Redis de esa etapa. La [0058](0058-sin-redis-la-copia-sigue-en-el-trafico.md) la enmienda el 2026-11-18: sin Redis, `/health` queda en Degraded, que responde 200, y la copia sigue en el tráfico. El cuerpo conserva la decisión original.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-10-16
 
 ## Contexto
 
@@ -75,3 +75,9 @@ El costo aceptado es una consulta agrupada de generaciones por lectura, además 
 Testcontainers PostgreSQL + Redis y dos API independientes prueban: invalidar en A y leer actualizado en B; permisos/asignaciones/estados/módulos; rollback sin invalidación; carrera carga/commit; invalidación fallida y reconexión sin resurrección; Redis caído con respuesta de negocio 200; `t:` ajena inaccesible; ambiente distinto aislado; esquema viejo como miss; ningún secreto/contacto completo en bytes; `/health` no disponible y `/alive` vivo. Las nuevas convenciones llevan `CacheArchitectureTests` y la ficha `docs/rules/cache.md` durante B2.
 
 Fuentes técnicas: [HybridCache](https://learn.microsoft.com/en-us/aspnet/core/performance/caching/hybrid?view=aspnetcore-10.0) documenta que sus tags invalidan lógicamente y que la coordinación de cargas es por instancia; el [código de invalidación](https://source.dot.net/Microsoft.Extensions.Caching.Hybrid/Internal/DefaultHybridCache.TagInvalidation.cs.html) muestra su estado local. La garantía adicional de generaciones de esta ADR es una decisión del proyecto.
+
+## Enmiendas
+
+**2026-11-18.** La [0058](0058-sin-redis-la-copia-sigue-en-el-trafico.md) cambia lo que dice de la readiness: sin Redis, `/health` queda en Degraded, que responde 200, y la copia sigue en el tráfico.
+
+**2026-12-08.** Las generaciones de `CacheTagVersions` se leen una vez por pedido HTTP. Entran al inventario la marca de la organización (`FindBrandingAsync`) y el subdominio (`s:<slug>`), que se guarda solo si existe. Un sobre que no se puede leer cuenta como miss y borra la clave, las cuotas se cuentan en dos tramos (antes y después de resolver la organización) e `IExclusiveSlots` avisa cuando pierde su lease.

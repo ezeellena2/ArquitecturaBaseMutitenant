@@ -1,8 +1,6 @@
 # ADR 0060 · Dos versiones conviven en cada despliegue
 
-Estado: aceptada técnica el 2026-11-18 (traspaso 15; toma la regla de versiones de ArquitecturaBase, N27 del núcleo y H25 de
-WhatsApp). Precisada el 2026-12-07 por la [0076](0076-mensajeria-y-trabajos-programados.md) para los mensajes de Wolverine y los
-trabajos de Hangfire.
+**Estado:** enmendada · **Programada:** parcial (E10) · **Aceptada:** 2026-11-18
 
 ## Contexto
 
@@ -52,3 +50,7 @@ En el multitenant pesa más que en ArquitecturaBase:
 - Una excepción (un valor que se lee y se escribe en la misma versión) se anota en la migración y en el control, con su motivo
   y con lo que pasaría al volver a la imagen anterior.
 - «Nadie da lo que no tiene», la otra regla de plataforma de ese traspaso, la decide el núcleo aparte.
+
+## Enmiendas
+
+**2026-12-07.** La [0076](0076-mensajeria-y-trabajos-programados.md) la precisa para los mensajes de Wolverine y los trabajos de Hangfire: es el último punto de la Decisión.

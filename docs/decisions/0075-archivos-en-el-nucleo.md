@@ -1,6 +1,6 @@
 # ADR 0075 · Los archivos, una sola pieza del núcleo
 
-**Estado:** aceptada el 2026-12-07 por el usuario. Rige desde la E18, que nace sobre ella. Depende de la base de mensajería y trabajos programados (Wolverine y Hangfire), que tendrá su propia decisión y va antes de la E18 (decisión 310 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), y [hoja de ruta](../plans/2026-09-27-plan-de-desarrollo.md)). Precisa la [0065](0065-contenido-del-chat-cifrado.md) para los nombres de archivo y deja igual la [0066](0066-lo-que-no-se-sabe-si-salio.md).
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-12-07
 
 ## Contexto
 

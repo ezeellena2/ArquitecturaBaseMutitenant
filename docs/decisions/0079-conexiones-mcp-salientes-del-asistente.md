@@ -1,6 +1,6 @@
 # ADR 0079 · Conexiones MCP salientes del Asistente de Inicio (`MCP-Cliente`)
 
-**Estado:** aceptada el 2026-12-08 por el usuario (`KAN-476`). Se programa después del servidor MCP entrante (`KAN-341`, [ADR 0074](0074-ia-integral-reportes-y-mcp.md)) y una vez aprobados sus tableros en el lienzo.
+**Estado:** vigente · **Programada:** no · **Aceptada:** 2026-12-08
 
 ## Contexto
 

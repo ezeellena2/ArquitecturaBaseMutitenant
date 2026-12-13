@@ -1,6 +1,6 @@
 # ADR 0063 · Topes de correo de la plataforma
 
-**Estado:** aceptada por el usuario el 2026-11-18 (pregunta 16 del traspaso 15). Toma la N7 de ArquitecturaBase (traspaso 14, `02-nucleo.md` §3) y suma un tope por organización. Programada en la B3 de la [base de la 12, segunda parte](../plans/formularios/base-de-la-12-segunda-parte.md) (`bbfe2355`). Nada de ArquitecturaBase pasó todavía su prueba integral.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-18
 
 ## Contexto
 
@@ -29,3 +29,7 @@ Los valores de arranque son los de ArquitecturaBase: 400 de tope global con una 
 
 - **Solo los topes de ArquitecturaBase,** sin el de cada organización: una sola organización agota el día de todas.
 - **Solo uno por organización, sin global:** la suma de las organizaciones pasa el cupo de la cuenta.
+
+## Enmiendas
+
+**2026-11-19.** Mientras la cuenta de correo se comparta con ArquitecturaBase, el tope global del multitenant es de 80 correos por día, con 20 reservados para invitaciones; los demás topes quedan con los valores de arranque. La cuenta se separa antes de producción.
