@@ -60,6 +60,7 @@ public sealed class RequestTraceToConsumerTests(ApiFactory factory) : IClassFixt
         }
 
         var unrelated = await tracker.WaitForAsync(unrelatedId).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.NotNull(unrelated);
         Assert.NotEqual(traceId, unrelated);
     }
 }
