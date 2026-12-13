@@ -583,7 +583,7 @@ public sealed class WhatsAppOutboxValidityTests
             broadcastReader,
             InterfaceStub.Of<IWhatsAppBroadcastRepository>(new()
             {
-                [nameof(IWhatsAppBroadcastRepository.LockChannelAsync)] = _ => Task.CompletedTask,
+                [nameof(IWhatsAppBroadcastRepository.LockDailyLimitAsync)] = _ => Task.CompletedTask,
                 [nameof(IWhatsAppBroadcastRepository.GetForUpdateAsync)] = _ => Task.FromResult<WhatsAppBroadcast?>(broadcast),
                 [nameof(IWhatsAppBroadcastRepository.ListPendingAsync)] = _ =>
                     Task.FromResult<IReadOnlyList<WhatsAppBroadcastRecipient>>([broadcastRecipient]),

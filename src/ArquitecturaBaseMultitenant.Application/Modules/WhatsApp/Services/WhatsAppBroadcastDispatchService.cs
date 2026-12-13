@@ -80,10 +80,11 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
     {
         var (broadcastId, resolution, budget) = plan;
         var size = budget.Size;
-        if (budget.Kind == WhatsAppBroadcastBudgetKind.Ready && resolution.Channel is { } sending)
+        if (budget.Kind == WhatsAppBroadcastBudgetKind.Ready && resolution.Channel is not null)
         {
-            // Dos copias pueden haber calculado el tope antes de esta transacción: el canal se serializa y el cupo se vuelve a contar (KAN-299).
-            await broadcasts.LockChannelAsync(sending.Id, ct);
+            // Dos copias pueden haber calculado el tope antes de esta transacción: la organización se serializa y el cupo se vuelve
+            // a contar (KAN-299). El conteo es de toda la organización, así que el lock también, aunque salgan por números distintos (KAN-675).
+            await broadcasts.LockDailyLimitAsync(ct);
             if (budget.Limit is { } max)
             {
                 size = Math.Min(BatchSize, max - await reader.CountContactsSentSinceAsync(nowUtc.AddHours(-24), ct));

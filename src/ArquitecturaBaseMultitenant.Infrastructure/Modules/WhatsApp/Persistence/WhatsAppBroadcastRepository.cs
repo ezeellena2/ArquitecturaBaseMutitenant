@@ -11,8 +11,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppBroadcastRepository
 {
-    public Task LockChannelAsync(Guid channelId, CancellationToken ct) =>
-        context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenant.RequiredTenantId, "whatsapp-broadcast", channelId)], ct);
+    public Task LockDailyLimitAsync(CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenantId, "whatsapp-broadcast-limit", tenantId)], ct);
+    }
 
     public async Task<WhatsAppBroadcast?> GetForUpdateAsync(Guid id, uint? expectedVersion, CancellationToken ct)
     {

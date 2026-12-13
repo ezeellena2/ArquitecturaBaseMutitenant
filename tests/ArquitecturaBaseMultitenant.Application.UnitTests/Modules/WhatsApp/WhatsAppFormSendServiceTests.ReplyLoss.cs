@@ -82,21 +82,30 @@ public sealed partial class WhatsAppFormSendServiceTests
     }
 
     [Fact]
-    public async Task Lost_flow_reaches_eligible_sessions_after_a_full_batch()
+    public async Task Lost_flow_advances_in_short_tranches_each_in_its_own_transaction()
     {
+        // KAN-704: con muchas sesiones abiertas, cada vuelta revisa un tramo, suelta los locks y encola la continuación.
         var harness = new Harness();
-        var (service, signal) = PrepareLoss(harness, () => false);
+        var continuations = new Queue<ResendLostFlowReply>();
+        var (service, signal) = PrepareLoss(harness, () => false, continuations: continuations);
         var oldest = AddSession(harness, StructuredQuestionType.Photo, harness.NowUtc.AddSeconds(-45));
-        foreach (var _ in Enumerable.Range(0, 1_000))
+        foreach (var _ in Enumerable.Range(0, 120))
             AddSession(harness, StructuredQuestionType.ShortText, harness.NowUtc.AddSeconds(-30));
         var newest = AddSession(harness, StructuredQuestionType.Document, harness.NowUtc.AddSeconds(-15));
 
-        Assert.True((await service.ConsumeAsync(signal, Ct)).IsSuccess);
+        var tranches = 0;
+        for (var next = signal; next is not null; next = continuations.TryDequeue(out var queued) ? queued : null)
+        {
+            var readsBefore = harness.Chats.LockedChatReads;
+            Assert.True((await service.ConsumeAsync(next, Ct)).IsSuccess);
+            Assert.True(harness.Chats.LockedChatReads - readsBefore <= 1);
+            tranches++;
+        }
 
+        Assert.Equal(3, tranches);
         Assert.Collection(harness.Sessions.Added,
             session => Assert.Equal(session.Id, oldest.ReplacedBySessionId),
             session => Assert.Equal(session.Id, newest.ReplacedBySessionId));
-        Assert.Equal(1, harness.Chats.LockedChatReads);
     }
 
     [Fact]
@@ -140,8 +149,16 @@ public sealed partial class WhatsAppFormSendServiceTests
 
     private static (WhatsAppFlowReplyLossService Service, ResendLostFlowReply Signal) PrepareLoss(
         Harness harness, Func<bool> accepted, Guid? signalTenant = null, Guid? channelId = null,
-        TenantStatus tenantStatus = TenantStatus.Active)
+        TenantStatus tenantStatus = TenantStatus.Active, Queue<ResendLostFlowReply>? continuations = null)
     {
+        var queue = InterfaceStub.Of<IMessageQueue>(new()
+        {
+            [nameof(IMessageQueue.SendAsync)] = args =>
+            {
+                continuations?.Enqueue(Assert.IsType<ResendLostFlowReply>(args[0]));
+                return Task.CompletedTask;
+            },
+        });
         var tenant = new FakeTenantContext { TenantId = harness.TenantId };
         var receipt = WhatsAppMessage.Create(harness.Channel.PhoneNumberId, "test-loss", "failed",
             WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Delivery, WhatsAppMessageStatus.Failed,
@@ -166,7 +183,7 @@ public sealed partial class WhatsAppFormSendServiceTests
         });
         var reader = new WhatsAppFlowLossReceiptResolver(messages, harness.Channels, tenant, tenants, ModuleOf(harness, tenant));
         var service = new WhatsAppFlowReplyLossService(reader, harness.Sessions, harness.Chats, harness.FormSource,
-            harness.Bindings, harness.Issuer, new JsonReferenceDataCatalog(), harness.UnitOfWork, harness.Fixture.TimeProvider,
+            harness.Bindings, harness.Issuer, new JsonReferenceDataCatalog(), queue, harness.UnitOfWork, harness.Fixture.TimeProvider,
             NullLogger<WhatsAppFlowReplyLossService>.Instance);
         return (service, new ResendLostFlowReply(signalTenant ?? harness.TenantId, receipt.Id));
     }

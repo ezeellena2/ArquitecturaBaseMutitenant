@@ -986,7 +986,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         }
 
         var (first, second) = await hold.RaceAsync(host.Services, DispatchOnceAsync, DispatchOnceAsync, Ct);
-        Assert.True(hold.SecondWaited, "La segunda copia no esperó el lock consultivo del canal de difusiones.");
+        Assert.True(hold.SecondWaited, "La segunda copia no esperó el lock consultivo del tope de difusiones de la organización.");
         Assert.Equal([false, true], new[] { await first, await second }.Order());
 
         var secondDetail = await DetailAsync(owner, secondBroadcastId);

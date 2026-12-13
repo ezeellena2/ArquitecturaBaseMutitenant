@@ -250,4 +250,36 @@ public sealed class WhatsAppTemplateAndBroadcastTests
 
     private static WhatsAppBroadcast Broadcast(DateTime? scheduledAtUtc) => WhatsAppBroadcast.Create("Promo", Guid.CreateVersion7(), "Promo", ["20%"],
         WhatsAppAudienceKind.AllAccepting, null, scheduledAtUtc, 2, new Money(0.12m, CurrencyCode.Create("USD").Value));
+
+    [Fact]
+    public void A_template_status_older_than_the_last_applied_one_changes_nothing()
+    {
+        var state = WhatsAppTemplateState.Create("waba-order", "promo", "es_AR", WhatsAppTemplateCategory.Marketing, Now);
+
+        // KAN-676: Meta avisa «aprobada» y después «pendiente», pero el segundo es anterior: llegó tarde y no se aplica.
+        Assert.True(state.Apply(null, WhatsAppTemplateStatus.Approved, null, null, Now, Now.AddMinutes(2)));
+        Assert.False(state.Apply(null, WhatsAppTemplateStatus.Pending, null, null, Now, Now.AddMinutes(1)));
+        Assert.Equal((WhatsAppTemplateStatus.Approved, Now.AddMinutes(2)), (state.Status, state.StatusEventAtUtc));
+
+        // Uno de la misma hora o posterior sí aplica; sin hora (la sincronización) se aplica como llega, sin mover la hora.
+        Assert.True(state.Apply(null, WhatsAppTemplateStatus.Paused, null, null, Now, Now.AddMinutes(2)));
+        Assert.True(state.Apply(null, WhatsAppTemplateStatus.Approved, null, null, Now));
+        Assert.Equal((WhatsAppTemplateStatus.Approved, Now.AddMinutes(2)), (state.Status, state.StatusEventAtUtc));
+    }
+
+    [Fact]
+    public void A_quality_notice_older_than_the_last_applied_one_changes_nothing()
+    {
+        var channel = WhatsAppChannel.Connect(Guid.CreateVersion7(), null, "pn-quality", "waba-quality",
+            PhoneNumber.Create("+5491155550097").Value, "Calidad", false, true, WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires", Now, WhatsAppQualityRating.Green);
+
+        Assert.True(channel.ApplyQuality(WhatsAppQualityRating.Red, true, Now.AddMinutes(2)));
+        Assert.False(channel.ApplyQuality(WhatsAppQualityRating.Green, false, Now.AddMinutes(1)));
+        Assert.Equal((WhatsAppQualityRating.Red, true, Now.AddMinutes(2)),
+            (channel.QualityRating, channel.QualityFlagged, channel.QualityEventAtUtc));
+
+        Assert.True(channel.ApplyQuality(WhatsAppQualityRating.Yellow, false, Now.AddMinutes(3)));
+        Assert.Equal(WhatsAppQualityRating.Yellow, channel.QualityRating);
+    }
 }

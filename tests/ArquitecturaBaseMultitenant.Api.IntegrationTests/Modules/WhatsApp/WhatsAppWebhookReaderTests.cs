@@ -332,6 +332,45 @@ public sealed class WhatsAppWebhookReaderTests
     }
 
     [Fact]
+    public void Template_status_and_quality_notices_keep_the_entry_time_to_be_ordered()
+    {
+        // KAN-676: la hora de la entrada viaja con el aviso, así uno viejo que llega tarde no pisa al nuevo.
+        var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), new FakeLogger<WhatsAppWebhookReader>());
+        var body = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new object[]
+            {
+                new
+                {
+                    id = "waba-order-1",
+                    time = 1_700_000_300,
+                    changes = new object[]
+                    {
+                        new { field = "message_template_status_update", value = new { @event = "APPROVED", message_template_id = 1234, message_template_name = "promo", message_template_language = "es_AR" } },
+                        new { field = "phone_number_quality_update", value = new { display_phone_number = "+54 9 11 5555-1234", @event = "UNFLAGGED", new_quality_score = "GREEN" } },
+                    },
+                },
+                new
+                {
+                    id = "waba-order-2",
+                    changes = new object[]
+                    {
+                        new { field = "message_template_status_update", value = new { @event = "PAUSED", message_template_id = 5678, message_template_name = "aviso", message_template_language = "es_AR" } },
+                    },
+                },
+            },
+        });
+
+        var result = reader.Read(Encoding.UTF8.GetBytes(body));
+
+        Assert.True(result.IsSuccess);
+        var at = DateTimeOffset.FromUnixTimeSeconds(1_700_000_300).UtcDateTime;
+        Assert.Equal(new DateTime?[] { at, null }, result.Value.TemplateUpdates.Select(update => update.Update.OccurredAtUtc));
+        Assert.Equal(at, Assert.Single(result.Value.QualityUpdates).OccurredAtUtc);
+    }
+
+    [Fact]
     public void Account_restrictions_count_only_the_types_that_block_templates_take_the_latest_expiration_and_keep_the_entry_time()
     {
         var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), new FakeLogger<WhatsAppWebhookReader>());

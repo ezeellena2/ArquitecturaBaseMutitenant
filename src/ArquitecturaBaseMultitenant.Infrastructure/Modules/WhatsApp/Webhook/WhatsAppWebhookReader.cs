@@ -35,7 +35,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                     var field = Text(change, "field");
                     if (field is "message_template_status_update" or "template_category_update")
                     {
-                        if (Template(wabaId, change) is { } template) templates.Add(template);
+                        if (Template(wabaId, change, entryTimeUtc) is { } template) templates.Add(template);
                         else LogItemSkipped(logger, field, "missing_required_fields");
                         continue;
                     }
@@ -46,7 +46,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                     }
                     if (field == "phone_number_quality_update")
                     {
-                        if (QualityUpdate(wabaId, change) is { } qualityUpdate) qualities.Add(qualityUpdate);
+                        if (QualityUpdate(wabaId, change, entryTimeUtc) is { } qualityUpdate) qualities.Add(qualityUpdate);
                         continue;
                     }
                     // El historial previo a la conexión («history») y otros campos que no se procesan se ignoran (B10).
@@ -228,7 +228,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
     /// El estado (message_template_status_update) o la categoría (template_category_update) de una plantilla de la cuenta
     /// de la entrada. El id de Meta llega como número; el motivo, solo como código.
     /// </summary>
-    private static WhatsAppWebhookTemplate? Template(string? wabaId, JsonElement change)
+    private static WhatsAppWebhookTemplate? Template(string? wabaId, JsonElement change, DateTime? occurredAtUtc)
     {
         if (wabaId is not { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier } || !Property(change, "value", out var value)
             || Text(value, "message_template_name") is not { Length: > 0 and <= TextLimits.ShortName } name
@@ -240,11 +240,12 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             id = raw.ValueKind == JsonValueKind.Number ? raw.GetRawText() : raw.ValueKind == JsonValueKind.String ? raw.GetString() : null;
         if (id is not null && (id.Length > WhatsAppTextLimits.MetaIdentifier || !id.All(char.IsAsciiDigit))) id = null;
         if (Text(change, "field") == "template_category_update")
-            return new(wabaId, new WhatsAppMetaTemplate(id, name, language, null, WhatsAppMetaTemplateValues.Category(Text(value, "new_category")), null));
+            return new(wabaId, new WhatsAppMetaTemplate(id, name, language, null, WhatsAppMetaTemplateValues.Category(Text(value, "new_category")), null)
+                { OccurredAtUtc = occurredAtUtc });
         var status = Text(value, "event");
         return new(wabaId, new WhatsAppMetaTemplate(id, name, language, WhatsAppMetaTemplateValues.Status(status),
             WhatsAppMetaTemplateValues.Category(Text(value, "message_template_category")), WhatsAppMetaTemplateValues.Reason(Text(value, "reason")),
-            WhatsAppMetaTemplateValues.IsDeleted(status)));
+            WhatsAppMetaTemplateValues.IsDeleted(status)) { OccurredAtUtc = occurredAtUtc });
     }
 
     /// <summary>
@@ -307,7 +308,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
         return counted ? (permanent, permanent ? null : untilUtc) : null;
     }
 
-    private static WhatsAppWebhookQualityUpdate? QualityUpdate(string? wabaId, JsonElement change)
+    private static WhatsAppWebhookQualityUpdate? QualityUpdate(string? wabaId, JsonElement change, DateTime? occurredAtUtc)
     {
         if (wabaId is not { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier } || !Property(change, "value", out var value))
             return null;
@@ -328,7 +329,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             ? parsed : null;
         if (rating is null && flagged is null) return null;
         return new(wabaId, string.IsNullOrWhiteSpace(phoneNumberId) ? null : phoneNumberId.Trim(),
-            string.IsNullOrWhiteSpace(displayNumber) ? null : displayNumber.Trim(), rating, flagged);
+            string.IsNullOrWhiteSpace(displayNumber) ? null : displayNumber.Trim(), rating, flagged, occurredAtUtc);
     }
 
     private static bool TryUnixUtc(JsonElement element, string property, out DateTime utc)

@@ -22,6 +22,11 @@ public sealed class WhatsAppTemplateState : Entity
     public bool IsUnowned { get; private set; }
     public bool PendingDeletion { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
+    /// <summary>
+    /// La hora de Meta del último estado aplicado (la de la entrada del webhook, o la de la lista entera de la sincronización):
+    /// Meta no garantiza el orden y uno más viejo no pisa lo guardado (KAN-676). Null hasta el primero que la trae.
+    /// </summary>
+    public DateTime? StatusEventAtUtc { get; private set; }
 
     public static WhatsAppTemplateState Create(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc) =>
         NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: true, pendingDeletion: false);
@@ -69,10 +74,15 @@ public sealed class WhatsAppTemplateState : Entity
         UpdatedAtUtc = nowUtc;
     }
 
-    /// <summary>Aplica lo que vino de Meta; lo que no vino queda como estaba.</summary>
-    public void Apply(string? metaTemplateId, WhatsAppTemplateStatus? status, WhatsAppTemplateCategory? category, string? rejectionReason,
-        DateTime nowUtc)
+    /// <summary>
+    /// Aplica lo que vino de Meta; lo que no vino queda como estaba. Con <paramref name="occurredAtUtc"/> anterior al último
+    /// aplicado no cambia nada y devuelve false: es un aviso viejo que llegó tarde (KAN-676).
+    /// </summary>
+    public bool Apply(string? metaTemplateId, WhatsAppTemplateStatus? status, WhatsAppTemplateCategory? category, string? rejectionReason,
+        DateTime nowUtc, DateTime? occurredAtUtc = null)
     {
+        if (IsOlderThanApplied(occurredAtUtc)) return false;
+        if (occurredAtUtc is { } at) StatusEventAtUtc = at;
         if (metaTemplateId is { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier }) MetaTemplateId = metaTemplateId;
         if (status is { } next)
         {
@@ -82,7 +92,12 @@ public sealed class WhatsAppTemplateState : Entity
         }
         if (category is { } kind) Category = kind;
         UpdatedAtUtc = nowUtc;
+        return true;
     }
+
+    /// <summary>Un aviso de Meta anterior al último aplicado: llegó tarde y no se aplica (KAN-676).</summary>
+    public bool IsOlderThanApplied(DateTime? occurredAtUtc) =>
+        occurredAtUtc is { } at && StatusEventAtUtc is { } last && at < last;
 
     /// <summary>La sincronización lee componentes; los webhooks de estado no modifican el encabezado.</summary>
     public void ReadHeader(WhatsAppTemplateHeaderFormat? headerFormat) => HeaderFormat = headerFormat;

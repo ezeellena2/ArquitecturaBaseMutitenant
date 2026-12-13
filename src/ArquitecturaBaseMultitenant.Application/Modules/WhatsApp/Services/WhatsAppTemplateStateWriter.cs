@@ -50,6 +50,9 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
             var language = WhatsAppTemplateBase.ToMetaLanguage(update.MetaLanguage);
             seen.Add((update.MetaName, language));
             var state = current.Find(value => value.MetaName == update.MetaName && value.MetaLanguage == language);
+            // La hora del aviso, o la de la lista entera de la sincronización: lo más viejo que lo aplicado no pisa nada (KAN-676).
+            var occurredAtUtc = update.OccurredAtUtc ?? fullListAtUtc;
+            if (state is not null && state.IsOlderThanApplied(occurredAtUtc)) continue;
             if (update.Deleted)
             {
                 if (state is not null) { states.Remove(state); current.Remove(state); }
@@ -61,7 +64,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
                 state = WhatsAppTemplateState.Create(wabaId, update.MetaName, language, update.Category ?? WhatsAppTemplateCategory.Utility, nowUtc);
                 states.Add(state); current.Add(state);
             }
-            state.Apply(update.MetaTemplateId, update.Status, update.Category, update.RejectionReason, nowUtc);
+            state.Apply(update.MetaTemplateId, update.Status, update.Category, update.RejectionReason, nowUtc, occurredAtUtc);
             if (update.HeaderRead) state.ReadHeader(update.HeaderFormat);
         }
         if (fullListAtUtc is { } listedAtUtc)

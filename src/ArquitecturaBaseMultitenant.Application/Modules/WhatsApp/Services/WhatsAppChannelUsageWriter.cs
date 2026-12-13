@@ -142,7 +142,7 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
                 {
                     var beforeRating = channel.QualityRating;
                     var beforeFlagged = channel.QualityFlagged;
-                    if (!channel.ApplyQuality(update.QualityRating, update.Flagged)) continue;
+                    if (!channel.ApplyQuality(update.QualityRating, update.Flagged, update.OccurredAtUtc)) continue;
                     channels.MarkUpdated(channel);
                     var changes = new SecurityEventChanges();
                     changes.AddEnum("whatsappQualityRating", beforeRating, channel.QualityRating);
