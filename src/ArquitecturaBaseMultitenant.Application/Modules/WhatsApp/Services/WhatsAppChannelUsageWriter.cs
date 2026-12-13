@@ -145,15 +145,17 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
                     var beforeMarks = (channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc);
                     var changed = channel.ApplyQuality(update.QualityRating, update.Flagged, update.OccurredAtUtc);
                     // Una hora que avanza sin cambiar el valor también se guarda: si no, un aviso viejo de ese campo
-                    // que llegue después lo pisaría (KAN-676).
+                    // que llegue después lo pisaría (KAN-676). El número exige su evento de seguridad con cualquier
+                    // cambio guardado, así que ese guardado también lo registra, con las horas como evidencia.
                     if (!changed && beforeMarks == (channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc)) continue;
                     channels.MarkUpdated(channel);
-                    if (!changed) continue;
                     var changes = new SecurityEventChanges();
                     changes.AddEnum("whatsappQualityRating", beforeRating, channel.QualityRating);
                     changes.AddBoolean("whatsappQualityFlagged", beforeFlagged, channel.QualityFlagged);
+                    changes.AddUtc("whatsappQualityRatingEventAtUtc", beforeMarks.QualityRatingEventAtUtc, channel.QualityRatingEventAtUtc);
+                    changes.AddUtc("whatsappQualityFlagEventAtUtc", beforeMarks.QualityFlagEventAtUtc, channel.QualityFlagEventAtUtc);
                     audit.Record(channel, "WhatsApp number quality updated by Meta", changes, bySystem: true);
-                    refreshPlatform |= channel.OrganizationId is null;
+                    refreshPlatform |= changed && channel.OrganizationId is null;
                 }
             }
         }

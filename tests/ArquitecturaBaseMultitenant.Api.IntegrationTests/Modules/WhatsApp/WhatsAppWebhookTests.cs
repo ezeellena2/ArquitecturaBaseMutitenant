@@ -580,6 +580,50 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal("ReconnectRequired", reconnectView.GetProperty("status").GetString());
     }
 
+    [Fact]
+    public async Task A_newer_quality_notice_with_the_same_rating_is_saved_with_its_security_event()
+    {
+        // KAN-676 (revisión del #76): GREEN de las 300 después de GREEN de las 200 solo mueve la hora. Ese guardado también
+        // registra su evento de seguridad; sin él la auditoría rechaza el guardado y el aviso falla en cada reintento.
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+
+        foreach (var time in new[] { 1_800_000_200L, 1_800_000_300L })
+        {
+            using var hook = await WhatsAppAttentionJourney.WebhookAsync(anonymous, JsonSerializer.Serialize(new
+            {
+                @object = "whatsapp_business_account",
+                entry = new[]
+                {
+                    new
+                    {
+                        id = "waba-" + phoneNumberId,
+                        time,
+                        changes = new object[]
+                        {
+                            new { field = "phone_number_quality_update", value = new { phone_number_id = phoneNumberId, @event = "UNFLAGGED", new_quality_score = "GREEN" } },
+                        },
+                    },
+                },
+            }), Ct);
+            Assert.Equal(HttpStatusCode.OK, hook.StatusCode);
+        }
+
+        await using var scope = host.Services.CreateAsyncScope();
+        using (scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId))
+        {
+            var channel = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().AsNoTracking()
+                .SingleAsync(row => row.PhoneNumberId == phoneNumberId, Ct);
+            Assert.Equal((WhatsAppQualityRating.Green, DateTimeOffset.FromUnixTimeSeconds(1_800_000_300).UtcDateTime),
+                (channel.QualityRating, channel.QualityRatingEventAtUtc));
+        }
+    }
+
     private static object Message(string id, string text) => new { id, from = "5491134567890", timestamp = "1791400000", type = "text", text = new { body = text } };
     private static object Status(string id, string state, string time) => new { id, status = state, timestamp = time };
     private static string Envelope(object[] messages, object[]? statuses = null, string number = "fixture-number") => JsonSerializer.Serialize(new
