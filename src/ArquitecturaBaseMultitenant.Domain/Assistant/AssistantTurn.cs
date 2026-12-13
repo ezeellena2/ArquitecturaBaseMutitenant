@@ -2,7 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
-public sealed class AssistantTurn : AssistantTurnBase, ITenantOwned
+public sealed class AssistantTurn : AssistantTurnBase, ITenantOwned, IGrowsWithoutBound
 {
     private AssistantTurn() { }
     public Guid TenantId { get; private set; }

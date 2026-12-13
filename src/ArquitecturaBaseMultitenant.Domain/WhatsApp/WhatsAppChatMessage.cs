@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 /// <summary>Un mensaje de una conversación de la organización. El texto se guarda mientras exista el contacto (D4).</summary>
-public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
+public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned, IGrowsWithoutBound
 {
     private WhatsAppChatMessage() { }
     public Guid TenantId { get; private set; }

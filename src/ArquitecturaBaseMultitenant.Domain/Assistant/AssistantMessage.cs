@@ -2,7 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
-public sealed class AssistantMessage : AssistantMessageBase, ITenantOwned
+public sealed class AssistantMessage : AssistantMessageBase, ITenantOwned, IGrowsWithoutBound
 {
     private AssistantMessage() { }
     public Guid TenantId { get; private set; }

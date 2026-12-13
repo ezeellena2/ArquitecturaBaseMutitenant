@@ -24,7 +24,7 @@
 - **¿Qué pasa con muchas personas a la vez?** «Hay cupo, entonces reservo» va en un solo paso atómico: un índice único o un `UPDATE … WHERE … RETURNING` ([concurrencia](concurrencia.md)).
   - Una fila que todos actualizan (contador, saldo) se reemplaza por registros que se suman después. Los bloqueos se toman siempre en el mismo orden.
 - **¿Qué crece con el total y no con lo que cambió?** Un trabajo recurrente descubre primero qué organizaciones tienen algo vencido y procesa solo eso.
-  - Un conteo sobre una tabla enorme se estima o dice «más de 1.000»; un salto de página profundo usa cursor. Una tabla que solo crece nace con su retención.
+  - Un conteo sobre una tabla enorme se estima o dice «más de 1.000»; un salto de página profundo usa cursor. Una tabla que solo crece nace con su retención y su entidad lleva `IGrowsWithoutBound` (`Domain/Common`), la lista única de las tablas que crecen sin fin (KAN-726).
   - Una migración sobre una tabla grande no la bloquea ([migracion](../guides/migracion.md)); un archivo se lee y se escribe por partes.
 
 ## Prohibido
@@ -32,6 +32,7 @@
 |---|---|---|
 | `.Result`, `.Wait()` o `.GetAwaiter().GetResult()` en `src/` | bloquea un hilo por pedido | `NoSyncOverAsyncTests` |
 | Una ruta paginada cuyas consultas crecen con la página | `N+1` con volumen | `ConstantQueryCountTests` y su inventario `ConstantQueryRouteInventoryTests` |
+| Un listado que cuenta todas las filas o salta las anteriores (`ToPagedResultAsync`) sobre una tabla `IGrowsWithoutBound` | cada página recorre millones de filas | `GrowingTablePaging`, dentro de `ConstantQueryCount`, con su línea base que solo baja |
 | Una lista sin paginar en el contrato | crece sin tope | `GrowingCollectionContractTests` |
 | `jsonb_array_elements`, `jsonb_each_text` o regex sobre JSON de varias filas en un listado o conteo | recorre todo en cada pedido | la revisión; `FormCatalogVolumeTests` lo mira solo en los catálogos |
 | Un consumidor que espera a un proveedor en la cola `work` | frena a todas las organizaciones | `ExternalWaitQueueTests` |
@@ -47,6 +48,7 @@
 ## Lo verifica
 - `SortIndexTests` (E2) y `GrowingCollectionContractTests` (E0): cada orden tiene su índice y ninguna lista del contrato crece sin tope.
 - `ConstantQueryCountTests` (E18), con `ConstantQueryRouteInventoryTests` (E18): cada ruta paginada mide sus consultas o está en su línea base, que solo baja.
+- `GrowingTablePaging` (E18, KAN-726), en cada ruta de `ConstantQueryCount`: un `count(*)` o un `OFFSET` sobre una tabla `IGrowsWithoutBound` rompe, salvo las rutas de su línea base, que solo baja; `GrowingTablePagingTests` (E18, KAN-726) prueba el detector.
 - `QueryIndexPlanTests` (E18): los listados de catálogos, formularios y respuestas usan un índice con volumen y con el rol de ejecución.
 - `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`.
 - `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
