@@ -3,6 +3,7 @@
 # excepción sin regla. Un secreto real no se exceptúa: se rota.
 title = "ArquitecturaBaseMultitenant"
 
+# Las rutas aceptan "b/" adelante: con --diff-merges=remerge, gitleaks informa así las de un merge.
 [extend]
 useDefault = true
 
@@ -11,13 +12,13 @@ description = "Claves inventadas que los tests usan para comprobar que no se mue
 targetRules = ["generic-api-key"]
 condition = "AND"
 paths = [
-  '''^tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/Assistant/Assistant(EditableCatalog|ModelCatalog|Settings)Tests\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/WhatsApp/WhatsApp(AttentionJourney|Numbers|PlatformNumber)(Tests)?\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/Recorrido/RecorridoApiHost\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Modules/WhatsApp/WhatsAppFlowOutboundPayloadTests\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/StructuredData/DisabledStructuredDataPortsTests\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Domain\.UnitTests/Messaging/OutboxMessageTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/Assistant/Assistant(EditableCatalog|ModelCatalog|Settings)Tests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/WhatsApp/WhatsApp(AttentionJourney|Numbers|PlatformNumber)(Tests)?\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/Recorrido/RecorridoApiHost\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Modules/WhatsApp/WhatsAppFlowOutboundPayloadTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/StructuredData/DisabledStructuredDataPortsTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Domain\.UnitTests/Messaging/OutboxMessageTests\.cs$''',
 ]
 regexes = [
   '''^isolated-(own-key|platform-key)-9999$''',
@@ -35,7 +36,7 @@ regexes = [
 description = "Vector de prueba de HMAC: los bytes 0 a 31 en base64"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''^tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Services/Messaging/PrivacyKeyHasherTests\.cs$''']
+paths = ['''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Services/Messaging/PrivacyKeyHasherTests\.cs$''']
 regexes = ['''^AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=$''']
 
 [[allowlists]]
@@ -43,13 +44,13 @@ description = "Nombres del código que la regla genérica toma por claves: no so
 targetRules = ["generic-api-key"]
 condition = "AND"
 paths = [
-  '''^Directory\.Packages\.props$''',
-  '''^src/ArquitecturaBaseMultitenant\.Domain/Assistant/AssistantUsageFact\.cs$''',
-  '''^src/ArquitecturaBaseMultitenant\.Infrastructure/Security/PlatformFactorSecrets\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/Forms/FormRecordsReadMigrationTests\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/WhatsApp/WhatsAppGraphClientTests\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge\.cs$''',
-  '''^tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Services/Auth/ReturnUrlsTests\.cs$''',
+  '''^(?:b/)?Directory\.Packages\.props$''',
+  '''^(?:b/)?src/ArquitecturaBaseMultitenant\.Domain/Assistant/AssistantUsageFact\.cs$''',
+  '''^(?:b/)?src/ArquitecturaBaseMultitenant\.Infrastructure/Security/PlatformFactorSecrets\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/Forms/FormRecordsReadMigrationTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/WhatsApp/WhatsAppGraphClientTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Services/Auth/ReturnUrlsTests\.cs$''',
 ]
 regexes = [
   '''^GHSA-jhxf-6qff-p2jg\.?$''',
