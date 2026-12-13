@@ -94,6 +94,20 @@ public static class FormsModule
         services.AddScoped<IFormDocumentActionReader, FormDocumentActionReader>();
         services.AddScoped<IFormRecordCardFileReader>(provider => provider.GetRequiredService<FormRecordReader>());
         services.AddScoped<IFormDashboardSettingsRepository, FormDashboardSettingsRepository>();
+        AddBackgroundWork(services);
+        services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
+        services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
+        // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.
+        services.AddScoped<IFormWorkLease>(provider => new FormWorkLeaseStore(
+            provider.GetRequiredService<DatabaseConnections>().App,
+            provider.GetRequiredService<ITenantContext>(), provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<FormsOptions>>(), provider.GetRequiredService<ILogger<FormWorkLeaseStore>>()));
+        return services;
+    }
+
+    /// <summary>Los oyentes de las colas de Formularios, el corredor de las publicaciones y sus rescates.</summary>
+    private static void AddBackgroundWork(IServiceCollection services)
+    {
         services.AddQueuedMessageListener(
             PublicationQueue,
             1,
@@ -107,13 +121,5 @@ public static class FormsModule
         services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, FormActionSafetyNetParticipant>();
         services.AddOrganizationTurn<Application.Modules.Forms.Models.ExecuteFormAction>();
-        services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
-        services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
-        // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.
-        services.AddScoped<IFormWorkLease>(provider => new FormWorkLeaseStore(
-            provider.GetRequiredService<DatabaseConnections>().App,
-            provider.GetRequiredService<ITenantContext>(), provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<IOptions<FormsOptions>>(), provider.GetRequiredService<ILogger<FormWorkLeaseStore>>()));
-        return services;
     }
 }

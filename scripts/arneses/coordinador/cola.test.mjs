@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { incidencia, pr } from './fixtures/corte.mjs';
+import { preparar, ordenar, claves } from './cola.mjs';
+import { consultar } from './fuentes.mjs';
+import { informe } from './detectores/cola.mjs';
+
+test('un fallo ayuda a desempatar sin saltar una prioridad o un bloqueo', () => {
+  const items = [incidencia(395), incidencia(773), incidencia(774), incidencia(758)];
+  items[2].fields.priority.name = 'Medium';
+  items[3].fields.issuelinks = [{ type:{name:'Blocks'}, inwardIssue:{key:'KAN-12'} }];
+  const r = ordenar(preparar(items, []), { fallos:['KAN-773','KAN-773','KAN-774','KAN-758'] });
+  assert.deepEqual(r.listos.map(t => t.key), ['KAN-773','KAN-395','KAN-774']);
+  assert.equal(r.listos[0].fallos, 2);
+});
+
+test('un corte viejo no sugiere trabajo y el informe mantiene una sola fila por ticket', () => {
+  const a = incidencia(123);
+  a.fields.summary = 'Cobros | dos filas\n[enlace](url)';
+  const data = preparar([a, incidencia(124,'10002')], [pr('KAN-124')]);
+  data.fecha = '2020-01-01T00:00:00Z';
+  const r = ordenar(data);
+  assert.equal(r.listos.length, 0);
+  const md = informe(r, data.fecha, ['back 000','front 111']);
+  assert.match(md, /Actualizá el corte/);
+  assert.equal(md.split('\n').filter(s => s.startsWith('| [KAN-')).length, 2);
+  assert.ok(!md.includes('[enlace](url)'));
+});
+
+test('una página incompleta de GitHub no reemplaza el corte', async () => {
+  const env = { JIRA_EMAIL:'test@acme.example',JIRA_TOKEN:'falso',GITHUB_TOKEN:'simulado' };
+  await assert.rejects(consultar(env, async url => {
+    if (url.hostname !== 'api.github.com') return Response.json({issues:[incidencia(12)], isLast:true});
+    if (url.searchParams.get('page') === '2') return new Response(null, {status:503});
+    return Response.json(Array.from({length:100}, (_,i) => ({number:i+1,title:'A'})));
+  }), /503/);
+});
+
+test('lee listas y rangos explícitos sin tomar la dependencia de la descripción', () => {
+  assert.deepEqual(claves('KAN-713 a KAN-715, 720 y 724'), ['KAN-713','KAN-714','KAN-715','KAN-720','KAN-724']);
+  assert.deepEqual(claves('(KAN-699, 701) y KAN-14'), ['KAN-699','KAN-701','KAN-14']);
+  assert.deepEqual(claves('KAN-11 a 13'), ['KAN-11','KAN-12','KAN-13']);
+  assert.deepEqual(claves('KAN-1111 y KAN-1111'), ['KAN-1111']);
+  assert.throws(() => claves('KAN-1 a 999999'));
+});
+
+test('excluye trabajo tomado, PR abierto, decisión, épico, bloqueo entrante y estado desconocido', () => {
+  const items = [incidencia(10), incidencia(11,'3'), incidencia(12,'10002'), incidencia(13),
+    incidencia(14), incidencia(15), incidencia(16,'99'), incidencia(17)];
+  items[3].fields.parent = { key: 'KAN-11' };
+  items[4].fields.issuetype = { hierarchyLevel: 1 };
+  items[5].fields.issuelinks = [{ type:{name:'Blocks'}, inwardIssue: {key:'KAN-11'} }];
+  items[0].fields.issuelinks = [{ type:{name:'Blocks'}, outwardIssue: {key:'KAN-15'} },
+    { type:{name:'Blocks'}, inwardIssue:{key:'KAN-9',fields:{status:{statusCategory:{key:'done'}}}} }];
+  const data = preparar(items, [pr('KAN-17'),pr('KAN-17','front')]);
+  const res = ordenar(data);
+  assert.deepEqual(res.listos.map(x=>x.key), ['KAN-10']);
+  assert.deepEqual(res.revisar.map(x=>x.key), ['KAN-12']);
+  assert.equal(res.todos.length, 7);
+  assert.equal(res.todos.find(x=>x.key==='KAN-17').prs.length, 2);
+  assert.ok(!JSON.stringify(data).includes('Ejemplo privado'));
+});
+
+test('advierte coincidencias de rutas y commits sin equipararlas con un cierre', () => {
+  const items = [incidencia(773,'10000',['src/Reader.cs']), incidencia(774,'10000',['Reader.cs']),
+    incidencia(775,'10000',['Writer.cs']), incidencia(776), incidencia(777,'3',['Writer.cs'])];
+  const res = ordenar(preparar(items, []), { cambios:['src/Reader.cs'], historial:['abc KAN-776'] });
+  assert.deepEqual(res.listos, []);
+  assert.ok(res.todos.find(x=>x.key==='KAN-773').vecinos.includes('KAN-774'));
+  assert.ok(res.todos.find(x=>x.key==='KAN-775').ocupados.includes('KAN-777'));
+});
+
+test('rechaza cortes incompletos o duplicados y campos ausentes', () => {
+  assert.throws(() => preparar([incidencia(1),incidencia(1)], []));
+  assert.throws(() => preparar([{}], []));
+  assert.throws(() => preparar([incidencia(1)], [pr('KAN-1','ajeno')]));
+  assert.throws(() => ordenar({ tickets: [] }));
+});
+
+test('recorre páginas y ambos repos sin escribir ni reenviar credenciales', async () => {
+  const env = { JIRA_EMAIL:'test@acme.example',JIRA_TOKEN:'falso',GITHUB_TOKEN:'simulado' };
+  const peticiones = [];
+  const fetch = async (url, opts) => {
+    assert.equal(opts.method, 'GET');
+    assert.equal(opts.redirect, 'error');
+    peticiones.push(url.toString());
+    if (url.hostname === 'api.github.com') {
+      assert.equal(opts.headers.Authorization,'Bearer simulado');
+      return Response.json([]);
+    }
+    assert.match(opts.headers.Authorization,/^Basic /);
+    return Response.json(url.searchParams.has('nextPageToken')
+      ? {issues:[incidencia(2)], isLast:true} : {issues:[incidencia(1)],nextPageToken:'sigue'});
+  };
+  const data = await consultar(env, fetch);
+  assert.equal(data.tickets.length,2);
+  assert.equal(peticiones.length,4);
+  await assert.rejects(consultar(env, async () => Response.json({issues:[],isLast:false})));
+});

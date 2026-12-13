@@ -1,0 +1,274 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdtemp, mkdir, writeFile, rm, cp, readFile, access } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { git } from '../comun/git.mjs';
+import { raizBackPorDefecto } from '../comun/repos.mjs';
+import { preparar } from './cola.mjs';
+import { incidencia, pr } from './fixtures/corte.mjs';
+import { flujo } from './ticket.mjs';
+import { analizar, exigirResultado } from './controles.mjs';
+import { consumo, resumir } from './metricas.mjs';
+import { exigirRojo } from './entrega.mjs';
+
+const key = 'KAN-90001';
+const service = 'back/src/App.Application/Services/Forms/ReadingService.cs';
+const prueba = 'back/tests/App.UnitTests/ReadingTests.cs';
+const ui = 'front/src/areas/business/roles/RolePage.tsx';
+const uiTest = ui.replace('.tsx','.test.tsx');
+
+test('el flujo versionado y las referencias de la matriz siguen instalados en el back', async () => {
+  const back = raizBackPorDefecto();
+  const leer = p => readFile(join(back,p),'utf8');
+  assert.match(await leer('AGENTS.md'), /coordinador\/ticket\.mjs preparar/);
+  assert.match(await leer('CLAUDE.md'), /@AGENTS\.md/);
+  const guia = await leer('.agents/skills/ticket/SKILL.md');
+  for (const accion of ['preparar','iniciar','rojo','revisar','verificar','entregar','liberar','validar-pr'])
+    assert.ok(guia.includes('ticket.mjs '+accion),accion);
+  assert.match(await leer('.agents/skills/pr/SKILL.md'),/ticket\.mjs validar-pr/);
+  assert.match(guia,/En revisión solo con los PR necesarios abiertos/);
+  assert.doesNotMatch(guia,/propia copia\/worktree|ya pasado a «In Review»/);
+  const r = analizar([service], 'Controller Tenant Migration Queue Cache Document Assistant Query Modules/ Roles Money DateTime resx');
+  for (const p of r.lecturas.filter(p=>p.startsWith('back/'))) await access(join(back,p.slice(5)));
+  for (const clase of r.controles)
+    await access(join(back,'tests/ArquitecturaBaseMultitenant.ArchitectureTests',clase+'.cs'));
+});
+
+test('no considera éxito un timeout, un resultado parcial o un caso omitido', () => {
+  for (const [tipo,stdout] of [['net','total: 2\nfailed: 0\nsucceeded: 1\nskipped: 1'],
+    ['node','# pass 1\n# skipped 1'],['web','Tests  1 passed | 1 skipped (2)']])
+    assert.throws(()=>exigirResultado({tipo,cmd:['test']},{codigo:0,stdout}), /casos/);
+  assert.throws(()=>exigirResultado({cmd:['build']},{codigo:0,cortado:true}),/Falló/);
+});
+
+async function entorno(t) {
+  const dir = await mkdtemp(join(tmpdir(),'kan-prueba-'));
+  t.after(() => rm(dir,{recursive:true,force:true}));
+  const roots = {back:join(dir,'back'),front:join(dir,'front')};
+  async function poner(ruta,valor) {
+    await mkdir(join(dir,ruta,'..'), {recursive:true});
+    await writeFile(join(dir,ruta),valor);
+  }
+  await poner(service,'class ReadingService {}\n');
+  await poner(prueba,'namespace App.UnitTests;\npublic class ReadingTests {}\n');
+  await poner('back/tests/App.UnitTests/App.UnitTests.csproj','<Project/>');
+  await poner('back/docs/plans/plan.md','Resolver KAN-90001 dentro de E1.');
+  await poner(ui,'export const a = 2;\n');
+  await poner('back/.gitignore','.local/\n.claude/\n');
+  await cp(join(raizBackPorDefecto(),'.agents/skills/ticket'),join(roots.back,'.agents/skills/ticket'),{recursive:true});
+  await cp(join(raizBackPorDefecto(),'.agents/skills/pr'),join(roots.back,'.agents/skills/pr'),{recursive:true});
+  for (const cwd of Object.values(roots)) {
+    await git(cwd,['init','-q']);
+    await git(cwd,['add','.']);
+    await git(cwd,['-c','user.email=test@example.invalid','-c','user.name=Prueba','-c','commit.gpgsign=false','commit','-qm','Inicial']);
+  }
+  const corte = (d = preparar([incidencia(90001,'10000',['ReadingService.cs'])],[])) =>
+    poner('back/.local/arneses/coordinador/entrada.json',JSON.stringify(d));
+  await corte();
+  const ejecutar = (args, runner) => flujo(roots,args,runner);
+  return {ejecutar, poner, corte, roots};
+}
+
+test('prepara sin tomar, reserva de a uno y protege cambios de otra sesión', async t => {
+  const {ejecutar, poner} = await entorno(t);
+  await poner('front/src/otro.ts','previo');
+  const ficha = await ejecutar(['preparar',key]);
+  assert.match(ficha, /ReadingService.cs/);
+  assert.match(ficha, /docs\/plans\/plan.md/);
+  await assert.rejects(ejecutar(['iniciar',key,'back/../x']),/ruta/i);
+  await assert.rejects(ejecutar(['iniciar',key,'front/src/otro.ts']),/cambio/i);
+  await ejecutar(['iniciar',key,service,prueba]);
+  await assert.rejects(ejecutar(['iniciar',key,service]),/reserv/i);
+  await assert.rejects(ejecutar(['liberar','KAN-90002']),/reserv/i);
+  await assert.rejects(ejecutar(['verificar',key]),/sin cambios/i);
+  await poner(service,'class A { DateTime X = DateTime.Now; }');
+  await assert.rejects(ejecutar(['revisar',key]),/TimeProvider/);
+  await poner(service,'class ReadingService { int x; }');
+  await poner('back/src/olvido.cs','class B {}');
+  await assert.rejects(ejecutar(['revisar',key]),/olvido.cs/);
+  await ejecutar(['liberar',key]);
+});
+
+test('un PR, un bloqueo, una copia vieja o una guía divergente impiden iniciar', async t => {
+  const {ejecutar, corte, poner} = await entorno(t);
+  const issue = incidencia(90001);
+  await corte(preparar([issue],[pr(key)]));
+  await assert.rejects(ejecutar(['iniciar',key,service]),/PR/);
+  issue.fields.issuelinks = [{type:{name:'Blocks'}, inwardIssue:{key:'KAN-2'}}];
+  await corte(preparar([issue],[]));
+  await assert.rejects(ejecutar(['iniciar',key,service]),/KAN-2/);
+  await corte({...preparar([issue],[]),fecha:'2020-01-01'});
+  await assert.rejects(ejecutar(['preparar',key]),/actualiz/i);
+  await corte();
+  await poner('back/.claude/skills/ticket/SKILL.md','viejo');
+  await assert.rejects(ejecutar(['iniciar',key,service]),/sincroniz/i);
+});
+
+test('verifica los dos repos, exige pruebas y corta si una falla o no ejecuta casos', async t => {
+  const {ejecutar, poner} = await entorno(t);
+  await ejecutar(['iniciar',key,service,prueba,ui,uiTest]);
+  await poner(service,'class ReadingService { int x; }');
+  await poner(ui,'export const a = 3;');
+  await assert.rejects(ejecutar(['verificar',key], async()=>({codigo:0,stdout:''})),/prueba/i);
+  await poner(uiTest,'test("a",()=>{});');
+  await assert.rejects(ejecutar(['verificar',key], async()=>({codigo:0,stdout:''})),/casos/i);
+  await assert.rejects(ejecutar(['verificar',key], async()=>({codigo:1,stdout:'fallo'})),/fall/i);
+  const corridas = [];
+  const salida = await ejecutar(['verificar',key],async (cmd) => {
+    corridas.push(cmd.join(' '));
+    return {codigo:0, stdout:'total: 2\nfailed: 0\nsucceeded: 2\nskipped: 0\nTests  2 passed (2)'};
+  });
+  assert.match(salida,/verificados/i);
+  assert.match(corridas.join(' '),/App.UnitTests.ReadingTests/);
+  for (const s of ['dotnet build','tsc','oxlint','vitest']) assert.ok(corridas.some(c=>c.includes(s)));
+});
+
+test('elige fichas y controles por capa, tema y contenido del cambio', () => {
+  const r = analizar(['back/src/X.Api/Controllers/Forms/OrdersController.cs',ui],
+    'ExecuteInTransactionAsync Redis IQueuedMessageConsumer ITenantScope');
+  for (const tema of ['guardado','cache','trabajos-de-fondo','multitenancy','api-http','pantallas-y-ui'])
+    assert.ok(r.lecturas.some(p=>p.endsWith('/'+tema+'.md')),tema);
+  assert.ok(r.controles.includes('AccessDeclarationTests'));
+  assert.ok(r.lecturas.some(p=>p.endsWith('formularios.md')));
+  assert.ok(r.lecturas.some(p=>p.includes('0060-')));
+});
+
+test('una comprobación dirigida de Node funciona sin Jira ni proveedor', async t => {
+  const {ejecutar, poner} = await entorno(t);
+  const rutas = ['back/scripts/demo.mjs','back/scripts/demo.test.mjs'];
+  await ejecutar(['iniciar',key,...rutas]);
+  await poner(rutas[0],'export const dato = 1;');
+  await poner(rutas[1],"import {test} from 'node:test'; import {dato} from './demo.mjs'; test('valor',()=>{if (dato!==1) throw Error()});");
+  assert.match(await ejecutar(['verificar',key]),/verificados/i);
+});
+
+test('un cambio exclusivamente documental verifica enlaces y anclas sin pedir código ficticio',async t=>{
+  const {ejecutar,poner}=await entorno(t);
+  const ruta='back/docs/guia.md';
+  await ejecutar(['iniciar',key,ruta]);
+  await poner(ruta,'# Guía\n[Sección](#ausente)');
+  await assert.rejects(ejecutar(['verificar',key]),/enlace/i);
+  await poner(ruta,'# Guía\n[Sección](#guía)');
+  await ejecutar(['verificar',key]);
+  assert.match(await ejecutar(['entregar',key]),/Entrega comprobada/);
+});
+
+test('permite ampliar antes de editar y evita colisiones que faltan en la descripción', async t => {
+  const {ejecutar,poner,corte} = await entorno(t);
+  const issue = incidencia(90001);
+  await corte(preparar([issue,incidencia(90002,'3',['RolePage.tsx'])],[]));
+  await assert.rejects(ejecutar(['iniciar',key,ui]), /KAN-90002/);
+  await ejecutar(['iniciar',key,service]);
+  await assert.rejects(ejecutar(['ampliar',key,ui]), /KAN-90002/);
+  await poner(service,'class ReadingService { public void Run(){} }');
+  await ejecutar(['ampliar',key,prueba]);
+  assert.match(await ejecutar(['revisar',key]), /Solo revisión estática/);
+  await poner(uiTest,'test("tarde",()=>{});');
+  await assert.rejects(ejecutar(['ampliar',key,uiTest]),/cambio/i);
+});
+
+test('la sincronización repara ambas guías y vuelve a detectar desvíos', async t => {
+  const {ejecutar, poner} = await entorno(t);
+  await poner('back/.claude/skills/ticket/SKILL.md','viejo');
+  await ejecutar(['sincronizar']);
+  await ejecutar(['preparar',key]);
+  await poner('back/.claude/skills/pr/SKILL.md','copia desfasada');
+  await assert.rejects(ejecutar(['preparar',key]),/sincroniz/i);
+  await ejecutar(['sincronizar']);
+  await poner('back/.claude/skills/ticket/estandar.md','otra versión');
+  await assert.rejects(ejecutar(['preparar',key]),/sincroniz/i);
+});
+
+test('no declara verificado un archivo que cambia durante una prueba', async t => {
+  const {ejecutar, poner} = await entorno(t);
+  const rutas = ['back/scripts/demo.mjs','back/scripts/demo.test.mjs'];
+  await ejecutar(['iniciar',key,...rutas]);
+  await poner(rutas[0],'export const dato = 1;');
+  await poner(rutas[1],"test('demo',()=>{});");
+  await assert.rejects(ejecutar(['verificar',key],async () => {
+    await poner(rutas[0],'export const dato = 2;');
+    return {codigo:0,stdout:'# pass 1'};
+  }),/Cambió el código/);
+});
+
+test('un error exige rojo real y verde sobre la misma prueba, luego comprueba el commit del PR', async t => {
+  const {ejecutar,poner,roots} = await entorno(t);
+  const src = 'back/scripts/arneses/ejemplo.mjs';
+  const spec = 'back/scripts/arneses/ejemplo.test.mjs';
+  const testReal = "import {test} from 'node:test'; import assert from 'node:assert/strict'; import {n} from './ejemplo.mjs'; test('valor',()=>assert.equal(n,2));";
+  await poner(src,'export const n=1;');
+  await git(roots.back,['add','scripts']);
+  const commit = () => git(roots.back,['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false','commit','-qm','Caso']);
+  await commit();
+  await ejecutar(['iniciar',key,src,spec]);
+  await poner(spec,testReal);
+  await assert.rejects(ejecutar(['rojo',key],async()=>({codigo:1,stdout:'module not found'})),/aserción/);
+  await ejecutar(['rojo',key]);
+  await poner(src,'export const n=2;');
+  await assert.rejects(ejecutar(['entregar',key]),/verific/i);
+  await poner(spec,testReal+'\n// cambio');
+  await ejecutar(['verificar',key]);
+  await assert.rejects(ejecutar(['entregar',key]),/rojo/i);
+  await poner(spec,testReal);
+  await ejecutar(['verificar',key]);
+  await poner(src,'export const n=3;');
+  await assert.rejects(ejecutar(['entregar',key]),/verific/i);
+  await poner(src,'export const n=2;');
+  assert.match(await ejecutar(['entregar',key]),/Entrega comprobada/);
+  await ejecutar(['liberar',key]);
+  await git(roots.back,['add','scripts']);
+  await commit();
+  const sha = (await git(roots.back,['rev-parse','HEAD'])).trim();
+  assert.match(await ejecutar(['validar-pr',key,'back',sha]),/coincide/);
+  await poner('back/extra.md','Ajeno');
+  await git(roots.back,['add','extra.md']);
+  await commit();
+  const otro = (await git(roots.back,['rev-parse','HEAD'])).trim();
+  await assert.rejects(ejecutar(['validar-pr',key,'back',otro]),/coincide/);
+  const resumen = await ejecutar(['metricas']);
+  assert.match(resumen,/KAN-90001/);
+  assert.match(resumen,/sin dato/);
+  await ejecutar(['revision',key,'1','2']);
+  await assert.rejects(ejecutar(['validar-pr',key,'back',sha]),/Falta la entrega/);
+});
+
+test('rechaza excepciones y errores de preparación en los tres ejecutores',()=>{
+  const casos = [
+    ['web',1,'Tests  1 failed (1)\nAssertionError: expected 1 to be 2'],
+    ['net',2,'failed Sim.Tests.Caso (4ms)\nAssert.Equal() Failure\ntotal: 1\nfailed: 1\nsucceeded: 0\nskipped: 0'],
+    ['node',1,"not ok 1 - prueba\n  code: 'ERR_ASSERTION'\n# fail 1"],
+  ];
+  for (const [tipo,codigo,stdout] of casos) {
+    exigirRojo(tipo,{codigo,stdout});
+    assert.throws(()=>exigirRojo(tipo,{codigo,stdout:stdout.replace(/AssertionError|Assert.Equal|ERR_ASSERTION/,'IOError')}));
+    assert.throws(()=>exigirRojo(tipo,{codigo,stdout,cortado:true}));
+  }
+});
+
+test('mide reintentos, tiempo, devoluciones y sesiones sin duplicar consumo ni inferir tarifas',()=>{
+  const datos = consumo('claude','sesion1',JSON.stringify({usage:{input_tokens:7,output_tokens:2,cache_read_input_tokens:1},total_cost_usd:0.2}));
+  const segundo = consumo('codex','sesion2',JSON.stringify({usage:{input_tokens:6,output_tokens:2}}));
+  const eventos = [
+    {tipo:'inicio',fecha:1000},{tipo:'verificar',ms:2000,ok:false},{tipo:'verificar',ms:3000,ok:true},
+    {tipo:'entrega',fecha:61000},{tipo:'liberar',fecha:62000},
+    {tipo:'revision',vuelta:1,hallazgos:3},{tipo:'revision',vuelta:1,hallazgos:2},
+    {tipo:'consumo',...datos},{tipo:'consumo',...datos}
+  ].map(e=>({...e,key}));
+  assert.ok(resumir(eventos).includes('1.0 | 0 | 1 | 2 | 1 | 5.0 | 2 | 1 | 10 | 0.2000'));
+  assert.match(resumir(eventos),/1 con devoluciones de 1 revisados/);
+  assert.ok(resumir([...eventos,{key,tipo:'consumo',...segundo}]).includes('18 | sin dato'));
+  assert.throws(()=>consumo('manual','sesion3','{"tokensEntrada":2,"tokensSalida":-3}'));
+  assert.throws(()=>consumo('claude','sesion4','{}'));
+});
+
+test('verificar otra vez y fallar invalida el verde previo y un error sin rojo no se entrega',async t=>{
+  const {ejecutar,poner} = await entorno(t);
+  await ejecutar(['iniciar',key,service,prueba]);
+  await poner(service,'class ReadingService { int n; }');
+  await assert.rejects(ejecutar(['rojo',key]),/antes/i);
+  await ejecutar(['verificar',key],async()=>({codigo:0,stdout:'total: 1\nfailed: 0\nsucceeded: 1\nskipped: 0'}));
+  await assert.rejects(ejecutar(['entregar',key]),/rojo/i);
+  await assert.rejects(ejecutar(['verificar',key],async()=>({codigo:1})),/Falló/);
+  await assert.rejects(ejecutar(['entregar',key]),/verific/i);
+});

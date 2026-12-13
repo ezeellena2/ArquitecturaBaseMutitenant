@@ -45,6 +45,8 @@ Hoy el esquema `hangfire` **no sale de una migración de EF**: lo crea `Hangfire
 
 ## 3. Varias copias y dos versiones (B6 y B7)
 
+Lo que la base dejó para el apagado y las dos versiones está en el [backlog](../backlog.md#queda-afuera-de-la-segunda-parte-de-la-base): se toma acá.
+
 ### 3.1 Los avisos en vivo cortan al apagar (B6)
 
 `Api/Notifications/LiveNoticeStreamResult.cs` y el stream del asistente (`Api/Modules/Assistant/AssistantStreamResult.cs`) solo miran `RequestAborted`. En el apagado, Kestrel espera a que terminen los pedidos abiertos hasta que vence `ShutdownTimeout`, y cada pestaña con sesión tiene un aviso en vivo abierto. Con una sola pestaña, el apagado se come los 30 s y Hangfire, Wolverine y el outbox reciben el token ya vencido: los trabajos se cortan sin terminar.

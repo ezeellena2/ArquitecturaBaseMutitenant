@@ -1,0 +1,43 @@
+name: Pruebas de mutantes
+
+# KAN-686: cambia a propósito el código de Domain y cuenta qué cambios no hacen fallar ningún test. Tarda, así que corre
+# una vez por semana y a pedido, nunca en un PR. El informe queda como artefacto.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stryker:
+    name: Stryker sobre Domain
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: scripts/datos-de-referencia/.node-version
+
+      - name: Correr los mutantes
+        run: node scripts/mutantes.mjs
+
+      - name: Guardar el informe
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutantes-back
+          path: .local/mutantes
+          # .local/ es una carpeta oculta: sin esto la subida la saltea.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

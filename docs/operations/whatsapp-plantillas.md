@@ -108,6 +108,22 @@ Las revisiones de categoría y la apelación se solicitaron desde WhatsApp Manag
 5. El módulo E8 ya define las 16 claves y sus nombres predeterminados en `WhatsAppTemplateOptions` (`WhatsAppOptions.cs`), y el orden de parámetros en `WhatsAppTemplateCatalog.cs`, bajo `Infrastructure/Modules/WhatsApp/`. Una instalación puede sobrescribir el nombre con `WhatsApp:Templates:<Clave>` no secreta. Esto configura el envío; no crea ni aprueba la plantilla en Meta.
 6. Tests del catálogo verifican 16 nombres, ambas culturas, variante seleccionada y orden del payload. Una prueba del flujo real al celular de prueba debe recibir el mensaje y su evento delivered por el túnel, según la puerta E8.
 
+## Plantillas con documento
+
+Una plantilla Utility o Marketing puede llevar un PDF en el encabezado (`HeaderFormat`). Las crea la organización y se ofrecen en las reglas de Formularios que adjuntan el comprobante; chats y difusiones sin adjunto las descartan.
+
+- **El alta** (`WhatsAppTemplateDocumentUpload`): la app sube a Meta su propio PDF de ejemplo, generado en el momento y sin datos de ninguna organización, con `POST /<APP_ID>/uploads` y después `POST /upload:<sesión>`, que devuelve el handle `h`. La plantilla va a `POST /<WABA>/message_templates` con `{"type":"HEADER","format":"DOCUMENT","example":{"header_handle":["<h>"]}}`. Meta acepta solo PDF de ejemplo y revisa la plantilla en hasta 24 horas. Necesita `WhatsApp:AppId`.
+- **El envío** lleva el documento por su id de `/media` o por un enlace público.
+- **El flag:** `WhatsApp:EnableDocumentTemplateCreation` (apagado por defecto) abre el alta. Se prende recién cuando todas las imágenes que se pueden desplegar o revertir conocen `HeaderFormat` ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)) y pasó la prueba real de abajo. Apagado, el alta responde el rechazo `document_templates_disabled`.
+
+**La prueba real con Meta** (I1 de la E10, pendiente en el [backlog](../backlog.md#controles-con-meta-real-pendientes)). La hace el usuario con la cuenta de desarrollo, que necesita su medio de pago (sin él, Meta responde 131042); ninguna clave pasa por un agente:
+1. En business.facebook.com, **WhatsApp Manager › Administrar plantillas › Crear plantilla**: «Utilidad», nombre `prueba_documento_e21`, idioma «Español (ARG)», encabezado «Documento» con un PDF cualquiera y el cuerpo `Hola {{1}}, te mandamos el comprobante {{2}}.`, con los ejemplos «Ana» y «VIS-000001». Enviar y esperar «Activa».
+2. En developers.facebook.com/tools/explorer, elegir la app, **Get User Access Token** con `whatsapp_business_messaging` y **Generate Access Token**.
+3. `POST <id del número>/messages` (el id está en **App Dashboard › WhatsApp › Configuración de la API**) con `{"messaging_product":"whatsapp","to":"<tu número>","type":"template","template":{"name":"prueba_documento_e21","language":{"code":"es_AR"},"components":[{"type":"header","parameters":[{"type":"document","document":{"link":"<un PDF público>"}}]},{"type":"body","parameters":[{"type":"text","text":"Ana"},{"type":"text","text":"VIS-000001"}]}]}}`. El PDF tiene que llegar al teléfono.
+4. Repetir con `"text":"Ana\nGómez"` y anotar el código: Meta da 132018 a un parámetro inválido.
+
+Con la plantilla aprobada, el PDF recibido y el código del paso 4, se prende el flag.
+
 ## Reglas
 
 - Nunca mensaje libre fuera de las 24 horas ni usar delivered para iniciar esa ventana.

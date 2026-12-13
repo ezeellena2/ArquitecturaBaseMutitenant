@@ -101,6 +101,148 @@ public sealed partial class BuildConfigurationTests
             "El formato se verifica antes de compilar.");
     }
 
+    /// <summary>
+    /// KAN-683: NuGetAudit viene prendido con el SDK y, con las advertencias como errores, una dependencia con una falla
+    /// conocida corta el restore (NU1901 a NU1904). Nada más lo frena: <c>dotnet list package --vulnerable</c> sale con 0.
+    /// Apagarlo, subir su nivel o sacar sus avisos de los errores es una decisión, no un arreglo; un aviso sin arreglo se
+    /// calla de a uno con <c>NuGetAuditSuppress</c> (configuracion.md).
+    /// </summary>
+    [Fact]
+    public void Known_vulnerabilities_keep_breaking_the_nuget_restore()
+    {
+        var root = SolutionRoot.FullPath;
+        var files = Directory.EnumerateFiles(root)
+            .Concat(new[] { "src", "tests", "tools", ".github" }
+                .Select(folder => Path.Combine(root, folder))
+                .Where(Directory.Exists)
+                .SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)))
+            .Where(file => Path.GetExtension(file).ToUpperInvariant() is ".PROPS" or ".TARGETS" or ".CSPROJ" or ".RSP" or ".YML"
+                || Path.GetFileName(file).Equals("nuget.config", StringComparison.OrdinalIgnoreCase))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+
+        var weakened = files.SelectMany(file => NugetAuditWeakenings(File.ReadAllText(file))
+            .Select(setting => $"{Path.GetRelativePath(root, file)}: {setting}"));
+
+        Assert.Empty(weakened);
+        var props = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
+        Assert.Equal("true", Assert.Single(props.Descendants("TreatWarningsAsErrors")).Value);
+    }
+
+    [Theory]
+    [InlineData("<NuGetAudit>false</NuGetAudit>")]
+    [InlineData("<NuGetAudit Condition=\"'$(Configuration)' == 'Release'\">false</NuGetAudit>")]
+    [InlineData("<TreatWarningsAsErrors Condition=\"'$(CI)' == 'true'\">false</TreatWarningsAsErrors>")]
+    [InlineData("dotnet restore -nowarn:NU1903")]
+    [InlineData("<NuGetAuditLevel>critical</NuGetAuditLevel>")]
+    [InlineData("<NuGetAuditMode>direct</NuGetAuditMode>")]
+    [InlineData("<NoWarn>$(NoWarn);NU1903</NoWarn>")]
+    [InlineData("<WarningsNotAsErrors>NU1901;NU1902</WarningsNotAsErrors>")]
+    [InlineData("<WarningsNotAsErrors>\n  NU1903\n</WarningsNotAsErrors>")]
+    [InlineData("<NoWarn>\n  $(NoWarn);\n  NU1903\n</NoWarn>")]
+    [InlineData("NoWarn: \"CS1591;NU1903\"")]
+    [InlineData("env:\n  NoWarn: >-\n    CS1591;\n    NU1903\n")]
+    [InlineData("env:\n  NoWarn: >- # motivo\n    NU1903\n")]
+    [InlineData("<PackageReference Include=\"Newtonsoft.Json\" NoWarn=\"NU1904\" />")]
+    [InlineData("<TreatWarningsAsErrors>false</TreatWarningsAsErrors>")]
+    [InlineData("-p:NuGetAudit=false")]
+    [InlineData("run: dotnet restore -p:TreatWarningsAsErrors=false")]
+    [InlineData("NuGetAudit: 'false'")]
+    [InlineData("<auditSources><clear /></auditSources>")]
+    public void Nuget_audit_check_detects_each_way_of_weakening_it(string setting) =>
+        Assert.NotEmpty(NugetAuditWeakenings(setting));
+
+    [Theory]
+    [InlineData("<NuGetAudit>true</NuGetAudit>")]
+    [InlineData("<NuGetAuditLevel>low</NuGetAuditLevel>")]
+    [InlineData("<WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>")]
+    [InlineData("<NoWarn>$(NoWarn);CS1591</NoWarn>\n<WarningsAsErrors>\n  NU1903\n</WarningsAsErrors>")]
+    [InlineData("env:\n  NoWarn: CS1591\n  WarningsAsErrors: NU1903\n")]
+    [InlineData("env:\n  NoWarn: >-\n    CS1591\n  WarningsAsErrors: NU1903\n")]
+    [InlineData("- run: dotnet restore -p:NoWarn=CS1591\n- run: dotnet restore -p:WarningsAsErrors=NU1903")]
+    [InlineData("<NuGetAudit Condition=\"'$(Configuration)' == 'Release'\">true</NuGetAudit>")]
+    [InlineData("<NuGetAuditSuppress Include=\"https://github.com/advisories/GHSA-xxxx-xxxx-xxxx\" />")]
+    [InlineData("<!-- Fijada por un aviso de NuGetAudit (NU1903). -->")]
+    public void Nuget_audit_check_accepts_the_defaults_and_a_single_suppression(string setting) =>
+        Assert.Empty(NugetAuditWeakenings(setting));
+
+    [Fact]
+    public void Backend_ci_audits_the_npm_dependencies_of_the_reference_data_generator()
+    {
+        var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
+
+        AssertAuditStepAlwaysBlocks(workflow, "Buscar dependencias con fallas conocidas del generador de datos");
+        Assert.Matches(@"working-directory: scripts/datos-de-referencia\r?\n\s+run: npm audit --audit-level=high\r?\n", workflow);
+    }
+
+    [Fact]
+    public void Front_ci_audits_its_npm_dependencies_when_the_sibling_checkout_is_present()
+    {
+        var workflowPath = Path.GetFullPath(Path.Combine(
+            SolutionRoot.FullPath, "..", "ArquitecturaBaseMutitenantFront", ".github", "workflows", "ci.yml"));
+        if (!File.Exists(workflowPath))
+        {
+            Console.WriteLine("Front checkout absent; skipping the cross-repository npm audit check.");
+            return;
+        }
+
+        var workflow = File.ReadAllText(workflowPath);
+        AssertAuditStepAlwaysBlocks(workflow, "Buscar dependencias con fallas conocidas");
+        Assert.Matches(@"(?m)^\s+run: npm audit --audit-level=high\r?$", workflow);
+    }
+
+    // El paso corre aunque falle uno anterior (si no, un rojo de los tests tapa el aviso) y su falla frena el job.
+    private static void AssertAuditStepAlwaysBlocks(string workflow, string stepName)
+    {
+        var step = Regex.Match(workflow, $@"(?ms)^(?<indent>[ \t]+)- name: {Regex.Escape(stepName)}\r?$.*?(?=^(?!\k<indent>\s)[ \t]*\S|\z)");
+        Assert.True(step.Success, $"Falta el paso «{stepName}».");
+        Assert.Matches(@"(?m)^\s+if: \$\{\{ !cancelled\(\) \}\}\r?$", step.Value);
+        Assert.DoesNotMatch(@"(?m)^\s+continue-on-error:", step.Value);
+    }
+
+    /// <summary>
+    /// KAN-686: la cobertura se publica sin umbral y los mutantes tardan demasiado para un PR, así que van aparte, una vez por
+    /// semana y a pedido (tests.md).
+    /// </summary>
+    [Fact]
+    public void Backend_ci_publishes_coverage_and_runs_mutation_testing_only_on_schedule_or_demand()
+    {
+        var workflows = Path.Combine(SolutionRoot.FullPath, ".github", "workflows");
+        var ci = File.ReadAllText(Path.Combine(workflows, "ci.yml"));
+
+        Assert.Contains("--coverage-output-format cobertura", ci, StringComparison.Ordinal);
+        Assert.Contains("node scripts/cobertura/resumen.mjs TestResults/cobertura >> \"$GITHUB_STEP_SUMMARY\"", ci, StringComparison.Ordinal);
+        Assert.Contains("name: cobertura-back", ci, StringComparison.Ordinal);
+        Assert.DoesNotContain("mutantes", ci, StringComparison.OrdinalIgnoreCase);
+        var mutants = File.ReadAllText(Path.Combine(workflows, "mutantes.yml"));
+        AssertRunsOnlyOnScheduleOrDemand(mutants);
+        Assert.Contains("run: node scripts/mutantes.mjs", mutants, StringComparison.Ordinal);
+        AssertActionPins(mutants, ["checkout", "setup-dotnet", "setup-node", "upload-artifact"]);
+    }
+
+    [Fact]
+    public void Front_ci_publishes_coverage_and_runs_mutation_testing_only_on_schedule_or_demand_when_the_sibling_checkout_is_present()
+    {
+        var workflows = Path.GetFullPath(Path.Combine(
+            SolutionRoot.FullPath, "..", "ArquitecturaBaseMutitenantFront", ".github", "workflows"));
+        if (!Directory.Exists(workflows))
+        {
+            Console.WriteLine("Front checkout absent; skipping the cross-repository coverage and mutation check.");
+            return;
+        }
+
+        var ci = File.ReadAllText(Path.Combine(workflows, "ci.yml"));
+        // La cobertura va en su trabajo, solo en main: instrumentar hace vencer tests y no puede frenar un PR.
+        Assert.Matches(@"(?m)^  cobertura:\r?\n    if: github\.event_name == 'push' && github\.ref == 'refs/heads/main'\r?$", ci);
+        Assert.Contains("run: npm test -- --coverage", ci, StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^\s+run: npm test\r?$", ci);
+        Assert.DoesNotContain("mutantes", ci, StringComparison.OrdinalIgnoreCase);
+        var mutants = File.ReadAllText(Path.Combine(workflows, "mutantes.yml"));
+        AssertRunsOnlyOnScheduleOrDemand(mutants);
+        Assert.Contains("run: npm run mutantes", mutants, StringComparison.Ordinal);
+        AssertActionPins(mutants, ["checkout", "setup-node", "upload-artifact"], FrontActionPins());
+    }
+
     [Fact]
     public void Front_ci_pins_the_same_official_actions_when_the_sibling_checkout_is_present()
     {
@@ -112,12 +254,7 @@ public sealed partial class BuildConfigurationTests
             return;
         }
 
-        // El front sigue en checkout v4.2.2: la suba a v7.0.1 (f747be02d) fue solo del back.
-        AssertActionPins(File.ReadAllText(workflowPath), ["checkout", "setup-node"],
-            new Dictionary<string, (string Sha, string Version)>(ActionPins, StringComparer.Ordinal)
-            {
-                ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
-            });
+        AssertActionPins(File.ReadAllText(workflowPath), ["checkout", "setup-node", "upload-artifact"], FrontActionPins());
     }
 
     /// <summary>
@@ -253,6 +390,10 @@ public sealed partial class BuildConfigurationTests
         Assert.True(checkedResources > 0, "Expected at least one EmbeddedResource using %(RecursiveDir).");
     }
 
+    // Los comentarios no apagan nada. Las tres propiedades de NuGetAudit solo pueden repetir el valor que ya trae el SDK.
+    private static List<string> NugetAuditWeakenings(string content) =>
+        [.. AuditWeakening().Matches(XmlOrYamlComment().Replace(content, string.Empty)).Select(match => match.Value)];
+
     private static Dictionary<string, List<string>> EditorConfigSections(IEnumerable<string> lines)
     {
         var sections = new Dictionary<string, List<string>>(StringComparer.Ordinal) { [""] = [] };
@@ -278,10 +419,35 @@ public sealed partial class BuildConfigurationTests
         return sections;
     }
 
+    // El front sigue en checkout v4.2.2: la suba a v7.0.1 fue solo del back.
+    private static Dictionary<string, (string Sha, string Version)> FrontActionPins() =>
+        new(ActionPins, StringComparer.Ordinal)
+        {
+            ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
+        };
+
+    [Fact]
+    public void A_blank_line_inside_on_does_not_hide_a_trigger()
+    {
+        AssertRunsOnlyOnScheduleOrDemand("on:\n  schedule:\n    - cron: '0 6 * * 1'\n\n  workflow_dispatch:\n\njobs:\n");
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            AssertRunsOnlyOnScheduleOrDemand("on:\n  schedule:\n    - cron: '0 6 * * 1'\n  workflow_dispatch:\n\n  pull_request:\n\njobs:\n"));
+    }
+
+    private static void AssertRunsOnlyOnScheduleOrDemand(string workflow)
+    {
+        // Los disparadores son las claves con dos espacios de sangría dentro de `on:`; un renglón vacío no cierra el bloque.
+        var on = Regex.Match(workflow, @"^on:\r?\n(?<block>(?:(?:[ \t]+[^\r\n]*)?\r?\n)+)",
+            RegexOptions.CultureInvariant | RegexOptions.Multiline);
+        var triggers = Regex.Matches(on.Groups["block"].Value, @"^  (?<name>\w+):", RegexOptions.CultureInvariant | RegexOptions.Multiline)
+            .Select(match => match.Groups["name"].Value);
+
+        Assert.Equal(["schedule", "workflow_dispatch"], triggers);
+    }
+
     private static void AssertActionPins(string workflow, IReadOnlyCollection<string> expectedActions,
         Dictionary<string, (string Sha, string Version)>? pins = null)
     {
-        pins ??= ActionPins;
         // Cada trabajo del CI usa sus acciones: la misma puede aparecer varias veces, siempre fijada al mismo commit.
         var matches = ActionReference().Matches(workflow);
         Assert.Equal(expectedActions.Order(StringComparer.Ordinal),
@@ -290,7 +456,7 @@ public sealed partial class BuildConfigurationTests
         {
             var action = match.Groups["action"].Value;
             Assert.Contains(action, expectedActions);
-            var expected = pins[action];
+            var expected = (pins ?? ActionPins)[action];
             Assert.Equal(expected.Sha, match.Groups["sha"].Value);
             Assert.Equal(expected.Version, match.Groups["version"].Value);
         }
@@ -298,6 +464,18 @@ public sealed partial class BuildConfigurationTests
 
     [GeneratedRegex(@"\buses:\s+actions/(?<action>[\w-]+)@(?<sha>[^\s#]+)(?:\s+#\s+(?<version>v[\d.]+))?", RegexOptions.CultureInvariant)]
     private static partial Regex ActionReference();
+
+    // Después del nombre va «=» o «:» (CLI o YAML) o el cierre de la etiqueta XML, con atributos como Condition o sin ellos.
+    // Los avisos NU19xx cuentan solo en NoWarn o WarningsNotAsErrors: en WarningsAsErrors siguen siendo errores. El valor de un elemento XML puede ocupar varias líneas; el de un atributo, la CLI o YAML se lee hasta el fin del valor, y un bloque de YAML (`|` o `>`), en las líneas con más sangría que su clave.
+    [GeneratedRegex(@"\bNuGetAudit\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?true\b)[^<\s]+|\bNuGetAuditLevel\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?low\b)[^<\s]+"
+        + @"|\bNuGetAuditMode\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?all\b)[^<\s]+|\bTreatWarningsAsErrors\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*[""']?false\b"
+        + @"|<(?:NoWarn|WarningsNotAsErrors)\b[^<>]*>[^<]*?\bNU19\d\d\b|\b(?:NoWarn|WarningsNotAsErrors)\b\s*[=:]\s*(?:""[^""<]*?|'[^'<]*?|[^\s<]*?)\bNU19\d\d\b|<auditSources\b"
+        + @"|^(?<indent>[ \t]*)(?:NoWarn|WarningsNotAsErrors)[ \t]*:[ \t]*[|>][+-]?\d?[ \t]*(?:#[^\r\n]*)?\r?\n(?:\k<indent>[ \t][^\r\n]*\r?\n)*?\k<indent>[ \t][^\r\n]*?\bNU19\d\d\b",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex AuditWeakening();
+
+    [GeneratedRegex(@"<!--.*?-->|^\s*#[^\r\n]*", RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.Multiline)]
+    private static partial Regex XmlOrYamlComment();
 
     [GeneratedRegex(@"^\s*CA1502\s*:\s*(?<value>\d+)\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex ComplexityThreshold();

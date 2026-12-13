@@ -8,6 +8,8 @@ public interface IAssistantTurnRepository
 {
     Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct);
     Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct);
+    /// <summary>El vencimiento del lease de un turno que todavía corre con su lease vivo, o null (KAN-709).</summary>
+    Task<DateTime?> FindLiveLeaseExpiryAsync(Guid turnId, DateTime nowUtc, CancellationToken ct);
     Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct);
     Task<AssistantTurnWork?> GetWorkAsync(Guid turnId, bool forUpdate, CancellationToken ct);
     Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct);
