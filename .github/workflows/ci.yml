@@ -104,6 +104,8 @@ jobs:
 
       # KAN-683: NuGet ya corta el restore ante una falla conocida (NuGetAudit); npm no, así que se audita acá.
       - name: Buscar dependencias con fallas conocidas del generador de datos
+        # Corre aunque falle un paso anterior: un rojo de los tests no tapa un aviso nuevo.
+        if: ${{ !cancelled() }}
         working-directory: scripts/datos-de-referencia
         run: npm audit --audit-level=high
 

@@ -171,6 +171,7 @@ public sealed partial class BuildConfigurationTests
     {
         var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
 
+        AssertAuditStepAlwaysBlocks(workflow, "Buscar dependencias con fallas conocidas del generador de datos");
         Assert.Matches(@"working-directory: scripts/datos-de-referencia\r?\n\s+run: npm audit --audit-level=high\r?\n", workflow);
     }
 
@@ -185,7 +186,18 @@ public sealed partial class BuildConfigurationTests
             return;
         }
 
-        Assert.Matches(@"(?m)^\s+run: npm audit --audit-level=high\r?$", File.ReadAllText(workflowPath));
+        var workflow = File.ReadAllText(workflowPath);
+        AssertAuditStepAlwaysBlocks(workflow, "Buscar dependencias con fallas conocidas");
+        Assert.Matches(@"(?m)^\s+run: npm audit --audit-level=high\r?$", workflow);
+    }
+
+    // El paso corre aunque falle uno anterior (si no, un rojo de los tests tapa el aviso) y su falla frena el job.
+    private static void AssertAuditStepAlwaysBlocks(string workflow, string stepName)
+    {
+        var step = Regex.Match(workflow, $@"(?ms)^(?<indent>[ \t]+)- name: {Regex.Escape(stepName)}\r?$.*?(?=^(?!\k<indent>\s)[ \t]*\S|\z)");
+        Assert.True(step.Success, $"Falta el paso «{stepName}».");
+        Assert.Matches(@"(?m)^\s+if: \$\{\{ !cancelled\(\) \}\}\r?$", step.Value);
+        Assert.DoesNotMatch(@"(?m)^\s+continue-on-error:", step.Value);
     }
 
     [Fact]
@@ -392,7 +404,7 @@ public sealed partial class BuildConfigurationTests
     // Después del nombre va «=» o «:» (CLI o YAML) o el cierre de la etiqueta XML, con atributos como Condition o sin ellos.
     // Los avisos NU19xx cuentan solo en NoWarn o WarningsNotAsErrors: en WarningsAsErrors siguen siendo errores. El valor de un elemento XML puede ocupar varias líneas; el de un atributo, la CLI o YAML se lee hasta el fin del valor, y un bloque de YAML (`|` o `>`), en las líneas con más sangría que su clave.
     [GeneratedRegex(@"\bNuGetAudit\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?true\b)[^<\s]+|\bNuGetAuditLevel\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?low\b)[^<\s]+"
-        + @"|\bNuGetAuditMode\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?all\b)[^<\s]+|TreatWarningsAsErrors\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*[""']?false\b"
+        + @"|\bNuGetAuditMode\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?all\b)[^<\s]+|\bTreatWarningsAsErrors\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*[""']?false\b"
         + @"|<(?:NoWarn|WarningsNotAsErrors)\b[^<>]*>[^<]*?\bNU19\d\d\b|\b(?:NoWarn|WarningsNotAsErrors)\b\s*[=:]\s*(?:""[^""<]*?|'[^'<]*?|[^\s<]*?)\bNU19\d\d\b|<auditSources\b"
         + @"|^(?<indent>[ \t]*)(?:NoWarn|WarningsNotAsErrors)[ \t]*:[ \t]*[|>][+-]?\d?[ \t]*(?:#[^\r\n]*)?\r?\n(?:\k<indent>[ \t][^\r\n]*\r?\n)*?\k<indent>[ \t][^\r\n]*?\bNU19\d\d\b",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Multiline)]
