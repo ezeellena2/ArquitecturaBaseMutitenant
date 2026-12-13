@@ -1,6 +1,6 @@
 # E25 · Documentos por WhatsApp (spec)
 
-**Estado:** código listo el 2026-12-12. La E25 incorpora la lectura y carga de documentos, la autoría desde el Asistente y los catálogos por aprobar. El [recorrido operativo](../../backlog.md#verificación-de-la-etapa-25-documentos) queda pendiente. La prueba con Meta y el proveedor de IA reales se hace en I1 de E10 antes de habilitar el canal. Rigen las ADR [0056](../../decisions/0056-lectura-de-documentos-con-ia.md) y [0057](../../decisions/0057-la-ia-propone-y-una-persona-crea.md).
+**Estado:** verificada el 2026-12-13. La E25 incorpora la lectura y carga de documentos, la autoría desde el Asistente y los catálogos por aprobar. El [recorrido operativo](../../backlog.md#verificación-de-la-etapa-25-documentos) pasó a 1440 y 390 px con proveedores simulados. La prueba con Meta y el proveedor de IA reales se hace en I1 de E10 antes de habilitar el canal. Rigen las ADR [0056](../../decisions/0056-lectura-de-documentos-con-ia.md) y [0057](../../decisions/0057-la-ia-propone-y-una-persona-crea.md).
 
 **Partes.** Esta spec no entra en un solo archivo, así que sigue en otros, con las mismas secciones. Lo que no está en la tabla está acá.
 
