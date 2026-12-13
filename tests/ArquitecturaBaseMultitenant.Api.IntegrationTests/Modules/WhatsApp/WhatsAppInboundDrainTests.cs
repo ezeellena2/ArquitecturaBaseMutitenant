@@ -38,8 +38,10 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
     private const string Secret = "drain-webhook-fixture-secret";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private static readonly TimeSpan SignalBound = TimeSpan.FromSeconds(5);
+
     [Fact]
-    public async Task Webhook_message_is_processed_in_under_one_second_via_transactional_drain_signal()
+    public async Task Webhook_message_is_processed_by_the_transactional_drain_signal_long_before_the_poll()
     {
         var phoneNumberId = "drain-fast-" + Guid.NewGuid().ToString("N")[..12];
         var consumer = new NotifyingInboundConsumer(phoneNumberId);
@@ -60,7 +62,7 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         });
         using var client = host.CreateClient();
 
-        // Calienta LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir (< 1 s).
+        // Calienta LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir.
         var warmupWamid = "wamid.warmup." + Guid.NewGuid().ToString("N");
         var warmupWaiter = consumer.WaitForAsync(warmupWamid);
         using (var warmup = await PostSignedWebhookAsync(client, phoneNumberId, "+5491140000001", warmupWamid, "Calentamiento"))
@@ -79,12 +81,14 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        await measuredWaiter.WaitAsync(TimeSpan.FromSeconds(1), Ct);
+        // Lo que se prueba es que entra por la señal y no por la consulta de respaldo (30 s). Localmente tarda menos de 1 s;
+        // el tope de 5 s deja margen a un runner cargado del CI, donde 1 s fallaba sin que la señal faltara (13/12).
+        await measuredWaiter.WaitAsync(SignalBound, Ct);
         stopwatch.Stop();
 
         Assert.True(
-            stopwatch.Elapsed < TimeSpan.FromSeconds(1),
-            $"La entrada del webhook tardó {stopwatch.Elapsed.TotalMilliseconds:F0} ms; debía procesarse en menos de 1 s.");
+            stopwatch.Elapsed < SignalBound,
+            $"La entrada del webhook tardó {stopwatch.Elapsed.TotalMilliseconds:F0} ms; por la señal debía procesarse en menos de {SignalBound.TotalSeconds:F0} s.");
 
         await using var verify = host.Services.CreateAsyncScope();
         var row = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()

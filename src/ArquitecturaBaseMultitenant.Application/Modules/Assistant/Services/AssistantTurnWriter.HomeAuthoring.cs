@@ -24,9 +24,8 @@ internal sealed partial class AssistantTurnWriter
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (!work.TrySealAuthoringHandoff(selected.Value.Handoff, lease, sequence, nowUtc))
             return AssistantErrors.TurnInProgress;
+        // KAN-709: sin guardia propia. La del claim despierta antes de este vencimiento, ve el lease vivo y se reagenda sola.
         work.Renew(nowUtc, signals.LeaseDuration);
-        // Se confirma junto al lease del pase. El guardia de la llamada anterior puede despertar antes de este vencimiento.
-        await signals.ScheduleGuardAsync(id, ct);
         return Result.Success();
     }
 }

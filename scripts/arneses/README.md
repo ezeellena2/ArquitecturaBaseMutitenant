@@ -8,10 +8,78 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 | Arnés | Qué hace | Repos |
 |---|---|---|
+| `coordinador` | cruza KAN con PR abiertos, commits y cambios locales. Agrupa las revisiones y propone trabajo sin tomar tickets | back y front |
+| `regresiones` | prueba el lector de Excel y el servicio de autocarga de E25 en memoria, sin pagar un proveedor | back |
 | `realinear-docs` | alinea docs y punteros con el código: corrige rutas, símbolos, `arbol.md`, punteros e índices; crea y borra lo que quedó viejo | back y front |
 | `estado-docs` | dice qué documentos quedaron viejos, terminaron o están fuera de formato: el código de una ficha funcional que cambió después, los planes de etapas cerradas, lo que anuncia una etapa que ya cerró y lo que nadie enlaza. Solo informa, con `--detectar` | back |
 | `alinear-etapas` | controla que las etapas que faltan programar estén completas y alineadas: secciones de cada spec, tableros contra el lienzo, permisos, decisiones, enlaces, orden de las etapas y estados, y que lo que el backlog pone antes de una etapa pendiente lo tome un plan. Solo informa, con `--detectar` | back (lee el lienzo del front) |
 | `conformidad` | lo que no está en la spec no entra: de los commits con `Tarea: <clave>/`, marca las tablas y columnas de las migraciones nuevas, los códigos de error, los permisos, las funcionalidades, las rutas del contrato exportado (o de los controllers), los caminos del router y los componentes nuevos de `src/shared/ui/` que el plan, su spec y sus partes no nombran. Solo informa, con `--detectar --plan <ruta del plan>` | back y front |
+
+## Cómo elegir el siguiente arreglo
+
+Desde la raíz del back, con `JIRA_EMAIL`, `JIRA_TOKEN` y `GITHUB_TOKEN` en el entorno y acceso de lectura a KAN y ambos repos, corré
+
+```bash
+node scripts/arneses/coordinador/actualizar.mjs
+node scripts/arneses/arnes.mjs coordinador --detectar
+```
+
+Si usás conectores, pasá el corte completo por entrada estándar a `actualizar.mjs --stdin`. El JSON lleva `issues` (Jira con key y fields de summary, status, issuetype, parent, priority, description e issuelinks) y `prs` (todos los abiertos, cada uno con repo back o front, number y title). La fecha indica cuándo se importó. El archivo local conserva títulos, nombres de archivo y datos de planificación, sin cuerpos de PR, comentarios ni descripciones completas. Si falla la consulta, actualizá antes de elegir.
+
+Abrí `.local/arneses/coordinador/cola.md`. Revisá primero los casos sin PR identificado y tomá de a uno según [ticket](../../.agents/skills/ticket/SKILL.md). Ordena primero por tipo (errores antes que tareas) y prioridad. El último informe de regresiones de las últimas 24 horas desempata por cantidad de casos fallidos y luego se usa el número de KAN. Aparta decisiones de KAN-11, bloqueos entrantes abiertos, menciones en títulos de PR o en los últimos 200 commits por repo y coincidencias de archivo con cambios locales o trabajo en curso. Las coincidencias por nombre pueden ser parciales o falsas. Verificá el ticket y el código. Un corte de más de 24 horas deja de sugerir candidatos.
+
+## Flujo de un ticket
+
+La [guía versionada](../../.agents/skills/ticket/SKILL.md) define el proceso y los estados. Este apartado solo describe la herramienta. Desde el back, ante una divergencia revisá los cambios locales de `.claude/skills/ticket` y `.claude/skills/pr` contra `.agents/skills/`. `node scripts/arneses/coordinador/ticket.mjs sincronizar` actualiza esas dos guías y el estándar de tickets. Volvé a leer la fuente si la sesión empezó con una copia vieja.
+
+El ejemplo usa una clave ficticia. Reemplazá la clave y las rutas por las del caso. Actualizá el corte como se indica arriba y confirmá quién trabaja en Jira. No pegues texto del ticket como comando.
+
+```bash
+node scripts/arneses/coordinador/ticket.mjs preparar KAN-90001
+node scripts/arneses/coordinador/ticket.mjs iniciar KAN-90001 back/src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleService.cs back/tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Roles/RoleServiceTests.cs
+node scripts/arneses/coordinador/ticket.mjs ampliar KAN-90001 front/src/areas/business/roles/pages/RoleEditorPage.tsx front/src/areas/business/roles/pages/RoleEditorPage.test.tsx
+# Antes del arreglo, con las pruebas permanentes ya escritas
+node scripts/arneses/coordinador/ticket.mjs rojo KAN-90001
+# Después del arreglo
+node scripts/arneses/coordinador/ticket.mjs revisar KAN-90001
+node scripts/arneses/coordinador/ticket.mjs verificar KAN-90001
+node scripts/arneses/coordinador/ticket.mjs entregar KAN-90001
+node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
+```
+
+| Acción | Qué comprueba |
+|---|---|
+| `preparar` | Consulta archivos, planes, fichas, ADR, referencias y pruebas sin reservar. Admite rutas explícitas. |
+| `iniciar` y `ampliar` | Una reserva por checkout en `.local/arneses/coordinador/activo.json`. Usá rutas completas desde `back/` o `front/`. Ampliá antes de editar. |
+| `rojo` | Con solo los tests modificados, exige una aserción fallida por archivo. No acepta fallos de compilación, filtros vacíos ni excepciones de entorno. Para .NET se ejecuta la clase y para Vitest o Node, el archivo. Revisá que falle por el motivo esperado. |
+| `revisar` | Analiza rutas nuevas y cambios respecto de HEAD. Aparta archivos ya sucios al reservar. Las reglas y comprobaciones están en [controles.mjs](coordinador/controles.mjs). |
+| `verificar` | Ejecuta pruebas dirigidas y controles de arquitectura, build, TypeScript, lint o contratos según corresponda. Invalida la verificación previa. |
+| `entregar` | Exige verificación vigente, archivos y base sin cambios. Para lógica de C#, TS y scripts de arneses requiere pruebas permanentes en el repo correspondiente. En errores exige que sean las que fallaron antes. |
+| `liberar` | Quita la reserva incluso si se abandona. No da por aprobado el trabajo. |
+| `validar-pr KAN-90001 back <sha>` | Antes de publicar, compara base, rutas y contenido del commit individual con la entrega. Usá el SHA completo y repetí con `front` si corresponde. |
+| `revision KAN-90001 1 2` | Registra dos hallazgos que requieren corrección en la primera vuelta. Cero indica aprobación. Se reemplaza el dato de la misma vuelta. |
+| `metricas [KAN-90001]` | Resume tiempo transcurrido, controles, intentos, entregas, hallazgos, devoluciones y consumo registrado localmente. |
+
+Para importar consumo, pasá por entrada estándar la salida JSON de Claude o el JSONL de Codex a `node scripts/arneses/coordinador/ticket.mjs consumo KAN-90001 codex sesion1` (o `claude`). Usá solo una sesión atribuible al ticket. Para otras herramientas, `manual` lee un objeto con `tokensEntrada`, `tokensSalida` y `costoUsd` opcional. La misma sesión reemplaza el total anterior. Solo quedan contadores en `metricas.jsonl`. No se estiman tarifas ni horas de programación.
+
+El coordinador no escribe en Jira ni GitHub. La comprobación previa a publicar es local. La revisión independiente y CI siguen siendo necesarias. Pruebas del flujo incluidas en CI
+
+```bash
+node --test "scripts/arneses/coordinador/*.test.mjs"
+```
+
+## Cómo reproducir el piloto de Excel
+
+```bash
+node scripts/arneses/arnes.mjs regresiones --detectar --binarios
+node scripts/arneses/arnes.mjs regresiones --detectar --solucion
+```
+
+Elegí una modalidad. Con `--binarios` compila solo la prueba contra las bibliotecas Debug ya generadas en el proyecto de integración, que pueden estar atrasadas. Sin ese indicador usa una copia de HEAD en la fila pesada y compila el proyecto de prueba. `--solucion` incluye el build completo. Ninguna modalidad toma los cambios sin compilar del checkout.
+
+El control usa dos cobros normales. KAN-773 agrega un total con fórmula y prueba el límite de 50. KAN-774 reparte datos en dos hojas y prueba la primera vacía. KAN-758 comprueba si se intenta la tercera fila tras un rechazo local en la segunda. Quedan por verificar el transporte, la persistencia y la reclasificación de KAN-775. Al arreglar cada ticket, llevá el caso a los tests del área para que corra en CI.
+
+Ambos arneses son de solo detección. Salen con 0 sin hallazgos, 2 si hay casos para revisar y 1 si la corrida es inválida. Una falla de compilación, de control o de preparación nunca cuenta como defecto reproducido.
 
 ## Cómo se corre
 

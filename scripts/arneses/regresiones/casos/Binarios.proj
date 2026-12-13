@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Raiz>$(MSBuildThisFileDirectory)../../../../</Raiz>
+    <Pruebas>$(Raiz)tests/$(MSBuildProjectName)/</Pruebas>
+    <Bin>$(Pruebas)bin/Debug/$(TargetFramework)/</Bin>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ClosedXML" />
+    <Reference Include="$(Bin)ArquitecturaBaseMultitenant.Application.dll" />
+    <Reference Include="$(Bin)ArquitecturaBaseMultitenant.Domain.dll" />
+    <Reference Include="$(Bin)ArquitecturaBaseMultitenant.Infrastructure.dll" />
+    <Reference Include="$(Bin)ArquitecturaBaseMultitenant.Api.dll" />
+    <Compile Include="$(Pruebas)Files/PdfInspectionTestFactory.cs" />
+  </ItemGroup>
+</Project>

@@ -312,3 +312,21 @@ Los archivos que un operador sube al chat de WhatsApp (E18) y la carga y la corr
 Las operaciones de archivo de los catálogos de Formularios (E12, C11: la vista previa, aplicar y exportar) toman una barrera en PostgreSQL, que vale entre todas las copias también sin Redis: una por persona y, a la vez, a lo sumo `Forms:CatalogFiles:MaxPerOrganization` (2) por organización y `Forms:CatalogFiles:MaxPerInstallation` (4) en toda la instalación, validadas al arrancar. Sin lugar, 429 `Forms.CatalogImport.TooManyAtOnce` con `Retry-After`. Cada operación tiene plazos, para que una subida lenta no retenga los lugares (KAN-147): el cuerpo de la planilla llega en `Forms:CatalogFiles:BodyTimeout` (`00:02:00`) y, en HTTP/1.1, a 10 KiB/s como mínimo; el pedido entero dura a lo sumo `Forms:CatalogFiles:RequestTimeout` (`00:03:00`); pasado cualquiera de los dos, 408. La barrera deja de renovarse a los 5 minutos de tomada (`FormWorkLease.MaxDuration`) y vence sola aunque la conexión siga; al arrancar se valida que los dos plazos no pasen ese tope. Son topes técnicos de capacidad, no reglas de negocio (270).
 
 El Excel de las respuestas de Formularios (E15, B8) usa la misma barrera en su propio carril: una exportación a la vez por persona, que no frena ni la frena una operación de catálogo, y cuenta en los mismos lugares por organización y de la instalación; sin lugar, 429 `Forms.RecordExport.TooManyAtOnce` con `Retry-After`. Leer y escribir el archivo tiene a lo sumo `Forms:RecordExports:Budget` (`00:00:30`); pasado, 503 `Forms.RecordExport.TimedOut`, y la barrera se suelta. Al arrancar se valida que el plazo no pase `FormWorkLease.MaxDuration`. También es un tope técnico, no una regla de negocio.
+
+## Dependencias con fallas conocidas
+
+**Regla:** una dependencia con una falla de seguridad conocida frena el CI (KAN-683).
+
+| Dónde | Qué la frena | Desde qué gravedad |
+|---|---|---|
+| NuGet, directas y transitivas | NuGetAudit: el `dotnet restore` falla con NU1901 a NU1904, porque las advertencias son errores | baja |
+| npm del front y de `scripts/datos-de-referencia` | `npm audit --audit-level=high` en `ci.yml` | alta |
+
+`dotnet list package --vulnerable` sirve para mirar, no para frenar: sale con 0 aunque encuentre fallas. El CI corre solo con un push o un PR, así que una falla publicada sin movimiento en el repo se ve recién en la corrida siguiente, aunque no la haya traído ese cambio.
+
+**Cuando frena:**
+1. Subí el paquete a la versión corregida. En NuGet, una transitiva se fija en «Transitivas fijadas por seguridad» de `Directory.Packages.props`; en npm, con `overrides` en `package.json`.
+2. Si todavía no hay versión corregida, en NuGet callá ese aviso y solo ese, con su motivo y la fecha en un comentario: `<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-…" />`. npm no tiene algo así: ahí se suma un script con una lista de excepciones fechadas.
+3. Nunca apagues NuGetAudit, ni subas su nivel, ni saques NU190x de los errores.
+
+**Lo verifica** `BuildConfigurationTests` (NuGetAudit sin apagar y los pasos de `npm audit` en los dos CI).

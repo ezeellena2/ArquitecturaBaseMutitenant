@@ -56,6 +56,13 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
             .Where(Ready(nowUtc))
             .AnyAsync(ct);
 
+    public Task<DateTime?> FindLiveLeaseExpiryAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
+        db.Set<AssistantTurnWork>().AsNoTracking()
+            .Where(row => row.Id == turnId && row.ChannelId == null && row.Status == AssistantTurnStatus.Running
+                && row.LeaseExpiresAtUtc > nowUtc)
+            .Select(row => row.LeaseExpiresAtUtc)
+            .FirstOrDefaultAsync(ct);
+
     public async Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
     {
         db.RequireTransaction();

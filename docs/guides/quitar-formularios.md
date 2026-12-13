@@ -65,6 +65,7 @@ Con las carpetas del módulo se van sus namespaces y sus archivos, y del catálo
 | `Application/Modules/WhatsApp/Services/WhatsAppAttentionService.cs` | En la simulación retirás la consulta de `Permissions.Forms.RecordsRead`. Conservás siempre la respuesta sin explicación, campos ni prellenado de Formularios. |
 | `Api.IntegrationTests/Modules/Assistant/AssistantConversationAgentTests.cs` | Retirás los casos y dobles de propuesta de reglas de Formularios. Conservás las pruebas del proveedor simulado para el canal y los límites del asistente. |
 | `Api.IntegrationTests/Modules/WhatsApp/WhatsAppFormSendTests.Assistant.cs` y `Api.IntegrationTests/Modules/WhatsApp/WhatsAppFormSendTests.Suggestions.cs` | Salen los partials de envío asistido y aceptación de sugerencias junto con `WhatsAppFormSendTests.cs`. |
+| `Api.IntegrationTests/Modules/WhatsApp/WhatsAppAssistantListQueryCountTests.cs` | Las opciones de formulario de un agente salen de Formularios, pero `assistant/agent/form-options` sigue instalada y devuelve la página vacía. Sacás `FormsTestData.EnableAsync`, `SeedOfferedFormsAsync` con su llamada y los `using` de `Modules.Forms` y `Domain.Forms`. Los dos atributos quedan. Reemplazás el `foreach` por dos mediciones: `assistant/agents` con `ConstantQueryCount.AssertAsync` y `GetPageAsync`, como hasta ahora, y las opciones con `ConstantQueryCount.AssertEmptyAsync(recorder, "GET /api/organization/whatsapp/assistant/agent/form-options", client, "/api/organization/whatsapp/assistant/agent/form-options", Ct)`. |
 | `Api.IntegrationTests/TestFeatures/AssistantActions/ConversationTopicActionScenarios.cs` | Retirás el escenario `missingforms.dismiss@1`, su preparación y el `using` de Formularios. Conservás `unansweredtopics.dismiss@1` si sigue WhatsApp. |
 | `ArchitectureTests/ConversationAgentContractTests.cs` | Retirás los casos de opciones de formularios y propuesta de reglas, junto con la verificación de entrega de sugerencias dentro del caso de permisos. Conservás los rangos y las comprobaciones de privacidad del chat que siguen aplicando. |
 | `Domain.UnitTests/Common/ConversationTopicTests.cs` | Sustituí `FormMissingTopic` por un tipo de prueba que herede de `ConversationTopic` y sacá el `using` de Formularios. La normalización y los límites compartidos conservan su cobertura. |
@@ -78,6 +79,7 @@ Estos tests del núcleo compilan sin el módulo, pero nombran sus tipos o sus pe
 | `ArchitectureTests/ModuleLimitArchitectureTests.cs` | Sacás la fila de `forms.maxFileMiB` del inventario de máximos. |
 | `ArchitectureTests/NoManualFormattingTests.cs` | Sacás `"ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogValueText"` de `WireFormatters`. |
 | `Application.UnitTests/Modules/Assistant/AssistantAccessPolicyTests.cs` | Retirás el caso de acceso al enlace de Configuración de Formularios. |
+| `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
 
 ## Permisos persistidos y aprovisionamiento
 
