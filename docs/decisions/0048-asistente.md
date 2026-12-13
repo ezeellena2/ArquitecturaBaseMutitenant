@@ -1,8 +1,6 @@
 # ADR 0048 · El asistente: un LLM en el inicio, como módulo quitable
 
-Estado: aceptada el 2026-10-07 por el dueño del producto. Las decisiones D1–D26 están en la tabla de esta ADR; D6 se resuelve en esta ADR. La [0049](0049-precisiones-whatsapp-y-asistente.md) precisa mensajes personales, destinatarios de alertas y alcance diario el 2026-10-08. **Precisión 2026-11-18 (traspaso 15):** la [0064](0064-reglas-de-toda-la-ia.md) fija para toda la IA cuándo vuelve el cupo, las subidas, lo que se borra con una conversación (también sus audios y lecturas, que suma a la D14), las fallas del proveedor, el apagado y el control del anillo de claves (D2 y D19); sin programar. **Precisión 2026-11-23:** la [0068](0068-acciones-del-asistente.md) fija cómo el asistente crea, edita y elimina (D8): la IA prepara, la persona confirma en la pantalla de siempre y guarda la ruta de siempre.
-
-**Precisión 2026-12-12 · Etapa 23.** En los chats de WhatsApp de una organización, el Asistente propone acciones del menú de seis clases de la [0054](0054-respuestas-redactadas-por-el-asistente.md). WhatsApp valida la propuesta y ejecuta las acciones según la [0070](0070-motor-que-contesta-whatsapp.md). Las acciones de guardado en el Inicio siguen la decisión D8 con la precisión de la [0068](0068-acciones-del-asistente.md).
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-10-07
 
 ## Contexto
 
@@ -81,3 +79,15 @@ Las precisiones posteriores de ADR 0049, 0050 y 0051 y del usuario conservan su 
 | 2026-10-07 | D26 · Catálogo de modelos | **Una pantalla en Plataforma** (dentro de Configuración del asistente): una tabla de modelos con nombre, proveedor, ID, precio de entrada y de salida, y activo sí o no. Arranca con los modelos de Claude vigentes y la plataforma los mantiene sin programar. Diseño la suma al tablero de configuración. |
 | 2026-10-07 | D10 · Topes | **Por persona y por organización:** 50 mensajes por persona por día y un tope mensual en dólares por organización, con un aviso claro al llegar. Los cambia la plataforma; una organización con su clave fija los suyos. |
 | 2026-10-07 | D6 · Proveedor | Microsoft.Extensions.AI IChatClient con SDK oficial Anthropic en C#, SSE .NET 10 y assistant-ui; FakeChatClient sólo para tests/E2E. |
+
+## Enmiendas
+
+**2026-10-08.** La [0049](0049-precisiones-whatsapp-y-asistente.md) precisa los mensajes personales, los destinatarios de las alertas con clave propia y el alcance del cupo diario.
+
+**2026-11-18.** La [0064](0064-reglas-de-toda-la-ia.md) fija para toda la IA cuándo vuelve el cupo, las subidas, lo que se borra con una conversación (también sus audios y lecturas, que suma a la D14), las fallas del proveedor, el apagado y el control del anillo de claves (D2 y D19).
+
+**2026-11-23.** La [0068](0068-acciones-del-asistente.md) fija cómo el asistente crea, edita y elimina (D8): la IA prepara, la persona confirma en la pantalla de siempre y guarda la ruta de siempre.
+
+**2026-12-03.** La [0074](0074-ia-integral-reportes-y-mcp.md) extiende el alcance a todos los ABMs, a los reportes semánticos y al servidor MCP.
+
+**2026-12-12.** En los chats de WhatsApp de una organización, el Asistente propone acciones del menú de seis clases de la [0054](0054-respuestas-redactadas-por-el-asistente.md). WhatsApp valida la propuesta y ejecuta las acciones según la [0070](0070-motor-que-contesta-whatsapp.md). Las acciones de guardado en el Inicio siguen la D8 con la precisión de la [0068](0068-acciones-del-asistente.md).

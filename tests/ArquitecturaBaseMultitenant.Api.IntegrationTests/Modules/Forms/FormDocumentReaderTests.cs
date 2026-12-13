@@ -15,8 +15,10 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
@@ -79,7 +81,10 @@ public sealed class FormDocumentReaderTests(ManualJobsFixture fixture)
         var foreign = await SeedAsync("Otro archivo", "prueba", 1, ct);
         var own = await SeedAsync("Archivo propio", "prueba", 1, ct);
         var duplicates = await SeedAsync("Archivos con el mismo nombre", "prueba", 2, ct);
-        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        // Sin persona en la petición, la bandeja real no deja atender ninguna: acá se prueba el alcance, no la bandeja.
+        await using var host = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.RemoveAll<IStructuredInboxAccess>().AddSingleton<IStructuredInboxAccess>(new EveryInbox())));
+        await using var scope = host.Services.CreateAsyncScope();
         var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>();
         var reader = scope.ServiceProvider.GetRequiredService<IFormDocumentActionReader>();
 
@@ -170,6 +175,11 @@ public sealed class FormDocumentReaderTests(ManualJobsFixture fixture)
 
     private static FormDocumentCandidate Candidate(string name, bool appOnly) => new(
         new(Guid.NewGuid(), Guid.NewGuid(), name, name, []), new(name, false, [], [], null), appOnly, false);
+
+    private sealed class EveryInbox : IStructuredInboxAccess
+    {
+        public Task<bool> CanAttendAsync(StructuredConversationInbox inbox, CancellationToken ct) => Task.FromResult(true);
+    }
 
     private sealed class CapturedDocumentReply : IStructuredDocumentConversation, IStructuredDocumentReply
     {

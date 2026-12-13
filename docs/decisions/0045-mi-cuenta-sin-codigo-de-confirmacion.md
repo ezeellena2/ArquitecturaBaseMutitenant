@@ -1,6 +1,6 @@
 # ADR 0045 · Mi cuenta no pide un código de confirmación
 
-Estado: aceptada el 2026-10-06 por el dueño del producto. Modifica la [0033](0033-metodos-de-ingreso.md): saca el `ReauthTicket`.
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-10-06
 
 ## Contexto
 

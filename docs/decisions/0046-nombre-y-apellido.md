@@ -1,6 +1,6 @@
 # ADR 0046 · Nombre y apellido en dos campos, y el nombre de Google
 
-Estado: aceptada el 2026-10-06 por el dueño del producto.
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-10-06
 
 ## Contexto
 

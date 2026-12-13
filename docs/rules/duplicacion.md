@@ -36,4 +36,4 @@
 - `ApplicationServicesTests` (E0): ningún servicio ni helper llama a otro `*Service` concreto.
 - `ControllerInputContractTests` (E1): los contratos y los controllers no validan correos ni arman errores a mano.
 ## Detalle
-[backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas) · [ADR 0072](../decisions/README.md)
+[backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas) · [ADR 0072](../decisions/0072-detector-de-copias.md)

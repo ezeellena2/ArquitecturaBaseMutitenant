@@ -52,7 +52,7 @@ export async function detectar(ctx) {
   if (ctx.archivos.esArchivo('docs/decisions/README.md')) {
     const archivo = 'docs/decisions/README.md';
     const texto = await ctx.leer(archivo);
-    const numeros = new Set(filasDeTabla(texto).map((f) => f.celdas[0]?.match(/^\d{4}/)?.[0]).filter(Boolean));
+    const numeros = new Set(filasDeTabla(texto).map((f) => f.celdas[0]?.match(/^\[?(\d{4})/)?.[1]).filter(Boolean));
     const ultima = filasDeTabla(texto).at(-1)?.linea ?? 1;
     for (const adr of ctx.archivos.archivos.filter((a) => /^docs\/decisions\/\d{4}-[^/]+\.md$/.test(a))) {
       const numero = posix.basename(adr).slice(0, 4);

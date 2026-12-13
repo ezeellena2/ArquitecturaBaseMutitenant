@@ -13,8 +13,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed class MethodSizeTests
 {
-    /// <summary>Uno, más cada <c>if</c>, bucle, <c>case</c>, brazo de <c>switch</c>, <c>?:</c>, <c>?.</c>, <c>??</c>,
-    /// <c>??=</c>, <c>&amp;&amp;</c>, <c>||</c>, <c>and</c> y <c>or</c>.</summary>
+    /// <summary>Uno, más cada <c>if</c>, bucle, <c>case</c>, brazo de <c>switch</c> (menos el <c>_</c> sin guarda),
+    /// <c>?:</c>, <c>?.</c>, <c>??</c>, <c>??=</c>, <c>&amp;&amp;</c>, <c>||</c>, <c>and</c> y <c>or</c>.</summary>
     private const int MaximumComplexity = 25;
 
     /// <summary>Líneas con código: no cuentan las vacías, las de solo comentario ni las de solo atributos.</summary>
@@ -108,10 +108,11 @@ public sealed class MethodSizeTests
             var text = input switch { 1 => "a", _ => null };
             text ??= "b";
             var length = text?.Length ?? (input > 0 && input < 9 || input == 20 ? 1 : 2);
+            var sign = input switch { _ when input > 3 => 1, _ => 0 };
             """;
 
-        // 1 + for, dos foreach, while, do, dos case, and, or, un brazo, ??=, ?., ??, &&, || y ?:.
-        Assert.Equal(17, Assert.Single(Measure("a.cs", Probe(Body))).Complexity);
+        // 1 + for, dos foreach, while, do, dos case, and, or, un brazo, ??=, ?., ??, &&, ||, ?: y el brazo con guarda.
+        Assert.Equal(18, Assert.Single(Measure("a.cs", Probe(Body))).Complexity);
     }
 
     [Fact]
@@ -123,6 +124,10 @@ public sealed class MethodSizeTests
             public class Probe<T>
             {
                 static Probe() { }
+
+                private static readonly System.Func<int> Field = () => { int Twice(int value) => value * 2; return Twice(1); };
+
+                public System.Func<int> Factory { get; } = () => { int Once() => 1; return Once(); };
 
                 public int Value => 1;
 
@@ -141,8 +146,8 @@ public sealed class MethodSizeTests
 
         Assert.Equal(
             [
-                "<top-level>", "Probe<1>..cctor()", "Probe<1>.Run(int)", "Probe<1>.Run(string)",
-                "Probe<1>.Run(string)/Twice(int)", "Probe<1>.Value.get", "Probe<1>.this[int].get",
+                "<top-level>", "Probe<1>..cctor()", "Probe<1>.Factory/Once()", "Probe<1>.Field/Twice(int)", "Probe<1>.Run(int)",
+                "Probe<1>.Run(string)", "Probe<1>.Run(string)/Twice(int)", "Probe<1>.Value.get", "Probe<1>.this[int].get",
             ],
             members);
     }
@@ -310,7 +315,7 @@ public sealed class MethodSizeTests
         IfStatementSyntax or ForStatementSyntax or CommonForEachStatementSyntax or WhileStatementSyntax or DoStatementSyntax
             or CaseSwitchLabelSyntax or CasePatternSwitchLabelSyntax or ConditionalExpressionSyntax
             or ConditionalAccessExpressionSyntax => true,
-        SwitchExpressionArmSyntax arm => arm.Pattern is not DiscardPatternSyntax,
+        SwitchExpressionArmSyntax arm => arm.Pattern is not DiscardPatternSyntax || arm.WhenClause is not null,
         _ => node.Kind() is SyntaxKind.LogicalAndExpression or SyntaxKind.LogicalOrExpression or SyntaxKind.CoalesceExpression
             or SyntaxKind.CoalesceAssignmentExpression or SyntaxKind.AndPattern or SyntaxKind.OrPattern,
     };
@@ -320,12 +325,10 @@ public sealed class MethodSizeTests
     {
         if (node is LocalFunctionStatementSyntax local)
         {
-            var owner = local.Ancestors().First(HasBodyOrTopLevel);
-            var ownerName = owner is GlobalStatementSyntax ? "<top-level>" : MemberName(owner);
-            return $"{ownerName}/{local.Identifier.Text}({Parameters(local.ParameterList)})";
+            return $"{OwnerName(local)}/{local.Identifier.Text}({Parameters(local.ParameterList)})";
         }
 
-        var types = string.Join('.', node.Ancestors().OfType<BaseTypeDeclarationSyntax>().Reverse().Select(TypeName));
+        var types = TypeNames(node.Ancestors());
         var member = node switch
         {
             MethodDeclarationSyntax method => $"{method.ExplicitInterfaceSpecifier}{method.Identifier.Text}"
@@ -343,7 +346,23 @@ public sealed class MethodSizeTests
         return $"{types}.{member}";
     }
 
-    private static bool HasBodyOrTopLevel(SyntaxNode node) => node is GlobalStatementSyntax || HasBody(node);
+    /// <summary>De quién es una función local: la de una lambda en un inicializador es del campo o de la propiedad.</summary>
+    private static string OwnerName(LocalFunctionStatementSyntax local)
+    {
+        var owner = local.Ancestors().First(node => node is MemberDeclarationSyntax || HasBody(node));
+        return owner switch
+        {
+            GlobalStatementSyntax => "<top-level>",
+            BaseFieldDeclarationSyntax field => $"{TypeNames(field.Ancestors())}."
+                + field.Declaration.Variables.First(variable => variable.Span.Contains(local.Span)).Identifier.Text,
+            _ when HasBody(owner) => MemberName(owner),
+            PropertyDeclarationSyntax => $"{TypeNames(owner.Ancestors())}.{PropertyName(owner)}",
+            _ => TypeNames(owner.AncestorsAndSelf()),
+        };
+    }
+
+    private static string TypeNames(IEnumerable<SyntaxNode> nodes) =>
+        string.Join('.', nodes.OfType<BaseTypeDeclarationSyntax>().Reverse().Select(TypeName));
 
     private static string TypeName(BaseTypeDeclarationSyntax type) =>
         type.Identifier.Text + Arity((type as TypeDeclarationSyntax)?.TypeParameterList);

@@ -1,6 +1,6 @@
 # ADR 0059 · Revisar la arquitectura de cada desarrollo, con el aislamiento entre organizaciones
 
-Estado: aceptada el 2026-11-18 por el dueño del producto.
+**Estado:** vigente · **Programada:** parcial (E10) · **Aceptada:** 2026-11-18
 
 ## Contexto
 

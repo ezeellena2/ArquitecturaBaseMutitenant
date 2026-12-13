@@ -1,6 +1,6 @@
 # ADR 0058 · Sin Redis la copia sigue en el tráfico
 
-**Estado:** aceptada como decisión técnica el 2026-11-18, con el traspaso 15 de ArquitecturaBase. Enmienda la [0052](0052-cache-compartida-redis.md) en lo que dice de la readiness; el resto de la 0052 sigue vigente. Toma la decisión 2 de la 0032 de ArquitecturaBase («Sin Redis la app sigue»), sin su decisión 1: acá los permisos ya leen sus generaciones de PostgreSQL en cada lectura y caen a la base sin Redis.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-18
 
 ## Contexto
 
@@ -30,3 +30,7 @@ Nada de eso necesita Redis. Por la misma 0052, sin Redis cada lectura de la cach
 ## Verificación
 
 `HealthCheckTests` comprueba que el chequeo `cache` falle en Degraded y no vaya en liveness. `DistributedCacheTests` levanta una API con un Redis inexistente: el registro, el ingreso y `/api/me` responden 200, `/alive` responde 200 y `/health` responde 200 con `Degraded`.
+
+## Enmiendas
+
+**2026-12-08.** `RedisHealthCheck` también pasa a Degraded cuando Redis rechaza escrituras por falta de memoria (`OOM`), y mientras Redis no responde el canal de avisos en vivo manda `event: resync` cada 30 s ([0078](0078-avisos-en-vivo-por-sse.md)).
