@@ -1,0 +1,167 @@
+# Métodos de src/ y tools/ que ya pasaban 25 de complejidad o 60 líneas de código cuando nació MethodSizeTests (KAN-727).
+# archivo | método | complejidad | líneas. Un guion es lo que no pasa su tope. Solo baja (docs/rules/capas-y-flujo.md):
+# un método nuevo que se pasa no se suma acá, se parte.
+src/ArquitecturaBaseMultitenant.Api/Authorization/PermissionAuthorizationHandler.cs | PermissionAuthorizationHandler.HandleRequirementAsync(AuthorizationHandlerContext, PermissionRequirement) | 27 | -
+src/ArquitecturaBaseMultitenant.Api/Controllers/Auth/ConnectController.cs | ConnectController.Authorize(CancellationToken) | 32 | 87
+src/ArquitecturaBaseMultitenant.Api/Controllers/Auth/ExternalLoginController.cs | ExternalLoginController.Callback(CancellationToken) | 27 | -
+src/ArquitecturaBaseMultitenant.Api/DependencyInjection.cs | DependencyInjection.AddPresentation(IServiceCollection) | - | 61
+src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotencyFilter.cs | IdempotencyFilter.ExecuteDurableAsync(ResourceExecutingContext, ResourceExecutionDelegate, Guid, IdempotencyDurableAttribute) | - | 71
+src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotencyFilter.cs | IdempotencyFilter.OnResourceExecutionAsync(ResourceExecutingContext, ResourceExecutionDelegate) | - | 79
+src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Examples.cs | AssistantContractContributor.AddSuccessExample(IOpenApiResponse, string, HttpMethod, OpenApiDocument) | - | 102
+src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Examples.cs | AssistantContractContributor.Example(IOpenApiSchema, OpenApiDocument, int) | 42 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Operations.cs | AssistantContractContributor.Applies(string, string, HttpMethod) | 47 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Schemas.cs | AssistantContractContributor.DescribeSchemas(OpenApiDocument) | 69 | 138
+src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.cs | AssistantContractContributor.Describe(OpenApiDocument) | 50 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormLibraryContractExamples.cs | FormLibraryContractExamples.Response(string, HttpMethod, bool, OpenApiOperation) | 30 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Documents.cs | FormsContractContributor.DescribeDocumentExamples(string, HttpMethod, OpenApiOperation) | 36 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Documents.cs | FormsContractContributor.DescribeDocumentOperations(OpenApiDocument) | 36 | 73
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Documents.cs | FormsContractContributor.DocumentErrors(string, HttpMethod, bool, bool) | 32 | 78
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Entry.cs | FormsContractContributor.DescribeEntrySchemas(OpenApiDocument, IDictionary<string, IOpenApiSchema>) | - | 77
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Forms.cs | FormsContractContributor.DescribeFormsOperations(OpenApiDocument) | 36 | 71
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Forms.cs | FormsContractContributor.FormDescription(string, HttpMethod) | 33 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Forms.cs | FormsContractContributor.FormErrors(string, HttpMethod) | 49 | 111
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Library.cs | FormsContractContributor.DescribeLibrarySchemas(OpenApiDocument, IDictionary<string, IOpenApiSchema>) | - | 68
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Suggestions.cs | FormsContractContributor.DescribeSuggestionsOperations(OpenApiDocument) | 35 | 61
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Workflow.cs | FormsContractContributor.WorkflowDescription(string, HttpMethod) | 26 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Workflow.cs | FormsContractContributor.WorkflowErrors(string, HttpMethod, bool, OpenApiOperation, bool) | 50 | 83
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.cs | FormsContractContributor.Describe(OpenApiDocument) | 29 | 86
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.cs | FormsContractContributor.Errors(string, HttpMethod) | 32 | 99
+src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/IntegrationsContractContributor.cs | IntegrationsContractContributor.Describe(OpenApiDocument) | 26 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpCapabilityCatalog.cs | McpCapabilityCatalog.ListAsync(CancellationToken, string?) | 29 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionArguments.cs | McpActionArguments.Parse(AssistantActionDefinition, JsonElement) | 26 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractContributor.Agent.cs | WhatsAppAttentionContractContributor.DescribeAgentRoute(OpenApiDocument, string, HttpMethod, OpenApiOperation) | 47 | 80
+src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractContributor.Agents.cs | WhatsAppAttentionContractContributor.DescribeAgentManagement(OpenApiDocument, IDictionary<string, IOpenApiSchema>) | 28 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractContributor.cs | WhatsAppAttentionContractContributor.Describe(OpenApiDocument) | 31 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppContractContributor.cs | WhatsAppContractContributor.Describe(OpenApiDocument) | 27 | -
+src/ArquitecturaBaseMultitenant.Api/OpenApi/IdentityContractContributor.cs | IdentityContractContributor.Describe(OpenApiDocument) | - | 98
+src/ArquitecturaBaseMultitenant.Api/OpenApi/OpenApiExtensions.cs | OpenApiExtensions.AddOpenApiDocumentation(IServiceCollection) | 37 | 110
+src/ArquitecturaBaseMultitenant.Api/OpenApi/SecurityContractContributor.cs | SecurityContractContributor.DescribeSchemas(OpenApiDocument) | - | 81
+src/ArquitecturaBaseMultitenant.Api/OpenApi/ValidationContractContributor.cs | ValidationContractContributor.Describe(OpenApiDocument) | 32 | -
+src/ArquitecturaBaseMultitenant.Api/Program.cs | <top-level> | - | 98
+src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitMiddleware.cs | RateLimitMiddleware.InvokeAsync(HttpContext, IRateLimitService, ITenantContext) | - | 64
+src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | TenantResolutionMiddleware.InvokeAsync(HttpContext, IAccessStatusCache, ITenantAccessInitializer, ITenantReader) | 43 | 117
+src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 92
+src/ArquitecturaBaseMultitenant.Application/Models/Capabilities/CapabilityArguments.cs | CapabilityArguments.IsValidValue(CapabilityParameter, JsonElement) | 27 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionTools.cs | AssistantActionTools.TryPropose(JsonElement, ProposeArguments) | 27 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 144
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAttachmentService.cs | AssistantAttachmentService.UploadAsync(Guid, AssistantUploadRequest, CancellationToken) | - | 66
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAuthoringAdmissionPolicy.cs | AssistantAuthoringAdmissionPolicy.ResolveAsync(ExecutionActor, Guid, IReadOnlyList<Guid>, AssistantAuthoringKind?, CancellationToken) | 30 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantChannelProposalPolicy.cs | AssistantChannelProposalPolicy.Parse(string?, ConversationTurn, ConversationAgentConfig) | 35 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConfigurationPolicy.cs | AssistantConfigurationPolicy.ResolveAsync(bool, CancellationToken) | 32 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConversationPolicy.cs | AssistantConversationPolicy.IsAvailableLinkAsync(AssistantLinkResponse, CancellationToken) | 43 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantCostPolicy.cs | AssistantCostPolicy.Calculate(AssistantPriceSnapshot, AssistantCallUsage, bool, bool) | 31 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantDocumentReader.cs | AssistantDocumentReader.ExecuteAsync<1>(StructuredDocumentInput, AssistantDocumentReadKind, Func<StructuredDocumentInput, CancellationToken, Task<IReadOnlyList<ChatMessage>?>>, Func<string?, StructuredDocumentInput, T?>, CancellationToken) | 35 | 65
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantProposalWriter.cs | AssistantProposalWriter.SaveAuthoringAsync(IAssistantTurn, Guid, StructuredAuthoringDraft, CancellationToken) | 40 | 67
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantQuickResponseBuilder.cs | AssistantQuickResponseBuilder.BuildAsync(AssistantQuickDefinition, AssistantQuickDataResponse, string, string, CancellationToken, IReadOnlyList<AssistantSnapshotSubjectCopy>?, IReadOnlyList<AssistantSubjectLabel>?) | 27 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantReportBuilder.cs | AssistantReportBuilder.BuildSchema() | - | 73
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantSettingsWriter.cs | AssistantSettingsWriter.UpdateOrganizationAsync(UpdateOrganizationAssistantSettingsRequest, CancellationToken) | 29 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnRequester.cs | AssistantTurnRequester.AdmitAsync(Guid, SendAssistantMessageRequest, AssistantTurnPreparation, CancellationToken) | 27 | 63
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnService.cs | AssistantTurnService.ClaimAsync(Guid, Guid, CancellationToken) | 45 | 107
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs | AssistantTurnWriter.ClaimAsync(Guid, Guid, CancellationToken) | 42 | 69
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Completion.cs | AssistantTurnWriter.CompleteAsync(Guid, Guid, string, string?, CancellationToken) | - | 63
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantUsageBuilder.cs | AssistantUsageBuilder.BuildAsync(string, AssistantUsageReadPage, bool, CancellationToken) | 28 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs | FormsOptions.IsValid(FormsOptions) | 26 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 211
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogActionSource.cs | FormCatalogActionSource.PrepareSaveAsync(AssistantActionResolution, uint?, bool, CancellationToken) | 32 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogActionSource.cs | FormCatalogActionSource.ReadRow(FormCatalogValueType, Dictionary<string, ActionField>, JsonElement, string, bool, Dictionary<string, string[]>, List<RecordValue>) | 44 | 75
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogImportService.cs | FormCatalogImportService.ApplyCoreAsync(ApplyFormCatalogImportRequest, Guid, IReadOnlyList<FormCatalogField>, (FormCatalogFile File, FormCatalogAuthoringOrigin? Origin), CancellationToken) | 33 | 67
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormPersonDataActionSource.cs | FormPersonDataActionSource.ValidateDataAsync(AssistantActionResolution, CancellationToken) | 37 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormPublicationPolicy.cs | FormPublicationPolicy.CheckManualCatalogQuestionAsync(int, FormDraftQuestion, FormCatalogStoredRow, DraftCheckScope, CancellationToken) | - | 69
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormPublicationService.cs | FormPublicationService.ApplyChannelOutcomeCoreAsync(Guid, DateTime?, StructuredPublicationResult, CancellationToken) | 29 | 67
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordCardBuilder.cs | FormRecordCardBuilder.FormatQuestionValue(FormDraftQuestion, StructuredQuestionType, IReadOnlyList<FormStoredRecordValueRow>, IReadOnlyDictionary<Guid, string>, DisplayFormatContext) | - | 63
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordColumnsBuilder.cs | FormRecordColumnsBuilder.Build(FormRecordSchemaSourceRow, Func<string, IReadOnlyList<FormDraftQuestion>>?) | - | 161
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordDetailBuilder.cs | FormRecordDetailBuilder.BuildAsync(FormRecordSchema, FormRecordDetailRow, CancellationToken) | 28 | 67
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordFileWriter.cs | FormRecordFileWriter.Add(Guid, IReadOnlyList<FormDraftQuestion>, int, IReadOnlyList<StructuredCapturedFile>, bool, IReadOnlyList<FormRecordFileRow>?) | 31 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordValuesBuilder.cs | FormRecordValuesBuilder.PrepareChoiceValues(FormDraftQuestion, StructuredCapturedValue?, FormRecordCatalogContext, List<Func<Guid, FormRecordValue>>, Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField>) | 35 | 98
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordWriter.cs | FormRecordWriter.LockAndLoadCatalogContextAsync(IReadOnlyList<FormDraftQuestion>, ILookup<Guid, StructuredCapturedValue>, bool, CancellationToken) | - | 67
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordWriter.cs | FormRecordWriter.WriteAsync(FormRecordWriteRequest, DateTime, CancellationToken) | 44 | 118
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Models/WhatsAppOutboundMessage.cs | WhatsAppOutboundMessage.Validate() | 54 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Models/WhatsAppOutboundMessage.cs | WhatsAppOutboundMessage.ValidateFormNotice(WhatsAppOutboundFormNotice) | 27 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionDraftPolicy.cs | WhatsAppAgentActionDraftPolicy.ApplyKnowledge(ConversationAgentKnowledge?, Dictionary<string, AssistantActionResolvedValue>) | 32 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionDraftPolicy.cs | WhatsAppAgentActionDraftPolicy.ChangeCase(Guid, ConversationAgentCase?, JsonElement) | 30 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAttentionBotWriter.cs | WhatsAppAttentionBotWriter.RespondAsync(WhatsAppInboundContext, WhatsAppChat, WhatsAppCustomer?, bool, DateTime, bool, CancellationToken, bool, bool) | 33 | 61
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppChatPrefillWriter.cs | WhatsAppChatPrefillWriter.TryResendAsync(WhatsAppChat, Guid, DateTime, DateTime, WhatsAppSharedLocation?, WhatsAppSharedContact?, Guid?, CancellationToken) | 37 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.cs | WhatsAppFlowBuilder.Build(StructuredFormVersion) | - | 70
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.cs | WhatsAppFlowBuilder.BuildQuestionControl(StructuredFormQuestion, string, JsonObject, string, int) | - | 132
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.cs | WhatsAppFlowBuilder.BuildRuntimeData(StructuredFormVersion, string, IReadOnlyDictionary<Guid, IReadOnlyList<WhatsAppFlowRuntimeOption>>?) | - | 71
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.cs | WhatsAppFlowBuilder.CheckQuestion(int, StructuredFormQuestion, List<StructuredFormIssue>) | 28 | 63
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowReplyClaimWriter.cs | WhatsAppFlowReplyClaimWriter.WriteClaimAsync(WhatsAppInboundClaim, Guid, WhatsAppLiveNoticeIssuer, CancellationToken) | 48 | 159
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowReplyVerifier.cs | WhatsAppFlowReplyVerifier.Verify(string?, string, string, string, string?, Guid?) | 35 | 89
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowSessionBuilder.cs | WhatsAppFlowSessionBuilder.Build(WhatsAppChat, StructuredRecipient, Guid?, StructuredSendableForm, WhatsAppFlowBindingRow, WhatsAppChannel, string, string?, DateTime, int, DateTime, IReadOnlyList<StructuredCapturedValue>?, Guid?, StructuredDocumentAttachment?, WhatsAppFlowReissue?) | 33 | 127
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFormActionPayloadBuilder.cs | WhatsAppFormActionPayloadBuilder.BuildAsync(StructuredActionMessage, WhatsAppChat, Guid, DateTime, CancellationToken) | 28 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFormMessageStateBuilder.cs | WhatsAppFormMessageStateBuilder.Build(WhatsAppFormMessageRow, DateTime) | - | 86
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFormSendService.cs | WhatsAppFormSendService.ListFormsAsync(WhatsAppInbox, Guid, WhatsAppSendableFormListRequest, CancellationToken) | - | 73
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppOrganizationInboundWriter.cs | WhatsAppOrganizationInboundWriter.ConsumeAsync(WhatsAppInboundContext, CancellationToken) | 27 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppStructuredFormChannel.cs | WhatsAppStructuredFormChannel.ExecuteBindingAsync(WhatsAppFlowBindingRow, string, WhatsAppBuiltFlow, CancellationToken) | 30 | 123
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/WhatsAppModule.cs | WhatsAppModule.AddWhatsAppModule(IServiceCollection) | - | 240
+src/ArquitecturaBaseMultitenant.Application/Services/Auth/AuthRegistration.cs | AuthRegistration.AddAuth(IServiceCollection) | - | 62
+src/ArquitecturaBaseMultitenant.Application/Services/Auth/GoogleAccountResolver.cs | GoogleAccountResolver.ResolveAsync(ExternalSignInRequest, ExternalLogin?, PersonalSpaceDraft?, CancellationToken) | - | 77
+src/ArquitecturaBaseMultitenant.Application/Services/Auth/LoginVerifier.cs | LoginVerifier.VerifyAsync(VerifyLoginCodeRequest, LoginCodeDestination, AccessSelectionRequest?, LoginInvitationsContext?, CancellationToken) | 28 | -
+src/ArquitecturaBaseMultitenant.Application/Services/Identity/LoginMethodLinker.cs | LoginMethodLinker.VerifyAsync(LoginMethod, DateTime, CancellationToken, bool, bool) | 27 | -
+src/ArquitecturaBaseMultitenant.Application/Services/Invitations/InvitationAcceptanceWriter.cs | InvitationAcceptanceWriter.AcceptAsync(InvitationAcceptanceContext, CancellationToken) | 26 | -
+src/ArquitecturaBaseMultitenant.Application/Services/Invitations/InvitationPreviewBuilder.cs | InvitationPreviewBuilder.BuildAsync(InvitationTokenData, string, CancellationToken) | 47 | 66
+src/ArquitecturaBaseMultitenant.Application/Services/Invitations/LoginInvitationAcceptanceWriter.cs | LoginInvitationAcceptanceWriter.AcceptAsync(LoginInvitationsContext, CancellationToken) | 31 | -
+src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserActionSource.cs | OrganizationUserActionSource.ResolveAsync(AssistantActionDraft, CancellationToken) | - | 64
+src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserAdministratorGuard.cs | OrganizationUserAdministratorGuard.ProtectAsync(Member, UserStatus?, OrganizationUserAssignmentSnapshot, DesiredOrganizationUserAssignments?, bool, bool, CancellationToken) | 27 | -
+src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserAssignmentWriter.cs | OrganizationUserAssignmentWriter.SetAsync(Guid, DesiredOrganizationUserAssignments, CancellationToken, OrganizationUserAssignmentSnapshot?, Member?) | - | 71
+src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformAuditCategories.cs | PlatformAuditCategories.Of(SecurityEventType) | 39 | -
+src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleActionSource.cs | RoleActionSource.IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution, uint?, bool, CancellationToken) | 31 | -
+src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleActionSource.cs | RoleActionSource.ResolveAsync(AssistantActionDraft, CancellationToken) | 27 | 61
+src/ArquitecturaBaseMultitenant.Application/Validation/Platform/UpdatePlatformSettingsRequestValidator.cs | UpdatePlatformSettingsRequestValidator..ctor() | - | 61
+src/ArquitecturaBaseMultitenant.Domain/Forms/FormCatalog.cs | FormCatalog.ChangeFields(IReadOnlyList<FormCatalogFieldDraft>, Func<string, string>) | 28 | -
+src/ArquitecturaBaseMultitenant.Domain/Forms/FormCatalogField.cs | FormCatalogField.Check(JsonElement) | 28 | -
+src/ArquitecturaBaseMultitenant.Domain/Forms/FormDefinition.cs | FormDefinition.SaveDraft(string?, string, FormAudience, string?, IReadOnlyList<FormDraftQuestionInput>, IReadOnlyList<FormDraftTitleInput>, bool, IReadOnlySet<Guid>?, bool?, bool, FormReading?) | - | 65
+src/ArquitecturaBaseMultitenant.Domain/Forms/FormDraft.cs | FormDraft.Build(FormDraft?, FormAudience, string?, IReadOnlyList<FormDraftQuestionInput>, IReadOnlyList<FormDraftTitleInput>, IReadOnlySet<Guid>?, bool, bool) | 41 | 65
+src/ArquitecturaBaseMultitenant.Domain/Forms/FormRecordCondition.cs | FormRecordCondition.MatchesValue(FormRecordConditionValue) | 26 | -
+src/ArquitecturaBaseMultitenant.Domain/Settings/PlatformSettings.cs | PlatformSettings.UpdateRules(int?, int?, int?, string?, string?, string?, int?) | 26 | -
+src/ArquitecturaBaseMultitenant.Domain/ValueObjects/Email.cs | Email.HasValidFormat(string, int) | 26 | -
+src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppFlowSession.cs | WhatsAppFlowSession.CreateCore(WhatsAppInbox, Guid, Guid?, Guid?, Guid?, Guid, int, Guid, string, string, string, DateTime, DateTime, string?, string?) | - | 62
+src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs | DependencyInjection.AddInfrastructure(IServiceCollection, IConfiguration, IHostEnvironment) | - | 102
+src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs | FileIntake.IntakeAsync(string, Stream, DeclaredFile, long, CancellationToken) | 26 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Idempotency/IdempotencyStore.cs | IdempotencyStore.ReserveAsync(Guid?, Guid, Guid, string, string, CancellationToken) | - | 90
+src/ArquitecturaBaseMultitenant.Infrastructure/Identity/IdentityRegistration.cs | IdentityRegistration.AddIdentityServices(IServiceCollection, IConfiguration, IHostEnvironment, bool?) | - | 74
+src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/OpenIddictRegistration.cs | OpenIddictRegistration.AddOpenIddictServer(IServiceCollection, IConfiguration, IHostEnvironment) | - | 69
+src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailTemplateRenderer.cs | EmailTemplateRenderer.RenderAccountNoticeAsync(string, AccountNotice, CultureProfile, CancellationToken) | - | 74
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 85
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantConversationReader.cs | AssistantConversationReader.ListMessagesAsync(Guid, Access, Guid, AssistantMessageListRequest, CancellationToken) | 26 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantUsageReader.cs | AssistantUsageReader.ListPlatformAsync(DateOnly, int, int, CancellationToken) | 34 | 65
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs | AssistantRetentionJob.RunOnceAsync(CancellationToken) | - | 96
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 79
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Configurations/FormDocumentConfiguration.cs | FormDocumentConfiguration.Configure(EntityTypeBuilder<FormDocument>) | - | 62
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormPersonDataReader.cs | FormPersonDataReader.CountOfferOptionsAsync(FormOfferOptionCountQuery, CancellationToken) | - | 83
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormReader.cs | FormReader.ListRecordsByIdsAsync(IReadOnlyCollection<Guid>, CancellationToken) | - | 93
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormReader.cs | FormReader.ListRows(Guid, string?, FormStatusFilter?, FormApprovalViewer?, bool) | 29 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Dashboard.cs | FormRecordReader.ListDashboardAsync(FormRecordQuery, FormDashboardQuery, CancellationToken) | - | 76
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Dashboard.cs | FormRecordReader.ListDashboardBreakdownAsync(FormRecordQuery, FormDashboardShownQuery, CancellationToken) | - | 65
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Detail.cs | FormRecordReader.FindAsync(FormRecordQuery, Guid, CancellationToken) | - | 79
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormSubmissionDatasetSource.cs | FormSubmissionDatasetSource.PrepareAsync(ReportPlan, CancellationToken) | 27 | 65
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppAssistantTurnReader.cs | WhatsAppAssistantTurnReader.ListFormSuggestionsAsync(WhatsAppInbox, Guid, string, DateTime, CancellationToken, bool, bool) | 32 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppBroadcastReader.cs | WhatsAppBroadcastReader.Recipients() | 34 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppConversationReader.cs | WhatsAppConversationReader.AttachMessageFormsAsync(Guid, IReadOnlyList<WhatsAppChatMessageResponse>, CancellationToken) | 32 | 67
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppConversationReader.cs | WhatsAppConversationReader.Rows(WhatsAppInbox?) | - | 80
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppFlowSessionConfiguration.cs | WhatsAppFlowSessionConfiguration.Configure(EntityTypeBuilder<WhatsAppFlowSession>) | - | 63
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Webhook/WhatsAppWebhookReader.cs | WhatsAppWebhookReader.ReadInboundMessages(string, JsonElement, List<WhatsAppWebhookMessage>) | 34 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppCloudClient.FormNotices.cs | WhatsAppCloudClient.CheckFormNoticeAsync(IServiceProvider, Guid, WhatsAppOutboundMessage, WhatsAppOutboundFormNotice, WhatsAppSendingChannelRow, CancellationToken) | 33 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppFlowClient.cs | WhatsAppFlowClient.DownloadAndHashFlowAssetAsync(string, string, CancellationToken) | - | 71
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppGraphClient.cs | WhatsAppGraphClient.StartSignupAsync(WhatsAppSignupInput, Func<IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlySet<string>>>, CancellationToken) | - | 65
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs | WhatsAppInfrastructureModule.AddWhatsAppModule(IServiceCollection, IConfiguration) | - | 161
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptionsValidator.cs | WhatsAppOptionsValidator.Validate(string?, WhatsAppOptions) | 38 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Interceptors/AuditTrailInterceptor.cs | AuditTrailInterceptor.PrepareAuditEntries(DbContext, IReadOnlyCollection<RoleAssignmentTrail.RoleSetChange>, IReadOnlyDictionary<Guid, string>) | - | 63
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/PersistenceRegistration.cs | PersistenceRegistration.AddPersistence(IServiceCollection, IConfiguration) | - | 148
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/CompanyMembershipReader.cs | CompanyMembershipReader.Memberships(Guid, Guid, ListCompanyMembersRequest) | 28 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/OrganizationAuditReader.cs | OrganizationAuditReader.ResolveDisplayDataAsync(AuditEntry[], CancellationToken) | 54 | 129
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/OrganizationUserReader.cs | OrganizationUserReader.HydrateAsync(Guid, IReadOnlyList<StateRow>, CancellationToken) | - | 100
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/PlatformAccountReader.cs | PlatformAccountReader.Accounts(IReadOnlyCollection<LoginMethodType>, DateTime) | 30 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/RuntimeRoleValidator.cs | RuntimeRoleValidator.ValidateAsync(string, CancellationToken) | - | 71
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/TenantIsolationModelValidator.cs | TenantIsolationModelValidator.IsKnownGlobal(Type) | 45 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/TenantIsolationModelValidator.cs | TenantIsolationModelValidator.Validate(IReadOnlyModel, IReadOnlyDictionary<Type, string>?) | 32 | -
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Seed/PlatformSeeder.cs | PlatformSeeder.SeedAsync(PlatformOwnerSeed?, ReferenceDataSeedSnapshot, CancellationToken) | 28 | 92
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/UnitOfWork.cs | UnitOfWork.ExecuteInTransactionAsync<1>(Func<CancellationToken, Task<TResult>>, CommitPolicy, CancellationToken) | - | 64
+src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuedMessageCatalog.cs | QueuedMessageCatalog..ctor(IEnumerable<IQueuedMessageContributor>, IEnumerable<QueuedMessageListenerRegistration>?, bool) | - | 78
+src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs | QueuesRegistration.AddQueues(IServiceCollection, IConfiguration, IHostEnvironment) | - | 74
+src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobCatalogSync.cs | ScheduledJobCatalogSync.SyncCoreAsync(bool, bool, CancellationToken) | - | 77
+tools/ArquitecturaBaseMultitenant.RealE2ESetup/InvitationCommand.cs | InvitationCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 97
+tools/ArquitecturaBaseMultitenant.RealE2ESetup/PlatformCommand.cs | PlatformCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 86
+tools/ArquitecturaBaseMultitenant.RealE2ESetup/Program.cs | <top-level> | - | 96
+tools/ArquitecturaBaseMultitenant.RealE2ESetup/RecorridoHost.cs | RecorridoHost.RunAsync(Email, string, CancellationToken) | - | 77

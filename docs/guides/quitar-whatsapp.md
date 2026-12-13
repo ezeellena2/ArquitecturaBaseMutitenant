@@ -97,6 +97,7 @@ Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grup
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/WhatsAppAgentManagementHttpTests.cs` | Retirás las pruebas HTTP de alta, baja y asignación de asistentes de WhatsApp. |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantActions/WhatsAppAgentManagementActionScenarios.cs` | Retirás sus escenarios y la entrada del catálogo en `AssistantActionContractTests.cs`. |
 | `ArchitectureTests/ConversationAgentContractTests.cs` | Retirás los casos sobre pruebas y opciones del asistente de WhatsApp, cambios de modo, envío y esquemas de chat. Conservás los rangos de Plataforma y las comprobaciones de Formularios que todavía aplican. |
+| `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
 
 ## Guardas que permanecen
 
