@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Antes de cada commit: el formato de los .cs que entran, como lo pide el CI (`dotnet format --verify-no-changes`).
+# Usa `whitespace --folder`, que no carga la solución y tarda unos segundos. Ver scripts/hooks/README.md.
+set -euo pipefail
+
+mapfile -t archivos < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')
+[ "${#archivos[@]}" -eq 0 ] && exit 0
+command -v dotnet >/dev/null 2>&1 || { echo "pre-commit: no hay dotnet; no controlo el formato." >&2; exit 0; }
+
+if ! dotnet format whitespace --folder --verify-no-changes --include "${archivos[@]}" >/dev/null 2>&1; then
+    echo "pre-commit: el formato de estos archivos no es el del CI:" >&2
+    printf '  %s\n' "${archivos[@]}" >&2
+    echo "Arreglalo con: dotnet format whitespace --folder --include <archivos>, sumalos y volvé a commitear." >&2
+    exit 1
+fi
