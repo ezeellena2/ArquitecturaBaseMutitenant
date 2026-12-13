@@ -11,6 +11,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
             migrationBuilder.AddColumn<DateTime>(
                 name: "DraftSavedAtUtc",
                 schema: "platform",
@@ -22,6 +23,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
             migrationBuilder.DropColumn(
                 name: "DraftSavedAtUtc",
                 schema: "platform",
