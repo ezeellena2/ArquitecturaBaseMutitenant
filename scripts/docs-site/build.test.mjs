@@ -42,6 +42,16 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
     if (page.startsWith('manual/') && !page.endsWith('/index')) {
       assert.match(content, /^## Para probar\r?\n\s*\S/m, page);
     }
+    if (page.startsWith('manual/') && page !== 'manual/pruebas/index') {
+      const images = [...content.matchAll(/<img\s+src="\/([^"]+)"\s+alt="([^"]+)"/g)];
+      assert.ok(images.length, 'Falta captura con texto alternativo en ' + page);
+      for (const [,src,alt] of images) {
+        assert.equal(path.posix.dirname(src),path.posix.dirname(page)+'/img',page);
+        assert.ok(alt.trim().length > 8, page);
+        const jpg = fs.readFileSync(path.join(out,src));
+        assert.ok(jpg.length>1000 && jpg.readUInt16BE()===0xffd8 && jpg.readUInt16BE(jpg.length-2)===0xffd9,src);
+      }
+    }
     for (const [, target] of content.matchAll(/(?:href="|\]\()\/(manual\/[^")#?\s]+)/g)) {
       if (!target.includes('/img/')) assert.ok(pages.includes(target), page + ' → ' + target);
     }

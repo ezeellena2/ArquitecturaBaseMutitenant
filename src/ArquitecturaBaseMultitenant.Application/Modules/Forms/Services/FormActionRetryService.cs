@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormActionRetryService(IFormActionRepository executions, IFormRecordRepository records,
-    FormActionDefinitionResolver definitions, FormActionRetryGuard guard, FormActionPlanBuilder plan,
+    FormActionDefinitionResolver definitions, FormActionRetryGuard guard, FormActionTurnWriter plan,
     FormActionDeliveryHistoryWriter history, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<FormActionRetryService> logger) : IFormActionRetryService
 {
@@ -38,7 +38,7 @@ internal sealed class FormActionRetryService(IFormActionRepository executions, I
                 await history.RecordRetryAsync(action, recipientId: null, userId, nowUtc, token);
                 action.RequestRetry(FormExecutionLastRequestKind.Retry, userId, nowUtc);
                 if (reconcile) action.Start();
-                await plan.EnqueueAsync(new FormActionReadyRow(action.Id, action.State), token);
+                await plan.WakeAsync(action, token);
                 return action;
             }, CommitPolicy.OnSuccess, ct);
             return VersionResponse.Of(result);

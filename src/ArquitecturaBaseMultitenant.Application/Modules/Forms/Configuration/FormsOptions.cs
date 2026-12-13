@@ -10,7 +10,10 @@ public sealed class FormsOptions
     public FormMetaCallOptions MetaCalls { get; set; } = new();
     public FormRecordExportOptions RecordExports { get; set; } = new();
     public FormEntryUploadOptions Uploads { get; set; } = new();
+    /// <summary>Escucha la cola <c>formpublications</c> en esta copia (KAN-699).</summary>
     public bool PublicationWorkerEnabled { get; set; } = true;
+    /// <summary>Escucha la cola <c>forms</c> (acciones y documentos) en esta copia, aparte de las publicaciones (KAN-699).</summary>
+    public bool ActionWorkerEnabled { get; set; } = true;
     /// <summary>Abre la escritura de adjuntos solo cuando los despachadores admitidos leen el payload con documentos.</summary>
     public bool EnableDocumentNotices { get; set; }
     public TimeSpan PublicationLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);

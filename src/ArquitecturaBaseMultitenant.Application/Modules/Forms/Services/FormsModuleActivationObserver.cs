@@ -14,7 +14,7 @@ internal sealed class FormsModuleActivationObserver(
     IFormPublicationRepository repository,
     IFormActionRepository executions,
     IEnumerable<IFormActionEffect> effects,
-    FormActionPlanBuilder actionPlan,
+    FormActionTurnWriter actionPlan,
     IMessageQueue messageQueue,
     TimeProvider clock) : IModuleActivationObserver
 {
@@ -41,8 +41,11 @@ internal sealed class FormsModuleActivationObserver(
 
         var kinds = effects.Select(effect => effect.Kind).ToArray();
         if (kinds.Length == 0) return;
-        var ready = await executions.ListReadyAsync(createdBeforeUtc: null, kinds, limit: 100, cancellationToken);
-        foreach (var action in ready)
-            await actionPlan.EnqueueAsync(action, cancellationToken);
+        // Las que se quedaron sin turno mientras el módulo estuvo apagado vuelven a vencer, y las consultas que esperaban siguen:
+        // un solo turno para todas (ADR 0080).
+        var dormant = await executions.ListDormantReadyAsync(nowUtc, kinds, limit: 100, cancellationToken);
+        if (await actionPlan.WakeDormantAsync(dormant, cancellationToken) is null
+            && await executions.FindNextDueAtUtcAsync(cancellationToken) is not null)
+            await actionPlan.SendTurnAsync(cancellationToken);
     }
 }
