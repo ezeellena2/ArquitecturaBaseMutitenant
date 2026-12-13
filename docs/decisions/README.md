@@ -93,7 +93,7 @@ Estas diez explican casi todo el sistema:
 | 0036 | Monedas, países, zonas horarias, culturas y tipos de identificación fiscal viven en tablas, cargadas de los estándares (ISO 4217, ISO 3166, IANA y CLDR) por un seed idempotente; nunca en listas del código. | vigente | sí |
 | 0053 | Nada que escriba una persona o un modelo se ejecuta como SQL: los catálogos filtran con columnas y operadores de una lista cerrada, y los reportes de la IA usan fuentes tipadas de solo lectura (0074). | enmendada | sí |
 | [0060](0060-dos-versiones-conviven.md) | Dos versiones conviven en cada despliegue: se agrega antes de borrar, un valor nuevo se lee un despliegue antes de escribirse y las colas no pierden lo que una copia no entiende. | enmendada | parcial (E10) |
-| [0075](0075-archivos-en-el-nucleo.md) | Un archivo vive solo en `StoredFiles` (de la organización, con RLS, o de Plataforma); cada módulo declara sus usos y guarda solo el vínculo. Se sube, se descarga y se borra por un solo camino. | vigente | sí |
+| [0075](0075-archivos-en-el-nucleo.md) | Un archivo vive solo en `StoredFiles` (de la organización, con RLS, o de Plataforma); cada módulo declara sus usos y guarda solo el vínculo. Se sube, se descarga y se borra por un solo camino. | enmendada | sí |
 | 0081 | Almacenamiento híbrido por organización: destinos compartidos o dedicados para los datos operativos, con compatibilidad entre los dos, mantenimiento por organización y una herramienta administrativa. | vigente | no (E10-H) |
 
 ## Mensajería, colas y trabajos
@@ -125,9 +125,10 @@ Estas diez explican casi todo el sistema:
 | [0038](0038-whatsapp-de-atencion.md) | WhatsApp de atención: Plataforma y cada organización atienden con el mismo módulo. Cada organización conecta sus números con el alta embebida de Meta y le paga directo; empleado o cliente se reconoce por la cuenta. | enmendada | sí |
 | [0040](0040-para-resolver.md) | «Para resolver» en el inicio se calcula al abrirlo, sin guardar: cada área y cada módulo aportan sus pendientes por un puerto, los ve solo quien puede resolverlos y se van solos al cambiar el estado. | vigente | sí |
 | [0049](0049-precisiones-whatsapp-y-asistente.md) | El bot le contesta a una persona con un botón a `/login`, sin enlaces de ingreso; a un operador, una respuesta neutra. Los avisos de organización también salen por WhatsApp, y las alertas con clave propia van a los Dueños. | enmendada | sí |
-| [0065](0065-contenido-del-chat-cifrado.md) | El contenido de los chats de WhatsApp se guarda cifrado con Data Protection y una clave atada a cada organización; quedan en claro el nombre y el número del contacto. | vigente | sí |
+| [0065](0065-contenido-del-chat-cifrado.md) | El contenido de los chats de WhatsApp se guarda cifrado con Data Protection y una clave atada a cada organización; quedan en claro el nombre y el número del contacto. | enmendada | sí |
 | [0069](0069-modulos-y-suscripciones.md) | Un solo permiso de uso por organización y módulo (`TenantFeatures`, una fila por origen), que prende Plataforma, un pedido aprobado o una suscripción paga. Un solo resolvedor fija los topes, y apagar no borra datos. | vigente | parcial |
-| [0070](0070-motor-que-contesta-whatsapp.md) | El turno que contesta WhatsApp tiene pasos fijos, un helper por paso, y las acciones son estrategias declaradas en un registro que filtra por bandeja. El Asistente recibe las acciones como datos y no conoce WhatsApp. | vigente | sí |
+| [0070](0070-motor-que-contesta-whatsapp.md) | El turno que contesta WhatsApp tiene pasos fijos, un helper por paso, y las acciones son estrategias declaradas en un registro que filtra por bandeja. El Asistente recibe las acciones como datos y no conoce WhatsApp. | enmendada | sí |
+| [0082](0082-decisiones-tecnicas-de-formularios.md) | Las decisiones técnicas de Formularios que cita el código: C1–C14 de los catálogos (guardado por diferencia, restricciones diferidas, barrera en PostgreSQL) y T1–T27 de los formularios por WhatsApp (puertos neutrales, fila de estado aparte, oferta cifrada). | vigente | sí |
 
 ## IA, asistente y MCP
 

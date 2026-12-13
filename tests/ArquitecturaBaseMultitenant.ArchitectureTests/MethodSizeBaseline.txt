@@ -116,7 +116,7 @@ src/ArquitecturaBaseMultitenant.Domain/Forms/FormRecordCondition.cs | FormRecord
 src/ArquitecturaBaseMultitenant.Domain/Settings/PlatformSettings.cs | PlatformSettings.UpdateRules(int?, int?, int?, string?, string?, string?, int?) | 26 | -
 src/ArquitecturaBaseMultitenant.Domain/ValueObjects/Email.cs | Email.HasValidFormat(string, int) | 26 | -
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppFlowSession.cs | WhatsAppFlowSession.CreateCore(WhatsAppInbox, Guid, Guid?, Guid?, Guid?, Guid, int, Guid, string, string, string, DateTime, DateTime, string?, string?) | - | 62
-src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs | DependencyInjection.AddInfrastructure(IServiceCollection, IConfiguration, IHostEnvironment) | - | 102
+src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs | DependencyInjection.AddInfrastructure(IServiceCollection, IConfiguration, IHostEnvironment) | - | 97
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs | FileIntake.IntakeAsync(string, Stream, DeclaredFile, long, CancellationToken) | 26 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Idempotency/IdempotencyStore.cs | IdempotencyStore.ReserveAsync(Guid?, Guid, Guid, string, string, CancellationToken) | - | 90
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/IdentityRegistration.cs | IdentityRegistration.AddIdentityServices(IServiceCollection, IConfiguration, IHostEnvironment, bool?) | - | 74
@@ -126,7 +126,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantConversationReader.cs | AssistantConversationReader.ListMessagesAsync(Guid, Access, Guid, AssistantMessageListRequest, CancellationToken) | 26 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantUsageReader.cs | AssistantUsageReader.ListPlatformAsync(DateOnly, int, int, CancellationToken) | 34 | 65
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs | AssistantRetentionJob.RunOnceAsync(CancellationToken) | - | 96
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 79
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 72
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Configurations/FormDocumentConfiguration.cs | FormDocumentConfiguration.Configure(EntityTypeBuilder<FormDocument>) | - | 62
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormPersonDataReader.cs | FormPersonDataReader.CountOfferOptionsAsync(FormOfferOptionCountQuery, CancellationToken) | - | 83
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormReader.cs | FormReader.ListRecordsByIdsAsync(IReadOnlyCollection<Guid>, CancellationToken) | - | 93
@@ -144,7 +144,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Webhook/WhatsApp
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppCloudClient.FormNotices.cs | WhatsAppCloudClient.CheckFormNoticeAsync(IServiceProvider, Guid, WhatsAppOutboundMessage, WhatsAppOutboundFormNotice, WhatsAppSendingChannelRow, CancellationToken) | 33 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppFlowClient.cs | WhatsAppFlowClient.DownloadAndHashFlowAssetAsync(string, string, CancellationToken) | - | 71
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppGraphClient.cs | WhatsAppGraphClient.StartSignupAsync(WhatsAppSignupInput, Func<IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlySet<string>>>, CancellationToken) | - | 65
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs | WhatsAppInfrastructureModule.AddWhatsAppModule(IServiceCollection, IConfiguration) | - | 161
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs | WhatsAppInfrastructureModule.AddWhatsAppModule(IServiceCollection, IConfiguration) | - | 156
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptionsValidator.cs | WhatsAppOptionsValidator.Validate(string?, WhatsAppOptions) | 38 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Interceptors/AuditTrailInterceptor.cs | AuditTrailInterceptor.PrepareAuditEntries(DbContext, IReadOnlyCollection<RoleAssignmentTrail.RoleSetChange>, IReadOnlyDictionary<Guid, string>) | - | 63
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/PersistenceRegistration.cs | PersistenceRegistration.AddPersistence(IServiceCollection, IConfiguration) | - | 148

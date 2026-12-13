@@ -213,7 +213,7 @@ La [ADR 0064](../decisions/0064-reglas-de-toda-la-ia.md) fija para el Inicio, el
 - **Las subidas:** un lugar por persona, sin cola, y una cola corta por copia en la que una organización ocupa como mucho dos lugares; el cuerpo tiene 120 s. El mismo archivo dos veces con el mismo pedido da un solo resultado.
 - **Lo que se borra:** borrar una conversación purga en la misma operación sus transcripciones y lecturas, y el aviso lo dice («Se borran también sus archivos.»; en el Inicio de la organización, «…sus archivos y audios.»). La purga usa índices parciales, y abrir el Inicio cuenta solo lo pendiente.
 - **Las versiones:** lo que el motor sella se escribe un despliegue después de la versión que lo lee; un turno con algo que la copia no conoce queda pendiente; un proveedor desconocido deja la conexión «Pausada» (`unsupportedProvider`), y una conversación ilegible se ve «no disponible» y se puede borrar. En el Inicio ya va (B14): `AssistantTurnWorks.EngineVersion` (1) y el worker toma solo lo que conoce, salvo lo vencido, que cierra y devuelve el cupo; una conversación con un mensaje de un rol o un estado que esta versión no conoce sale `available: false`, sin título, su `GET`, su exportación y un mensaje nuevo (antes de reservar el cupo) son 409 `Assistant.Conversation.Unavailable`, y el `DELETE` la borra; el worker cierra el turno cuyo contexto ya no puede leer, y un turno que falla fuera de su ejecución no corta los de otras personas.
-- **Las fallas del proveedor:** el único `Assistant.Provider.Unavailable` de hoy se separa por el estado HTTP en `CredentialRejected`, `Limited`, `ModelRejected`, `Rejected`, `Uncertain` y `Unavailable`, y una clave que no se puede descifrar no quema cupo. Con la clave de la plataforma las arregla el operador, y la organización ve «no disponible»; con la propia, el Dueño. En el Inicio ya va (B13): `AssistantProviderFailureClassifier` lee el estado HTTP o el transporte que deja `AssistantChatClient`, con 10 s para conectarse y sin seguir redirecciones (repetirían el pedido pago y llevarían la clave a otro host: quedan como `Rejected`). Un paso que ya salió y se corta por el plazo del turno, el apagado o una falla propia es `Uncertain`, no `Unavailable`, y al vencer el plazo se conserva el código que dio el proveedor. La última falla que arregla quien configura queda en su propia fila (`AssistantPlatformProviderIssues`, global, y `AssistantOrganizationProviderIssues`, privada), no en la configuración versionada: anotarla no le da un 409 a quien la está editando. Se limpia cuando el proveedor vuelve a responder o se guarda la configuración, y el worker la anota solo si nadie guardó desde que el turno armó su cliente (compara la versión que leyó antes). La clave ilegible y el proveedor desconocido se miran al leer: frenan antes de reservar y, antes del stream, responden `Assistant.Settings.NotConfigured`, como dice `configured`.
+- **Las fallas del proveedor:** el único `Assistant.Provider.Unavailable` de hoy se separa por el estado HTTP en `CredentialRejected`, `Limited`, `ModelRejected`, `Rejected`, `Uncertain` y `Unavailable`, y una clave que no se puede descifrar no quema cupo. Con la clave de la plataforma las arregla el operador, y la organización ve «no disponible»; con la propia, el Dueño. En el Inicio ya va (B13): `AssistantProviderFailureClassifier` lee el estado HTTP o el transporte que deja `AssistantChatClient`, con 10 s para conectarse y sin seguir redirecciones (repetirían el pedido pago y llevarían la clave a otro host: quedan como `Rejected`). Un paso que ya salió y se corta por el plazo del turno, el apagado o una falla propia es `Uncertain`, no `Unavailable`, y al vencer el plazo se conserva el código que dio el proveedor. La última falla que arregla quien configura queda en su propia fila (`AssistantPlatformProviderIssues`, global, y `AssistantOrganizationProviderIssues`, privada), no en la configuración versionada: anotarla no le da un 409 a quien la está editando. Se limpia cuando el proveedor vuelve a responder o se guarda la configuración, y el worker la anota solo si nadie guardó desde que el turno armó su cliente (compara la versión que leyó antes). La clave ilegible y el proveedor desconocido se miran al leer: frenan antes de reservar y, antes del stream, responden `Assistant.Settings.NotConfigured`, como dice `configured`. En la configuración de la organización, `providerIssue` (`AssistantSettingsBuilder`) vale, con la clave propia, `Assistant.Provider.KeyUnreadable` si la clave guardada no se puede descifrar o, si no, la última falla anotada; con la de la plataforma, `Assistant.Provider.PlatformUnavailable` si Plataforma tiene una falla anotada, su clave es ilegible o su proveedor es desconocido, sin decir cuál; en Plataforma, `providerIssue` es `KeyUnreadable` o la última falla anotada. En un turno, `AssistantProviderIssuePolicy` hace lo mismo: con la clave de la plataforma, la persona y la organización ven `PlatformUnavailable` en lugar de `CredentialRejected`, `Limited`, `KeyUnreadable` o `UnsupportedProvider`, que arregla el operador.
 - **El apagado:** la copia deja de tomar turnos, el paso en curso termina en unos 18 s y lo no reservado vuelve a pendiente; **pendiente (E10, B6):** si no alcanza, el turno se cortará con `Interrupted`, «La consulta se cortó porque el servicio se reinició antes de terminarla.». Hoy ese estado no existe.
 - **La fecha y los hechos:** la hora del pedido y la zona del perfil van al final del mensaje, como en el canal (en el Inicio, desde la B14: `AssistantRequestTimeBuilder`, con `DisplayFormatter`, en el último mensaje de la persona); los hechos del negocio son solo los confirmados; la última propuesta nunca queda afuera (`ProposalTooLarge`, E25).
 - **El anillo y la traza:** un valor de control por clave del anillo (`platform.AiKeyRingControls`); una copia que no coincide no queda lista. Cada turno guarda la traza de quien lo pidió.
@@ -256,7 +256,9 @@ La [ADR 0068](../decisions/0068-acciones-del-asistente.md) fija cómo el asisten
 - **Los sujetos:** las cuentas que la fuente pone en `SubjectUserIds` van a los sujetos del mensaje. Si una se da de baja, la propuesta queda «ya no disponible» por `subject`.
 - **`message.proposal`,** en el historial y en el evento `done` del SSE, es `{id, kind, action, version, state}`, con el estado guardado (`new`, `replaced` o `applied`).
 - **El `GET` de la propuesta** vuelve a resolver todo con la fuente (`ReviewAsync`), en el alcance de solo lectura, y calcula `unavailable` (`version`, `module`, `permission`, `target` o `subject`) y `unconfirmed`. Ninguno de los dos se guarda. «Sin confirmar» es que hay claves, ninguna terminó en 2xx y pasó la validez de la clave (`IdempotencyOptions.ValidityHours`) desde la última.
-- **`attempts`** da la misma clave mientras el intento no termine, otra después de un 4xx, y `AlreadyApplied` con `location` cuando una clave terminó en 2xx en la `SaveRoute`. Lo mira con `IIdempotencyStore.FindAsync`.
+- **El `GET` responde** `{id, conversationId, kind, action, version, state, unavailableReason?, values: [{field, value, label?, doubt?}], target?: {id, label, version, detail?}, baseVersion?, appliedLocation?}`, con `state` `new`, `replaced`, `applied`, `unconfirmed` o `unavailable`; `baseVersion` es la del destino al proponer, y si difiere de `target.version` el registro cambió desde entonces.
+- **`attempts`** da la misma clave mientras el intento no termine, otra después de un 4xx, y `AlreadyApplied` con `location` cuando una clave terminó en 2xx en la `SaveRoute`. Lo mira con `IIdempotencyStore.FindAsync`. La propuesta guarda sus últimas 10 claves (`AssistantProposal.MaxAttemptKeys`).
+- **Los errores** (`AssistantErrors`): 404 `Assistant.Proposal.NotFound` (inexistente o de otra persona u organización); 409 `Assistant.Proposal.Unavailable` (reemplazada, no disponible o sin confirmar, con el estado y el motivo); 409 `Assistant.Proposal.AlreadyApplied` (con el `location` de lo hecho), y 409 `Assistant.Proposal.NotApplied` (`applied` no pudo comprobar que se guardó).
 - **`applied`** lo comprueba el servidor: al crear, una clave en 2xx; al quitar o en una acción de clase `Other` (como dar de baja), que el destino ya no resuelva; al editar, que la versión de ahora sea la del cuerpo y distinta de la de la propuesta.
 - **La historia del turno siguiente:** el mensaje con una propuesta suma, como la llamada aceptada, `{"propose_action": {action, target?, values: [{field, value}]}, "outcome": "accepted"}` con lo que escribió el modelo, nunca el id resuelto ni un nombre. La conversación entra entera, o el turno falla con `Assistant.Provider.ContextTooLarge`, así que la última propuesta nunca queda afuera.
 
@@ -281,11 +283,65 @@ El turno automático usa el modelo calificado de `Assistant:Channel:ProviderMode
 
 Con el mismo modelo, «Armar desde un texto» prepara un borrador de regla. La persona lo revisa y lo guarda desde el editor. Los temas de preguntas sin respuesta revisados se incluyen como carencias conocidas y quedan fuera del conocimiento confirmado. [Atención y turnos de WhatsApp](whatsapp.md#modo-de-atención-e23) · [Sugerencias de formularios](formularios.md#sugerencias-y-reglas-asistidas-e23).
 
+**Los límites de cada bandeja** (`AssistantAgentLimits`, con los extremos de `ConversationAgentContractLimits`):
+
+| Límite | Rango | De entrada | Tope de Plataforma sin configurar |
+|---|---|---|---|
+| Largo de la respuesta | 100 a 1000 caracteres | 400 | 600 |
+| Respuestas por chat y día | 1 a 50 | 20 | 30 |
+| Ofrecimientos de formularios por chat y día | 1 a 50 | 2 | 50 |
+| Volver a ofrecer un formulario rechazado | «Nunca» o 1 a 365 días | — | — |
+
+El tope de Plataforma de cada clave (`assistant.replyLength`, `assistant.repliesPerDay` y `assistant.formOffersPerDay`) lo declara `AssistantModuleLimitContributor` y lo da el resolvedor ([módulos habilitados](../rules/modulos-habilitados.md)); el valor de la organización se valida contra ese tope.
+
+**El conocimiento** (`AssistantAgentPolicy.ValidateKnowledge`): descripción del negocio hasta 1000 caracteres; productos y políticas, 2000 cada uno; hasta 20 preguntas frecuentes (pregunta de 200, respuesta de 1000) y 32 fechas especiales. El horario admite de 1 a 4 franjas por día, en múltiplos de 15 minutos, con `nextDay` cuando la franja pasa la medianoche, sin pisar la del día siguiente (`AssistantAgentHoursPolicy`). Un caso admite hasta 3 botones y la configuración, hasta 50 casos.
+
+**Errores:**
+
+| Código | Cuándo |
+|---|---|
+| 400 `Assistant.Agent.Invalid` | un límite, un caso o los mensajes de «Probar» (de 1 a 5) fuera de rango, en su campo |
+| 400 `Assistant.Knowledge.Invalid` | un campo del conocimiento fuera de su tope, en su campo |
+| 503 `Assistant.Agent.Unavailable` | una ruta del asistente de WhatsApp o de las sugerencias con el tope de IA del mes agotado o sin un modelo habilitado |
+| 409 `WhatsApp.Chat.NotAssistantMode` | el chat ya no está en modo Asistente |
+| 400 `Forms.Suggestions.Invalid` | una sugerencia de formulario fuera de su regla |
+
+## Cómo responde
+
+Un turno de WhatsApp sigue los pasos fijos de la [ADR 0070](../decisions/0070-motor-que-contesta-whatsapp.md); estos son sus números y sus salidas.
+
+- **La ráfaga:** un texto o un audio transcripto, en un chat en modo Asistente y con la ventana de 24 horas abierta, espera 4 s sin mensajes nuevos, con un tope de 15 s desde el primero, y se procesa todo junto (`WhatsAppChat.AssistantTurns`). Un audio espera su transcripción.
+- **La historia:** hasta 10 mensajes de texto o transcriptos de las últimas 24 horas de ese chat, solo los que entraron o efectivamente salieron, y hasta 10 acciones ya aplicadas (`WhatsAppAssistantTurnReader`).
+- **Los candidatos:** hasta 100 formularios (`StructuredFormOfferCandidate.MaxPerTurn`), ordenados por nombre antes de cortar, así el corte es el mismo entre turnos; los rechazados no vuelven hasta que pasa «Volver a ofrecer».
+- **Las acciones:** el modelo propone de 1 a 3, en el orden en que la persona las pidió, y un formulario va solo (`AssistantChannelProposalPolicy`). Cada una se valida contra un caso activo de esa bandeja; un texto exacto sale con el texto actual del caso, no con el que vio el modelo.
+- **Los topes** se cuentan por chat y por día civil de la organización (`WhatsAppAssistantCounterGuard`), con el del asistente que contesta: cambiar de equipo no los vuelve a cero.
+- **Nunca queda sin respuesta:** lo que no se puede contestar deriva: mensaje fijo, atención manual y «Necesita una persona» con su motivo (`WhatsAppNeedsPersonReason`):
+
+| Motivo | Cuándo |
+|---|---|
+| `AssistantFailed` | la IA falló, venció o quedó «Sin confirmar»; una acción no validó |
+| `DailyReplyLimit` | el chat llegó al tope de respuestas del día |
+| `DailyOfferLimit` | el chat llegó al tope de ofrecimientos del día |
+| `MonthlyLimit` | la organización llegó al tope de IA del mes |
+| `RequestedPerson` | el caso elegido deriva |
+| `AudioTranscriptionFailed` | el audio no se pudo pasar a texto o volvió vacío |
+
+No deriva lo que todavía se puede reintentar ni un chat que ya tomó una persona; lo que venció sin llegar al proveedor devuelve el cupo. Un audio se transcribe aunque el tope de ofrecimientos esté lleno.
+
 ## Asistentes por equipo (E24)
 
 En **WhatsApp › Asistentes**, una persona con `whatsapp.manage` puede dar de alta, probar, editar, dar de baja y reactivar asistentes secundarios. El alta copia el perfil, los casos y los límites del principal. El conocimiento confirmado se comparte en la organización. El principal siempre queda activo y siempre existe: si una organización todavía no lo tiene, abrir la lista lo crea con el nombre de la organización y sin perfil, para configurarlo ahí. Uno que ya existe no se toca al listar. El nombre de un asistente, al darlo de alta y al editarlo, es un nombre de organización: hasta 120 caracteres, con los espacios internos colapsados, y no se repite en la organización (sin distinguir mayúsculas, acentos compuestos ni espacios); contra un principal de E23 sin su clave guardada se compara sin escribir su fila. Reactivar es un clic sin confirmación: como la lista no trae la versión, la pantalla lee la ficha en ese momento y manda la suya; si la ficha ya figura activa, otra persona se adelantó y se avisa como un conflicto de concurrencia, sin escribir.
 
-El chat muestra el asistente que responde. «Por qué respondió esto» conserva el nombre asociado a esa respuesta. [Asignación por equipo y continuidad](whatsapp.md#asistentes-por-equipo-e24) · [Spec de E24](../plans/formularios/24-varios-asistentes.md).
+El chat muestra el asistente que responde. «Por qué respondió esto» conserva el nombre asociado a esa respuesta (`WhatsAppAssistantActions.AgentId`). Los límites de ofrecimientos y «Volver a ofrecer» son los del asistente que contesta, en su bandeja; el contador y los rechazos siguen siendo del chat. La asignación la guarda WhatsApp en `WhatsAppTeams.AssistantId`, como un id opaco sin clave foránea: el asistente no conoce a los equipos. [Asignación por equipo y continuidad](whatsapp.md#asistentes-por-equipo-e24).
+
+| Código | Cuándo |
+|---|---|
+| 404 `Assistant.Agent.NotFound` | el asistente no existe o es de otra organización |
+| 400 `Assistant.Agent.NameDuplicate` | el nombre ya lo tiene otro asistente, en `profile.name` |
+| 409 `Assistant.Agent.PrimaryRequired` | dar de baja el principal |
+| 400 `WhatsApp.Team.AssistantUnavailable` | asignar a un equipo un asistente dado de baja o ajeno, en `assistantId` |
+
+Las acciones, todas con `whatsapp.manage` y el módulo Asistente, las declara `WhatsAppAgentActionSource`: `assistant.agent.edit@2` (el asistente elegido), `assistants.create@1` (el nombre), `assistants.remove@1` (dar de baja; el principal no se ofrece) y `whatsappteams.assistant.edit@1` (el asistente de un equipo, entre los activos). Reactivar no es una acción: es un clic sin confirmación.
 
 ## Autoría y audio en Inicio (E25)
 

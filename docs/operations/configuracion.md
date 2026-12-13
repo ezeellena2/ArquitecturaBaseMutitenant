@@ -126,7 +126,7 @@ Un tope, un plazo, un cupo, una espera o un valor por defecto de una regla de ne
 
 **Los topes de los módulos** ([0069](../decisions/0069-modulos-y-suscripciones.md)): un tope con máximo de la plataforma se declara en el aporte de su módulo y se lee por `ModuleLimitResolver`; la organización elige dentro de ese tope, y en cada uso vale el menor ([modulos-habilitados](../rules/modulos-habilitados.md), «Topes»).
 
-**Lo que ya pasó a la configuración de su dueño** (B18 de la [segunda parte de la base](../plans/formularios/base-de-la-12-segunda-parte.md)):
+**Lo que ya pasó a la configuración de su dueño** (B18 de la segunda parte de la base):
 
 | Valor | Dónde vive | Respaldo hasta el despliegue siguiente |
 |---|---|---|
