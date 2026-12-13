@@ -131,6 +131,9 @@ public sealed partial class BuildConfigurationTests
 
     [Theory]
     [InlineData("<NuGetAudit>false</NuGetAudit>")]
+    [InlineData("<NuGetAudit Condition=\"'$(Configuration)' == 'Release'\">false</NuGetAudit>")]
+    [InlineData("<TreatWarningsAsErrors Condition=\"'$(CI)' == 'true'\">false</TreatWarningsAsErrors>")]
+    [InlineData("dotnet restore -nowarn:NU1903")]
     [InlineData("<NuGetAuditLevel>critical</NuGetAuditLevel>")]
     [InlineData("<NuGetAuditMode>direct</NuGetAuditMode>")]
     [InlineData("<NoWarn>$(NoWarn);NU1903</NoWarn>")]
@@ -147,6 +150,8 @@ public sealed partial class BuildConfigurationTests
     [Theory]
     [InlineData("<NuGetAudit>true</NuGetAudit>")]
     [InlineData("<NuGetAuditLevel>low</NuGetAuditLevel>")]
+    [InlineData("<WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>")]
+    [InlineData("<NuGetAudit Condition=\"'$(Configuration)' == 'Release'\">true</NuGetAudit>")]
     [InlineData("<NuGetAuditSuppress Include=\"https://github.com/advisories/GHSA-xxxx-xxxx-xxxx\" />")]
     [InlineData("<!-- Fijada por un aviso de NuGetAudit (NU1903). -->")]
     public void Nuget_audit_check_accepts_the_defaults_and_a_single_suppression(string setting) =>
@@ -375,8 +380,11 @@ public sealed partial class BuildConfigurationTests
     [GeneratedRegex(@"\buses:\s+actions/(?<action>[\w-]+)@(?<sha>[^\s#]+)(?:\s+#\s+(?<version>v[\d.]+))?", RegexOptions.CultureInvariant)]
     private static partial Regex ActionReference();
 
-    [GeneratedRegex(@"\bNuGetAudit\b\s*[>=:]\s*(?![""']?true\b)[^<\s]+|\bNuGetAuditLevel\b\s*[>=:]\s*(?![""']?low\b)[^<\s]+"
-        + @"|\bNuGetAuditMode\b\s*[>=:]\s*(?![""']?all\b)[^<\s]+|TreatWarningsAsErrors\b\s*[>=:]\s*[""']?false\b|\bNU19\d\d\b|<auditSources\b",
+    // Después del nombre va «=» o «:» (CLI o YAML) o el cierre de la etiqueta XML, con atributos como Condition o sin ellos.
+    // Los avisos NU19xx cuentan solo en NoWarn o WarningsNotAsErrors: en WarningsAsErrors siguen siendo errores.
+    [GeneratedRegex(@"\bNuGetAudit\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?true\b)[^<\s]+|\bNuGetAuditLevel\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?low\b)[^<\s]+"
+        + @"|\bNuGetAuditMode\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?all\b)[^<\s]+|TreatWarningsAsErrors\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*[""']?false\b"
+        + @"|\b(?:NoWarn|WarningsNotAsErrors)\b[^<\r\n]*?\bNU19\d\d\b|<auditSources\b",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex AuditWeakening();
 
