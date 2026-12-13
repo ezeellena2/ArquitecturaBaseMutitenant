@@ -175,6 +175,68 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("AssistantAttachments", "tenant");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantAudio", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CallStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("DeadlineAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProviderModelId")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<byte[]>("Transcript")
+                        .HasColumnType("bytea");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("CreatedAtUtc", "TenantId")
+                        .HasFilter("\"ConversationId\" IS NULL");
+
+                    b.HasIndex("TenantId", "FileId");
+
+                    b.HasIndex("TenantId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ConversationId", "Id");
+
+                    b.HasIndex("TenantId", "CreatedAtUtc", "Id")
+                        .HasFilter("\"ConversationId\" IS NULL");
+
+                    b.HasIndex("TenantId", "OwnerUserId", "Id");
+
+                    b.ToTable("AssistantAudios", "tenant");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantBudgetAlert", b =>
                 {
                     b.Property<Guid>("Id")
@@ -522,6 +584,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("AuthoringAfterSequence")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AuthoringPrice")
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid?>("BudgetMonthId")
                         .HasColumnType("uuid");
 
@@ -637,6 +705,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AudioRequestId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("ConversationId")
@@ -1066,11 +1137,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("ActionId")
-                        .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
-                    b.Property<int>("ActionVersion")
+                    b.Property<int?>("ActionVersion")
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("AppliedAtUtc")
@@ -1086,6 +1156,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<long?>("BaseVersion")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("Content")
+                        .HasColumnType("jsonb");
 
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid");
@@ -1130,7 +1203,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ConversationId", "MessageId")
                         .IsUnique();
 
-                    b.ToTable("AssistantProposals", "tenant");
+                    b.ToTable("AssistantProposals", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_AssistantProposals_KindContent", "(\"Kind\" = 'Action' AND \"ActionId\" IS NOT NULL AND \"ActionVersion\" IS NOT NULL AND \"Content\" IS NULL) OR (\"Kind\" IN ('Form', 'Catalog', 'CatalogImport') AND \"ActionId\" IS NULL AND \"ActionVersion\" IS NULL AND jsonb_typeof(\"Content\") = 'object' AND \"Content\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantReport", b =>
@@ -1275,6 +1351,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<string>("AuthoringHandoffKind")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid?>("AuthoringHandoffProposalId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("CallSequence")
                         .HasColumnType("integer");
@@ -2599,6 +2682,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<DateTime?>("PrimaryReleasedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("ReleasedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2637,6 +2723,33 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"ReleasedAtUtc\" IS NOT NULL");
 
                     b.ToTable("StoredFiles", "tenant");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Files.StoredFileLink", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Use")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "FileId", "Use", "ResourceId")
+                        .IsUnique();
+
+                    b.ToTable("StoredFileLinks", "tenant");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormActionDeliveryEvent", b =>
@@ -2855,6 +2968,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DefinitionId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PassedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -2894,6 +3010,67 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"State\" = 'Open'");
 
                     b.ToTable("FormApprovalTasks", "tenant");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormAuthoringOutcome", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ProposalId");
+
+                    b.Property<Guid>("CreatedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Provenance")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TurnId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "RequestedByUserId");
+
+                    b.ToTable("FormAuthoringOutcomes", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_FormAuthoringOutcomes_Kind", "\"Kind\" IN ('Form', 'Catalog', 'CatalogImport')");
+                        });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormBankEntity", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(202)
+                        .HasColumnType("character varying(202)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("BankEntities", "platform", t =>
+                        {
+                            t.HasCheckConstraint("CK_BankEntities_Code", "\"Code\" ~ '^[0-9]{3}$' AND \"Code\" <> '000'");
+                        });
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalog", b =>
@@ -2970,6 +3147,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
                         .HasDefaultValueSql("'{\"title\":[\"text\"],\"description\":[\"detail\"]}'::jsonb");
+
+                    b.Property<string>("Proposal")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("ProposalState")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<string>("Source")
                         .IsRequired()
@@ -3193,6 +3377,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<bool?>("AutoLoad")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -3304,6 +3491,253 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "DefinitionId", "ActiveVersionId");
 
                     b.ToTable("FormDefinitionStates", "tenant");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDocument", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("AuthoringProposal")
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid?>("BuiltDefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<Guid[]>("CandidateDefinitionIds")
+                        .HasColumnType("uuid[]");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeleteAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DiscardReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("DiscardedExpiryDays")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("DuplicateOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DuplicateSignature")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ExtractionOperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Inbox")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("IsSpreadsheetContainer")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("LastChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Proposed")
+                        .HasColumnType("bytea");
+
+                    b.Property<byte[]>("Read")
+                        .HasColumnType("bytea");
+
+                    b.PrimitiveCollection<Guid[]>("ReadFieldIds")
+                        .HasColumnType("uuid[]");
+
+                    b.Property<DateTime?>("ReadProviderAttemptedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReadQuotaKeysJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime?>("ReadStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("ReviewedValues")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("SearchText")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("SenderContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SenderUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SimilarityKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("SourceMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("SourceRow")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StateBeforeDiscard")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("UnreadReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid?>("VersionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "BuiltDefinitionId")
+                        .HasFilter("\"BuiltDefinitionId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId");
+
+                    b.HasIndex("TenantId", "FileId");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "DefinitionId", "Id");
+
+                    b.HasIndex("TenantId", "DefinitionId", "VersionId");
+
+                    b.HasIndex("TenantId", "DeleteAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "FileId", "Id");
+
+                    b.HasIndex("TenantId", "Inbox", "Id");
+
+                    b.HasIndex("TenantId", "ReceivedAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "RecordId", "Id");
+
+                    b.HasIndex("TenantId", "SenderContactId", "Id");
+
+                    b.HasIndex("TenantId", "SenderUserId", "Id")
+                        .HasFilter("\"SenderUserId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SimilarityKey", "LastChangedAtUtc")
+                        .HasDatabaseName("IX_FormDocuments_Unclassified_Similarity")
+                        .HasFilter("\"State\" = 'Unclassified' AND \"SimilarityKey\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SourceMessageId", "SourceRow")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "SourceMessageId", "SourceRow"), false);
+
+                    b.HasIndex("TenantId", "State", "Id");
+
+                    b.HasIndex("TenantId", "DefinitionId", "CompanyId", "DuplicateSignature")
+                        .HasFilter("\"DuplicateSignature\" IS NOT NULL AND \"DuplicateOfId\" IS NULL");
+
+                    b.HasIndex("TenantId", "DefinitionId", "ReviewedAtUtc", "Id")
+                        .HasDatabaseName("IX_FormDocuments_ReadingEvidence")
+                        .HasFilter("\"State\" = 'Confirmed' AND \"ReviewedAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Sha256", "CompanyId", "Id")
+                        .HasFilter("\"Sha256\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "DefinitionId", "VersionId", "ReviewedAtUtc", "Id")
+                        .HasDatabaseName("IX_FormDocuments_ManualConfirmationHistory")
+                        .HasFilter("\"State\" = 'Confirmed' AND \"ReviewedByUserId\" IS NOT NULL AND \"ReviewedAtUtc\" IS NOT NULL");
+
+                    b.ToTable("FormDocuments", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_FormDocuments_FormVersion", "(\"DefinitionId\" IS NULL) = (\"VersionId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDocumentCorrection", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Confirmed")
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTime>("CorrectedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CorrectedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FieldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Proposed")
+                        .HasColumnType("bytea");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "DocumentId");
+
+                    b.HasIndex("TenantId", "DefinitionId", "CorrectedAtUtc", "Id")
+                        .HasDatabaseName("IX_FormDocCorrections_DefinitionDate");
+
+                    b.ToTable("FormDocumentCorrections", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_FormDocumentCorrections_ValuePair", "\"Proposed\" IS NOT NULL OR \"Confirmed\" IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormMetaCallCounter", b =>
@@ -3454,6 +3888,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("DiscardedRetentionDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("LoadsPerSpreadsheet")
+                        .HasColumnType("integer");
+
                     b.Property<short>("MaxFileMiB")
                         .HasColumnType("smallint");
 
@@ -3462,6 +3902,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("PdfPages")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProposedExpiryDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RereadsPerPersonPerDay")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SimilarDocumentsToSuggest")
+                        .HasColumnType("integer");
 
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
@@ -3476,6 +3928,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.ToTable("FormOrganizationSettings", "tenant", t =>
                         {
+                            t.HasCheckConstraint("CK_FormOrganizationSettings_DocumentLimits", "\"LoadsPerSpreadsheet\" BETWEEN 1 AND 10 AND \"PdfPages\" BETWEEN 1 AND 10 AND \"RereadsPerPersonPerDay\" BETWEEN 1 AND 100 AND \"SimilarDocumentsToSuggest\" BETWEEN 2 AND 20 AND \"ProposedExpiryDays\" BETWEEN 1 AND 3650 AND \"DiscardedRetentionDays\" BETWEEN 1 AND 3650");
+
                             t.HasCheckConstraint("CK_FormOrganizationSettings_MaxFileMiB", "\"MaxFileMiB\" BETWEEN 1 AND 25");
                         });
                 });
@@ -3654,8 +4108,26 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("MaxDiscardedRetentionDays")
+                        .HasColumnType("integer");
+
                     b.Property<short>("MaxFileMiB")
                         .HasColumnType("smallint");
+
+                    b.Property<int?>("MaxLoadsPerSpreadsheet")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxPdfPages")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxProposedExpiryDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxRereadsPerPersonPerDay")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxSimilarDocumentsToSuggest")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("ModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -3673,6 +4145,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.ToTable("FormPlatformSettings", "platform", t =>
                         {
+                            t.HasCheckConstraint("CK_FormPlatformSettings_DocumentLimits", "\"MaxLoadsPerSpreadsheet\" BETWEEN 1 AND 10 AND \"MaxPdfPages\" BETWEEN 1 AND 10 AND \"MaxRereadsPerPersonPerDay\" BETWEEN 1 AND 100 AND \"MaxSimilarDocumentsToSuggest\" BETWEEN 2 AND 20 AND \"MaxProposedExpiryDays\" BETWEEN 1 AND 3650 AND \"MaxDiscardedRetentionDays\" BETWEEN 1 AND 3650");
+
                             t.HasCheckConstraint("CK_FormPlatformSettings_MaxFileMiB", "\"MaxFileMiB\" BETWEEN 1 AND 25");
 
                             t.HasCheckConstraint("CK_FormPlatformSettings_Singleton", "\"Id\" = '00000000-0000-0000-0000-000000000019'");
@@ -3858,6 +4332,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RuleSetId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("SourceDocumentId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SourceKey")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -3911,6 +4388,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "RespondentUserId")
                         .HasFilter("\"RespondentUserId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SourceDocumentId")
+                        .HasFilter("\"SourceDocumentId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "SourceKey")
                         .IsUnique()
@@ -4570,6 +5050,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("Questions");
+
+                    b.Property<string>("ReadingJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("Reading");
 
                     b.Property<string>("SubmitLabel")
                         .IsRequired()
@@ -6783,6 +7267,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("integer");
 
+                    b.Property<byte[]>("Proposal")
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid?>("ProposalId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("ProviderAttemptAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -6831,6 +7321,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "ChatId", "TurnId", "Position")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "TenantId", "ChatId", "DecidedAtUtc", "Id" }, "IX_WhatsAppAssistantActions_LatestProposal")
+                        .HasFilter("\"ProposalId\" IS NOT NULL");
 
                     b.ToTable("WhatsAppAssistantActions", "tenant");
                 });
@@ -8024,6 +8517,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false);
 
                     b.Property<Guid?>("SentByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SourceAttachmentFieldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SourceRef")
                         .HasColumnType("uuid");
 
                     b.Property<string>("State")
@@ -9552,6 +10051,27 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "ConversationId", "MessageId")
                         .HasPrincipalKey("TenantId", "ConversationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantAudio", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantConversation", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_AssistantAudios_Conversation");
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantBudgetAlert", b =>
@@ -12085,6 +12605,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Files.StoredFileLink", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormActionDeliveryEvent", b =>
                 {
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormActionExecution", null)
@@ -12136,6 +12665,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "RecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormAuthoringOutcome", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -12247,6 +12785,41 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDocument", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BuiltDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_FormDocuments_BuiltDefinition");
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormVersion", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefinitionId", "VersionId")
+                        .HasPrincipalKey("TenantId", "DefinitionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDocumentCorrection", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormDocument", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormMissingTopic", b =>
                 {
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
@@ -12352,6 +12925,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "DefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormDocument", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_FormRecords_SourceDocument");
 
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormRecord", null)
                         .WithMany()

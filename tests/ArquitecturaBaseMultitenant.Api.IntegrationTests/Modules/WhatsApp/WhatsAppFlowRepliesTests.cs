@@ -57,6 +57,88 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Sent_document_card_reads_only_sealed_prefill_in_the_authorized_chat_and_retention_window()
+    {
+        var cloud = new CapturingCloudHandler();
+        await using var host = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), cloud: cloud);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+
+        var phoneId = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneId, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Insumos", ("I-01", "Semilla"));
+        var (formId, versionId, fields) = await CreateAndPublishRichFormAsync(owner, host.Services, tenantId, catalog.Id);
+        var customerPhone = WhatsAppAttentionJourney.NewPhone();
+        await ReceiveTextAndDrainAsync(host, anonymous, phoneId, customerPhone, "Hola");
+        var chatId = await FindChatIdAsync(owner, CustomersInbox, customerPhone);
+        var (sessionId, _) = await SendFormAndExtractTokenAsync(owner, host.Services, cloud, CustomersInbox, chatId, formId, versionId);
+        var question = fields.Single(field => field.Type == StructuredQuestionType.ShortText);
+        var documentId = Guid.NewGuid();
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId, TenantKind.Business);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var stored = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            var session = await db.Set<WhatsAppFlowSession>().SingleAsync(item => item.Id == sessionId, token);
+            session.SealSourceDocument(documentId, question.FieldId);
+            var serialized = JsonSerializer.Serialize(new[]
+            {
+                new { fieldId = question.FieldId, value = "Detalle privado del comprobante", label = "Detalle sellado" },
+            });
+            session.SetProtectedPrefill(services.GetRequiredService<IPayloadProtector>().Protect(serialized, tenantId));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(stored.IsSuccess);
+
+        await AgeInboundWindowAsync(factory.AdminConnectionString, tenantId, chatId, 25);
+        var path = $"{CustomersInbox}/conversations/{chatId}";
+        var visible = await ReadSentFormAsync(owner, path, sessionId);
+        var summary = visible.GetProperty("documentPrefill");
+        Assert.True(summary.GetProperty("originalAttached").GetBoolean());
+        Assert.Equal(1, summary.GetProperty("fieldCount").GetInt32());
+        Assert.Equal("Detalle sellado", Assert.Single(summary.GetProperty("fieldLabels").EnumerateArray()).GetString());
+        Assert.DoesNotContain("Detalle privado del comprobante", visible.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(documentId.ToString("D"), visible.GetRawText(), StringComparison.Ordinal);
+
+        using var noRecords = await FormsTestData.MemberAsync(factory, tenantId, Permissions.WhatsApp.Customers);
+        Assert.False((await ReadSentFormAsync(noRecords, path, sessionId)).TryGetProperty("documentPrefill", out _));
+        using var noInbox = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.RecordsRead);
+        using var denied = await noInbox.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var wrongInbox = await owner.GetAsync($"{InternalInbox}/conversations/{chatId}", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, wrongInbox.StatusCode);
+        using var foreign = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, foreign, Ct);
+        using var foreignChat = await foreign.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, foreignChat.StatusCode);
+
+        var outsideRetention = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(-4000);
+        var aged = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            await db.Set<WhatsAppFlowSession>().Where(item => item.Id == sessionId)
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.SentAtUtc, outsideRetention), token);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(aged.IsSuccess);
+        Assert.False((await ReadSentFormAsync(owner, path, sessionId)).TryGetProperty("documentPrefill", out _));
+    }
+
+    private static async Task<JsonElement> ReadSentFormAsync(HttpClient client, string path, Guid sessionId)
+    {
+        using var response = await client.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var chat = await response.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        return Assert.Single(chat!.RootElement.GetProperty("messages").GetProperty("items").EnumerateArray(),
+            item => item.TryGetProperty("form", out var form) && form.ValueKind == JsonValueKind.Object
+                && form.TryGetProperty("sessionId", out var session) && session.ValueKind == JsonValueKind.String
+                && session.GetGuid() == sessionId).GetProperty("form").Clone();
+    }
+
+    [Fact]
     public async Task Webhook_nfm_reply_captures_customer_without_account_never_invokes_bot_handles_regional_numbers_oversize_expiry_and_permissions()
     {
         var logs = new CapturedLogs();
@@ -641,28 +723,27 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
     [Fact]
     public async Task Migration_down_refuses_when_protected_flow_response_exists_and_roundtrips_cleanly_when_cleared()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
 
         var graph = new FakeGraph();
         var flowClient = new PublishingFakeFlowClient();
         var cloud = new CapturingCloudHandler();
-        await using var host = CreateHost(isolated, graph, flowClient, logs: null, cloud);
-
-        using var anonymous = WhatsAppAttentionJourney.Client(host);
-        using var ownerClient = WhatsAppAttentionJourney.Client(host);
-        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(isolated, host, ownerClient, Ct);
-        await FormsTestData.EnableAsync(isolated, tenantId);
-
-        var phoneId = WhatsAppAttentionJourney.NewNumberId();
-        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(ownerClient, phoneId, Ct))
-        {
-            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
-        }
-
-        var customerPhone = WhatsAppAttentionJourney.NewPhone();
         var wamid = "wamid.mig." + Guid.NewGuid().ToString("N");
-        await PostNfmReplyOnlyAsync(anonymous, phoneId, customerPhone, wamid, "{\"flow_token\":\"unknown\"}", TimeProvider.System.GetUtcNow());
+        await using (var host = CreateHost(isolated, graph, flowClient, logs: null, cloud))
+        {
+            using var anonymous = WhatsAppAttentionJourney.Client(host);
+            using var ownerClient = WhatsAppAttentionJourney.Client(host);
+            var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(host, host, ownerClient, Ct);
+            await FormsTestData.EnableAsync(host, tenantId);
+
+            var phoneId = WhatsAppAttentionJourney.NewNumberId();
+            using var connected = await WhatsAppAttentionJourney.ConnectAsync(ownerClient, phoneId, Ct);
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+            var customerPhone = WhatsAppAttentionJourney.NewPhone();
+            await PostNfmReplyOnlyAsync(anonymous, phoneId, customerPhone, wamid, "{\"flow_token\":\"unknown\"}", TimeProvider.System.GetUtcNow());
+        }
 
         var dbOptionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         dbOptionsBuilder.UseOpenIddict<Guid>();
@@ -672,11 +753,11 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         var previous = migrations[Array.IndexOf(migrations, current) - 1];
         var migrator = adminDb.GetService<IMigrator>();
 
-        // Con ProtectedFlowResponse presente, Down aborta sin perder datos. Los sobres que dejó el host (la señal de la entrada)
-        // frenarían antes las bajadas de la mensajería.
+        // Con el host detenido, vaciamos los sobres que dejó la entrada antes de probar el Down del payload protegido.
         await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
         var blocked = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, blocked.SqlState);
+        Assert.Equal("WhatsApp Flow reply payloads cannot be represented by the previous schema.", blocked.MessageText);
         Assert.Contains(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
 
         // Al vaciar ProtectedFlowResponse, Down y Up completan sin diferencias contra el snapshot.
@@ -684,13 +765,15 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         {
             await conn.OpenAsync(Ct);
             await using var clear = new NpgsqlCommand(
-                """UPDATE identity."WhatsAppMessages" SET "ProtectedFlowResponse" = NULL WHERE "Wamid" = @wamid""",
+                """
+                UPDATE identity."WhatsAppMessages" SET "ProtectedFlowResponse" = NULL
+                WHERE "Wamid" = @wamid AND "ProtectedFlowResponse" IS NOT NULL
+                """,
                 conn);
             clear.Parameters.AddWithValue("wamid", wamid);
             Assert.Equal(1, await clear.ExecuteNonQueryAsync(Ct));
         }
 
-        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
         await migrator.MigrateAsync(previous, Ct);
         Assert.DoesNotContain(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
 

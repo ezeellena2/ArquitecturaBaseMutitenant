@@ -288,6 +288,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
             Add(404, FormCatalogErrors.ItemNotFoundCode, "deleteItems.{i}");
             Add(409, FormCatalogErrors.ItemInUseCode, "deleteItems.{i}");
             Add(409, FormCatalogErrors.MoveOutOfRangeCode);
+            Add(409, FormCatalogErrors.ApprovalPendingCode);
             Add(409, FormCatalogErrors.InactiveCode);
             Add(409, FormCatalogErrors.TooManyItemsCode);
             Add(400, FormCatalogErrors.FieldRemovalNotConfirmedCode, "fields.{i}");

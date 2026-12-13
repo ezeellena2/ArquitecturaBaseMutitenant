@@ -20,7 +20,7 @@ public sealed record WhatsAppBrowserRequest(string Kind, string Scenario, string
 
     public bool IsValid() => Kind is "begin" or "code" or "operatorCode" or "inbound" or "bot" or "events" or "expireTicket" or "recoveryNotice" or "methodEmailCode"
             or "orgNumber" or "orgInbound" or "orgProcess" or "orgOutbound" or "orgDeliver" or "orgFormReply"
-            or "orgInboundPhoto" or "orgInboundAudio" or "orgLostFormReply"
+            or "orgInboundPhoto" or "orgInboundAudio" or "orgInboundReceipt" or "orgInboundUnknownDocument" or "orgLostFormReply"
         && Scenario is { Length: > 0 and <= 80 } && Scenario.All(value => char.IsAsciiLetterOrDigit(value) || value is '-' or '_')
         && Phone is { Length: 14 } && Phone.StartsWith("+54911345678", StringComparison.Ordinal) && Phone[1..].All(char.IsAsciiDigit)
         && (Kind != "operatorCode" || Phone == WhatsAppBrowserControl.OperatorPhone)

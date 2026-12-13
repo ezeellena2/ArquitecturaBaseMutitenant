@@ -19,11 +19,12 @@ public sealed class FormApprovalTask : Entity, ITenantOwned, IVersioned
     public bool RejectReasonRequired { get; private set; }
     public DateTime? DecidedAtUtc { get; private set; }
     public Guid? DecidedByUserId { get; private set; }
+    public Guid? PassedByUserId { get; private set; }
     public string? Reason { get; private set; }
     public uint Version { get; private set; }
 
     public static FormApprovalTask Create(Guid definitionId, Guid recordId, Guid roleId, DateTime requestedAtUtc,
-        bool submitterMayDecide, bool rejectReasonRequired) => new()
+        bool submitterMayDecide, bool rejectReasonRequired, Guid? passedByUserId = null) => new()
         {
             DefinitionId = definitionId,
             RecordId = recordId,
@@ -32,7 +33,15 @@ public sealed class FormApprovalTask : Entity, ITenantOwned, IVersioned
             RequestedAtUtc = requestedAtUtc,
             SubmitterMayDecide = submitterMayDecide,
             RejectReasonRequired = rejectReasonRequired,
+            PassedByUserId = passedByUserId,
         };
+
+    /// <summary>La excepción que quedó sellada habilita a quien cargó, corrigió o pasó la respuesta.</summary>
+    public bool Excludes(Guid userId, FormRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        return !SubmitterMayDecide && (record.RespondentUserId == userId || record.CorrectedByUserId == userId || PassedByUserId == userId);
+    }
 
     public void RecordDecision(bool approved, string? reason, Guid userId, DateTime atUtc)
     {

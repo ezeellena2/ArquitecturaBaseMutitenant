@@ -16,7 +16,9 @@ public sealed class RecorridoWhatsAppMediaClient : IWhatsAppMediaClient
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGN4YKDwwEABAAnXAmHOtsFRAAAAAElFTkSuQmCC");
     private static readonly byte[] PhotoAlt = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAIAAAAW4yFwAAAAEElEQVR4nGNQSDjAoJBwAAAIyAKBGdbgRAAAAABJRU5ErkJggg==");
-    private static readonly Lazy<byte[]> Document = new(CreatePdf);
+    private static readonly Lazy<byte[]> Document = new(() => CreatePdf());
+    private static readonly Lazy<byte[]> Receipt = new(() => CreatePdf(RecorridoDocumentReader.ReceiptTitle));
+    private static readonly Lazy<byte[]> Unclassified = new(() => CreatePdf(RecorridoDocumentReader.UnknownTitle));
     // Ogg Opus mono de 80 ms de silencio, generado con FFmpeg. La transcripción la provee la fixture Testing.
     private static readonly byte[] Audio = Convert.FromBase64String(
         "T2dnUwACAAAAAAAAAAB7rQdgAAAAAHqU4DYBE09wdXNIZWFkAQE4AUAfAAAAAABPZ2dTAAAAAAAAAAAAAHutB2ABAAAA5DLyZAE8T3B1c1RhZ3MMAAAATGF2ZjYzLjEuMTAwAQAAABwAAABlbmNvZGVyPUxhdmM2My4xLjEwMCBsaWJvcHVzT2dnUwAEOBAAAAAAAAB7rQdgAgAAAIC2dYwFBwYGBgYIC+Y7I6tgCAissw7GCAissw7GCAissw7GCAissw7G");
@@ -39,6 +41,8 @@ public sealed class RecorridoWhatsAppMediaClient : IWhatsAppMediaClient
             "photo" or "badPhotoHash" or "unavailablePhoto" => ("frente.png", FileMediaTypes.Png, Photo),
             "photoAlt" => ("detalle.png", FileMediaTypes.Png, PhotoAlt),
             "document" => ("comprobante.pdf", FileMediaTypes.Pdf, Document.Value),
+            "e25Receipt" => ("comprobante-e25.pdf", FileMediaTypes.Pdf, Receipt.Value),
+            "e25Unknown" => ("sin-clasificar-e25.pdf", FileMediaTypes.Pdf, Unclassified.Value),
             "audio" => ("consulta.ogg", FileMediaTypes.AudioOgg, Audio),
             _ => throw new InvalidOperationException("Unknown synthetic WhatsApp medium."),
         };
@@ -83,9 +87,10 @@ public sealed class RecorridoWhatsAppMediaClient : IWhatsAppMediaClient
         : phoneNumberId.StartsWith(WhatsAppBrowserControl.OrganizationNumberPrefix, StringComparison.Ordinal)
             && token == WhatsAppBrowserControl.OrganizationToken;
 
-    private static byte[] CreatePdf()
+    private static byte[] CreatePdf(string? title = null)
     {
         using var document = new PdfDocument();
+        if (title is not null) document.Info.Title = title;
         document.AddPage();
         using var output = new MemoryStream();
         document.Save(output, closeStream: false);

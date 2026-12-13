@@ -1,3 +1,3 @@
-Entidades, valores y errores de Settings.
-Leé [docs/rules/modulos.md](../../../docs/rules/modulos.md).
-Copiá de [BusinessSignupMode.cs](BusinessSignupMode.cs).
+Configuración de la organización y de Plataforma, y perfiles de cuota.
+Leé [configuración](../../../docs/operations/configuracion.md) y [cuotas](../../../docs/rules/cuotas.md).
+Copiá de [SettingsErrors.cs](SettingsErrors.cs).

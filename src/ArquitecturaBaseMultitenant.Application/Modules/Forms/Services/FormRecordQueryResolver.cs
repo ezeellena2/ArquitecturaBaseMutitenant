@@ -67,7 +67,7 @@ internal sealed class FormRecordQueryResolver(IFormRecordReader reader, FormReco
         ? permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct)
         : Task.FromResult(false);
 
-    private async Task<Result<string?>> ViewerTimeZoneAsync(bool wanted, CancellationToken ct)
+    internal async Task<Result<string?>> ViewerTimeZoneAsync(bool wanted, CancellationToken ct)
     {
         if (!wanted) return Result.Success<string?>(null);
         if (user.IntegrationCredentialId is not null)

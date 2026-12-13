@@ -14,7 +14,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats,
     WhatsAppAgentResolver resolver, IConversationAgent agent, WhatsAppAssistantTurnPolicy policy, WhatsAppConversationTurnBuilder turns,
-    WhatsAppAssistantTurnWriter writer, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantTurnService> logger)
+    WhatsAppAssistantTurnWriter writer, IWhatsAppConversationAuthoringService authoring,
+    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantTurnService> logger)
     : IWhatsAppAssistantTurnService
 {
     public Task<Result> ConsumeAsync(RunWhatsAppAssistantTurn message, CancellationToken ct) =>
@@ -37,6 +38,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
                 return await StoreDraftAsync(message, suggested.IsSuccess ? suggested.Value : null, preparedDraft.Turn.AgentId, ct);
             }
 
+            if (await authoring.TryApplyTurnAsync(message, turn, ct)) return Result.Success();
             var (prepared, proposed) = await ExecuteWithFallbackAsync(chat, message, turn, agent.ProposeAsync, ct);
             if (proposed.IsSuccess) return await StoreAsync(message, prepared, proposed.Value, null, ct);
             if (IsRetryable(proposed))

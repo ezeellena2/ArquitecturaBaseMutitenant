@@ -1,4 +1,4 @@
-﻿using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.EntityFrameworkCore;
 

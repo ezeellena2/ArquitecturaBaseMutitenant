@@ -1,3 +1,3 @@
-Pruebas de integración: Messaging.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas del outbox y los avisos.
+Leé [tests](../../../docs/rules/tests.md) y [trabajos-de-fondo](../../../docs/rules/trabajos-de-fondo.md).
 Copiá de [AccountNoticeTests.cs](AccountNoticeTests.cs).

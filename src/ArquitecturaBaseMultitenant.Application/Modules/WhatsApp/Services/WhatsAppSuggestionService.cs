@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppSuggestionService(WhatsAppFormIssuer forms, WhatsAppSuggestionWriter suggestions,
-    WhatsAppLiveNoticeIssuer notices, IFeatureService features, IUnitOfWork unitOfWork, TimeProvider clock,
+    WhatsAppLiveNoticeIssuer notices, IFeatureService features, WhatsAppDocumentActionPolicy documents, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<WhatsAppSuggestionService> logger) : IWhatsAppSuggestionService
 {
     public Task<Result<SendWhatsAppFormResponse>> SendAsync(WhatsAppInbox inbox, Guid chatId, Guid suggestionId,
@@ -48,6 +48,9 @@ internal sealed class WhatsAppSuggestionService(WhatsAppFormIssuer forms, WhatsA
     {
         var found = await suggestions.LockAsync(chat.Id, suggestionId, StructuredSuggestionMode.Always, nowUtc, ct,
             includeAssistant: !await features.IsEnabledAsync("assistant", ct));
-        return found.IsSuccess && chat.TakenAtUtc > found.Value.Action.DecidedAtUtc ? WhatsAppErrors.SuggestionConversationChanged : found;
+        if (found.IsFailure) return found;
+        if (found.Value.Payload.SourceDocument is not null && !await documents.CanReadAsync(chat.Inbox, ct))
+            return WhatsAppErrors.ConversationNotFound;
+        return chat.TakenAtUtc > found.Value.Action.DecidedAtUtc ? WhatsAppErrors.SuggestionConversationChanged : found;
     }
 }

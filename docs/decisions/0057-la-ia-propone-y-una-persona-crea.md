@@ -1,6 +1,6 @@
 # ADR 0057 · La IA propone y una persona crea
 
-**Estado:** aceptada el 2026-11-08, con el [plan de la E25](../plans/2026-11-08-etapa-25-documentos.md); se implementa en esa etapa. Toma la 0024 de ArquitecturaBase («La IA arma formularios y catálogos a pedido») y precisa la D14 de la [0048](0048-asistente.md). **Enmienda 2026-11-18 (traspaso 15):** importar en un catálogo que existe (222), la planilla con un pedido por WhatsApp (221), el modelo calificado para armar (218), armar desde un documento en el Inicio y los ajustes de allá (el prefijo, las aclaraciones, la pregunta que no gasta y el motivo cuando no crea); las reglas de toda la IA, en la [0064](0064-reglas-de-toda-la-ia.md).
+**Estado:** aceptada el 2026-11-08, implementada en la [E25](../plans/formularios/25-documentos.md). Toma la 0024 de ArquitecturaBase («La IA arma formularios y catálogos a pedido») y precisa la D14 de la [0048](0048-asistente.md). **Enmienda 2026-11-18 (traspaso 15):** importar en un catálogo que existe (222), la planilla con un pedido por WhatsApp (221), el modelo calificado para armar (218), armar desde un documento en el Inicio y los ajustes de allá (el prefijo, las aclaraciones, la pregunta que no gasta y el motivo cuando no crea); las reglas de toda la IA, en la [0064](0064-reglas-de-toda-la-ia.md).
 
 ## Contexto
 

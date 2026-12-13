@@ -1,3 +1,3 @@
-Contratos de petición y respuesta HTTP de ingreso.
-Leé [docs/features/identidad.md](../../../../docs/features/identidad.md).
+Contratos HTTP del ingreso, el registro y las invitaciones.
+Leé [api-http](../../../../docs/rules/api-http.md) y [Identidad](../../../../docs/features/identidad.md).
 Copiá de [AcceptInvitationHttpRequest.cs](AcceptInvitationHttpRequest.cs).

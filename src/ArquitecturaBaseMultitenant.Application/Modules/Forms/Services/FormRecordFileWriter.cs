@@ -71,6 +71,22 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
         return Result.Success();
     }
 
+    internal async Task<Result> AddWithOriginalAsync(FormRecordWriteOutcome outcome, int maxFileBytes,
+        IReadOnlyList<StructuredCapturedFile> uploads, CancellationToken ct, bool isWeb = false)
+    {
+        if (outcome.NewQuestions is not { } questions) return FormRecordErrors.ReplayConflict;
+        var snapshot = outcome.Snapshot;
+        FormRecordFileRow[] original = outcome.RetainedDocument is { } file && !snapshot.HiddenFieldIds.Contains(file.FieldId)
+            ? [new(snapshot.RecordId, file.FieldId, 0, file.FileId, file.FileName, file.MediaType, file.ByteLength, file.HasThumbnail)] : [];
+        var added = Add(snapshot.RecordId, questions, maxFileBytes, uploads, isWeb, retained: original);
+        if (added.IsFailure) return added;
+        return original.Length == 0 || await TryRetainDocumentAsync(snapshot.RecordId, original[0].FileId, ct)
+            ? Result.Success() : FormDocumentErrors.NotFound;
+    }
+
+    internal Task<bool> TryRetainDocumentAsync(Guid recordId, Guid fileId, CancellationToken ct) =>
+        storedFiles.TryRetainAsync(fileId, StructuredAnswerRules.RecordFileUse, recordId, ct);
+
     private sealed record FormRecordFileWrite(Guid FieldId, short Position, Guid? RetainedId, VerifiedFile? Uploaded);
 
     public async Task<Result<T>> WithWebIntakeAsync<T>(IReadOnlyList<FormDraftQuestion> questions, IReadOnlyList<FormEntryFileInput> files,
@@ -126,21 +142,25 @@ internal sealed partial class FormRecordFileWriter(StoredFileWriter storedFiles,
         : FormRecordErrors.InvalidResponse;
 
     public async Task<bool> MatchesAsync(Guid recordId, IReadOnlyList<StructuredRecordFileFingerprint> expected,
-        CancellationToken ct)
+        CancellationToken ct, Guid? retainedSourceFieldId = null)
     {
         var stored = await reader.ListFingerprintsAsync(recordId, ct);
-        return Matches(stored, expected);
+        return Matches(WithoutSource(stored, retainedSourceFieldId), expected);
     }
 
     public async Task<bool> MatchesCaptureAsync(Guid recordId, IReadOnlyList<StructuredCapturedFile> incoming,
-        HashSet<string> retainedKeys, CancellationToken ct)
+        HashSet<string> retainedKeys, CancellationToken ct, Guid? retainedSourceFieldId = null)
     {
         var stored = await reader.ListFingerprintsAsync(recordId, ct);
         retainedKeys.UnionWith(stored.Select(file => file.StorageKey));
         var expected = incoming.Select(entry => new StructuredRecordFileFingerprint(entry.FieldId, entry.Position,
             entry.File.Sha256, entry.File.FileName, entry.File.ByteLength)).ToArray();
-        return Matches(stored, expected);
+        return Matches(WithoutSource(stored, retainedSourceFieldId), expected);
     }
+
+    private static IReadOnlyList<FormRecordFileFingerprintRow> WithoutSource(IReadOnlyList<FormRecordFileFingerprintRow> files,
+        Guid? retainedFieldId) => retainedFieldId is null ? files
+        : [.. files.Where(file => !file.IsDocumentOriginal || file.FieldId != retainedFieldId)];
 
     private static bool Matches(IReadOnlyList<FormRecordFileFingerprintRow> stored,
         IReadOnlyList<StructuredRecordFileFingerprint> expected)

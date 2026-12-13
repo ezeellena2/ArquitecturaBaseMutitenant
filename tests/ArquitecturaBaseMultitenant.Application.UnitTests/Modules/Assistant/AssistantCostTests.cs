@@ -53,6 +53,23 @@ public sealed class AssistantCostTests
         Assert.Equal(266_239_999_999.999999733760m, reservation.Amount);
     }
     [Fact]
+    public void The_authoring_cap_prices_all_five_calls_and_bounds_measured_and_estimated_usage()
+    {
+        var price = Price();
+        var authoring = AssistantCostPolicy.ReserveCall(price, false, authoring: true);
+        Assert.Equal(.014336m, authoring.Amount);
+        Assert.Equal(.07168m, AssistantCostPolicy.ReserveTurn(price, Price(), authoring: true).Amount);
+        Assert.Equal(AssistantCostPolicy.ReserveCall(price, true), AssistantCostPolicy.ReserveCall(price, true, authoring: true));
+
+        var measured = AssistantCostPolicy.Calculate(price, new(1000, 6000, 0, 0, 0, 0, 0, true), false, authoring: true);
+        Assert.Equal(6000, measured.OutputTokens);
+        Assert.Equal(.0031m, measured.Cost.Amount);
+        var estimated = AssistantCostPolicy.Calculate(price, new(null, null, null, null, null, null, null, false), false, authoring: true);
+        Assert.Equal(8192, estimated.OutputTokens);
+        Assert.Equal(authoring, estimated.Cost);
+    }
+
+    [Fact]
     public void Personalized_base_prices_keep_absolute_reference_cache_and_long_tier_and_revision()
     {
         var reference = new AssistantProviderReference("v1", "fixture", "Fixture", "Fixture", Usd(.1m), Usd(.5m),

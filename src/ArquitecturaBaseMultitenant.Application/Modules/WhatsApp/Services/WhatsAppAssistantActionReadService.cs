@@ -11,17 +11,28 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantActionReadService(IWhatsAppAssistantActionRepository actions, WhatsAppAttendancePolicy attendance,
-    ICurrentUser user, WhatsAppAssistantLabelResolver names, TimeProvider clock, ILogger<WhatsAppAssistantActionReadService> logger) : IWhatsAppAssistantActionReadService
+    ICurrentUser user, WhatsAppAssistantLabelResolver names, WhatsAppDocumentActionPolicy documents,
+    TimeProvider clock, ILogger<WhatsAppAssistantActionReadService> logger) : IWhatsAppAssistantActionReadService
 {
     public Task<Result<WhatsAppAssistantActionResponse>> GetAsync(WhatsAppInbox inbox, Guid chatId, Guid actionId, CancellationToken ct) =>
         OperationLog.RunAsync<WhatsAppAssistantActionResponse>(logger, clock, "WhatsAppAssistantActionRead", async () =>
         {
             if (user.UserId is not { } member || !await attendance.CanAttendAsync(member, inbox, ct))
                 return WhatsAppAssistantActionErrors.NotFound;
-            if (await actions.FindAsync(inbox, chatId, actionId, ct) is not { } action ||
-                !Enum.TryParse<ConversationActionKind>(action.Kind, out var kind) || !Enum.IsDefined(kind))
+            if (await actions.FindAsync(inbox, chatId, actionId, ct) is not { } action)
                 return WhatsAppAssistantActionErrors.NotFound;
 
+            if (WhatsAppDocumentActionPolicy.Reason(action.Kind) is { } documentReason)
+            {
+                if (!await documents.CanReadAsync(inbox, ct)) return WhatsAppAssistantActionErrors.NotFound;
+                return WhatsAppDocumentActionPolicy.Explain(action, documentReason) with
+                {
+                    AssistantName = await names.HistoricalAsync(action.AgentId, ct),
+                };
+            }
+
+            if (!Enum.TryParse<ConversationActionKind>(action.Kind, out var kind) || !Enum.IsDefined(kind))
+                return WhatsAppAssistantActionErrors.NotFound;
             var content = WhatsAppAssistantActionDetails.Read(action.Details);
             return new WhatsAppAssistantActionResponse(content?.CaseName, kind, content?.Why, content?.Used ?? [], content?.Text,
                 action.DecidedAtUtc)

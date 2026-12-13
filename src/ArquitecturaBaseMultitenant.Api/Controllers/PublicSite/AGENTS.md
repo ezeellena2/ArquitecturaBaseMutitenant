@@ -1,3 +1,3 @@
-Controllers HTTP de sitio público.
-Leé [docs/features/sitio-publico.md](../../../../docs/features/sitio-publico.md).
+Controllers del sitio público y el directorio.
+Leé [api-http](../../../../docs/rules/api-http.md) y [Sitio público](../../../../docs/features/sitio-publico.md).
 Copiá de [DirectoryController.cs](DirectoryController.cs).

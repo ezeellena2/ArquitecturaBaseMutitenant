@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormsLiveNoticeGuard(IFeatureService features, IPermissionService permissions) : ILiveNoticeTopicGuard
 {
     public bool Handles(LiveNoticeKind topic) => topic is LiveNoticeKind.Forms or LiveNoticeKind.FormPublicationNotification
-        or LiveNoticeKind.FormWorkflowNotification;
+        or LiveNoticeKind.FormWorkflowNotification or LiveNoticeKind.FormDocumentChanged;
 
     public async Task<bool> IsVisibleAsync(Guid userId, Access access, Guid? tenantId, LiveNoticeDelivery delivery, CancellationToken ct)
     {
@@ -19,6 +19,9 @@ internal sealed class FormsLiveNoticeGuard(IFeatureService features, IPermission
             return false;
         }
 
+        if (delivery.Notice.Kind == LiveNoticeKind.FormDocumentChanged)
+            return access == Access.Business && delivery.Address.Id == tenantId && delivery.Notice.Id == tenantId
+                && await permissions.HasPermissionAsync(userId, Permissions.Forms.RecordsRead, ct);
         if (delivery.Notice.Kind == LiveNoticeKind.FormWorkflowNotification)
             return await permissions.HasPermissionAsync(userId, Permissions.Forms.ApprovalsDecide, ct)
                 || await permissions.HasPermissionAsync(userId, Permissions.Forms.RulesManage, ct);

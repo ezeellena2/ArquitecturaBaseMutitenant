@@ -1,3 +1,3 @@
-Validadores de entrada de Organization Users.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
+Validadores de los usuarios de la organización.
+Leé [validacion](../../../../docs/rules/validacion.md) y [Organizaciones](../../../../docs/features/organizaciones.md).
 Copiá de [OrganizationUserValidators.cs](OrganizationUserValidators.cs).

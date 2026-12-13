@@ -24,6 +24,7 @@ internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITe
     private const string ActionId = "forms.settings.edit";
     private const string TargetField = "target";
     internal const string ActionKey = ActionId + "@1";
+    internal const string DocumentSettingsActionKey = ActionId + "@2";
     internal const string SaveRoute = "PUT api/organization/forms/settings";
     internal const string MaxFileMiBField = "maxFileMiB";
     private const string TargetResource = "Action." + ActionKey + ".Target";
@@ -39,22 +40,39 @@ internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITe
         Maximum = FormFileLimits.MaxFileMiB,
     };
 
-    private static readonly AssistantActionDefinition[] Actions =
-    [
-        new()
-        {
-            Id = ActionId,
-            Version = 1,
-            Kind = AssistantActionKind.Edit,
-            Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
-            Module = "forms",
-            SaveRoute = SaveRoute,
-            Confirmation = AssistantActionConfirmation.Page,
-            Screen = AssistantActionScreen.FormSettings,
-            Target = new("GET api/organization/forms/settings"),
-            Fields = [Maximum],
-        },
-    ];
+    private static readonly AssistantActionDefinition FileSettings = new()
+    {
+        Id = ActionId,
+        Version = 1,
+        Kind = AssistantActionKind.Edit,
+        Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
+        Module = "forms",
+        SaveRoute = SaveRoute,
+        Confirmation = AssistantActionConfirmation.Page,
+        Screen = AssistantActionScreen.FormSettings,
+        Target = new("GET api/organization/forms/settings"),
+        Fields = [Maximum],
+    };
+
+    private static readonly AssistantActionDefinition DocumentSettings = FileSettings with
+    {
+        Version = 2,
+        Fields =
+        [
+            Maximum,
+            DocumentLimit("loadsPerSpreadsheet", FormDocumentLimits.Minimums.LoadsPerSpreadsheet, FormDocumentLimits.Maximums.LoadsPerSpreadsheet),
+            DocumentLimit("pdfPages", FormDocumentLimits.Minimums.PdfPages, FormDocumentLimits.Maximums.PdfPages),
+            DocumentLimit("rereadsPerPersonPerDay", FormDocumentLimits.Minimums.RereadsPerPersonPerDay, FormDocumentLimits.Maximums.RereadsPerPersonPerDay),
+            DocumentLimit("similarDocumentsToSuggest", FormDocumentLimits.Minimums.SimilarDocumentsToSuggest, FormDocumentLimits.Maximums.SimilarDocumentsToSuggest),
+            DocumentLimit("proposedExpiryDays", FormDocumentLimits.Minimums.ProposedExpiryDays, FormDocumentLimits.Maximums.ProposedExpiryDays),
+            DocumentLimit("discardedRetentionDays", FormDocumentLimits.Minimums.DiscardedRetentionDays, FormDocumentLimits.Maximums.DiscardedRetentionDays),
+        ],
+    };
+
+    private static readonly AssistantActionDefinition[] Actions = [FileSettings, DocumentSettings];
+
+    private static AssistantActionField DocumentLimit(string field, int minimum, int maximum) =>
+        new() { Name = field, Type = AssistantActionFieldType.WholeNumber, Minimum = minimum, Maximum = maximum };
 
     public IReadOnlyList<AssistantActionDefinition> Definitions => Actions;
 
@@ -75,22 +93,23 @@ internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITe
         if (ActiveOrganizationId is not { } id || !MatchesTarget(draft, id))
             return draft.RequireExactReferences ? TenantErrors.NotFound : AssistantActionInputs.Invalid(TargetField, TenantErrors.NotFoundCode);
 
-        if (draft.Values.Count != 1 || draft.Values[0] is not { Field: MaxFileMiBField } input || !Maximum.Accepts(input.Value))
-            return InvalidSize();
+        if (ValidateFields(draft.Action, draft.Values) is { } invalid) return invalid;
 
         var row = await settings.FindOrganizationAsync(cancellationToken);
-        return new AssistantActionResolution(draft.Action, id, row?.Version ?? 0, [new(MaxFileMiBField, input.Value, null, null)]);
+        return new AssistantActionResolution(draft.Action, id, row?.Version ?? 0,
+            [.. draft.Values.Select(value => new AssistantActionResolvedValue(value.Field, value.Value, null, null))]);
     }
 
     public async Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolution);
         if (ActiveOrganizationId is not { } id || id != resolution.TargetId) return TenantErrors.NotFound;
-        if (ReadSize(resolution) is not { } value) return InvalidSize();
+        var values = Inputs(resolution);
+        if (ValidateFields(resolution.Action, values) is { } invalid) return invalid;
 
         var row = await settings.FindOrganizationAsync(cancellationToken);
         return new AssistantActionReview(new(id, TargetLabel, row?.Version ?? 0),
-            [new(MaxFileMiBField, JsonSerializer.SerializeToElement(value), null, null)]);
+            [.. values.Select(value => new AssistantActionValueView(value.Field, value.Value, null, null))]);
     }
 
     async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution resolution,
@@ -99,10 +118,20 @@ internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITe
         ArgumentNullException.ThrowIfNull(resolution);
         if (ActiveOrganizationId is not { } id || id != resolution.TargetId)
             return writing ? TenantErrors.NotFound : AssistantActionInputs.Invalid(TargetField, TenantErrors.NotFoundCode);
-        if (ReadSize(resolution) is not { } value) return InvalidSize();
-        var request = new UpdateFormSettingsRequest(value, expectedVersion ?? resolution.BaseVersion);
+        var inputs = Inputs(resolution);
+        if (ValidateFields(resolution.Action, inputs) is { } invalid) return invalid;
+        var numbers = inputs.ToDictionary(input => input.Field, input => (int?)input.Value.GetInt32(), StringComparer.Ordinal);
+        var request = new UpdateFormSettingsRequest(numbers[MaxFileMiBField], expectedVersion ?? resolution.BaseVersion)
+        {
+            LoadsPerSpreadsheet = numbers.GetValueOrDefault("loadsPerSpreadsheet"),
+            PdfPages = numbers.GetValueOrDefault("pdfPages"),
+            RereadsPerPersonPerDay = numbers.GetValueOrDefault("rereadsPerPersonPerDay"),
+            SimilarDocumentsToSuggest = numbers.GetValueOrDefault("similarDocumentsToSuggest"),
+            ProposedExpiryDays = numbers.GetValueOrDefault("proposedExpiryDays"),
+            DiscardedRetentionDays = numbers.GetValueOrDefault("discardedRetentionDays"),
+        };
         var failure = await RequestValidator.ValidateAsync(request, validators, cancellationToken);
-        if (failure is not null) return AssistantActionInputs.OnActionFields(failure, _ => MaxFileMiBField);
+        if (failure is not null) return AssistantActionInputs.OnActionFields(failure, JsonNamingPolicy.CamelCase.ConvertName);
         return new AssistantActionSaveRequest(request);
     }
 
@@ -115,9 +144,20 @@ internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITe
                 || AssistantActionInputs.Same(FormsTexts.ResourceManager.GetString(TargetResource, CultureInfo.GetCultureInfo("en"))!, draft.Target));
     }
 
-    private static int? ReadSize(AssistantActionResolution resolution) =>
-        resolution.Values.Count == 1 && resolution.Values[0] is { Field: MaxFileMiBField } value && Maximum.Accepts(value.Written)
-            ? value.Written.GetInt32() : null;
+    private static AssistantActionInput[] Inputs(AssistantActionResolution resolution) =>
+        [.. resolution.Values.Select(value => new AssistantActionInput(value.Field, value.Written))];
 
-    private static ValidationError InvalidSize() => AssistantActionInputs.Invalid(MaxFileMiBField, FormSettingsErrors.InvalidCode);
+    private static ValidationError? ValidateFields(AssistantActionDefinition action, IReadOnlyList<AssistantActionInput> inputs)
+    {
+        var allowed = action.Key == DocumentSettingsActionKey ? DocumentSettings.Fields : FileSettings.Fields;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var input in inputs)
+        {
+            var field = allowed.SingleOrDefault(candidate => candidate.Name == input.Field);
+            if (field is null || !seen.Add(field.Name) || !field.Accepts(input.Value))
+                return AssistantActionInputs.Invalid(field?.Name ?? MaxFileMiBField, FormSettingsErrors.InvalidCode);
+        }
+
+        return seen.Contains(MaxFileMiBField) ? null : AssistantActionInputs.Invalid(MaxFileMiBField, FormSettingsErrors.InvalidCode);
+    }
 }

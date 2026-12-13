@@ -32,7 +32,7 @@ internal sealed class AccountDeletionProcessingService(IAccountDeletionRepositor
         OperationLog.RunAsync(logger, timeProvider, "ProcessAccountDeletionTenant", async () =>
         {
             if (!work.Tenants.Contains(tenant)) throw new InvalidOperationException("The tenant must belong to the claimed work.");
-            using var scope = tenantScope.Enter(tenant.TenantId);
+            using var scope = tenantScope.Enter(tenant.TenantId, tenant.Kind);
             var result = await unitOfWork.ExecuteInTransactionAsync(
                 innerCt => processor.ProcessTenantAsync(work, tenant, timeProvider.GetUtcNow().UtcDateTime, innerCt), CommitPolicy.OnSuccess, ct);
             return result;

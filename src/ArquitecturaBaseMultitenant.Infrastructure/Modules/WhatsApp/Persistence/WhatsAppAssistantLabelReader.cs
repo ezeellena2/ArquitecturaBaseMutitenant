@@ -14,6 +14,6 @@ internal sealed class WhatsAppAssistantLabelReader(ApplicationDbContext db, ITen
         var organization = tenant.RequiredTenantId;
         return await db.Set<WhatsAppAssistantAction>().AsNoTracking()
             .Where(action => action.TenantId == organization && actionIds.Contains(action.Id))
-            .Select(action => new WhatsAppMessageAssistantRow(action.Id, action.AgentId)).ToArrayAsync(ct);
+            .Select(action => new WhatsAppMessageAssistantRow(action.Id, action.AgentId, action.Kind)).ToArrayAsync(ct);
     }
 }

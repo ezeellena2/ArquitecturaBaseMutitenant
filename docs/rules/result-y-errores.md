@@ -1,40 +1,48 @@
 # Result y errores
 
-**Regla:** las reglas de negocio devuelven `Result` o `Result<T>` con un `Error`. Nunca lanzan. Las excepciones son solo para bugs y fallas de infraestructura.
+**Regla:** una regla de negocio devuelve `Result` o `Result<T>` con un `Error` y nunca lanza. Las excepciones son solo para bugs y fallas de infraestructura.
 
 ## Cómo se hace
-- Declarar el error en `Domain/<Área>/<Entidad>Errors.cs`: una constante `…Code` y un `static readonly Error`, o una fábrica si lleva metadata.
-- Código **`Area.Entidad.Motivo`** (tres partes o más), estable (`Roles.Role.HasUsers`). Es la clave en `Errors.resx` **y** `Errors.en.resx`.
-- **Claves reservadas**, la única excepción al formato (lista cerrada, `ReservedKeys` de `ErrorCodeTests`): `Title.<ErrorType>`, `Validation.Failed`, las de `ApiErrorCodes` (`General.Unexpected`, `General.ConcurrencyConflict`, `Request.Invalid`, `Request.InProgress`, `Request.IdempotencyKeyRequired`, `Request.IdempotencyKeyReused` y `Http.*`) y `Legal.AcceptanceRequired`. Un código nuevo nunca entra en esa lista.
-- `Description` en inglés: es el respaldo si falta la traducción.
-- Devolverlo en forma implícita: `return RoleErrors.NotFound;`.
-- El controller responde con `ToActionResult(this)`, `ToCreatedResult(...)` o `ToAcceptedResult(this)`, y el mapper arma el ProblemDetails.
-- Tipo → status: Validation 400 · Unauthorized 401 · Forbidden 403 · NotFound 404 · Conflict 409 · TooManyRequests 429 (con `retryAfter`) · ServiceUnavailable 503 · Failure 500. En Contrato E8, NotImplemented 501 con `General.Contract.NotImplemented` declara un esqueleto pendiente: no crea una sesión ni representa una regla de negocio; se retira del resultado final de la etapa.
-- Un error `TooManyRequests` lleva los segundos que faltan en la metadata `retryAfter`: el front los usa para la cuenta regresiva del botón.
-- **Un recurso de otro tenant devuelve 404**, nunca 403.
-- Para atar un error de negocio a un campo del formulario: `FieldErrors.On(error, "name")`.
-- Si el texto del campo nombra un dato que solo conoce el servicio al guardar (el máximo que fija la plataforma), `FieldErrors.On(error, "campo", texto)`, con el texto del código armado con la cultura de la petición. Nunca un texto con `{From}` o `{To}` sin reemplazar (`WhatsAppSettingsService`).
+1. Declarar el error en `Domain/<Área>/<Entidad>Errors.cs`: una constante `…Code` y un `static readonly Error`, o una fábrica si lleva metadata.
+2. Código **`Area.Entidad.Motivo`** (tres partes o más) y estable, como `Roles.Role.HasUsers`. Es la clave en `Errors.resx` **y** en `Errors.en.resx`.
+3. `Description` en inglés: es el respaldo si falta la traducción, nunca el texto que ve la persona.
+4. Devolverlo en forma implícita: `return RoleErrors.NotFound;`.
+5. El controller responde con `ToActionResult(this)`, `ToCreatedResult(...)` o `ToAcceptedResult(this)`, y el mapper arma el ProblemDetails con `code` y `traceId`.
 
 ```csharp
 public const string HasUsersCode = "Roles.Role.HasUsers";
-public static Error HasUsers(int userCount) => Error.Conflict(HasUsersCode, "The role has users.",
-    new Dictionary<string, object?> { ["userCount"] = userCount });
+public static Error HasUsers(int userCount) => Error.Conflict(HasUsersCode,
+    "The role still has users assigned.", new Dictionary<string, object?> { [UserCountKey] = userCount });
 ```
-- **Cada texto de error tiene su código y cada código, sus dos textos:** una clave de `Errors.resx` sin código declarado queda huérfana al quitar un módulo, y un código sin texto en es y en, también uno que arma una fábrica, falla. `ErrorCodeTests` controla hoy un solo sentido; la vuelta se suma al programar (traspaso 9).
+### Tipo de error y status
+- Validation 400 · Unauthorized 401 · Forbidden 403 · NotFound 404 · Conflict 409 · PayloadTooLarge 413 · UnprocessableEntity 422 · TooManyRequests 429 · NotImplemented 501 · ServiceUnavailable 503; cualquier otro, 500 (`ProblemDetailsMapper.ToStatusCode`).
+- **Un recurso de otra organización devuelve 404**, nunca 403 ([multitenancy](multitenancy.md)).
+- `TooManyRequests` lleva en la metadata `retryAfter` los segundos que faltan: el front los usa para la cuenta regresiva del botón.
+- `NotImplemented` con `General.Contract.NotImplemented` marca solo el esqueleto de un contrato todavía sin programar; nunca una regla de negocio.
+### Errores atados a un campo
+- `FieldErrors.On(error, "name")` ata el error de negocio a un campo del formulario.
+- Si el texto nombra un dato que solo conoce el servicio al guardar (el máximo que fija la plataforma), `FieldErrors.On(error, "campo", texto)`, con el texto armado en la cultura de la petición. Nunca queda un `{From}` o `{To}` sin reemplazar.
+### Claves que no siguen el formato
+- `ReservedKeys` de `ErrorCodeTests`, lista cerrada: los `Title.<ErrorType>`, `Validation.Failed`, las de `ApiErrorCodes` (`General.*`, `Request.*` y `Http.*`) y `Legal.AcceptanceRequired`. Son del contrato HTTP y de los títulos de ProblemDetails.
+- `ModuleContractKeys` de `ErrorCodeTests`: `Integrations.ModuleDisabled`, de dos partes, porque es el contrato documentado que ya usan los clientes externos de un módulo.
+- Un código nuevo nunca entra en ninguna de las dos listas.
 
 ## Prohibido
-- `throw` por una regla de negocio.
-- `IsSuccess ? Ok(...) : BadRequest(...)` a mano en un controller.
-- Textos del usuario en `Description`.
-- Códigos sin su traducción en los dos `.resx`.
-- Un código nuevo de dos partes, o sumarlo a `ReservedKeys`.
-- Exponer el mensaje de una excepción: `GlobalExceptionHandler` responde 500 `General.Unexpected` con `traceId`.
-
+| Qué | Por qué | Lo frena |
+|---|---|---|
+| `throw` por una regla de negocio | las excepciones son para bugs | la revisión (ningún test) |
+| `IsSuccess ? Ok(...) : BadRequest(...)` a mano en un controller | el status y el ProblemDetails salen del mapper | la revisión (ningún test) |
+| Texto para la persona en `Description` | el texto sale de `Errors.resx` | la revisión (ningún test) |
+| Un código declarado sin su texto en es y en | la persona vería la clave | `ErrorCodeTests`, `ResourceParityTests` |
+| Un código nuevo de dos partes, o sumarlo a una lista de excepciones | rompe el formato estable que lee el front | `ErrorCodeTests` |
+| Una clave de `Errors.resx` sin código declarado | queda huérfana al quitar un módulo | la revisión (`ErrorCodeTests` mira solo código → texto) |
+| Exponer el mensaje de una excepción | `GlobalExceptionHandler` responde 500 `General.Unexpected` con `traceId` | `ErrorHandlingTests` |
 ## Copiá de
-- `Domain/Authorization/RoleErrors.cs` (E4) · `Api/ErrorHandling/ControllerResultExtensions.cs` (E1)
-
+- `Domain/Authorization/RoleErrors.cs` · `Api/ErrorHandling/ControllerResultExtensions.cs`
 ## Lo verifica
-- `ErrorCodeTests` (E0)
-
+- `ErrorCodeTests` (E0): formato de tres partes, códigos únicos, cada código declarado con su clave y las dos listas de excepciones.
+- `ResourceParityTests` (E1): las mismas claves y los mismos argumentos en es y en.
+- `ErrorHandlingTests` (E1): el status y el ProblemDetails de cada tipo, los errores por campo y la falla inesperada.
+- `ValidationProblemTests` (E1): títulos y detalles traducidos, y la metadata que no pisa `code`, `errors` ni `traceId`.
 ## Detalle
 [backend.md §6](../architecture/backend.md#6-result-pattern-y-manejo-de-errores)

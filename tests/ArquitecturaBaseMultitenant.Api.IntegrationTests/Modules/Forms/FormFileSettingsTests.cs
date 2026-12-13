@@ -26,7 +26,7 @@ public sealed class FormFileSettingsTests
     [Fact]
     public async Task Migration_reapplies_in_an_empty_database_and_will_not_drop_private_settings()
     {
-        await using var app = new ApiFactory();
+        await using var app = ApiFactory.ForMigrationBeforeBankEntities();
         await app.InitializeAsync();
         using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -49,8 +49,9 @@ public sealed class FormFileSettingsTests
 
         var blocked = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, blocked.SqlState);
-        Assert.Contains("Form file settings", blocked.MessageText, StringComparison.Ordinal);
+        Assert.Equal("Form file settings and sealed limits cannot be represented by the previous schema.", blocked.MessageText);
         Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(Ct));
+        await migrator.MigrateAsync(cancellationToken: Ct);
         Assert.Equal(11, (await OrganizationSettings(organization)).Choice);
     }
 
@@ -99,6 +100,45 @@ public sealed class FormFileSettingsTests
             && row.Reason == "Forms platform settings changed").ToListAsync(Ct);
         Assert.Contains("formsMaxFileMiB", Assert.Single(events).Changes, StringComparison.Ordinal);
         Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public async Task Document_settings_preserve_legacy_requests_and_enforce_the_current_platform_ceiling()
+    {
+        await using var app = new ApiFactory();
+        await app.InitializeAsync();
+        using var organization = (await FormsTestData.BusinessAsync(app, "Documentos recibidos")).Client;
+        using var platform = await OperatorAsync(app, PlatformPermissions.Settings.Manage);
+        var defaults = await organization.GetFromJsonAsync<JsonElement>(Organization, Ct);
+        Assert.Equal(10, defaults.GetProperty("pdfPages").GetInt32());
+        Assert.Equal(90, defaults.GetProperty("discardedRetentionDays").GetInt32());
+        Assert.Equal(3650, defaults.GetProperty("platformDiscardedRetentionDays").GetInt32());
+
+        using var choice = await organization.PutAsJsonAsync(Organization, new { maxFileMiB = 12, pdfPages = 8, version = 0u }, Ct);
+        Assert.Equal(HttpStatusCode.OK, choice.StatusCode);
+        var version = (await choice.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("version").GetUInt32();
+
+        using var lower = await platform.PutAsJsonAsync(Platform, new { maxFileMiB = 25, pdfPages = 5, version = 0u }, Ct);
+        Assert.Equal(HttpStatusCode.OK, lower.StatusCode);
+        using var excess = await organization.PutAsJsonAsync(
+            Organization, new { maxFileMiB = 12, pdfPages = 6, version }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, excess.StatusCode);
+        var problem = await excess.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(FormSettingsErrors.InvalidCode, problem.GetProperty("code").GetString());
+        Assert.Contains("5", problem.GetProperty("errors").GetProperty("pdfPages")[0].GetString(), StringComparison.Ordinal);
+
+        using var legacy = await organization.PutAsJsonAsync(Organization, new { maxFileMiB = 13, version }, Ct);
+        Assert.Equal(HttpStatusCode.OK, legacy.StatusCode);
+        var after = await organization.GetFromJsonAsync<JsonElement>(Organization, Ct);
+        Assert.Equal(13, after.GetProperty("maxFileMiB").GetInt32());
+        Assert.Equal(8, after.GetProperty("pdfPages").GetInt32());
+        Assert.Equal(5, after.GetProperty("platformPdfPages").GetInt32());
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var changes = await db.SecurityEvents.Where(row => row.Type == SecurityEventType.PlatformSettingsChanged
+            && row.Reason == "Forms platform settings changed").Select(row => row.Changes).SingleAsync(Ct);
+        Assert.Contains("formsPdfPages", changes, StringComparison.Ordinal);
     }
 
     internal static async Task<HttpClient> OperatorAsync(WebApplicationFactory<Program> host, string permission)

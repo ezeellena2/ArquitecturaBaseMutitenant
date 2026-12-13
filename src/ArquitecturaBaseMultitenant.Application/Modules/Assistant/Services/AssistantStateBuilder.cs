@@ -10,7 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurrentUser user,
-    AssistantStateConfigurationBuilder configuration, AssistantToolResolver tools, IAssistantFinanceReader finance, AssistantQuotaDayResolver days, TimeProvider clock)
+    AssistantStateConfigurationBuilder configuration, AssistantToolResolver tools, IAssistantFinanceReader finance, AssistantQuotaDayResolver days, AssistantSpeechModelPolicy audio, TimeProvider clock)
 {
     internal async Task<Result<AssistantStateResponse>> BuildAsync(CancellationToken ct)
     {
@@ -38,6 +38,7 @@ internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurr
             : progress?.Status == AssistantBudgetStatus.LimitReached
                 ? (true, monthResetAtUtc)
                 : (false, (DateTime?)null);
+        var recording = user.Access == Access.Business && accepted ? await audio.DescribeRecordingAsync(ct) : null;
         // Recheck live authorization and consent after every projection; GET never records acceptance.
         authorized = await notices.CheckVersionAsync(version, ct);
         if (authorized.IsFailure) return authorized.Error;
@@ -48,6 +49,7 @@ internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurr
             accepted ? quick : [], quota.Limit, quota.ResetAtUtc, quota.Remaining, budget, cost,
             version, accepted, current.RetentionDays, AssistantTechnicalLimits.MaxAttachmentBytes, AssistantTechnicalLimits.MaxAttachments, progress, day.TimeZoneId)
         {
+            AudioRecording = accepted ? recording : null,
             MonthlyLimitReached = monthlyLimitReached,
             MonthlyResetAtUtc = monthlyResetAtUtc,
         };

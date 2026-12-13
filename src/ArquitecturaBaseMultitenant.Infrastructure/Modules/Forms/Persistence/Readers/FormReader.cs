@@ -68,6 +68,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         {
             OfferWhen = row.Form.OfferWhen,
             DeactivatedAtUtc = row.DeactivatedAtUtc,
+            ReadingJson = row.Version.ReadingJson,
         };
 
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
@@ -191,6 +192,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             SourceTemplateId = row.SourceTemplateId,
             SourceTemplateVersion = row.SourceTemplateVersion,
             OfferWhen = row.OfferWhen,
+            AutoLoad = row.AutoLoad,
         };
     }
 
@@ -540,7 +542,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     version.ContentHash,
                     version.MaxFileBytes,
                     version.AppOnly,
-                    version.PublishedWithoutNumber)).SingleOrDefaultAsync(ct);
+                    version.PublishedWithoutNumber)
+                { ReadingJson = version.ReadingJson }).SingleOrDefaultAsync(ct);
     }
 
     public async Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
@@ -580,11 +583,34 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     {
         var allowed = audiences.ToArray();
         var rows = OfferCandidateRows().Where(row => allowed.Contains(row.Version.Audience));
+        return await CandidatePage(rows, after, take)
+            .Select(AvailableVersionRow).ToArrayAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<FormDocumentCandidateRow>> ListDocumentCandidateVersionsAsync(
+        IReadOnlyCollection<FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct, Guid? definitionId = null)
+    {
+        var rows = FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
+            .Where(row => row.Version.ReadingJson != null && audiences.Contains(row.Version.Audience) &&
+                (definitionId == null || row.Form.Id == definitionId.Value));
+        var versions = await CandidatePage(rows, after, take)
+            .Select(row => new
+            {
+                row.Version.ReadingJson,
+                Version = new FormStoredPublishedVersionRow(row.Form.Id, row.Version.Id, row.Version.Number, row.Form.Prefix,
+                    row.Version.Name, row.Version.Audience, row.Version.SubmitLabel, row.Version.QuestionsJson, row.Version.TitlesJson,
+                    row.Version.ContentHash, row.Version.MaxFileBytes, row.Version.AppOnly, row.Version.PublishedWithoutNumber),
+            }).ToArrayAsync(ct);
+        return [.. versions.Select(row => new FormDocumentCandidateRow(row.Version, FormReading.Read(row.ReadingJson)!))];
+    }
+
+    private static IQueryable<FormAvailabilityQueryFilters.FormAvailableRow> CandidatePage(
+        IQueryable<FormAvailabilityQueryFilters.FormAvailableRow> rows, FormOfferCandidateCursor? after, int take)
+    {
         if (after is not null)
             rows = rows.Where(row => row.Version.Name.CompareTo(after.Name) > 0
                 || row.Version.Name == after.Name && row.Form.Id.CompareTo(after.DefinitionId) > 0);
-        return await rows.OrderBy(row => row.Version.Name).ThenBy(row => row.Form.Id).Take(take)
-            .Select(AvailableVersionRow).ToArrayAsync(ct);
+        return rows.OrderBy(row => row.Version.Name).ThenBy(row => row.Form.Id).Take(take);
     }
 
     public Task<PagedResult<FormOfferOptionRow>> ListOfferFormOptionsAsync(PagedRequest page, CancellationToken ct) =>
@@ -805,7 +831,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
              state != null ? state.LastRecordNumber : 0,
              form.SourceTemplateId,
              form.SourceTemplateVersion,
-             form.OfferWhen)).SingleOrDefaultAsync(ct);
+             form.OfferWhen,
+             form.AutoLoad)).SingleOrDefaultAsync(ct);
 
     private IQueryable<FormStoredPublicationRow> QueryPublications(Guid tenantId, Guid formId, Guid? publicationId) =>
         from publication in context.Set<FormPublication>().AsNoTracking()
@@ -870,6 +897,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 record.RespondentUserId,
                 record.RespondentContactId,
                 record.SuggestedByRecordId,
+                record.SourceDocumentId,
                 record.HiddenFieldIds,
                 record.SubmittedAtUtc,
                 version.QuestionsJson,
@@ -934,6 +962,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 HiddenFieldIds = h.HiddenFieldIds,
                 SubmittedAtUtc = AsUtc(h.SubmittedAtUtc),
                 SuggestedByRecordId = h.SuggestedByRecordId,
+                SourceDocumentId = h.SourceDocumentId,
                 ItemValues = [.. itemsByRecord[h.Id]],
             }),
         ];
@@ -955,7 +984,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     private sealed record FormHeaderAndStateProjection(Guid Id, string Name, string Prefix, FormAudience Audience, string Draft,
         DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId, DateTime? DeactivatedAtUtc,
         Guid? DeactivatedByUserId, bool HasRecords, int LastRecordNumber, Guid? SourceTemplateId, int? SourceTemplateVersion,
-        string? OfferWhen);
+        string? OfferWhen, bool? AutoLoad);
 
     private sealed class FormSortRow
     {

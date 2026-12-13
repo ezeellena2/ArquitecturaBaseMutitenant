@@ -88,7 +88,7 @@ public sealed class AssistantPersonalMonthlyAndLabelsMigrationTests
     [Fact]
     public async Task Down_refuses_to_lose_saved_labels_personal_budgets_or_a_changed_personal_cap()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = AssistantTestData.Client(isolated);
         var owner = await AccountJourney.RegisterAsync(isolated, client, Ct);

@@ -1,11 +1,14 @@
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
 public static class AssistantTechnicalLimits
 {
+    public static IReadOnlyList<string> AttachmentMediaTypes { get; } = Array.AsReadOnly(FileMediaTypes.Images.Append(FileMediaTypes.Pdf).ToArray());
+    public static IReadOnlyList<string> BusinessAttachmentMediaTypes { get; } = Array.AsReadOnly(
+        AttachmentMediaTypes.Concat([FileMediaTypes.WordOpenXml, FileMediaTypes.ExcelOpenXml, FileMediaTypes.Csv]).ToArray());
     public const int MaxAudioBytes = 1_000_000;
-    public static IReadOnlyList<string> AttachmentMediaTypes { get; } = Array.AsReadOnly(Domain.Common.FileMediaTypes.Images.Append(Domain.Common.FileMediaTypes.Pdf).ToArray());
     public const int MaxAttachmentBytes = 10 * 1024 * 1024;
     public const int MaxAttachments = 5;
     /// <summary>Máximo de adjuntos pendientes sin asociar a un mensaje en una misma conversación (KAN-79).</summary>
@@ -43,6 +46,7 @@ public static class AssistantTechnicalLimits
     /// <summary>Máximo de páginas de un PDF, derivado de <see cref="MaxInputTokens"/> (KAN-69).</summary>
     public const int MaxPdfPages = (int)(MaxInputTokens / PdfTokensPerPage);
     public const int MaxOutputTokens = 2048;
+    public const int AuthoringMaxOutputTokens = 8192;
     public const int TitleMaxOutputTokens = 64;
     // Includes the title call. Admission/reservations and the provider loop are supplied by T05/T06.
     public const int MaxCallsPerTurn = 5;

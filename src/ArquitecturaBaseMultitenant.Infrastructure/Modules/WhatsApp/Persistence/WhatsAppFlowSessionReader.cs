@@ -30,6 +30,36 @@ internal sealed class WhatsAppFlowSessionReader(ApplicationDbContext context, IT
             .SingleOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<WhatsAppSentDocumentPrefillRow>> ListDocumentPrefillsAsync(
+        Guid chatId, WhatsAppInbox inbox, IReadOnlyCollection<Guid> messageIds, DateTime cutoffUtc, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var ids = messageIds.ToArray();
+        return await (
+            from message in context.Set<WhatsAppChatMessage>().AsNoTracking()
+            join session in context.Set<WhatsAppFlowSession>().AsNoTracking()
+                on new { message.TenantId, SessionId = message.FlowSessionId, ConversationId = message.ChatId }
+                equals new { session.TenantId, SessionId = (Guid?)session.Id, session.ConversationId }
+            where message.TenantId == tenantId && message.ChatId == chatId && ids.Contains(message.Id)
+                && message.Kind == WhatsAppChatMessageKind.Form && message.Direction == WhatsAppMessageDirection.Outbound
+                && message.Text != null && message.CreatedAtUtc > cutoffUtc && session.SentAtUtc > cutoffUtc && session.Inbox == inbox
+                && session.SourceRef != null && (session.ProtectedPrefill != null || session.SourceAttachmentFieldId != null)
+            select new WhatsAppSentDocumentPrefillRow(message.Id, session.ProtectedPrefill, session.SourceAttachmentFieldId != null))
+            .ToArrayAsync(ct);
+    }
+
+    public Task<bool> HasDeliveredDocumentOfferAsync(Guid chatId, Guid documentId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return (from message in context.Set<WhatsAppChatMessage>().AsNoTracking()
+                join session in context.Set<WhatsAppFlowSession>().AsNoTracking() on message.FlowSessionId equals (Guid?)session.Id
+                where message.TenantId == tenantId && message.ChatId == chatId && message.Direction == WhatsAppMessageDirection.Outbound
+                    && (message.Status == WhatsAppChatMessageStatus.Sent || message.Status == WhatsAppChatMessageStatus.Delivered
+                        || message.Status == WhatsAppChatMessageStatus.Read)
+                    && session.TenantId == tenantId && session.ConversationId == chatId && session.SourceRef == documentId
+                select message.Id).AnyAsync(ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppFlowOpenSessionsRow>> ListOpenSessionsAsync(IReadOnlyCollection<Guid> bindingIds, DateTime nowUtc,
         CancellationToken ct)
     {

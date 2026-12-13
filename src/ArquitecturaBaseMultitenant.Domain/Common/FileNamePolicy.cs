@@ -40,6 +40,7 @@ public static class FileNamePolicy
         FileMediaTypes.AudioAmr => "amr",
         FileMediaTypes.AudioMpeg => "mp3",
         FileMediaTypes.AudioMp4 => "m4a",
+        FileMediaTypes.AudioWebm => "webm",
         FileMediaTypes.AudioOgg => "ogg",
         FileMediaTypes.VideoMp4 => "mp4",
         FileMediaTypes.Video3Gpp => "3gp",

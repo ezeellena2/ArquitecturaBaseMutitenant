@@ -39,11 +39,11 @@ internal sealed class WhatsAppReplyIssuer(IWhatsAppChannelRepository channels, I
     }
 
     internal Guid IssueAssistant(WhatsAppChat chat, WhatsAppAssistantReplyWindow window, string text,
-        IReadOnlyList<WhatsAppReplyButton>? buttons, bool tracked)
+        IReadOnlyList<WhatsAppReplyButton>? buttons, bool tracked, string? listButton = null, IReadOnlyList<WhatsAppReplyButton>? listRows = null)
     {
         var message = new WhatsAppOutboundMessage(window.PhoneNumberId, chat.WaId, string.Empty, string.Empty, [], Body: text,
             ReplyButtons: buttons, ReplyExpiresAtUtc: window.ReplyExpiresAtUtc, ChannelId: window.ChannelId,
-            DeliveryExpiresAtUtc: window.DiscardAfterUtc, AssistantManaged: tracked);
+            ListButton: listButton, ListRows: listRows, DeliveryExpiresAtUtc: window.DiscardAfterUtc, AssistantManaged: tracked);
         return outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply, window.DiscardAfterUtc));
     }
 

@@ -10,6 +10,8 @@ public interface IWhatsAppConversationLinkRepository
 {
     /// <summary>El vínculo de una conversación de la organización, bajo lock hasta el commit.</summary>
     Task<WhatsAppConversationLink?> GetByChatAsync(Guid chatId, CancellationToken ct);
+    /// <summary>Comprueba el vínculo vigente de una cuenta a la hora en que se recibió el pedido.</summary>
+    Task<bool> IsLinkedAsync(Guid chatId, Guid accountId, DateTime receivedAtUtc, CancellationToken ct);
     /// <summary>Un vínculo visible para la parte activa, bajo lock hasta el commit.</summary>
     Task<WhatsAppConversationLink?> GetAsync(Guid id, CancellationToken ct);
     void Add(WhatsAppConversationLink link);

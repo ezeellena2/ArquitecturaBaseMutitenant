@@ -14,6 +14,8 @@ public sealed class FormsOptions
     /// <summary>Abre la escritura de adjuntos solo cuando los despachadores admitidos leen el payload con documentos.</summary>
     public bool EnableDocumentNotices { get; set; }
     public TimeSpan PublicationLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
+    public int DocumentReadsPerPersonPerDay { get; set; } = 10;
+    public int DocumentReadsPerOrganizationPerDay { get; set; } = 50;
 
     /// <summary>Al menos una operación por organización, la instalación con lugar para una organización entera, plazos y cupo de Meta acotados.</summary>
     public static bool IsValid(FormsOptions options) =>
@@ -26,7 +28,9 @@ public sealed class FormsOptions
         && options.Uploads is { ConcurrencyLimit: >= 1 and <= 100, QueueLimit: >= 0 and <= 1000 } uploads
         && uploads.QueuePerOrganization > 0 && uploads.QueuePerOrganization <= Math.Max(1, uploads.QueueLimit)
         && uploads.BodyTimeout > TimeSpan.Zero && uploads.BodyTimeout <= TimeSpan.FromMinutes(5)
-        && options.PublicationLeaseDuration > TimeSpan.Zero;
+        && options.PublicationLeaseDuration > TimeSpan.Zero
+        && options.DocumentReadsPerPersonPerDay is >= 1 and <= 10_000
+        && options.DocumentReadsPerOrganizationPerDay is >= 1 and <= 10_000;
 }
 
 /// <summary>Capacidad de cada copia y plazo de lectura para la carga web.</summary>

@@ -1,3 +1,3 @@
-Opciones de configuración de ingreso.
-Leé [docs/features/identidad.md](../../../../docs/features/identidad.md).
+Opciones del ingreso y la sesión del navegador.
+Leé [Identidad](../../../../docs/features/identidad.md) y [configuración](../../../../docs/operations/configuracion.md).
 Copiá de [LoginCodeOptions.cs](LoginCodeOptions.cs).

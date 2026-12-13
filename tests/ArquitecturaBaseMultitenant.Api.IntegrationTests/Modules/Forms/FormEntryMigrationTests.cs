@@ -18,7 +18,7 @@ public sealed class FormEntryMigrationTests
     public async Task Down_works_without_app_only_data_and_preserves_the_choice_when_it_refuses()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Migración de carga web");
         using var owner = client;
@@ -43,6 +43,7 @@ public sealed class FormEntryMigrationTests
         await SetAnswerFilterAsync(factory.AdminConnectionString, tenantId, formId, withFilter: true, ct);
         var answerFilterRefused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(before, ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, answerFilterRefused.SqlState);
+        Assert.Equal("Cannot revert with dependent answer filters in a draft or sealed form", answerFilterRefused.MessageText);
         Assert.Contains(latest, await db.Database.GetAppliedMigrationsAsync(ct));
         await SetAnswerFilterAsync(factory.AdminConnectionString, tenantId, formId, withFilter: false, ct);
         await migrator.MigrateAsync(before, ct);
@@ -67,6 +68,7 @@ public sealed class FormEntryMigrationTests
 
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(before, ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Equal("FormEntry cannot be reverted with forms configured or published in the app", refused.MessageText);
         Assert.Contains(after, await db.Database.GetAppliedMigrationsAsync(ct));
         await using var forced = new NpgsqlCommand("""
             SELECT count(*) FROM pg_class WHERE relforcerowsecurity

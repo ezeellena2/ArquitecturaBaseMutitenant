@@ -47,6 +47,12 @@ internal sealed class PrivacyKeyHasher(IOptions<LoginCodeHashOptions> options) :
     public string ForConversationTopicReporter(Guid organizationId, Guid topicId, Guid subjectId) =>
         Convert.ToHexStringLower(Hash("conversation-topic-reporter:v1", organizationId, topicId, subjectId));
 
+    public string ForFormDocumentSignature(Guid organizationId, Guid definitionId, string values) =>
+        Convert.ToHexStringLower(Hash("forms-document-signature:v1", organizationId, definitionId, values));
+
+    public string ForFormDocumentSimilarity(Guid organizationId, string normalizedTopic) =>
+        Convert.ToHexStringLower(Hash("forms-document-similarity:v1", organizationId, normalizedTopic));
+
     private string ForMessageQuota(MessageQuotaScope scope, string value) =>
         Convert.ToHexStringLower(Hash("message-quota:v1", scope.ToString(), value));
 

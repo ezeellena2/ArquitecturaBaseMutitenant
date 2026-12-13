@@ -1,3 +1,3 @@
-Pruebas de integración: módulos / asistente.
-Leé [docs/features/asistente.md](../../../../docs/features/asistente.md).
-Copiá de [AssistantTestData.cs](AssistantTestData.cs).
+Pruebas del módulo Asistente.
+Leé [tests](../../../../docs/rules/tests.md) y [Asistente](../../../../docs/features/asistente.md).
+Copiá de [AssistantAuthorizationTests.cs](AssistantAuthorizationTests.cs).

@@ -17,7 +17,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed partial class AssistantSpeechTranscriber(IAssistantSpeechClient client, AssistantChannelContextResolver context,
-    ITenantContext tenant, IAssistantModelReader models, ModuleLimitResolver limits, IAssistantSpeechLedgerService ledger,
+    ITenantContext tenant, IAssistantModelReader models, ModuleLimitResolver limits, IAssistantChannelWorkLedgerService ledger,
     IOptions<AssistantSpeechOptions> speech, IOptions<AssistantOptions> options, TimeProvider clock,
     ILogger<AssistantSpeechTranscriber> logger) : ISpeechTranscriber
 {

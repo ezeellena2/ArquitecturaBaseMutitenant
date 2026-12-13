@@ -39,6 +39,12 @@ internal sealed class FormRecordConfiguration : IEntityTypeConfiguration<FormRec
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(record => new { record.TenantId, record.SuggestedByRecordId })
             .HasFilter("\"SuggestedByRecordId\" IS NOT NULL");
+        builder.HasOne<FormDocument>().WithMany()
+            .HasForeignKey(record => new { record.TenantId, record.SourceDocumentId })
+            .HasConstraintName("FK_FormRecords_SourceDocument")
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(record => new { record.TenantId, record.SourceDocumentId })
+            .HasFilter("\"SourceDocumentId\" IS NOT NULL");
         builder.Property(record => record.SourceKey).HasMaxLength(FormsTextLimits.RecordSourceKey).IsRequired();
         builder.Property(record => record.Channel).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(record => record.RespondentKind).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();

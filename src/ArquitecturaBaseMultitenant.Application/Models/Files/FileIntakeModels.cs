@@ -2,6 +2,9 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Files;
 
 public sealed record DeclaredFile(string Name, string? MediaType = null, long? ByteLength = null, string? Sha256 = null)
 {
+    /// <summary>Conserva un PDF que necesita contraseña para poder indicar que no se leyó en la bandeja privada.</summary>
+    public bool PreservePdfForPrivateDocumentReview { get; init; }
+
     public override string ToString() => nameof(DeclaredFile);
 }
 

@@ -1,3 +1,3 @@
-Adaptadores técnicos de seguridad.
-Leé [docs/rules/capas-y-flujo.md](../../../docs/rules/capas-y-flujo.md).
-Copiá de [InvitationTokenProtector.cs](InvitationTokenProtector.cs).
+Códigos, tokens y hashes de seguridad; nunca se loguean enteros.
+Leé [Identidad](../../../docs/features/identidad.md) y [logs](../../../docs/rules/logs.md).
+Copiá de [SecureTokenGenerator.cs](SecureTokenGenerator.cs).

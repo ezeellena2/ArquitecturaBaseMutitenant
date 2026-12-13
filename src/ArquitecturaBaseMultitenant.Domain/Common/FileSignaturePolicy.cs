@@ -26,10 +26,12 @@ public static class FileMediaTypes
     public const string ExcelOpenXml = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     public const string PowerPointOpenXml = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
     public const string PlainText = "text/plain";
+    public const string Csv = "text/csv";
     public const string AudioAac = "audio/aac";
     public const string AudioAmr = "audio/amr";
     public const string AudioMpeg = "audio/mpeg";
     public const string AudioMp4 = "audio/mp4";
+    public const string AudioWebm = "audio/webm";
     public const string AudioOgg = "audio/ogg";
     public const string VideoMp4 = "video/mp4";
     public const string Video3Gpp = "video/3gpp";

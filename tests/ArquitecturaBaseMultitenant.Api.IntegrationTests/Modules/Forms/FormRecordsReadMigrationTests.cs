@@ -93,7 +93,7 @@ public sealed class FormRecordsReadMigrationTests
     [Fact]
     public async Task Migration_backfills_sealed_catalog_fields_preserves_catalog_leases_guards_down_and_creates_read_indexes()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
 
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(isolated, "Migración E15");
@@ -249,7 +249,7 @@ public sealed class FormRecordsReadMigrationTests
     [Fact]
     public async Task Lease_barrier_keeps_a_valid_unique_key_through_index_retries_and_a_lease_taken_during_rollback()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
 
         var (client, tenantId, _) = await FormsTestData.BusinessAsync(isolated, "Barrera E15");

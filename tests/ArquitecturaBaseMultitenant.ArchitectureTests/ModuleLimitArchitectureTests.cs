@@ -56,12 +56,21 @@ public sealed class ModuleLimitArchitectureTests
                 [WhatsApp + ".Services.PlatformWhatsAppSettingsService"] =
                     "su GET devuelve el máximo guardado para que Plataforma lo vea y lo edite; no lo usa como tope",
             }),
-        new("forms.maxFileMiB", Forms + ".Interfaces.Persistence.FormPlatformSettingsRow", "get_MaxFileMiB",
+        FormMaximum("forms.maxFileMiB", "get_MaxFileMiB"),
+        FormMaximum("forms.loadsPerSpreadsheet", "get_MaxLoadsPerSpreadsheet"),
+        FormMaximum("forms.pdfPages", "get_MaxPdfPages"),
+        FormMaximum("forms.rereadsPerPersonPerDay", "get_MaxRereadsPerPersonPerDay"),
+        FormMaximum("forms.similarDocumentsToSuggest", "get_MaxSimilarDocumentsToSuggest"),
+        FormMaximum("forms.proposedExpiryDays", "get_MaxProposedExpiryDays"),
+        FormMaximum("forms.discardedRetentionDays", "get_MaxDiscardedRetentionDays"),
+    ];
+
+    private static PlatformMaximum FormMaximum(string key, string getter) =>
+        new(key, Forms + ".Interfaces.Persistence.FormPlatformSettingsRow", getter,
             Forms + ".Services.FormsModuleLimitContributor", new Dictionary<string, string>
             {
                 [Forms + ".Services.FormSettingsService"] = "su GET de Plataforma muestra el máximo que se edita; no lo aplica como tope",
-            }),
-    ];
+            });
 
     private static readonly Regex ModuleNamespace = new(
         @"^ArquitecturaBaseMultitenant\.[^.]+\.Modules\.([A-Za-z][A-Za-z0-9]*)(?:\.|$)", RegexOptions.CultureInvariant);

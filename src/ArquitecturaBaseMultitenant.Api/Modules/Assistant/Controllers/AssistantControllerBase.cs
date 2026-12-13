@@ -114,7 +114,11 @@ public abstract class AssistantControllerBase(IAssistantConversationService serv
     [ProducesProblem(500)]
     [ProducesProblem(503)]
     public async Task<IActionResult> Send([FromRoute] Guid id, [FromBody] SendAssistantMessageHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.SendAsync(id, new SendAssistantMessageRequest(request.Text, request.AttachmentIds, request.ConversationVersion), cancellationToken)).ToStreamResult(this);
+        (await service.SendAsync(id, new SendAssistantMessageRequest(request.Text, request.AttachmentIds, request.ConversationVersion)
+        {
+            AudioRequestId = request.AudioRequestId,
+            AuthoringKind = request.AuthoringKind,
+        }, cancellationToken)).ToStreamResult(this);
 
     [HttpPost("conversations/{id:guid}/turns/{turnId:guid}/stop")]
     [Idempotent(Mode = IdempotencyMode.BufferedJson)]

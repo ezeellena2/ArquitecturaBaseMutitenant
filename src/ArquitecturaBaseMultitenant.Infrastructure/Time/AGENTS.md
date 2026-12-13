@@ -1,3 +1,3 @@
-Adaptadores técnicos de tiempo.
-Leé [docs/rules/capas-y-flujo.md](../../../docs/rules/capas-y-flujo.md).
+Zonas horarias y conversión de fechas.
+Leé [fechas-y-zonas](../../../docs/rules/fechas-y-zonas.md).
 Copiá de [TimeZoneService.cs](TimeZoneService.cs).

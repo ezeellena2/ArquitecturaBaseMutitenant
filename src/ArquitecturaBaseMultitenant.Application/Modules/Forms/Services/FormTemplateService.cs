@@ -78,7 +78,8 @@ internal sealed class FormTemplateService(IFormTemplateRepository repository, IF
             var draft = request.Draft.Clean();
             var checkedDraft = await publication.CheckShapeAsync(draft, ct);
             if (checkedDraft.IsFailure) return checkedDraft.Error;
-            var package = draft.ToPackage();
+            var reading = checkedDraft.Value.Reading is { } configured ? configured with { WrittenByAi = false } : null;
+            var package = (draft with { Reading = FormReadingResponse.Of(reading) }).ToPackage();
             var saved = await unitOfWork.ExecuteInTransactionAsync<Result<FormTemplate>>(async token =>
             {
                 await repository.LockCategoriesAsync(token);

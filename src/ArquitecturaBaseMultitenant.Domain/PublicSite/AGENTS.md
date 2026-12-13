@@ -1,3 +1,3 @@
-Entidades, valores y errores de sitio público.
-Leé [docs/features/sitio-publico.md](../../../docs/features/sitio-publico.md).
+La página pública de la organización.
+Leé [Sitio público](../../../docs/features/sitio-publico.md) y [multitenancy](../../../docs/rules/multitenancy.md).
 Copiá de [PublicPage.cs](PublicPage.cs).

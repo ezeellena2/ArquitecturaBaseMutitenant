@@ -4,10 +4,13 @@ using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.Uploads;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -33,6 +36,101 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
 {
     private const string Catalogs = "/api/organization/forms/catalogs/";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Both_multipart_routes_use_the_sealed_spreadsheet_for_its_catalog_and_record_the_import(bool hasHeader)
+    {
+        var lookup = new SpreadsheetProposalLookup(hasHeader);
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IAssistantProposalLookup>();
+            services.AddSingleton<IAssistantProposalLookup>(lookup);
+        }));
+        var (client, tenantId, userId) = await BusinessAsync(host);
+        using var http = client;
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Origen", ("A", "Uno"));
+        var unrelated = await FormsTestData.CreateManualAsync(factory, tenantId, "Otro catálogo", ("A", "Otro"));
+        var proposal = new StructuredAuthoringProposal(Guid.NewGuid(), Guid.NewGuid(), userId, DateTime.UnixEpoch,
+            StructuredAuthoringChannel.Home, StructuredAuthoringKind.CatalogImport, default, default, catalog.Id)
+        {
+            Spreadsheet = new StructuredAuthoringSpreadsheet(userId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()),
+            SpreadsheetColumns = new Dictionary<string, int> { ["code"] = 2, ["text"] = 1 },
+            SpreadsheetHasHeaderRow = hasHeader,
+        };
+        lookup.Proposal = proposal;
+
+        using (var wrongSource = ProposalForm(proposal, unrelated.Version))
+        using (var response = await client.PostAsync($"{Catalogs}{unrelated.Id:D}/imports/previews", wrongSource, Ct))
+            (await AssertProblemAsync(response, HttpStatusCode.NotFound, FormProposalErrors.NotFoundCode)).Dispose();
+        Assert.Equal(0, lookup.Reads);
+
+        using (var mixed = ProposalForm(proposal, catalog.Version))
+        {
+            mixed.Add(new ByteArrayContent("code,text\nA,Reemplazo\n"u8.ToArray()), "file", "opciones.csv");
+            using var response = await client.PostAsync($"{Catalogs}{catalog.Id:D}/imports/previews", mixed, Ct);
+            (await AssertProblemAsync(response, HttpStatusCode.BadRequest, ValidationError.ErrorCode)).Dispose();
+        }
+        Assert.Equal(0, lookup.Reads);
+
+        using var previewForm = ProposalForm(proposal, catalog.Version);
+        using var preview = await client.PostAsync($"{Catalogs}{catalog.Id:D}/imports/previews", previewForm, Ct);
+        preview.EnsureSuccessStatusCode();
+        using var inspected = JsonDocument.Parse(await preview.Content.ReadAsStringAsync(Ct));
+        var changed = Assert.Single(inspected.RootElement.GetProperty("changed").GetProperty("items").EnumerateArray());
+        Assert.Equal("A", changed.GetProperty("code").GetString());
+        Assert.Equal("Dos", changed.GetProperty("after").GetString());
+        using var applyForm = ProposalForm(proposal, catalog.Version);
+        applyForm.Add(new StringContent(inspected.RootElement.GetProperty("sha256").GetString()!), "sha256");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Catalogs}{catalog.Id:D}/imports") { Content = applyForm };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var apply = await client.SendAsync(request, Ct);
+        apply.EnsureSuccessStatusCode();
+        Assert.Equal(2, lookup.Reads);
+        Assert.Equal(1, lookup.Locks);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var outcomes = scope.ServiceProvider.GetRequiredService<IFormAuthoringOutcomeRepository>();
+        var saved = await outcomes.FindAsync(proposal.Id, proposal.TurnId, userId, Ct);
+        Assert.NotNull(saved);
+        Assert.Equal(FormAuthoringKind.CatalogImport, saved.Kind);
+        Assert.Equal(catalog.Id, saved.CreatedId);
+    }
+
+    private static MultipartFormDataContent ProposalForm(StructuredAuthoringProposal proposal, uint version) => new()
+    {
+        { new StringContent(proposal.TurnId.ToString("D")), "source.turnId" },
+        { new StringContent(proposal.Id.ToString("D")), "source.proposalId" },
+        { new StringContent("Replace"), "mode" },
+        { new StringContent(version.ToString(System.Globalization.CultureInfo.InvariantCulture)), "version" },
+    };
+
+    private sealed class SpreadsheetProposalLookup(bool hasHeader) : IAssistantProposalLookup
+    {
+        internal StructuredAuthoringProposal? Proposal { get; set; }
+        internal int Reads { get; private set; }
+        internal int Locks { get; private set; }
+
+        public Task<Result<StructuredAuthoringProposal>> FindAsync(Guid turnId, Guid proposalId, CancellationToken ct) =>
+            Task.FromResult<Result<StructuredAuthoringProposal>>(Proposal is { } proposal && proposal.TurnId == turnId && proposal.Id == proposalId
+                ? proposal : AssistantErrors.ProposalNotFound);
+
+        public Task<Result<StructuredAuthoringProposal>> LockAsync(Guid turnId, Guid proposalId, CancellationToken ct)
+        {
+            Locks++;
+            return FindAsync(turnId, proposalId, ct);
+        }
+
+        public Task<Result<StructuredAuthoringFile>> ReadSpreadsheetAsync(StructuredAuthoringSpreadsheet spreadsheet, CancellationToken ct)
+        {
+            Reads++;
+            Assert.Equal(Proposal?.Spreadsheet, spreadsheet);
+            var bytes = hasHeader ? "Concepto,Identificador\nDos,A\n"u8.ToArray() : "Dos,A\n"u8.ToArray();
+            return Task.FromResult<Result<StructuredAuthoringFile>>(new StructuredAuthoringFile("opciones.csv", new MemoryStream(bytes, writable: false)));
+        }
+    }
 
     [Fact]
     public async Task With_the_person_s_barrier_taken_both_routes_answer_busy_without_reading_the_file_and_a_free_one_is_given_back()

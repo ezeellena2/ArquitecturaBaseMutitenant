@@ -22,7 +22,7 @@ public sealed class WhatsAppPermissionUpgradeTests
     [Fact]
     public async Task Existing_owners_and_operator_managers_receive_the_missing_permissions_once()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         using var client = Client(factory);
         var owner = await AccountJourney.RegisterAsync(factory, client, Ct);

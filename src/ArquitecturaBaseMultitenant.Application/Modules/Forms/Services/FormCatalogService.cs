@@ -22,7 +22,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// en <see cref="FormCatalogResponseBuilder"/>.
 /// </summary>
 internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalogRepository repository, IFormReader formReader,
-    FormCatalogItemEditor editor, FormCatalogFieldEditor fieldEditor, FormCatalogFiltersPolicy filters,
+    FormCatalogItemEditor editor, FormCatalogFieldEditor fieldEditor, FormCatalogFiltersPolicy filters, FormCatalogCreator creator,
     FormCatalogResponseBuilder responses, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormCatalogService> logger) : IFormCatalogService
 {
@@ -91,7 +91,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         return OperationLog.RunAsync<FormCatalogCreatedResponse>(logger, clock, "CreateFormCatalog", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var saved = await unitOfWork.ExecuteInTransactionAsync(ct => CreateCoreAsync(request, ct), CommitPolicy.OnSuccess,
+            var saved = await unitOfWork.ExecuteInTransactionAsync(ct => creator.CreateAsync(request, origin: null, ct), CommitPolicy.OnSuccess,
                 cancellationToken);
             if (saved.IsFailure) return saved.Error;
             var (catalog, identities) = saved.Value;
@@ -116,26 +116,50 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         });
     }
 
-    /// <summary>
-    /// Bloqueos, lecturas, reglas y escrituras, en ese orden: las fuentes de los campos se bloquean antes de leerlas, y los filtros
-    /// se deciden contra su fuente dentro de la transacción. Los campos nacen sin valores.
-    /// </summary>
-    private async Task<Result<(FormCatalog Catalog, IReadOnlyList<FormCatalogItemIdentity> Identities)>> CreateCoreAsync(
-        CreateFormCatalogRequest request, CancellationToken ct)
+    public Task<Result<FormCatalogUpdatedResponse>> ApproveAsync(Guid catalogId, uint version, CancellationToken ct) =>
+        OperationLog.RunAsync<FormCatalogUpdatedResponse>(logger, clock, "ApproveFormCatalog", async () =>
+        {
+            var saved = await unitOfWork.ExecuteInTransactionAsync(async inner =>
+            {
+                var pending = await GetPendingForWriteAsync(catalogId, version, inner);
+                if (pending.IsFailure) return Result.Failure<FormCatalog>(pending.Error);
+                var catalog = pending.Value;
+                if (catalog.ReadFilters() is { } stored)
+                {
+                    var checkedFilters = await filters.RevalidateAsync(catalog.Source, stored, inner);
+                    if (checkedFilters.IsFailure) return Result.Failure<FormCatalog>(checkedFilters.Error);
+                }
+
+                var approved = catalog.Approve();
+                if (approved.IsFailure) return Result.Failure<FormCatalog>(approved.Error);
+                repository.MarkUpdated(catalog);
+                return Result.Success(catalog);
+            }, CommitPolicy.OnSuccess, ct);
+            return saved.IsFailure ? saved.Error : new FormCatalogUpdatedResponse(saved.Value.Version, [], []);
+        });
+
+    public Task<Result> DiscardProposalAsync(DiscardFormCatalogProposalRequest request, CancellationToken ct)
     {
-        var sources = FormCatalogFieldEditor.SourcesOf(request.Fields);
-        if (sources.Count > 0) await repository.LockAsync(sources, ct);
-        var catalog = await NewCatalogAsync(request, ct);
-        if (catalog.IsFailure) return catalog.Error;
-        repository.Add(catalog.Value);
-        var changes = FormCatalogItemChanges.Of(request);
-        var fields = await fieldEditor.ChangeAsync(catalog.Value, request.Fields, request.Presentation, changes, [], ct);
-        if (fields.IsFailure) return fields.Error;
-        IReadOnlyList<FormCatalogItemIdentity> none = [];
-        if (changes.Items.Count == 0) return (catalog.Value, none);
-        var applied = await editor.ApplyAsync(catalog.Value, changes, fields.Value.ConvertedFields, ct);
-        if (applied.IsFailure) return applied.Error;
-        return (catalog.Value, applied.Value);
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync(logger, clock, "DiscardFormCatalogProposal", () =>
+            unitOfWork.ExecuteInTransactionAsync(async inner =>
+            {
+                var pending = await GetPendingForWriteAsync(request.CatalogId, request.Version, inner);
+                if (pending.IsFailure) return Result.Failure(pending.Error);
+                var allowed = pending.Value.DiscardProposal();
+                if (allowed.IsFailure) return allowed;
+                repository.Remove(pending.Value);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct));
+    }
+
+    private async Task<Result<FormCatalog>> GetPendingForWriteAsync(Guid catalogId, uint version, CancellationToken ct)
+    {
+        await repository.LockAsync([catalogId], ct);
+        var catalog = await repository.GetByIdAsync(catalogId, version, ct);
+        if (catalog is null) return FormCatalogErrors.NotFound;
+        if (catalog.Version != version) throw new ConcurrencyConflictException("The catalog changed since it was read.");
+        return catalog.IsPendingProposal ? catalog : FormCatalogErrors.NotProposed;
     }
 
     /// <summary>
@@ -155,7 +179,11 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         if (catalog is null) return FormCatalogErrors.NotFound;
         // Con una versión vieja, el 409 común antes de cualquier regla de las opciones: la pantalla abre el conflicto (concurrencia.md).
         if (catalog.Version != request.Version) throw new ConcurrencyConflictException("The catalog changed since it was read.");
-        if (request.IsActive!.Value) catalog.Reactivate();
+        if (request.IsActive!.Value)
+        {
+            var active = catalog.Reactivate();
+            if (active.IsFailure) return active.Error;
+        }
         else
         {
             // Dar de baja una fuente de campos activos es un error que se corrige, no un conflicto (lección 2).
@@ -193,25 +221,4 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         return (catalog, identities, fields.Value.Identities);
     }
 
-    /// <summary>
-    /// El catálogo del alta, con el origen y el tipo que ya no cambian. Uno a mano no lleva filtros; uno de miembros o de contactos
-    /// es siempre de texto, no lleva opciones (<see cref="FormCatalogErrors.WrongSource"/>) y sus filtros se validan contra su fuente.
-    /// </summary>
-    private async Task<Result<FormCatalog>> NewCatalogAsync(CreateFormCatalogRequest request, CancellationToken ct)
-    {
-        var source = request.Source!.Value;
-        if (source == FormCatalogSource.Manual)
-        {
-            if (request.Filters is not null) return FormCatalogErrors.WrongSource;
-            return FormCatalog.CreateManual(request.Name!, request.Description, request.ValueType ?? FormCatalogValueType.Text);
-        }
-
-        if (request.Items is { Count: > 0 } || request.ValueType is not (null or FormCatalogValueType.Text)) return FormCatalogErrors.WrongSource;
-        var decided = await filters.DecideAsync(source, request.Filters!,
-            FormCatalogFiltersPolicy.SampleOf(source, request.SampleMemberId, request.SampleContactId), ct);
-        if (decided.IsFailure) return decided.Error;
-        return source == FormCatalogSource.Members
-            ? FormCatalog.CreateMembers(request.Name!, request.Description, decided.Value)
-            : FormCatalog.CreateContacts(request.Name!, request.Description, decided.Value);
-    }
 }

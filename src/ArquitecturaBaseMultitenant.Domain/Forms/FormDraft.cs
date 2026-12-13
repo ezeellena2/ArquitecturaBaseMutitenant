@@ -26,6 +26,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
 
     /// <summary>Catálogo de la plantilla a catálogo original de la copia. No forma parte de una publicación del formulario.</summary>
     public IReadOnlyDictionary<Guid, Guid>? SourceTemplateCatalogs { get; init; }
+    public FormReading? Reading { get; init; }
 
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -37,7 +38,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         new(CurrentFormat, audience, submitLabel, [], []);
 
     public string ToJson() => JsonSerializer.Serialize(
-        new StoredDraft(Format, Audience, SubmitLabel, Questions, Titles.Count == 0 ? null : Titles, AppOnly, SourceTemplateCatalogs), JsonOptions);
+        new StoredDraft(Format, Audience, SubmitLabel, Questions, Titles.Count == 0 ? null : Titles, AppOnly, SourceTemplateCatalogs, Reading), JsonOptions);
 
     public static FormDraft FromJson(string json)
     {
@@ -48,6 +49,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
             stored.SubmitLabel ?? string.Empty, stored.Questions ?? [], stored.Titles ?? [], stored.AppOnly)
         {
             SourceTemplateCatalogs = stored.SourceTemplateCatalogs,
+            Reading = stored.Reading,
         };
     }
 
@@ -70,7 +72,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         ArgumentNullException.ThrowIfNull(name);
         var canonical = JsonSerializer.Serialize(
             new CanonicalVersionContent(CurrentFormat, name.Trim(), Audience, SubmitLabel, Questions,
-                Titles.Count == 0 ? null : Titles, AppOnly),
+                Titles.Count == 0 ? null : Titles, AppOnly, Reading),
             JsonOptions);
         var digest = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));
         return Convert.ToHexStringLower(digest);
@@ -154,6 +156,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         return new FormDraft(CurrentFormat, audience, cleanSubmitLabel, builtQuestions, builtTitles, appOnly)
         {
             SourceTemplateCatalogs = current?.SourceTemplateCatalogs,
+            Reading = current?.Reading,
         };
     }
 
@@ -361,11 +364,11 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
     private sealed record StoredDraft(int Format, FormAudience Audience, string SubmitLabel,
         IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly,
-        IReadOnlyDictionary<Guid, Guid>? SourceTemplateCatalogs);
+        IReadOnlyDictionary<Guid, Guid>? SourceTemplateCatalogs, FormReading? Reading);
 
     private sealed record CanonicalVersionContent(int Format, string Name, FormAudience Audience, string SubmitLabel,
         IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AppOnly, FormReading? Reading);
 }
 
 /// <summary>

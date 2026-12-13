@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using OpenMcdf;
 using PdfSharp.Pdf.IO;
+using PdfSharp.Pdf.Security;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
@@ -19,20 +20,34 @@ internal static class FileDocumentInspection
     private static ReadOnlySpan<byte> OleSignature => [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
     private static ReadOnlySpan<byte> ZipSignature => [0x50, 0x4b, 0x03, 0x04];
 
+    // El límite de tiempo y memoria lo impone el proceso aislado de PdfInspectionWorker.
+    internal static PdfInspectionResult InspectPdf(Stream input)
+    {
+        try
+        {
+            var requiresPassword = false;
+            using var pdf = PdfReader.Open(input, PdfDocumentOpenMode.Import, password =>
+            {
+                requiresPassword = true;
+                password.Abort = true;
+            });
+            if (requiresPassword) return new(PdfInspectionKind.RequiresPassword);
+            if (pdf is null || pdf.PageCount <= 0) return default;
+            // PDFsharp reinicia IsEncrypted al importar. Conserva el objeto de cifrado que encontró en el tráiler.
+            var encrypted = Array.Exists(pdf.Internals.GetAllObjects(), item => item is PdfStandardSecurityHandler);
+            return new(encrypted ? PdfInspectionKind.RestrictionsOnly : PdfInspectionKind.Plain, pdf.PageCount);
+        }
+        catch (PdfReaderException)
+        {
+            return default;
+        }
+    }
+
     public static bool Recognizes(ReadOnlySpan<byte> header) =>
-        FileSignaturePolicy.Matches(FileMediaTypes.Pdf, header) || header.StartsWith(OleSignature) || header.StartsWith(ZipSignature);
+        header.StartsWith(OleSignature) || header.StartsWith(ZipSignature);
 
-    public static FileContentInspection? Inspect(Stream input, ReadOnlySpan<byte> header)
-    {
-        if (FileSignaturePolicy.Matches(FileMediaTypes.Pdf, header)) return InspectPdf(input);
-        return header.StartsWith(OleSignature) ? InspectCompoundDocument(input) : InspectOpenXml(input);
-    }
-
-    private static FileContentInspection? InspectPdf(Stream input)
-    {
-        using var pdf = PdfReader.Open(input, PdfDocumentOpenMode.Import);
-        return pdf.PageCount > 0 && !pdf.SecuritySettings.IsEncrypted ? new FileContentInspection(FileMediaTypes.Pdf) : null;
-    }
+    public static FileContentInspection? Inspect(Stream input, ReadOnlySpan<byte> header) =>
+        header.StartsWith(OleSignature) ? InspectCompoundDocument(input) : InspectOpenXml(input);
 
     private static FileContentInspection? InspectCompoundDocument(Stream input)
     {

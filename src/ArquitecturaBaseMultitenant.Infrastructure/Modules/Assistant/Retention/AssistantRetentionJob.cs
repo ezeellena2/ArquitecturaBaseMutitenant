@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -65,6 +66,8 @@ internal sealed class AssistantRetentionJob(
             }
 
             await PurgeUnboundAttachmentsAsync(repository, service, unboundBeforeUtc, token);
+            if (services.GetRequiredService<ITenantContext>().TenantId is not null)
+                await PurgeUnboundAudioAsync(services.GetRequiredService<IAssistantAudioRepository>(), service, unboundBeforeUtc, token);
 
             // Physical deletion is idempotent and outside UoW. Failed keys remain durable for the next pass.
             foreach (var row in await repository.ListCleanupAsync(token))
@@ -134,6 +137,23 @@ internal sealed class AssistantRetentionJob(
         }
 
         return total;
+    }
+
+    private async Task PurgeUnboundAudioAsync(IAssistantAudioRepository audio, IAssistantRetentionService service, DateTime beforeUtc, CancellationToken ct)
+    {
+        Guid? after = null;
+        while (true)
+        {
+            var rows = await audio.ListForCleanupAsync(null, null, beforeUtc, after, ct);
+            foreach (var row in rows)
+            {
+                try { await service.PurgeUnboundAudioAsync(row.RequestId, beforeUtc, ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnboundAudioRetention", exception); }
+            }
+            if (rows.Count < 100) return;
+            after = rows[^1].Id;
+        }
     }
 
     // ADR 0064 §5: un adjunto que quedó sin mensaje un día (un envío cortado) se borra; su archivo lo borra después la limpieza

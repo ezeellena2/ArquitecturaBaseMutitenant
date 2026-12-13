@@ -1,0 +1,58 @@
+{
+  "examples": [
+    {
+      "name": "Pasar a respuesta cuando el remitente no tiene permiso para responder",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Ya no puede responder formularios.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotAllowed"
+      }
+    },
+    {
+      "name": "Pasar a respuesta con una opción del catálogo que fue retirada",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Eligió una opción que se dio de baja.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.OptionWithdrawn",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000001": [
+            "Eligió una opción que se dio de baja."
+          ]
+        },
+        "fieldLabel": "Proveedor"
+      }
+    },
+    {
+      "name": "Pasar a respuesta sin el dato personal exigido por el filtro",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "A quien lo recibe le falta un dato.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Offer.RecipientDataMissing",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000002": [
+            "A quien lo recibe le falta un dato."
+          ]
+        },
+        "dataName": "Zona de servicio"
+      }
+    }
+  ]
+}

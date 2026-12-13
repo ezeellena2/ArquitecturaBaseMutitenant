@@ -1,3 +1,3 @@
-Adaptadores técnicos y persistencia.
-Leé [docs/rules/capas-y-flujo.md](../../docs/rules/capas-y-flujo.md) y [docs/rules/trabajos-de-fondo.md](../../docs/rules/trabajos-de-fondo.md).
-Copiá de [QueuedMessageConsumerAdapter.cs](Queues/QueuedMessageConsumerAdapter.cs) y [QueuedMessageRunner.cs](Queues/QueuedMessageRunner.cs) para un mensaje, de [ScheduledJobDispatcher.cs](Scheduling/ScheduledJobDispatcher.cs) y [ScheduledJobRegistration.cs](Scheduling/ScheduledJobRegistration.cs) para un trabajo recurrente, y de [TenantJobRunner.cs](BackgroundJobs/TenantJobRunner.cs) si recorre organizaciones.
+Adaptadores técnicos, persistencia y trabajos de fondo.
+Leé [capas-y-flujo](../../docs/rules/capas-y-flujo.md) y [trabajos-de-fondo](../../docs/rules/trabajos-de-fondo.md).
+Un mensaje: copiá de [QueuedMessageConsumerAdapter.cs](Queues/QueuedMessageConsumerAdapter.cs); un trabajo recurrente, de [ScheduledJobRegistration.cs](Scheduling/ScheduledJobRegistration.cs).

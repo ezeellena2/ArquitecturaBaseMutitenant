@@ -77,21 +77,25 @@ internal sealed class WhatsAppChatFileService(IWhatsAppChatFileRepository links,
         return Result.Success();
     }
 
-    private Task<FileIntakeResult> IntakeAsync(WhatsAppChatMediaSource source, WhatsAppMediaDownload content, CancellationToken ct)
+    private async Task<FileIntakeResult> IntakeAsync(WhatsAppChatMediaSource source, WhatsAppMediaDownload content, CancellationToken ct)
     {
         var mediaType = WhatsAppChatMediaPolicy.Normalize(content.MediaType);
         if (mediaType is null || WhatsAppChatMediaPolicy.Find(mediaType) is not { } allowed
             || !string.Equals(WhatsAppChatMediaPolicy.Normalize(source.MediaType), mediaType, StringComparison.OrdinalIgnoreCase))
-            return Task.FromResult(FileIntakeResult.Rejected(FileIntakeRejection.UnsupportedType));
+            return FileIntakeResult.Rejected(FileIntakeRejection.UnsupportedType);
 
         var digest = FileSha256.Decode(content.Sha256);
         if (content.Id != source.MediaId || digest is null
             || source.Sha256 is { } expected && (FileSha256.Decode(expected) is not { } declared
                 || !CryptographicOperations.FixedTimeEquals(declared, digest)))
-            return Task.FromResult(FileIntakeResult.Rejected(FileIntakeRejection.HashMismatch));
+            return FileIntakeResult.Rejected(FileIntakeRejection.HashMismatch);
 
-        return intake.IntakeAsync(WhatsAppChatMediaPolicy.Use, content.Content,
-            new DeclaredFile(source.DeclaredFileName ?? string.Empty, mediaType, content.ByteLength, content.Sha256), allowed.Limit, ct);
+        var declaredFile = new DeclaredFile(source.DeclaredFileName ?? string.Empty, mediaType, content.ByteLength, content.Sha256)
+        {
+            PreservePdfForPrivateDocumentReview = tenant.TenantKind == TenantKind.Business && mediaType == FileMediaTypes.Pdf
+                && await module.IsDocumentReviewEnabledAsync(tenant.RequiredTenantId, ct),
+        };
+        return await intake.IntakeAsync(WhatsAppChatMediaPolicy.Use, content.Content, declaredFile, allowed.Limit, ct);
     }
 
     private bool OwnsMessage(DownloadChatMedia message) =>

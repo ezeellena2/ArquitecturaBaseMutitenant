@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
@@ -36,18 +37,21 @@ public static class WhatsAppModule
         services.AddSingleton<IConversationAction, AskButtonsConversationAction>();
         services.AddSingleton<IConversationAction, HandoffConversationAction>();
         services.AddSingleton<IConversationAction, IgnoreConversationAction>();
+        services.AddSingleton<IConversationAction, ProposeAuthoringConversationAction>();
         services.AddScoped<WhatsAppAssistantCounterGuard>();
         services.AddScoped<WhatsAppAssistantTurnIssuer>();
         services.AddScoped<WhatsAppAssistantTurnPolicy>();
         services.AddScoped<WhatsAppAgentResolver>();
         services.AddScoped<WhatsAppAssistantMenuGuard>();
         services.AddScoped<WhatsAppAssistantButtonWriter>();
+        services.AddScoped<WhatsAppAuthoringButtonWriter>();
         services.AddScoped<WhatsAppAssistantTurnWriter>();
         services.AddScoped<WhatsAppConversationTurnBuilder>();
         services.AddScoped<IWhatsAppAssistantTurnService, WhatsAppAssistantTurnService>();
         services.AddScoped<IQueuedMessageConsumer<Models.RunWhatsAppAssistantTurn>>(provider =>
             provider.GetRequiredService<IWhatsAppAssistantTurnService>());
         services.AddScoped<WhatsAppAssistantActionWriter>();
+        services.AddScoped<WhatsAppAuthoringProposalWriter>();
         services.AddScoped<IWhatsAppAssistantActionReadService, WhatsAppAssistantActionReadService>();
         services.AddScoped<WhatsAppHandoffWriter>();
         services.AddScoped<IWhatsAppAssistantDeliveryService, WhatsAppAssistantDeliveryService>();
@@ -57,6 +61,14 @@ public static class WhatsAppModule
             provider.GetRequiredService<IWhatsAppInboundDrainService>());
         services.AddScoped<IWhatsAppMessageRetentionService, WhatsAppMessageRetentionService>();
         services.AddScoped<IWhatsAppChatFileService, WhatsAppChatFileService>();
+        services.AddScoped<WhatsAppFormDocumentSource>();
+        services.AddScoped<WhatsAppDocumentChoiceWriter>();
+        services.AddScoped<WhatsAppDocumentReplyTextBuilder>();
+        services.AddScoped<IStructuredDocumentConversation, WhatsAppDocumentConversationWriter>();
+        services.AddScoped<IWhatsAppDocumentCaseService, WhatsAppDocumentCaseService>();
+        services.AddScoped<IStructuredDocumentOriginGuard>(provider => provider.GetRequiredService<WhatsAppFormDocumentSource>());
+        services.AddScoped<IWhatsAppFormDocumentService, WhatsAppFormDocumentService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.PrepareWhatsAppFormDocument>>(provider => provider.GetRequiredService<IWhatsAppFormDocumentService>());
         services.AddScoped<IQueuedMessageConsumer<Models.DownloadChatMedia>>(provider => provider.GetRequiredService<IWhatsAppChatFileService>());
         services.AddScoped<WhatsAppChatAudioPolicy>();
         services.AddScoped<WhatsAppChatAudioWriter>();
@@ -65,6 +77,7 @@ public static class WhatsAppModule
             provider.GetRequiredService<IWhatsAppChatAudioService>());
         services.AddScoped<WhatsAppInboundMediaWriter>();
         services.AddScoped<WhatsAppFlowLocationWriter>();
+        services.AddScoped<WhatsAppChatPrefillWriter>();
         services.AddScoped<WhatsAppOrganizationInboundContentWriter>();
         services.AddScoped<WhatsAppChatMediaWriter>();
         services.AddScoped<WhatsAppChatMediaResolver>();
@@ -80,8 +93,10 @@ public static class WhatsAppModule
         services.AddScoped<IAssistantActionSource, WhatsAppAttentionActionSource>();
         services.AddScoped<IAssistantActionSource, WhatsAppAgentActionSource>();
         services.AddScoped<WhatsAppAgentDetailResolver>();
+        services.AddScoped<WhatsAppDocumentActionPolicy>();
         services.AddScoped<WhatsAppAssistantLabelResolver>();
         services.AddScoped<WhatsAppConversationContentBuilder>();
+        services.AddScoped<WhatsAppDocumentPrefillBuilder>();
         services.AddScoped<IWhatsAppAgentDirectoryService, WhatsAppAgentDirectoryService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency.IDurableIdempotencyContributor,
             WhatsAppAgentCreationIdempotencyContributor>();
@@ -107,6 +122,8 @@ public static class WhatsAppModule
         services.AddScoped<ILoginCodeAdmission, WhatsAppCodeQuotaIssuer>();
         services.AddScoped<ILoginCodeChannel, WhatsAppLoginCodeChannel>();
         // Reemplaza la versión apagada del núcleo, que se registra antes con TryAdd (C12 de la E12 y B6 de la E14).
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredInboxAccess,
+            WhatsAppStructuredInboxAccess>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredContactSource,
             WhatsAppStructuredContactSource>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormChannel,
@@ -185,6 +202,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppFormSendPolicy>();
         services.AddScoped<WhatsAppFlowSessionBuilder>();
         services.AddScoped<WhatsAppFormIssuer>();
+        services.AddScoped<WhatsAppDocumentOfferIssuer>();
         services.AddScoped<WhatsAppAssistantFormOfferIssuer>();
         services.AddScoped<IWhatsAppAssistantFormOfferIssuer>(provider => provider.GetRequiredService<WhatsAppAssistantFormOfferIssuer>());
         services.AddScoped<WhatsAppSuggestionWriter>();
@@ -199,6 +217,13 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppWaitingNotifier>();
         services.AddScoped<WhatsAppContactImportResolver>();
         services.AddScoped<WhatsAppConversationLinkWriter>();
+        services.AddScoped<WhatsAppAuthoringInputResolver>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredChannelAuthoringImportLookup,
+            WhatsAppAuthoringImportLookup>();
+        services.AddScoped<WhatsAppAuthoringContextResolver>();
+        services.AddScoped<WhatsAppAuthoringTurnWriter>();
+        services.AddScoped<WhatsAppAuthoringNoticeWriter>();
+        services.AddScoped<IWhatsAppConversationAuthoringService, WhatsAppConversationAuthoringService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Engagement.IConsumerInteractionSource, WhatsAppConsumerInteractionSource>();
         services.AddScoped<IWhatsAppWaitingNoticeService, WhatsAppWaitingNoticeService>();
         services.AddScoped<WhatsAppWaitingNoticeTriggerIssuer>();

@@ -1,3 +1,3 @@
-Modelos de entrada y salida de Organization Users.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
+Modelos de los usuarios de la organización.
+Leé [Organizaciones](../../../../docs/features/organizaciones.md) y [paginado-y-busqueda](../../../../docs/rules/paginado-y-busqueda.md).
 Copiá de [OrganizationUserModels.cs](OrganizationUserModels.cs).

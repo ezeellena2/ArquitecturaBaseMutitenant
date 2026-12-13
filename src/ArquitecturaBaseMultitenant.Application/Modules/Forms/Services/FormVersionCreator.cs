@@ -27,7 +27,8 @@ internal sealed class FormVersionCreator(
     IMessageQueue messageQueue,
     ITenantContext tenant,
     ILiveNoticeOutbox liveNotices,
-    FormSettingsResolver fileSettings)
+    FormSettingsResolver fileSettings,
+    IFormPublishedDocumentRereadReader rereads)
 {
     public Task LockDraftCatalogsAsync(FormDraft draft, CancellationToken ct)
     {
@@ -55,7 +56,7 @@ internal sealed class FormVersionCreator(
         state.LockPrefix(nowUtc);
         if (sealedVersion.Value.AppOnly)
         {
-            var activated = Activate(state, () => publication.PublishInApp(state, nowUtc));
+            var activated = await ActivateAsync(state, () => publication.PublishInApp(state, nowUtc), ct);
             return activated.IsFailure ? activated.Error : new CreatedFormPublication(sealedVersion.Value, publication, null);
         }
 
@@ -101,18 +102,23 @@ internal sealed class FormVersionCreator(
     /// fila de estado. Si el formulario estaba dado de baja, activarla lo reactiva: <see cref="FormDefinitionState.Activate"/> limpia
     /// la baja y acá se registra la reactivación (E17). Lo que no activa («No salió») no registra nada y lo deja dado de baja.
     /// </summary>
-    public Result Activate(FormDefinitionState state, Func<Result> activate)
+    public async Task<Result> ActivateAsync(FormDefinitionState state, Func<Result> activate, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(activate);
 
         var wasDeactivated = state.IsDeactivated;
+        var previousVersionId = state.ActiveVersionId;
         var activated = activate();
         if (activated.IsSuccess && wasDeactivated && !state.IsDeactivated)
         {
             auditLog.Record(AuditAction.Updated, nameof(FormDefinition), state.DefinitionId,
                 new Dictionary<string, object?>(StringComparer.Ordinal) { [FormLifecycleWriter.ReactivatedAuditKey] = true });
         }
+
+        if (activated.IsSuccess && state.ActiveVersionId is { } versionId && previousVersionId != versionId
+            && await rereads.HasDocumentsAsync(state.DefinitionId, ct))
+            await messageQueue.SendAsync(new PreparePublishedFormDocumentRereads(tenant.RequiredTenantId, state.DefinitionId, versionId), ct);
 
         return activated;
     }

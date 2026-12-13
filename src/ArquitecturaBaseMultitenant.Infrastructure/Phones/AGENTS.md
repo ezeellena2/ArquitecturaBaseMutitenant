@@ -1,3 +1,3 @@
-Adaptadores técnicos de teléfonos.
-Leé [docs/rules/telefonos.md](../../../docs/rules/telefonos.md).
-Copiá de [LibPhoneNumberDisplayFormatter.cs](LibPhoneNumberDisplayFormatter.cs).
+Interpretación y formato de teléfonos con libphonenumber.
+Leé [telefonos](../../../docs/rules/telefonos.md).
+Copiá de [LibPhoneNumberParser.cs](LibPhoneNumberParser.cs).

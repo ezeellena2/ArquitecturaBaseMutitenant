@@ -11,14 +11,17 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>La invocación de una propuesta del operador, con el mismo cupo de las pruebas del canal.</summary>
-internal sealed class AssistantOperatorChannelRequester(IAssistantChannelProvider provider, IAssistantChannelLedgerService ledger,
+internal sealed class AssistantOperatorChannelRequester(IAssistantChannelProvider provider, IAssistantChannelAuthoringProvider authoring,
+    IAssistantChannelLedgerService ledger,
     IAssistantSettingsService settings, IOptions<AssistantOptions> options, TimeProvider clock)
 {
     internal async Task<Result<T>> ExecuteAsync<T>(Guid id, ExecutionActor actor, AssistantChannelModel model,
-        AssistantRequestPlace place, IReadOnlyList<ChatMessage> messages, Func<string?, T?> parse, CancellationToken ct) where T : class
+        AssistantRequestPlace place, IReadOnlyList<ChatMessage> messages, Func<string?, T?> parse, CancellationToken ct,
+        Func<CancellationToken, Task<bool>>? isCurrent = null) where T : class
     {
-        if (!provider.Fits(model.Binding, messages)) return AssistantErrors.ProviderContextTooLarge;
-        var opened = await provider.OpenAsync(model.Binding, ct);
+        var fits = model.OffersAuthoring ? authoring.Fits(model.Binding, messages, []) : provider.Fits(model.Binding, messages);
+        if (!fits) return AssistantErrors.ProviderContextTooLarge;
+        var opened = model.OffersAuthoring ? await authoring.OpenAuthoringAsync(model.Binding, ct) : await provider.OpenAsync(model.Binding, ct);
         if (opened.IsFailure)
         {
             await settings.RecordProviderOutcomeAsync(model.Binding.Mode, opened.Error.Code, model.Version, ct);
@@ -29,7 +32,12 @@ internal sealed class AssistantOperatorChannelRequester(IAssistantChannelProvide
         var started = await ledger.BeginPreviewAsync(id, actor, model, place, model.DailyLimit, ct);
         if (started.IsFailure) return started.Error;
         AssistantChannelProviderResponse response;
-        try { response = await provider.InvokeAsync(client, messages, ct); }
+        try
+        {
+            response = isCurrent is not null && !await isCurrent(ct)
+                ? new(null, null, AssistantErrors.TurnNotFound.Code)
+                : await InvokeAsync(client, messages, model.OffersAuthoring, ct);
+        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             response = new(null, null, AssistantErrors.ProviderUncertainCode);
@@ -40,7 +48,16 @@ internal sealed class AssistantOperatorChannelRequester(IAssistantChannelProvide
         var binding = new AssistantFinancialBinding(actor.OwnerUserId, actor.Access, actor.TenantId);
         var saved = await ledger.FinishPreviewAsync(started.Value, binding, response, proposed is not null, finish.Token);
         if (saved.IsFailure) return saved.Error;
+        if (response.FailureCode == AssistantErrors.TurnNotFound.Code) return AssistantErrors.TurnNotFound;
         await settings.RecordProviderOutcomeAsync(model.Binding.Mode, response.FailureCode, model.Version, finish.Token);
         return proposed is null ? AssistantErrors.ProviderUnavailable : proposed;
+    }
+
+    private async Task<AssistantChannelProviderResponse> InvokeAsync(IChatClient client, IReadOnlyList<ChatMessage> messages,
+        bool offersAuthoring, CancellationToken ct)
+    {
+        if (!offersAuthoring) return await provider.InvokeAsync(client, messages, ct);
+        var response = await authoring.InvokeAuthoringAsync(client, messages, [], ct);
+        return new(response.Text, response.Usage, response.FailureCode);
     }
 }

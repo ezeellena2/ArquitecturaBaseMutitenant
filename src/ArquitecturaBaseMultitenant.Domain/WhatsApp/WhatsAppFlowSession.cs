@@ -51,6 +51,8 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public int? ExpectedFileCount { get; private set; }
     public string? ProtectedOffer { get; private set; }
     public string? ProtectedPrefill { get; private set; }
+    public Guid? SourceRef { get; private set; }
+    public Guid? SourceAttachmentFieldId { get; private set; }
     public string? OfferHash { get; private set; }
     public WhatsAppFlowLocationState? LocationState { get; private set; }
     public string? ProtectedLocation { get; private set; }
@@ -107,6 +109,13 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         ReplacedBySessionId = replacementId;
     }
 
+    public void SupersedeAfterChatPrefill(Guid replacementId)
+    {
+        MarkReplacedBy(replacementId);
+        State = WhatsAppFlowSessionState.Expired;
+        ClearOffer();
+    }
+
     /// <summary>La cuenta se eliminó (B11): olvida su usuario en quién envió y en quién recibió, sin perder la sesión.</summary>
     public void ForgetUser(Guid userId)
     {
@@ -137,6 +146,16 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         ProtectedPrefill = protectedPrefill;
     }
 
+    public void SealSourceDocument(Guid documentId, Guid? attachmentFieldId)
+    {
+        if (documentId == Guid.Empty) throw new ArgumentException("A source document is required.", nameof(documentId));
+        if (attachmentFieldId == Guid.Empty) throw new ArgumentException("An attachment field ID must be valid.", nameof(attachmentFieldId));
+        if (SourceRef is not null || State != WhatsAppFlowSessionState.Pending)
+            throw new InvalidOperationException("Only a new flow can seal its source document.");
+        SourceRef = documentId;
+        SourceAttachmentFieldId = attachmentFieldId;
+    }
+
     public void SealSuggestionSource(Guid recordId)
     {
         if (recordId == Guid.Empty) throw new ArgumentException("A source record is required.", nameof(recordId));
@@ -164,6 +183,23 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         ProtectedLocation = protectedPoint;
         LocationAccountId = protectedPoint is null ? null : locationAccountId;
         LocationState = protectedPoint is null ? WhatsAppFlowLocationState.Skipped : WhatsAppFlowLocationState.Received;
+    }
+
+    public void SealReplacementLocation(string? protectedPoint, Guid? locationAccountId)
+    {
+        if (LocationState is not null || State != WhatsAppFlowSessionState.Pending)
+            throw new InvalidOperationException("Only a new pending flow can seal its previous location decision.");
+        LocationState = protectedPoint is null ? WhatsAppFlowLocationState.Skipped : WhatsAppFlowLocationState.Received;
+        ProtectedLocation = protectedPoint;
+        LocationAccountId = protectedPoint is null ? null : locationAccountId;
+    }
+
+    public void AttributeChatPrefillToAccount(Guid accountId)
+    {
+        if (accountId == Guid.Empty || ProtectedPrefill is null || State != WhatsAppFlowSessionState.Pending
+            || LocationAccountId is { } current && current != accountId)
+            throw new InvalidOperationException("The sealed prefill must belong to the same account as the current location.");
+        LocationAccountId = accountId;
     }
 
     /// <summary>Asocia el mensaje entrante mientras la respuesta se valida y captura en Forms (<c>Saving</c>, §6.7).</summary>

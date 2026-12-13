@@ -439,6 +439,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                 ? EF.Property<WhatsAppFormNoticeKind?>(message, nameof(WhatsAppChatMessage.FormNoticeKind)) : null,
             FormNoticeName = typeof(T) == typeof(WhatsAppChatMessage)
                 ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.FormNoticeName)) : null,
+            SharedContactData = typeof(T) == typeof(WhatsAppChatMessage)
+                ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.SharedContactData)) : null,
             Transcript = typeof(T) == typeof(WhatsAppChatMessage)
                 ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.Transcript)) : null,
             TranscriptionFailed = typeof(T) == typeof(WhatsAppChatMessage)
@@ -466,6 +468,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             Transcript = row.Transcript,
             TranscriptionFailed = row.TranscriptionFailed,
             Location = point is null ? null : new(point.Latitude, point.Longitude),
+            SharedContact = row.Kind == WhatsAppChatMessageKind.Media && row.Direction == WhatsAppMessageDirection.Inbound
+                ? WhatsAppSharedContact.Read(row.SharedContactData) : null,
         };
     }
 
@@ -556,6 +560,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         public WhatsAppFormNoticeKind? FormNoticeKind { get; init; }
         public string? FormNoticeName { get; init; }
         public Guid? AssistantActionId { get; init; }
+        public string? SharedContactData { get; init; }
         public string? Transcript { get; init; }
         public bool? TranscriptionFailed { get; init; }
     }

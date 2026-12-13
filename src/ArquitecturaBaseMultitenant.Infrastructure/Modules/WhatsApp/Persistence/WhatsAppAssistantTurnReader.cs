@@ -57,14 +57,15 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
     }
 
     public async Task<IReadOnlyList<WhatsAppFormSuggestionResponse>> ListFormSuggestionsAsync(WhatsAppInbox inbox, Guid chatId, string kind,
-        DateTime sinceUtc, CancellationToken ct, bool includeAssistant = false)
+        DateTime sinceUtc, CancellationToken ct, bool includeAssistant = false, bool includeDocuments = false)
     {
         var tenantId = tenant.RequiredTenantId;
         var current = db.Set<WhatsAppAssistantAction>().AsNoTracking().Where(action => action.TenantId == tenantId && action.ChatId == chatId);
         var scoped = from chat in db.Set<WhatsAppChat>().AsNoTracking()
                      where chat.TenantId == tenantId && chat.Inbox == inbox && chat.Id == chatId
                      join action in current on chat.Id equals action.ChatId
-                     where (action.Kind == kind || includeAssistant && action.Kind == WhatsAppFormSuggestionKind.Assistant)
+                     where (action.Kind == kind || includeAssistant && action.Kind == WhatsAppFormSuggestionKind.Assistant
+                         || includeDocuments && action.Kind == WhatsAppFormSuggestionKind.DocumentOperator)
                          && action.State == WhatsAppAssistantActionState.Suggested && action.ConsolidatedAtUtc == null
                          && action.DefinitionId != null && action.DecidedAtUtc > sinceUtc && action.Details != null
                          && (kind != WhatsAppFormSuggestionKind.Operator || chat.TakenAtUtc == null || action.DecidedAtUtc >= chat.TakenAtUtc)
@@ -75,33 +76,35 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
         var rows = await scoped.Take(StructuredRecordSuggestionLimits.PerRecord).ToArrayAsync(ct);
         var visible = new List<(Guid Id, Guid DefinitionId, WhatsAppFormSuggestionPayload Payload)>(rows.Length);
         foreach (var row in rows)
-            if (WhatsAppAssistantActionDetails.Read(row.Details)?.FormSuggestion is { } payload)
+            if (WhatsAppAssistantActionDetails.Read(row.Details)?.FormSuggestion is { } payload
+                && (includeDocuments || payload.SourceDocument is null))
                 visible.Add((row.Id, row.DefinitionId!.Value, payload));
         if (visible.Count == 0) return [];
         var available = (await forms.ListAvailableSuggestionVersionsAsync([.. visible.Select(row => row.Payload.VersionId).Distinct()], ct)).ToArray();
         if (available.Length == 0) return [];
         var operatorPreview = kind == WhatsAppFormSuggestionKind.Operator;
         var prefillable = operatorPreview && visible.Any(row => row.Payload is { Prefill.Count: > 0, PrefillLabels: not null })
-            ? await ListPrefillVersionsAsync(rows[0].ChannelId, available, ct) : [];
+            ? await ListPrefillProfilesAsync(rows[0].ChannelId, available, ct) : [];
         return [.. visible.Where(row => available.Contains(row.Payload.VersionId)).Select(row =>
             new WhatsAppFormSuggestionResponse(row.Id, row.DefinitionId, row.Payload.VersionId, row.Payload.Name)
             {
                 VersionNumber = operatorPreview ? row.Payload.VersionNumber : null,
-                Prefill = prefillable.Contains(row.Payload.VersionId) ? ToPreview(row.Payload) : null,
+                Prefill = prefillable.TryGetValue(row.Payload.VersionId, out var profile)
+                    && (row.Payload.SourceDocument is null || profile == WhatsAppFlowLimits.DocumentProfile) ? ToPreview(row.Payload) : null,
             })];
     }
 
-    private async Task<HashSet<Guid>> ListPrefillVersionsAsync(Guid channelId, Guid[] versions, CancellationToken ct)
+    private Task<Dictionary<Guid, string>> ListPrefillProfilesAsync(Guid channelId, Guid[] versions, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var ids = await (from channel in db.Set<WhatsAppChannel>().AsNoTracking()
-                         where channel.OrganizationId == tenantId && channel.Id == channelId
-                         join binding in db.Set<WhatsAppFlowBinding>().AsNoTracking().Where(binding => binding.TenantId == tenantId)
-                             on channel.WabaId equals binding.WabaId
-                         where versions.Contains(binding.VersionId) && binding.State == WhatsAppFlowBindingState.Published
-                             && binding.DeprecationState == null && binding.Profile == WhatsAppFlowLimits.PrefillProfile
-                         select binding.VersionId).ToArrayAsync(ct);
-        return ids.ToHashSet();
+        return (from channel in db.Set<WhatsAppChannel>().AsNoTracking()
+                where channel.OrganizationId == tenantId && channel.Id == channelId
+                join binding in db.Set<WhatsAppFlowBinding>().AsNoTracking().Where(binding => binding.TenantId == tenantId)
+                    on channel.WabaId equals binding.WabaId
+                where versions.Contains(binding.VersionId) && binding.State == WhatsAppFlowBindingState.Published
+                    && binding.DeprecationState == null
+                    && (binding.Profile == WhatsAppFlowLimits.PrefillProfile || binding.Profile == WhatsAppFlowLimits.DocumentProfile)
+                select new { binding.VersionId, binding.Profile }).ToDictionaryAsync(row => row.VersionId, row => row.Profile, ct);
     }
 
     private static List<WhatsAppFormSuggestionPrefillResponse>? ToPreview(WhatsAppFormSuggestionPayload payload)

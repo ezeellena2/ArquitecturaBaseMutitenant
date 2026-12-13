@@ -44,3 +44,48 @@ test('el manual arma un grupo por área, ordenado por ordenArea y orden', async 
   ]);
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('la regla de una ficha va en un recuadro', () => {
+  const out = convert('# Guardado\n\n**Regla:** se guarda con `X`.\n', 'rules/guardado.md');
+  assert.match(out, /<Info>\n\*\*Regla:\*\* se guarda con `X`\.\n<\/Info>/);
+});
+
+test('la portada de reglas arma el menú por grupo y falla si una ficha queda afuera', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { indexGroups } = await import('./build.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
+  fs.mkdirSync(path.join(root, 'rules'));
+  for (const f of ['guardado', 'cache', 'logs']) fs.writeFileSync(path.join(root, 'rules', `${f}.md`), '# x\n');
+  fs.writeFileSync(path.join(root, 'rules', 'README.md'), '# Reglas\n\n## Datos\n\n| a | [guardado](guardado.md) |\n| b | [cache](cache.md) |\n\n## Código\n\n| c | [logs](logs.md) |\n');
+  assert.deepEqual(indexGroups('rules', root), [
+    { group: 'Datos', pages: ['rules/guardado', 'rules/cache'] },
+    { group: 'Código', pages: ['rules/logs'] },
+  ]);
+  fs.writeFileSync(path.join(root, 'rules', 'tests.md'), '# x\n');
+  assert.throws(() => indexGroups('rules', root), /no enlaza: rules\/tests/);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('en las fichas la web oculta las marcas de etapa, no los paréntesis comunes', () => {
+  const out = convert('# T\n\n- `RoleTests` (E4): x\n- `OtherTests` (E13, Tanda 10A)\n- formato (E.164)\n', 'rules/t.md');
+  assert.match(out, /`RoleTests`: x/);
+  assert.match(out, /`OtherTests`\n/);
+  assert.match(out, /formato \(E\.164\)/);
+  assert.match(convert('# T\n\nVer (E4).\n', 'features/t.md'), /Ver \(E4\)\./);
+});
+
+test('la referencia de configuración sale del inventario, por grupo y con su variable de entorno', async () => {
+  const { referencePage } = await import('./build.mjs');
+  const page = referencePage({ claves: [
+    { clave: 'Cache:Redis:ConnectionString', grupo: 'Caché', descripcion: 'Conexión a Redis.', defecto: null, secreto: true, obligatoriaEnProduccion: true, enLocal: 'AppHost', estado: 'existe', tarea: null },
+    { clave: 'Files:Blob:Container', grupo: 'Archivos', descripcion: 'Contenedor | Blob.', defecto: 'files', secreto: false, obligatoriaEnProduccion: false, enLocal: 'no hace falta', estado: 'planeada', tarea: 'B3' },
+    { clave: 'VITE_AUTH_ISSUER', grupo: 'Front', descripcion: 'Emisor.', defecto: 'https://localtest.me:5174/', secreto: false, obligatoriaEnProduccion: true, enLocal: 'no hace falta', estado: 'existe', tarea: null },
+  ] });
+  assert.match(page, /## Caché\n/);
+  assert.match(page, /\| `Cache:Redis:ConnectionString` \| `Cache__Redis__ConnectionString` \| Conexión a Redis\. \| — \| sí \| sí \| AppHost \|/);
+  assert.match(page, /`Files:Blob:Container` \(planeada, B3\)/);
+  assert.match(page, /Contenedor \\\| Blob\./);
+  assert.match(page, /\| `VITE_AUTH_ISSUER` \| — \|/);
+});

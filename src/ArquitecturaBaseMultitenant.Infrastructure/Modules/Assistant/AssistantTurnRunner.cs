@@ -115,16 +115,8 @@ internal sealed partial class AssistantTurnRunner(
         var outcome = new TurnOutcome();
         try
         {
-            outcome.SettingsVersion = await SettingsVersionAsync(run.Services, run.Turn.Binding.Mode, execution.Token);
-            // Resolve factory only after actor.Enter and after claim committed, without an ambient transaction.
-            run.Services.GetRequiredService<IAssistantChatContext>().Binding = run.Turn.Binding;
-            var clientResult = await run.Services.GetRequiredService<IChatClientFactory>().CreateAsync(execution.Token);
-            if (clientResult.IsFailure) outcome.Fail(clientResult.Error.Code);
-            else
-            {
-                using var client = clientResult.Value;
-                await RunCallsAsync(run, client, outcome, execution);
-            }
+            var next = await RunModelAsync(run, outcome, execution);
+            if (next is not null) await RunModelAsync(run with { Turn = next }, outcome, execution);
         }
         catch (OperationCanceledException) { outcome.Interrupt(); }
         catch (HttpRequestException failure) { outcome.FailByProvider(AssistantProviderFailureClassifier.Classify(failure)); }
@@ -138,30 +130,48 @@ internal sealed partial class AssistantTurnRunner(
         return outcome;
     }
 
+    private async Task<AssistantTurnExecution?> RunModelAsync(TurnRun run, TurnOutcome outcome, CancellationTokenSource execution)
+    {
+        outcome.SettingsVersion = await SettingsVersionAsync(run.Services, run.Turn.Binding.Mode, execution.Token);
+        // El actor, el checkpoint y su reserva ya están confirmados cuando la fábrica prepara la clave y el modelo.
+        run.Services.GetRequiredService<IAssistantChatContext>().Binding = run.Turn.Binding;
+        var clientResult = await run.Services.GetRequiredService<IChatClientFactory>().CreateAsync(execution.Token);
+        if (clientResult.IsFailure)
+        {
+            outcome.Fail(clientResult.Error.Code);
+            return null;
+        }
+        using var client = clientResult.Value;
+        return await RunCallsAsync(run, client, outcome, execution);
+    }
+
     /// <summary>Los pasos del turno, de a una llamada al proveedor y sus herramientas, hasta la respuesta final o un corte.</summary>
-    internal async Task RunCallsAsync(TurnRun run, IChatClient client, TurnOutcome outcome, CancellationTokenSource execution)
+    internal async Task<AssistantTurnExecution?> RunCallsAsync(TurnRun run, IChatClient client, TurnOutcome outcome, CancellationTokenSource execution)
     {
         var (service, turn, lease) = (run.Service, run.Turn, run.Lease);
         var messages = turn.Messages.ToList();
-        var emittedText = false;
-        for (var sequence = 1; sequence <= AssistantTechnicalLimits.MaxCallsPerTurn; sequence++)
+        var emittedText = turn.StartCallSequence > 1;
+        var forwardedAuthoring = new HashSet<string>(turn.DocumentAuthoringPermissions ?? [], StringComparer.Ordinal);
+        for (var sequence = turn.StartCallSequence; sequence <= AssistantTechnicalLimits.MaxCallsPerTurn; sequence++)
         {
             var authorized = await service.CheckExecutionAsync(turn.TurnId, lease, execution.Token);
-            if (authorized.IsFailure) { outcome.Fail(authorized.Error.Code); return; }
-            if (!authorized.Value) { outcome.Stop(); return; }
-            if (!AssistantTurnContextGuard.Fits(messages, turn.Tools, turn.Binding)) { outcome.Fail(AssistantErrors.ProviderContextTooLarge.Code); return; }
+            if (authorized.IsFailure) { outcome.Fail(authorized.Error.Code); return null; }
+            if (!authorized.Value) { outcome.Stop(); return null; }
+            if (await AuthoringForwardingFailureAsync(run, forwardedAuthoring, execution.Token) is { } blocked)
+            { outcome.Fail(blocked); return null; }
+            if (!AssistantTurnContextGuard.Fits(messages, turn.Tools, turn.Binding)) { outcome.Fail(AssistantErrors.ProviderContextTooLarge.Code); return null; }
             var begun = await service.BeginCallAsync(turn.TurnId, lease, sequence, execution.Token);
-            if (begun.IsFailure) { outcome.Fail(begun.Error.Code); return; }
+            if (begun.IsFailure) { outcome.Fail(begun.Error.Code); return null; }
             outcome.InFlight = true;
             var (updates, counts, pendingDelta) = await StreamWithRetryAsync(run, client, messages, outcome, execution,
-                () => emittedText, () => emittedText = true);
+                () => emittedText, () => emittedText = true, forwardedAuthoring);
             // Cortado justo al terminar el stream (el plazo o el apagado): el paso salió y se cobra, así que es incierto. Lo que ya
             // llegó (el final del texto y el uso del cierre, que viene sin texto) se guarda antes, con un plazo propio: si no, el paso
             // quedaría cobrado con el uso de su inicio y sin el final de su texto (KAN-75). Si el turno ya no admite el checkpoint
             // (se detuvo, perdió el lease o el permiso), lo decide el servicio.
             if (execution.IsCancellationRequested)
             {
-                if (!outcome.IsComplete) return;
+                if (!outcome.IsComplete) return null;
                 if (pendingDelta is not null || counts is not null)
                 {
                     using var finish = new CancellationTokenSource(options.Value.FinalizationTimeout, clock);
@@ -169,35 +179,71 @@ internal sealed partial class AssistantTurnRunner(
                 }
 
                 outcome.Interrupt();
-                return;
+                return null;
             }
 
             var ended = await service.CheckpointAsync(turn.TurnId, lease, pendingDelta, counts, true, execution.Token);
-            if (ended.IsFailure) { outcome.Fail(ended.Error.Code); return; }
+            if (ended.IsFailure) { outcome.Fail(ended.Error.Code); return null; }
             outcome.InFlight = false;
+            if (!outcome.IsComplete) return null;
             var response = updates.ToChatResponse();
             var calls = response.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().ToList();
             if (calls.Count == 0)
             {
                 await GenerateTitleAsync(run.Services, service, turn, lease, execution.Token);
-                return;
+                return null;
             }
 
             if (sequence == AssistantTechnicalLimits.MaxCallsPerTurn || calls.Count > AssistantTechnicalLimits.MaxToolCallsPerStep)
-            { outcome.Fail(AssistantErrors.ProviderUnavailable.Code); return; }
+            { outcome.Fail(AssistantErrors.ProviderUnavailable.Code); return null; }
+            if (calls.Any(call => call.Name == AssistantHomeAuthoringTool.Name))
+                return await StartHomeAuthoringAsync(run, sequence, calls, outcome, execution.Token);
             messages.AddMessages(response);
-            if (await RunToolsAsync(run, calls, outcome, execution.Token) is not { } results) return;
+            if (await RunToolsAsync(run, calls, outcome, execution.Token) is not { } results) return null;
+            foreach (var call in calls)
+                if (turn.OfferedAuthoring?.Contains(call.Name) == true) forwardedAuthoring.Add(call.Name);
             messages.Add(new ChatMessage(ChatRole.Tool, results));
         }
+        return null;
+    }
+
+    private static async Task<AssistantTurnExecution?> StartHomeAuthoringAsync(TurnRun run, int sequence,
+        List<FunctionCallContent> calls, TurnOutcome outcome, CancellationToken ct)
+    {
+        if (calls.Count != 1 || !run.Turn.Tools.Any(tool => tool.Name == AssistantHomeAuthoringTool.Name)
+            || AssistantHomeAuthoringTool.ReadKind(JsonSerializer.SerializeToElement(calls[0].Arguments)) is not { } kind)
+        {
+            outcome.Fail(AssistantErrors.QuickQueryNotAvailable.Code);
+            return null;
+        }
+        var selected = await run.Service.StartHomeAuthoringAsync(run.Turn.TurnId, run.Lease, sequence, kind, ct);
+        if (selected.IsFailure)
+        {
+            outcome.Fail(selected.Error.Code);
+            return null;
+        }
+        var next = await run.Service.ClaimAsync(run.Turn.TurnId, run.Lease, ct);
+        if (next.IsFailure || next.Value.RecoverOnly || next.Value.StartCallSequence != sequence + 1)
+        {
+            outcome.Fail(next.IsFailure ? next.Error.Code : AssistantErrors.TurnInProgress.Code);
+            return null;
+        }
+        return next.Value;
     }
 
     internal async Task<(List<ChatResponseUpdate> Updates, AssistantCallUsage? Counts, string? PendingDelta)> StreamWithRetryAsync(
         TurnRun run, IChatClient client, List<ChatMessage> messages, TurnOutcome outcome, CancellationTokenSource execution,
-        Func<bool> hasEmittedText, Action markEmittedText)
+        Func<bool> hasEmittedText, Action markEmittedText, IReadOnlySet<string>? forwardedAuthoring = null)
     {
         var retries = 0;
         while (true)
         {
+            if (forwardedAuthoring is not null &&
+                await AuthoringForwardingFailureAsync(run, forwardedAuthoring, execution.Token) is { } blocked)
+            {
+                outcome.Fail(blocked);
+                return ([], NothingSent, null);
+            }
             // Un intento que ya recibió algo del proveedor (texto, razonamiento o uso) no se repite: pudo cobrarse (KAN-120).
             var received = false;
             try
@@ -219,6 +265,14 @@ internal sealed partial class AssistantTurnRunner(
         }
     }
 
+    private static async Task<string?> AuthoringForwardingFailureAsync(TurnRun run, IReadOnlySet<string> keys, CancellationToken ct)
+    {
+        if (keys.Count == 0) return null;
+        var allowed = await run.Service.CanForwardAuthoringAsync(run.Turn.TurnId, run.Lease, keys, ct);
+        if (allowed.IsFailure) return allowed.Error.Code;
+        return allowed.Value ? null : AssistantErrors.QuickQueryNotAvailable.Code;
+    }
+
     /// <summary>
     /// Una llamada al proveedor, en stream: acumula los fragmentos en memoria y persiste checkpoints acotados por
     /// intervalo o tamaño (el primer texto sale enseguida), devolviendo el resto pendiente para cerrarlo junto con el
@@ -236,7 +290,7 @@ internal sealed partial class AssistantTurnRunner(
         var flushedFirstText = false;
         var lastCheckpointAt = 0L;
         await foreach (var update in client.GetStreamingResponseAsync(messages,
-            new ChatOptions { Tools = run.Turn.Tools.ToList(), MaxOutputTokens = AssistantTechnicalLimits.MaxOutputTokens }, execution.Token))
+            new ChatOptions { Tools = run.Turn.Tools.ToList(), MaxOutputTokens = run.Turn.MaxOutputTokens }, execution.Token))
         {
             var text = string.Concat(update.Contents.OfType<TextContent>().Select(content => content.Text));
             updates.Add(update);
@@ -274,7 +328,7 @@ internal sealed partial class AssistantTurnRunner(
             var running = await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Running, ct);
             if (running.IsFailure) { outcome.Fail(running.Error.Code); return null; }
             var arguments = JsonSerializer.SerializeToElement(function.Arguments ?? new Dictionary<string, object?>());
-            var result = await service.ExecuteToolAsync(turn.TurnId, lease, function.Name, arguments, ct);
+            var result = await service.ExecuteToolAsync(turn.TurnId, lease, function.Name, arguments, turn.DocumentAuthoringExample, ct);
             if (result.IsFailure)
             {
                 outcome.Fail(result.Error.Code);

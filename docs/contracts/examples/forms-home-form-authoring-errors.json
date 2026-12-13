@@ -1,0 +1,89 @@
+{
+  "examples": [
+    {
+      "name": "Otro formulario ya usa el nombre",
+      "method": "POST",
+      "path": "/api/organization/forms/assistant-proposals",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Ya hay uno con ese nombre.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Proposal.NameInUse",
+        "errors": {
+          "name": [
+            "Ya hay uno con ese nombre."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Otro formulario ya usa el prefijo",
+      "method": "POST",
+      "path": "/api/organization/forms/assistant-proposals",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otro formulario ya usa ese prefijo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixTaken",
+        "errors": {
+          "prefix": [
+            "Otro formulario ya usa ese prefijo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "La propuesta ya se reemplazó",
+      "method": "POST",
+      "path": "/api/organization/forms/assistant-proposals",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esa propuesta se reemplazó por una más nueva.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Proposal.Replaced"
+      }
+    },
+    {
+      "name": "La propuesta no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/assistant-proposals",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esa propuesta ya no está disponible.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Proposal.NotFound"
+      }
+    },
+    {
+      "name": "El catálogo de la pregunta ya no está disponible",
+      "method": "POST",
+      "path": "/api/organization/forms/assistant-proposals",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este catálogo no se puede usar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.CatalogUnavailable",
+        "errors": {
+          "questions.0.catalogId": [
+            "Este catálogo no se puede usar."
+          ]
+        }
+      }
+    }
+  ]
+}

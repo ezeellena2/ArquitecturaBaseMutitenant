@@ -116,7 +116,8 @@ internal static partial class WhatsAppFlowReplyVerifier
         string bindingProfile,
         string fieldMapJson,
         string culture,
-        string? offerJson)
+        string? offerJson,
+        Guid? verifiedRetainedDocumentFieldId = null)
     {
         if (!WhatsAppFlowLimits.IsLogicProfile(bindingProfile)
             && bindingProfile is not (WhatsAppFlowLimits.PreviousProfile or WhatsAppFlowLimits.Profile))
@@ -129,7 +130,7 @@ internal static partial class WhatsAppFlowReplyVerifier
             return WhatsAppFlowReplyVerification.Unknown();
         }
 
-        var logic = bindingProfile == WhatsAppFlowLimits.PrefillProfile
+        var logic = WhatsAppFlowLimits.IsPrefillProfile(bindingProfile)
             ? fieldMap.HasLogic == true
             : WhatsAppFlowLimits.IsLogicProfile(bindingProfile);
 
@@ -181,7 +182,10 @@ internal static partial class WhatsAppFlowReplyVerifier
                 return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
             }
 
-            if (logicFields is not null) return VerifyLogic(root, fieldMap, logicFields, culture, offerMap);
+            // Sólo la sesión validada por el servidor puede compensar el archivo que Meta omite.
+            var retained = bindingProfile == WhatsAppFlowLimits.DocumentProfile
+                && verifiedRetainedDocumentFieldId == fieldMap.RetainedDocumentFieldId ? verifiedRetainedDocumentFieldId : null;
+            if (logicFields is not null) return VerifyLogic(root, fieldMap, logicFields, culture, offerMap, retained);
 
             var knownKeys = fieldMap.Fields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
             foreach (var property in root.EnumerateObject())
@@ -199,7 +203,7 @@ internal static partial class WhatsAppFlowReplyVerifier
             {
                 var hasProperty = root.TryGetProperty(entry.Key, out var rawValue);
                 var fieldError = StructuredAnswerRules.IsFileType(entry.Type)
-                    ? VerifyFileField(entry, hasProperty ? rawValue : null, files!)
+                    ? VerifyFileField(entry, hasProperty ? rawValue : null, files!, retained == entry.FieldId)
                     : VerifyField(entry, hasProperty ? rawValue : null, culture, offerMap, captured);
                 if (fieldError is not null)
                 {
@@ -574,7 +578,7 @@ internal static partial class WhatsAppFlowReplyVerifier
                     || field.FieldId == Guid.Empty
                     || !Enum.IsDefined(field.Type)
                     || field.Type == StructuredQuestionType.Email
-                        && bindingProfile is not (WhatsAppFlowLimits.EmailProfile or WhatsAppFlowLimits.PrefillProfile))
+                        && bindingProfile != WhatsAppFlowLimits.EmailProfile && !WhatsAppFlowLimits.IsPrefillProfile(bindingProfile))
                 {
                     return false;
                 }

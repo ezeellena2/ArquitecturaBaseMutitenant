@@ -11,6 +11,8 @@ public interface IPrivacyKeyHasher
     string ForWhatsAppCodeAddress(string? ipAddress, string phoneNumberId, DateOnly dayUtc);
     string ForWindowQuotaSubject(Guid organizationId, WindowQuotaSubjectKind kind, Guid subjectId);
     string ForConversationTopicReporter(Guid organizationId, Guid topicId, Guid subjectId);
+    string ForFormDocumentSignature(Guid organizationId, Guid definitionId, string values);
+    string ForFormDocumentSimilarity(Guid organizationId, string normalizedTopic);
 }
 
 public enum WindowQuotaSubjectKind

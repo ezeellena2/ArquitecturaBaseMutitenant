@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// K1 (KAN-404, ADR 0076 §4 y §5): verifica en ambos sentidos que el catálogo de trabajos recurrentes
 /// (<see cref="ScheduledJobCatalog"/>, sincronizado en Hangfire) y el catálogo de mensajes durables
 /// (<see cref="QueuedMessageCatalog"/>) coincidan exactamente con la lista cerrada declarada por el núcleo y los módulos
-/// instalados (id, cron y clase en Hangfire; identidad, tipo, cola, esperas, anillo de claves y alcance en Wolverine).
+/// instalados (id, cron y clase en Hangfire; identidad, tipo, cola, esperas, anillo de claves y alcance de organización en Wolverine).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed partial class BackgroundCatalogTests(ApiFactory factory)
@@ -115,6 +115,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             Assert.Equal(expected.RequiresKeyRing, actual.RequiresKeyRing);
             Assert.Equal(expected.RunsAsPlatform, actual.RunsAsPlatform);
             Assert.Equal(expected.AllowsSystemRouting, actual.AllowsSystemRouting);
+            Assert.Equal(expected.ResolvesTenantKind, actual.ResolvesTenantKind);
             Assert.Equal(expected.ExecutionTimeout, actual.ExecutionTimeout);
 
             // El plazo declarado es el que Wolverine aplica al token del consumidor; sin plazo rige el suyo, de 60 s.
@@ -142,7 +143,8 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         bool RequiresKeyRing = true,
         bool RunsAsPlatform = true,
         bool AllowsSystemRouting = false,
-        TimeSpan? ExecutionTimeout = null)
+        TimeSpan? ExecutionTimeout = null,
+        bool ResolvesTenantKind = false)
     {
         public static ExpectedQueuedMessage For<TMessage>(
             string identity,
@@ -151,7 +153,8 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             bool requiresKeyRing = true,
             bool runsAsPlatform = true,
             bool allowsSystemRouting = false,
-            TimeSpan? executionTimeout = null) =>
-            new(identity, typeof(TMessage), queue, retryDelays, requiresKeyRing, runsAsPlatform, allowsSystemRouting, executionTimeout);
+            TimeSpan? executionTimeout = null,
+            bool resolvesTenantKind = false) =>
+            new(identity, typeof(TMessage), queue, retryDelays, requiresKeyRing, runsAsPlatform, allowsSystemRouting, executionTimeout, resolvesTenantKind);
     }
 }

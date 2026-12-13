@@ -57,6 +57,7 @@
     <EmbeddedResource Include="Persistence\Seed\ReferenceData\*.json" LogicalName="ReferenceData.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Modules\WhatsApp\ReferenceData\*.json" LogicalName="WhatsAppReferenceData.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Modules\Assistant\ReferenceData\*.json" LogicalName="AssistantReferenceData.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Modules\Forms\ReferenceData\*.json" LogicalName="FormsReferenceData.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Pdf\Fonts\NotoSans-Regular.ttf" LogicalName="Pdf.NotoSans.ttf" />
     <None Update="Pdf\Fonts\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Modules\Assistant\Help\Articles\index.json" LogicalName="AssistantHelp.index.json" />

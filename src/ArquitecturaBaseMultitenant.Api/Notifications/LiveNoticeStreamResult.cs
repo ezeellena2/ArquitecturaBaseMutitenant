@@ -148,6 +148,7 @@ internal sealed class LiveNoticeStreamResult(ILiveNoticeService notices) : IActi
             or LiveNoticeKind.WhatsAppPlatform or LiveNoticeKind.WhatsAppPersonal => "whatsapp",
         LiveNoticeKind.Assistant => "assistant",
         LiveNoticeKind.Forms => "forms",
+        LiveNoticeKind.FormDocumentChanged => "form-documents",
         _ => "notifications",
     };
 

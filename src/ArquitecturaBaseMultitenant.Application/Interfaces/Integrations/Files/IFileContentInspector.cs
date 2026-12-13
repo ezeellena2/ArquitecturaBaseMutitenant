@@ -5,6 +5,7 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 /// <summary>Inspecciona contenido desde el principio de un stream seekable, sin apropiarse del stream.</summary>
 public interface IFileContentInspector
 {
-    FileContentInspection? Inspect(Stream content);
+    Task<FileContentInspection?> InspectAsync(Stream content, CancellationToken ct);
+    Task<FileContentInspection?> InspectForPrivateDocumentReviewAsync(Stream content, CancellationToken ct) => InspectAsync(content, ct);
     Task<Stream?> CreateThumbnailAsync(Stream content, CancellationToken ct);
 }

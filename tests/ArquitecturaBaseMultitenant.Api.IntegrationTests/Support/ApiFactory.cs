@@ -8,10 +8,12 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using OpenIddict.Server;
 using System.Security.Cryptography;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Idempotency;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using Testcontainers.PostgreSql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -35,6 +37,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly string _pickupDirectory = Path.Combine(Path.GetFullPath(Path.GetTempPath()),
         $"mt-tests-{Guid.NewGuid():N}");
     private string? _sharedDatabase;
+    private Type? OmittedModuleDataSeed { get; init; }
 
     public ApiFactory()
     {
@@ -54,6 +57,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         _postgres = postgres;
         ClientOptions.BaseAddress = new Uri("https://localhost");
     }
+
+    /// <summary>
+    /// Prepara datos con la API actual sin sembrar el catálogo que protege la migración posterior de entidades bancarias.
+    /// </summary>
+    internal static ApiFactory ForMigrationBeforeBankEntities(bool backgroundJobs = true) => new()
+    {
+        OmittedModuleDataSeed = typeof(FormBankEntitySeed),
+        BackgroundJobs = backgroundJobs,
+    };
 
     public static ApiFactory ForIsolatedDatabase(IsolatedDatabaseConnections external) => new(external);
 
@@ -199,6 +211,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 options.SigningCredentials.Add(new SigningCredentials(ImportRsaKey(TokenSigningKey.Value),
                     SecurityAlgorithms.RsaSha256));
             }));
+        if (OmittedModuleDataSeed is { } omitted)
+        {
+            builder.ConfigureTestServices(services => services.Remove(services.Single(registration =>
+                registration.ServiceType == typeof(IModuleDataSeedContributor) && registration.ImplementationType == omitted)));
+        }
         if (!BackgroundJobs)
         {
             builder.ConfigureTestServices(RemoveNonWolverineHostedServices);

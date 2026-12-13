@@ -1,8 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
@@ -68,17 +66,8 @@ internal sealed partial class AssistantTurnWriter
         var messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.AssistantMessageId],
             System.Globalization.CultureInfo.GetCultureInfo(work.Culture));
         var message = messages.Single(row => row.Id == turn.AssistantMessageId) with { Status = Enum.Parse<AssistantMessageStatus>(status), Version = 0 };
-        var operation = await finance.GetOperationAsync(Binding, id, ct) ?? throw new InvalidOperationException("The admitted operation is missing.");
-        var calls = await finance.ListCallsAsync(id, ct);
-        var cost = new Money(calls.Sum(row => row.Cost.Amount), operation.ReservedCost.Currency).Round(12);
-        var (consumed, reserved) = await ReadDailyQuotaAsync(operation, ct);
-        var remaining = Math.Max(0, operation.DailyLimit - consumed - reserved);
-        Money? monthlyUsed = Access != Access.Consumer && operation.BudgetMonthId is { } monthId
-            ? new Money(await finance.GetCommittedCostAsync(monthId, operation.Funding, ct), cost.Currency).Round(12) : null;
-        var result = new AssistantTurnResultResponse(id, message, 0, new AssistantTurnUsageResponse(
-            checked((int)calls.Sum(row => row.InputTokens)), checked((int)calls.Sum(row => row.OutputTokens)),
-            checked((int)calls.Sum(row => row.CacheWrite5MinutesTokens + row.CacheWrite1HourTokens + row.CacheWriteUnknownTokens)),
-            checked((int)calls.Sum(row => row.CacheReadTokens)), cost, remaining <= AssistantTechnicalLimits.RemainingMessagesNotice ? remaining : null, monthlyUsed));
+        var counted = await usage.ReadTurnUsageAsync(Binding, id, ct);
+        var result = new AssistantTurnResultResponse(id, message, 0, counted);
         var conversation = await turns.GetConversationAsync(Owner, Access, turn.ConversationId, null, ct);
         if (conversation is null) return Result.Success();
         turns.TouchActivity(conversation, clock.GetUtcNow().UtcDateTime);
@@ -108,19 +97,5 @@ internal sealed partial class AssistantTurnWriter
             await turns.SetSnapshotAsync(owner, work.Access, turn.BindingId, null, ct);
         }
         return Result.Success();
-    }
-
-    private async Task<(int Consumed, int Reserved)> ReadDailyQuotaAsync(AssistantFinancialOperation operation, CancellationToken ct)
-    {
-        if (operation.Funding == AssistantKeyFunding.PlatformKey)
-        {
-            var quota = await finance.GetPlatformQuotaAsync(Owner, AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct)
-                ?? throw new InvalidOperationException("The admitted daily quota is missing.");
-            return (quota.ConsumedQueries, quota.ReservedQueries);
-        }
-
-        var own = await finance.GetOwnQuotaAsync(Owner, operation.DayUtc, ct)
-            ?? throw new InvalidOperationException("The admitted daily quota is missing.");
-        return (own.ConsumedQueries, own.ReservedQueries);
     }
 }

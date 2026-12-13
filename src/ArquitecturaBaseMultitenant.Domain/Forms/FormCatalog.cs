@@ -26,6 +26,9 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
     /// <summary>Los filtros como jsonb (<see cref="FormCatalogFilters"/>): solo en miembros y contactos.</summary>
     public string? Filters { get; private set; }
     public bool IsActive { get; private set; } = true;
+    public FormCatalogProposalState? ProposalState { get; private set; }
+    public string? Proposal { get; private set; }
+    public bool IsPendingProposal => ProposalState == FormCatalogProposalState.Pending;
     public int OptionCount { get; private set; }
     public int ActiveOptionCount { get; private set; }
     /// <summary>Cuántas opciones tienen valor en cada campo, incluso opciones dadas de baja.</summary>
@@ -42,19 +45,21 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
     private string? _readFieldsJson;
     private IReadOnlyList<FormCatalogField> _readFields = [];
 
-    public static FormCatalog CreateManual(string name, string? description, FormCatalogValueType valueType)
+    public static FormCatalog CreateManual(string name, string? description, FormCatalogValueType valueType,
+        FormCatalogProposal? proposal = null)
     {
         if (!Enum.IsDefined(valueType)) throw new ArgumentOutOfRangeException(nameof(valueType));
         var catalog = new FormCatalog { Source = FormCatalogSource.Manual, ValueType = valueType };
         catalog.Rename(name, description);
+        catalog.SetInitialProposal(proposal);
         return catalog;
     }
 
-    public static FormCatalog CreateMembers(string name, string? description, FormCatalogFilters filters) =>
-        CreateFiltered(FormCatalogSource.Members, name, description, filters);
+    public static FormCatalog CreateMembers(string name, string? description, FormCatalogFilters filters,
+        FormCatalogProposal? proposal = null) => CreateFiltered(FormCatalogSource.Members, name, description, filters, proposal);
 
-    public static FormCatalog CreateContacts(string name, string? description, FormCatalogFilters filters) =>
-        CreateFiltered(FormCatalogSource.Contacts, name, description, filters);
+    public static FormCatalog CreateContacts(string name, string? description, FormCatalogFilters filters,
+        FormCatalogProposal? proposal = null) => CreateFiltered(FormCatalogSource.Contacts, name, description, filters, proposal);
 
     public void Rename(string name, string? description)
     {
@@ -84,16 +89,39 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
 
     public FormCatalogFilters? ReadFilters() => Filters is null ? null : FormCatalogFilters.FromJson(Filters);
 
-    /// <summary>Si se pueden cambiar las opciones: solo en uno a mano y activo.</summary>
+    /// <summary>Si se pueden cambiar las opciones: solo en uno a mano activo o que espera aprobación.</summary>
     public Result EnsureItemsCanChange()
     {
         if (Source != FormCatalogSource.Manual) return FormCatalogErrors.WrongSource;
-        return IsActive ? Result.Success() : FormCatalogErrors.Inactive;
+        return IsActive || IsPendingProposal ? Result.Success() : FormCatalogErrors.Inactive;
     }
 
     public void Deactivate() => IsActive = false;
 
-    public void Reactivate() => IsActive = true;
+    public Result Reactivate()
+    {
+        if (IsPendingProposal) return FormCatalogErrors.ApprovalPending;
+        IsActive = true;
+        return Result.Success();
+    }
+
+    public Result Approve()
+    {
+        if (!IsPendingProposal) return FormCatalogErrors.NotProposed;
+        ProposalState = FormCatalogProposalState.Approved;
+        IsActive = true;
+        return Result.Success();
+    }
+
+    public Result DiscardProposal() => IsPendingProposal ? Result.Success() : FormCatalogErrors.NotProposed;
+
+    private void SetInitialProposal(FormCatalogProposal? proposal)
+    {
+        if (proposal is null) return;
+        Proposal = proposal.ToJson();
+        ProposalState = FormCatalogProposalState.Pending;
+        IsActive = false;
+    }
 
     /// <summary>
     /// Por qué un catálogo activo «No se puede usar», calculado al leer y sin guardarse (§5); <c>null</c> si se puede usar o si está
@@ -348,11 +376,13 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
         return (low is { } from ? FormCatalogValueText.Date(from) : null, high is { } to ? FormCatalogValueText.Date(to) : null);
     }
 
-    private static FormCatalog CreateFiltered(FormCatalogSource source, string name, string? description, FormCatalogFilters filters)
+    private static FormCatalog CreateFiltered(FormCatalogSource source, string name, string? description, FormCatalogFilters filters,
+        FormCatalogProposal? proposal)
     {
         ArgumentNullException.ThrowIfNull(filters);
         var catalog = new FormCatalog { Source = source, ValueType = FormCatalogValueType.Text, Filters = filters.ToJson() };
         catalog.Rename(name, description);
+        catalog.SetInitialProposal(proposal);
         return catalog;
     }
 }

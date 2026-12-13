@@ -1,3 +1,3 @@
-Adaptadores técnicos de datos estructurados: implementaciones apagadas sin módulo instalado.
-Leé [docs/rules/modulos.md](../../../docs/rules/modulos.md).
+Versiones apagadas de los puertos neutrales de datos estructurados, sin módulo instalado.
+Leé [modulos](../../../docs/rules/modulos.md).
 Copiá de [DisabledStructuredContactSource.cs](DisabledStructuredContactSource.cs).

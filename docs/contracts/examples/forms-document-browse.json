@@ -1,0 +1,206 @@
+{
+  "examples": [
+    {
+      "name": "Documentos recibidos en revisión",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/search",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "fileName": "visita.pdf",
+            "mediaType": "application/pdf",
+            "formName": "Acta de visita",
+            "sender": {
+              "kind": "Member",
+              "id": "00000000-0000-4000-8000-000000000002",
+              "name": ""
+            },
+            "receivedAtUtc": "2026-11-27T12:00:00Z",
+            "state": "Proposed",
+            "summary": "Corregido",
+            "record": null,
+            "deleteAtUtc": null,
+            "expiresAtUtc": "2026-11-27T12:00:00Z",
+            "company": null,
+            "unreadReason": null,
+            "discardReason": null,
+            "reasonLimit": null,
+            "canReview": true,
+            "version": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Conteos de la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/facets",
+      "status": 200,
+      "body": {
+        "total": 1,
+        "states": [
+          {
+            "state": "Proposed",
+            "count": 1
+          }
+        ],
+        "forms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "label": "Acta de visita",
+            "count": 1
+          }
+        ],
+        "companies": [
+          {
+            "id": null,
+            "label": null,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Remitentes visibles de la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/options/senders",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Documento propuesto con datos para revisar",
+      "method": "GET",
+      "path": "/api/organization/forms/documents/{id}",
+      "status": 200,
+      "body": {
+        "document": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "fileName": "visita.pdf",
+          "mediaType": "application/pdf",
+          "formName": "Acta de visita",
+          "sender": {
+            "kind": "Member",
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": ""
+          },
+          "receivedAtUtc": "2026-11-27T12:00:00Z",
+          "state": "Proposed",
+          "summary": "Corregido",
+          "record": null,
+          "deleteAtUtc": null,
+          "expiresAtUtc": "2026-11-27T12:00:00Z",
+          "company": null,
+          "unreadReason": null,
+          "discardReason": null,
+          "reasonLimit": null,
+          "canReview": true,
+          "version": 1
+        },
+        "definitionId": "00000000-0000-4000-8000-000000000003",
+        "versionId": "00000000-0000-4000-8000-000000000004",
+        "why": null,
+        "fields": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000005",
+            "label": "Resumen",
+            "state": "Read",
+            "proposed": {
+              "kind": "text",
+              "text": "Leído"
+            },
+            "current": {
+              "kind": "text",
+              "text": "Corregido"
+            },
+            "validationCodes": []
+          }
+        ],
+        "duplicateOf": null,
+        "candidateForms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Acta de visita"
+          }
+        ],
+        "entry": {
+          "versionId": "00000000-0000-4000-8000-000000000004",
+          "versionNumber": 1,
+          "name": "Acta de visita",
+          "submitLabel": "Registrar",
+          "maxFileBytes": 26214400,
+          "questions": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000005",
+              "type": "ShortText",
+              "label": "Resumen",
+              "help": null,
+              "required": true,
+              "maxLength": 80,
+              "decimals": null,
+              "minSelections": null,
+              "maxSelections": null,
+              "catalogId": null,
+              "presentation": null,
+              "photoSource": null,
+              "minFiles": null,
+              "maxFiles": null
+            },
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000006",
+              "type": "Document",
+              "label": "Original",
+              "help": null,
+              "required": true,
+              "maxLength": null,
+              "decimals": null,
+              "minSelections": null,
+              "maxSelections": null,
+              "catalogId": null,
+              "presentation": null,
+              "photoSource": null,
+              "minFiles": 1,
+              "maxFiles": 1
+            },
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000007",
+              "type": "Email",
+              "label": "Correo",
+              "help": null,
+              "required": false,
+              "maxLength": null,
+              "decimals": null,
+              "minSelections": null,
+              "maxSelections": null,
+              "catalogId": null,
+              "presentation": null,
+              "photoSource": null,
+              "minFiles": null,
+              "maxFiles": null
+            }
+          ],
+          "titles": []
+        },
+        "isReading": false,
+        "requiresEntry": false,
+        "attachmentFieldId": "00000000-0000-4000-8000-000000000006",
+        "attachmentBytes": 16
+      }
+    }
+  ]
+}

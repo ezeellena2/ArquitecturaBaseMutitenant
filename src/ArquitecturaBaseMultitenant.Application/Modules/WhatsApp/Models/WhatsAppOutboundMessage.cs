@@ -74,7 +74,8 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
             if (ReplyButtons is { Count: > 3 }) throw new ArgumentException("At most three reply buttons.");
             if (ListRows is not null && (LinkUrl is not null || ReplyButtons is not null || ListRows.Count is 0 or > MaxMenuRows
                 || ListButton is not { Length: > 0 and <= MaxListButton } || ListRows.Any(row => row.Title is not { Length: > 0 and <= MaxListRowTitle }
-                    || !BotButtons.IsKnown(row.Id)))) throw new ArgumentException("Invalid list shape.");
+                    || !BotButtons.IsKnown(row.Id) && !WhatsAppDocumentChoicePayload.TryRead(row.Id, out _, out _))))
+                throw new ArgumentException("Invalid list shape.");
             return;
         }
         if (Flow is not null) throw new ArgumentException("Flow message requires body text.");

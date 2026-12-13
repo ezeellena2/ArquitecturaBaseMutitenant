@@ -4,6 +4,9 @@ namespace ArquitecturaBaseMultitenant.Domain.Common;
 
 public static class RequestErrors
 {
+    public const string InvalidRequestCode = "Request.Invalid";
+    public static readonly Error InvalidRequest = Error.Validation(InvalidRequestCode, "The submission is invalid.");
+
     public const string ConcurrencyConflictCode = "General.ConcurrencyConflict";
     public static readonly Error ConcurrencyConflict = Error.Conflict(ConcurrencyConflictCode, "The record changed.");
 

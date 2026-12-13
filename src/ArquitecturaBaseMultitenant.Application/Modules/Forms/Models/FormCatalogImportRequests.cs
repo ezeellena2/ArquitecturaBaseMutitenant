@@ -13,6 +13,7 @@ public sealed record FormCatalogImportPreviewRequest : PagedRequest
     public Guid CatalogId { get; init; }
     public string? FileName { get; init; }
     public Stream? Content { get; init; }
+    public FormCatalogImportSource? Source { get; init; }
     public FormCatalogImportMode? Mode { get; init; }
     public uint? Version { get; init; }
 
@@ -26,8 +27,12 @@ public sealed record FormCatalogImportPreviewRequest : PagedRequest
 public sealed record ApplyFormCatalogImportRequest(Guid CatalogId, string? FileName, Stream? Content, FormCatalogImportMode? Mode,
     string? Sha256, uint? Version, bool? SkipErrorRows, int? ConfirmedDeactivations)
 {
+    public FormCatalogImportSource? Source { get; init; }
     public override string ToString() => nameof(ApplyFormCatalogImportRequest);
 }
+
+/// <summary>La planilla de una propuesta del Inicio. Se envía en lugar de un archivo.</summary>
+public sealed record FormCatalogImportSource(Guid TurnId, Guid ProposalId);
 
 /// <summary>
 /// La plantilla para importar, con la columna del valor del tipo pedido; sin tipo, la de un catálogo de texto (C10). Con

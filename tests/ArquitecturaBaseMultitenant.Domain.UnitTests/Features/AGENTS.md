@@ -1,3 +1,3 @@
-Pruebas de unidad: Features.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas de los módulos habilitados.
+Leé [tests](../../../docs/rules/tests.md) y [modulos-habilitados](../../../docs/rules/modulos-habilitados.md).
 Copiá de [TenantFeatureTests.cs](TenantFeatureTests.cs).

@@ -1,1 +1,3 @@
-Rutas de Formularios. Leé [Catálogos](../../../../docs/plans/formularios/12-catalogos.md); copiá [BusinessFormCatalogsController.cs](Controllers/BusinessFormCatalogsController.cs).
+Rutas y contrato del módulo Formularios.
+Leé [modulos](../../../../docs/rules/modulos.md) y [Formularios](../../../../docs/features/formularios.md).
+Copiá de [BusinessFormCatalogsController.cs](Controllers/BusinessFormCatalogsController.cs).

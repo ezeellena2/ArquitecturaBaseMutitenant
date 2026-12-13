@@ -243,6 +243,8 @@ public sealed record FormRecordRowValueRow(Guid BlockFieldId, short RowPosition,
 public sealed record FormRecordFileRow(Guid RecordId, Guid FieldId, short Position, Guid FileId, string FileName,
     string MediaType, long ByteLength, bool HasThumbnail)
 {
+    public bool IsDocumentOriginal { get; init; }
+
     internal StructuredRecordFileResponse ToResponse() => new(
         FileId,
         FieldId,
@@ -288,6 +290,7 @@ public sealed record FormRecordDetailRow(
     public IReadOnlyList<FormRecordFileRow> Files { get; init; } = [];
     public IReadOnlyList<FormRecordRowValueRow> ItemValues { get; init; } = [];
     public IReadOnlyList<FormRecordChainItemResponse>? Chain { get; init; }
+    public Guid? SourceDocumentId { get; init; }
     public IReadOnlyList<FormRecordValueRow>? OriginalValues { get; init; }
 
     public override string ToString() => nameof(FormRecordDetailRow);

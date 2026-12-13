@@ -1,3 +1,2 @@
-Adaptadores técnicos de Messaging.
-Leé [docs/rules/guardado.md](../../../docs/rules/guardado.md).
-Copiá de [Outbox.cs](Outbox.cs).
+El outbox de correo y WhatsApp: despacho, drenaje y retención.
+Leé [trabajos-de-fondo](../../../docs/rules/trabajos-de-fondo.md) y [guardado](../../../docs/rules/guardado.md).

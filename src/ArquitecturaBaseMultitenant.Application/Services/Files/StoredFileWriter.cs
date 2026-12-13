@@ -36,4 +36,20 @@ public sealed class StoredFileWriter(IStoredFileRepository repository, ITenantCo
             if (released.Count != 0) await queue.SendAsync(new DeleteStoredFiles(tenant.TenantId, released), ct);
         }
     }
+
+    /// <summary>Vincula un archivo privado existente en la misma UoW que crea el recurso que lo usa.</summary>
+    public Task<bool> TryRetainAsync(Guid fileId, string use, Guid resourceId, CancellationToken ct) =>
+        repository.TryRetainAsync(StoredFileLink.Create(fileId, use, resourceId), ct);
+
+    /// <summary>Conserva el mismo archivo para todos los recursos sellados en una sola unidad de trabajo.</summary>
+    public Task<bool> TryRetainBatchAsync(Guid fileId, string use, IReadOnlyCollection<Guid> resourceIds, CancellationToken ct) =>
+        repository.TryRetainBatchAsync([.. resourceIds.Distinct().Select(resourceId => StoredFileLink.Create(fileId, use, resourceId))], ct);
+
+    /// <summary>Suelta el vínculo del recurso. La cola recibe el archivo sólo si también terminó su uso original.</summary>
+    public async Task ReleaseRetainedAsync(Guid fileId, string use, Guid resourceId, CancellationToken ct)
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (await repository.ReleaseRetainedAsync(fileId, use, resourceId, nowUtc, ct))
+            await queue.SendAsync(new DeleteStoredFiles(tenant.RequiredTenantId, [fileId]), ct);
+    }
 }

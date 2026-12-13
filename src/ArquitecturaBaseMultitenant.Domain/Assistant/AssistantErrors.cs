@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -10,10 +11,10 @@ public static class AssistantErrors
 
     public const string ConversationNotFoundCode = "Assistant.Conversation.NotFound";
     public static readonly Error ConversationNotFound = Error.NotFound(ConversationNotFoundCode, "Conversation not found.");
-    public const string AttachmentNotFoundCode = "Assistant.Attachment.NotFound";
+    public const string AttachmentNotFoundCode = StructuredAuthoringErrors.AttachmentNotFoundCode;
     public static readonly Error AttachmentNotFound = Error.NotFound(AttachmentNotFoundCode, "Attachment not found.");
-    public const string SettingsNotConfiguredCode = "Assistant.Settings.NotConfigured";
-    public static readonly Error SettingsNotConfigured = Error.Validation(SettingsNotConfiguredCode, "The assistant is not configured yet.");
+    public const string SettingsNotConfiguredCode = StructuredAuthoringErrors.SettingsNotConfiguredCode;
+    public static readonly Error SettingsNotConfigured = StructuredAuthoringErrors.SettingsNotConfigured;
     public const string SettingsKeyRejectedCode = "Assistant.Settings.KeyRejected";
     public static readonly Error SettingsKeyRejected = Field(SettingsKeyRejectedCode, "The key is invalid.", "apiKey", ErrorType.Validation);
     public const string SettingsOwnKeyNotAllowedCode = "Assistant.Settings.OwnKeyNotAllowed";
@@ -30,9 +31,9 @@ public static class AssistantErrors
     public static readonly Error SettingsPlatformLimitsReadOnly = Field(SettingsPlatformLimitsReadOnlyCode, "These limits are set by the platform.", "dailyMessageLimit", ErrorType.Validation);
     public const string NoticeAcceptanceRequiredCode = "Assistant.Notice.AcceptanceRequired";
     public static readonly Error NoticeAcceptanceRequired = Field(NoticeAcceptanceRequiredCode, "Read the notice before your first query.", "noticeVersion", ErrorType.Validation);
-    public const string LimitDailyReachedCode = "Assistant.Limit.DailyReached";
+    public const string LimitDailyReachedCode = StructuredAuthoringErrors.LimitDailyReachedCode;
     public static Error LimitDailyReached(int retryAfter, int dailyLimit, DateTime dailyResetAtUtc) => Error.TooManyRequests(LimitDailyReachedCode, "You used your queries for today.", new Dictionary<string, object?> { ["retryAfter"] = retryAfter, ["dailyLimit"] = dailyLimit, ["dailyResetAtUtc"] = dailyResetAtUtc });
-    public const string LimitMonthlyReachedCode = "Assistant.Limit.MonthlyReached";
+    public const string LimitMonthlyReachedCode = StructuredAuthoringErrors.LimitMonthlyReachedCode;
     public static Error LimitMonthlyReached(int retryAfter, DateTime? monthlyResetAtUtc = null)
     {
         var metadata = new Dictionary<string, object?> { ["retryAfter"] = Math.Max(1, retryAfter) };
@@ -45,7 +46,7 @@ public static class AssistantErrors
             new Dictionary<string, object?> { ["retryAfter"] = Math.Max(1, retryAfter), ["monthlyResetAtUtc"] = monthlyResetAtUtc });
     public const string TurnInProgressCode = "Assistant.Turn.InProgress";
     public static readonly Error TurnInProgress = Error.Conflict(TurnInProgressCode, "Wait for or stop the current response.");
-    public const string TurnNotFoundCode = "Assistant.Turn.NotFound";
+    public const string TurnNotFoundCode = StructuredAuthoringErrors.TurnNotFoundCode;
     public static readonly Error TurnNotFound = Error.NotFound(TurnNotFoundCode, "Response not found.");
     public const string AttachmentUnsupportedTypeCode = "Assistant.Attachment.UnsupportedType";
     public static readonly Error AttachmentUnsupportedType = Field(AttachmentUnsupportedTypeCode, "Attach an image or a PDF.", "file", ErrorType.Validation);
@@ -108,12 +109,11 @@ public static class AssistantErrors
     public const string ExportFailedCode = "Assistant.Export.Failed";
     public static readonly Error ExportFailed = Error.Failure(ExportFailedCode, "We could not export the conversation.");
     // Las propuestas de las acciones (ADR 0068 §9 y §10): la de otra persona u organización es 404, como una que no existe.
-    public const string ProposalNotFoundCode = "Assistant.Proposal.NotFound";
-    public static readonly Error ProposalNotFound = Error.NotFound(ProposalNotFoundCode, "Proposal not found.");
-    public const string ProposalUnavailableCode = "Assistant.Proposal.Unavailable";
+    public const string ProposalNotFoundCode = StructuredAuthoringErrors.ProposalNotFoundCode;
+    public static readonly Error ProposalNotFound = StructuredAuthoringErrors.ProposalNotFound;
+    public const string ProposalUnavailableCode = StructuredAuthoringErrors.ProposalUnavailableCode;
     /// <summary>attempts o applied sobre una reemplazada, no disponible o sin confirmar, con el estado y el motivo.</summary>
-    public static Error ProposalUnavailable(string state, string? reason) => Error.Conflict(ProposalUnavailableCode, "The proposal is no longer available.",
-        new Dictionary<string, object?> { ["state"] = state, ["reason"] = reason });
+    public static Error ProposalUnavailable(string state, string? reason) => StructuredAuthoringErrors.ProposalUnavailable(state, reason);
     public const string ProposalAlreadyAppliedCode = "Assistant.Proposal.AlreadyApplied";
     /// <summary>attempts sobre una aplicada o con una clave que ya terminó en 2xx, con el enlace a lo hecho.</summary>
     public static Error ProposalAlreadyApplied(string? location) => Error.Conflict(ProposalAlreadyAppliedCode, "The proposal was already saved.",

@@ -93,7 +93,8 @@ public sealed class InstalledAssistantPersistenceModelTests
         Assert.Equal("platform", work.GetSchema());
         var expected = new[]
         {
-            "Access", "CallSequence", "CallStarted", "ChannelId", "ChannelConversationId", "CreatedAtUtc", "Culture", "DeadlineAtUtc",
+            "Access", "AuthoringHandoffKind", "AuthoringHandoffProposalId", "CallSequence", "CallStarted", "ChannelId",
+            "ChannelConversationId", "CreatedAtUtc", "Culture", "DeadlineAtUtc",
             "Effort", "EngineVersion", "Funding",
             "Id", "LeaseExpiresAtUtc", "LeaseId", "ModelId", "OwnerUserId", "ProviderModelId", "ScopeTenantId",
             "SessionStartedAtUtc", "Status", "StopRequested", "TenantKind", "TimeZoneId",
@@ -101,7 +102,9 @@ public sealed class InstalledAssistantPersistenceModelTests
             "TraceParent",
         };
         Assert.Equal(expected.Order(), work.GetProperties().Select(value => value.Name).Order());
-        Assert.True(work.FindProperty("OwnerUserId")!.IsNullable);
+        Assert.True(work.FindProperty(nameof(AssistantTurnWork.OwnerUserId))!.IsNullable);
+        Assert.Equal(typeof(AssistantHomeAuthoringKind?), work.FindProperty(nameof(AssistantTurnWork.AuthoringHandoffKind))!.ClrType);
+        Assert.Equal(typeof(Guid?), work.FindProperty(nameof(AssistantTurnWork.AuthoringHandoffProposalId))!.ClrType);
         Assert.Contains(work.GetIndexes(), value => value.IsUnique && value.Properties.Select(property => property.Name)
             .SequenceEqual(["ScopeTenantId", "OwnerUserId", "ChannelId", "ChannelConversationId"]));
         Assert.Contains(work.GetIndexes(), value => value.Properties.Select(property => property.Name)

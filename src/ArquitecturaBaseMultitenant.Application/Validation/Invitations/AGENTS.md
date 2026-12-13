@@ -1,3 +1,3 @@
-Validadores de entrada de invitaciones.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
+Validadores de las invitaciones.
+Leé [validacion](../../../../docs/rules/validacion.md) y [Organizaciones](../../../../docs/features/organizaciones.md).
 Copiá de [AcceptInvitationRequestValidator.cs](AcceptInvitationRequestValidator.cs).

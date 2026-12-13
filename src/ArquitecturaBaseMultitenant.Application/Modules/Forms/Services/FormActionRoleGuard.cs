@@ -1,14 +1,32 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Comprueba un rol de organización y sus decisores con los permisos vigentes.</summary>
-internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader members)
+internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader members, IFormDocumentReviewReader documents,
+    IUserStatusReader accounts, ILoginMethodRepository accountLocks, IMemberRepository memberLocks)
 {
+    internal async Task<Result<bool>> LockApproverAsync(Guid userId, CancellationToken ct)
+    {
+        // Conserva el orden de las bajas y los cambios de rol: cuenta, borrado y miembro antes de bloquear la respuesta.
+        await accountLocks.LockUserAsync(userId, ct);
+        var identity = await accounts.LockDeletionStatesAsync([userId], ct);
+        if (identity.IsFailure) return identity.Error;
+        if (identity.Value.Any(status => status.HasDeletionStarted) || await accounts.GetStatusAsync(userId, ct) != UserStatus.Active)
+            return false;
+        if (await memberLocks.GetByUserIdAsync(userId, ct) is not { } member) return false;
+        await memberLocks.LockAsync(member.Id, ct);
+        return true;
+    }
+
     internal async Task<IReadOnlyList<Guid>?> ApprovalRolesAsync(Guid userId, CancellationToken ct)
     {
         var held = await roles.ListOrganizationRoleIdsAsync(userId, ct);
@@ -18,15 +36,17 @@ internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader
             : null;
     }
 
-    internal async Task<string?> ApprovalFailureAsync(Guid roleId, FormRecord record, bool submitterMayDecide, CancellationToken ct)
+    internal async Task<(Guid? PassedByUserId, string? Failure)> CheckApprovalAsync(Guid roleId, FormRecord record,
+        bool submitterMayDecide, CancellationToken ct)
     {
         if (await roles.FindByIdAsync(roleId, ct) is not { Scope: RoleScope.Organization })
-            return "RoleMissing";
+            return (null, "RoleMissing");
 
+        var passedBy = record.SourceDocumentId is { } documentId ? await documents.FindReviewerAsync(documentId, ct) : null;
         Guid[] excluded = submitterMayDecide ? []
-            : [.. new[] { record.RespondentUserId, record.CorrectedByUserId }.OfType<Guid>().Distinct()];
-        return await members.HasActiveRoleHolderWithPermissionAsync(roleId, Permissions.Forms.ApprovalsDecide, excluded, ct)
-            ? null : "RoleWithoutMembers";
+            : [.. new[] { record.RespondentUserId, record.CorrectedByUserId, passedBy }.OfType<Guid>().Distinct()];
+        var eligible = await members.HasActiveRoleHolderWithPermissionAsync(roleId, Permissions.Forms.ApprovalsDecide, excluded, ct);
+        return (passedBy, eligible ? null : "RoleWithoutMembers");
     }
 
     internal Task<IReadOnlyList<MemberNoticeRow>> CurrentRecipientsAsync(IReadOnlyCollection<Guid> ids, Guid? roleId, CancellationToken ct) =>

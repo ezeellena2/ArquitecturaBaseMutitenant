@@ -151,9 +151,15 @@ public sealed class McpCapabilityCatalogTests
 
         private static AssistantActionDefinition Define(string id, IReadOnlyList<string> alsoRequires) => new()
         {
-            Id = id, Version = 1, Kind = AssistantActionKind.Create, Module = "whatsapp", AlsoRequires = alsoRequires,
-            Requirement = AssistantActionRequirement.Organization(OrganizationGrant[0]), SaveRoute = Writer.Route,
-            Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.WhatsAppAgentCreate,
+            Id = id,
+            Version = 1,
+            Kind = AssistantActionKind.Create,
+            Module = "whatsapp",
+            AlsoRequires = alsoRequires,
+            Requirement = AssistantActionRequirement.Organization(OrganizationGrant[0]),
+            SaveRoute = Writer.Route,
+            Confirmation = AssistantActionConfirmation.Dialog,
+            Screen = AssistantActionScreen.WhatsAppAgentCreate,
         };
 
         public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request,

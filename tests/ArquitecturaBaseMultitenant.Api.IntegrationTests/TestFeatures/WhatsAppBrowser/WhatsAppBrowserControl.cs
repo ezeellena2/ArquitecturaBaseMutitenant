@@ -169,8 +169,15 @@ public sealed partial class WhatsAppBrowserControl
         // pendiente si el sobre aún no corrió y comprueba que repetirla no cambia la versión ni agrega avisos duplicados.
         var result = await services.GetRequiredService<IAccountRecoveryNoticeService>().NotifyAccountsAsync(ct);
         if (result.IsFailure) throw new InvalidOperationException("Fixture recovery notice failed.");
-        var after = await db.AccountRecoveryRequests.AsNoTracking().SingleAsync(value => value.Id == recovery.Id, ct);
+        // SKIP LOCKED deja el pedido a Wolverine si ya lo tomó. La marca y el outbox se ven juntos al confirmar.
         var marked = await db.AccountRecoveryNotices.AsNoTracking().AnyAsync(value => value.Id == recovery.Id, ct);
+        for (var attempt = 0; attempt < 200 && !marked; attempt++)
+        {
+            await Task.Delay(25, ct);
+            marked = await db.AccountRecoveryNotices.AsNoTracking().AnyAsync(value => value.Id == recovery.Id, ct);
+        }
+
+        var after = await db.AccountRecoveryRequests.AsNoTracking().SingleAsync(value => value.Id == recovery.Id, ct);
         var firstObservation = scenario.ReportedRecoveries.Add(recovery.Id);
         var queuedNotices = firstObservation
             ? await db.OutboxMessages.AsNoTracking().CountAsync(row => row.CreatedAtUtc >= recovery.CreatedAtUtc

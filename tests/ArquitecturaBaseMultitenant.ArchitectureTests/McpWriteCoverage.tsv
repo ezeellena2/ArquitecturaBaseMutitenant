@@ -31,6 +31,7 @@ POST api/organization/assistant/reports/{reportid}/export	Exclusión: ciclo de v
 POST api/organization/forms	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
 POST api/organization/forms/catalogs	KAN-334: nivelación de alta e importación de catálogos.
 POST api/organization/forms/catalogs/previews	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/forms/catalogs/{id}/approval	Exclusión: aprobar un catálogo propuesto requiere una decisión humana (E25, ADR 0057).
 POST api/organization/forms/catalogs/{id}/imports	KAN-334: nivelación de alta e importación de catálogos.
 POST api/organization/forms/catalogs/{id}/imports/previews	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
 POST api/organization/forms/catalogs/{id}/offer-maximums	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
@@ -65,6 +66,19 @@ POST api/organization/forms/{id}/own-records/{recordid}/void	E21: la anulación 
 POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/retry	E21: la decisión de volver a ejecutar conserva quién la solicitó y vuelve a comprobar los permisos y la versión.
 POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/recipients/{recipientid}/retry	E21: reintentar un destinatario conserva quién lo solicitó y respeta la revisión de entrega ambigua.
 POST api/organization/forms/templates/{id}/use	E22: la persona elige la plantilla, confirma el nombre y el prefijo y autoriza la copia de los catálogos en su organización.
+POST api/organization/forms/documents/{id}/form-proposal	E25: la persona abre la propuesta desde su bandeja, con acceso vivo al documento y su cupo de autoría.
+POST api/organization/forms/documents/{id}/form-drafts	E25: la persona confirma el borrador o la plantilla de su propia propuesta sellada para ese documento.
+POST api/organization/assistant/audio	E25: el audio multipart se adjunta a la conversación privada de la cuenta que va a enviar el turno y queda sujeto a su cupo.
+POST api/organization/forms/assistant-proposals	E25: crea el borrador al confirmar una propuesta sellada en la conversación privada de esa misma cuenta.
+POST api/organization/forms/catalogs/assistant-proposals	E25: conserva a quien confirma la propuesta del chat y, cuando hay planilla, el vínculo de importación de esa cuenta.
+POST api/organization/forms/documents/search	E25: lectura de la bandeja con filtros de remitente privados que viajan en el cuerpo.
+POST api/organization/forms/documents/facets	E25: lectura de conteos de la bandeja con filtros privados en el cuerpo.
+POST api/organization/forms/documents/options/senders	E25: lectura paginada de remitentes que no registra el término de búsqueda en la URL.
+PUT api/organization/forms/documents/{id}	E25: registra quién corrigió lo leído y aplica los permisos vigentes de la bandeja antes de guardar su versión.
+POST api/organization/forms/documents/{id}/reading	E25: la relectura es una revisión del operador con acceso a la bandeja y consume su cupo personal.
+POST api/organization/forms/documents/{id}/discard	E25: la confirmación de descartar exige a la persona que atiende la bandeja, sobre la versión que revisó.
+POST api/organization/forms/documents/{id}/reopen	E25: reabre el documento desde su bandeja tras verificar el acceso de quien lo revisa y la versión del descarte.
+POST api/organization/forms/documents/{id}/record	E25: la persona de la bandeja confirma los datos y los adjuntos, queda nombrada como revisora y autoriza el efecto de las reglas del formulario.
 POST api/organization/integrations	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/integrations/{id}/revoke	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/integrations/{id}/rotate	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.

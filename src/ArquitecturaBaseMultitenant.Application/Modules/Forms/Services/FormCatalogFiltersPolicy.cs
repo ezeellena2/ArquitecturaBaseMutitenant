@@ -87,6 +87,16 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
             input.Sort is null ? null : new CatalogFilterSort(input.Sort.Column!, input.Sort.Descending!.Value), chosen);
     }
 
+    /// <summary>Vuelve a comprobar los filtros sellados antes de que un catálogo propuesto pueda usarse.</summary>
+    internal async Task<Result> RevalidateAsync(FormCatalogSource source, CatalogFilters saved, CancellationToken ct)
+    {
+        var input = new FormCatalogFiltersInput(saved.SourceVersion,
+            [.. saved.Conditions.Select(condition => new FormCatalogConditionInput(condition.Column, condition.Operator, condition.Values))],
+            saved.ExcludeRecipient, saved.Detail, saved.Sort is { } sort ? new FormCatalogFilterSortInput(sort.Column, sort.Descending) : null);
+        var result = await DecideAsync(source, input, sampleId: null, storedSampleId: saved.SampleId, ct);
+        return result.IsFailure ? Result.Failure(result.Error) : Result.Success();
+    }
+
     /// <summary>La persona o el cliente de ejemplo guardado, con su nombre; <c>null</c> si ya no está o no hay canal.</summary>
     public async Task<FormCatalogSample?> FindSampleAsync(FormCatalogSource source, Guid sampleId, CancellationToken ct)
     {

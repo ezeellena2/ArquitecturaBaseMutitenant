@@ -33,9 +33,9 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
             if (!(own ? ownQuota!.CanReserve(input.DailyLimit) : platformQuota!.CanReserve(input.DailyLimit)))
                 return DailyReached(input.DailyLimit, nowUtc, day);
         }
-        var reserved = input.Binding.IsChannel
-            ? AssistantCostPolicy.ReserveCall(input.Price, false)
-            : AssistantCostPolicy.ReserveTurn(input.Price, input.EligibleTitlePrice);
+        var reserved = (input.Binding.IsChannel && !input.OffersAuthoring || input.SingleCall)
+            ? AssistantCostPolicy.ReserveCall(input.Price, false, input.OffersAuthoring)
+            : AssistantCostPolicy.ReserveTurn(input.Price, input.EligibleTitlePrice, input.OffersAuthoring);
         // ResolveAsync carries the platform budget for Business and Consumer actors. Binding selects scope.
         var budget = HasMonthlyBudget(input.Binding.Access) ? input.ConfigurationBudget : null;
         AssistantBudgetMonth? month = null;
@@ -45,7 +45,7 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
             if (!AssistantContractPolicy.IsValidBudget(budget)) return AssistantErrors.SettingsNotConfigured;
             (month, newMonths) = await CurrentMonthAsync(input, nowUtc, ct);
             var used = await repository.GetCommittedAndReservedAmountAsync(month.Id, Funding(own), ct);
-            if (MonthlyRefusal(input.Binding.Access, used, reserved, budget!, nowUtc, month.EndUtc) is { } refused) return refused;
+            if (AssistantCostPolicy.MonthlyRefusal(input.Binding.Access, used, reserved, budget!, nowUtc, month.EndUtc) is { } refused) return refused;
         }
         foreach (var newMonth in newMonths) repository.Add(newMonth);
         if (ownQuota is not null)
@@ -84,9 +84,9 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
         }
         var budget = HasMonthlyBudget(input.Binding.Access) ? input.ConfigurationBudget : null;
         if (!AssistantContractPolicy.IsValidBudget(budget)) return Result.Success();
-        var reserved = input.Binding.IsChannel
-            ? AssistantCostPolicy.ReserveCall(input.Price, false)
-            : AssistantCostPolicy.ReserveTurn(input.Price, input.EligibleTitlePrice);
+        var reserved = (input.Binding.IsChannel && !input.OffersAuthoring || input.SingleCall)
+            ? AssistantCostPolicy.ReserveCall(input.Price, false, input.OffersAuthoring)
+            : AssistantCostPolicy.ReserveTurn(input.Price, input.EligibleTitlePrice, input.OffersAuthoring);
         return await CheckMonthAsync(input.Binding.Access, input.Mode, reserved, budget!, nowUtc, input.OrganizationTimeZoneId, ct);
     }
 
@@ -106,11 +106,11 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
             var used = personal
                 ? await reader.FindPersonalCommittedAndReservedAmountAsync(latest.Id, ct)
                 : await reader.FindCommittedAndReservedAmountAsync(latest.Id, Funding(mode == AssistantMode.OwnKey), ct);
-            return MonthlyRefusal(access, used, reserved, budget, nowUtc, latest.EndUtc) is { } refused ? refused : Result.Success();
+            return AssistantCostPolicy.MonthlyRefusal(access, used, reserved, budget, nowUtc, latest.EndUtc) is { } refused ? refused : Result.Success();
         }
         var zone = personal ? TimeZoneInfo.Utc.Id : organizationTimeZoneId;
         var opened = PeriodsToOpen(zone, latest?.Month, latest?.EndUtc, nowUtc)[^1];
-        return MonthlyRefusal(access, 0m, reserved, budget, nowUtc, opened.EndUtc) is { } first ? first : Result.Success();
+        return AssistantCostPolicy.MonthlyRefusal(access, 0m, reserved, budget, nowUtc, opened.EndUtc) is { } first ? first : Result.Success();
     }
 
     private static void Validate(AssistantFinanceAdmission input)
@@ -134,7 +134,7 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
             ?? AssistantPlatformKeyDailyQuota.Create(userId, day.OrganizationId, day.Day), null);
 
     private static Error DailyReached(int limit, DateTime nowUtc, AssistantQuotaDay day) =>
-        AssistantErrors.LimitDailyReached(RetrySeconds(nowUtc, day.ResetAtUtc), limit, day.ResetAtUtc);
+        AssistantErrors.LimitDailyReached(AssistantCostPolicy.RetrySeconds(nowUtc, day.ResetAtUtc), limit, day.ResetAtUtc);
 
     private static bool HasMonthlyBudget(Access access) => access is Access.Business or Access.Consumer;
 
@@ -191,17 +191,9 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
 
     private static AssistantKeyFunding Funding(bool own) => own ? AssistantKeyFunding.OwnKey : AssistantKeyFunding.PlatformKey;
 
-    /// <summary>Lo reservado y gastado del mes más el turno no entran en el tope: el 429 hasta el fin del período.</summary>
-    private static Error? MonthlyRefusal(Access access, decimal used, Money reserved, Money budget, DateTime nowUtc, DateTime endUtc) =>
-        used + reserved.Amount <= budget.Amount ? null
-        : access == Access.Consumer ? AssistantErrors.LimitPersonalMonthlyReached(RetrySeconds(nowUtc, endUtc), endUtc)
-        : AssistantErrors.LimitMonthlyReached(RetrySeconds(nowUtc, endUtc), endUtc);
-
     public static AssistantDailyQuotaRow Describe(int consumed, int reserved, int limit, DateTime resetAtUtc)
     {
         var remaining = (int)Math.Max(0L, (long)limit - consumed - reserved);
         return new(consumed, reserved, limit, remaining > AssistantTechnicalLimits.RemainingMessagesNotice ? null : remaining, resetAtUtc);
     }
-    private static int RetrySeconds(DateTime nowUtc, DateTime resetUtc) =>
-        checked((int)Math.Max(1L, (resetUtc.Ticks - nowUtc.Ticks + TimeSpan.TicksPerSecond - 1) / TimeSpan.TicksPerSecond));
 }

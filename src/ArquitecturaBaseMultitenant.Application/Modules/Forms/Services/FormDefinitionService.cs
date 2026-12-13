@@ -198,11 +198,7 @@ internal sealed partial class FormDefinitionService(
     {
         await draftEditor.LockReferencesAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
-        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, currentDraft: null, ct);
-        if (catalogsCheck.IsFailure) return catalogsCheck.Error;
-        var filters = await draftEditor.DecideRecipientFiltersAsync(request.Questions, request.Audience!.Value, currentDraft: null, ct);
-        if (filters.IsFailure) return filters.Error;
-        var created = await draftEditor.CreateAsync(request, filters.Value, ct);
+        var created = await draftEditor.CreateValidatedAsync(request, ct);
         if (created.IsFailure) return created.Error;
         var context = await details.PrepareCreatedContextAsync(created.Value, ct);
         return (created.Value, context);

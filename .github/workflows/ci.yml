@@ -176,3 +176,42 @@ jobs:
           for resultado in $RESULTADOS; do
             test "$resultado" = success
           done
+
+  # Main en rojo no se tiene que pasar por alto (13/12: estuvo días roto sin que nadie lo viera). Si el CI de un push a
+  # main falla, abre el issue «main en rojo» (o le suma la corrida nueva); cuando main vuelve a verde, lo cierra. Una
+  # corrida vieja que termina tarde no cierra el aviso: solo cuenta la del último commit de main.
+  aviso-main:
+    name: Avisar si main queda en rojo
+    needs: build-and-test
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Abrir o cerrar el aviso de main en rojo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULTADO: ${{ needs.build-and-test.result }}
+          CORRIDA: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          titulo="main en rojo"
+          abierto=$(gh issue list --state open --search "in:title \"$titulo\"" --json number,title \
+            --jq "map(select(.title == \"$titulo\")) | .[0].number // empty")
+          ultimo=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$RESULTADO" = success ]; then
+            if [ -n "$abierto" ] && [ "$ultimo" = "$COMMIT" ]; then
+              gh issue close "$abierto" --comment "main volvió a verde en ${COMMIT:0:9}: $CORRIDA"
+            fi
+            exit 0
+          fi
+          cuerpo="El CI de main falló en ${COMMIT:0:9} ($RESULTADO): $CORRIDA
+
+          Lo arregla la sesión que commiteó lo que lo rompió; mientras tanto, cada PR hereda el rojo."
+          if [ -n "$abierto" ]; then
+            gh issue comment "$abierto" --body "$cuerpo"
+          else
+            gh issue create --title "$titulo" --body "$cuerpo"
+          fi

@@ -23,7 +23,7 @@ public sealed class PlatformOperatorIntegrationUpgradeTests
         var upgrade = Assert.Single(migrations, id => id.EndsWith("_PlatformOperatorIntegrationPermissions", StringComparison.Ordinal));
         var previous = migrations[Array.IndexOf(migrations, upgrade) - 1];
 
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         var admin = await RegisterAsync(factory, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage]);
         var partial = await RegisterAsync(factory, [PlatformPermissions.Operators.Manage, PlatformPermissions.Integrations.Read]);

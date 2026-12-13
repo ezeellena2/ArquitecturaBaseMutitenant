@@ -1,15 +1,26 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal static class AssistantCostPolicy
 {
-    public static AssistantCalculatedUsage Calculate(AssistantPriceSnapshot price, AssistantCallUsage usage, bool title)
+    /// <summary>Lo reservado y gastado del mes más el turno no entran en el tope: el 429 hasta el fin del período.</summary>
+    internal static Error? MonthlyRefusal(Access access, decimal used, Money reserved, Money budget, DateTime nowUtc, DateTime endUtc) =>
+        used + reserved.Amount <= budget.Amount ? null
+        : access == Access.Consumer ? AssistantErrors.LimitPersonalMonthlyReached(RetrySeconds(nowUtc, endUtc), endUtc)
+        : AssistantErrors.LimitMonthlyReached(RetrySeconds(nowUtc, endUtc), endUtc);
+
+    internal static int RetrySeconds(DateTime nowUtc, DateTime resetUtc) =>
+        checked((int)Math.Max(1L, (resetUtc.Ticks - nowUtc.Ticks + TimeSpan.TicksPerSecond - 1) / TimeSpan.TicksPerSecond));
+
+    public static AssistantCalculatedUsage Calculate(AssistantPriceSnapshot price, AssistantCallUsage usage, bool title, bool authoring = false)
     {
         var maxInput = AssistantTechnicalLimits.MaxInputTokens;
-        var maxOutput = title ? AssistantTechnicalLimits.TitleMaxOutputTokens : AssistantTechnicalLimits.MaxOutputTokens;
+        var maxOutput = OutputTokens(title, authoring);
         var (input, inputAdjusted) = Clamp(usage.InputTokens ?? maxInput, maxInput);
         var (output, outputAdjusted) = Clamp(usage.OutputTokens ?? maxOutput, maxOutput);
         var remaining = input;
@@ -40,7 +51,7 @@ internal static class AssistantCostPolicy
         var worstInput = new[] { inputPrice.Amount, readPrice.Amount, write5Price.Amount, write1Price.Amount }.Max();
         // Unknown cache categories are priced conservatively, never treated as free input.
         if (usage.InputTokens is null) return new(input, output, read, write5, write1, writeUnknown, reasoning,
-            true, ReserveCall(price, title));
+            true, ReserveCall(price, title, authoring));
         var inputAmount = !breakdownKnown ? input * worstInput
             : (input - read - write5 - write1 - writeUnknown) * inputPrice.Amount + read * readPrice.Amount
                 + write5 * write5Price.Amount + write1 * write1Price.Amount + writeUnknown * Math.Max(write5Price.Amount, write1Price.Amount);
@@ -60,7 +71,10 @@ internal static class AssistantCostPolicy
         remaining -= bounded;
         return (bounded, adjusted);
     }
-    public static Money ReserveCall(AssistantPriceSnapshot price, bool title)
+    internal static int OutputTokens(bool title, bool authoring) => title ? AssistantTechnicalLimits.TitleMaxOutputTokens
+        : authoring ? AssistantTechnicalLimits.AuthoringMaxOutputTokens : AssistantTechnicalLimits.MaxOutputTokens;
+
+    public static Money ReserveCall(AssistantPriceSnapshot price, bool title, bool authoring = false)
     {
         var inputs = new List<decimal> { price.Input.Amount, price.CacheRead.Amount, price.CacheWrite5Minutes.Amount, price.CacheWrite1Hour.Amount };
         var outputs = new List<decimal> { price.Output.Amount };
@@ -70,15 +84,26 @@ internal static class AssistantCostPolicy
             outputs.Add(price.LongOutput!.Amount);
         }
         return new Money((AssistantTechnicalLimits.MaxInputTokens * inputs.Max()
-            + (title ? AssistantTechnicalLimits.TitleMaxOutputTokens : AssistantTechnicalLimits.MaxOutputTokens) * outputs.Max())
+            + OutputTokens(title, authoring) * outputs.Max())
                 / 1_000_000m, price.Input.Currency).Round(12);
     }
 
-    public static Money ReserveTurn(AssistantPriceSnapshot price, AssistantPriceSnapshot? titlePrice)
+    public static Money ReserveTurn(AssistantPriceSnapshot price, AssistantPriceSnapshot? titlePrice, bool authoring = false) =>
+        ReserveCalls(price, titlePrice, AssistantTechnicalLimits.MaxCallsPerTurn, authoring);
+
+    internal static Money ReserveAuthoringRemainder(AssistantFinancialOperation operation, IReadOnlyList<AssistantFinancialCall> finished,
+        AssistantPriceSnapshot price)
+    {
+        var next = ReserveCalls(price, operation.TitlePrice, AssistantTechnicalLimits.MaxCallsPerTurn - finished.Count, true);
+        var total = finished.Sum(call => call.Cost.Amount) + next.Amount;
+        return new Money(Math.Max(operation.ReservedCost.Amount, total), next.Currency);
+    }
+
+    private static Money ReserveCalls(AssistantPriceSnapshot price, AssistantPriceSnapshot? titlePrice, int calls, bool authoring)
     {
         // Five total calls: four chat + optional title, or five chat. Never six.
-        var main = ReserveCall(price, false);
-        var fifth = titlePrice is null ? main : new Money(Math.Max(main.Amount, ReserveCall(titlePrice, true).Amount), main.Currency);
-        return new Money(main.Amount * (AssistantTechnicalLimits.MaxCallsPerTurn - 1), main.Currency).Add(fifth).Round(12);
+        var main = ReserveCall(price, false, authoring);
+        var last = titlePrice is null ? main : new Money(Math.Max(main.Amount, ReserveCall(titlePrice, true).Amount), main.Currency);
+        return new Money(main.Amount * (calls - 1), main.Currency).Add(last).Round(12);
     }
 }

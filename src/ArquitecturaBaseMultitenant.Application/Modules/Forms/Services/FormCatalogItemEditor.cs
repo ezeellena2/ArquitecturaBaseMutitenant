@@ -16,7 +16,7 @@ internal sealed class FormCatalogItemEditor(IFormCatalogRepository repository, I
 {
     /// <summary>Aplica los cambios y devuelve el id del servidor de cada opción nueva, por su id local.</summary>
     public async Task<Result<IReadOnlyList<FormCatalogItemIdentity>>> ApplyAsync(FormCatalog catalog, FormCatalogItemChanges changes,
-        IReadOnlySet<Guid> convertedFields, CancellationToken ct)
+        IReadOnlySet<Guid> convertedFields, CancellationToken ct, bool addItems = true)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(changes);
@@ -45,8 +45,11 @@ internal sealed class FormCatalogItemEditor(IFormCatalogRepository repository, I
         var unique = await fields.CheckUniqueAsync(catalog, changed, removed.Value, ct);
         if (unique.IsFailure) return unique.Error;
 
-        foreach (var item in removed.Value) repository.Remove(item);
-        foreach (var item in newItems) repository.Add(item);
+        if (addItems)
+        {
+            foreach (var item in removed.Value) repository.Remove(item);
+            foreach (var item in newItems) repository.Add(item);
+        }
         return Result.Success<IReadOnlyList<FormCatalogItemIdentity>>(
             [.. created.Value.Select(entry => new FormCatalogItemIdentity(entry.LocalId, entry.Item.Id))]);
     }

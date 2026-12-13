@@ -1,40 +1,70 @@
-# Fichas de reglas (backend)
+# Reglas
 
-Una ficha por tema, todas con el mismo formato: **Regla · Cómo se hace · Prohibido · Copiá de · Lo verifica · Detalle** ([arnes.md §2](../architecture/arnes.md)). Las nombran los `AGENTS.md` de cada carpeta y la tabla "si vas a tocar X, leé Y" del `AGENTS.md` raíz.
+Cómo se programa en este repo. Cada ficha tiene la misma forma: **la regla** en una frase, **cómo se hace** con un ejemplo real, **qué está prohibido** y qué lo frena, **el archivo para copiar** y **los tests** que fallan si no se cumple. Buscá lo que vas a hacer y leé su ficha antes de escribir código. Es la misma tabla que «Si vas a…» del [`AGENTS.md` raíz](../../AGENTS.md), agrupada por tema; cómo se controlan las fichas está en [arnes.md](../architecture/arnes.md).
 
-| Ficha | Tema |
+## Arquitectura y código
+
+| Si vas a… | Leé |
 |---|---|
-| [capas-y-flujo](capas-y-flujo.md) | qué va en cada capa; controller → servicio → repositorio o lector |
-| [duplicacion](duplicacion.md) | la lógica una vez: piezas compartidas, `DuplicateCodeTests` y su línea base, que solo baja |
-| [guardado](guardado.md) | una sola forma de guardar (`ExecuteInTransactionAsync`) |
-| [result-y-errores](result-y-errores.md) | `Result`, `<X>Errors`, códigos, ProblemDetails |
-| [validacion](validacion.md) | `IRequestValidator`, `ValidationRules`, errores por campo |
-| [multitenancy](multitenancy.md) | accesos B2C/B2B, `[Access]`, datos privados, públicos y compartidos, subdominios, RLS |
-| [permisos](permisos.md) | permisos de organización, empresa, personal y plataforma |
-| [fechas-y-zonas](fechas-y-zonas.md) | UTC, `DateOnly`, zona efectiva |
-| [datos-de-referencia](datos-de-referencia.md) | monedas, países, zonas, culturas y tipos fiscales: JSON E1, tablas E2; nada de listas en código |
-| [numeros-y-moneda](numeros-y-moneda.md) | `decimal`, `Money`, porcentajes, redondeo, formato |
-| [telefonos](telefonos.md) | E.164, `IPhoneNumberParser`, `PhoneUsage`, el 9 argentino |
-| [paginado-y-busqueda](paginado-y-busqueda.md) | por páginas, por cursor, orden, búsqueda, conteos |
-| [rendimiento](rendimiento.md) | consultas `O(1)` con índice, sin escaneo JSON ni sync-over-async, lotes de 1.000, selectores diferidos y avisos SSE sin polling (E18) |
-| [textos-y-traducciones](textos-y-traducciones.md) | resources es/en, voseo, cultura |
-| [persistencia-ef](persistencia-ef.md) | entidades, configuraciones, migraciones, readers |
-| [auditoria](auditoria.md) | marcas, rastro de cambios, eventos de seguridad |
-| [api-http](api-http.md) | contratos, status, OpenAPI, prefijos |
-| [logs](logs.md) | `[LoggerMessage]`, `OperationLog`, qué nunca se loguea |
-| [modulos](modulos.md) | módulos quitables (WhatsApp) |
-| [tests](tests.md) | qué test va dónde, dobles, nombres |
-| [concurrencia](concurrencia.md) | versión (`xmin`) y 409 si dos personas editan a la vez |
-| [trabajos-de-fondo](trabajos-de-fondo.md) | mensajes durables en Wolverine alistados en la UoW y trabajos recurrentes en Hangfire una vez entre copias |
-| [emails](emails.md) | value object `Email`: normalizado, validado y único |
-| [textos-libres](textos-libres.md) | limpieza automática, `TextLimits` y tipos de texto |
-| [identificacion-fiscal](identificacion-fiscal.md) | `TaxId`: CUIT, CUIL, DNI, con dígito verificador |
-| [idempotencia](idempotencia.md) | `[Idempotent]` + `Idempotency-Key`: sin duplicados |
-| [datos-personales](datos-personales.md) | términos y privacidad versionados, exportar y dar de baja |
-| [modulos-habilitados](modulos-habilitados.md) | feature flags por organización; módulo ≠ permiso |
-| [cache](cache.md) | Redis compartido, generaciones, inventario cerrado y nada de invalidar a mano |
-| [cuotas](cuotas.md) | Doce perfiles cerrados, admisión atómica en Redis con respaldo en PostgreSQL y 429 con Retry-After |
-| [archivos](archivos.md) | un archivo vive solo en `StoredFiles`: el módulo declara su uso, sube por un solo camino, guarda el vínculo y libera (E18) |
-| [documentacion](documentacion.md) | las tres clases de documento, dónde va cada uno, su forma y cómo se retira |
+| crear un servicio, un helper, un puerto o un controller | [capas-y-flujo](capas-y-flujo.md) |
+| repetir una lógica que ya existe | [duplicacion](duplicacion.md) |
+| loguear | [logs](logs.md) |
+| escribir tests | [tests](tests.md) |
+| crear un documento o saber si quedó viejo | [documentacion](documentacion.md) |
 
-**Archivos y tests que todavía no existen:** un "Copiá de" o un test de "Lo verifica" que nace en una etapa posterior lleva la marca `(E#)` (por ejemplo `RoleService.cs`, Etapa 4). `HarnessTests` lo exige cuando esa etapa cierra ([arnes.md §2 y §5](../architecture/arnes.md#5-el-arnés-se-verifica-a-sí-mismo)).
+## Guardar y leer datos
+
+| Si vas a… | Leé |
+|---|---|
+| guardar algo en la base | [guardado](guardado.md) |
+| crear una entidad, una tabla o una migración | [persistencia-ef](persistencia-ef.md) |
+| hacer una pantalla que edita algo | [concurrencia](concurrencia.md) |
+| hacer un listado sobre datos que crecen | [paginado-y-busqueda](paginado-y-busqueda.md) |
+| escribir una consulta que tiene que escalar | [rendimiento](rendimiento.md) |
+| cachear un dato | [cache](cache.md) |
+
+## Formatos y datos de entrada
+
+| Si vas a… | Leé |
+|---|---|
+| validar un pedido | [validacion](validacion.md) |
+| devolver un error | [result-y-errores](result-y-errores.md) |
+| recibir un texto libre | [textos-libres](textos-libres.md) |
+| mostrar un texto al usuario | [textos-y-traducciones](textos-y-traducciones.md) |
+| recibir un correo | [emails](emails.md) |
+| guardar un teléfono | [telefonos](telefonos.md) |
+| recibir un CUIT, CUIL o DNI | [identificacion-fiscal](identificacion-fiscal.md) |
+| usar una fecha u hora | [fechas-y-zonas](fechas-y-zonas.md) |
+| usar un monto o un porcentaje | [numeros-y-moneda](numeros-y-moneda.md) |
+| usar una moneda, un país o una zona horaria | [datos-de-referencia](datos-de-referencia.md) |
+
+## Seguridad y aislamiento
+
+| Si vas a… | Leé |
+|---|---|
+| tocar datos de una organización o del sitio público | [multitenancy](multitenancy.md) |
+| proteger una ruta o crear un permiso | [permisos](permisos.md) |
+| registrar quién hizo qué | [auditoria](auditoria.md) |
+| tocar el registro, la cuenta o datos personales | [datos-personales](datos-personales.md) |
+| limitar pedidos | [cuotas](cuotas.md) |
+
+## API HTTP
+
+| Si vas a… | Leé |
+|---|---|
+| exponer una ruta | [api-http](api-http.md) |
+| hacer un `POST` que crea o envía | [idempotencia](idempotencia.md) |
+
+## Trabajos de fondo y archivos
+
+| Si vas a… | Leé |
+|---|---|
+| programar un trabajo de fondo o un mensaje en cola | [trabajos-de-fondo](trabajos-de-fondo.md) |
+| subir, guardar o mostrar un archivo | [archivos](archivos.md) |
+
+## Módulos
+
+| Si vas a… | Leé |
+|---|---|
+| tocar un módulo quitable (Asistente, Formularios, Integraciones, WhatsApp) | [modulos](modulos.md) |
+| agregar una funcionalidad vendible u opcional | [modulos-habilitados](modulos-habilitados.md) |

@@ -6,4 +6,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.I
 public interface IAssistantConfigurationPolicy
 {
     Task<Result<AssistantRuntimeConfiguration>> ResolveAsync(CancellationToken cancellationToken);
+
+    /// <summary>Resuelve el modelo calificado sin cambiar la financiación ni los límites de quien pide.</summary>
+    Task<Result<AssistantRuntimeConfiguration>> ResolveAuthoringAsync(CancellationToken cancellationToken);
 }

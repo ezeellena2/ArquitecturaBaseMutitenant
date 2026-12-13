@@ -22,7 +22,7 @@ internal sealed record AssistantTurnPreparation(ExecutionActor Actor, string Org
 }
 internal sealed class AssistantTurnPreparationBuilder(IExecutionActorFactory actors, AssistantQuotaDayResolver days,
     IAssistantTurnRepository turns, AssistantSnapshotPrivacyGuard privacy, AssistantConversationPolicy policy,
-    AssistantActionCatalog actions, IOptions<AssistantOptions> options)
+    AssistantActionCatalog actions, IOptions<AssistantOptions> options, AssistantAuthoringAdmissionPolicy authoring)
 {
     internal async Task<Result<AssistantTurnPreparation>> BuildAsync(Guid? conversationId, CancellationToken ct)
     {
@@ -52,6 +52,9 @@ internal sealed class AssistantTurnPreparationBuilder(IExecutionActorFactory act
     /// <summary>0068 §6: lo que sella el turno al aceptarlo, de lo preparado, solo lo calificado con su modelo.</summary>
     internal IReadOnlyList<string> Seal(AssistantTurnPreparation prepared, string providerModelId) =>
         actions.Seal(prepared.Actions, providerModelId);
+    internal Task<Result<AssistantAuthoringAdmission?>> ResolveAuthoringAsync(ExecutionActor actor, Guid conversationId,
+        IReadOnlyList<Guid> attachmentIds, AssistantAuthoringKind? kind, CancellationToken ct) => authoring.ResolveAsync(actor, conversationId, attachmentIds, kind, ct);
+    internal Task<IReadOnlySet<string>> OfferHomeAuthoringAsync(ExecutionActor actor, CancellationToken ct) => authoring.OfferHomeAuthoringAsync(actor, ct);
     internal static bool IsReadable(IReadOnlyList<AssistantHistoryMessageRow> rows) => rows.All(message => message.Readable);
     internal static bool HasKnownProvenance(IReadOnlyList<AssistantHistoryMessageRow> rows) =>
         rows.All(message => message.Role == nameof(AssistantMessageRole.User) || message.PrivacySubjectsKnown);

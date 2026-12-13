@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
@@ -54,6 +55,8 @@ internal sealed partial class AssistantContractContributor
         new(409, AssistantErrors.ReportTooManyRowsCode, null, Resource(AssistantErrors.ReportTooManyRowsCode, "es"), Resource(AssistantErrors.ReportTooManyRowsCode, "en")),
         new(404, "Assistant.Audio.NotFound", null, Resource("Assistant.Audio.NotFound", "es"), Resource("Assistant.Audio.NotFound", "en")),
         new(400, "Assistant.Audio.Unreadable", "file", Resource("Assistant.Audio.Unreadable", "es"), Resource("Assistant.Audio.Unreadable", "en")),
+        new(409, "Assistant.Audio.NotReady", "audioRequestId", Resource("Assistant.Audio.NotReady", "es"), Resource("Assistant.Audio.NotReady", "en")),
+        new(409, "Assistant.Audio.RequestConflict", "requestId", Resource("Assistant.Audio.RequestConflict", "es"), Resource("Assistant.Audio.RequestConflict", "en")),
     ];
 
     private static List<HttpContractError> Errors(string path, HttpMethod method)
@@ -76,9 +79,10 @@ internal sealed partial class AssistantContractContributor
             list.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
         if (path == AudioPath && method == HttpMethod.Post)
         {
-            list.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "requestId"));
             list.Add(HttpContractDocumentation.CoreError(413, ApiErrorCodes.InvalidRequest, "file"));
         }
+        if (method == HttpMethod.Post && path.EndsWith("/messages", StringComparison.Ordinal))
+            list.Add(HttpContractDocumentation.CoreError(403, AccessErrors.WrongCode));
         foreach (var error in ModuleErrors)
             if (IsAudio(path) ? AppliesToAudio(error.Code, method) : Applies(error.Code, path, method)) list.Add(error);
         foreach (var (field, key) in ValidationFields(path, method))
@@ -88,11 +92,10 @@ internal sealed partial class AssistantContractContributor
 
     private static bool Applies(string code, string path, HttpMethod method)
     {
-        if (IsProposal(path)) return code == AssistantErrors.ProposalNotFoundCode
-            || code == AssistantErrors.ProposalUnavailableCode && method == HttpMethod.Post
-            || code == AssistantErrors.ProposalAlreadyAppliedCode && path.EndsWith("/attempts", StringComparison.Ordinal)
-            || code == AssistantErrors.ProposalNotAppliedCode && path.EndsWith("/applied", StringComparison.Ordinal);
+        if (IsProposal(path)) return AppliesToProposal(code, path, method);
         if (IsReport(path)) return AppliesToReport(code, method);
+        if (code is "Assistant.Audio.NotFound" or "Assistant.Audio.NotReady")
+            return method == HttpMethod.Post && path.EndsWith("/messages", StringComparison.Ordinal);
         if (code == "Assistant.Conversation.NotFound") return IsChat(path) && path.Contains("/conversations/", StringComparison.Ordinal) || path.Contains("/quick/", StringComparison.Ordinal);
         if (code == "Assistant.Conversation.Unavailable") return method == HttpMethod.Get
             && (path.EndsWith("/conversations/{id}", StringComparison.Ordinal) || path.EndsWith("/conversations/{id}/export", StringComparison.Ordinal))
@@ -120,6 +123,11 @@ internal sealed partial class AssistantContractContributor
         if (code.StartsWith("Assistant.QuickQuery.", StringComparison.Ordinal)) return path.Contains("/quick/", StringComparison.Ordinal);
         return code == "Assistant.Export.Failed" && path.EndsWith("/export", StringComparison.Ordinal);
     }
+
+    private static bool AppliesToProposal(string code, string path, HttpMethod method) => code == AssistantErrors.ProposalNotFoundCode
+        || code == AssistantErrors.ProposalUnavailableCode && method == HttpMethod.Post
+        || code == AssistantErrors.ProposalAlreadyAppliedCode && path.EndsWith("/attempts", StringComparison.Ordinal)
+        || code == AssistantErrors.ProposalNotAppliedCode && path.EndsWith("/applied", StringComparison.Ordinal);
 
     /// <summary>La tarjeta solo puede no existir; la descarga, además, no estar disponible o pasar el tope.</summary>
     private static bool AppliesToReport(string code, HttpMethod method) => code == AssistantErrors.ReportNotFoundCode

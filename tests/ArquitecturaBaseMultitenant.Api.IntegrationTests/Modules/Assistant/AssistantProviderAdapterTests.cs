@@ -4,9 +4,11 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -22,6 +24,44 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 public sealed class AssistantProviderAdapterTests
 {
+    [Theory]
+    [InlineData(false, 2048)]
+    [InlineData(true, 8192)]
+    public async Task The_trusted_binding_sets_the_provider_output_cap(bool authoring, int expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var rate = new Money(1m, CurrencyCode.Create("USD").Value);
+        var model = new AssistantModelPriceResponse(Guid.NewGuid(), "Model", AssistantProvider.Anthropic, "claude-qualified",
+            rate, rate, true, 1, new(true, true, true, true, true, [AssistantEffort.Low], 51200, 8192, rate, rate, rate, null));
+        var configuration = new StaticConfiguration(new(AssistantMode.PlatformKey, model, null!, AssistantEffort.Low, 10, rate, 10));
+        var chat = new AssistantChatContext
+        {
+            Binding = new(AssistantMode.PlatformKey, model.Id, model.ProviderModelId, AssistantEffort.Low) { OffersAuthoring = authoring },
+        };
+        var options = Options.Create(new AssistantOptions { Platform = new AssistantPlatformOptions { ApiKey = "isolated-provider" } });
+        var identity = new ExecutionContextStub();
+        var handler = new RecordingHandler(200);
+        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql("Host=127.0.0.1;Port=1;Database=unused").UseModel(new ModelBuilder().FinalizeModel()).Options, identity, []);
+        var builder = new AnthropicChatClientBuilder(new SingleHandlerFactory(() => handler), options, db);
+        var factory = new AnthropicChatClientFactory(configuration, new StaticPlatformKey(model.Id, rate), null!, options, identity,
+            new StaticModelReader([model]), chat, builder);
+
+        var result = await factory.CreateAsync(ct);
+        Assert.True(result.IsSuccess);
+        using var client = result.Value;
+        await client.GetResponseAsync([new ChatMessage(ChatRole.User, "Test")], new ChatOptions { MaxOutputTokens = 8192 }, ct);
+        using var payload = JsonDocument.Parse(handler.Body!);
+        Assert.Equal(expected, payload.RootElement.GetProperty("max_tokens").GetInt32());
+        Assert.Equal(authoring, configuration.AuthoringResolved);
+
+        chat.Binding = chat.Binding! with { OffersAuthoring = true, ModelId = Guid.NewGuid() };
+        var changed = await factory.CreateAsync(ct);
+        Assert.True(changed.IsFailure);
+        Assert.Equal(AssistantErrors.ModelNotAllowed.Code, changed.Error.Code);
+        Assert.Equal(1, handler.Requests);
+    }
+
     [Fact]
     public async Task Chat_call_does_not_expose_provider_exception_or_body()
     {
@@ -164,6 +204,28 @@ public sealed class AssistantProviderAdapterTests
     private sealed class SingleHandlerFactory(Func<HttpMessageHandler> create) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(create());
+    }
+
+    private sealed class StaticConfiguration(AssistantRuntimeConfiguration value) : IAssistantConfigurationPolicy
+    {
+        public bool AuthoringResolved { get; private set; }
+        public Task<Result<AssistantRuntimeConfiguration>> ResolveAsync(CancellationToken ct) => Task.FromResult(Result.Success(value));
+        public Task<Result<AssistantRuntimeConfiguration>> ResolveAuthoringAsync(CancellationToken ct)
+        {
+            AuthoringResolved = true;
+            return Task.FromResult(Result.Success(value));
+        }
+    }
+
+    private sealed class StaticPlatformKey(Guid modelId, Money budget) : IAssistantSettingsReader
+    {
+        public Task<PlatformAssistantSettingsResponse> FindPlatformAsync(CancellationToken ct) =>
+            Task.FromResult(new PlatformAssistantSettingsResponse(modelId, [modelId], AssistantEffort.Low, 10, budget, budget, false, 10, true, null, 0));
+        public Task<AssistantKeyMaterial> FindPlatformKeyAsync(CancellationToken ct) => Task.FromResult(new AssistantKeyMaterial(null, null, false));
+        public Task<bool> IsPersonalEnabledAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<AssistantOrganizationSettingsRow?> FindOrganizationAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<AssistantPolicyResponse> FindPolicyAsync(Guid tenantId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<AssistantKeyMaterial> FindOrganizationKeyAsync(CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class StaticModelReader(IReadOnlyList<AssistantModelPriceResponse> rows) : IAssistantModelReader

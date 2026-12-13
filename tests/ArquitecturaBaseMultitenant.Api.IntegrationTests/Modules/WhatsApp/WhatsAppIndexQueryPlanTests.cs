@@ -28,7 +28,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// recupere de un corte intermedio. Un GIN sobre las etiquetas no sirve acá: con la RLS forzada PostgreSQL usa como
 /// condición de índice solo operadores leakproof, y <c>&amp;&amp;</c> no lo es.
 /// </summary>
-public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
+public sealed partial class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
 {
     private const string PreviousMigration = "20261128210643_OutboxRotationIndex";
     private const string CurrentMigration = "20261129182125_WhatsAppChatIndexes";
@@ -625,7 +625,8 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
         string relationName,
         string expectedIndexName,
         string label,
-        bool prefixMatch = false)
+        bool prefixMatch = false,
+        Action<JsonElement>? inspectPlan = null)
     {
         await using var explain = new NpgsqlCommand("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + query.Sql, runtime);
         foreach (var (name, value) in query.Parameters)
@@ -638,6 +639,7 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
 
         Assert.False(HasSequentialScanOn(root, relationName), $"{label}: usó Seq Scan sobre {relationName}.\n{rawJson}");
         Assert.True(UsesIndex(root, expectedIndexName, prefixMatch), $"{label}: no usó {expectedIndexName}.\n{rawJson}");
+        inspectPlan?.Invoke(root);
     }
 
     /// <summary>Los nodos que leen la tabla, con su índice y las filas que devolvieron, para el resumen de la salida.</summary>

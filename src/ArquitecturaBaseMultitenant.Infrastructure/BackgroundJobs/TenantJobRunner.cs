@@ -1,6 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -86,24 +89,58 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
         return await job(scope.ServiceProvider, cancellationToken);
     }
 
+    /// <summary>Consulta el registro global antes de entrar a un ámbito que exige conocer la clase del tenant.</summary>
+    internal async Task<Result> RunInResolvedScopeAsync(Guid? tenantId, Func<IServiceProvider, CancellationToken, Task<Result>> job,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        if (tenantId is not { } id) return await RunInScopeAsync(tenantId, job, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        if (await services.GetRequiredService<ITenantReader>().FindByIdAsync(id, cancellationToken) is not { } tenant)
+            return Result.Success();
+
+        using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(id, tenant.Kind);
+        return await job(services, cancellationToken);
+    }
+
     /// <summary>
     /// Recorre cada organización en su propio scope. Una falla técnica se registra y no frena a las demás; la
     /// cancelación pedida en <paramref name="cancellationToken"/> sí se propaga.
     /// </summary>
-    public async Task RunAsync(
+    public Task RunAsync(
         IEnumerable<Guid> tenantIds,
         Func<IServiceProvider, CancellationToken, Task> job,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(tenantIds);
         ArgumentNullException.ThrowIfNull(job);
+        return RunEachAsync(tenantIds, (tenantId, ct) => RunForTenantAsync(tenantId, job, ct), cancellationToken);
+    }
+
+    /// <summary>Recorre las organizaciones descubiertas para un trabajo que requiere un ámbito Business confirmado.</summary>
+    internal Task RunResolvedBusinessesAsync(IEnumerable<Guid> tenantIds, Func<IServiceProvider, CancellationToken, Task> job,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return RunEachAsync(tenantIds, (tenantId, ct) => RunInResolvedScopeAsync(tenantId, async (services, token) =>
+        {
+            if (services.GetRequiredService<ITenantContext>().TenantKind == TenantKind.Business) await job(services, token);
+            return Result.Success();
+        }, ct), cancellationToken);
+    }
+
+    private async Task RunEachAsync(IEnumerable<Guid> tenantIds, Func<Guid, CancellationToken, Task> job,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tenantIds);
 
         foreach (var tenantId in tenantIds)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                await RunForTenantAsync(tenantId, job, cancellationToken);
+                await job(tenantId, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {

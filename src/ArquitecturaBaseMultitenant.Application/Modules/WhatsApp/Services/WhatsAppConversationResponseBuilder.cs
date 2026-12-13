@@ -39,7 +39,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     internal async Task<WhatsAppConversationResponse?> ConversationAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct)
     {
         if (await RowAsync(inbox, id, ct) is not { } row) return null;
-        var messages = await content.PageAsync(WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct)), ct);
+        var messages = await content.PageAsync(inbox, id, WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct)), ct);
         return new(row, messages);
     }
 
@@ -49,7 +49,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     /// <summary>Un mensaje de la conversación como lo muestra la bandeja, con el texto de su motivo; null si es de otra.</summary>
     internal async Task<WhatsAppChatMessageResponse?> MessageAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
         await reader.FindMessageAsync(inbox, id, messageId, ct) is { } message
-            ? await content.MessageAsync(message with { FailureReason = FailureText(message.FailureReason) }, ct)
+            ? await content.MessageAsync(inbox, id, message with { FailureReason = FailureText(message.FailureReason) }, ct)
             : null;
 
     internal async Task<Result<WhatsAppChatMessageResponse>> MessageOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>

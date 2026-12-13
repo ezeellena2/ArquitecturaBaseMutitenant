@@ -24,11 +24,8 @@ internal sealed partial class AssistantContractContributor
         {
             message.Required?.Remove("action");
             message.Required?.Remove("version");
-            messageProperties["content"] = new OpenApiSchema
-            {
-                Type = JsonSchemaType.Object,
-                Description = "Contenido de la propuesta de autoría. Los formularios comparten la forma de FormAuthoringFormContent.",
-            };
+            if (messageProperties["content"] is not OpenApiSchema { OneOf.Count: > 0 })
+                messageProperties["content"] = new OpenApiSchema { Type = JsonSchemaType.Object, Description = "Contenido de la propuesta de autoría." };
         }
     }
 

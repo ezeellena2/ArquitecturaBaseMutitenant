@@ -141,6 +141,10 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WhatsAppChatLocationResponse? Location { get; init; }
 
+    /// <summary>Contacto recibido en el chat de la organización, mientras se conserve su contenido.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppSharedContact? SharedContact { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? AssistantActionId { get; init; }
 
@@ -154,7 +158,13 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? TranscriptionFailed { get; init; }
 
-    public WhatsAppChatMessageResponse WithoutFiles() => this with { File = null, Form = Form?.WithoutFiles() };
+    public WhatsAppChatMessageResponse WithoutFiles() => this with
+    {
+        File = null,
+        Form = Form?.WithoutFiles(),
+        SharedContact = null,
+        DocumentAction = null,
+    };
 }
 
 public enum WhatsAppDocumentAction { Proposed, Asked }
@@ -282,6 +292,9 @@ public sealed record WhatsAppChatMessageFormResponse(Guid? SessionId, string? Fo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Retrying { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppFormDocumentPrefillResponse? DocumentPrefill { get; init; }
+
     public WhatsAppChatMessageFormResponse WithoutFiles() => this with
     {
         FormId = null,
@@ -289,10 +302,17 @@ public sealed record WhatsAppChatMessageFormResponse(Guid? SessionId, string? Fo
         Files = null,
         FileCount = null,
         Retrying = null,
+        DocumentPrefill = null,
         Values = Values is null ? null : [.. Values.Where(value => value.Type is not (WhatsAppFormValueType.Photo or WhatsAppFormValueType.Document))],
     };
 
     public override string ToString() => nameof(WhatsAppChatMessageFormResponse);
+}
+
+/// <summary>Resumen sellado de un envío por documento. Omite los valores de las preguntas y el identificador del original.</summary>
+public sealed record WhatsAppFormDocumentPrefillResponse(bool OriginalAttached, int FieldCount, IReadOnlyList<string> FieldLabels)
+{
+    public override string ToString() => nameof(WhatsAppFormDocumentPrefillResponse);
 }
 
 /// <summary>
@@ -356,7 +376,11 @@ public sealed record WhatsAppFormOfferProblemResponse(Guid? FieldId, string? Lab
 }
 
 /// <summary>La sesión y el mensaje creados al encolar el envío de un formulario por WhatsApp (E14, §5).</summary>
-public sealed record SendWhatsAppFormResponse(Guid SessionId, Guid MessageId);
+public sealed record SendWhatsAppFormResponse(Guid SessionId, Guid MessageId)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal Guid? OutboxMessageId { get; init; }
+}
 
 /// <summary>Los formularios publicados disponibles para mandar desde la conversación (E14, §5 y B8).</summary>
 public sealed record WhatsAppSendableFormListRequest : PagedRequest;

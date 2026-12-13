@@ -368,10 +368,15 @@ public sealed class AssistantPersistenceTests(ApiFactory factory)
         Assert.Equal(0L, await command.ExecuteScalarAsync(AssistantTestData.Ct));
         await using var admin = new NpgsqlConnection(factory.AdminConnectionString);
         await admin.OpenAsync(AssistantTestData.Ct);
-        await using var policies = new NpgsqlCommand("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='tenant' AND c.relname LIKE 'Assistant%' AND c.relrowsecurity AND c.relforcerowsecurity", admin);
+        await using var policies = new NpgsqlCommand("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='tenant' AND c.relname LIKE 'Assistant%' AND c.relrowsecurity AND c.relforcerowsecurity", admin);
         // La actividad técnica conserva el mismo aislamiento privado que la conversación, la falla de la clave propia (B13), el
         // de su configuración, y la propuesta de las acciones (ADR 0068 §8) y el reporte guardado (ADR 0074, pilar 2), el de su mensaje.
-        // Los agentes y el conocimiento de E23 agregan dos tablas privadas.
-        Assert.Equal(16L, await policies.ExecuteScalarAsync(AssistantTestData.Ct));
+        // Los agentes y el conocimiento de E23, y el audio y el resultado de documento de E25, también son privados.
+        await using var secured = await policies.ExecuteReaderAsync(AssistantTestData.Ct);
+        var tables = new List<string>();
+        while (await secured.ReadAsync(AssistantTestData.Ct)) tables.Add(secured.GetString(0));
+        Assert.Equal(18, tables.Count);
+        Assert.Contains("AssistantAudios", tables);
+        Assert.Contains("AssistantDocumentWorkResults", tables);
     }
 }

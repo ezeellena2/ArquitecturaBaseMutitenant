@@ -40,9 +40,9 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
     }
 
     internal async Task WriteHandoffAsync(WhatsAppChat chat, WhatsAppNeedsPersonReason reason, string? text, DateTime nowUtc,
-        CancellationToken ct, int? replyLimit = null, string? reasonCode = null, Guid? agentId = null)
+        CancellationToken ct, int? replyLimit = null, string? reasonCode = null, Guid? agentId = null, Guid? documentTurnId = null)
     {
-        var turnId = chat.AssistantBurstMessageId;
+        var turnId = documentTurnId ?? chat.AssistantBurstMessageId;
         var sent = await handoff.WriteAsync(chat, reason, text, nowUtc, ct, replyLimit);
         if (turnId is not { } currentTurn) return;
 

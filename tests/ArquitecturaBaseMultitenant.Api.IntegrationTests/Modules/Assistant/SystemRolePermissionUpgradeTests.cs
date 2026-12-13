@@ -29,7 +29,7 @@ public sealed class SystemRolePermissionUpgradeTests
     [Fact]
     public async Task Legacy_business_roles_upgrade_under_forced_rls_and_approve_retry_preserve_the_space()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         using var client = Client(factory);
         var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
@@ -126,7 +126,7 @@ public sealed class SystemRolePermissionUpgradeTests
     [InlineData("custom")]
     public async Task Upgrade_does_not_repair_unrelated_corruption_or_roles_matched_only_by_name(string corruption)
     {
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         using var ownerClient = Client(factory);
         var owner = await AccountJourney.RegisterAsync(factory, ownerClient, Ct);

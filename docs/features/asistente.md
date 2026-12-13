@@ -287,6 +287,16 @@ En **WhatsApp › Asistentes**, una persona con `whatsapp.manage` puede dar de a
 
 El chat muestra el asistente que responde. «Por qué respondió esto» conserva el nombre asociado a esa respuesta. [Asignación por equipo y continuidad](whatsapp.md#asistentes-por-equipo-e24) · [Spec de E24](../plans/formularios/24-varios-asistentes.md).
 
+## Autoría y audio en Inicio (E25)
+
+En Inicio de Organización, una persona puede pedir que se arme un formulario o un catálogo en el chat. «Armar con la IA» también abre el chat con el pedido preparado desde Formularios, Catálogos o Formularios que faltan. Requiere los módulos Formularios y Asistente y el permiso `assistant.use`, además de `forms.manage` para diseñar o `formcatalogs.manage` para administrar catálogos. La autoría usa el modelo calificado definido en `Assistant:Authoring:ProviderModelId` y la financiación del turno. Las consultas comunes conservan su configuración.
+
+La tarjeta permite revisar el formulario y crear un borrador, crear un catálogo **Por aprobar** o abrir la revisión de una importación. La persona confirma lo que se guarda. La tarjeta conserva el resultado de la creación, queda reemplazada si una propuesta nueva del mismo tipo la supera y muestra cuándo deja de estar disponible. El servidor vuelve a comprobar permisos y destino al confirmar. El clip de autoría admite Word, Excel y CSV dentro de los límites del turno. Una planilla prepara la revisión en el importador habitual. [Catálogos propuestos y documentos](formularios.md#documentos-recibidos-y-catálogos-propuestos-e25).
+
+El micrófono está disponible en Inicio de Organización con transcripción y almacenamiento privado. La persona puede grabar, escuchar, descartar y enviar el audio con texto. La transcripción que se muestra en el hilo es la que recibe el turno. La carga usa `POST /api/organization/assistant/audio`, con estado y archivo privado por identificador. El audio y la autoría cuentan en el presupuesto de la organización. Borrar la conversación incluye sus archivos y audios.
+
+Los pedidos de autoría guiados usan el motor 4. El motor 5 permite que el chat reconozca un pedido directo o un cambio sobre una propuesta vigente y lo derive al modelo de autoría. El turno conserva una sola imputación diaria y reserva el cargo del modelo antes de llamarlo. Una vez que todas las réplicas pueden leer turnos del motor 5, se habilita su escritura con `Assistant__Authoring__HomeHandoffWritesEnabled=true`. Se siguen leyendo los turnos anteriores. La calificación real de los modelos para leer y armar corresponde a I1 de E10. [Autoría por WhatsApp](whatsapp.md#documentos-y-autoría-por-whatsapp-e25) · [Lectura de documentos con IA](../decisions/0056-lectura-de-documentos-con-ia.md) · [Formularios y catálogos propuestos](../decisions/0057-la-ia-propone-y-una-persona-crea.md).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
@@ -302,6 +312,8 @@ El chat muestra el asistente que responde. «Por qué respondió esto» conserva
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant` | guardas del módulo |
 
 ## Lo verifica
+
+`AssistantAudioTests`, `AssistantAuthoringModelPolicyTests` y `FormDocumentEvaluationTests` ejercitan el audio y la autoría con proveedores simulados.
 
 - Domain: `AssistantStateTests`, `AssistantConversationActivityTests`, `AssistantSnapshotRetentionTests`, `AssistantSystemRoleTests` y `AssistantTurnOfferedActionsTests`.
 - Application: `ReadCapabilityCatalogTests` (las lecturas del catálogo y sus herramientas), `AssistantActionCatalogTests` (el registro y las tres herramientas), `AssistantCostTests`, `AssistantSnapshotPrivacyTests`, `AssistantSettingsTests` y `AssistantBudgetEmailRendererTests` (los seis correos del tope).

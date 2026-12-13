@@ -96,7 +96,9 @@ public sealed class WhatsAppWaitingNoticeTests(ApiFactory factory)
         foreach (var row in rows)
         {
             try { messages.Add(JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(row.EncryptedPayload))!); }
+            // La base es compartida: otras clases dejan correos con otra clave u otra forma; solo cuentan los de este test.
             catch (System.Security.Cryptography.CryptographicException) { }
+            catch (JsonException) { }
         }
         return [.. messages.Where(message => message.To == address && message.Subject.Contains("esperando", StringComparison.Ordinal))];
     }

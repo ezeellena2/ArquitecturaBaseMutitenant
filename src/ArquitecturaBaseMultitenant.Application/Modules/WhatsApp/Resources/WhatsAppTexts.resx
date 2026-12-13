@@ -755,12 +755,16 @@
   <data name="Action.Channel.AskButtons" xml:space="preserve"><value>Elegí el identificador de un caso que pregunta con botones. El sistema usa las opciones configuradas.</value></data>
   <data name="Action.Channel.Handoff" xml:space="preserve"><value>Derivá la conversación a una persona si hace falta una intervención.</value></data>
   <data name="Action.Channel.Ignore" xml:space="preserve"><value>Dejá sin respuesta este pedido cuando no requiera una acción.</value></data>
+  <data name="Action.Channel.ProposeAuthoring" xml:space="preserve"><value>Mostrá el resumen del borrador de formulario o catálogo y las opciones para revisarlo.</value></data>
   <data name="Action.Channel.TranscriptionFailed" xml:space="preserve"><value>No pudimos pasar este audio a texto.</value></data>
   <data name="WhatsApp.Assistant.ReplyNotAllowed" xml:space="preserve"><value>La respuesta no está permitida en esta conversación.</value></data>
   <data name="WhatsApp.Assistant.ReplyTooLong" xml:space="preserve"><value>La respuesta supera el largo máximo de esta bandeja.</value></data>
   <data name="WhatsApp.Assistant.Button" xml:space="preserve"><value>No se pudieron enviar los botones configurados.</value></data>
   <data name="Assistant.ButtonQuestion" xml:space="preserve"><value>Elegí una opción.</value></data>
   <data name="Flow.AssistantOffer" xml:space="preserve"><value>Te preparé el formulario «{0}» para que lo completes.</value></data>
+  <data name="Flow.ChatPrefillOffer" xml:space="preserve"><value>Completé {0} con lo que mandaste. {1}</value></data>
+  <data name="Flow.DocumentSpreadsheetOffer" xml:space="preserve"><value>{0} de {1} · {2}</value></data>
+  <data name="Flow.DocumentOfferNeedsReview" xml:space="preserve"><value>No pude enviarte el formulario. Le dejé el documento al equipo para que lo revise.</value></data>
   <data name="WhatsApp.Suggestion.AlreadyHandled" xml:space="preserve"><value>La sugerencia ya se mandó o se descartó.</value></data>
   <data name="WhatsApp.Suggestion.ConversationChanged" xml:space="preserve"><value>Tomaron la conversación después de preparar esta sugerencia. Actualizá el chat antes de enviarla.</value></data>
   <data name="WhatsApp.Suggestion.VersionChanged" xml:space="preserve"><value>Se publicó una versión nueva del formulario. Elegí el formulario vigente para mandarlo.</value></data>
@@ -852,4 +856,58 @@
   <data name="Action.whatsappteams.assistant.edit@1.Description" xml:space="preserve"><value>Prepara asignar un asistente activo al equipo o dejar que atienda el principal.</value></data>
   <data name="Action.whatsappteams.assistant.edit@1.Field.assistantId" xml:space="preserve"><value>Asistente de este equipo</value></data>
   <data name="Action.whatsappteams.assistant.edit@1.Option.primary" xml:space="preserve"><value>Asistente principal</value></data>
+  <data name="Flow.RetainedDocument.Title" xml:space="preserve"><value>Adjuntamos tu documento</value></data>
+  <data name="Flow.RetainedDocument.Name" xml:space="preserve"><value>{0} · lo mandaste por WhatsApp</value></data>
+  <data name="Authoring.FormSummary" xml:space="preserve"><value>Borrador de formulario: {0} · {1}</value></data>
+  <data name="Authoring.CatalogSummary" xml:space="preserve"><value>Catálogo: {0} · Campos: {1} · Filas: {2}</value></data>
+  <data name="Authoring.FieldLine" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Authoring.MoreQuestions" xml:space="preserve"><value>y {0} más</value></data>
+  <data name="Authoring.CreateForm" xml:space="preserve"><value>Crear borrador</value></data>
+  <data name="Authoring.CreateCatalog" xml:space="preserve"><value>Crear catálogo</value></data>
+  <data name="Authoring.Change" xml:space="preserve"><value>Cambiar algo</value></data>
+  <data name="Authoring.FieldType.ShortText" xml:space="preserve"><value>Texto corto</value></data>
+  <data name="Authoring.FieldType.LongText" xml:space="preserve"><value>Texto largo</value></data>
+  <data name="Authoring.FieldType.Number" xml:space="preserve"><value>Número</value></data>
+  <data name="Authoring.FieldType.Date" xml:space="preserve"><value>Fecha</value></data>
+  <data name="Authoring.FieldType.Time" xml:space="preserve"><value>Hora</value></data>
+  <data name="Authoring.FieldType.Email" xml:space="preserve"><value>Correo</value></data>
+  <data name="Authoring.FieldType.YesNo" xml:space="preserve"><value>Sí o no</value></data>
+  <data name="Authoring.FieldType.Choice" xml:space="preserve"><value>Elegí una opción</value></data>
+  <data name="Authoring.FieldType.MultiChoice" xml:space="preserve"><value>Elegí varias</value></data>
+  <data name="Authoring.FieldType.Photo" xml:space="preserve"><value>Foto</value></data>
+  <data name="Authoring.FieldType.Document" xml:space="preserve"><value>Documento</value></data>
+  <data name="Authoring.FieldType.Calculation" xml:space="preserve"><value>Cálculo</value></data>
+  <data name="Authoring.FieldType.Rows" xml:space="preserve"><value>Bloque</value></data>
+  <data name="Authoring.Replaced" xml:space="preserve"><value>Esa propuesta ya cambió. Usá los botones de la última.</value></data>
+  <data name="Authoring.AskChange" xml:space="preserve"><value>Decime qué cambio, por escrito o con un audio.</value></data>
+  <data name="Authoring.ChatManual" xml:space="preserve"><value>No lo creé: este chat ya no está con el asistente.</value></data>
+  <data name="Authoring.ChatUnlinked" xml:space="preserve"><value>No lo creé: tu cuenta ya no está vinculada a este número.</value></data>
+  <data name="Authoring.NameInUse" xml:space="preserve"><value>Ya existe uno con ese nombre. Podés pedir otro nombre.</value></data>
+  <data name="Authoring.CreateUnavailable" xml:space="preserve"><value>No pude crearlo. Revisá el permiso y los datos de la propuesta.</value></data>
+  <data name="Authoring.FormCreated" xml:space="preserve"><value>Creé el borrador. Revisalo y publicalo desde la web: {0}</value></data>
+  <data name="Authoring.CatalogCreated" xml:space="preserve"><value>Creé el catálogo. Revisalo desde la web: {0}</value></data>
+  <data name="Authoring.ReviewImport" xml:space="preserve"><value>Preparé la importación para «{0}». Revisá la importación desde la web: {1}</value></data>
+  <data name="Authoring.PermissionForm" xml:space="preserve"><value>No tenés permiso para armar formularios.</value></data>
+  <data name="Authoring.PermissionCatalog" xml:space="preserve"><value>No tenés permiso para armar catálogos.</value></data>
+  <data name="Authoring.ExistingForm" xml:space="preserve"><value>Ese formulario ya existe.</value></data>
+  <data name="Authoring.ExistingCatalog" xml:space="preserve"><value>Ese catálogo ya existe.</value></data>
+  <data name="Authoring.ExistingFormLink" xml:space="preserve"><value>Ese formulario ya existe. Podés abrirlo en la web.&#10;{0}</value></data>
+  <data name="Authoring.ExistingCatalogLink" xml:space="preserve"><value>Ese catálogo ya existe. Podés abrirlo en la web.&#10;{0}</value></data>
+  <data name="Document.ChooseRecognition" xml:space="preserve"><value>¿Qué es este documento?</value></data>
+  <data name="Document.ChooseUnknown" xml:space="preserve"><value>No reconocí este documento. ¿Qué querés cargar con él?</value></data>
+  <data name="Document.ChooseList" xml:space="preserve"><value>Elegí un formulario</value></data>
+  <data name="Document.Other" xml:space="preserve"><value>Otro</value></data>
+  <data name="Document.Protected" xml:space="preserve"><value>Este PDF tiene contraseña. ¿Me mandás uno sin ella?</value></data>
+  <data name="Document.DailyLimit" xml:space="preserve"><value>Por hoy llegué al tope de documentos que puedo leer. Lo dejé para que lo revise el equipo.</value></data>
+  <data name="Document.TooManyPages" xml:space="preserve"><value>Este PDF tiene {0:N0} páginas y supera el tope de lectura. ¿Me mandás uno más corto?</value></data>
+  <data name="Document.TooManyRows" xml:space="preserve"><value>Por acá cargo planillas de hasta 50 filas. Dividila y mandámela de nuevo.</value></data>
+  <data name="Document.UnreadablePhoto" xml:space="preserve"><value>No pude leer los datos de esta foto. ¿Me mandás otra nítida, con todo el documento a la vista?</value></data>
+  <data name="Document.SpreadsheetReceived" xml:space="preserve"><value>Recibí una planilla con {0:N0} filas de «{1}».</value></data>
+  <data name="Document.DuplicateProposed" xml:space="preserve"><value>Ya me lo mandaste el {0}: completá el formulario que te mandé.</value></data>
+  <data name="Document.DuplicateConfirmed" xml:space="preserve"><value>Ya se cargó en {0} el {1}.</value></data>
+  <data name="Document.ReasonRecognized" xml:space="preserve"><value>El documento coincidió con un formulario publicado.</value></data>
+  <data name="Document.ReasonRead" xml:space="preserve"><value>Intenté leer los datos que pide ese formulario.</value></data>
+  <data name="Document.ReasonVerified" xml:space="preserve"><value>Para la propuesta, usé solo los datos que pasaron las validaciones.</value></data>
+  <data name="Document.ReasonAmbiguous" xml:space="preserve"><value>Había más de un formulario posible. Pregunté cuál correspondía.</value></data>
+  <data name="Document.ReasonUnknown" xml:space="preserve"><value>No pude reconocer el tipo de documento. Pedí que lo indiquen.</value></data>
 </root>

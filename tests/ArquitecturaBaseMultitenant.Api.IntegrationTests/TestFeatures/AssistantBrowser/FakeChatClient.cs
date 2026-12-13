@@ -38,6 +38,11 @@ internal sealed class FakeChatClient(AssistantFakeChatMetrics metrics, TimeProvi
             .Where(row => row.CallId is ProposeCallId or ReadOnlyCallId).ToArray();
         // La hora del pedido va en otro texto del mismo mensaje (0064 §9): la propuesta se lee solo de lo que escribió la persona.
         var written = input.LastOrDefault(row => row.Role == ChatRole.User)?.Contents.OfType<TextContent>().FirstOrDefault()?.Text ?? string.Empty;
+        if (written is StartHomeForm or ReviseHomeForm)
+        {
+            foreach (var update in HomeAuthoringScenario(written == ReviseHomeForm, input, options)) yield return update;
+            yield break;
+        }
         if (ActionScenario(written) is { } proposal)
         {
             if (toolResults.Length == 0)
@@ -78,6 +83,58 @@ internal sealed class FakeChatClient(AssistantFakeChatMetrics metrics, TimeProvi
         yield return new ChatResponseUpdate(ChatRole.Assistant, Text("Assistant.Fake.Suffix"));
         yield return new ChatResponseUpdate { Contents = [new UsageContent(new UsageDetails { InputTokenCount = 1, OutputTokenCount = 1, TotalTokenCount = 2 })], FinishReason = ChatFinishReason.Stop };
     }
+    private const string StartHomeForm = "Armame un formulario de control de estanterías.";
+    private const string ReviseHomeForm = "Agregá una pregunta obligatoria de fecha al formulario.";
+    private const string ProposeFormTool = "propose_form";
+
+    // Los dos pedidos pasan por el selector del turno ordinario y por la herramienta real del motor calificado.
+    private IEnumerable<ChatResponseUpdate> HomeAuthoringScenario(bool revision, ChatMessage[] input, ChatOptions? options)
+    {
+        var callId = revision ? "e25-home-form-revision" : "e25-home-form-start";
+        if (options?.Tools?.Any(tool => tool.Name == AssistantHomeAuthoringTool.Name) == true)
+        {
+            yield return HomeTool(callId + "-handoff", AssistantHomeAuthoringTool.Name,
+                new Dictionary<string, object?> { ["intent"] = revision ? "continue" : "form" });
+            yield return HomeUsage(ChatFinishReason.ToolCalls);
+            yield break;
+        }
+
+        var result = input.SelectMany(message => message.Contents).OfType<FunctionResultContent>().LastOrDefault(row => row.CallId == callId);
+        if (result is not null)
+        {
+            if (!IsAccepted(result.Result)) throw new InvalidOperationException("The Testing proposal was refused.");
+            yield return new ChatResponseUpdate(ChatRole.Assistant, Text("Assistant.Fake.Proposed"));
+            yield return HomeUsage(ChatFinishReason.Stop);
+            yield break;
+        }
+
+        if (options?.Tools?.Any(tool => tool.Name == ProposeFormTool) != true)
+            throw new InvalidOperationException("The Testing turn must offer the sealed form authoring tool.");
+        var questions = new List<object> { new { type = "shortText", label = "Estado de la estantería", required = true } };
+        if (revision) questions.Add(new { type = "date", label = "Fecha del control", required = true });
+        yield return HomeTool(callId, ProposeFormTool, new Dictionary<string, object?>
+        {
+            ["name"] = "Control de estanterías",
+            ["prefix"] = "EST",
+            ["audience"] = "employees",
+            ["submitLabel"] = "Registrar",
+            ["questions"] = questions,
+        });
+        yield return HomeUsage(ChatFinishReason.ToolCalls);
+    }
+
+    private ChatResponseUpdate HomeTool(string callId, string name, Dictionary<string, object?> arguments)
+    {
+        metrics.Tool();
+        return new ChatResponseUpdate { Role = ChatRole.Assistant, Contents = [new FunctionCallContent(callId, name, arguments)] };
+    }
+
+    private static ChatResponseUpdate HomeUsage(ChatFinishReason reason) => new()
+    {
+        Contents = [new UsageContent(new UsageDetails { InputTokenCount = 1, OutputTokenCount = 1, TotalTokenCount = 2 })],
+        FinishReason = reason,
+    };
+
     internal const string ActionMarker = "[E2E:action]";
     private const string ProposeCallId = "e2e-propose";
     private const string ReadOnlyCallId = "e2e-read-only";

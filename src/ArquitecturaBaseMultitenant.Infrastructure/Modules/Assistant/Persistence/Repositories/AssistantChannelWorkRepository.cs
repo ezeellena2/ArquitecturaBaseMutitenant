@@ -15,7 +15,8 @@ internal sealed class AssistantChannelWorkRepository(ApplicationDbContext contex
         if (tenant.TenantId is not null) throw new InvalidOperationException("Channel turn discovery requires global scope.");
         return context.Set<AssistantTurnWork>().AsNoTracking().Where(work => work.Id == turnId
                 && work.ChannelId != null && work.ScopeTenantId != null && work.ChannelConversationId != null
-                && work.EngineVersion == AssistantTurnWork.CurrentEngineVersion && work.DeadlineAtUtc <= nowUtc
+                && (work.EngineVersion == AssistantTurnWork.ChannelEngineVersion || work.EngineVersion == AssistantTurnWork.ChannelAuthoringEngineVersion)
+                && work.DeadlineAtUtc <= nowUtc
                 && (work.Status == AssistantTurnStatus.Pending || work.Status == AssistantTurnStatus.Running))
             .Select(work => new AssistantChannelExpiryRow(work.Id, work.ScopeTenantId!.Value, work.ChannelId!.Value, work.ChannelConversationId!.Value))
             .SingleOrDefaultAsync(ct);

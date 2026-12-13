@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
@@ -18,7 +19,7 @@ internal sealed class AssistantReportSheetBuilder(IAssistantReportSpreadsheet sh
     ITimeZoneService zones, TimeProvider clock)
 {
     internal const string XlsxMediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    internal const string CsvMediaType = "text/csv";
+    internal const string CsvMediaType = FileMediaTypes.Csv;
     // El nombre de una hoja de Excel: hasta 31 caracteres y sin []:*?/\.
     private const int SheetNameLength = 31;
 

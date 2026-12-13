@@ -16,6 +16,8 @@
   <data name="Forms.Catalog.ValueInvalid.DecimalNumber" xml:space="preserve"><value>Enter a number.</value></data>
   <data name="Forms.Catalog.ValueInvalid.Date" xml:space="preserve"><value>Enter a date.</value></data>
   <data name="Forms.Catalog.MoveOutOfRange" xml:space="preserve"><value>It can't move any further.</value></data>
+  <data name="Forms.Catalog.NotProposed" xml:space="preserve"><value>That catalog isn't waiting for approval.</value></data>
+  <data name="Forms.Catalog.ApprovalPending" xml:space="preserve"><value>To activate it, use “Approve and activate”.</value></data>
   <data name="Forms.Catalog.Inactive" xml:space="preserve"><value>The catalog is deactivated. Reactivate it to change its options.</value></data>
   <data name="Forms.Catalog.WrongSource" xml:space="preserve"><value>That doesn't match this catalog's source.</value></data>
   <data name="Forms.Catalog.SampleRequired" xml:space="preserve"><value>Choose a person.</value></data>
@@ -148,6 +150,8 @@
   <data name="RecordExport.Channel.web" xml:space="preserve"><value>App</value></data>
   <data name="Copy.Name" xml:space="preserve"><value>{0} (copy)</value></data>
   <data name="RecordExport.NotAsked" xml:space="preserve"><value>—</value></data>
+  <data name="Action.formcatalogs.discard@1.Name" xml:space="preserve"><value>Discard a proposed catalog</value></data>
+  <data name="Action.formcatalogs.discard@1.Description" xml:space="preserve"><value>Discards a pending proposal. Provide the catalog name to review the confirmation.</value></data>
   <data name="Action.catalogoptions.edit@1.Name" xml:space="preserve"><value>Change a catalog&#x27;s options</value></data>
   <data name="Action.catalogoptions.edit@1.Description" xml:space="preserve"><value>Adds, changes or removes options of a manual catalog. Each saved option is named by its code or its text, and anything not named stays as it is. It doesn&#x27;t change the order or import a file.</value></data>
   <data name="Action.catalogoptions.edit@1.Field.options" xml:space="preserve"><value>Options</value></data>
@@ -288,6 +292,9 @@
   <data name="Forms.Rules.PlaceholderInvalid" xml:space="preserve"><value>Question not available: remove it from the message.</value></data>
   <data name="Forms.Rules.OptionUnavailable" xml:space="preserve"><value>This option is no longer available. Choose another one.</value></data>
   <data name="Rules.OptionLabelUnavailable" xml:space="preserve"><value>The option “{0}” is gone: choose another.</value></data>
+  <data name="AuditSummary.FormDocument.Confirmed" xml:space="preserve"><value>Recorded a document in the form</value></data>
+  <data name="AuditSummary.FormDocument.Discarded" xml:space="preserve"><value>Discarded a document</value></data>
+  <data name="AuditSummary.FormDocument.Reopened" xml:space="preserve"><value>Reopened a document</value></data>
   <data name="AuditSummary.FormRecord.Corrected" xml:space="preserve"><value>Corrected a response</value></data>
   <data name="AuditSummary.FormRecord.Voided" xml:space="preserve"><value>Voided a response</value></data>
   <data name="Entity.FormRecord" xml:space="preserve"><value>a response</value></data>
@@ -297,7 +304,7 @@
   <data name="Forms.PdfDesign.Invalid" xml:space="preserve"><value>Check this part of the design.</value></data>
   <data name="Forms.Approval.NotFound" xml:space="preserve"><value>We couldn't find that approval.</value></data>
   <data name="Forms.Approval.AlreadyDecided" xml:space="preserve"><value>Someone else already decided it.</value></data>
-  <data name="Forms.Approval.OwnRecord" xml:space="preserve"><value>You can't decide a response you submitted or corrected.</value></data>
+  <data name="Forms.Approval.OwnRecord" xml:space="preserve"><value>You can't decide a response you submitted, corrected or passed from a document.</value></data>
   <data name="Forms.Approval.RoleRequired" xml:space="preserve"><value>You don't have the role that decides it.</value></data>
   <data name="Forms.Approval.ReasonRequired" xml:space="preserve"><value>Write the reason for the rejection.</value></data>
   <data name="Forms.Record.NotCorrectable" xml:space="preserve"><value>This response can no longer be corrected.</value></data>
@@ -352,7 +359,7 @@
   <data name="Forms.Document.NotFound" xml:space="preserve"><value>We couldn't find that document.</value></data>
   <data name="Forms.Document.AlreadyResolved" xml:space="preserve"><value>That document was already confirmed or discarded.</value></data>
   <data name="Forms.Document.ValidationFailed" xml:space="preserve"><value>Some values don't pass the validations.</value></data>
-  <data name="Forms.Document.Duplicate" xml:space="preserve"><value>Already loaded in {0} on {1}.</value></data>
+  <data name="Forms.Document.Duplicate" xml:space="preserve"><value>A response has already been recorded for this document.</value></data>
   <data name="Forms.Document.BudgetExhausted" xml:space="preserve"><value>Reading limit reached; it stays for review.</value></data>
   <data name="Forms.Document.InboxForbidden" xml:space="preserve"><value>You don't handle the inbox it came from.</value></data>
   <data name="Forms.Document.NotDiscarded" xml:space="preserve"><value>That document isn't discarded.</value></data>
@@ -360,7 +367,29 @@
   <data name="Forms.Proposal.NotFound" xml:space="preserve"><value>That proposal is no longer available.</value></data>
   <data name="Forms.Proposal.Replaced" xml:space="preserve"><value>A newer proposal replaced it.</value></data>
   <data name="Forms.Proposal.NameInUse" xml:space="preserve"><value>There's already one with that name.</value></data>
-  <data name="Forms.Proposal.ChatUnavailable" xml:space="preserve"><value>I didn't create it: this chat is no longer with the assistant, or your account is no longer linked to this number.</value></data>
-  <data name="Forms.Catalog.NotProposed" xml:space="preserve"><value>That catalog isn't waiting for approval.</value></data>
-  <data name="Forms.Catalog.ApprovalPending" xml:space="preserve"><value>To activate it, use “Approve and activate”.</value></data>
+  <data name="Forms.Template.ChangeReading" xml:space="preserve"><value>Document reading</value></data>
+  <data name="Forms.Document.ReadingUnavailable" xml:space="preserve"><value>This document has no reading that can be used again.</value></data>
+  <data name="Forms.Settings.Documents.Invalid.Range" xml:space="preserve">
+    <value>Choose a value between {0} and {1}.</value>
+  </data>
+  <data name="Forms.Settings.Documents.Invalid.PlatformRange" xml:space="preserve">
+    <value>Choose a value between {0} and {1}. The platform maximum is {1}.</value>
+  </data>
+  <data name="Action.forms.settings.edit@2.Name" xml:space="preserve"><value>Change form settings</value></data>
+  <data name="Action.forms.settings.edit@2.Description" xml:space="preserve"><value>Changes the file size and limits for received documents. Use “Form settings” as the target.</value></data>
+  <data name="Action.forms.settings.edit@2.Target" xml:space="preserve"><value>Form settings</value></data>
+  <data name="Action.forms.settings.edit@2.Field.maxFileMiB" xml:space="preserve"><value>Maximum file size (MB)</value></data>
+  <data name="Action.forms.settings.edit@2.Field.loadsPerSpreadsheet" xml:space="preserve"><value>Forms per spreadsheet</value></data>
+  <data name="Action.forms.settings.edit@2.Field.pdfPages" xml:space="preserve"><value>PDF pages</value></data>
+  <data name="Action.forms.settings.edit@2.Field.rereadsPerPersonPerDay" xml:space="preserve"><value>Re-reads per person and day</value></data>
+  <data name="Action.forms.settings.edit@2.Field.similarDocumentsToSuggest" xml:space="preserve"><value>Similar documents to suggest a form</value></data>
+  <data name="Action.forms.settings.edit@2.Field.proposedExpiryDays" xml:space="preserve"><value>Expire unreviewed proposals</value></data>
+  <data name="Action.forms.settings.edit@2.Field.discardedRetentionDays" xml:space="preserve"><value>Delete discarded documents</value></data>
+  <data name="Forms.Document.AutoLoadedNotice" xml:space="preserve"><value>I saved your document. The response number is {0}.</value></data>
+  <data name="Forms.Proposal.Invalid" xml:space="preserve"><value>Check the proposed value.</value></data>
+  <data name="Forms.Proposal.ChatUnavailable" xml:space="preserve"><value>The proposal is no longer available in this conversation.</value></data>
+  <data name="Action.formdocuments.discard@1.Name" xml:space="preserve"><value>Discard a document</value></data>
+  <data name="Action.formdocuments.discard@1.Description" xml:space="preserve"><value>Opens the confirmation for discarding the document in Received documents.</value></data>
+  <data name="Action.formdocuments.record@1.Name" xml:space="preserve"><value>Submit to the form</value></data>
+  <data name="Action.formdocuments.record@1.Description" xml:space="preserve"><value>Opens the document for review and confirmation. Confirming runs the form rules, which may send email or WhatsApp messages.</value></data>
 </root>

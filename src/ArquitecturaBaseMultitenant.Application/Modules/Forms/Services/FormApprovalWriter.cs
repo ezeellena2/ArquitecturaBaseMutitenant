@@ -32,12 +32,12 @@ internal sealed class FormApprovalWriter(IFormApprovalRepository approvals, Form
             // El motor ya tiene bloqueada la respuesta: dos reglas o entregas no pueden abrir otra tarea.
             if (record.State != FormRecordState.Received) return FormActionOutcome.NotApplicable;
             var submitterMayDecide = action.SubmitterMayDecide == true;
-            var failure = await roles.ApprovalFailureAsync(roleId, record, submitterMayDecide, ct);
+            var (passedBy, failure) = await roles.CheckApprovalAsync(roleId, record, submitterMayDecide, ct);
             if (failure is not null) return new FormActionOutcome(FormActionExecutionState.Failed, failure);
 
             var nowUtc = clock.GetUtcNow().UtcDateTime;
             approvals.Add(FormApprovalTask.Create(record.DefinitionId, record.Id, roleId, nowUtc,
-                submitterMayDecide, action.RejectReasonRequired != false));
+                submitterMayDecide, action.RejectReasonRequired != false, passedBy));
             record.RequestApproval();
             notices.Add();
             return FormActionOutcome.Done;

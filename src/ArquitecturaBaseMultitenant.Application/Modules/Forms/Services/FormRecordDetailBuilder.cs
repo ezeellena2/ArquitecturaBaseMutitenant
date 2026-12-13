@@ -1,6 +1,7 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -14,7 +15,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// cuándo; la conversación y su bandeja, solo si el módulo dice que quien mira puede atenderla (<see cref="IStructuredRecordOriginSource"/>).
 /// Forms no sabe de WhatsApp: sin el módulo no hay origen.
 /// </summary>
-internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStructuredRecordOriginSource origins, FormRecordMutationGuard mutation)
+internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStructuredRecordOriginSource origins,
+    FormRecordMutationGuard mutation, IFormDocumentReviewReader documents, IStructuredInboxAccess inboxes)
 {
     // Los nombres de conversationInbox, los mismos de ?inbox= en la bandeja de WhatsApp.
     private const string Customers = "customers";
@@ -26,8 +28,11 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
         ArgumentNullException.ThrowIfNull(detail);
         var isWeb = detail.Record.Channel == FormRecord.WebChannel;
         var origin = isWeb ? null : await origins.FindAsync(detail.SourceKey, ct);
+        var document = schema.OwnRespondentUserId is null && detail.SourceDocumentId is { } documentId
+            ? await documents.FindAsync(documentId, ct) : null;
+        if (document is not null && !await inboxes.CanAttendAsync(document.SourceInbox, ct)) document = null;
         var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, detail.Files,
-            [origin?.SentByUserId, detail.CorrectedByUserId, detail.VoidedByUserId, detail.PreviousApproval?.UserId],
+            [origin?.SentByUserId, detail.CorrectedByUserId, detail.VoidedByUserId, detail.PreviousApproval?.UserId, document?.ReviewedByUserId],
             detail.ItemValues, ct);
         var canChange = await mutation.CanChangeAsync(detail.Record.RespondentUserId, detail.Record.State,
             schema.OwnRespondentUserId is not null, ct);
@@ -76,6 +81,10 @@ internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStruct
                 ? new FormRecordVoidedResponse(ActorName(names, detail.VoidedByUserId), voidedAt, reason) : null,
             Rejection = detail.Rejection,
             Chain = detail.Chain,
+            SourceDocument = document is null ? null : new(document.Id, document.FileName, Name(names, document.ReviewedByUserId))
+            {
+                AutoLoadedAtUtc = document.AutoLoadedAtUtc,
+            },
             Origin = schema.OwnRespondentUserId is null && origin?.Proposed is { Count: > 0 } proposed
                 ? DescribeProposed(proposed, version.Questions, detail.OriginalValues ?? detail.Values) : null,
         };
