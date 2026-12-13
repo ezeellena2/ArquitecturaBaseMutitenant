@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
 /// <summary>Copia privada de consumo por llamada; se confirma junto con el espejo técnico.</summary>
-public sealed class AssistantUsageFact : Entity, ITenantOwned
+public sealed class AssistantUsageFact : Entity, ITenantOwned, IGrowsWithoutBound
 {
     private AssistantUsageFact() { }
     public Guid TenantId { get; private set; }

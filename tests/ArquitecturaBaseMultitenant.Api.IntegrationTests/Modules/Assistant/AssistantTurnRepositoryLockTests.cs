@@ -76,7 +76,7 @@ public sealed class AssistantTurnRepositoryLockTests
     }
 
     [Fact]
-    public async Task Reserve_uses_for_update_skip_locked_by_turn_id()
+    public async Task LockReady_uses_for_update_skip_locked_by_turn_id()
     {
         var connection = new CapturingDbConnection();
         await using var db = CreateDb(connection);
@@ -88,7 +88,7 @@ public sealed class AssistantTurnRepositoryLockTests
         var nowUtc = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
         var turnId = Guid.CreateVersion7();
 
-        var row = await repository.ReserveAsync(turnId, nowUtc, TimeSpan.FromSeconds(45), Ct);
+        var row = await repository.LockReadyAsync(turnId, nowUtc, Ct);
 
         Assert.Null(row);
         var query = Assert.Single(connection.Queries);

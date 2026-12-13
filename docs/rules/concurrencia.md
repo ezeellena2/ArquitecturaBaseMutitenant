@@ -26,6 +26,7 @@ La Api corre en dos o más copias que atienden a todas las organizaciones. Lo qu
 - **Lo que sale para una misma persona respeta su orden:** el outbox toma lo siguiente de un destinatario solo si no tiene otra salida en curso (`NOT EXISTS` sobre su `OrderingKey`, en `OutboxDispatchStore`).
 - **Una copia con otro anillo de claves no toma lo que no puede abrir:** con Wolverine lo mira el ejecutor por mensaje (`RequiresKeyRing`) y vuelve a agendar sin gastar el intento; el drenaje del outbox y de la entrada de WhatsApp consulta cada `IKeyRingReadiness` al empezar la vuelta.
 - **Un Guid v7 no ordena lo creado en el mismo milisegundo:** se ordena por un dato propio (la posición, la hora del pedido) y el `Id` va solo como último desempate.
+- **Los choques entre pedidos y copias** (E0): ningún estado compartido vive en la memoria de una clase (KAN-674: lo que vale entre copias va a PostgreSQL o Redis, y lo que es a propósito de la copia, en la lista de `SharedMemoryStateTests` con su motivo); varias filas se bloquean siempre en el orden de su clave (KAN-677: `ORDER BY` en todo `FOR UPDATE` o `FOR SHARE` que puede tomar más de una, y las de una sola fila en `RowLockSingleRowList.txt`); un lugar de `IExclusiveSlots` que se pierde corta el trabajo (KAN-678: `LeaseLost` se ata al token con `CreateLinkedTokenSource`); y los reintentos de Wolverine se alargan al azar hasta un 25 % (KAN-680: `QueuedMessageRetryPolicy.RetryJitter`; los clientes HTTP usan el jitter de Polly), para que lo que falló junto no vuelva junto.
 
 ### Tomar sin esperar
 Lo que no corre dos veces a la vez para una misma persona responde enseguida, sin esperar. Ninguna de estas formas es `AdvisoryLockExtensions`, que espera dentro de la transacción:
@@ -52,6 +53,7 @@ Lo que no corre dos veces a la vez para una misma persona responde enseguida, si
 - `VersionedContractTests` (E2): toda edición de una entidad versionada pide `version` y responde la nueva.
 - `FormPersonDataTests` (E16): guardar sin cambios compara la versión y no escribe ni audita los valores.
 - `AssistantUploadSlotTests` (E12): una segunda subida de la misma persona recibe 429 enseguida y otra persona sigue subiendo.
+- `SharedMemoryStateTests` (E0, KAN-674), `RowLockOrderTests` (E0, KAN-677), `ExclusiveSlotLeaseTests` y `ExclusiveCycleLeaseTests` (E0, KAN-678) y `QueuedMessageRetryJitterTests` (E0, KAN-680): estado en memoria, orden de los locks, `LeaseLost` atado al trabajo y reintentos desparramados.
 - `FormWorkLeaseTests` (E12) y `FormCatalogFileSlotTests` (E12): la barrera en PostgreSQL cuenta lugares por organización y en la instalación, vence sola y, tomada, se responde sin leer el archivo.
 
 ## Detalle

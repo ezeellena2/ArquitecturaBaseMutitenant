@@ -1,0 +1,154 @@
+# schema.Tabla | purga: <Job o trigger> | qué borra   ·   schema.Tabla | se conserva | motivo   ·   schema.Tabla | pendiente
+# «pendiente» solo baja (docs/rules/persistencia-ef.md). Las tablas con datos personales ya están en PersonalDataPurgeTests.
+engagement.WhatsAppConversationLinks | pendiente
+engagement.WhatsAppLinkedMessages | pendiente
+identity.ConsumerDataRetentions | pendiente
+identity.IntegrationCredentialSecrets | pendiente
+identity.MemberAccessRoles | pendiente
+identity.MessageQuotaBuckets | pendiente
+identity.WhatsAppChannelUsages | pendiente
+identity.WhatsAppChannels | pendiente
+identity.WhatsAppCodeQuotaIps | pendiente
+identity.WhatsAppCodeQuotas | pendiente
+identity.WhatsAppContacts | pendiente
+identity.WhatsAppMessages | pendiente
+identity.WhatsAppTemplateStates | pendiente
+platform.AccountRecoveryNotices | pendiente
+platform.AiKeyRingControls | pendiente
+platform.AssistantBudgetAlerts | pendiente
+platform.AssistantBudgetMonths | pendiente
+platform.AssistantFinancialCalls | pendiente
+platform.AssistantFinancialOperations | pendiente
+platform.AssistantModelPrices | pendiente
+platform.AssistantNoticeAcceptances | pendiente
+platform.AssistantOrganizationPolicies | pendiente
+platform.AssistantPlatformKeyDailyQuotas | pendiente
+platform.AssistantPlatformProviderIssues | pendiente
+platform.AssistantPlatformSettings | pendiente
+platform.AssistantSnapshotRetentionIndices | pendiente
+platform.AssistantTurnWorks | pendiente
+platform.BankEntities | pendiente
+platform.CacheTagVersions | pendiente
+platform.Countries | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.CountryTranslations | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.CultureTranslations | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.Cultures | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.Currencies | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.CurrencyTranslations | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.DataProtectionKeys | pendiente
+platform.FormMetaCallCounters | pendiente
+platform.FormPlatformSettings | pendiente
+platform.FormPublicationWorks | pendiente
+platform.FormTemplateCategories | pendiente
+platform.FormTemplateUsages | pendiente
+platform.FormTemplateVersions | pendiente
+platform.FormTemplates | pendiente
+platform.LegalDocumentContents | pendiente
+platform.LegalDocuments | pendiente
+platform.PlatformAssistantAttachments | pendiente
+platform.PlatformAssistantConversationActivities | pendiente
+platform.PlatformAssistantConversations | pendiente
+platform.PlatformAssistantDurableOperations | pendiente
+platform.PlatformAssistantFileCleanups | pendiente
+platform.PlatformAssistantMessages | pendiente
+platform.PlatformAssistantTurns | pendiente
+platform.PlatformAssistantUsageDaily | pendiente
+platform.PlatformStoredFiles | pendiente
+platform.PlatformWhatsAppBots | pendiente
+platform.PlatformWhatsAppChatFiles | pendiente
+platform.PlatformWhatsAppChatMessages | pendiente
+platform.PlatformWhatsAppChats | pendiente
+platform.PlatformWhatsAppTeamNotices | pendiente
+platform.PlatformWhatsAppTeams | pendiente
+platform.PlatformWhatsAppTemplates | pendiente
+platform.RateLimitCounters | purga: RateLimitCounterCleanupJob | al vencer la ventana
+platform.ReservedTenantSlugs | pendiente
+platform.TaxIdTypeTranslations | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.TaxIdTypes | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.TenantCounters | pendiente
+platform.TenantDomains | pendiente
+platform.TenantFeatures | pendiente
+platform.TimeZoneCountries | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.TimeZoneTranslations | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.TimeZones | se conserva | catálogo de referencia del seed: no crece con el uso
+platform.WhatsAppPlatformSettings | pendiente
+platform.WhatsAppRates | pendiente
+tenant.AssistantAgents | pendiente
+tenant.AssistantAttachments | pendiente
+tenant.AssistantAudios | pendiente
+tenant.AssistantConversationActivities | pendiente
+tenant.AssistantConversations | pendiente
+tenant.AssistantDocumentWorkResults | pendiente
+tenant.AssistantDurableOperations | pendiente
+tenant.AssistantFileCleanups | pendiente
+tenant.AssistantKnowledge | pendiente
+tenant.AssistantMessages | pendiente
+tenant.AssistantOrganizationProviderIssues | pendiente
+tenant.AssistantOrganizationSettings | pendiente
+tenant.AssistantOwnKeyDailyQuotas | pendiente
+tenant.AssistantProposals | pendiente
+tenant.AssistantReports | pendiente
+tenant.AssistantTurns | pendiente
+tenant.AssistantUsageDaily | pendiente
+tenant.AssistantUsageFacts | pendiente
+tenant.AuditEntries | pendiente
+tenant.Companies | pendiente
+tenant.CompanyMemberships | pendiente
+tenant.FormActionDeliveryEvents | pendiente
+tenant.FormActionExecutions | pendiente
+tenant.FormActionRecipients | pendiente
+tenant.FormApprovalTasks | pendiente
+tenant.FormAuthoringOutcomes | pendiente
+tenant.FormCatalogFieldReferences | pendiente
+tenant.FormCatalogItems | pendiente
+tenant.FormCatalogReferences | pendiente
+tenant.FormCatalogs | pendiente
+tenant.FormDashboardSettings | pendiente
+tenant.FormDefinitionStates | pendiente
+tenant.FormDefinitions | pendiente
+tenant.FormDocumentCorrections | pendiente
+tenant.FormDocuments | pendiente
+tenant.FormMissingTopicReporters | pendiente
+tenant.FormMissingTopics | pendiente
+tenant.FormOrganizationSettings | pendiente
+tenant.FormPdfDesigns | pendiente
+tenant.FormPersonDataDefinitions | pendiente
+tenant.FormPersonDataValues | pendiente
+tenant.FormPublications | pendiente
+tenant.FormRecordCatalogFields | pendiente
+tenant.FormRecordDocuments | pendiente
+tenant.FormRecordFiles | pendiente
+tenant.FormRecordRowValues | pendiente
+tenant.FormRecordValues | pendiente
+tenant.FormRecords | pendiente
+tenant.FormRuleSets | pendiente
+tenant.FormSuggestionSets | pendiente
+tenant.FormSuggestionTargets | pendiente
+tenant.FormVersions | pendiente
+tenant.FormWorkLeases | pendiente
+tenant.IntegrationCredentialRoles | pendiente
+tenant.IntegrationCredentials | pendiente
+tenant.IntegrationFeedback | pendiente
+tenant.RoleAssignments | pendiente
+tenant.Roles | pendiente
+tenant.StoredFileLinks | pendiente
+tenant.StoredFiles | pendiente
+tenant.TenantSettings | pendiente
+tenant.WhatsAppAssistantActions | pendiente
+tenant.WhatsAppBots | pendiente
+tenant.WhatsAppBroadcastRecipients | pendiente
+tenant.WhatsAppBroadcasts | pendiente
+tenant.WhatsAppChatFiles | pendiente
+tenant.WhatsAppChatMessages | pendiente
+tenant.WhatsAppChatModeChanges | pendiente
+tenant.WhatsAppChats | pendiente
+tenant.WhatsAppCustomers | pendiente
+tenant.WhatsAppFlowBindings | pendiente
+tenant.WhatsAppFlowSessions | pendiente
+tenant.WhatsAppInboxAttention | pendiente
+tenant.WhatsAppOrganizationSettings | pendiente
+tenant.WhatsAppTeamNotices | pendiente
+tenant.WhatsAppTeams | pendiente
+tenant.WhatsAppTemplates | pendiente
+tenant.WhatsAppUnansweredTopicReporters | pendiente
+tenant.WhatsAppUnansweredTopics | pendiente

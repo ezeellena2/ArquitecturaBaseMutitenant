@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
 /// <summary>Entrega por destinatario. La dirección y el texto armado se reciben cifrados y se pueden purgar sin borrar la ejecución.</summary>
-public sealed class FormActionRecipient : Entity, ITenantOwned, IVersioned
+public sealed class FormActionRecipient : Entity, ITenantOwned, IVersioned, IGrowsWithoutBound
 {
     public const string ReviewedFailureCode = "Reviewed";
     public const string NoLongerInRoleFailureCode = "NoLongerInRole";

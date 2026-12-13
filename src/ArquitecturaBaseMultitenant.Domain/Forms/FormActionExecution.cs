@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// o avisar una frenada, según su estado); nula, no tiene nada que hacer. <see cref="Attempts"/> cuenta las fallas de la etapa
 /// en curso y vuelve a cero al empezar otra.
 /// </summary>
-public sealed class FormActionExecution : Entity, ITenantOwned, IVersioned
+public sealed class FormActionExecution : Entity, ITenantOwned, IVersioned, IGrowsWithoutBound
 {
     private FormActionExecution() { }
 

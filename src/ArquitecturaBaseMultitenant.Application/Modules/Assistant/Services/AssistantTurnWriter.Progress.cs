@@ -13,8 +13,8 @@ internal sealed partial class AssistantTurnWriter
         if (loaded.IsFailure) return loaded.Error;
         var (_, work) = loaded.Value;
         if (work.StopRequested || work.DeadlineAtUtc <= clock.GetUtcNow().UtcDateTime) return AssistantErrors.TurnInProgress;
-        work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
-        return Result.Success();
+        // KAN-708: un lease vencido que perdió su lugar no se renueva; el latido falla y el turno vuelve a la fila.
+        return await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct) ? Result.Success() : AssistantErrors.TurnInProgress;
     }
     internal async Task<Result> CheckpointAsync(Guid id, Guid lease, string? delta, AssistantCallUsage? counts, bool ended, CancellationToken ct)
     {
@@ -33,7 +33,8 @@ internal sealed partial class AssistantTurnWriter
             Append(turn, "delta", new AssistantDeltaEventResponse(id, turn.Sequence + 1, delta));
         }
         if (ended) work.EndCall();
-        work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
+        // Lo que ya respondió el proveedor se guarda igual; sin lugar, el lease no se renueva y el próximo latido falla.
+        await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         return Result.Success();
     }
     internal async Task<Result> ToolStateAsync(Guid id, Guid lease, string key, string label, AssistantToolState state, CancellationToken ct)
@@ -43,7 +44,7 @@ internal sealed partial class AssistantTurnWriter
         var (turn, work) = loaded.Value;
         if (work.StopRequested) return AssistantErrors.TurnInProgress;
         Append(turn, "tool", new AssistantToolEventResponse(id, key, state, label));
-        work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
+        await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         return Result.Success();
     }
     /// <summary>Ata los sujetos de una herramienta al turno y a su mensaje; <paramref name="also"/> escribe con ellos, como la propuesta.</summary>

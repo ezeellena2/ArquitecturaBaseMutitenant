@@ -1,0 +1,57 @@
+# Clase base (sin «ArquitecturaBaseMultitenant.») | por qué existe. Solo baja (docs/rules/capas-y-flujo.md).
+Api.Authorization.PermissionResourceNotFoundAttribute | atributo que responde 404 por un recurso ajeno; lo extiende el del archivo de chat
+Api.Controllers.ConversationTopicsControllerBase | las mismas rutas para los temas de Formularios y de WhatsApp
+Api.Json.NormalizedStringJsonConverter | el conversor que además deja vaciar reutiliza el que normaliza
+Api.Modules.Assistant.Contracts.AssistantStreamHttpResponse | unión cerrada de los eventos del stream
+Api.Modules.Assistant.Controllers.AssistantControllerBase | las mismas rutas para persona, empresa y plataforma
+Api.Modules.Forms.Contracts.FormCatalogLookupHttpQuery | consulta que extiende la paginada por ids
+Api.Modules.Integrations.Contracts.IntegrationCredentialDetailHttpResponse | el detalle agrega campos a la fila del listado
+Api.Modules.WhatsApp.Controllers.OrganizationWhatsAppConversationsControllerBase | rutas comunes de las conversaciones de una organización
+Api.Modules.WhatsApp.Controllers.WhatsAppConversationsControllerBase | las mismas rutas para organización y plataforma
+Api.Modules.WhatsApp.Controllers.WhatsAppTeamsControllerBase | las mismas rutas para organización y plataforma
+Api.Modules.WhatsApp.Controllers.WhatsAppTemplatesControllerBase | las mismas rutas para organización y plataforma
+Api.Uploads.UploadQueue | la cola de subidas que cada módulo registra con su tope
+Api.Uploads.UploadSlotAttribute | filtro único de admisión de subidas; cada módulo pone su tope y sus errores
+Application.Common.Pagination.CursorRequest | forma común de una lectura por cursor
+Application.Common.Pagination.PagedIdsRequest | listado paginado que además filtra por ids
+Application.Common.Pagination.PagedRequest | forma común de todo listado paginado
+Application.Common.Validation.CursorRequestValidator`1 | topes comunes de una lectura por cursor
+Application.Common.Validation.PagedRequestValidator`1 | topes comunes de todo listado paginado
+Application.Models.Capabilities.CapabilityData | unión cerrada de los datos de una capacidad
+Application.Models.Idempotency.IdempotentReplayResponse | unión cerrada de lo que se repite de una operación idempotente
+Application.Models.Notifications.AccountNotice | unión cerrada de los avisos a una cuenta
+Application.Models.StructuredData.StructuredDocumentContent | unión cerrada del contenido de un documento
+Application.Modules.Assistant.Models.AssistantQuickDataResponse | unión cerrada de los datos rápidos del Asistente
+Application.Modules.Assistant.Models.AssistantToolData | unión cerrada de los datos de las herramientas
+Application.Modules.Forms.Models.FormRecordValueResponse | unión cerrada de los valores de una respuesta
+Application.Modules.WhatsApp.Models.WhatsAppFormChoiceResponse | la elección de formulario que otra respuesta extiende
+Application.Services.ConversationTopics.ConversationTopicActionSource`1 | la misma fuente de acciones para los temas de Formularios y de WhatsApp
+Application.Services.ConversationTopics.ConversationTopicService`1 | el mismo caso de uso para los temas de Formularios y de WhatsApp
+Domain.Assistant.AssistantAttachmentBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.Assistant.AssistantConversationActivityBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.Assistant.AssistantConversationBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.Assistant.AssistantDurableOperationBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.Assistant.AssistantMessageBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.Assistant.AssistantTurnBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.Common.ConversationTopic | el tema de conversación que Formularios y WhatsApp guardan en sus tablas
+Domain.Common.ConversationTopicReporter | quién reportó un tema, en la tabla de cada módulo
+Domain.Common.Entity | identidad e igualdad de toda entidad
+Domain.Common.ValueObject | igualdad por valor
+Domain.Files.StoredFileBase | el mismo archivo en la tabla de la organización y en la de plataforma
+Domain.Forms.FormRecordStoredValue | el mismo valor guardado en la respuesta y en sus renglones
+Domain.Idempotency.DurableIdempotencyBindingBase | la misma idempotencia durable en las dos tablas
+Domain.Results.Error | el error de negocio; ValidationError agrega los campos
+Domain.Results.Result | Result<T> agrega el valor
+Domain.WhatsApp.WhatsAppBotBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.WhatsApp.WhatsAppChatBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.WhatsApp.WhatsAppChatFileBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.WhatsApp.WhatsAppChatMessageBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.WhatsApp.WhatsAppTeamBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.WhatsApp.WhatsAppTeamNoticeBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.WhatsApp.WhatsAppTemplateBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Infrastructure.Identity.Deletion.AccountDeletionParticipant | el contrato común de los que participan en la baja de una cuenta
+Infrastructure.Modules.Assistant.Persistence.Repositories.AssistantTurnStore | deja usar sin genéricos el repositorio de turnos
+Infrastructure.Modules.Assistant.Persistence.Repositories.AssistantTurnStore`2 | el mismo repositorio de turnos para organización y plataforma
+Infrastructure.Persistence.Interceptors.BeforeSaveInterceptor | un solo recorrido del guardado para los interceptores que sellan
+Infrastructure.Persistence.Repositories.ConversationTopicStore`2 | el mismo repositorio para los temas de Formularios y de WhatsApp
+Infrastructure.Reports.ReportDatasetQuery`1 | paginado y filtros comunes de cada conjunto de datos de reportes

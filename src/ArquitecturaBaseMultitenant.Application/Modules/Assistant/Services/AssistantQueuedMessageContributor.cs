@@ -34,7 +34,7 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
                 runsAsPlatform: true,
                 queue: QueueName,
                 executionTimeout: ExecutionTimeout(options.Value),
-                fairness: QueuedMessageFairness.Bounded("Un turno por pregunta de una persona, con el cupo diario del Asistente por organización y por persona."));
+                fairness: QueuedMessageFairness.Bounded("Un turno por pregunta de una persona, con el cupo diario del Asistente por organización y por persona, y hasta las consultas a la vez de cada organización y de la clave de Plataforma (KAN-708): la que no tiene lugar espera fuera de la cola."));
         }
     }
 

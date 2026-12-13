@@ -408,18 +408,21 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     /// <summary>El tope de Meta por 24 horas; null, sin tope.</summary>
     public int? MessagingLimit { get; set; }
     public Error? MessagingLimitFailure { get; set; }
+    /// <summary>Corre cuando Meta ya creó una plantilla en la cuenta, antes de responder: lo que pasa a la par.</summary>
+    public Func<string, Task>? AfterCreate { get; set; }
 
     public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct) =>
         Task.FromResult(MessagingLimitFailure is { } failure ? Result.Failure<int?>(failure) : Result.Success(MessagingLimit));
 
-    public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct)
+    public async Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct)
     {
         Assert.False(string.IsNullOrEmpty(token));
-        if (CreateFailures.TryGetValue(wabaId, out var accountFailure)) return Task.FromResult(Result.Failure<WhatsAppMetaTemplate>(accountFailure));
-        if (Failure is { } failure) return Task.FromResult(Result.Failure<WhatsAppMetaTemplate>(failure));
+        if (CreateFailures.TryGetValue(wabaId, out var accountFailure)) return Result.Failure<WhatsAppMetaTemplate>(accountFailure);
+        if (Failure is { } failure) return Result.Failure<WhatsAppMetaTemplate>(failure);
         Created.Enqueue((wabaId, submission));
-        return Task.FromResult(Result.Success(new WhatsAppMetaTemplate(Interlocked.Increment(ref next).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            submission.MetaName, submission.MetaLanguage, WhatsAppTemplateStatus.Pending, submission.Category, null)));
+        if (AfterCreate is { } after) await after(wabaId);
+        return Result.Success(new WhatsAppMetaTemplate(Interlocked.Increment(ref next).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            submission.MetaName, submission.MetaLanguage, WhatsAppTemplateStatus.Pending, submission.Category, null));
     }
 
     public Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct)
