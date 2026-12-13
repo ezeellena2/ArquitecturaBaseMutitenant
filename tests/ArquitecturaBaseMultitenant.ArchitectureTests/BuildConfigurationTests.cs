@@ -138,6 +138,8 @@ public sealed partial class BuildConfigurationTests
     [InlineData("<NuGetAuditMode>direct</NuGetAuditMode>")]
     [InlineData("<NoWarn>$(NoWarn);NU1903</NoWarn>")]
     [InlineData("<WarningsNotAsErrors>NU1901;NU1902</WarningsNotAsErrors>")]
+    [InlineData("<WarningsNotAsErrors>\n  NU1903\n</WarningsNotAsErrors>")]
+    [InlineData("<NoWarn>\n  $(NoWarn);\n  NU1903\n</NoWarn>")]
     [InlineData("<PackageReference Include=\"Newtonsoft.Json\" NoWarn=\"NU1904\" />")]
     [InlineData("<TreatWarningsAsErrors>false</TreatWarningsAsErrors>")]
     [InlineData("-p:NuGetAudit=false")]
@@ -151,6 +153,7 @@ public sealed partial class BuildConfigurationTests
     [InlineData("<NuGetAudit>true</NuGetAudit>")]
     [InlineData("<NuGetAuditLevel>low</NuGetAuditLevel>")]
     [InlineData("<WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>")]
+    [InlineData("<NoWarn>$(NoWarn);CS1591</NoWarn>\n<WarningsAsErrors>\n  NU1903\n</WarningsAsErrors>")]
     [InlineData("<NuGetAudit Condition=\"'$(Configuration)' == 'Release'\">true</NuGetAudit>")]
     [InlineData("<NuGetAuditSuppress Include=\"https://github.com/advisories/GHSA-xxxx-xxxx-xxxx\" />")]
     [InlineData("<!-- Fijada por un aviso de NuGetAudit (NU1903). -->")]
@@ -381,10 +384,10 @@ public sealed partial class BuildConfigurationTests
     private static partial Regex ActionReference();
 
     // Después del nombre va «=» o «:» (CLI o YAML) o el cierre de la etiqueta XML, con atributos como Condition o sin ellos.
-    // Los avisos NU19xx cuentan solo en NoWarn o WarningsNotAsErrors: en WarningsAsErrors siguen siendo errores.
+    // Los avisos NU19xx cuentan solo en NoWarn o WarningsNotAsErrors: en WarningsAsErrors siguen siendo errores. El valor puede ocupar varias líneas.
     [GeneratedRegex(@"\bNuGetAudit\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?true\b)[^<\s]+|\bNuGetAuditLevel\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?low\b)[^<\s]+"
         + @"|\bNuGetAuditMode\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?all\b)[^<\s]+|TreatWarningsAsErrors\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*[""']?false\b"
-        + @"|\b(?:NoWarn|WarningsNotAsErrors)\b[^<\r\n]*?\bNU19\d\d\b|<auditSources\b",
+        + @"|\b(?:NoWarn|WarningsNotAsErrors)\b[^<]*?\bNU19\d\d\b|<auditSources\b",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex AuditWeakening();
 
