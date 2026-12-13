@@ -69,7 +69,8 @@ public static class WhatsAppModule
         services.AddScoped<IStructuredDocumentOriginGuard>(provider => provider.GetRequiredService<WhatsAppFormDocumentSource>());
         services.AddScoped<IWhatsAppFormDocumentService, WhatsAppFormDocumentService>();
         services.AddScoped<IQueuedMessageConsumer<Models.PrepareWhatsAppFormDocument>>(provider => provider.GetRequiredService<IWhatsAppFormDocumentService>());
-        services.AddScoped<IQueuedMessageConsumer<Models.DownloadChatMedia>>(provider => provider.GetRequiredService<IWhatsAppChatFileService>());
+        // El consumidor del turno es el común de Infrastructure (AddOrganizationTurn); el módulo aporta su trabajo (ADR 0080).
+        services.AddScoped<IOrganizationTurnWork<Models.DownloadChatMedia>>(provider => provider.GetRequiredService<IWhatsAppChatFileService>());
         services.AddScoped<WhatsAppChatAudioPolicy>();
         services.AddScoped<WhatsAppChatAudioWriter>();
         services.AddScoped<IWhatsAppChatAudioService, WhatsAppChatAudioService>();

@@ -11,11 +11,11 @@ Panorama de la plantilla B2B + B2C. Una persona tiene una cuenta y elige Persona
 | Datos | PostgreSQL 18 + EF Core 10 (Npgsql). Una base, esquemas `platform`, `identity`, `tenant`, `public_site` y `engagement` |
 | Identidad | ASP.NET Core Identity (solo usuarios, sin roles de Identity) + OpenIddict 7 (servidor y validación en la misma Api) |
 | Validación | FluentValidation 12 |
-| Caché | Redis como única caché compartida entre instancias, detrás de `HybridCache` sin copia local y con generaciones durables (Etapa 9, [ADR 0052](../decisions/0052-cache-compartida-redis.md)) |
+| Caché | Redis como única caché compartida entre instancias, detrás de `HybridCache` sin copia local y con generaciones durables ([ADR 0052](../decisions/0052-cache-compartida-redis.md)) |
 | Orquestación local | Aspire 13.6 (AppHost + ServiceDefaults) |
 | Observabilidad | `Microsoft.Extensions.Logging` + OpenTelemetry (sin Serilog) |
 | Tests | xUnit v3, Testcontainers (`postgres:18.x`), NetArchTest + Mono.Cecil, `FakeTimeProvider`, dobles a mano (sin Moq ni FluentAssertions) |
-| Build | `TreatWarningsAsErrors`, `AnalysisLevel=10.0-recommended`, `EnforceCodeStyleInBuild`, BannedApiAnalyzers, Central Package Management; el CI verifica el formato con `dotnet format --verify-no-changes` antes de compilar (E9) |
+| Build | `TreatWarningsAsErrors`, `AnalysisLevel=10.0-recommended`, `EnforceCodeStyleInBuild`, BannedApiAnalyzers, Central Package Management; el CI verifica el formato con `dotnet format --verify-no-changes` (§22) |
 
 Las versiones son las mismas de `Directory.Packages.props`. `NodaTime` no se usa: alcanza con `TimeZoneInfo` e IDs IANA.
 
@@ -30,14 +30,16 @@ ArquitecturaBaseMultitenant.slnx
 │  ├─ ArquitecturaBaseMultitenant.Api               → Application, Infrastructure (solo Program.cs), ServiceDefaults
 │  ├─ ArquitecturaBaseMultitenant.ServiceDefaults   (IsAspireSharedProject)
 │  └─ ArquitecturaBaseMultitenant.AppHost           → Api (recurso Aspire)
-└─ tests/
-   ├─ ArquitecturaBaseMultitenant.Domain.UnitTests
-   ├─ ArquitecturaBaseMultitenant.Application.UnitTests
-   ├─ ArquitecturaBaseMultitenant.Api.IntegrationTests   (Api + persistencia + RLS, con Testcontainers)
-   └─ ArquitecturaBaseMultitenant.ArchitectureTests
+├─ tests/
+│  ├─ ArquitecturaBaseMultitenant.Domain.UnitTests
+│  ├─ ArquitecturaBaseMultitenant.Application.UnitTests
+│  ├─ ArquitecturaBaseMultitenant.Api.IntegrationTests   (Api + persistencia + RLS, con Testcontainers)
+│  └─ ArquitecturaBaseMultitenant.ArchitectureTests
+└─ tools/
+   └─ ArquitecturaBaseMultitenant.RealE2ESetup          (prepara la base aislada del E2E real)
 ```
 
-**`tools/` solo tiene el soporte del E2E real** (`RealE2ESetup`, que prepara su base aislada), nunca algo para operar ([ADR 0017](../decisions/README.md), enmienda del 2026-10-03):
+**`tools/` solo tiene el soporte del E2E real**, nunca algo para operar ([ADR 0017](../decisions/README.md)):
 - El primer operador de plataforma sale del seed (`Seed:PlatformOwner`), como el `InitialAdmin` de la base.
 - El rol de base de datos en runtime lo crea el bootstrap de desarrollo, o el DBA en producción.
 - Las migraciones fuera de Development se aplican con un migration bundle.
@@ -52,7 +54,7 @@ Lo verifica `ArchitectureTests`.
 |---|---|---|
 | Domain | nada | entidades, value objects, `<Entidad>Errors`, `Result`, catálogos de permisos, enums; `CurrencyCode` valida sintaxis y `Money.Round(minorUnits)` recibe un dato |
 | Application | Domain, FluentValidation, algunos `Microsoft.Extensions.*` (lista blanca en `ApplicationPackagesTests`) | interfaces y servicios de casos de uso, modelos `*Request/*Response/*Row`, validadores, puertos de persistencia e integración, resources |
-| Infrastructure | Application, Domain | EF Core, `ApplicationDbContext`, interceptores, repositorios, readers, Identity, OpenIddict, correo, WhatsApp, outbox, workers, caché, RLS |
+| Infrastructure | Application, Domain | EF Core, `ApplicationDbContext`, interceptores, repositorios, readers, Identity, OpenIddict, correo, outbox, colas y trabajos programados, caché, RLS, y la parte técnica de cada módulo |
 | Api | Application, Infrastructure (solo desde `Program.cs`), ServiceDefaults | controllers, contratos HTTP, autorización, adaptadores de la petición, manejo de errores, hosting del SPA |
 
 **El recorrido de un request de negocio es fijo:**
@@ -124,14 +126,14 @@ AppHost orquesta el entorno; ServiceDefaults reúne observabilidad y health.
 | Capa | Punto de entrada | Qué registra |
 |---|---|---|
 | Application | `AddApplication()` | Un `<Área>Registration.cs` por área en `Services/<Área>/`, con sus options (`BindConfiguration + ValidateDataAnnotations + ValidateOnStart`) y cada servicio y helper con `AddScoped`, uno por uno y una sola vez; validadores (`AddValidatorsFromAssembly(includeInternalTypes: true)`), `IRequestValidator` y `ReferenceDataService` (los puertos viven aquí, los implementa Infrastructure) |
-| Infrastructure | `AddInfrastructure(cfg, env)` | `JsonReferenceDataCatalog` para los cinco puertos y `TryAddSingleton(TimeProvider.System)`, sin base. `ReferenceDataReader`/HybridCache y `ReferenceDataSeeder` se suman al adaptador JSON, que sigue registrado; se agregan `TenantContext` (scoped, un registro para `ITenantContext` y otro para `ITenantScope`), interceptores (en orden: TenantStamp → SoftDelete → Auditable → AuditTrail → CacheTagCollector; más TenantConnection y, en la transacción, CacheGenerationInterceptor), `AddDbContext`, `IUnitOfWork`, repositorios, readers y los subregistros `AddIdentityServices`, `AddOpenIddictServer`, `AddMessaging`, `AddCaching` (Redis desde `ConnectionStrings:cache`, salvo en el exportador OpenAPI). Los módulos se registran aparte, con su `AddWhatsAppModule()`, `AddAssistantModule()` y `AddFormsModule()` en cada capa, llamados desde `Program.cs` |
+| Infrastructure | `AddInfrastructure(cfg, env)` | `TryAddSingleton(TimeProvider.System)`; `TenantContext` (scoped, un registro para `ITenantContext` y otro para `ITenantScope`); los interceptores, en orden: TenantConnection → TenantStamp → SoftDelete → Auditable → AuditTrail → CacheTagCollector → CacheGenerationInterceptor (avanza las generaciones en la transacción) → `AfterCommitInterceptor` (corre lo que un helper dejó para después del commit, como los avisos en vivo); `AddDbContext`, `IUnitOfWork`, repositorios, readers y los subregistros `AddIdentityServices`, `AddOpenIddictServer`, `AddMessaging`, `AddQueues`, `AddScheduling`, `AddCaching` (Redis desde `ConnectionStrings:cache`). Los cinco puertos de referencia los implementa `ReferenceDataReader`, que lee la base con caché; `JsonReferenceDataCatalog` solo alimenta a `ReferenceDataSeeder` y, en el exportador OpenAPI, que arma el host sin base, atiende los puertos. Los módulos se registran aparte, con su `AddWhatsAppModule()`, `AddAssistantModule()`, `AddFormsModule()` en cada capa y `AddIntegrations().AddIntegrationsModule().AddIntegrationsApiModule()` (Integraciones y su servidor MCP), llamados desde `Program.cs` |
 | Api | `AddPresentation()` | ProblemDetails, `GlobalExceptionHandler`, autorización (policy provider y handlers), localización, rate limiting, OpenAPI, `AddControllers` con un solo `ConfigureJson` |
 
 - Sin Scrutor y sin registrar por reflexión.
 - Lifetimes:
   - **scoped**: servicios, repositorios, readers, `TenantContext` y `CurrentUser`;
   - **singleton**: `TimeProvider`, clientes HTTP tipados, `CacheKeys` y parsers sin estado.
-- Un worker (`BackgroundService`) crea su propio scope por unidad de trabajo y fija el tenant con `ITenantScope`.
+- Un trabajo de fondo corre en su propio scope y fija la organización con `ITenantScope`: lo hacen `QueuedMessageRunner` para los mensajes y `TenantJobRunner` para los trabajos por reloj (§21).
 
 ## 8. Contexto de la petición
 
@@ -172,14 +174,14 @@ Un ApplicationDbContext compone el núcleo y los contribuidores instalados. Los 
 
 - OpenIddict 7 corre como **servidor en la misma Api**:
   - Authorization Code + PKCE (obligatorio) + refresh tokens. Sin client credentials.
-  - Endpoints `connect/authorize|token|logout|userinfo|revoke`.
+  - Endpoints `connect/authorize|token|logout|userinfo|revoke|introspect` (`AuthServerDefaults`).
   - Scopes `openid profile email offline_access api`.
 - **Un solo cliente público, `web`**, para el SPA. El área la decide el claim `access`: `consumer` → espacio personal y páginas públicas; `business` → la organización; `platform` → el backoffice. `SubdomainApplicationManager<TApplication>`, registrado como genérico abierto de OpenIddict, conserva las URI fijas y delega a `SubdomainRedirectUriValidator` únicamente los retornos dinámicos de `web`: `/auth/callback`, `/silent-renew.html` y `/` para la salida. Exige una etiqueta válida sobre el host, esquema y puerto del issuer, sin userinfo, query ni fragmento, con publicación activa y no bloqueada; también amplía la búsqueda de cliente para salir sin `client_id`. No guarda comodines ni desactiva validaciones del protocolo.
 - **El issuer es fijo** (el dominio principal). Desde un subdominio, `authorize` y `logout` son navegaciones al dominio principal, donde vive la cookie de `/connect`; el canje del código, la renovación y `userinfo` van a `/connect/*` del propio origen del subdominio (multitenancy.md §5).
-- **Recuperación silenciosa en un subdominio:** `ConnectController` usa `GetActiveUserAsync` para `consumer` con `prompt=none`; una cuenta sin espacio personal recibe `login_required` sin crearlo. El ingreso interactivo conserva el alta, y Business mantiene `SelectAccessAsync` para recordar la organización al cambiar de perfil en silencio. La CSP amplía sólo `frame-ancestors` de `/connect/authorize` y `frame-src` del HTML de un subdominio con el esquema y puerto del issuer; las demás directivas y respuestas no cambian. `SubdomainTests` recorre PKCE, issuer y claims, token/userinfo/refresh/revocación del propio origen, salida con y sin cliente/hint y límites de publicación; `SecurityHeadersTests` fija la apertura limitada.
-- Duraciones: código 5 min, access token 15 min, refresh 30 días con rotación. `EnableTokenEntryValidation` permite la revocación inmediata.
+- **Recuperación silenciosa en un subdominio:** `ConnectController` usa `GetActiveUserAsync` para `consumer` con `prompt=none`; una cuenta sin espacio personal recibe `login_required` sin crearlo. El ingreso interactivo conserva el alta, y Business mantiene `SelectAccessAsync` para recordar la organización al cambiar de perfil en silencio. La CSP amplía sólo `frame-ancestors` de `/connect/authorize` y `frame-src` del HTML de un subdominio con el esquema y puerto del issuer; las demás directivas y respuestas no cambian.
+- Duraciones configurables en `Authentication:Lifetimes` (`SessionLifetimeOptions`); por defecto, código 5 min, access token 15 min, refresh 30 días con rotación y cookie del navegador 30 días. `EnableTokenEntryValidation` permite la revocación inmediata.
 - **Claims** (`OpenIdPrincipalFactory`): `sub`, `name`, `email`, `access` (`consumer` | `business` | `platform`) y el tenant del acceso activo: `tenant_id` y `tenant_kind` (`personal` | `business`). `access`, `tenant_id` y `tenant_kind` viajan tanto en el access token como en el id token firmado: el SPA lee este último para elegir la ruta del acceso activo. **Ni los permisos ni los roles viajan en el token**: se consultan en vivo, con caché.
-- Cookies de Identity solo para `/account` y `/connect` (HttpOnly, Secure, SameSite Lax). La Api usa bearer. Desde la E9 una política única (`CookiePolicyExtensions`) deja toda cookie de la Api Secure, HttpOnly, SameSite Lax como mínimo y sin `Domain`: ninguna se amplía a los subdominios. La de correlación de Google es Lax, porque Google vuelve con un GET de navegación a `/signin-google`.
+- Cookies de Identity solo para `/account` y `/connect` (HttpOnly, Secure, SameSite Lax). La Api usa bearer. Una política única (`CookiePolicyExtensions`) deja toda cookie de la Api Secure, HttpOnly, SameSite Lax como mínimo y sin `Domain`: ninguna se amplía a los subdominios. La de correlación de Google es Lax, porque Google vuelve con un GET de navegación a `/signin-google`.
 - La cookie de cada ingreso lleva un identificador aleatorio de sesión de navegador. Cada autorización OpenIddict conserva ese identificador; al salir se revocan todas las autorizaciones y refresh tokens de esa sesión, incluidos los accesos anteriores, sin cerrar las sesiones de otros dispositivos. La renovación conserva el identificador de autorización.
 - La autorización conserva también `access` y, si corresponde, `tenant_id`, para que `TokenRevoker` pueda revocar un acceso o una organización. `RevokeTenantAsync` consulta las autorizaciones de la organización con búsqueda indexada (`IX_OpenIddictAuthorizations_TenantId`), sin recorrer las de otras organizaciones.
 - Si la renovación del token falla, el SPA inicia una autorización con `prompt=login`: `ConnectController` presenta el formulario aunque la cookie de Identity siga viva y quita ese prompt del `returnUrl` interno. Tras verificar el código, el authorize reanudado usa la cookie nueva sin volver al formulario.
@@ -189,9 +191,9 @@ Los recorridos de ingreso, Google, métodos, invitaciones, enlaces y recuperaci�
 
 ## 14. Autorización
 
-[Permisos](../rules/permisos.md) define los cuatro catálogos, la autorización por acceso y empresa y sus policies. [Roles](../features/roles.md) explica los alcances de organización y empresa. [Plataforma](../features/plataforma.md) define los permisos individuales de operadores. Los tokens identifican el acceso y los permisos se consultan en vivo. `ResourceNotFoundResultHandler` devuelve 404 cuando la autorización indica que la empresa queda fuera de la organización activa. Cada requisito lee una sola vez cada proyección de permisos (base de la 12).
+[Permisos](../rules/permisos.md) define los cuatro catálogos, la autorización por acceso y empresa y sus policies. [Roles](../features/roles.md) explica los alcances de organización y empresa. [Plataforma](../features/plataforma.md) define los permisos individuales de operadores. Los tokens identifican el acceso y los permisos se consultan en vivo. `ResourceNotFoundResultHandler` devuelve 404 cuando la autorización indica que la empresa queda fuera de la organización activa. Cada requisito lee una sola vez cada proyección de permisos.
 
-**La campana** (base de la 12, [Identidad](../features/identidad.md#la-campana)): `GET /api/notifications` y marcar leído, en los tres accesos. Los avisos no se guardan: cada área, y cada módulo en su registro, aporta una fuente `INotificationSource` (sufijo `NotificationSource`) que lee con el alcance de quien mira; `NotificationService` las junta de a una, deja afuera la que falla y guarda solo qué abrió cada cuenta (`identity.NotificationReads`, global; se borra con la cuenta y a los 90 días).
+**La campana** ([Identidad](../features/identidad.md#la-campana)): `GET /api/notifications` y marcar leído, en los tres accesos. Los avisos no se guardan: cada área, y cada módulo en su registro, aporta una fuente `INotificationSource` (sufijo `NotificationSource`) que lee con el alcance de quien mira; `NotificationService` las junta de a una, deja afuera la que falla y guarda solo qué abrió cada cuenta (`identity.NotificationReads`, global; se borra con la cuenta y a los 90 días).
 
 ## 15. WhatsApp: un módulo quitable
 
@@ -199,17 +201,36 @@ Los recorridos de ingreso, Google, métodos, invitaciones, enlaces y recuperaci�
 
 ## 16. Pipeline HTTP (`Program.cs`)
 
-```
-UseForwardedHeaders → UseSecurityHeaders → UseCookiePolicy → UseRequestLocalization → UseExceptionHandler
-→ UseStatusCodePages → InstalledModuleRouteMiddleware → UseAuthentication → TenantResolutionMiddleware
-→ RequestLogScopeMiddleware → TenantTelemetryMiddleware → PublicSiteResolutionMiddleware → RateLimitMiddleware → LegalAcceptanceMiddleware
-→ FeatureGateMiddleware → UseAuthorization → UseRequestTimeouts
-→ (Development: OpenAPI y Swagger UI | resto: UseHsts) → UseHttpsRedirection
-→ UseStaticFiles (si hay wwwroot) → MapDefaultEndpoints → MapControllers → UseSpaFallback
-```
+El orden es el de `Program.cs`:
 
-Todo middleware que pueda cortar con un error va después de `UseStatusCodePages`.
-Antes del pipeline, `Program.cs` prepara la base: en Development, el bootstrap (roles, base ICU y migraciones); fuera de él, la validación del rol de runtime; y el seed, salvo en Testing. `FeatureGateMiddleware`  oculta con 404 un módulo apagado después de validar el acceso y antes de autorizar ([modulos-habilitados](../rules/modulos-habilitados.md)).
+| # | Paso | Para qué |
+|---|---|---|
+| 1 | `UseForwardedHeaders` | la IP y el esquema reales detrás del proxy |
+| 2 | `UseSecurityHeaders` y la política de cookies (`CookiePolicyExtensions`) | encabezados y cookies de toda respuesta (§19) |
+| 3 | `UseRequestLocalization` | la cultura del pedido, de las de `ICultureCatalog` |
+| 4 | `UseExceptionHandler` · `UseStatusCodePages` | ProblemDetails; todo lo que puede cortar con un error va después |
+| 5 | `InstalledModuleRouteMiddleware` | 404 a las rutas de un módulo que no está instalado |
+| 6 | `IntegrationCredentialMiddleware` | solo en el POST del transporte MCP: autentica la credencial de integración y fija su alcance y su cuota antes de leer el cuerpo |
+| 7 | `UseAuthentication` | |
+| 8 | `PlatformLiveNoticeSessionMiddleware` | solo en la ruta de avisos en vivo de Plataforma, que se autentica con su cookie |
+| 9 | `UseOpsDashboard` | el tablero `/ops/hangfire`, en una rama propia: no pasa por cuotas, aceptación legal ni módulos |
+| 10 | `RateLimitMiddleware` (`PreTenancy`) | primera pasada de cuotas: IP (o IP pública en el sitio público), identidad firmada y los perfiles de ruta por IP o identidad, antes de consultar la organización o el sitio público |
+| 11 | `TenantResolutionMiddleware` | la organización del claim, con la membresía activa verificada |
+| 12 | `RateLimitMiddleware` (`Tenant`) | segunda pasada: la cuota de la organización, solo con la membresía ya validada |
+| 13 | `RequestLogScopeMiddleware` · `TenantTelemetryMiddleware` | ids de persona y organización en los logs y la telemetría |
+| 14 | `PublicSiteResolutionMiddleware` | el sitio del subdominio, solo en rutas `[PublicSite]` |
+| 15 | `LegalAcceptanceMiddleware` | frena a quien debe aceptar una versión nueva de los términos |
+| 16 | `FeatureGateMiddleware` | 404 a un módulo apagado, después de validar el acceso y antes de autorizar ([modulos-habilitados](../rules/modulos-habilitados.md)) |
+| 17 | `UseAuthorization` · `UseRequestTimeouts` | |
+| 18 | OpenAPI y Swagger UI en Development; `UseHsts` en el resto · `UseHttpsRedirection` | |
+| 19 | `UseStaticFiles` (si hay wwwroot) | |
+| 20 | `MapDefaultEndpoints` · `MapControllers` · `MapIntegrationsMcp` · `UseSpaFallback` | `/health` y `/alive`, los controllers, el servidor MCP en `/mcp` y el `index.html` del SPA para lo demás |
+
+Las cuotas van en dos pasadas para que un pedido sin organización válida no llegue a consultarla, y para que la cuota de una organización cuente solo a sus miembros activos.
+
+Con el argumento `PdfInspectionWorker.Command`, el mismo ejecutable inspecciona un PDF en un proceso aparte y termina, sin armar la Api.
+
+Antes del pipeline, `Program.cs` prepara la base: en Development, el bootstrap (roles, base ICU y migraciones); fuera de él, la validación del rol de runtime; y el seed, salvo en Testing.
 
 `PublicSiteResolutionMiddleware` resuelve el host solo si el endpoint declara `[PublicSite]`. `PublicSiteReader` une la página pública con la organización, sin ignorar filtros ni cambiar el contexto privado: exige página publicada, sin bloqueo de moderación, organización Business activa y slug no reservado. Las rutas privadas no consultan ese reader.
 
@@ -218,10 +239,10 @@ Antes del pipeline, `Program.cs` prepara la base: en Development, el bootstrap (
 - **Logging:** `[LoggerMessage]` obligatorio (`CA1848` como warning, que rompe el build). Nunca se registran códigos, tokens, enlaces, emails completos ni teléfonos. Cada log de negocio lleva un scope con `TenantId`.
 - **OpenAPI:** `/openapi/v1.json` y Swagger UI solo en Development. El build exporta `docs/contracts/openapi.json` con `Microsoft.Extensions.ApiDescription.Server`, como en ArquitecturaBase; el front lo usa para generar sus tipos. El CI falla si el archivo commiteado no coincide con el generado.
 - **Health:** `/health` agrega los chequeos de disponibilidad y `/alive` comprueba la vida del proceso. `dead-letters` degrada `/health` si hay fallas recientes en la cola de muertos. El muestreo corre cada 60 s con la conexión de Messaging y el chequeo HTTP lee la última muestra en memoria. `Queues:DeadLetterHealthWindowMinutes` fija la ventana (15 min por defecto). El rol de runtime se valida una sola vez al arrancar.
-- **Varias copias (E10):** la Api corre en dos o más copias para todas las organizaciones. `/health` guarda su resultado dos segundos, así un sondeo frecuente no agota la base, y la actualización que comparten los sondeos corta a los 5 s con Unhealthy; su chequeo de la base usa un pool aparte de una sola conexión, y el pool de cada copia queda por debajo del límite del servidor. Los proxies de confianza se declaran con `KnownProxies` o `KnownNetworks`; con uno mal configurado, todas las organizaciones comparten la cuota de una sola dirección. Hoy `ForwardedHeadersExtensions` no obliga a declararlos al arrancar fuera de Development y Testing: esa guarda (y la confianza en el ingress interno de Container Apps con `ForwardLimit = 1`, [runbook](../operations/runbook.md)) es de la tarea B6 de la E10. El apagado da 30 s (`HostOptions:ShutdownTimeout`, con margen para `OutboxOptions`: 15 s + 10 s < 30 s), y el envío de un correo tiene su plazo dentro de ese margen. Cada trabajo de fondo que borra o avisa corre una vez entre copias ([concurrencia](../rules/concurrencia.md)).
-- **Rate limiting (cuotas, E9):** [ficha](../rules/cuotas.md).
-  - `RateLimitMiddleware` corre después de autenticar y de resolver la organización. Toda petición a `/api` cuenta a la vez en `ip` (`publicIp` en el sitio público), `identity` y `tenant`; cada ruta suma su perfil (`loginCode`, `loginVerify`, `invitationPreview`, `invitationAccept` y los de los módulos). Quedan afuera los assets, los probes y `/connect`.
-  - Las doce cuotas las guarda la configuración de Plataforma. Redis admite cada pedido con un script, en ventanas fijas UTC; sin Redis cuenta PostgreSQL, con continuidad en los dos sentidos.
+- **Varias copias:** la Api corre en dos o más copias para todas las organizaciones. `/health` guarda su resultado dos segundos, así un sondeo frecuente no agota la base, y la actualización que comparten los sondeos corta a los 5 s con Unhealthy; su chequeo de la base usa un pool aparte de una sola conexión, y el pool de cada copia queda por debajo del límite del servidor. Los proxies de confianza se declaran en `ForwardedHeaders` con `KnownProxies` o `KnownNetworks`, o con `TrustAll` para un ingress que no expone la Api, sin combinarlo con las listas (`ForwardedHeadersExtensions`, con `ForwardLimit = 1`); con uno mal configurado, todas las organizaciones comparten la cuota de una sola dirección. La guarda que impide arrancar sin declararlos fuera de Development y Testing está pendiente (E10, [runbook](../operations/runbook.md)). El apagado da 30 s (`HostOptions:ShutdownTimeout`, con margen para `OutboxOptions`: 15 s + 10 s < 30 s), y el envío de un correo tiene su plazo dentro de ese margen. Cada trabajo de fondo que borra o avisa corre una vez entre copias ([concurrencia](../rules/concurrencia.md)).
+- **Rate limiting (cuotas):** [ficha](../rules/cuotas.md).
+  - `RateLimitMiddleware` corre en dos pasadas (§16): antes de resolver la organización cuenta `ip` (`publicIp` en el sitio público) e `identity`, y después, `tenant`. Cada ruta suma su perfil en la pasada que corresponde a su partición. Quedan afuera los assets, los probes y `/connect`.
+  - Los perfiles son los de `RateLimitProfile`, y sus valores los guarda la configuración de Plataforma. Redis admite cada pedido con un script, en ventanas fijas UTC; sin Redis cuenta PostgreSQL, con continuidad en los dos sentidos.
   - Un 429 sale como ProblemDetails `Security.RateLimit.Exceeded` con `retryAfter` en segundos y `Retry-After`; el webhook conserva su código. `shared/api/httpClient` del front lo convierte en `ApiError.retryAfterSeconds` para la cuenta regresiva del botón.
 - **Caché:** Redis es la única caché ([ficha](../rules/cache.md), [ADR 0052](../decisions/0052-cache-compartida-redis.md)). Toda lectura pasa por `SharedCache` desde una caché del inventario cerrado; la clave lógica sale de `CacheKeys` con su alcance (`t:{tenantId}:` privado, `s:{businessTenantId}:` página pública, `u:{userId}:` identidad y accesos, `p:` plataforma) y la física lleva la aplicación, el ambiente, la versión del esquema y las generaciones de sus etiquetas. El commit que cambia los datos avanza esas generaciones (`CacheGenerationInterceptor`) y después las invalida; nadie invalida a mano. Sin Redis, la lectura va a PostgreSQL y `/health` responde 200 en Degraded, así la copia sigue en el tráfico; si Redis acepta la conexión y no contesta, su chequeo se corta a los 2 s, antes del tope de 5 s de `/health` ([ADR 0058](../decisions/0058-sin-redis-la-copia-sigue-en-el-trafico.md)); `/alive` no lo incluye.
 
@@ -238,9 +259,9 @@ DisplayFormatter recibe cultura y zona explícitas. El [catálogo común de form
 ## 19. Front y hosting
 
 - El SPA vive en `../ArquitecturaBaseMutitenantFront`. El SPA y la Api se sirven desde el **mismo origen en cada host**, el dominio principal y cada `<slug>.plataforma.com`: en producción desde wwwroot, con DNS y certificado comodín; en desarrollo, con el proxy de Vite por host (`*.localtest.me`). **No hay CORS**, tampoco en los subdominios.
-- `BackendPrefixes` es una lista a mano, y se atiende igual en todos los hosts: `/api`, `/account`, `/connect`, `/signin-google`, `/.well-known`, `/webhooks`, `/health` y `/alive`. También reserva `/swagger` y `/openapi` para que fuera de Development devuelvan 404 en vez del SPA; sus endpoints y el proxy de Vite solo existen en Development. Un prefijo nuevo se suma ahí, al `SpaHostingTests` y al `server.proxy` de `vite.config.ts`.
+- Los prefijos del back son una lista a mano, `SpaExtensions.BackendPrefixes`, y se atienden igual en todos los hosts; lo demás cae en el SPA. Incluye `/swagger` y `/openapi` para que fuera de Development devuelvan 404 en vez del SPA. Un prefijo nuevo se suma ahí, al `SpaHostingTests` y al `server.proxy` de `vite.config.ts` ([prefijo de backend](../guides/prefijo-de-backend.md)).
 - En desarrollo, el issuer es `https://localtest.me:5174/`: AppHost pasa el mismo valor a Api, Vite y RealE2ESetup. Los callbacks fijos son del dominio principal; los dinámicos conservan origen y puerto del subdominio publicado. Google registra `https://localtest.me:5174/signin-google`. No se siembran sitios de ejemplo en Development.
-- **Encabezados (E9):** toda respuesta, también los 4xx y 5xx, lleva `X-Content-Type-Options`, `Referrer-Policy`, una `Permissions-Policy` que apaga cámara, micrófono, ubicación, pagos, USB y sensores, y la CSP. Fuera de Development, HSTS dura un año e incluye los subdominios, donde viven las páginas públicas de las organizaciones. La CSP se arma por directivas, sin scripts en línea ni eval y con `object-src 'none'`; los estilos en línea de los componentes son la única excepción y viven solo en `style-src`. Un módulo suma orígenes https a `script-src`, `frame-src` o `connect-src` con `IContentSecurityPolicySource`, y el núcleo los valida al arrancar: WhatsApp aporta el SDK y los marcos de Meta.
+- **Encabezados:** toda respuesta, también los 4xx y 5xx, lleva `X-Content-Type-Options`, `Referrer-Policy`, una `Permissions-Policy` que apaga cámara, micrófono, ubicación, pagos, USB y sensores, y la CSP. Fuera de Development, HSTS dura un año e incluye los subdominios, donde viven las páginas públicas de las organizaciones. La CSP se arma por directivas, sin scripts en línea ni eval y con `object-src 'none'`; los estilos en línea de los componentes son la única excepción y viven solo en `style-src`. Un módulo suma orígenes https a `script-src`, `frame-src` o `connect-src` con `IContentSecurityPolicySource`, y el núcleo los valida al arrancar: WhatsApp aporta el SDK y los marcos de Meta.
 - La arquitectura del front está en `../ArquitecturaBaseMutitenantFront/docs/architecture/frontend.md`.
 
 ## 20. Reglas de datos que se aplican solas
@@ -251,58 +272,49 @@ Los archivos privados de Organización y Plataforma se registran en `StoredFiles
 
 ## 21. Trabajos de fondo
 
-Lo que dispara un hecho es un mensaje de Wolverine que sale con el commit, y lo que corre por reloj es un trabajo recurrente de Hangfire que corre una vez entre copias ([trabajos-de-fondo](../rules/trabajos-de-fondo.md), [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). Las dos librerías viven solo en Infrastructure y Api; Application ve los puertos de `Interfaces/Integrations/Messaging/`. No nace ningún `PeriodicWorker` nuevo: los 23 de hoy se migran con KAN-398. Qué trabajos existen, por qué y cómo aguantan la escala: [trabajos de fondo](trabajos-de-fondo.md).
+Lo que dispara un hecho es un mensaje de Wolverine que sale con el commit, y lo que corre por reloj es un trabajo recurrente de Hangfire que corre una vez entre copias ([trabajos-de-fondo](../rules/trabajos-de-fondo.md), [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). Las dos librerías viven solo en Infrastructure y Api; Application ve los puertos de `Interfaces/Integrations/Messaging/`. Qué mensajes y trabajos existen: [trabajos de fondo](trabajos-de-fondo.md).
 
-**Un mensaje.** El mensaje lleva solo ids, enums, números, `bool` y fechas UTC; se declara una vez, con una identidad estable que nunca se reusa, y lo consume un servicio de Application:
+**Un mensaje.** El mensaje lleva solo ids, enums, números, `bool` y fechas UTC; se declara una vez, con una identidad estable que nunca se reusa, y lo consume un servicio de Application. Extracto de `Application/Services/Files/StoredFileQueuedMessageContributor.cs`:
 
 ```csharp
-public sealed record DeleteStoredFiles(Guid? TenantId, IReadOnlyList<Guid> FileIds) : IQueuedMessage;
-
-public sealed class FilesMessageContributor : IQueuedMessageContributor
-{
-    public IEnumerable<QueuedMessageDefinition> Messages =>
-    [
-        QueuedMessageDefinition.For<DeleteStoredFiles>(
-            "files.delete-stored",
-            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(10), TimeSpan.FromHours(2))),
-    ];
-}
-
-// Dentro de ExecuteInTransactionAsync: el sobre se guarda con el commit o desaparece con el rollback.
-await messageQueue.SendAsync(new DeleteStoredFiles(tenantId, fileIds), ct);
-
-// El consumidor: ya corre dentro de ITenantScope.Enter(message.TenantId), con su OperationLog y su IUnitOfWork.
-public Task<Result> ConsumeAsync(DeleteStoredFiles message, CancellationToken ct) => ...;
+QueuedMessageDefinition.For<DeleteStoredFiles>("files.delete-stored-files",
+    [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)]),
 ```
+
+Se encola dentro de `ExecuteInTransactionAsync`, así el sobre se guarda con el commit o desaparece con el rollback, y el consumidor ya corre dentro de `ITenantScope.Enter(message.TenantId)`, con su `OperationLog` y su `IUnitOfWork`.
 
 El consumidor se registra como `IQueuedMessageConsumer<DeleteStoredFiles>` y el contributor como `IQueuedMessageContributor`. Wolverine solo ve el adaptador genérico de Infrastructure (`Queues/QueuedMessageConsumerAdapter.cs`), y el ejecutor (`Queues/QueuedMessageRunner.cs`) abre el scope, entra a la organización, no reintenta un `Result` fallido y guarda la falla saneada. El mismo mensaje puede llegar dos veces: el consumidor comprueba si ya lo hizo.
 
-**Un trabajo.** Vive en Infrastructure, con id `<área>.<qué>` y un cron en UTC, y se registra con `AddScheduledJob<T>()`; si recorre organizaciones, usa `TenantJobRunner`:
+**Un trabajo.** Vive en Infrastructure, con id `<área>.<qué>` y un cron en UTC, y se registra con `AddScheduledJob<T>()`; si recorre organizaciones, usa `TenantJobRunner`. Extracto de `Infrastructure/Files/StoredFileSafetyNetJob.cs`:
 
 ```csharp
-public sealed class StoredFileSafetyNetJob(TenantJobRunner runner) : IScheduledJob
+internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, ...) : IScheduledJob
 {
     public static string Id => "files.safety-net";
-    public static string Cron => "15 3 * * *";
 
-    public Task RunAsync(CancellationToken ct) =>
-        runner.RunActiveBusinessesAsync((services, token) => ..., ct);
-}
-
-services.AddScheduledJob<StoredFileSafetyNetJob>();
+    public static string Cron => "8 * * * *";
 ```
 
 Hangfire guarda siempre la misma llamada, `ScheduledJobDispatcher.RunAsync(id, ct)`, sin reintentos y con `[SkipWhenRunning]`, que toma un advisory lock por id en una conexión sin pool y lo suelta al terminar o si la copia se cae. Al arrancar, el catálogo se sincroniza, y un id que una copia vieja no conoce se saltea.
 
-**El presupuesto de conexiones** sale de `DatabaseConnections`, que arma una cadena por uso con su `ApplicationName` y su tope (`Database:Pools`):
+**El presupuesto de conexiones** sale de `DatabaseConnections`, que arma una cadena por uso (la app, las lecturas propias de la caché, Wolverine, Hangfire y la salud) con su `ApplicationName` y el tope de `DatabasePoolOptions` (`Database:Pools`; los valores, en [configuración](../operations/configuracion.md)). Los locks de los trabajos por reloj usan una cadena aparte sin pool, a lo sumo una conexión por worker de Hangfire. El número final de conexiones y de copias se fija con el despliegue (E10). Los esquemas `messaging` y `hangfire` quedan fuera del modelo de EF, son de `mt_owner` y `mt_app` tiene solo DML; el tablero de Hangfire se describe en el [manual de operación](../operations/runbook.md#el-tablero-de-trabajos-opshangfire).
 
-| Uso | Tope por copia |
-| --- | --- |
-| La app (EF, idempotencia, barrera de formularios y outbox) | 10 |
-| Lecturas en scope propio de `SharedCache` (`mt-cache`) | 4 |
-| Wolverine (`messaging`), con la conexión que escucha | 3 |
-| Hangfire (`hangfire`) | 2 |
-| La salud | 1 |
-| Los locks de los recurrentes, sin pool | uno por worker de Hangfire |
+## 22. Qué corre el CI
 
-El número final de conexiones y de copias lo fija la E10 B7. Los esquemas `messaging` y `hangfire` quedan fuera del modelo de EF, son de `mt_owner` y `mt_app` tiene solo DML; el tablero de Hangfire se describe en el [manual de operación](../operations/runbook.md#el-tablero-de-trabajos-opshangfire).
+`.github/workflows/ci.yml` corre en cada PR y en cada push a `main`; un push nuevo a un PR corta la corrida vieja de ese PR. Usa solo el checkout del back ([arnés](arnes.md#5-el-arnés-se-verifica-a-sí-mismo)). Los trabajos corren a la vez:
+
+| Trabajo | Qué hace |
+|---|---|
+| Verificar formato | `dotnet format --verify-no-changes` sobre la solución |
+| Compilar y tests rápidos | los tests del generador de datos de referencia, los `*.test.mjs` de los arneses y del reparto de la integración, el detector `realinear-docs` (informativo: no frena), `dotnet build` en Release, la comparación de `docs/contracts/openapi.json` y `assistant-actions.json` con los generados, y los tests de Domain, Application y Architecture |
+| Integración, en cuatro partes | cada parte compila los tests de integración y corre un cuarto de las clases, repartidas según lo que tardaron en la última medición (`Support/repartir-clases.mjs`), con el Docker del runner para Testcontainers |
+| `build-and-test` | junta el resultado de los anteriores en un solo check |
+| Avisar si main queda en rojo | solo en un push a `main`: abre el issue «main en rojo» si falla, y lo cierra cuando el último commit de `main` vuelve a verde |
+
+Los tests corren con `--hangdump`: si ninguno avanza en 10 minutos, se corta la corrida y queda el volcado como artefacto.
+
+| Otro workflow | Cuándo | Qué hace |
+|---|---|---|
+| `docs-site.yml` | push a `main` que toca `docs/` o `scripts/docs-site/` | prueba el convertidor, arma la web, la valida con la CLI de Mintlify y la deja en la rama `docs-site` |
+| `bot-pruebas.yml` | cambios en `.github/bot/` o en los workflows del bot | los tests del orquestador del bot |
+| `bot-planificar.yml` · `bot-programar.yml` | a mano o desde Jira | el [bot de desarrollo](../guides/bot-de-desarrollo.md) |

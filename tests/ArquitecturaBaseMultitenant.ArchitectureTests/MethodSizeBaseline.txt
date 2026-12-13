@@ -145,7 +145,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Webhook/WhatsApp
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppCloudClient.FormNotices.cs | WhatsAppCloudClient.CheckFormNoticeAsync(IServiceProvider, Guid, WhatsAppOutboundMessage, WhatsAppOutboundFormNotice, WhatsAppSendingChannelRow, CancellationToken) | 33 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppFlowClient.cs | WhatsAppFlowClient.DownloadAndHashFlowAssetAsync(string, string, CancellationToken) | - | 71
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppGraphClient.cs | WhatsAppGraphClient.StartSignupAsync(WhatsAppSignupInput, Func<IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlySet<string>>>, CancellationToken) | - | 65
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs | WhatsAppInfrastructureModule.AddWhatsAppModule(IServiceCollection, IConfiguration) | - | 159
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs | WhatsAppInfrastructureModule.AddWhatsAppModule(IServiceCollection, IConfiguration) | - | 161
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptionsValidator.cs | WhatsAppOptionsValidator.Validate(string?, WhatsAppOptions) | 38 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Interceptors/AuditTrailInterceptor.cs | AuditTrailInterceptor.PrepareAuditEntries(DbContext, IReadOnlyCollection<RoleAssignmentTrail.RoleSetChange>, IReadOnlyDictionary<Guid, string>) | - | 63
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/PersistenceRegistration.cs | PersistenceRegistration.AddPersistence(IServiceCollection, IConfiguration) | - | 148
@@ -159,7 +159,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/TenantIsolationMo
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Seed/PlatformSeeder.cs | PlatformSeeder.SeedAsync(PlatformOwnerSeed?, ReferenceDataSeedSnapshot, CancellationToken) | 28 | 92
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/UnitOfWork.cs | UnitOfWork.ExecuteInTransactionAsync<1>(Func<CancellationToken, Task<TResult>>, CommitPolicy, CancellationToken) | - | 64
 src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuedMessageCatalog.cs | QueuedMessageCatalog..ctor(IEnumerable<IQueuedMessageContributor>, IEnumerable<QueuedMessageListenerRegistration>?, bool) | - | 78
-src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs | QueuesRegistration.AddQueues(IServiceCollection, IConfiguration, IHostEnvironment) | - | 71
+src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs | QueuesRegistration.AddQueues(IServiceCollection, IConfiguration, IHostEnvironment) | - | 74
 src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobCatalogSync.cs | ScheduledJobCatalogSync.SyncCoreAsync(bool, bool, CancellationToken) | - | 77
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/InvitationCommand.cs | InvitationCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 97
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/PlatformCommand.cs | PlatformCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 86

@@ -6,9 +6,13 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Registra el vínculo y la descarga durable junto con el mensaje de atención.</summary>
-internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository files, IMessageQueue queue, IPayloadProtector protector,
-    WhatsAppModulePolicy modules)
+/// <summary>
+/// Registra el vínculo junto con el mensaje de atención. La descarga queda pendiente en la fila y, si la organización no
+/// tiene un turno vigente, encola uno (ADR 0080 §1, <see cref="IOrganizationTurnQueue"/>): una ráfaga de 600 fotos deja 600
+/// filas y un solo turno. Si la transacción no se confirma, la marca queda sin turno hasta que vence y lo retoma el rescate.
+/// </summary>
+internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository files, IMessageQueue queue, IOrganizationTurnQueue turns,
+    IPayloadProtector protector, WhatsAppModulePolicy modules)
 {
     public string? Unprotect(string? cipher) => cipher is null ? null : protector.Unprotect(cipher);
 
@@ -26,7 +30,7 @@ internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository fil
             : WhatsAppChatFile.Inbound(message, mediaId, source.MediaMimeType, source.MediaSha256, name);
         files.Add(link);
         if (link.CanDownload)
-            await queue.SendAsync(new DownloadChatMedia(tenantId, message.ChatId, message.Id), ct);
+            await turns.TrySendAsync(id => new DownloadChatMedia(tenantId, id), TimeSpan.Zero, ct);
         else if (tenantId is not null && message.MediaKind == WhatsAppMediaKind.Audio &&
             await modules.IsAssistantCurrentEnabledAsync(ct))
             await queue.SendAsync(new TranscribeWhatsAppChatAudio(tenantId, message.ChatId, message.Id), ct);

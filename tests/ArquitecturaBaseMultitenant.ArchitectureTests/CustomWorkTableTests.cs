@@ -22,12 +22,23 @@ public sealed class CustomWorkTableTests
         "ArquitecturaBaseMultitenant.Infrastructure.Identity.ApplicationUser",
     };
 
+    // ADR 0080 §3 (KAN-669): la tabla de los ítems de un mensaje PerOrganizationTurn lleva su intento y su próxima vez, y nada
+    // más. QueuedMessageFairnessArchitectureTests exige que sean justo los ItemTypes de un turno declarado.
+    private static readonly HashSet<string> OrganizationTurnItemTypes = new(StringComparer.Ordinal)
+    {
+        "ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChatFileBase",
+        "ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChatFile",
+        "ArquitecturaBaseMultitenant.Domain.WhatsApp.PlatformWhatsAppChatFile",
+    };
+
     [Fact]
     public void Domain_and_persisted_entities_do_not_introduce_new_custom_work_tables_or_polling_columns()
     {
         var violations = CheckedTypes()
             .SelectMany(FindWorkViolations)
             .Where(violation => !FrozenHistoricalWorkTypes.Contains(violation.OwnerFullName))
+            .Where(violation => !(OrganizationTurnItemTypes.Contains(violation.OwnerFullName)
+                && violation.Reason == "property NextAttemptAtUtc"))
             .Select(violation => $"{violation.OwnerFullName}: {violation.Reason}")
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)

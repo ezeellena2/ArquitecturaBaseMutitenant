@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Files;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -90,6 +91,9 @@ public sealed class WhatsAppChatFilePolicyTests
         public Task<Guid?> FindChannelAsync(WhatsAppInbox? inbox, Guid chatId, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<WhatsAppInbox?> FindLinkedBusinessInboxAsync(StoredFileReadTarget target, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<WhatsAppDueChatMediaTargetsRow> FindDueChatMediaTargetsAsync(DateTime dueBeforeUtc, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 

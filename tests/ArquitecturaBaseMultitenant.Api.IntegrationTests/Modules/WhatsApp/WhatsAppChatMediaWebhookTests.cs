@@ -30,10 +30,14 @@ public sealed class WhatsAppChatMediaWebhookTests
         Assert.Null(skipped.MediaType);
 
         var pending = WhatsAppChatFile.Inbound(message, "123", "text/plain", "digest", " private-name ");
-        pending.ScheduleRetry();
+        Assert.Equal(message.CreatedAtUtc, pending.NextAttemptAtUtc);
+        pending.ScheduleRetry(message.CreatedAtUtc.AddSeconds(30));
+        Assert.Equal(1, pending.Attempts);
         pending.Fail();
-        pending.ScheduleRetry();
+        pending.ScheduleRetry(message.CreatedAtUtc.AddMinutes(1));
         Assert.Equal(WhatsAppChatFileLinkState.Failed, pending.State);
+        Assert.Equal(1, pending.Attempts);
+        Assert.Null(pending.NextAttemptAtUtc);
         Assert.Null(pending.MetaMediaId);
         Assert.Null(pending.Sha256);
         Assert.Null(pending.DeclaredFileName);

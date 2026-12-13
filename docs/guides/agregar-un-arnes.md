@@ -16,7 +16,7 @@
    - `auto` cuando hay **una** respuesta inequívoca; trae un `parche` (`reemplazar`, `borrar-linea`, `insertar-linea`, `crear-archivo`, `escribir-archivo`, `borrar-archivo`);
    - `modelo` cuando hace falta criterio; trae `contexto` (±5 líneas) y los `candidatos`;
    - `humano` cuando es una decisión de producto o un cambio de código: no se toca y va al informe con la pregunta concreta.
-5. **Escribí `instrucciones.md`** (las mismas para los dos motores) y, si el arnés usa el modelo, copiá `resultado.schema.json` de `realinear-docs`.
+5. **Escribí `instrucciones.md`** (las mismas para los dos motores) y, si el arnés usa el modelo, copiá `resultado.schema.json` de `realinear-docs`. `ignorados.json` arranca vacío: ahí anota el script, por su `id`, lo que el modelo descartó, para no volver a mostrarlo.
 6. **Probalo con `--detectar`** sobre el repo real y ajustá los detectores hasta que casi no haya falsos positivos: cada falso positivo gasta tokens del modelo.
 7. **Sumá la fila** al catálogo de `scripts/arneses/README.md`.
 
