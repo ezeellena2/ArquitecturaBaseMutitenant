@@ -45,6 +45,6 @@
 ## Lo verifica
 - `estado-docs.test.mjs` (E11): los detectores del arnés `estado-docs` (carpeta, estado, el estado cerrado de una decisión, largo, huérfanos y anuncios vencidos).
 - `HarnessTests` (E0): el formato y los enlaces de las fichas, y `ClosedStages` igual en los dos repos.
-- `build.test.mjs` controla menú, guías, casos y capturas. `impacto.test.mjs` prueba el control por cambio que usan el coordinador, Git y CI.
+- `build.test.mjs` (E0) controla menú, guías, casos y capturas. `impacto.test.mjs` (E0) prueba el control por cambio que usan el coordinador, Git y CI.
 ## Detalle
 [Arnés](../architecture/arnes.md) · [arneses ejecutables](../../scripts/arneses/README.md)

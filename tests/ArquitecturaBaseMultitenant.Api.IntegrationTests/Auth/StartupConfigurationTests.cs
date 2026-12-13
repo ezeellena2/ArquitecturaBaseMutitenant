@@ -34,7 +34,7 @@ public sealed class StartupConfigurationTests
     }
 
     // Los datos de cada instalación van en user-secrets o variables de entorno, nunca en los json versionados
-    // (configuracion.md §2): el ClientId de Google, la cuenta de Gmail y los ids de Meta.
+    // (docs/despliegue/secretos.md): el ClientId de Google, la cuenta de Gmail y los ids de Meta.
     private static readonly string[] InstallationKeys =
     [
         "Authentication:Google:ClientId",

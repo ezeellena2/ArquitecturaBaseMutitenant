@@ -46,7 +46,7 @@ internal sealed partial class AiKeyRingReadiness(IServiceScopeFactory scopes, IL
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The key ring of this copy does not match the control values in the database for the key {KeyIds}. "
         + "This copy stays out of readiness and takes no assistant turn and no queued work that needs the ring. Load the ring the other copies use (certificate and application "
-        + "name) as docs/operations/runbook.md says and restart it; never delete a control.")]
+        + "name) as docs/despliegue/ia.md says and restart it; never delete a control.")]
     private static partial void LogRingMismatch(ILogger logger, string keyIds);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The key ring could not be checked against the database yet ({ExceptionType}); "

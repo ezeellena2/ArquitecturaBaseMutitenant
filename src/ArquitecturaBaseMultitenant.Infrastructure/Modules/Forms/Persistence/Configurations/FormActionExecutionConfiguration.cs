@@ -29,5 +29,13 @@ internal sealed class FormActionExecutionConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(row => new { row.TenantId, row.DefinitionId, row.RecordId });
         builder.HasIndex(row => new { row.TenantId, row.CreatedAtUtc, row.Id })
             .HasFilter($"\"State\" IN ('{nameof(FormActionExecutionState.Pending)}', '{nameof(FormActionExecutionState.InProgress)}')");
+        // ADR 0080 (KAN-700): lo que el turno de cada organización tiene pendiente, para su reclamo y el descubrimiento del
+        // rescate; CONCURRENTLY en migración. La base pone NextAttemptAtUtc en now() si la fila la escribe la versión anterior,
+        // pero el default queda fuera del modelo: esta versión siempre escribe la columna.
+        builder.HasIndex(row => new { row.TenantId, row.NextAttemptAtUtc }, DueWorkIndex).HasFilter(DueWorkFilter);
     }
+
+    internal const string DueWorkIndex = "IX_FormActionExecutions_DueWork";
+
+    internal const string DueWorkFilter = "\"NextAttemptAtUtc\" IS NOT NULL";
 }

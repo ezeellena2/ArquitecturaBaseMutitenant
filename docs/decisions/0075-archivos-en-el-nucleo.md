@@ -44,7 +44,7 @@ Un módulo declara sus usos con `IFileUseContributor`, un contribuidor del núcl
 Venga el archivo de Meta, del navegador o de un documento que arma la app, entra por `IFileIntake`, en Infrastructure:
 1. cuenta los bytes mientras lee y corta en cuanto pasa el tope del uso;
 2. verifica con `IFileContentInspector` el tipo real, que sale del contenido y nunca de la extensión ni de lo que declara el proveedor, y las medidas de una foto antes de decodificarla;
-3. deja un lugar para el antivirus, que todavía no hace nada; uno real es requisito de la [lista de lanzamiento](../operations/runbook.md#al-lanzar-un-producto);
+3. deja un lugar para el antivirus, que todavía no hace nada; uno real es requisito de la [lista de lanzamiento](../despliegue/azure.md#al-lanzar-un-producto);
 4. guarda con `IFileStore`, en streaming, sin tener el archivo entero en memoria;
 5. arma la miniatura, si el uso la pide.
 

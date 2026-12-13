@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -46,7 +45,7 @@ public sealed partial class FormActionExecutionTests
         var recordId = saved.Value.RecordId;
         var documentId = await AttachReviewedDocumentAsync(tenantId, recordId, capture, passerAccount.UserId, senderId);
         var execution = Assert.Single(await ActionsAsync(root, tenantId, recordId));
-        var delivered = await DeliverAsync(root, tenantId, new ExecuteFormAction(tenantId, execution.Id));
+        var delivered = await DeliverAsync(root, tenantId, execution.Id);
         Assert.True(delivered.IsSuccess, delivered.Error.Code);
 
         var approval = await InTenantAsync(root, tenantId, services => services.GetRequiredService<ApplicationDbContext>()

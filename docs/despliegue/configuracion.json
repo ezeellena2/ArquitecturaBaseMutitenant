@@ -2206,6 +2206,21 @@
       "tarea": null
     },
     {
+      "clave": "Forms:ActionWorkerEnabled",
+      "grupo": "Formularios",
+      "descripcion": "Si esta copia ejecuta las acciones y los documentos de formularios en segundo plano (cola forms, aparte de las publicaciones).",
+      "tipo": "bool",
+      "defecto": "true",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Forms:CatalogFiles:BodyTimeout",
       "grupo": "Formularios",
       "descripcion": "Plazo para recibir una planilla de catálogo.",
@@ -2343,7 +2358,7 @@
     {
       "clave": "Forms:PublicationWorkerEnabled",
       "grupo": "Formularios",
-      "descripcion": "Si esta copia ejecuta las publicaciones de formularios en segundo plano.",
+      "descripcion": "Si esta copia ejecuta las publicaciones de formularios en segundo plano (cola formpublications).",
       "tipo": "bool",
       "defecto": "true",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
@@ -3393,7 +3408,7 @@
     {
       "clave": "WhatsApp:DailyAuthCodeLimit",
       "grupo": "WhatsApp",
-      "descripcion": "Códigos de ingreso por WhatsApp en 24 horas.",
+      "descripcion": "Códigos de ingreso por WhatsApp por día UTC, en el número de Plataforma.",
       "tipo": "int",
       "defecto": "100",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",
@@ -3408,7 +3423,7 @@
     {
       "clave": "WhatsApp:DailyNewAuthCodeIpLimit",
       "grupo": "WhatsApp",
-      "descripcion": "Códigos a números nuevos por dirección IP en 24 horas.",
+      "descripcion": "Códigos a números nuevos por dirección IP y por día UTC.",
       "tipo": "int",
       "defecto": "20",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs",

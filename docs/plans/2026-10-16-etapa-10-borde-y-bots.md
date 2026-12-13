@@ -10,7 +10,7 @@
 
 | Capa | Qué frena | Dónde |
 |---|---|---|
-| Cloudflare como proxy delante de la Api | DDoS, ataques conocidos (WAF), bots de IA y escáneres, antes de gastar CPU de la Api | §2, B8, [runbook](../operations/runbook.md#borde-cloudflare-delante-de-la-api) |
+| Cloudflare como proxy delante de la Api | DDoS, ataques conocidos (WAF), bots de IA y escáneres, antes de gastar CPU de la Api | §2, B8, [Despliegue](../despliegue/azure.md#el-borde-cloudflare) |
 | Turnstile (captcha) en los pedidos de código | Un bot que pide códigos en masa: bombardea casillas ajenas y gasta el cupo de correos y de WhatsApp | §3, B9, F7 |
 | Métricas y alertas de seguridad | Enterarse de un ataque mientras pasa | §4, B10 |
 
@@ -63,7 +63,7 @@ Así es correcto aunque el origen no estuviera cerrado, y no depende de saber el
 | `Api/Hosting/ForwardedHeadersExtensions.cs` | lee y valida `ForwardedHeaders:EdgeNetworks`; registra el middleware |
 | `Api/Program.cs` | el middleware después de `UseForwardedHeaders` |
 | `scripts/deploy/` y `cloudflare-ips-v4.txt` (nuevo) | §2.2 |
-| `docs/operations/runbook.md` | la sección «Borde» ya escrita; P5 actualizado |
+| `docs/despliegue/azure.md` | la sección «El borde Cloudflare» ya escrita; P5 actualizado |
 | `docs/architecture/backend.md` §17 | el párrafo de forwarded headers suma el borde |
 
 **Copiá de:** `ForwardedHeadersExtensions.cs` para leer y validar redes.
@@ -111,7 +111,7 @@ Así es correcto aunque el origen no estuviera cerrado, y no depende de saber el
 | `Security:Turnstile:SecretKey` | gestor de secretos (`Security__Turnstile__SecretKey`), nunca en el repo | la del widget |
 | `Security:Turnstile:TimeoutMilliseconds` | `appsettings` | 3000 |
 
-Con `Enabled = true`, `SiteKey` y `SecretKey` son obligatorias (`ValidateOnStart`: la Api no arranca y nombra la clave que falta, como las demás de [configuracion](../operations/configuracion.md)). Testing, el E2E y el recorrido usan las **claves de prueba públicas de Cloudflare** (una que siempre pasa y otra que siempre falla, de su documentación de pruebas), que no son secretos.
+Con `Enabled = true`, `SiteKey` y `SecretKey` son obligatorias (`ValidateOnStart`: la Api no arranca y nombra la clave que falta, como las demás de [configuracion](../despliegue/README.md)). Testing, el E2E y el recorrido usan las **claves de prueba públicas de Cloudflare** (una que siempre pasa y otra que siempre falla, de su documentación de pruebas), que no son secretos.
 
 **CSP:** con `Enabled`, una fuente nueva de `IContentSecurityPolicySource` suma `https://challenges.cloudflare.com` en `script-src` y `frame-src`. Apagado, la CSP queda como hoy.
 
@@ -164,7 +164,7 @@ Con `Enabled = true`, `SiteKey` y `SecretKey` son obligatorias (`ValidateOnStart
 - **Métricas nuevas** (OpenTelemetry, el mismo `Meter` que `CacheMetrics`):
   - `arquitecturabasemt.rate_limit.rejections`, con la etiqueta del perfil (sin IP ni identidad);
   - `arquitecturabasemt.security.human_check`, con el resultado (`passed`, `failed`, `unavailable`).
-- **Alertas** (en el proveedor de telemetría que se cotiza con P1; el [runbook](../operations/runbook.md#borde-cloudflare-delante-de-la-api) anota cuáles se crean):
+- **Alertas** (en el proveedor de telemetría que se cotiza con P1; el [Despliegue](../despliegue/azure.md#el-borde-cloudflare) anota cuáles se crean):
   - rechazos de `loginCode` o `loginVerify` muy por encima de lo normal;
   - `human_check` con `unavailable` sostenido (Turnstile caído: estamos sin captcha);
   - picos de 5xx y `/health` en Degraded (ya pedido en el plan).

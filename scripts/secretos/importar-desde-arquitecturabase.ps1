@@ -13,7 +13,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Las mismas claves que ArquitecturaBase (docs/operations/configuracion.md).
+# Las mismas claves que ArquitecturaBase (docs/despliegue/secretos.md).
 # La Base conserva HashKey en appsettings.Development.json; aquí sólo se escribe en user-secrets.
 # Authentication:PlatformRecovery:HashKey es propia del multitenant y no existe en ArquitecturaBase.
 $claves = @(
