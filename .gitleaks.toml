@@ -60,10 +60,3 @@ regexes = [
   '''^ArquitecturaBaseMultitenant\.RecorridoE2E\.OtherPurpose\.v1$''',
   '''^89a04808-4809-47ee-a651-b2dc84a151dd$''',
 ]
-
-[[allowlists]]
-description = "Huellas SHA de commits y del contrato OpenAPI anotadas en actas del historial"
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['''^docs/reviews/2026-10-(09|10)-etapa-8[a-z0-9-]*\.md$''']
-regexes = ['''^([0-9a-f]{40}|[0-9a-f]{64})$''']
