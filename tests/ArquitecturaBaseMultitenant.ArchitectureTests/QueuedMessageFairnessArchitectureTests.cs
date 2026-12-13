@@ -25,9 +25,6 @@ public sealed class QueuedMessageFairnessArchitectureTests
     /// <summary>Lo que todavía va por ítem (KAN-705). Solo baja: al pasar uno a turno, se saca de acá.</summary>
     private static readonly HashSet<string> PerItemUntilTurnBaseline =
     [
-        "forms.execute-action",
-        "forms.reconcile-action",
-        "forms.notify-stalled-action",
         "whatsapp.copy-form-action-notice",
         "whatsapp.transcribe-chat-audio",
         "whatsapp.run-assistant-turn",
@@ -107,6 +104,7 @@ public sealed class QueuedMessageFairnessArchitectureTests
             .ToArray();
 
         Assert.Contains(typeof(WhatsAppChatFile), withRetryColumns);
+        Assert.Contains(typeof(FormActionExecution), withRetryColumns);
         Assert.Empty(withRetryColumns.Where(type => !allowed.Contains(type)).Select(type => type.FullName));
     }
 

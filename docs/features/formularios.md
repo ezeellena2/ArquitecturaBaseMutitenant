@@ -100,7 +100,7 @@ En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el �
 
 ## Reglas, aprobaciones y comprobantes (E21)
 
-Quien tiene `formrules.manage` guarda reglas por revisión. Una respuesta conserva la revisión con la que se creó. El motor encadena acciones de una misma regla y persiste las ejecuciones con la respuesta. Wolverine despierta las pendientes y la cola de salida conserva el estado de cada destinatario. Citar respuestas, adjuntar el PDF o tomar de la respuesta el correo de destino requiere además `formrecords.read`.
+Quien tiene `formrules.manage` guarda reglas por revisión. Una respuesta conserva la revisión con la que se creó. El motor encadena acciones de una misma regla y persiste las ejecuciones con la respuesta. Lo pendiente queda en cada ejecución y lo toma el turno de la organización (`ExecuteFormAction`, [ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md), `KAN-700`): un tramo de 10 acciones o 30 s por vez, así una ráfaga de respuestas de una organización demora unos minutos el PDF de otra, no todo lo que mandó. El mismo turno consulta la acción que quedó en duda y avisa la que se trabó. La cola de salida conserva el estado de cada destinatario. Citar respuestas, adjuntar el PDF o tomar de la respuesta el correo de destino requiere además `formrecords.read`.
 
 El permiso `formapprovals.decide` y el rol asignado habilitan «Por aprobar», su aviso en Inicio y la campana. Las respuestas y sus personas se muestran a quien tiene `formrecords.read`. La aprobación o el rechazo actualizan el estado en la misma transacción que registra quién decidió. Se valida la versión y el permiso vigente. Si la regla pide un motivo al rechazar, el autor lo ve en «Mis respuestas».
 

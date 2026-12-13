@@ -2,7 +2,12 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
-/// <summary>El resultado de una acción de una revisión sellada. Wolverine conserva la entrega y sus reintentos técnicos.</summary>
+/// <summary>
+/// El resultado de una acción de una revisión sellada y su lugar en el turno de la organización (ADR 0080, KAN-700): la fila es
+/// el trabajo pendiente. <see cref="NextAttemptAtUtc"/> dice cuándo la vuelve a mirar el turno (ejecutar, consultar una en duda
+/// o avisar una frenada, según su estado); nula, no tiene nada que hacer. <see cref="Attempts"/> cuenta las fallas de la etapa
+/// en curso y vuelve a cero al empezar otra.
+/// </summary>
 public sealed class FormActionExecution : Entity, ITenantOwned, IVersioned
 {
     private FormActionExecution() { }
@@ -24,6 +29,8 @@ public sealed class FormActionExecution : Entity, ITenantOwned, IVersioned
     public FormExecutionLastRequestKind? LastRequestKind { get; private set; }
     public Guid? LastRequestedByUserId { get; private set; }
     public DateTime? LastRequestedAtUtc { get; private set; }
+    public int Attempts { get; private set; }
+    public DateTime? NextAttemptAtUtc { get; private set; }
     public uint Version { get; private set; }
 
     public bool Unresolved => IsUnresolved(State);
@@ -50,6 +57,8 @@ public sealed class FormActionExecution : Entity, ITenantOwned, IVersioned
             State = FormActionExecutionState.Pending,
             CreatedAtUtc = nowUtc,
             TraceParent = traceParent,
+            // Solo la primera de cada regla vence ya: cada siguiente la despierta la anterior al terminar.
+            NextAttemptAtUtc = position == 0 ? nowUtc : null,
         };
     }
 
@@ -68,6 +77,33 @@ public sealed class FormActionExecution : Entity, ITenantOwned, IVersioned
     public void RecordRecipientRetry(Guid userId, DateTime nowUtc) => RecordRequest(FormExecutionLastRequestKind.RetryRecipient, userId, nowUtc);
 
     public void MarkStallNoticed(DateTime nowUtc) => StallNoticedAtUtc ??= nowUtc;
+
+    /// <summary>El turno la toma: no vence para nadie más hasta <paramref name="untilUtc"/>, salvo que la copia se caiga.</summary>
+    public void Claim(DateTime untilUtc) => NextAttemptAtUtc = untilUtc;
+
+    /// <summary>Le llega trabajo nuevo (otra etapa, un reintento pedido, la siguiente que ya puede correr): vence a más tardar en <paramref name="atUtc"/>.</summary>
+    public void Wake(DateTime atUtc)
+    {
+        Attempts = 0;
+        if (NextAttemptAtUtc is null || NextAttemptAtUtc > atUtc) NextAttemptAtUtc = atUtc;
+    }
+
+    /// <summary>Corre la próxima vez a <paramref name="atUtc"/> sin contar una falla (módulo apagado, consulta que sigue en duda).</summary>
+    public void Postpone(DateTime atUtc) => NextAttemptAtUtc = atUtc;
+
+    /// <summary>Anota una falla de la etapa en curso y su próxima vez.</summary>
+    public void ScheduleRetry(DateTime atUtc)
+    {
+        Attempts++;
+        NextAttemptAtUtc = atUtc;
+    }
+
+    /// <summary>No le queda nada que hacer al turno: sale de lo pendiente.</summary>
+    public void Settle()
+    {
+        Attempts = 0;
+        NextAttemptAtUtc = null;
+    }
 
     private void RecordRequest(FormExecutionLastRequestKind kind, Guid userId, DateTime nowUtc)
     {

@@ -23,12 +23,10 @@ public sealed partial class BackgroundCatalogTests
             queue: "forms",
             runsAsPlatform: false,
             executionTimeout: TimeSpan.FromMinutes(5)));
+        // Sobre de la versión anterior (ADR 0060): solo despierta la fila; las consultas esperan en la fila (KAN-700).
         messages.Add(ExpectedQueuedMessage.For<ReconcileFormAction>(
             "forms.reconcile-action",
-            [
-                TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(4),
-                TimeSpan.FromMinutes(8), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15),
-            ],
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             queue: "forms",
             runsAsPlatform: false));
         messages.Add(ExpectedQueuedMessage.For<NotifyStalledFormAction>(

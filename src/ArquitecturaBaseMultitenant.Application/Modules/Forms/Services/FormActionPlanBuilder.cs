@@ -1,15 +1,15 @@
 using System.Diagnostics;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-/// <summary>Sella la revisión y encola la primera acción de cada regla dentro de la UoW que escribe su evento.</summary>
-internal sealed class FormActionPlanBuilder(IFormRuleRepository rules, IFormActionRepository executions, IMessageQueue queue,
-    ITenantContext tenant)
+/// <summary>
+/// Sella la revisión y deja en la tabla las acciones de cada regla dentro de la UoW que escribe su evento; lo que tiene que
+/// correr vence en su fila y el turno de la organización lo toma (ADR 0080, KAN-700): una ráfaga de respuestas deja muchas
+/// filas y un solo turno en la cola.
+/// </summary>
+internal sealed class FormActionPlanBuilder(IFormRuleRepository rules, IFormActionRepository executions, FormActionTurnWriter turns)
 {
     internal async Task SealReceivedAsync(FormRecord record, Guid? activeRuleSetId, DateTime nowUtc, CancellationToken ct)
     {
@@ -26,28 +26,16 @@ internal sealed class FormActionPlanBuilder(IFormRuleRepository rules, IFormActi
 
         var traceParent = Activity.Current is { IdFormat: ActivityIdFormat.W3C, Id: { Length: 55 } id } ? id : null;
         var createdAtUtc = nowUtc < record.SubmittedAtUtc ? record.SubmittedAtUtc : nowUtc;
+        var planned = false;
         foreach (var rule in ruleSet.ReadRules().Where(rule => rule.Event == @event))
         {
             if (rule.Actions.Count == 0) continue;
-            var planned = rule.Actions.Select((action, position) => FormActionExecution.Create(record.DefinitionId, record.Id,
-                ruleSet.Id, rule, action, checked((short)position), createdAtUtc, traceParent)).ToArray();
-            executions.AddRange(planned);
-            await EnqueueAsync(new FormActionReadyRow(planned[0].Id, FormActionExecutionState.Pending), ct);
+            // La primera de cada regla vence al crearse; las demás las despierta la anterior al terminar.
+            executions.AddRange(rule.Actions.Select((action, position) => FormActionExecution.Create(record.DefinitionId, record.Id,
+                ruleSet.Id, rule, action, checked((short)position), createdAtUtc, traceParent)).ToArray());
+            planned = true;
         }
-    }
 
-    internal Task EnqueueAsync(FormActionReadyRow action, CancellationToken ct)
-    {
-        var tenantId = tenant.TenantId ?? throw new InvalidOperationException("A form action requires an organization.");
-        return action.State switch
-        {
-            FormActionExecutionState.InProgress => queue.SendAsync(new ReconcileFormAction(tenantId, action.Id), ct),
-            FormActionExecutionState.Failed or FormActionExecutionState.Uncertain =>
-                queue.SendAsync(new NotifyStalledFormAction(tenantId, action.Id), ct),
-            _ => queue.SendAsync(new ExecuteFormAction(tenantId, action.Id), ct),
-        };
+        if (planned) await turns.SendTurnAsync(ct);
     }
-
-    internal Task EnqueueReconciliationAsync(Guid executionId, TimeSpan delay, CancellationToken ct) =>
-        queue.SendAsync(new ReconcileFormAction(tenant.RequiredTenantId, executionId), delay, ct);
 }

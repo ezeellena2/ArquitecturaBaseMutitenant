@@ -62,7 +62,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
                 services => services.GetRequiredService<IFormRecordService>().CaptureAsync(input, Ct));
             Assert.True(saved.IsSuccess, saved.Error.Code);
             var action = Assert.Single(await ActionsAsync(root, tenantId, saved.Value.RecordId));
-            var delivered = await DeliverAsync(root, tenantId, new ExecuteFormAction(tenantId, action.Id));
+            var delivered = await DeliverAsync(root, tenantId, action.Id);
             Assert.True(delivered.IsSuccess, delivered.Error.Code);
         }
 
@@ -168,7 +168,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
         var recordId = saved.Value.RecordId;
         var opened = await DeliverAsync(root, tenantId,
-            new ExecuteFormAction(tenantId, Assert.Single(await ActionsAsync(root, tenantId, recordId)).Id));
+            Assert.Single(await ActionsAsync(root, tenantId, recordId)).Id);
         Assert.True(opened.IsSuccess);
         var task = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<FormApprovalTask>()
             .AsNoTracking().SingleAsync(row => row.RecordId == recordId, Ct));
@@ -229,7 +229,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         Assert.True(stored.IsSuccess, stored.Error.Code);
         var recordId = stored.Value.RecordId;
         var action = Assert.Single(await ActionsAsync(root, tenantId, recordId));
-        var delivery = new ExecuteFormAction(tenantId, action.Id);
+        var delivery = action.Id;
         await Task.WhenAll(DeliverAsync(root, tenantId, delivery), DeliverAsync(root, tenantId, delivery));
 
         var task = await InTenantAsync(root, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<FormApprovalTask>()
@@ -334,15 +334,15 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         };
         ActivitySource.AddActivityListener(traces);
 
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
-        await DeliverAsync(host.Services, Guid.NewGuid(), new ExecuteFormAction(tenantId, actions[0].Id));
+        await DeliverAsync(host.Services, tenantId, actions[1].Id);
+        await DeliverAsync(host.Services, Guid.NewGuid(), actions[0].Id, turnTenantId: tenantId);
         Assert.Empty(applied);
 
-        var firstAction = new ExecuteFormAction(tenantId, actions[0].Id);
+        var firstAction = actions[0].Id;
         await Task.WhenAll(DeliverAsync(host.Services, tenantId, firstAction), DeliverAsync(host.Services, tenantId, firstAction));
         Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
 
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        await DeliverAsync(host.Services, tenantId, actions[1].Id);
         await DeliverAsync(host.Services, tenantId, firstAction);
         Assert.Equal([FormRuleActionKind.BuildPdf, FormRuleActionKind.NotifySubmitter], applied.ToArray());
         if (captureActivity is not null)
@@ -371,20 +371,20 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         var actions = await ActionsAsync(host.Services, tenantId, result.Value.RecordId);
 
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        await DeliverAsync(host.Services, tenantId, actions[0].Id);
+        await DeliverAsync(host.Services, tenantId, actions[1].Id);
         Assert.Equal([FormRuleActionKind.NotifySubmitter], applied.ToArray());
         Assert.Equal(FormActionExecutionState.InProgress, (await ActionsAsync(host.Services, tenantId, result.Value.RecordId))[0].State);
 
         await InTenantAsync(host.Services, tenantId, async services =>
         {
-            await services.GetRequiredService<IFormActionService>().GiveUpAsync(new ReconcileFormAction(tenantId, actions[0].Id), Ct);
+            await FormActionTurns.GiveUpAsync(services, actions[0].Id, Ct);
             return true;
         });
         var uncertain = (await ActionsAsync(host.Services, tenantId, result.Value.RecordId))[0];
         Assert.Equal(FormActionExecutionState.Uncertain, uncertain.State);
         // «En duda» sigue frenando a la siguiente: no se sabe si su efecto quedó.
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        await DeliverAsync(host.Services, tenantId, actions[1].Id);
         Assert.Equal([FormRuleActionKind.NotifySubmitter], applied.ToArray());
         await using (var discovery = host.Services.CreateAsyncScope())
         {
@@ -400,9 +400,9 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         Assert.Equal([FormRuleActionKind.NotifySubmitter], applied.ToArray());
 
         var reconciled = await InTenantAsync(host.Services, tenantId,
-            services => services.GetRequiredService<IFormActionService>().ConsumeAsync(new ReconcileFormAction(tenantId, actions[0].Id), Ct));
+            services => FormActionTurns.ProcessAsync(services, actions[0].Id, Ct));
         Assert.True(reconciled.IsSuccess);
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        await DeliverAsync(host.Services, tenantId, actions[1].Id);
         Assert.Equal([FormRuleActionKind.NotifySubmitter, FormRuleActionKind.BuildPdf], applied.ToArray());
     }
 
@@ -427,7 +427,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
 
         await InTenantAsync(host.Services, tenantId, async services =>
         {
-            await services.GetRequiredService<IFormActionService>().GiveUpAsync(new ExecuteFormAction(tenantId, actions[0].Id), Ct);
+            await FormActionTurns.GiveUpAsync(services, actions[0].Id, Ct);
             return true;
         });
         var failed = (await ActionsAsync(host.Services, tenantId, recordId))[0];
@@ -444,7 +444,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         Assert.True(retry.IsSuccessStatusCode, await retry.Content.ReadAsStringAsync(Ct));
         Assert.Equal(FormActionExecutionState.Pending, (await ActionsAsync(host.Services, tenantId, recordId))[0].State);
 
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
+        await DeliverAsync(host.Services, tenantId, actions[0].Id);
         Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
         Assert.Equal(FormActionExecutionState.Done, (await ActionsAsync(host.Services, tenantId, recordId))[0].State);
     }
@@ -488,7 +488,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         var actions = await ActionsAsync(host.Services, tenantId, result.Value.RecordId);
 
         await FormPublicationExecutionTests.SetFormsEnabledAsync(host.Services, tenantId, enabled: false);
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
+        await DeliverAsync(host.Services, tenantId, actions[0].Id);
         Assert.Empty(applied);
         Assert.All(await ActionsAsync(host.Services, tenantId, result.Value.RecordId),
             action => Assert.Equal(FormActionExecutionState.Pending, action.State));
@@ -504,7 +504,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
                 now, [FormRuleActionKind.BuildPdf], 100, Ct));
         }
 
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
+        await DeliverAsync(host.Services, tenantId, actions[0].Id);
         Assert.Equal([FormRuleActionKind.BuildPdf], applied.ToArray());
     }
 
@@ -677,12 +677,12 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
             services => services.GetRequiredService<IFormRecordService>().CaptureAsync(capture, Ct));
         Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
         var actions = await ActionsAsync(host.Services, tenantId, saved.Value.RecordId);
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[0].Id));
-        await DeliverAsync(host.Services, tenantId, new ExecuteFormAction(tenantId, actions[1].Id));
+        await DeliverAsync(host.Services, tenantId, actions[0].Id);
+        await DeliverAsync(host.Services, tenantId, actions[1].Id);
         Assert.Equal([FormRuleActionKind.BuildPdf, FormRuleActionKind.NotifySubmitter], effects.ToArray());
 
-        var signal = new NotifyStalledFormAction(tenantId, actions[0].Id);
-        await Task.WhenAll(NotifyAsync(), NotifyAsync());
+        // La frenada queda pendiente y su turno avisa una vez, aunque dos vueltas la tomen a la vez.
+        await Task.WhenAll(DeliverAsync(host.Services, tenantId, actions[0].Id), DeliverAsync(host.Services, tenantId, actions[0].Id));
         var stalled = (await ActionsAsync(host.Services, tenantId, saved.Value.RecordId))[0];
         Assert.True(stalled.Unresolved);
         Assert.NotNull(stalled.StallNoticedAtUtc);
@@ -697,17 +697,14 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         Assert.Contains("VIS-", notice.Text, StringComparison.Ordinal);
         Assert.Contains("Visita", notice.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("Ana", notice.Text, StringComparison.Ordinal);
-
-        Task<Result> NotifyAsync() => InTenantAsync(host.Services, tenantId,
-            services => services.GetRequiredService<IFormActionStallService>().ConsumeAsync(signal, Ct));
     }
 
     private static void AddEffect(IServiceCollection services, FormRuleActionKind kind, ConcurrentQueue<FormRuleActionKind> applied,
         FormActionOutcome outcome) =>
         services.AddScoped<IFormActionEffect>(provider => new ProbeEffect(kind, applied, outcome, provider.GetRequiredService<ApplicationDbContext>()));
 
-    private static Task<Result> DeliverAsync(IServiceProvider services, Guid tenantId, ExecuteFormAction message) =>
-        InTenantAsync(services, tenantId, provider => provider.GetRequiredService<IFormActionService>().ConsumeAsync(message, Ct));
+    private static Task<Result> DeliverAsync(IServiceProvider services, Guid tenantId, Guid executionId, Guid? turnTenantId = null) =>
+        InTenantAsync(services, tenantId, provider => FormActionTurns.ProcessAsync(provider, executionId, Ct, turnTenantId));
 
     private static async Task<Guid> SubmitFromWebAsync(HttpClient client, StructuredRecordCapture capture)
     {
@@ -785,7 +782,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         InTenantAsync(services, tenantId, provider => provider.GetRequiredService<ApplicationDbContext>().Set<FormActionExecution>()
             .AsNoTracking().Where(action => action.RecordId == recordId).OrderBy(action => action.Position).ToArrayAsync(Ct));
 
-    private static async Task<StructuredRecordCapture> PrepareCaptureAsync(IServiceProvider services, Guid tenantId, Guid ownerId,
+    internal static async Task<StructuredRecordCapture> PrepareCaptureAsync(IServiceProvider services, Guid tenantId, Guid ownerId,
         IReadOnlyList<FormRule>? rules = null)
     {
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
@@ -822,7 +819,7 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         return await run(scope.ServiceProvider);
     }
 
-    private static async Task<T> AsCaptureScopeAsync<T>(IServiceProvider root, Guid tenantId, Func<IServiceProvider, Task<T>> run)
+    internal static async Task<T> AsCaptureScopeAsync<T>(IServiceProvider root, Guid tenantId, Func<IServiceProvider, Task<T>> run)
     {
         await using var scope = root.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);

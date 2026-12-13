@@ -106,6 +106,7 @@ public static class FormsModule
         services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
         services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, FormActionSafetyNetParticipant>();
+        services.AddOrganizationTurn<Application.Modules.Forms.Models.ExecuteFormAction>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.
