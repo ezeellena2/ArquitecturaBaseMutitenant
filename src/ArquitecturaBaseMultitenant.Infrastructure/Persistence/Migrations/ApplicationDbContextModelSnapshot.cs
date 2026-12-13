@@ -2838,6 +2838,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ActionId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2865,6 +2868,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("LastRequestedByUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<short>("Position")
                         .HasColumnType("smallint");
@@ -2909,6 +2915,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "RecordId", "Event", "RuleId", "Position");
+
+                    b.HasIndex(new[] { "TenantId", "NextAttemptAtUtc" }, "IX_FormActionExecutions_DueWork")
+                        .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL");
 
                     b.ToTable("FormActionExecutions", "tenant");
                 });

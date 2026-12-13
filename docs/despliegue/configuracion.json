@@ -3378,7 +3378,7 @@
     {
       "clave": "WhatsApp:DailyAuthCodeLimit",
       "grupo": "WhatsApp",
-      "descripcion": "Códigos de ingreso por WhatsApp en 24 horas.",
+      "descripcion": "Códigos de ingreso por WhatsApp por día UTC, en el número de Plataforma.",
       "tipo": "int",
       "defecto": "100",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",
@@ -3393,7 +3393,7 @@
     {
       "clave": "WhatsApp:DailyNewAuthCodeIpLimit",
       "grupo": "WhatsApp",
-      "descripcion": "Códigos a números nuevos por dirección IP en 24 horas.",
+      "descripcion": "Códigos a números nuevos por dirección IP y por día UTC.",
       "tipo": "int",
       "defecto": "20",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs",

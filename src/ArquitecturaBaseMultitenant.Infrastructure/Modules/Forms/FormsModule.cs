@@ -120,5 +120,6 @@ public static class FormsModule
         services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
         services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, FormActionSafetyNetParticipant>();
+        services.AddOrganizationTurn<Application.Modules.Forms.Models.ExecuteFormAction>();
     }
 }

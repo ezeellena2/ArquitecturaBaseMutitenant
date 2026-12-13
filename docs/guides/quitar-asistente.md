@@ -34,6 +34,8 @@ Si retirás también WhatsApp y el corte conserva los AGENTS de las carpetas leg
 
 En la sección `Copiá de` de `docs/rules/modulos.md`, quitá el ejemplo del Asistente: contiene los cuatro modelos concretos de composición, feature y controllers que salieron. Si quitás ambos módulos, sale también el ejemplo de webhook/outbox WhatsApp; conservá la sección y copiá la composición neutral de `Infrastructure/Persistence/PersistenceModelContributors.cs` y su guarda `tests/ArquitecturaBaseMultitenant.ArchitectureTests/ModuleIsolationTests.cs`. No cambies esas referencias en la instalación que conserva los módulos. También nombran al Asistente `docs/rules/concurrencia.md` (su `Copiá de` toma `Api/Modules/Assistant/AssistantUploadSlotAttribute.cs`, y su `Lo verifica`, `AssistantUploadSlotTests`) `docs/rules/modulos-habilitados.md` (`AssistantModuleOffKeepsDataTests` en su `Lo verifica`) y `docs/rules/textos-libres.md` (`AssistantActionCatalogTests` en su `Lo verifica`): en la copia salen esas referencias, que `HarnessTests` encuentra.
 
+En Despliegue, sacá lo del Asistente de `docs/despliegue/ia.md` (la página entera, y su fila del índice), de `docs/despliegue/salud-y-ops.md` (el chequeo `AiKeyRingHealthCheck`) y de `docs/despliegue/en-pantalla.md` (los valores de `AssistantPlatformSettings`).
+
 ## Lo que usa al Asistente desde afuera
 
 Con las carpetas del módulo se van sus namespaces y sus archivos, y del catálogo sale su grupo de permisos: lo que queda afuera y los nombra deja de compilar. [`ModuleRemovalGuideTests`](../rules/modulos.md#lo-verifica) exige que esta tabla lo nombre.

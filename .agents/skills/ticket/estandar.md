@@ -23,6 +23,7 @@ Vale para cualquier agente que cree o trabaje tickets, sea Claude o Antigravity.
 | KAN-10 | Documentación desactualizada: un ticket que solo cambia documentos va acá |
 | KAN-11 | Decisiones de producto pendientes |
 | KAN-673 | Concurrencia, transacciones e idempotencia: carreras, cupos, bloqueos, orden de eventos y trabajos que se superponen |
+| KAN-842 | Costo en producción: lo que puede disparar la factura (logs y trazas de más, consultas en caminos calientes, memoria sin tope, tablas que crecen). Prioridad High y puerta obligatoria antes de subir en la Etapa 10 |
 
 Si un ticket encaja mejor en otro épico que el de su tema, va en el que encaja. No se crean épicos nuevos sin el visto bueno del usuario.
 

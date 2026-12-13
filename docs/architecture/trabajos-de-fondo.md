@@ -58,9 +58,9 @@ flowchart LR
 | `whatsapp.transcribe-chat-audio` | `whatsappassistant` | 2 min | cada audio del chat |
 | `whatsapp.prepare-form-document` | `whatsappassistant` | 60 s | un documento que llega por el chat para un formulario |
 | `forms.execute-publication` | `formpublications` | 30 min | publicar una versión de formulario |
-| `forms.execute-action` | `forms` | 5 min (`KAN-701`) | cada regla de cada respuesta |
-| `forms.reconcile-action` | `forms` | 60 s | una acción cuyo resultado quedó en duda |
-| `forms.notify-stalled-action` | `forms` | 60 s | una acción trabada |
+| `forms.execute-action` | `forms`, turno por organización | 5 min (`KAN-701`) | las acciones pendientes de una organización, de a 10 o 30 s, con su consulta en duda y su aviso de trabada (`KAN-700`) |
+| `forms.reconcile-action` | `forms` | 60 s | solo el sobre de la versión anterior: la consulta en duda va en el turno |
+| `forms.notify-stalled-action` | `forms` | 60 s | solo el sobre de la versión anterior: el aviso de trabada va en el turno |
 | `forms.read-document` | `forms` | 2 min | un documento para leer con IA |
 | `forms.extract-document` | `forms` | 2 min | extraer los datos de un documento leído |
 | `forms.auto-load-document` | `forms` | 60 s | la propuesta de la lectura inicial de un documento |

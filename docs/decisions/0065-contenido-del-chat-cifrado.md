@@ -6,7 +6,7 @@
 
 Hoy el texto de los chats se guarda en claro: `Text` de `tenant.WhatsAppChatMessages`, `LastMessagePreview` de cada chat, sus gemelas de `platform` y `Text` de la copia vinculada (`engagement.WhatsAppLinkedMessages`). Quien llega a una copia de la base, como un respaldo o un usuario de reportes, lee los chats de todas las organizaciones. Con la D4 el texto no vence, así que esa copia tiene toda la historia.
 
-Ya se cifran la entrada global (`EncryptedText`), la salida del outbox (destino y contenido), el token y el PIN de cada número, la clave propia de IA y la respuesta de un Flow de la E14 (`ProtectedFlowResponse`). El anillo de claves es uno, compartido entre copias y protegido con un certificado ([configuración](../operations/configuracion.md)). En ArquitecturaBase, además, el contenido vence a los 90 días.
+Ya se cifran la entrada global (`EncryptedText`), la salida del outbox (destino y contenido), el token y el PIN de cada número, la clave propia de IA y la respuesta de un Flow de la E14 (`ProtectedFlowResponse`). El anillo de claves es uno, compartido entre copias y protegido con un certificado ([configuración](../despliegue/README.md)). En ArquitecturaBase, además, el contenido vence a los 90 días.
 
 ## Decisión
 
@@ -40,7 +40,7 @@ Ya se cifran la entrada global (`EncryptedText`), la salida del outbox (destino 
 
 ## Consecuencias
 
-- Un respaldo sin el certificado no se lee. Si se pierden las claves, se pierde el contenido de todos los chats, no el de 90 días como allá: con la D4, el ensayo de la restauración con el certificado ([runbook](../operations/runbook.md)) importa más.
+- Un respaldo sin el certificado no se lee. Si se pierden las claves, se pierde el contenido de todos los chats, no el de 90 días como allá: con la D4, el ensayo de la restauración con el certificado ([Despliegue](../despliegue/azure.md)) importa más.
 - Dos versiones conviven ([0060](0060-dos-versiones-conviven.md)): la columna cifrada se agrega, se escribe un despliegue después de que todas las copias la leen y la de texto se borra al final. Mientras no haya datos reales, puede ir en un solo paso.
 - Cifrar y descifrar cuesta algo por fila; la bandeja lee páginas acotadas.
 - Se prueba que dos organizaciones no leen el contenido de la otra: un cifrado copiado a la fila de otra organización se lee vacío.

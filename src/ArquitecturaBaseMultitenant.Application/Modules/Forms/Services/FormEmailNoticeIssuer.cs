@@ -6,14 +6,13 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
-using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormEmailNoticeIssuer(IEmailTemplateRenderer renderer, IOutbox outbox, IOutboxValidityPolicy validity,
-    IFormRecordDocumentRepository documents, IOptions<FormsOptions> options, TimeProvider clock, FormActionPlanBuilder plan)
+    IFormRecordDocumentRepository documents, IOptions<FormsOptions> options, TimeProvider clock, FormActionTurnWriter plan)
 {
     internal async Task<(EmailMessage? Email, string? Failure)> PrepareAsync(FormActionContext action, FormRuleMessage message,
         FormEmailTarget target, EmailNoticeHeader header, DisplayFormatContext culture, CancellationToken ct)
@@ -53,6 +52,5 @@ internal sealed class FormEmailNoticeIssuer(IEmailTemplateRenderer renderer, IOu
             new OutboxEnqueueOptions(message.To, OutboxPriority.Notice, expires));
     }
 
-    internal Task EnqueueStallAsync(Guid executionId, CancellationToken ct) =>
-        plan.EnqueueAsync(new FormActionReadyRow(executionId, FormActionExecutionState.Failed), ct);
+    internal Task EnqueueStallAsync(Guid executionId, CancellationToken ct) => plan.WakeAsync(executionId, ct);
 }

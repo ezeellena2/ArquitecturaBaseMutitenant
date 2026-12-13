@@ -481,14 +481,14 @@ public sealed class HarnessTests
     [Fact]
     public void Configuration_documentation_names_existing_tests()
     {
-        var path = Path.Combine(Root, "docs", "operations", "configuracion.md");
         var names = TestNames(Root, null);
-        var missing = Regex.Matches(File.ReadAllText(path), @"\b[A-Za-z][A-Za-z0-9_]*Tests\b",
-                RegexOptions.CultureInvariant)
-            .Select(match => match.Value)
-            .Distinct(StringComparer.Ordinal)
-            .Where(name => !names.Contains(name))
-            .Select(name => $"docs/operations/configuracion.md: falta el test {name}.")
+        var missing = Directory.GetFiles(Path.Combine(Root, "docs", "despliegue"), "*.md")
+            .SelectMany(path => Regex.Matches(File.ReadAllText(path), @"\b[A-Za-z][A-Za-z0-9_]*Tests\b",
+                    RegexOptions.CultureInvariant)
+                .Select(match => (File: Relative(path), Name: match.Value)))
+            .Distinct()
+            .Where(found => !names.Contains(found.Name))
+            .Select(found => $"{found.File}: falta el test {found.Name}.")
             .ToArray();
 
         AssertNoFailures(missing);

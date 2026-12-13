@@ -153,6 +153,7 @@ public static class FormsModule
         services.AddScoped<IQueuedMessageConsumer<ExecuteFormPublication>>(provider =>
             provider.GetRequiredService<IFormPublicationExecutionService>());
         services.AddScoped<FormActionPlanBuilder>();
+        services.AddScoped<FormActionTurnWriter>();
         services.AddScoped<FormActionDefinitionResolver>();
         services.AddScoped<FormActionModuleGuard>();
         services.AddScoped<FormActionRoleGuard>();
@@ -168,10 +169,10 @@ public static class FormsModule
         services.AddScoped<FormActionStallNotifier>();
         services.AddScoped<IFormActionService, FormActionService>();
         services.AddFormRecordWorkflow();
-        services.AddScoped<IFormActionStallService, FormActionStallService>();
-        services.AddScoped<IQueuedMessageConsumer<ExecuteFormAction>>(provider => provider.GetRequiredService<IFormActionService>());
+        // El consumidor del turno es el común de Infrastructure (AddOrganizationTurn); el módulo aporta su trabajo (ADR 0080).
+        services.AddScoped<IOrganizationTurnWork<ExecuteFormAction>>(provider => provider.GetRequiredService<IFormActionService>());
         services.AddScoped<IQueuedMessageConsumer<ReconcileFormAction>>(provider => provider.GetRequiredService<IFormActionService>());
-        services.AddScoped<IQueuedMessageConsumer<NotifyStalledFormAction>>(provider => provider.GetRequiredService<IFormActionStallService>());
+        services.AddScoped<IQueuedMessageConsumer<NotifyStalledFormAction>>(provider => provider.GetRequiredService<IFormActionService>());
         services.AddScoped<IFormMetaCallQuotaService, FormMetaCallQuotaService>();
         services.AddScoped<IFormPublicationService, FormPublicationService>();
         services.AddScoped<INotificationSource, FormPublicationNotificationSource>();
