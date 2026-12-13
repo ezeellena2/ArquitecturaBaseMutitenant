@@ -125,8 +125,10 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(envelopesBefore, await CountDrainEnvelopesAsync());
     }
 
+    private static readonly TimeSpan SignalBound = TimeSpan.FromSeconds(5);
+
     [Fact]
-    public async Task With_drain_in_background_enabled_committed_email_leaves_in_under_one_second()
+    public async Task With_drain_in_background_enabled_committed_email_leaves_by_the_signal_long_before_the_poll()
     {
         var isolatedChannel = $"fast-{Guid.NewGuid():N}"[..24];
         var sender = new NotifyingChannelSender(isolatedChannel);
@@ -143,7 +145,7 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         });
         using var _ = host.CreateClient();
 
-        // Calienta la conexión LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir (< 1 s).
+        // Calienta la conexión LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir.
         var warmupWaiter = sender.WaitForPayloadAsync("warmup-payload");
         await EnqueuePayloadAsync(host.Services, isolatedChannel, "warmup-payload");
         await warmupWaiter.WaitAsync(TimeSpan.FromSeconds(15), Ct);
@@ -153,12 +155,14 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         var stopwatch = Stopwatch.StartNew();
 
         await EnqueuePayloadAsync(host.Services, isolatedChannel, measuredPayload);
-        await deliveryWaiter.WaitAsync(TimeSpan.FromSeconds(1), Ct);
+        // Lo que se prueba es que sale por la señal y no por la consulta de respaldo (30 s). Localmente tarda menos de 1 s;
+        // el tope de 5 s deja margen a un runner cargado del CI, donde 1 s fallaba sin que la señal faltara (13/12).
+        await deliveryWaiter.WaitAsync(SignalBound, Ct);
         stopwatch.Stop();
 
         Assert.True(
-            stopwatch.Elapsed < TimeSpan.FromSeconds(1),
-            $"El mensaje tardó {stopwatch.Elapsed.TotalMilliseconds:F0} ms desde el commit; debía salir en menos de 1 s.");
+            stopwatch.Elapsed < SignalBound,
+            $"El mensaje tardó {stopwatch.Elapsed.TotalMilliseconds:F0} ms desde el commit; por la señal debía salir en menos de {SignalBound.TotalSeconds:F0} s.");
     }
 
     [Fact]
