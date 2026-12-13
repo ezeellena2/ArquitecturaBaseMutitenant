@@ -1,5 +1,5 @@
 # Capas y flujo de un caso de uso
-**Regla:** Domain ← Application ← Infrastructure, y la Api compone. Un pedido recorre controller → `I<X>Service` → servicio → repositorio, reader o puerto; los helpers llevan un sufijo de la lista cerrada y hasta ocho dependencias de negocio, y ningún método de producción pasa la complejidad de `CodeMetricsConfig.txt`, que solo baja.
+**Regla:** Domain ← Application ← Infrastructure, y la Api compone. Un pedido recorre controller → `I<X>Service` → servicio → repositorio, reader o puerto; los helpers llevan un sufijo de la lista cerrada y hasta ocho dependencias de negocio, y un método de producción tiene hasta 25 de complejidad y 60 líneas de código (los que ya se pasaban solo bajan); el build frena además la complejidad de `CodeMetricsConfig.txt`, que solo baja.
 ## Cómo se hace
 1. **Cada capa, lo suyo:** Domain tiene entidades y errores sin paquetes; Application, servicios, puertos, modelos y validadores; Infrastructure, EF y adaptadores; la Api, HTTP. El servicio público abre la unidad de trabajo y sus helpers trabajan dentro, sin abrir otra ([guardado](guardado.md)).
 2. **Registro explícito** por capa y área (`DependencyInjection.cs` o `*Registration.cs`): una inscripción por clase y opciones validadas al arrancar. Del tope de ocho no cuentan `ILogger<T>`, `TimeProvider`, `IRequestValidator` ni `IUnitOfWork`; `IOptions` y lo demás, sí. No se parte una clase en delegados vacíos para bajar la cuenta.
@@ -49,12 +49,12 @@
 | Un servicio que llama a otro `*Service`, o un helper con un sufijo fuera de la tabla | cada escritura va por su propio caso de uso | `ApplicationServicesTests` |
 | Un `BackgroundService` propio, o ClosedXML fuera de `Infrastructure.Spreadsheets` | los trabajos van por Wolverine y Hangfire; las planillas, por una sola pieza | `BackgroundExecutionArchitectureTests`, `SpreadsheetLibraryBoundaryTests` |
 | Una `ActionSource` o una herramienta del asistente que escriba | la IA prepara y se guarda por la ruta de siempre | `AssistantActionContractTests` |
-| Más de ocho dependencias de negocio, o un método más complejo que el umbral | se parte en helpers con su sufijo | `ServiceDependencyCountTests`, `CA1502` y `BuildConfigurationTests` |
+| Más de ocho dependencias de negocio, o un método de más de 25 de complejidad o 60 líneas de código | se parte en helpers con su sufijo | `ServiceDependencyCountTests`, `MethodSizeTests`, `CA1502` y `BuildConfigurationTests` |
 ## Copiá de
 - `Application/Services/Roles/RoleService.cs` y `Api/Controllers/Organization/RolesController.cs`
 ## Lo verifica
 - `LayerDependencyTests` (E0): cada capa referencia solo las que tiene debajo, y la Api usa Infrastructure solo para componer.
 - `ControllerServiceRepositoryTests` (E1): cada controller inyecta su servicio y nada de persistencia.
-- `ApplicationServicesTests` (E0): cada helper tiene un sufijo de esta tabla, cada sufijo se usa y ningún servicio llama a otro.
+- `ApplicationServicesTests` (E0): cada helper tiene un sufijo de esta tabla, cada sufijo se usa y ningún servicio llama a otro. `MethodSizeTests` (E0, KAN-727): ningún método nuevo pasa los topes y ninguno de `MethodSizeBaseline.txt` crece; las líneas no cuentan vacías, comentarios ni atributos.
 ## Detalle
 [Backend §3](../architecture/backend.md#3-capas-y-dependencias) · [ADR 0039](../decisions/0039-tope-de-dependencias-de-negocio.md)

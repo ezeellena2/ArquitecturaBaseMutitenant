@@ -1,6 +1,6 @@
 # ADR 0075 · Los archivos, una sola pieza del núcleo
 
-**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-12-07
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-12-07
 
 ## Contexto
 
@@ -102,7 +102,7 @@ Los adjuntos del Asistente pasan a la pieza después de la E18, como tarea apart
 
 ## Consecuencias
 
-- La E18 cambia sus datos y sus tareas de archivos ([spec](../plans/formularios/18-fotos-y-documentos.md), [plan](../plans/2026-11-08-etapa-18-fotos-y-documentos.md)); la pieza no cambia el contrato HTTP ni las pantallas. Espera la base de mensajería y trabajos programados.
+- La E18 cambia sus datos y sus tareas de archivos ([ficha](../features/formularios.md)); la pieza no cambia el contrato HTTP ni las pantallas. Espera la base de mensajería y trabajos programados.
 - Las etapas que suben archivos después se alinean a la pieza al planificarse: hoy sus planes nombran limpiezas, categorías y servicios por módulo que la E18 ya no deja.
 - Nace la ficha [archivos](../rules/archivos.md), con su guarda de arquitectura, y el estándar P11 del [inventario](../architecture/estandares.md) pasa a definido.
 - El registro que devuelve `IFileStore.PutAsync`, hoy `Application.Models.Files.StoredFile`, cambia de nombre para no chocar con la entidad.
@@ -112,3 +112,7 @@ Los adjuntos del Asistente pasan a la pieza después de la E18, como tarea apart
 
 - `StoredFileArchitectureTests` (E18): ninguna entidad fuera de `Domain/Files/` tiene `StorageKey` ni `ThumbnailKey`, salvo los adjuntos del Asistente, en su lista de excepción hasta que pasen a la pieza.
 - Los tests de la pieza (E18): la entrada corta en el tope sin tocar la base; un archivo de otra organización da 404; el borrado es idempotente y no toca una fila sin liberar; la red de seguridad entra solo a las organizaciones que tienen algo y nunca consulta un archivo por vez; el nombre no se ve en el SQL crudo.
+
+## Enmiendas
+
+**2026-12-13.** La captura de una respuesta con archivos no se migró a un trabajo propio: KAN-398 decidió que la entrada de WhatsApp conserva su tabla y su reclamo por fila, y la drena una señal `DrainWhatsAppInbound` de Wolverine ([0076](0076-mensajeria-y-trabajos-programados.md)). La captura sigue dentro de ese drenaje, con 90 s por captura para bajar los archivos (`WhatsAppFlowFileCapture`) y sus esperas propias: desde 30 s, el doble cada vez hasta 1 h, y el rechazo recién con 5 fallas y un día cumplido (`WhatsAppFlowReplySchedule`).

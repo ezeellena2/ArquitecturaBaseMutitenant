@@ -1,8 +1,26 @@
-# Trabajos de fondo: qué corre fuera de un pedido
+# Inventario de trabajos y colas
+
+| Si querés entender… | Leé |
+|---|---|
+| qué pasa cuando llega la hora, se superponen dos corridas o falla una | [Hangfire y el tablero de trabajos](hangfire.md) |
+| qué pasa después de guardar, qué se reintenta y dónde buscar un mensaje | [Wolverine y las colas](wolverine.md) |
+| qué se ejecuta al iniciar una copia de la aplicación | [Procesos de la Api](#4-procesos-de-la-api) |
 
 Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Wolverine, los trabajos por reloj de Hangfire y los procesos que arrancan con la Api. Cómo se programa uno está en la ficha de [trabajos de fondo](../rules/trabajos-de-fondo.md); por qué hay dos formas, en la [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md). La fuente de cada fila es el código: la declaración del mensaje (`*QueuedMessageContributor`) o la clase del trabajo (`IScheduledJob`, con su `Id` y su `Cron`).
 
 ## 1. Dónde corre cada cosa
+
+El recorrido de una foto muestra por qué hay dos motores. La descarga habitual arranca al recibir el mensaje. El reloj solo interviene como respaldo si se perdió el turno.
+
+```mermaid
+flowchart LR
+  Foto[Foto recibida] --> Pendiente[Adjunto pendiente]
+  Pendiente --> Turno[Wolverine · Turno de descarga]
+  Turno --> Guardado[Archivo disponible en el chat]
+  Reloj[Hangfire · Rescate periódico] --> Buscar{¿Hay un pendiente vencido sin turno?}
+  Buscar -->|Sí| Turno
+  Buscar -->|No| Fin[Fin de la revisión]
+```
 
 | Lugar | Lugares por copia | Qué atiende | Plazo si el mensaje no declara otro |
 |---|---|---|---|
@@ -18,7 +36,7 @@ Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Wolve
 | Cola `assistant` | 4 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente | 60 s |
 | Hangfire | 2 workers (`ScheduledJobs:WorkerCount`) | los trabajos por reloj, todos juntos | sin plazo: corre hasta terminar |
 
-- **Las colas atienden en orden de llegada:** ninguna reparte por organización. El turno por organización está decidido en la [ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md) y todavía no está programado.
+- **El reparto depende del mensaje.** Las descargas de archivos del chat ya se agrupan por turno de organización. El envío de correos y WhatsApp tiene su propio reparto dentro del drenaje. No supongas que todas las colas reparten igual ni que dos trabajos terminan en orden de llegada.
 - **Hangfire corre cada trabajo una vez entre copias,** con un lock de PostgreSQL por id; si la vuelta anterior sigue corriendo, saltea la nueva. Un trabajo que recorre organizaciones lo hace de a una, con `TenantJobRunner`.
 - **El cron es UTC.**
 

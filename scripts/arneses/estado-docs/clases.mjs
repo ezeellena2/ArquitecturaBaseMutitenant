@@ -6,7 +6,7 @@ export const TOPE_DE_PALABRAS = 4500;
 export const ESTADOS_DE_PASO = ['pendiente', 'en curso', 'cerrado', 'insumo'];
 
 const INDICE = /^docs\/(?:.+\/)?(?:README|plantilla)\.md$/;
-const VIVO = /^docs\/(?:rules|architecture|features|guides|operations)\/[^/]+\.md$/;
+const VIVO = /^docs\/(?:rules|architecture|features|guides|operations|despliegue)\/[^/]+\.md$/;
 const DECISION = /^docs\/decisions\/\d{4}-[^/]+\.md$/;
 const DE_PASO = /^docs\/(?:plans\/.+|backlog)\.md$/;
 // El resultado de una revisión de arquitectura (ADR 0059): vale para los commits que nombra y no se reescribe.

@@ -1,0 +1,64 @@
+---
+title: "Recorridos de QA"
+sidebarTitle: "Casos por función"
+description: "Elegí el flujo que cambió, prepará los perfiles y compará el resultado con lo esperado."
+ordenArea: 7
+orden: 0
+---
+
+Estos recorridos describen **lo que debería pasar**. Cada guía de tarea amplía el caso en **Para probar**. Para verificar un cambio puntual, elegí la fila que corresponda y el límite que pueda afectar.
+
+## Prepará el escenario
+
+- **Organización de prueba A** con las empresas Centro y Norte. Usá una cuenta de administración, una de carga limitada a Centro y otra de aprobación.
+- **Organización de prueba B** con nombres o datos fáciles de distinguir. Usá sesiones separadas para comparar accesos. Para Plataforma usá una cuenta operadora aparte.
+- **Datos de prueba** que puedas reconocer al volver a abrir el caso. Anotá organización, perfil, fecha, hora y número del registro. Si el caso no usa un canal externo, dejalo fuera de la prueba.
+
+<Warning>
+Usá destinos de prueba y archivos ficticios. Si falta autorización para enviar mensajes, usar IA o conectar un proveedor, utilizá datos preparados o detené la prueba antes de confirmar. Indicá qué parte quedó sin verificar.
+</Warning>
+
+## Accesos y administración
+
+| Caso | Acción | Resultado esperado |
+|---|---|---|
+| [Ingreso](/manual/identidad/entrar) | Entrá con un código válido. Probá el mismo código en otra sesión. | El segundo intento no inicia otra sesión con ese código ya usado. |
+| [Perfiles](/manual/identidad/persona-o-empresa) | Pasá de la organización A a B y después a Personal. | El inicio y las acciones corresponden al perfil actual. No quedan datos privados del anterior. |
+| [Invitaciones](/manual/organizacion/usuarios) | Revocá una invitación de prueba y después abrí su enlace. | La persona no se incorpora por ese enlace. |
+| [Roles](/manual/organizacion/roles) | Asigná consulta solo en Centro e intentá editar y ver Norte. | El usuario puede consultar Centro sin editar ni acceder a Norte. |
+| [Página pública](/manual/organizacion/pagina-publica) | Compará la página publicada y retirada desde una ventana privada. | Solo la publicada muestra el contenido en la dirección y el directorio. |
+| [Módulos](/manual/plataforma/organizaciones) | Compará un miembro autorizado y otro sin permiso para la misma función. | La habilitación del módulo conserva la diferencia de permisos. |
+| [Recuperaciones](/manual/plataforma/recuperaciones) | Abrí un pedido sin cuenta asociada. | El operador puede rechazarlo y no puede aprobarlo. |
+
+## Pedido de repuestos de punta a punta
+
+<Steps>
+  <Step title="Diseñá y publicá">
+    Seguí el [ejemplo del taller](/manual/formularios/index). Publicá para miembros en la app. Guardá un cambio aparte como borrador. La carga conserva la última versión publicada.
+  </Step>
+  <Step title="Enviá con la cuenta de carga">
+    En [Cargar](/manual/formularios/cargar), dejá vacía la cantidad obligatoria. Corregila a 2 y enviá. Anotá el número. Debe haber un único pedido por dos filtros.
+  </Step>
+  <Step title="Decidí con la segunda cuenta">
+    Con una [regla de aprobación](/manual/formularios/aprobar) que excluya al autor, comprobá que solo la persona habilitada pueda aprobar. Una decisión resuelta deja de figurar como pendiente.
+  </Step>
+  <Step title="Comprobá el resultado">
+    Abrí [Actividad y Excel](/manual/formularios/respuestas). Contrastá número, versión, cantidad y estado con el detalle. Desde otra organización, el pedido no debe aparecer.
+  </Step>
+</Steps>
+
+## Documentos, mensajes y automatización
+
+| Caso | Acción | Resultado esperado |
+|---|---|---|
+| [Planilla](/manual/formularios/documentos) | Usá dos pagos ficticios de 10 y 20 con una fila total de 30. | Dos pagos por un total de 30. Si aparecen tres por 60, registrá la diferencia antes de confirmar. |
+| [Documento repetido](/manual/formularios/documentos) | Dos personas revisan el mismo archivo y una lo pasa al formulario. | Ambas ven el mismo número al actualizar. El segundo intento no crea otra carga. |
+| [Atención](/manual/whatsapp/chats) | Dos personas intentan tomar el mismo chat. | Queda un responsable y la segunda conoce el cambio. |
+| [Difusiones](/manual/whatsapp/difusiones) | Consultá un envío sin confirmación. | Se distingue de una entrega confirmada y no se repite automáticamente. |
+| [Asistente](/manual/asistente/acciones) | Cancelá una propuesta y volvé a la pantalla de origen. | El dato de negocio sigue igual. |
+| [Reporte](/manual/asistente/reportes) | Quitá el permiso y volvé a abrir el reporte anterior. | El mensaje antiguo no permite volver a obtener datos restringidos. |
+| [Integraciones](/manual/organizacion/integraciones) | Rotá una credencial de prueba. | La anterior deja de funcionar y la nueva conserva los permisos asignados. |
+
+## Si algo difiere
+
+Registrá el **paso exacto**, lo esperado, lo observado y si persiste al actualizar. Agregá la hora con zona horaria, perfil, organización de prueba, versión y número del registro. Si hubo un envío, distinguí entre pendiente, confirmado y fallido antes de repetirlo. Ocultá códigos, credenciales, contactos y datos personales en las capturas.

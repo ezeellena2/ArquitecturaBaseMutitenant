@@ -1,0 +1,24 @@
+{
+  "nombre": "coordinador",
+  "descripcion": "Cruza KAN y PR abiertos con los dos repos. Solo detección.",
+  "repos": [
+    "back"
+  ],
+  "detectores": [
+    "cola"
+  ],
+  "excluir": [],
+  "permisos": {
+    "puedeCrear": [],
+    "puedeBorrar": [],
+    "nuncaToca": [
+      "**/*"
+    ]
+  },
+  "verificacion": {
+    "back": [
+      "node --test \"scripts/arneses/coordinador/*.test.mjs\""
+    ]
+  },
+  "commit": "No aplica. Solo detección."
+}

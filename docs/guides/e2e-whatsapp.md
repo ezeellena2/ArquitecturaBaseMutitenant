@@ -61,6 +61,16 @@ Con `MT_E2E_ISOLATED=1`, el AppHost corre `RealE2ESetup --recorrido-host` como e
 - **Escenarios y cuotas.** `begin`, `code`, `inbound`, `bot`, `events` y `recoveryNotice` aceptan escenarios `walkthrough-*` con el mismo formato. El correo de respaldo usa los `.eml` y no necesita `methodEmailCode`. El perfil conserva los topes de códigos de WhatsApp de la fixture, una ventana de 100 pedidos y todas las cuotas de `RateLimitProfile` con el tope máximo (`TestRateLimits`), solo en Testing. La espera entre reenvíos es la real, **60 segundos**: el recorrido pide el código por correo de Empresa, prueba un intento erróneo (400 `Auth.LoginCode.Invalid`, `attemptsLeft: 4`) y vuelve a pedirlo enseguida, que da 429 `Auth.LoginCode.ResendTooSoon` con `retryAfter` y `Retry-After`. Los reenvíos de WhatsApp de este host esperan ese plazo; la fixture independiente sigue con 0.
 - **Quitar un módulo en una copia.** `E7Preparation` y `TestFeatures/Recorrido` tienen el núcleo de la preparación, el correo y la configuración. `RecorridoWhatsAppModule`, `WhatsAppFileBridge` y su llamada en `RecorridoHost` son lo de WhatsApp que se retira. La referencia de la herramienta a la integración no se quita a ciegas: también sostiene el host del núcleo.
 
+## Desde el celular
+
+Para abrir la app de desarrollo en un teléfono real (la cámara, la ubicación, los recuadros de los ítems), sin exponer nada en internet:
+1. Conectar un Android por USB, con la depuración USB prendida.
+2. En la PC, abrir `chrome://inspect` › **Port forwarding** y reenviar el puerto `5174` a `localhost:5174`.
+3. En el Chrome del teléfono, abrir `https://localtest.me:5174` (o `https://<slug>.localtest.me:5174` para el sitio de una organización): resuelve a 127.0.0.1 también ahí, y el proxy de Vite pasa el `Host` tal cual.
+4. El certificado de desarrollo no cubre `localtest.me`: Chrome avisa una vez por host, y se sigue con «Configuración avanzada».
+
+Si el DNS del teléfono filtra las direcciones privadas, probar con los datos móviles o sin el DNS privado de Android. Con un iPhone no hay reenvío de puertos desde Windows.
+
 ## Lo verifica
 
 - `WhatsAppBrowserFixtureTests`, `WhatsAppBrowserControlTests` y `WhatsAppBrowserPrivateCommandsTests`: las guardas del protocolo, el aislamiento entre escenarios y el rechazo fuera de Testing.

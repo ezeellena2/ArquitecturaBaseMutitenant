@@ -2,6 +2,52 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convert, rewriteLink } from './build.mjs';
 
+test('el menú muestra el tema y el artículo conserva el identificador de la decisión', () => {
+  const page = convert('# ADR 0076 · Mensajes y trabajos\n', 'decisions/0076-t.md');
+  assert.match(page, /title: "ADR 0076 · Mensajes y trabajos"\nsidebarTitle: "Mensajes y trabajos"/);
+  assert.doesNotMatch(convert('# Decisiones', 'decisions/README.md'), /sidebarTitle/);
+});
+
+test('del área técnica se llega a la tarea y al recorrido de QA', () => {
+  const page = convert('# Identidad e ingreso\n', 'features/identidad.md');
+  assert.match(page, /\(\/manual\/identidad\/index\)/);
+  assert.match(page, /\(\/manual\/pruebas\/index\)/);
+  assert.doesNotMatch(convert('# HTTP', 'features/contrato-http.md'), /\/manual\//);
+});
+
+test('el sitio armado permite ir de la portada al manual, a QA y a cada motor por nombre', async t => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { build } = await import('./build.mjs');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sitio-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  build(out);
+  const read = file => fs.readFileSync(path.join(out, file), 'utf8');
+  const { navigation: { tabs } } = JSON.parse(read('docs.json'));
+  const pages = tabs.flatMap(tab => tab.groups.flatMap(group => group.pages));
+  assert.equal(new Set(pages).size, pages.length);
+  const manual = tabs.find(tab => tab.tab === 'Cómo funciona');
+  const home = read('index.mdx');
+  assert.equal(home.match(/^title: /gm)?.length, 1);
+  for (const group of manual.groups.slice(1)) assert.ok(home.includes('/' + group.pages[0]), group.group);
+  for (const target of ['architecture/hangfire', 'architecture/wolverine', 'manual/pruebas/index']) {
+    assert.ok(pages.includes(target), target);
+  }
+  for (const page of pages) {
+    const content = read(page + (page === 'index' || page.startsWith('manual/') ? '.mdx' : '.md'));
+    if (page.startsWith('features/') && page !== 'features/contrato-http') {
+      assert.match(content, /\[Ver el manual\]\(\/manual\//, page);
+    }
+    if (page.startsWith('manual/') && !page.endsWith('/index')) {
+      assert.match(content, /^## Para probar\r?\n\s*\S/m, page);
+    }
+    for (const [, target] of content.matchAll(/(?:href="|\]\()\/(manual\/[^")#?\s]+)/g)) {
+      if (!target.includes('/img/')) assert.ok(pages.includes(target), page + ' → ' + target);
+    }
+  }
+});
+
 test('el título sale del primer # y va al frontmatter', () => {
   const out = convert('# Guardado: una sola forma\n\nTexto.', 'rules/guardado.md');
   assert.match(out, /^---\ntitle: "Guardado: una sola forma"\n---\n\nTexto\.$/);

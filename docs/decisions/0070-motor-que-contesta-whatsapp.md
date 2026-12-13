@@ -1,6 +1,6 @@
 # ADR 0070 · El motor que contesta WhatsApp: un turno con pasos fijos y un menú de acciones declaradas
 
-**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-11-23
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-23
 
 ## Contexto
 
@@ -91,3 +91,7 @@ Sin ese reparto, el servicio del turno junta un `switch` por acción y un `if` p
 - **`ConversationActionCatalogTests`:** una acción por clase, con sus textos en es y en.
 - **Tests de arquitectura:** el Assistant no referencia WhatsApp ni Formularios, y nadie llama al modelo fuera de las piezas del asistente (E23, «Cómo se cierra»).
 - **Calificación:** los casos de evaluación del modelo del canal cubren cada acción (0054 §9).
+
+## Enmiendas
+
+**2026-12-13.** El pedido al modelo del canal lo arma `AssistantChannelTurnBuilder`, no `AssistantTurnBuilder`, que es el del chat del Inicio (paso «Armar el turno» del punto 1). Los números del turno (la ráfaga, la historia, los candidatos, las acciones por turno y los motivos de derivar) están en [Asistente › Cómo responde](../features/asistente.md#cómo-responde).

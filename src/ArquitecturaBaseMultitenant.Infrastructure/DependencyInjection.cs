@@ -108,13 +108,7 @@ public static class DependencyInjection
         services.AddScheduling(configuration, environment);
         services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
         services.AddScheduledJob<BackgroundSafetyNetJob>();
-        services.AddScheduledJob<AccountDeletionJob>();
-        services.AddScheduledJob<IdentityRetentionJob>();
-        services.AddScheduledJob<InvitationExpiryJob>();
-        services.AddScheduledJob<InvitationRetentionJob>();
-        services.AddScheduledJob<NotificationReadCleanupJob>();
-        services.AddScheduledJob<RateLimitCounterCleanupJob>();
-        services.AddScheduledJob<Files.StoredFileSafetyNetJob>();
+        AddCoreScheduledJobs(services);
         // El borrado de archivos liberados espera al almacén externo: va en su cola, fuera de work (KAN-698).
         services.AddQueuedMessageListener(Application.Models.Messaging.CoreQueueNames.Files, maxParallelMessages: 2);
         services.AddQueues(configuration, environment);
@@ -155,6 +149,18 @@ public static class DependencyInjection
         }
 
         return services;
+    }
+
+    // Los trabajos programados del núcleo que borran o vencen datos (cada uno corre una vez entre copias).
+    private static void AddCoreScheduledJobs(IServiceCollection services)
+    {
+        services.AddScheduledJob<AccountDeletionJob>();
+        services.AddScheduledJob<IdentityRetentionJob>();
+        services.AddScheduledJob<InvitationExpiryJob>();
+        services.AddScheduledJob<InvitationRetentionJob>();
+        services.AddScheduledJob<NotificationReadCleanupJob>();
+        services.AddScheduledJob<RateLimitCounterCleanupJob>();
+        services.AddScheduledJob<Files.StoredFileSafetyNetJob>();
     }
 
     /// <summary>

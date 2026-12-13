@@ -1,0 +1,24 @@
+{
+  "nombre": "regresiones",
+  "descripcion": "Comprueba operaciones de Excel de E25 en una copia de HEAD, sin base, proveedores ni IA. Solo --detectar.",
+  "repos": [
+    "back"
+  ],
+  "detectores": [
+    "excel"
+  ],
+  "excluir": [],
+  "permisos": {
+    "puedeCrear": [],
+    "puedeBorrar": [],
+    "nuncaToca": [
+      "**/*"
+    ]
+  },
+  "verificacion": {
+    "back": [
+      "node --test \"scripts/arneses/regresiones/*.test.mjs\""
+    ]
+  },
+  "commit": "No aplica. Solo detección."
+}
