@@ -1,0 +1,78 @@
+---
+title: "Contactos, etiquetas y promociones"
+sidebarTitle: "Contactos"
+description: "Ordená a las personas que te escriben, registrá si aceptan promociones e importá una lista."
+orden: 5
+---
+
+## Dónde está
+
+**WhatsApp › Contactos**, con el permiso **Atender clientes**. Cada contacto tiene su ficha con **Conversaciones** y **Difusiones**.
+
+<Frame caption="Ordená a las personas que te escriben, registrá si aceptan promociones e importá una lista.">
+  <img src="/manual/whatsapp/img/contactos.jpg" alt="Ordená a las personas que te escriben, registrá si aceptan promociones e importá una lista." />
+</Frame>
+
+## Antes de empezar
+
+Los contactos se crean solos cuando alguien escribe al número. Para cargar una lista que ya tenés, preparala con **Descargar ejemplo** (`ejemplo-contactos.xlsx`).
+
+## Paso a paso
+
+<Steps>
+  <Step title="Editá un contacto">
+    En el ⋮ de la fila, **Editar contacto**: cambiá el **Nombre**, las **Etiquetas** (podés escribir una nueva) y **Promociones**. Tocá **Guardar cambios**.
+  </Step>
+  <Step title="Importá una lista">
+    **Importar contactos**, elegí el archivo (.xlsx o .csv) y, si querés, una **Etiqueta para todos**.
+  </Step>
+  <Step title="Revisá antes de importar">
+    La app muestra cuántos contactos entran (nuevos y que ya estaban) y, en **No se importan**, cada fila rechazada con su motivo. No se guarda nada todavía.
+  </Step>
+  <Step title="Confirmá">
+    Tocá **Importar N contactos**. Ves «Importamos N contactos.».
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Arriba de la lista ves cuántos contactos hay y cuántos aceptan promociones. Podés filtrar por **Etiqueta** y por **Promociones**, y buscar por nombre o número. Cada contacto muestra su consentimiento: **Acepta**, **No acepta**, **Sin respuesta** o **Se dio de baja**, con su origen (**Por el bot**, **Por importación**, **A mano** o **Por la baja**).
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="La baja es de la persona">
+    **Se dio de baja** no se elige a mano: la marca la persona con **No recibir más** o escribiendo «baja». Una importación con «Sí» no cambia una baja.
+  </Accordion>
+  <Accordion title="Sin «Sí» queda «Sin respuesta»">
+    Al importar, una fila sin «Sí» en promociones queda **Sin respuesta**. Al confirmar, declarás que las personas con «Sí» aceptaron recibir promociones de tu organización.
+  </Accordion>
+  <Accordion title="El teléfono se lee con el país de tu organización">
+    Un número sin código de país se interpreta con el país de la organización.
+  </Accordion>
+  <Accordion title="Etiquetas sin repetir">
+    Si escribís una etiqueta que ya existe con otras mayúsculas, se usa la que ya estaba. Cada contacto lleva hasta 10.
+  </Accordion>
+  <Accordion title="Un contacto sin nombre">
+    Toma una vez el nombre de su perfil de WhatsApp.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Subí un archivo .xlsx o .csv como el ejemplo.» | Usá el formato de **Descargar ejemplo**. |
+| «El archivo tiene más de 5.000 filas.» | Partilo en varios archivos. |
+| «El teléfono no es un celular válido.» | Corregí esa fila. |
+| «El teléfono está repetido en el archivo.» | Dejá una sola fila por número. |
+| «Un dato es demasiado largo.» | Acortá el dato de esa fila. |
+| «Podés poner hasta 10 etiquetas.» | Quitá alguna etiqueta. |
+
+## Para probar
+
+Importá un archivo con dos filas del mismo número: la revisión tiene que mostrar en **No se importan** esa fila con «El teléfono está repetido en el archivo.» y no guardar nada hasta que confirmes.
+
+## Seguí con
+
+[Difusiones](/manual/whatsapp/difusiones) · [Atender un chat](/manual/whatsapp/chats)

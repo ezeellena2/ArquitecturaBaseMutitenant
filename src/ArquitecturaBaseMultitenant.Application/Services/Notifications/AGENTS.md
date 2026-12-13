@@ -1,3 +1,3 @@
 Servicios de los avisos y la campana.
-Leé [Inicio](../../../../docs/features/inicio.md) y [Identidad](../../../../docs/features/identidad.md).
+Leé [Notificaciones](../../../../docs/features/notificaciones.md).
 Copiá de [NotificationService.cs](NotificationService.cs).

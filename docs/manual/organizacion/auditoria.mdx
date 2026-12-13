@@ -1,0 +1,78 @@
+---
+title: "Ver quién hizo cada cambio en la organización"
+sidebarTitle: "Auditoría"
+description: "Buscá un cambio por fecha, tema o persona y mirá qué datos cambiaron."
+orden: 7
+---
+
+**Auditoría** registra lo que pasa en la organización: invitaciones, cambios de roles, empresas, configuración, la página pública y lo que hace la plataforma sobre tu organización. Nadie la puede editar ni borrar.
+
+## Dónde está
+
+**Administración** → **Auditoría**.
+
+<Frame caption="Buscá un cambio por fecha, tema o persona y mirá qué datos cambiaron.">
+  <img src="/manual/organizacion/img/auditoria.jpg" alt="Buscá un cambio por fecha, tema o persona y mirá qué datos cambiaron." />
+</Frame>
+
+## Antes de empezar
+
+Necesitás el permiso **Ver la auditoría**.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Elegí el período">
+    En **Período**: **Hoy**, **Últimos 7 días**, **Últimos 30 días** (el de entrada) o **Todo**. Los días se cuentan en la zona horaria de la organización.
+  </Step>
+  <Step title="Acotá">
+    Usá **Tema** (**Usuarios**, **Roles**, **Empresas**, **Configuración** u **Organización**), **Quién**, o **Buscar en la auditoría**.
+  </Step>
+  <Step title="Mirá el detalle">
+    Cada fila dice **Qué pasó**, la **Fecha y hora**, **Dónde** (la empresa, si corresponde), **A quién** y **Quién**. Tocá **Ver detalle** para ver cada dato antes y después.
+  </Step>
+</Steps>
+
+## Qué muestra
+
+| Quién | Qué es |
+|---|---|
+| Una persona | Su nombre y su correo; si ya no es miembro, solo el nombre. |
+| **Sistema** | Lo que pasa solo, por ejemplo **Venció la invitación a …** |
+| **Plataforma** | Lo que hizo la plataforma sobre tu organización, como aprobarla. No dice qué operador. |
+| **Integración** | Lo que hizo un sistema externo con una [credencial de integración](/manual/organizacion/integraciones). |
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Una sola entrada por cambio de acceso">
+    Invitar a alguien deja **Invitó a …** con sus empresas y roles adentro, y quitarlo deja **Quitó a …** con los roles que tenía. Cambiar varios roles de una persona en un lugar deja una sola entrada.
+  </Accordion>
+  <Accordion title="Datos tapados">
+    Los correos, teléfonos y números fiscales aparecen enmascarados. Quien todavía no tiene nombre aparece por su correo tapado.
+  </Accordion>
+  <Accordion title="Sin códigos internos">
+    El detalle muestra nombres y valores en tu idioma, nunca identificadores internos. Lo técnico no se muestra.
+  </Accordion>
+  <Accordion title="Las invitaciones vencidas">
+    Una invitación que venció sin aceptarse queda una vez, con la fecha en que venció, aunque nadie haya hecho nada.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Nada coincide con los filtros» | Ampliá el **Período** o quitá filtros. |
+| «No hay movimientos para mostrar» | No hubo cambios en ese período. |
+
+## Para probar
+
+Invitá a un correo de prueba y revocá la invitación. En **Auditoría**, con **Hoy** y **Tema** en **Usuarios**, aparecen **Invitó a …** y la revocación, con vos en **Quién**. Abrí **Ver detalle** de la revocación: dice que la invitación pasó de pendiente a revocada.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Usuarios" href="/manual/organizacion/usuarios">Invitar y quitar personas.</Card>
+  <Card title="Roles y permisos" href="/manual/organizacion/roles">Lo que cambian los roles.</Card>
+</CardGroup>

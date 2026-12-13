@@ -1,13 +1,15 @@
 ---
 title: "Cargar una respuesta desde la web"
 sidebarTitle: "Cargar una respuesta"
-description: "Completá una versión publicada, resolvé los errores y encontrá el número de tu envío."
+description: "Completá un formulario publicado en la app, adjuntá archivos y encontrá el número de tu respuesta."
 orden: 3
 ---
 
+Los empleados completan los formularios en la app, sin WhatsApp. La carga usa la versión publicada y, al enviarla, la respuesta recibe un número, igual que las que llegan por WhatsApp.
+
 ## Dónde está
 
-En **Formularios**, buscá el formulario publicado y elegí **Cargar**.
+En **Gestión de formularios › Formularios**, tocá **Cargar** en la fila del formulario. En la lista, **Mis cargas** y **Mi última carga** te dicen cuántas mandaste.
 
 <Frame caption="La carga muestra las preguntas de la versión publicada.">
   <img src="/manual/formularios/img/cargar.jpg" alt="La carga muestra las preguntas de la versión publicada." />
@@ -15,32 +17,64 @@ En **Formularios**, buscá el formulario publicado y elegí **Cargar**.
 
 ## Antes de empezar
 
-Entrá como miembro con permiso para cargar. Revisá la organización y el destinatario. Si ves **Es solo para clientes: se responde por WhatsApp.**, ese formulario no admite esta carga web.
+1. Necesitás **Responder formularios**.
+2. El formulario tiene que estar publicado y ser para **Empleados** o para **Empleados y clientes**. Uno solo para clientes dice «Es solo para clientes: se responde por WhatsApp.».
 
 ## Paso a paso
 
-1. Elegí “Filtro” y escribí 2 en “Cantidad”. En una lista dependiente, completá primero la pregunta que determina las opciones.
-2. Completá las preguntas que aparezcan. Si hay ítems, revisá cada línea y el total calculado.
-3. Adjuntá los archivos solicitados. Si pide ubicación, elegí **Usar mi ubicación** y aceptá el permiso del dispositivo cuando corresponda.
-4. Pulsá **Enviar**. Esperá la confirmación y anotá el número que muestra la pantalla.
+<Steps>
+  <Step title="Completá las preguntas">
+    En una lista que depende de otra, elegí primero la pregunta de la que depende: hasta entonces dice «Elegí primero …». Si hay un bloque, usá **Agregar ítem** para cada línea; los cálculos se completan solos.
+  </Step>
+  <Step title="Adjuntá lo que pide">
+    En una foto o un documento, tocá **Elegir archivo** (en una foto puede decir **Tomar foto** o **Elegir de la galería**). Si pide ubicación, tocá **Usar mi ubicación** y aceptá el permiso del navegador.
+  </Step>
+  <Step title="Enviá">
+    Tocá **Enviar** (el formulario puede tener otro texto en ese botón). Al terminar ves «Respuesta N guardada.».
+  </Step>
+</Steps>
 
-## Qué cambia
+## A dónde llegás
 
-La respuesta queda asociada a la versión que enviaste. Buscala entre tus respuestas y abrí el detalle. Una carga guardada puede quedar pendiente de aprobación.
+Desde la confirmación podés **Cargar otra**, **Ver en la planilla** o **Volver a Formularios**. Tu respuesta aparece en la pestaña **Respuestas** del formulario; si solo podés cargar, ahí ves solo las tuyas.
 
 ## Comportamientos no obvios
 
-Si se publicó otra versión mientras completabas el formulario, revisá los campos que se pudieron conservar y los nuevos obligatorios. Si se corta la conexión, reintentá desde la misma carga con los mismos valores. Evitá iniciar otro pedido mientras verificás el primero.
+<AccordionGroup>
+  <Accordion title="Si se publica otra versión mientras cargás">
+    Aparece «… tiene una versión nueva. Pasá a ella para enviar: lo que cargaste se conserva.». Tocá **Pasar a la versión nueva** y completá lo que falte.
+  </Accordion>
+  <Accordion title="Si se corta la conexión">
+    Volvé a tocar **Enviar** sin salir de la pantalla: aunque el primer envío hubiera llegado, no se guarda dos veces.
+  </Accordion>
+  <Accordion title="Cargar varias seguidas">
+    **Mantener las respuestas para la siguiente** deja completadas las preguntas para la próxima carga.
+  </Accordion>
+  <Accordion title="Las opciones que ves dependen de tus datos">
+    Si una pregunta filtra según quien la recibe y te falta ese dato, dice «Te falta el dato «…».». Pedile a quien administra que lo cargue en tu ficha: ver [Datos de las personas](/manual/formularios/datos-de-las-personas).
+  </Accordion>
+  <Accordion title="La ubicación desde la compu es aproximada">
+    Sin GPS, el navegador la calcula por la red y puede errar por kilómetros. Desde un celular sale más precisa.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Revisá el tamaño y la cantidad de archivos.** Usá los límites que indica esa pregunta.
-- **No se pudo enviar. Revisá la conexión y volvé a tocar Enviar.** Recuperá la conexión antes de reintentar.
+| Mensaje | Qué hacer |
+|---|---|
+| «Completá esta respuesta.» | La pregunta es obligatoria. |
+| «Revisá el tamaño y la cantidad de archivos.» | Cada pregunta dice cuántos archivos admite y de qué tamaño. |
+| «No se pudo enviar. Revisá la conexión y volvé a tocar Enviar.» | Recuperá la conexión y tocá **Enviar** otra vez. |
+| «No hay permiso para usar tu ubicación. …» | Permitila en la configuración del sitio del navegador y volvé a tocar **Usar mi ubicación**. |
+| «El formulario se dio de baja y ya no se puede cargar.» | Lo dieron de baja mientras cargabas; consultá a quien lo administra. |
 
 ## Para probar
 
-Dejá “Cantidad” vacía e intentá enviar. Comprobá que se señale la pregunta y que “Filtro” se conserve. Completá el dato y enviá. Verificá una sola respuesta con el número informado, también después de actualizar la página.
+Dejá vacía una pregunta obligatoria y tocá **Enviar**: la pantalla marca esa pregunta y conserva lo demás. Completala y enviá. Actualizá la página: tiene que haber una sola respuesta con el número que te mostró.
 
 ## Seguí con
 
-[Consultar respuestas y exportar](/manual/formularios/respuestas)
+<CardGroup cols={2}>
+  <Card title="Respuestas y Excel" href="/manual/formularios/respuestas">Buscar tu respuesta en la planilla.</Card>
+  <Card title="Corregir y anular" href="/manual/formularios/corregir-y-anular">Si te equivocaste al cargar.</Card>
+</CardGroup>
