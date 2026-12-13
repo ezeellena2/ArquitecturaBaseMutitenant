@@ -30,7 +30,8 @@ flowchart LR
 | Cola `whatsapp` | 2 | descargas de adjuntos del chat, copia de avisos de formularios, disparo de difusiones y retiro de Flows | 60 s |
 | Cola `whatsappinbound` | 1 (`WhatsApp:ProcessInboundInBackground` la apaga) | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 60 s |
 | Cola `whatsappassistant` | 2 | IA y audios del chat de WhatsApp, y documentos que llegan por el chat | 60 s |
-| Cola `forms` | 1, en serie (`Forms:PublicationWorkerEnabled` la apaga entera) | publicaciones, acciones y documentos de Formularios | 60 s |
+| Cola `formpublications` | 1, en serie (`Forms:PublicationWorkerEnabled` la apaga) | las publicaciones de Formularios (`KAN-699`) | 60 s |
+| Cola `forms` | 2 (`Forms:ActionWorkerEnabled` la apaga) | acciones y documentos de Formularios | 60 s |
 | Cola `assistant` | 4 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente | 60 s |
 | Hangfire | 2 workers (`ScheduledJobs:WorkerCount`) | los trabajos por reloj, todos juntos | sin plazo: corre hasta terminar |
 
@@ -55,8 +56,8 @@ flowchart LR
 | `whatsapp.run-assistant-turn` | `whatsappassistant` | 2 min | cada mensaje del chat (agrupa la ráfaga) |
 | `whatsapp.transcribe-chat-audio` | `whatsappassistant` | 2 min | cada audio del chat |
 | `whatsapp.prepare-form-document` | `whatsappassistant` | 60 s | un documento que llega por el chat para un formulario |
-| `forms.execute-publication` | `forms` | 30 min | publicar una versión de formulario |
-| `forms.execute-action` | `forms` | 60 s | cada regla de cada respuesta |
+| `forms.execute-publication` | `formpublications` | 30 min | publicar una versión de formulario |
+| `forms.execute-action` | `forms` | 5 min (`KAN-701`) | cada regla de cada respuesta |
 | `forms.reconcile-action` | `forms` | 60 s | una acción cuyo resultado quedó en duda |
 | `forms.notify-stalled-action` | `forms` | 60 s | una acción trabada |
 | `forms.read-document` | `forms` | 2 min | un documento para leer con IA |
@@ -113,5 +114,6 @@ Los avisos en vivo (SSE) no son trabajos de fondo: son pedidos largos ([ADR 0078
 ## Lo verifica
 
 - `BackgroundCatalogTests` y `QueuedMessageContractTests`: el catálogo de mensajes y trabajos.
+- `QueueDurationMixTests`: un mensaje de más de 5 min no comparte cola con los cortos (`KAN-699`).
 - `ExternalWaitQueueTests`: nada espera a un proveedor desde `work`; su línea base quedó vacía (`KAN-694` a `KAN-698`).
 - `ScheduledJobDiscoveryArchitectureTests` y `ScheduledJobFrequencyArchitectureTests`: la consulta previa y la frecuencia de los trabajos por reloj.

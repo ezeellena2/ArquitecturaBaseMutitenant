@@ -2176,6 +2176,21 @@
       "tarea": null
     },
     {
+      "clave": "Forms:ActionWorkerEnabled",
+      "grupo": "Formularios",
+      "descripcion": "Si esta copia ejecuta las acciones y los documentos de formularios en segundo plano (cola forms, aparte de las publicaciones).",
+      "tipo": "bool",
+      "defecto": "true",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Forms:CatalogFiles:BodyTimeout",
       "grupo": "Formularios",
       "descripcion": "Plazo para recibir una planilla de catálogo.",
@@ -2313,7 +2328,7 @@
     {
       "clave": "Forms:PublicationWorkerEnabled",
       "grupo": "Formularios",
-      "descripcion": "Si esta copia ejecuta las publicaciones de formularios en segundo plano.",
+      "descripcion": "Si esta copia ejecuta las publicaciones de formularios en segundo plano (cola formpublications).",
       "tipo": "bool",
       "defecto": "true",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
