@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Uploads;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,9 @@ internal sealed class AssistantUploadSlotAttribute : UploadSlotAttribute
 {
     internal const string Scope = "assistant-upload";
     private const int RetryAfterSeconds = 1;
+    private const int MultipartOverheadBytes = 64 * 1024;
+    internal const long MaxAttachmentMultipartBytes = AssistantTechnicalLimits.MaxAttachmentBytes + MultipartOverheadBytes;
+    internal const long MaxAudioMultipartBytes = AssistantTechnicalLimits.MaxAudioBytes + MultipartOverheadBytes;
 
     protected override Error TooLarge => AssistantErrors.AttachmentTooLarge;
 
