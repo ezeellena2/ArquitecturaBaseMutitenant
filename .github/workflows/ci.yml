@@ -61,7 +61,7 @@ jobs:
           npm test
 
       - name: Probar arneses ejecutables y el reparto de la integración (sin red ni modelo)
-        run: node --test "scripts/arneses/**/*.test.mjs" "tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/*.test.mjs"
+        run: node --test "scripts/arneses/**/*.test.mjs" "tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/*.test.mjs" "scripts/cobertura/*.test.mjs"
 
       # Informativo: sale 2 si hay desvíos entre la documentación y el código; no frena el build.
       - name: Detectar desvíos de documentación
@@ -82,12 +82,34 @@ jobs:
           git diff --exit-code -- docs/contracts/assistant-actions.json
 
       # Si ningún test avanza en 10 minutos, el hangdump corta la corrida y deja la lista de los que seguían corriendo.
+      # KAN-686: Domain y Application miden además la cobertura. ArchitectureTests no: lee los ensamblados, no los ejecuta.
       - name: Probar Domain, Application y Architecture
         run: |
           for proyecto in Domain.UnitTests Application.UnitTests ArchitectureTests; do
+            cobertura=()
+            if [ "$proyecto" != ArchitectureTests ]; then
+              cobertura=(--coverage --coverage-settings "$GITHUB_WORKSPACE/tests/cobertura.config" --coverage-output-format cobertura --coverage-output "$GITHUB_WORKSPACE/TestResults/cobertura/$proyecto.cobertura.xml")
+            fi
             dotnet test --project "tests/ArquitecturaBaseMultitenant.$proyecto/ArquitecturaBaseMultitenant.$proyecto.csproj" \
-              --configuration Release --no-build --hangdump --hangdump-timeout 10m --hangdump-type Mini
+              --configuration Release --no-build --hangdump --hangdump-timeout 10m --hangdump-type Mini "${cobertura[@]}"
           done
+
+      # Informativo y sin umbral: ni el resumen ni la subida pueden tumbar el trabajo.
+      - name: Resumir la cobertura
+        if: always()
+        continue-on-error: true
+        run: node scripts/cobertura/resumen.mjs TestResults/cobertura >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar la cobertura
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cobertura-back
+          path: TestResults/cobertura/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Mostrar los tests colgados
         if: failure()
