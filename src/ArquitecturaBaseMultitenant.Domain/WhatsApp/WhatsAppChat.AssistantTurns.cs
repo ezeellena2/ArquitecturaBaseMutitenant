@@ -13,6 +13,39 @@ public sealed partial class WhatsAppChat
     public Guid? AssistantBurstMessageId { get; private set; }
     public Guid? AssistantDraftActionId { get; private set; }
 
+    /// <summary>
+    /// La ráfaga pendiente es un ítem del turno del asistente de su organización (ADR 0080): <see cref="Attempts"/> cuenta los
+    /// intentos fallidos de la ráfaga en curso y <see cref="NextAttemptAtUtc"/> dice cuándo vence para el turno (nace con
+    /// <see cref="TurnDueAtUtc"/>). Una ráfaga que agendó la versión anterior no la tiene: la atiende su sobre (0060).
+    /// </summary>
+    public int Attempts { get; private set; }
+
+    public DateTime? NextAttemptAtUtc { get; private set; }
+
+    /// <summary>La reserva para el turno que la procesa: no vuelve a vencer hasta <paramref name="untilUtc"/>.</summary>
+    public void ClaimAssistantBurst(DateTime untilUtc)
+    {
+        RequireUtc(untilUtc);
+        if (AssistantBurstMessageId is null || TurnDueAtUtc is null)
+            throw new InvalidOperationException("The chat has no pending assistant burst.");
+        NextAttemptAtUtc = untilUtc;
+    }
+
+    /// <summary>Anota un intento fallido de la ráfaga en curso y la próxima vez que vence.</summary>
+    public void ScheduleAssistantBurstRetry(DateTime nextAttemptAtUtc)
+    {
+        RequireUtc(nextAttemptAtUtc);
+        if (AssistantBurstMessageId is null || TurnDueAtUtc is null) return;
+        Attempts++;
+        NextAttemptAtUtc = nextAttemptAtUtc;
+    }
+
+    /// <summary>
+    /// La ráfaga queda en el chat pero deja de vencer para el turno: el turno la atendió y no había nada que contestar (el
+    /// asistente apagado, el menú de equipos pendiente). Como antes con el sobre, no se vuelve a intentar sola.
+    /// </summary>
+    public void ParkAssistantBurst() => NextAttemptAtUtc = null;
+
     public void InvalidateAssistantDraft(bool cancelPending = true)
     {
         AssistantDraftActionId = null;
@@ -53,6 +86,9 @@ public sealed partial class WhatsAppChat
         var dueAtUtc = quietAtUtc < cappedAtUtc ? quietAtUtc : cappedAtUtc;
         TurnDueAtUtc = dueAtUtc;
         AssistantBurstMessageId = messageId;
+        // Cada mensaje nuevo arma otra ráfaga: sus intentos empiezan de cero y vence con ella (ADR 0080).
+        Attempts = 0;
+        NextAttemptAtUtc = dueAtUtc;
         return dueAtUtc;
     }
 
@@ -73,5 +109,7 @@ public sealed partial class WhatsAppChat
         AssistantBurstStartedAtUtc = null;
         AssistantBurstTraceParent = null;
         AssistantBurstMessageId = null;
+        Attempts = 0;
+        NextAttemptAtUtc = null;
     }
 }

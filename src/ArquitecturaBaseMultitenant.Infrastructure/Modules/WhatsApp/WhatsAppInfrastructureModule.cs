@@ -47,7 +47,11 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IBackgroundSafetyNetParticipant, Inbound.WhatsAppInboundSafetyNetParticipant>();
         services.AddQueuedMessageListener("whatsapp", maxParallelMessages: 2,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
-        services.AddQueuedMessageListener(WhatsAppModule.AssistantQueueName, maxParallelMessages: 2,
+        // El bot primero (KAN-706): las transcripciones, que tardan minutos y llegan en ráfaga, van en su cola con un turno por
+        // organización; el bot corre hasta 4 turnos por organización, en una cola con el doble de lugares (ADR 0080).
+        services.AddQueuedMessageListener(WhatsAppModule.AssistantQueueName, maxParallelMessages: WhatsAppModule.AssistantParallelMessages,
+            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
+        services.AddQueuedMessageListener(WhatsAppModule.TranscriptionQueueName, maxParallelMessages: 2,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
         // El drenaje de la entrada baja de Meta los archivos de Flow: va en su cola, fuera de work (KAN-695). DrainGate deja uno por copia.
         services.AddQueuedMessageListener(WhatsAppModule.InboundQueueName, maxParallelMessages: 1,
@@ -60,6 +64,11 @@ public static class WhatsAppInfrastructureModule
         services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
         services.AddScheduledJob<WhatsAppChatMediaRescueJob>();
         services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.DownloadChatMedia>();
+        services.AddScheduledJob<WhatsAppTurnRescueJob>();
+        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.RunWhatsAppAssistantTurns>();
+        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.TranscribeWhatsAppChatAudios>();
+        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.CopyWhatsAppFormActionNotices>();
+        services.AddScoped<IWhatsAppTurnReader, WhatsAppTurnReader>();
         services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
         services.AddScoped<IWhatsAppSettingsReader, WhatsAppSettingsReader>();

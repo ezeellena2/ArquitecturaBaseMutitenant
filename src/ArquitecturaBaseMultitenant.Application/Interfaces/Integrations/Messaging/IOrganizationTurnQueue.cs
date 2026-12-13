@@ -17,6 +17,13 @@ public interface IOrganizationTurnQueue
     Task<TTurn?> TrySendAsync<TTurn>(Func<Guid, TTurn> create, TimeSpan delay, CancellationToken ct)
         where TTurn : class, IOrganizationTurnMessage;
 
+    /// <summary>
+    /// Como el otro, para un mensaje con varios carriles por organización: <paramref name="create"/> recibe el id y el carril
+    /// libre que tomó la marca; null si todos los carriles tienen un turno vigente.
+    /// </summary>
+    Task<TTurn?> TrySendAsync<TTurn>(Func<Guid, int, TTurn> create, TimeSpan delay, CancellationToken ct)
+        where TTurn : class, IOrganizationTurnMessage;
+
     /// <summary>Suelta la marca de <paramref name="turn"/>, solo si sigue siendo suya.</summary>
     Task ReleaseAsync<TTurn>(TTurn turn, CancellationToken ct)
         where TTurn : class, IOrganizationTurnMessage;

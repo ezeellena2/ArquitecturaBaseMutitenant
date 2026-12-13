@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
@@ -10,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Services.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -25,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppChatFileService(IWhatsAppChatFileRepository links, WhatsAppChatMediaResolver resolver,
     IWhatsAppMediaClient media, IFileIntake intake, IWhatsAppModuleState module, WhatsAppChatMediaWriter writer,
-    IOrganizationTurnQueue turns, ITenantContext tenant, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppChatFileService> logger)
+    OrganizationTurnIssuer issuer, ITenantContext tenant, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppChatFileService> logger)
     : IWhatsAppChatFileService
 {
     public Task<OrganizationTurnItem?> ClaimNextDueAsync(DateTime nowUtc, DateTime claimedUntilUtc, CancellationToken ct) =>
@@ -49,52 +49,24 @@ internal sealed class WhatsAppChatFileService(IWhatsAppChatFileRepository links,
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct));
 
-    public async Task<TimeSpan?> RequeueIfPendingAsync(DownloadChatMedia turn, CancellationToken ct)
-    {
-        TimeSpan? delay = null;
-        var (_, sent) = await SendTurnAsync("RequeueWhatsAppChatMediaTurn", async c =>
+    public Task<TimeSpan?> RequeueIfPendingAsync(DownloadChatMedia turn, CancellationToken ct) =>
+        OperationLog.RunValueAsync(logger, clock, "RequeueWhatsAppChatMediaTurn", async () =>
         {
-            if (!Owns(turn) || await links.FindNextDueAtUtcAsync(c) is not { } dueAtUtc) return null;
+            await using var send = issuer.Begin<DownloadChatMedia>();
+            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(
+                async t => Owns(turn) ? await links.FindNextDueAtUtcAsync(t) : null, (id, _) => turn with { TurnId = id }, c),
+                CommitPolicy.OnSuccess, ct));
+            return send.Delay;
+        });
 
-            var wait = dueAtUtc - clock.GetUtcNow().UtcDateTime;
-            delay = wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
-            return await turns.TrySendAsync(id => turn with { TurnId = id }, delay.Value, c);
-        }, ct);
-        return sent ? delay : null;
-    }
-
-    public async Task<Result> ResumeTurnAsync(CancellationToken ct)
-    {
-        var (result, _) = await SendTurnAsync("ResumeWhatsAppChatMediaTurn", c => OwnsScope()
-            ? turns.TrySendAsync(id => new DownloadChatMedia(tenant.TenantId, id), TimeSpan.Zero, c)
-            : Task.FromResult<DownloadChatMedia?>(null), ct);
-        return result;
-    }
-
-    /// <summary>
-    /// Encola el turno que arma <paramref name="send"/> en su propia transacción; si no se confirma, suelta la marca que tomó
-    /// para que el rescate no espere a que venza. Sent dice si el turno quedó en la cola.
-    /// </summary>
-    private async Task<(Result Result, bool Sent)> SendTurnAsync(string operation, Func<CancellationToken, Task<DownloadChatMedia?>> send,
-        CancellationToken ct)
-    {
-        DownloadChatMedia? sent = null;
-        var committed = false;
-        try
+    public Task<Result> ResumeTurnAsync(CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "ResumeWhatsAppChatMediaTurn", async () =>
         {
-            var result = await OperationLog.RunAsync(logger, clock, operation, () => unitOfWork.ExecuteInTransactionAsync(async c =>
-            {
-                sent = await send(c);
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, ct));
-            committed = result.IsSuccess;
-            return (result, committed && sent is not null);
-        }
-        finally
-        {
-            if (!committed && sent is not null) await turns.ReleaseAsync(sent, CancellationToken.None);
-        }
-    }
+            await using var send = issuer.Begin<DownloadChatMedia>();
+            return send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.ResumeAsync(
+                OwnsScope() ? (id, _) => new DownloadChatMedia(tenant.TenantId, id) : null, c),
+                CommitPolicy.OnSuccess, ct));
+        });
 
     private async Task<OrganizationTurnItemOutcome> DownloadAsync(DownloadChatMedia turn, OrganizationTurnItem item, CancellationToken ct)
     {

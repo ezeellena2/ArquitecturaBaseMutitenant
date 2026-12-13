@@ -19,8 +19,21 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
 /// <summary>Registra casos de uso y adaptadores a los puertos neutrales del núcleo.</summary>
 public static class WhatsAppModule
 {
-    /// <summary>Cola dedicada para ejecutar turnos del Asistente de WhatsApp y transcribir sus audios.</summary>
+    /// <summary>Cola dedicada para los turnos del Asistente de WhatsApp: el bot primero (KAN-706).</summary>
     public const string AssistantQueueName = "whatsappassistant";
+
+    /// <summary>
+    /// Cola dedicada de las transcripciones de los audios del chat (KAN-706): una transcripción puede tardar minutos y una
+    /// organización recibe audios en ráfaga, así que va aparte de <c>whatsappassistant</c> para que el bot no espere detrás.
+    /// </summary>
+    public const string TranscriptionQueueName = "whatsapptranscription";
+
+    /// <summary>
+    /// Los lugares por copia de <c>whatsappassistant</c>: el doble de los carriles del bot de una organización (4), así otra
+    /// organización siempre encuentra lugar. Cada lugar usa una conexión de la app solo mientras dura cada sentencia; la IA se
+    /// espera fuera de la transacción.
+    /// </summary>
+    public const int AssistantParallelMessages = 8;
 
     /// <summary>
     /// Cola dedicada del drenaje de la entrada, que puede bajar de Meta los archivos de una respuesta de Flow (KAN-695). Va
@@ -55,7 +68,10 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppAssistantTurnWriter>();
         services.AddScoped<WhatsAppConversationTurnBuilder>();
         services.AddScoped<IWhatsAppAssistantTurnService, WhatsAppAssistantTurnService>();
+        // El sobre por ráfaga de la versión anterior (0060) y el turno de la organización (ADR 0080), del mismo servicio.
         services.AddScoped<IQueuedMessageConsumer<Models.RunWhatsAppAssistantTurn>>(provider =>
+            provider.GetRequiredService<IWhatsAppAssistantTurnService>());
+        services.AddScoped<IOrganizationTurnWork<Models.RunWhatsAppAssistantTurns>>(provider =>
             provider.GetRequiredService<IWhatsAppAssistantTurnService>());
         services.AddScoped<WhatsAppAssistantActionWriter>();
         services.AddScoped<WhatsAppAuthoringProposalWriter>();
@@ -83,6 +99,9 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppChatAudioService, WhatsAppChatAudioService>();
         services.AddScoped<IQueuedMessageConsumer<Models.TranscribeWhatsAppChatAudio>>(provider =>
             provider.GetRequiredService<IWhatsAppChatAudioService>());
+        services.AddScoped<IOrganizationTurnWork<Models.TranscribeWhatsAppChatAudios>>(provider =>
+            provider.GetRequiredService<IWhatsAppChatAudioService>());
+        services.AddScoped<WhatsAppTranscriptionIssuer>();
         services.AddScoped<WhatsAppInboundMediaWriter>();
         services.AddScoped<WhatsAppFlowLocationWriter>();
         services.AddScoped<WhatsAppChatPrefillWriter>();
@@ -144,6 +163,8 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppFormActionSettlementWriter>();
         services.AddScoped<IWhatsAppFormActionMirrorService, WhatsAppFormActionMirrorService>();
         services.AddScoped<IQueuedMessageConsumer<Models.CopyWhatsAppFormActionNotice>>(provider =>
+            provider.GetRequiredService<IWhatsAppFormActionMirrorService>());
+        services.AddScoped<IOrganizationTurnWork<Models.CopyWhatsAppFormActionNotices>>(provider =>
             provider.GetRequiredService<IWhatsAppFormActionMirrorService>());
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,
             WhatsAppStructuredRecordOriginSource>();

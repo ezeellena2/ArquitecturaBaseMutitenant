@@ -70,8 +70,16 @@ public sealed partial class WhatsAppConversationLinkTests
         Assert.Equal("Rule", rendered.GetProperty("formNotice").GetProperty("kind").GetString());
         Assert.Equal("Visita", rendered.GetProperty("formNotice").GetProperty("formName").GetString());
         Assert.Equal(chat.AwaitingReply, (await database.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct)).AwaitingReply);
+        // KAN-705: el aviso espera su copia en su fila, con un solo turno de la organización; el sobre por ítem de la
+        // versión anterior, si llega igual, no lo copia dos veces.
+        Assert.NotNull(stored.NextAttemptAtUtc);
+        var noticeTurns = new OrganizationTurnEnvelopes("whatsapp", "whatsapp.copy-form-action-notices");
+        Assert.Single(await noticeTurns.QueuedAsync(host, organization, Ct));
+        Assert.True((await noticeTurns.RunQueuedAsync(host, organization, id => new CopyWhatsAppFormActionNotices(organization, id), Ct)).IsSuccess);
         await Task.WhenAll(CopyAsync(stored.Id), CopyAsync(stored.Id));
         Assert.Single(await TextsAsync(customer, link), text => text == notice.Text);
+        Assert.Null((await StoredAsync(notice.Key)).NextAttemptAtUtc);
+        Assert.Empty(await noticeTurns.QueuedAsync(host, organization, Ct));
 
         var later = notice with { Key = Guid.NewGuid(), Text = "Aviso emitido antes del cambio de dueño" };
         var second = await EnqueueAsync(later);

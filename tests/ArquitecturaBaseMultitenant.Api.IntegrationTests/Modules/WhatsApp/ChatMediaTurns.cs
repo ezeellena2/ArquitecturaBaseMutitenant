@@ -2,9 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -18,32 +16,12 @@ internal static class ChatMediaTurns
 {
     internal const string Identity = "whatsapp.download-chat-media";
 
+    private static readonly OrganizationTurnEnvelopes Envelopes = new("whatsapp", Identity);
+
     /// <summary>Los turnos encolados de la organización, inmediatos y agendados (en la cola o en los sobres de entrada): el id de su sobre y el del turno.</summary>
     internal static async Task<IReadOnlyList<QueuedTurn>> QueuedAsync(WebApplicationFactory<Program> host, Guid? tenantId,
-        CancellationToken ct)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        // El sobre es binario; el mensaje adentro es JSON (escapado en el agendado), con la organización y el turno como texto.
-        var rows = await Db(scope.ServiceProvider).Database.SqlQuery<QueuedTurnRow>($$"""
-            SELECT queued.id AS "EnvelopeId", queued.scheduled AS "Scheduled",
-                substring(encode(queued.body, 'escape') from '[Tt]enant[Ii]d\W{1,12}([0-9a-fA-F-]{36})') AS "Tenant",
-                substring(encode(queued.body, 'escape') from '[Tt]urn[Ii]d\W{1,12}([0-9a-fA-F-]{36})') AS "Turn"
-            FROM (SELECT id, body, false AS scheduled FROM messaging.wolverine_queue_whatsapp WHERE message_type = {{Identity}}
-                  UNION ALL
-                  SELECT id, body, true AS scheduled FROM messaging.wolverine_queue_whatsapp_scheduled WHERE message_type = {{Identity}}
-                  UNION ALL
-                  SELECT id, body, true AS scheduled FROM messaging.wolverine_incoming_envelopes
-                  WHERE message_type = {{Identity}} AND status = 'Scheduled')
-                AS queued
-            """).ToListAsync(ct);
-        Assert.All(rows, row => Assert.True(Parse(row.Tenant) is not null && Parse(row.Turn) is not null,
-            $"A queued chat media turn could not be read (scheduled: {row.Scheduled})."));
-        return
-        [
-            .. rows.Select(row => new QueuedTurn(row.EnvelopeId, row.Scheduled, Parse(row.Tenant), Parse(row.Turn)))
-                .Where(turn => turn.TenantId == tenantId),
-        ];
-    }
+        CancellationToken ct) =>
+        [.. (await Envelopes.QueuedAsync(host, tenantId, ct)).Select(turn => new QueuedTurn(turn.EnvelopeId, turn.Scheduled, turn.TenantId, turn.TurnId))];
 
     /// <summary>
     /// Corre el turno encolado de la organización como la cola: lo saca y lo consume con su id. Si no hay ninguno en la cola,
@@ -81,27 +59,8 @@ internal static class ChatMediaTurns
         }
     }
 
-    private static async Task RemoveAsync(WebApplicationFactory<Program> host, QueuedTurn turn, CancellationToken ct)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        var db = Db(scope.ServiceProvider);
-        if (turn.Scheduled)
-        {
-            // Un agendado local espera en los sobres de entrada; uno de la cola PostgreSQL, en su tabla de agendados.
-            await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_whatsapp_scheduled WHERE id = {turn.EnvelopeId};", ct);
-            await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_incoming_envelopes WHERE id = {turn.EnvelopeId};", ct);
-        }
-        else
-            await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_whatsapp WHERE id = {turn.EnvelopeId};", ct);
-    }
-
-    private static Guid? Parse(string? value) => Guid.TryParse(value, out var parsed) ? parsed : null;
-
-    private static ApplicationDbContext Db(IServiceProvider sp) => sp.GetRequiredService<ApplicationDbContext>();
+    private static Task RemoveAsync(WebApplicationFactory<Program> host, QueuedTurn turn, CancellationToken ct) =>
+        Envelopes.RemoveAsync(host, new(turn.EnvelopeId, turn.Scheduled, null, turn.TenantId, turn.TurnId), ct);
 
     internal sealed record QueuedTurn(Guid EnvelopeId, bool Scheduled, Guid? TenantId, Guid? TurnId);
-
-#pragma warning disable CA1812 // Lo materializa EF.
-    private sealed record QueuedTurnRow(Guid EnvelopeId, bool Scheduled, string? Tenant, string? Turn);
-#pragma warning restore CA1812
 }

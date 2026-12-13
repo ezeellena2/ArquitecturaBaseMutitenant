@@ -19,6 +19,61 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     public string? Transcript { get; private set; }
     public bool? TranscriptionFailed { get; private set; }
 
+    /// <summary>
+    /// Un audio que espera su transcripción o un aviso de una acción que espera su copia a la conversación vinculada es un ítem
+    /// del turno de su organización (ADR 0080): <see cref="Attempts"/> cuenta los intentos fallidos y
+    /// <see cref="NextAttemptAtUtc"/> dice cuándo vence; nula en los demás mensajes y en los ya atendidos.
+    /// </summary>
+    public int Attempts { get; private set; }
+
+    public DateTime? NextAttemptAtUtc { get; private set; }
+
+    private bool IsTranscriptionCandidate => Kind == WhatsAppChatMessageKind.Media && MediaKind == WhatsAppMediaKind.Audio
+        && Direction == WhatsAppMessageDirection.Inbound;
+
+    /// <summary>Deja el audio entrante esperando su transcripción desde <paramref name="nowUtc"/>.</summary>
+    public bool AwaitTranscription(DateTime nowUtc)
+    {
+        RequireUtc(nowUtc);
+        if (!IsTranscriptionCandidate || Transcript is not null || TranscriptionFailed is true) return false;
+        NextAttemptAtUtc ??= nowUtc;
+        return true;
+    }
+
+    /// <summary>Deja el aviso de una acción esperando su copia a la conversación vinculada desde <paramref name="nowUtc"/>.</summary>
+    public bool AwaitNoticeCopy(DateTime nowUtc)
+    {
+        RequireUtc(nowUtc);
+        if (FormActionNoticeId is null || LocationAccountId is not null) return false;
+        NextAttemptAtUtc ??= nowUtc;
+        return true;
+    }
+
+    /// <summary>Lo reserva para el turno que lo procesa: no vuelve a vencer hasta <paramref name="untilUtc"/>.</summary>
+    public void ClaimTurnItem(DateTime untilUtc)
+    {
+        RequireUtc(untilUtc);
+        if (NextAttemptAtUtc is null) throw new InvalidOperationException("The chat message is not awaiting its turn.");
+        NextAttemptAtUtc = untilUtc;
+    }
+
+    /// <summary>Anota un intento fallido y la próxima vez que vence.</summary>
+    public void ScheduleTurnRetry(DateTime nextAttemptAtUtc)
+    {
+        RequireUtc(nextAttemptAtUtc);
+        if (NextAttemptAtUtc is null) return;
+        Attempts++;
+        NextAttemptAtUtc = nextAttemptAtUtc;
+    }
+
+    /// <summary>El ítem quedó atendido, en cualquier estado final: deja de vencer para el turno.</summary>
+    public void CompleteTurnItem() => NextAttemptAtUtc = null;
+
+    private static void RequireUtc(DateTime value)
+    {
+        if (value.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(value));
+    }
+
     public bool RecordTranscription(string? text)
     {
         if (Kind != WhatsAppChatMessageKind.Media || MediaKind != WhatsAppMediaKind.Audio ||
