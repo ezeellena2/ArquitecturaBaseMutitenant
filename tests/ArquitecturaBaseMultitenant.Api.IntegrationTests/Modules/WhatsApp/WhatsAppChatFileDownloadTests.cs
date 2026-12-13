@@ -15,6 +15,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -57,38 +58,37 @@ public sealed class WhatsAppChatFileDownloadTests(ApiFactory factory)
             .SingleAsync(row => row.Wamid == wamid, Ct));
         Assert.Null(message.Text);
         Assert.Null(message.AuthorName);
-        var command = new DownloadChatMedia(tenantId, message.ChatId, message.Id);
 
         var created = await FindLinkAsync(host, tenantId, message.Id);
         Assert.Equal(WhatsAppChatFileLinkState.Pending, created.State);
         Assert.Equal(FileName, created.DeclaredFileName);
-        await InTenantAsync(host, otherTenantId, async sp =>
-        {
-            var result = await sp.GetRequiredService<IWhatsAppChatFileService>().ConsumeAsync(command with { TenantId = otherTenantId }, Ct);
-            Assert.True(result.IsSuccess);
-            Assert.False(await Db(sp).Set<WhatsAppChatFile>().AnyAsync(file => file.Id == created.Id, Ct));
-            return true;
-        });
+        Assert.True((await RunTurnAsync(host, otherTenantId)).IsSuccess);
+        Assert.False(await InTenantAsync(host, otherTenantId, sp => Db(sp).Set<WhatsAppChatFile>().AnyAsync(file => file.Id == created.Id, Ct)));
         Assert.Equal(0, transport.Requests);
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => InTenantAsync(host, tenantId,
-            sp => sp.GetRequiredService<IWhatsAppChatFileService>().ConsumeAsync(command, Ct)));
-        Assert.Equal(WhatsAppChatFileLinkState.Retrying, (await FindLinkAsync(host, tenantId, message.Id)).State);
+        // Meta no responde: el turno no falla, anota el intento en la fila y la próxima vez dentro de 30 s (ADR 0080 §3).
+        var beforeRetry = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        Assert.True((await RunTurnAsync(host, tenantId)).IsSuccess);
+        var retried = await FindLinkAsync(host, tenantId, message.Id);
+        Assert.Equal(WhatsAppChatFileLinkState.Retrying, retried.State);
+        Assert.Equal(1, retried.Attempts);
+        Assert.InRange(retried.NextAttemptAtUtc!.Value, beforeRetry.AddSeconds(29), beforeRetry.AddSeconds(90));
 
         transport.Unavailable = false;
-        Assert.True((await InTenantAsync(host, tenantId,
-            sp => sp.GetRequiredService<IWhatsAppChatFileService>().ConsumeAsync(command, Ct))).IsSuccess);
+        Assert.True((await RunTurnAsync(host, tenantId)).IsSuccess);
+        Assert.Equal(1, transport.Requests);
+        await MakeDueAsync(host, tenantId, message.Id, null);
+        Assert.True((await RunTurnAsync(host, tenantId)).IsSuccess);
         var link = await FindLinkAsync(host, tenantId, message.Id);
         Assert.Equal(WhatsAppChatFileLinkState.Stored, link.State);
         Assert.Null(link.MetaMediaId);
         Assert.Null(link.DeclaredFileName);
+        Assert.Null(link.NextAttemptAtUtc);
         var fileId = Assert.IsType<Guid>(link.FileId);
         Assert.Equal(3, transport.Requests);
+        Assert.True((await RunTurnAsync(host, tenantId)).IsSuccess);
         await InTenantAsync(host, tenantId, async sp =>
         {
-            var service = sp.GetRequiredService<IWhatsAppChatFileService>();
-            Assert.True((await service.ConsumeAsync(command, Ct)).IsSuccess);
-            await service.GiveUpAsync(command, Ct);
             var file = await Db(sp).Set<StoredFile>().AsNoTracking().SingleAsync(row => row.Id == fileId, Ct);
             Assert.Equal(FileName, file.FileName);
             Assert.Equal("text/plain", file.MediaType);
@@ -152,17 +152,15 @@ public sealed class WhatsAppChatFileDownloadTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct));
 
         transport.Unavailable = true;
-        var command = new DownloadChatMedia(tenantId, message.ChatId, message.Id);
-        await Assert.ThrowsAsync<HttpRequestException>(() => InTenantAsync(host, tenantId,
-            sp => sp.GetRequiredService<IWhatsAppChatFileService>().ConsumeAsync(command, Ct)));
+        Assert.True((await RunTurnAsync(host, tenantId)).IsSuccess);
         Assert.Equal(WhatsAppChatFileLinkState.Retrying, (await FindLinkAsync(host, tenantId, message.Id)).State);
         Assert.True(await HasNameCipherAsync());
 
-        await InTenantAsync(host, tenantId, async sp =>
-        {
-            await sp.GetRequiredService<IWhatsAppChatFileService>().GiveUpAsync(command, Ct);
-            return true;
-        });
+        // Con las esperas agotadas, el próximo fallo deja el archivo en Failed y vacía su nombre cifrado.
+        var retries = host.Services.GetRequiredService<QueuedMessageCatalog>().GetRequired(typeof(DownloadChatMedia)).Fairness!
+            .ItemRetryDelays.Count;
+        await MakeDueAsync(host, tenantId, message.Id, retries);
+        Assert.True((await RunTurnAsync(host, tenantId)).IsSuccess);
         Assert.Equal(WhatsAppChatFileLinkState.Failed, (await FindLinkAsync(host, tenantId, message.Id)).State);
         Assert.False(await HasNameCipherAsync());
 
@@ -190,6 +188,21 @@ public sealed class WhatsAppChatFileDownloadTests(ApiFactory factory)
         });
 
     private static ApplicationDbContext Db(IServiceProvider sp) => sp.GetRequiredService<ApplicationDbContext>();
+
+    /// <summary>Corre el turno encolado de la organización, con su id, como la cola (ADR 0080).</summary>
+    private static Task<Result> RunTurnAsync(WebApplicationFactory<Program> host, Guid tenantId) =>
+        ChatMediaTurns.RunQueuedAsync(host, tenantId, Ct);
+
+    /// <summary>Lo deja vencido (como si hubiera pasado su espera) y, si se pide, con esa cantidad de intentos fallidos.</summary>
+    private static Task<Result> MakeDueAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid messageId, int? attempts) =>
+        InTenantAsync(host, tenantId, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async c =>
+        {
+            await Db(sp).Database.ExecuteSqlAsync($"""
+                UPDATE tenant."WhatsAppChatFiles" SET "NextAttemptAtUtc" = now() - interval '1 minute',
+                    "Attempts" = COALESCE({attempts}, "Attempts") WHERE "MessageId" = {messageId}
+                """, c);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct));
 
     private static Task<WhatsAppChatFile> FindLinkAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid messageId) =>
         InTenantAsync(host, tenantId, sp => Db(sp).Set<WhatsAppChatFile>().AsNoTracking().SingleAsync(row => row.MessageId == messageId, Ct));

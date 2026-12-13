@@ -4,7 +4,11 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 public enum WhatsAppChatFileLinkState { Pending, Retrying, Stored, Failed, Skipped }
 
-/// <summary>Vínculo del mensaje con el único registro de archivos del núcleo.</summary>
+/// <summary>
+/// Vínculo del mensaje con el único registro de archivos del núcleo. Mientras espera su descarga, es un ítem del turno de su
+/// organización (ADR 0080): <see cref="Attempts"/> cuenta los intentos fallidos y <see cref="NextAttemptAtUtc"/> dice cuándo
+/// vuelve a vencer. Un vínculo que escribió la versión anterior no la tiene y vence desde que llegó (0060).
+/// </summary>
 public abstract class WhatsAppChatFileBase : Entity
 {
     public const long MaxBytes = 100_000_000;
@@ -18,6 +22,8 @@ public abstract class WhatsAppChatFileBase : Entity
     public string? Sha256 { get; private set; }
     public string? DeclaredFileName { get; private set; }
     public WhatsAppChatFileLinkState State { get; private set; }
+    public int Attempts { get; private set; }
+    public DateTime? NextAttemptAtUtc { get; private set; }
 
     public bool CanDownload => State is WhatsAppChatFileLinkState.Pending or WhatsAppChatFileLinkState.Retrying;
 
@@ -28,6 +34,7 @@ public abstract class WhatsAppChatFileBase : Entity
         CreatedAtUtc = message.CreatedAtUtc;
         State = mediaId is null ? WhatsAppChatFileLinkState.Skipped : WhatsAppChatFileLinkState.Pending;
         if (mediaId is null) return;
+        NextAttemptAtUtc = message.CreatedAtUtc;
         MetaMediaId = mediaId;
         MediaType = mediaType;
         Sha256 = sha256;
@@ -42,9 +49,20 @@ public abstract class WhatsAppChatFileBase : Entity
         State = WhatsAppChatFileLinkState.Stored;
     }
 
-    public void ScheduleRetry()
+    /// <summary>Lo reserva para el turno que lo procesa: no vuelve a vencer hasta <paramref name="untilUtc"/>.</summary>
+    public void Claim(DateTime untilUtc)
     {
-        if (CanDownload) State = WhatsAppChatFileLinkState.Retrying;
+        if (!CanDownload) throw new InvalidOperationException("The chat file is not awaiting download.");
+        NextAttemptAtUtc = untilUtc;
+    }
+
+    /// <summary>Anota un intento fallido y la próxima vez que vence.</summary>
+    public void ScheduleRetry(DateTime nextAttemptAtUtc)
+    {
+        if (!CanDownload) return;
+        State = WhatsAppChatFileLinkState.Retrying;
+        Attempts++;
+        NextAttemptAtUtc = nextAttemptAtUtc;
     }
 
     public void Fail()
@@ -72,6 +90,7 @@ public abstract class WhatsAppChatFileBase : Entity
 
     private void ClearDownloadMetadata()
     {
+        NextAttemptAtUtc = null;
         MetaMediaId = null;
         MediaType = null;
         Sha256 = null;

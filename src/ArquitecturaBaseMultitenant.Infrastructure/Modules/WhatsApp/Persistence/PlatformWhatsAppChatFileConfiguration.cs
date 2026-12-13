@@ -19,6 +19,9 @@ internal sealed class PlatformWhatsAppChatFileConfiguration : IEntityTypeConfigu
         builder.HasIndex(file => file.MessageId).IsUnique();
         builder.HasIndex(file => file.FileId).IsUnique().HasFilter("\"FileId\" IS NOT NULL");
         builder.HasIndex(file => new { file.CreatedAtUtc, file.MessageId });
+        // ADR 0080: los pendientes del turno de Plataforma; CONCURRENTLY en migración.
+        builder.HasIndex(file => file.NextAttemptAtUtc, "IX_PlatformWhatsAppChatFiles_DueDownloads")
+            .HasFilter(WhatsAppChatFileConfiguration.DueDownloadsFilter);
         WhatsAppChatFileConfiguration.ConfigureLink(builder, WhatsAppChatContentConverter.PlatformFileName);
     }
 }

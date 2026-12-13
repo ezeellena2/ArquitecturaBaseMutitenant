@@ -14,7 +14,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// únicamente <see cref="Guid"/>, <c>Guid?</c>, enums, números enteros o <see cref="decimal"/>, <see cref="bool"/>,
 /// <see cref="DateTime"/> UTC e <see cref="IReadOnlyList{T}"/> de <see cref="Guid"/> (sin textos ni datos personales),
 /// que toda identidad declarada en un <see cref="IQueuedMessageContributor"/> sea única y válida, y que cada definición
-/// tenga su <see cref="IQueuedMessageConsumer{TMessage}"/> registrado en DI.
+/// tenga su <see cref="IQueuedMessageConsumer{TMessage}"/> registrado en DI (un turno por organización, su
+/// <see cref="IOrganizationTurnWork{TTurn}"/>).
 /// </summary>
 public sealed class QueuedMessageShapeTests
 {
@@ -78,7 +79,10 @@ public sealed class QueuedMessageShapeTests
             Assert.True(QueuedMessageDefinition.IsValidIdentity(definition.Identity), definition.Identity);
             Assert.Empty(FindShapeViolations(definition.MessageType));
 
-            var consumerContract = typeof(IQueuedMessageConsumer<>).MakeGenericType(definition.MessageType);
+            // Un turno por organización lo consume el turno común de Infrastructure; el módulo registra su trabajo (ADR 0080).
+            var consumerContract = definition.Fairness?.Kind == QueuedMessageFairnessKind.PerOrganizationTurn
+                ? typeof(IOrganizationTurnWork<>).MakeGenericType(definition.MessageType)
+                : typeof(IQueuedMessageConsumer<>).MakeGenericType(definition.MessageType);
             Assert.Contains(registrations, descriptor => descriptor.ServiceType == consumerContract);
         }
     }
