@@ -48,7 +48,7 @@
 ## Lo verifica
 - `SortIndexTests` (E2) y `GrowingCollectionContractTests` (E0): cada orden tiene su índice y ninguna lista del contrato crece sin tope.
 - `ConstantQueryCountTests` (E18), con `ConstantQueryRouteInventoryTests` (E18): cada ruta paginada mide sus consultas o está en su línea base, que solo baja.
-- `GrowingTablePaging` (E18, KAN-726), en cada ruta de `ConstantQueryCount`: un `count(*)` o un `OFFSET` sobre una tabla `IGrowsWithoutBound` rompe, salvo las rutas de su línea base, que solo baja; `GrowingTablePagingTests` (E18, KAN-726) prueba el detector.
+- `GrowingTablePaging` (E18, KAN-726), en cada ruta de `ConstantQueryCount`: un `count(*)` sobre una tabla `IGrowsWithoutBound`, salvo el conteo con tope (`Take(n).CountAsync()`, un `count` sobre una entrada con `LIMIT`), o un `OFFSET` con parámetro sobre ella rompe, salvo las rutas de su línea base, que solo baja. Mira solo la tabla principal del `FROM` (también dentro de una tabla derivada): no ve un conteo correlacionado sobre otra tabla ni un `OFFSET 50` literal. `GrowingTablePagingTests` (E18, KAN-726) prueba el detector y fija las rutas que la línea base puede tener.
 - `QueryIndexPlanTests` (E18): los listados de catálogos, formularios y respuestas usan un índice con volumen y con el rol de ejecución.
 - `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`.
 - `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.

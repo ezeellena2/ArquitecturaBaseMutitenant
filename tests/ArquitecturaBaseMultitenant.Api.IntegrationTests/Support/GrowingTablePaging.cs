@@ -38,7 +38,7 @@ internal static partial class GrowingTablePaging
     internal static string[] Offenses(IEnumerable<string> commands, IReadOnlySet<string> growingTables) =>
     [
         .. commands
-            .Where(sql => CountPattern().IsMatch(sql) || OffsetPattern().IsMatch(sql))
+            .Where(sql => CountPattern().IsMatch(sql) && !CountsABoundedInput(sql) || OffsetPattern().IsMatch(sql))
             .Select(MainTable)
             .Where(table => table is not null && growingTables.Contains(table))
             .Select(table => table!)
@@ -64,22 +64,36 @@ internal static partial class GrowingTablePaging
     // tabla derivada (FROM (SELECT …) AS s), como la que arma EF al paginar con Include, se sigue hacia adentro.
     internal static string? MainTable(string sql)
     {
+        var from = TopLevelKeyword(sql, "FROM");
+        if (from < 0) return null;
+        var rest = sql[(from + 4)..].TrimStart();
+        if (rest.StartsWith('(')) return MainTable(rest[1..Closing(rest)]);
+        var match = TablePattern().Match(rest);
+        return match.Success ? $"{match.Groups["schema"].Value}.\"{match.Groups["table"].Value}\"" : null;
+    }
+
+    // Un conteo con tope (query.Take(1001).CountAsync()): cuenta una tabla derivada cuyo SELECT de primer nivel lleva LIMIT. Es
+    // el remedio de la regla. Un LIMIT puesto sobre el resultado del agregado no acota lo que se cuenta.
+    internal static bool CountsABoundedInput(string sql)
+    {
+        var from = TopLevelKeyword(sql, "FROM");
+        if (from < 0) return false;
+        var rest = sql[(from + 4)..].TrimStart();
+        return rest.StartsWith('(') && TopLevelKeyword(rest[1..Closing(rest)], "LIMIT") >= 0;
+    }
+
+    // La posición de la primera palabra clave fuera de paréntesis, o -1.
+    private static int TopLevelKeyword(string sql, string keyword)
+    {
         var depth = 0;
         for (var index = 0; index < sql.Length; index++)
         {
-            var character = sql[index];
-            if (character == '(') depth++;
-            else if (character == ')') depth--;
-            else if (depth == 0 && IsKeywordAt(sql, index, "FROM"))
-            {
-                var rest = sql[(index + 4)..].TrimStart();
-                if (rest.StartsWith('(')) return MainTable(rest[1..Closing(rest)]);
-                var match = TablePattern().Match(rest);
-                return match.Success ? $"{match.Groups["schema"].Value}.\"{match.Groups["table"].Value}\"" : null;
-            }
+            if (sql[index] == '(') depth++;
+            else if (sql[index] == ')') depth--;
+            else if (depth == 0 && IsKeywordAt(sql, index, keyword)) return index;
         }
 
-        return null;
+        return -1;
     }
 
     private static bool IsKeywordAt(string sql, int index, string keyword) =>

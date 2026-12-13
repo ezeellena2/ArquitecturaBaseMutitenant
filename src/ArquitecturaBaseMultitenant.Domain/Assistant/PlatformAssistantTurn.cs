@@ -1,6 +1,8 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
-public sealed class PlatformAssistantTurn : AssistantTurnBase
+public sealed class PlatformAssistantTurn : AssistantTurnBase, IGrowsWithoutBound
 {
     private PlatformAssistantTurn() { }
 
