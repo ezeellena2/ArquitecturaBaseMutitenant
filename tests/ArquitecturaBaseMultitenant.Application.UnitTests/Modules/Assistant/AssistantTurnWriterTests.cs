@@ -241,9 +241,9 @@ public sealed class AssistantTurnWriterTests
             Writer = new AssistantTurnWriter(Turns, durable, conversationPolicy, usageWriter, identityResolver,
                 privacy, new AssistantTurnSignalIssuer(queue, options, new FakeLiveNoticeOutbox(), Turns,
                     InterfaceStub.Of<IAssistantTurnPlacesReader>(new()
-                {
-                    ["ReadTurnPlacesAsync"] = _ => Task.FromResult(new AssistantTurnPlaceLimitsRow(10, 50)),
-                })), clock,
+                    {
+                        ["ReadTurnPlacesAsync"] = _ => Task.FromResult(new AssistantTurnPlaceLimitsRow(10, 50)),
+                    })), clock,
                 selector);
         }
     }
