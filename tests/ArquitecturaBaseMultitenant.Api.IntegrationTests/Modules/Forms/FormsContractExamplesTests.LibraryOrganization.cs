@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
@@ -11,9 +12,13 @@ public sealed partial class FormsContractExamplesTests
         const string templatesPath = FormsTestData.Forms + "/templates";
         const string categoriesPath = FormsTestData.Forms + "/template-categories";
         const string detailPath = templatesPath + "/{id}";
-        var fixtures = await FormsTestData.BusinessAsync(factory, "Biblioteca de la organización");
+        // La biblioteca es de toda la plataforma: en la base compartida, la posición de la categoría y la búsqueda por nombre
+        // dependen de qué otras clases corrieron antes en esa parte del CI, y el ejemplo grabado cambiaba (13/12).
+        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await isolated.InitializeAsync();
+        var fixtures = await FormsTestData.BusinessAsync(isolated, "Biblioteca de la organización");
         using var owner = fixtures.Client;
-        var templates = await FormTemplateLibraryVisibilityTests.SeedTemplatesAsync(factory);
+        var templates = await FormTemplateLibraryVisibilityTests.SeedTemplatesAsync(isolated);
         await RecordAsync("Plantillas publicadas de una categoría", templatesPath,
             $"{templatesPath}?categoryId={templates.Published.CategoryId:D}", HttpStatusCode.OK);
         var invalidPage = await RecordAsync("Biblioteca con página fuera de rango", templatesPath, templatesPath + "?page=0", HttpStatusCode.BadRequest);
