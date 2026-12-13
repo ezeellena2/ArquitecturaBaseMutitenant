@@ -144,13 +144,24 @@ internal sealed class FormListQueryFixture : IAsyncDisposable
     private static async Task SeedDefinitionsAndCatalogsAsync(ApiFactory factory, Guid tenantId, int count,
         Guid? publisher, CancellationToken ct)
     {
+        // De a tandas, cada una con su contexto: 2.400 formularios en un solo guardado pasaban los 30 segundos de la
+        // consulta en un runner cargado del CI (13/12).
+        for (var first = 1; first <= count; first += SeedBatch)
+            await SeedBatchAsync(factory, tenantId, first, Math.Min(count, first + SeedBatch - 1), publisher, ct);
+    }
+
+    private const int SeedBatch = 200;
+
+    private static async Task SeedBatchAsync(ApiFactory factory, Guid tenantId, int first, int last,
+        Guid? publisher, CancellationToken ct)
+    {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         var db = services.GetRequiredService<ApplicationDbContext>();
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            for (var index = 1; index <= count; index++)
+            for (var index = first; index <= last; index++)
             {
                 var catalog = FormCatalog.CreateManual($"Catálogo {index:D4}", null, FormCatalogValueType.Text);
                 var question = new FormDraftQuestionInput(null, FormQuestionType.Choice, "Opción", null, false,
