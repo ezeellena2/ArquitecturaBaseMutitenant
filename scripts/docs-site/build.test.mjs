@@ -24,4 +24,23 @@ test('los links a docs publicados van a la web y los demás a GitHub', () => {
   assert.equal(rewriteLink('../plans/x.md', 'rules/a.md'), 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/docs/plans/x.md');
   assert.equal(rewriteLink('../../AGENTS.md', 'rules/a.md'), 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/AGENTS.md');
   assert.equal(rewriteLink('https://x.com', 'rules/a.md'), 'https://x.com');
+  assert.equal(rewriteLink('../manual/identidad/index.mdx', 'rules/a.md'), '/manual/identidad/index');
+});
+
+test('el manual arma un grupo por área, ordenado por ordenArea y orden', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { manualGroups } = await import('./build.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'manual-'));
+  const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  write('manual/b/index.mdx', '---\ntitle: "Área B"\nordenArea: 1\norden: 0\n---\n');
+  write('manual/b/dos.mdx', '---\ntitle: "Dos"\norden: 2\n---\n');
+  write('manual/b/uno.mdx', '---\ntitle: "Uno"\norden: 1\n---\n');
+  write('manual/a/index.mdx', '---\ntitle: "Área A"\nordenArea: 2\norden: 0\n---\n');
+  assert.deepEqual(manualGroups(root), [
+    { group: 'Área B', pages: ['manual/b/index', 'manual/b/uno', 'manual/b/dos'] },
+    { group: 'Área A', pages: ['manual/a/index'] },
+  ]);
+  fs.rmSync(root, { recursive: true, force: true });
 });

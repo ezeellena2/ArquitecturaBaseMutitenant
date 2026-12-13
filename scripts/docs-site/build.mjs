@@ -13,7 +13,7 @@ const githubBlob = 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blo
 // Carpetas de docs/ que van a la web, en el orden del menú. Lo demás (planes, revisiones,
 // backlog, contratos) es material de trabajo: sus links apuntan a GitHub.
 export const sections = [
-  { tab: 'Guía', groups: [
+  { tab: 'Desarrollo', groups: [
     { group: 'Arquitectura', dir: 'architecture', first: ['backend', 'multitenancy', 'estandares'] },
     { group: 'Áreas', dir: 'features', first: ['identidad', 'roles'] },
     { group: 'Guías', dir: 'guides', first: [] },
@@ -23,6 +23,26 @@ export const sections = [
   { tab: 'Decisiones', groups: [{ group: 'Decisiones (ADR)', dir: 'decisions', first: ['README'] }] },
 ];
 const publishedDirs = new Set(sections.flatMap(s => s.groups.map(g => g.dir)));
+// El manual (docs/manual/<área>/*.mdx) es la pestaña «Cómo funciona»: una carpeta por área, escrita
+// para quien usa el producto. Va en MDX tal cual (pasos, recuadros, tarjetas), sin escapar.
+const manualDir = 'manual';
+const frontmatterField = (src, field) => src.match(new RegExp(`^${field}:\\s*"?(.*?)"?\\s*$`, 'm'))?.[1];
+
+export function manualGroups(root = docsRoot) {
+  const base = path.join(root, manualDir);
+  if (!fs.existsSync(base)) return [];
+  return fs.readdirSync(base, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()
+    .map(area => {
+      const files = fs.readdirSync(path.join(base, area)).filter(f => f.endsWith('.mdx'));
+      const meta = files.map(f => {
+        const src = fs.readFileSync(path.join(base, area, f), 'utf8');
+        return { page: `${manualDir}/${area}/${f.slice(0, -4)}`, order: Number(frontmatterField(src, 'orden') ?? 99), title: frontmatterField(src, 'title') };
+      }).sort((a, b) => a.order - b.order || a.page.localeCompare(b.page));
+      return { group: meta[0]?.title ?? area, order: Number(frontmatterField(fs.readFileSync(path.join(base, area, 'index.mdx'), 'utf8'), 'ordenArea') ?? 99), pages: meta.map(m => m.page) };
+    })
+    .sort((a, b) => a.order - b.order)
+    .map(({ group, pages }) => ({ group, pages }));
+}
 // Mintlify no publica los README.md: en la web cada README es la página índice de su carpeta.
 const webName = name => (name === 'README' ? 'index' : name);
 
@@ -60,6 +80,8 @@ export function rewriteLink(target, fileRel) {
   if (!rawPath) return target;
   const resolved = path.posix.normalize(path.posix.join('docs', path.posix.dirname(fileRel), decodeURI(rawPath)));
   const hash = anchor ? `#${anchor}` : '';
+  const manual = resolved.match(/^docs\/manual\/(.+)\.mdx$/);
+  if (manual) return `/manual/${manual[1]}${hash}`;
   const m = resolved.match(/^docs\/([^/]+)\/(.+)\.md$/);
   if (m && publishedDirs.has(m[1]) && !m[2].includes('/')) return `/${m[1]}/${webName(m[2])}${hash}`;
   return githubBlob + encodeURI(resolved) + hash;
@@ -99,6 +121,11 @@ export function build(outDir) {
       fs.writeFileSync(path.join(outDir, dir, `${webName(file.slice(0, -3))}.md`), convert(src, `${dir}/${file}`));
     }
   }
+  const manual = manualGroups();
+  for (const page of manual.flatMap(g => g.pages)) {
+    fs.mkdirSync(path.dirname(path.join(outDir, page)), { recursive: true });
+    fs.copyFileSync(path.join(docsRoot, `${page}.mdx`), path.join(outDir, `${page}.mdx`));
+  }
   fs.copyFileSync(path.join(here, 'index.mdx'), path.join(outDir, 'index.mdx'));
   const config = {
     $schema: 'https://mintlify.com/docs.json',
@@ -106,13 +133,10 @@ export function build(outDir) {
     name: 'ArquitecturaBaseMultitenant',
     colors: { primary: '#2563EB', light: '#60A5FA', dark: '#1D4ED8' },
     navigation: {
-      tabs: sections.map(({ tab, groups }, i) => ({
-        tab,
-        groups: [
-          ...(i === 0 ? [{ group: 'Inicio', pages: ['index'] }] : []),
-          ...groups.map(g => ({ group: g.group, pages: pagesOf(g) })),
-        ],
-      })),
+      tabs: [
+        { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] }, ...manual] },
+        ...sections.map(({ tab, groups }) => ({ tab, groups: groups.map(g => ({ group: g.group, pages: pagesOf(g) })) })),
+      ],
     },
     search: { prompt: 'Buscar en la documentación…' },
     footer: { socials: { github: 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant' } },
