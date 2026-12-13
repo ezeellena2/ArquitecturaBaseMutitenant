@@ -55,7 +55,7 @@ internal sealed class AssistantHomeAuthoringPolicy(AssistantAuthoringTools tools
     private async Task<IReadOnlySet<string>> LiveKeysAsync(AssistantTurn turn, AssistantTurnWork work, AssistantHomeAuthoringKind kind,
         Guid? previous, CancellationToken ct)
     {
-        var required = await ToolForAsync(work, kind, previous, ct);
+        var required = await ToolForAsync(work, kind, previous, ct, turn);
         var offered = AssistantHomeAuthoringTool.ReadSealed(turn.ReadOfferedActions());
         var live = await tools.HomeOfferedAsync(ct);
         if (required is null || !offered.Contains(required) || !live.Contains(required))
@@ -64,12 +64,20 @@ internal sealed class AssistantHomeAuthoringPolicy(AssistantAuthoringTools tools
             || key is AssistantAuthoringTools.ReadForms or AssistantAuthoringTools.ReadCatalogs)).ToHashSet(StringComparer.Ordinal);
     }
 
-    private async Task<string?> ToolForAsync(AssistantTurnWork work, AssistantHomeAuthoringKind kind, Guid? previous, CancellationToken ct)
+    private async Task<string?> ToolForAsync(AssistantTurnWork work, AssistantHomeAuthoringKind kind, Guid? previous, CancellationToken ct,
+        AssistantTurn? turn = null)
     {
         if (kind == AssistantHomeAuthoringKind.Form) return AssistantAuthoringTools.ProposeForm;
         if (kind == AssistantHomeAuthoringKind.Catalog) return AssistantAuthoringTools.ProposeCatalog;
         if (kind != AssistantHomeAuthoringKind.Continue || previous is not { } prior || work.OwnerUserId is not { } owner) return null;
-        if (await history.CurrentAsync(owner, work.Access, prior, ct) is not { State: AssistantProposalState.New } available)
+        // Si este turno ya selló la corrección, su resultado se devuelve al modelo con permisos vigentes sobre la propuesta nueva.
+        var current = prior;
+        if (turn is not null && work.AuthoringHandoffProposalId == prior)
+        {
+            var sealedForReply = await proposals.ListByMessagesAsync(owner, work.Access, turn.ConversationId, [turn.AssistantMessageId], ct);
+            current = sealedForReply.SingleOrDefault()?.Id ?? prior;
+        }
+        if (await history.CurrentAsync(owner, work.Access, current, ct) is not { State: AssistantProposalState.New } available)
             return null;
         return available.Kind switch
         {

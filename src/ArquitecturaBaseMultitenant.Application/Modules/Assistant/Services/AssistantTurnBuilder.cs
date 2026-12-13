@@ -106,9 +106,10 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         if (keys.Count == 0) return null;
         var request = (await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.UserMessageId])).SingleOrDefault();
         if (request is not { Role: AssistantMessageRole.User }) return null;
+        if (await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct))
+            return new(turn.ConversationId, request, keys, AlreadyProposed: true);
         var prior = await homeAuthoring.ReadSpreadsheetSourceAsync(turn, work, ct);
-        if (prior.IsFailure) return null;
-        return new(turn.ConversationId, request, keys, await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct), prior.Value);
+        return prior.IsFailure ? null : new(turn.ConversationId, request, keys, AlreadyProposed: false, ContinuedSpreadsheet: prior.Value);
     }
 
     internal async Task<Result<AssistantContinuedSpreadsheet?>> AuthoringSpreadsheetAsync(Guid id, CancellationToken ct)
