@@ -1,0 +1,44 @@
+---
+title: "Revisar un documento y pasarlo al formulario"
+sidebarTitle: "Documentos recibidos"
+description: "Contrastá los datos sugeridos con el archivo original y evitá cargas duplicadas."
+orden: 6
+---
+
+## Dónde está
+
+**Formularios → Documentos recibidos**. Filtrá por empresa, persona, formulario, fecha o estado.
+
+## Antes de empezar
+
+Necesitás acceso a los documentos de la empresa. Prepará un comprobante ficticio con monto, moneda, fecha y número de operación conocidos. Usá un formulario con lectura configurada.
+
+## Paso a paso
+
+1. Buscá el archivo y elegí **Revisar**. Compará **Documento original** con **Lo leído**.
+2. Si figura **Sin clasificar**, elegí el formulario adecuado. Si el sugerido es incorrecto, usá **Cambiar formulario**.
+3. Revisá cada dato dudoso y las validaciones. Antes de elegir **Pasar al formulario**, comprobá si se detectó una respuesta anterior.
+4. Si faltan datos obligatorios, completá la carga. Confirmá y abrí el número de respuesta asociado al documento.
+
+## Qué cambia
+
+El pase guarda la respuesta a nombre de quien mandó el documento. La actividad permite distinguir a quien lo revisó. Se ejecutan las reglas del formulario, incluidos los avisos configurados.
+
+## Comportamientos no obvios
+
+- **Propuesto** indica que hay datos para revisar. **Cargado** o **Cargada automáticamente** indica que ya hay una respuesta.
+- **¿Pasarlo igual?** puede indicar que otro documento tiene los mismos datos. Revisá el número anterior antes de decidir. Reabrir el mismo archivo ya cargado es un caso distinto.
+- **Cargar solo si es seguro** requiere reconocimiento, validaciones, ausencia de repetidos y un historial de confirmaciones precisas. Una lectura confiada por sí sola no alcanza.
+
+## Errores comunes
+
+- **Protegido: tiene contraseña.** Pedí un archivo de prueba que pueda leerse.
+- **El documento cambió. Cerrá esta confirmación y volvé a revisarlo.** Verificá si otra persona ya lo pasó.
+
+## Para probar
+
+Revisá el mismo documento desde dos sesiones. Pasalo en una y actualizá la otra. Ambas deben llevar a una sola respuesta. En una planilla con dos movimientos y una fila de total, compará cada propuesta con el original y comprobá que el total no se cuente como un tercer movimiento.
+
+## Seguí con
+
+[Probar los casos de datos y duplicados](/manual/pruebas/index) · [Revisar la aprobación](/manual/formularios/aprobar)

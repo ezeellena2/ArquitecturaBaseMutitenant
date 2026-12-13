@@ -182,6 +182,7 @@ internal static class WhatsAppAttentionJourney
     internal static async Task ReceiveAsync(WebApplicationFactory<Program> host, HttpClient client, string phoneNumberId, string from, string text,
         CancellationToken ct, DateTimeOffset? at = null)
     {
+        var wamid = "wamid.journey." + Guid.NewGuid().ToString("N");
         var body = JsonSerializer.Serialize(new
         {
             @object = "whatsapp_business_account",
@@ -191,7 +192,7 @@ internal static class WhatsAppAttentionJourney
                 metadata = new { display_phone_number = "5491100000000", phone_number_id = phoneNumberId },
                 messages = new[] { new
                 {
-                    from = from.TrimStart('+'), id = "wamid.journey." + Guid.NewGuid().ToString("N"), type = "text", text = new { body = text },
+                    from = from.TrimStart('+'), id = wamid, type = "text", text = new { body = text },
                     timestamp = (at ?? TimeProvider.System.GetUtcNow()).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
                 } },
             } } } } },
@@ -199,6 +200,30 @@ internal static class WhatsAppAttentionJourney
         using var received = await WebhookAsync(client, body, ct);
         Assert.Equal(System.Net.HttpStatusCode.OK, received.StatusCode);
         await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(ct);
+        await WaitUntilReleasedAsync(host, wamid, ct);
+    }
+
+    /// <summary>
+    /// Con la entrada en segundo plano (<c>WhatsApp:ProcessInboundInBackground</c>), el oyente de <c>whatsappinbound</c> puede tomar
+    /// el mensaje antes que el drenaje directo, que entonces no lo encuentra y vuelve enseguida: se espera a que nadie lo tenga
+    /// tomado, así lo que hizo el oyente ya está confirmado cuando el test sigue.
+    /// </summary>
+    private static async Task WaitUntilReleasedAsync(WebApplicationFactory<Program> host, string wamid, CancellationToken ct)
+    {
+        var deadline = TimeProvider.System.GetUtcNow() + TimeSpan.FromSeconds(30);
+        while (true)
+        {
+            await using (var scope = host.Services.CreateAsyncScope())
+            {
+                var leased = await scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.Persistence.ApplicationDbContext>()
+                    .Set<WhatsAppMessage>().AsNoTracking()
+                    .AnyAsync(value => value.Wamid == wamid && value.LeaseId != null, ct);
+                if (!leased) return;
+            }
+
+            Assert.True(TimeProvider.System.GetUtcNow() < deadline, $"The inbound message {wamid} is still leased after 30 s.");
+            await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+        }
     }
 
     /// <summary>Corre una vez el procesador de la cola durable de la entrada (lo entrante, los ecos y los fallos de una organización).</summary>
