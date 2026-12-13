@@ -22,6 +22,8 @@ public sealed partial class TenantScopeUsageTests
         // KAN-82: después del commit de una suspensión de Plataforma, una organización por vez y sin transacción abierta.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppAccountSuspensionObserver");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppBroadcastJob");
+        // KAN-669 (ADR 0080 §4): reencola el turno de descargas perdido, solo en las organizaciones que descubre con vencidos.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppChatMediaRescueJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppCloudClient");
         // E17: depreca los Flows retirados de cada organización, sin ExecutionActor.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowDeprecationJob");

@@ -1,6 +1,6 @@
-# 0051 · Precisión técnica de tarifas, reservas y costos de IA
+# ADR 0051 · Precisión técnica de tarifas, reservas y costos de IA
 
-**Estado:** aceptada por el usuario, 2026-10-10. Implementación y verificación en T03/T06 de E8b.
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-10-10
 
 ## Contexto
 

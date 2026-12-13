@@ -6954,6 +6954,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ChatId")
                         .HasColumnType("uuid");
 
@@ -6977,6 +6980,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Sha256")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -6998,6 +7004,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("CreatedAtUtc", "MessageId");
+
+                    b.HasIndex(new[] { "NextAttemptAtUtc" }, "IX_PlatformWhatsAppChatFiles_DueDownloads")
+                        .HasFilter("\"State\" IN ('Pending', 'Retrying')");
 
                     b.ToTable("PlatformWhatsAppChatFiles", "platform");
                 });
@@ -7871,6 +7880,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ChatId")
                         .HasColumnType("uuid");
 
@@ -7894,6 +7906,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Sha256")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -7915,6 +7930,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "CreatedAtUtc", "MessageId");
+
+                    b.HasIndex(new[] { "TenantId", "NextAttemptAtUtc" }, "IX_WhatsAppChatFiles_DueDownloads")
+                        .HasFilter("\"State\" IN ('Pending', 'Retrying')");
 
                     b.ToTable("WhatsAppChatFiles", "tenant");
                 });

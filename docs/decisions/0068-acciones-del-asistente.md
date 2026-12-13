@@ -1,10 +1,6 @@
 # ADR 0068 · Las acciones del asistente: la IA prepara y la pantalla de siempre confirma
 
-**Estado:** aceptada por el usuario el 2026-11-23. Ese día aprobó el diseño y eligió dónde programarlo: en la etapa «Acciones del asistente», después de la segunda parte de la base y antes de la E12.
-- **Lo que toma:** el diseño técnico de la decisión 268 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), que es la v2 de la D8 de la [0048](0048-asistente.md). Toma la ADR 0034 de ArquitecturaBase («la IA prepara y la pantalla de siempre confirma») y la adapta a organizaciones, empresas y Plataforma. El «Nuevo usuario» de la 268 es, acá, «Invitar usuario».
-- **Lo que deja igual:** la [0057](0057-la-ia-propone-y-una-persona-crea.md).
-- **La enmienda del mismo día** (la revisión de alineación de la E12 a la E25): la E23 y la E24 dejaban afuera editar el agente y dar de baja, reactivar, editar o asignar un asistente. Las suma con dos cosas: el tipo `Items` (§4) y el puerto lector entre módulos (§5).
-- **Las revisiones:** pasó por dos revisiones adversariales, cada una con un revisor nuevo. La primera fue sobre el diseño, antes de aprobarlo; la segunda, el mismo día, sobre este texto. Los arreglos de las dos ya están acá.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-23
 
 ## Contexto
 
@@ -146,14 +142,6 @@ El usuario pidió, con sus palabras, que cuando la IA pueda crear, editar o elim
     - **Límites:** una propuesta por turno, dentro de las 5 llamadas; 20 opciones por página, 40 campos y 16 KiB por propuesta; el cupo diario y el tope mensual de siempre.
     - **Calificación:** una acción se ofrece recién cuando sus casos pasan la calificación contra cada modelo con el que se ofrece (268), y su presupuesto es el costo medido ahí. Mientras tanto queda registrada y sin ofrecer.
 
-### Enmienda de KAN-341 · Guardado por MCP
-
-Una credencial de integración explícitamente autorizada puede guardar por MCP. Antes de ejecutar se comprueban el acceso firmado, el módulo y el permiso efectivo de la ruta, en su empresa cuando corresponde. La fuente del área corre en un alcance de solo lectura y pasa por `ResolveAsync` y `ValidateAsync`. La edición y la baja exigen la versión elegida por el cliente. El destino se resuelve por su id dentro de la organización y las referencias ambiguas detienen la escritura.
-
-Cada `McpWriter` adapta el pedido validado de su `SaveRoute` y llama al mismo servicio que el controller. El adaptador del área quitable se registra en ese módulo mediante el puerto `IMcpActionWriter` de la Api. La fuente conserva la validación y el servicio conserva las reglas transaccionales, el permiso de delegación y la auditoría. La confirmación en la pantalla sigue siendo parte de las acciones del Asistente.
-
-Crear o producir un efecto requiere `idempotencyKey`. El borde reserva la clave por organización y credencial, para la ruta `mcp:<herramienta>`. El caso de uso guarda el vínculo durable en la misma transacción del cambio. Después del commit, el borde completa la reserva con una referencia técnica. Una repetición vuelve a autorizar y recupera el mismo recibo incluso si se perdió la reserva de transporte. Solo se guardan los datos técnicos necesarios para reconstruir el recibo.
-
 ## Modelo de amenazas
 
 | Amenaza | Qué la frena |
@@ -237,3 +225,15 @@ Crear o producir un efecto requiere `idempotencyKey`. El borde reserva la clave 
   - que se elija la acción correcta;
   - que pasen los casos de cada acción: inyección en adjuntos, en nombres de definiciones y en textos largos, y algo de otra organización o de otra empresa;
   - el costo medido.
+
+## Enmiendas
+
+**2026-12-05.** El error de una herramienta ya no corta el turno. Las lecturas, como las acciones (§7), devuelven al modelo un error de validación o de algo que no existe como dato (`{code, outcome: "rejected"}`), si quien pregunta sigue autorizado, para que corrija la llamada en el mismo turno. Perder el acceso, el permiso o el turno, y una empresa fuera del alcance (`Tenancy.Company.NotFound`, que también enmascara un permiso de empresa quitado en el medio), lo siguen cortando.
+
+**Guardado por MCP.** Una credencial de integración explícitamente autorizada puede guardar por MCP. Antes de ejecutar se comprueban el acceso firmado, el módulo y el permiso efectivo de la ruta, en su empresa cuando corresponde. La fuente del área corre en un alcance de solo lectura y pasa por `ResolveAsync` y `ValidateAsync`. La edición y la baja exigen la versión elegida por el cliente. El destino se resuelve por su id dentro de la organización y las referencias ambiguas detienen la escritura.
+
+Cada `McpWriter` adapta el pedido validado de su `SaveRoute` y llama al mismo servicio que el controller. El adaptador del área quitable se registra en ese módulo mediante el puerto `IMcpActionWriter` de la Api. La fuente conserva la validación y el servicio conserva las reglas transaccionales, el permiso de delegación y la auditoría. La confirmación en la pantalla sigue siendo parte de las acciones del Asistente.
+
+Crear o producir un efecto requiere `idempotencyKey`. El borde reserva la clave por organización y credencial, para la ruta `mcp:<herramienta>`. El caso de uso guarda el vínculo durable en la misma transacción del cambio. Después del commit, el borde completa la reserva con una referencia técnica. Una repetición vuelve a autorizar y recupera el mismo recibo incluso si se perdió la reserva de transporte. Solo se guardan los datos técnicos necesarios para reconstruir el recibo.
+
+En el chat, confirma siempre la persona ([ficha del MCP](../features/mcp.md)).

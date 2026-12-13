@@ -1,6 +1,6 @@
 # ADR 0049 · Precisiones de WhatsApp y del asistente antes de implementar
 
-Estado: aceptada el 2026-10-08 por el dueño del producto: «hagamos esto que recomendás, ajustá la documentación». Precisa las [0033](0033-metodos-de-ingreso.md), [0043](0043-las-pantallas-dicen-si-hay-cuenta.md) y [0048](0048-asistente.md). No declara implementadas E8 ni E8b.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-10-08
 
 ## Contexto
 
@@ -19,8 +19,7 @@ Los planes ejecutables de E8 y E8b (hoy en [WhatsApp](../features/whatsapp.md) y
 
 - «Mis mensajes con empresas» permanece en la bienvenida personal. Consulta un puerto neutral `IConsumerInteractionSource`; mientras no haya una fuente productiva devuelve **«Todavía no tenés mensajes con empresas»**, sin enlace a una bandeja inexistente. No lee TestFeatures ni adelanta E11; esta registra su fuente cuando exista.
 - Las alertas own-key van por **email** a los Dueños activos con un método Email verificado y utilizable. Un correo de Google sin método Email verificado no basta. Antes de habilitar OwnKey debe existir al menos uno; de lo contrario Configuración lleva a agregar/verificar correo en Mi cuenta. Se usa la definición existente de Dueño (`SystemRoles.TenantAdmin`, membresía y cuenta activas), sin flag nuevo. Los avisos platform-key van al correo de soporte ya definido en Config-Plat.
-- **Enmienda del 2026-11-23** (decisión 271 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), sin programar): el cupo diario es de la persona en cada organización, también con la clave de la plataforma, y se renueva a la medianoche de la zona de la organización; fuera de una organización (el acceso personal y Plataforma), a la medianoche de la zona del perfil. Lo que sigue describe lo programado hasta entonces.
-- La cuota diaria con clave de plataforma es **global por UserId/día UTC**, compartida entre Consumer, Business y Platform. Con clave propia es **UserId + organización/día UTC**, con el límite de esa organización. El límite inicial es 50, configurable por quien corresponde. Cambiar acceso/organización/zona no reinicia la cuota financiada por Plataforma. Consultas fijas y títulos no suman preguntas; los títulos sí suman costo. «Hoy» y renovación se muestran en la zona local, con el instante de renovación de UTC. **Precisión 2026-11-18 ([0064](0064-reglas-de-toda-la-ia.md) §3):** el día UTC vale para todos los contadores de IA, también las lecturas de documentos por persona o contacto y por organización; solo los topes por conversación de WhatsApp van en la zona de la organización. La cuenta exclusiva del operador conserva la 0042.
+- La cuota diaria con clave de plataforma es **global por UserId/día UTC**, compartida entre Consumer, Business y Platform. Con clave propia es **UserId + organización/día UTC**, con el límite de esa organización. El límite inicial es 50, configurable por quien corresponde. Cambiar acceso/organización/zona no reinicia la cuota financiada por Plataforma. Consultas fijas y títulos no suman preguntas; los títulos sí suman costo. «Hoy» y renovación se muestran en la zona local, con el instante de renovación de UTC. La cuenta exclusiva del operador conserva la 0042.
 
 ## Consecuencias
 
@@ -34,3 +33,11 @@ Los planes ejecutables de E8 y E8b (hoy en [WhatsApp](../features/whatsapp.md) y
 - Recordar el acceso de un navegador dentro del enlace de WhatsApp, crear cuentas al recibir mensajes o cambiar el bot de ingreso por el asistente.
 - Ocultar el atajo personal aprobado, usar datos sintéticos como mensajes reales o construir una bandeja E11 en E8b.
 - Ignorar alertas own-key porque el Dueño solo tiene Phone, inventar avisos de costo por Meta o multiplicar cuotas al cambiar de acceso.
+
+## Enmiendas
+
+**2026-11-07.** El bot ya no manda enlaces de ingreso, tampoco a una persona: contesta con «Entrar a mi cuenta», un botón `cta_url` a `/login`, aun con las consultas apagadas. Se retiran el canje, `/login/enlace` y su tabla.
+
+**2026-11-18.** Por la [0064](0064-reglas-de-toda-la-ia.md) §3, el día UTC vale para todos los contadores de IA, también las lecturas de documentos por persona o contacto y por organización; solo los topes por conversación de WhatsApp van en la zona de la organización.
+
+**2026-11-23.** El cupo diario es de la persona en cada organización, también con la clave de la plataforma, y se renueva a la medianoche de la zona de la organización; fuera de una organización (el acceso personal y Plataforma), a la medianoche de la zona del perfil. Reemplaza el día UTC de la cuota descripta arriba y de la enmienda anterior.

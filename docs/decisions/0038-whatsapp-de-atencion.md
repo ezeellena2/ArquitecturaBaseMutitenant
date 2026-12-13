@@ -1,6 +1,6 @@
 # ADR 0038 · WhatsApp de atención: plataforma, organizaciones y personas
 
-Estado: aceptada el 2026-10-03, pantalla por pantalla con el dueño del producto. La fuente visual es la página «Organización · WhatsApp» del lienzo v69 (`../ArquitecturaBaseMutitenantFront/docs/design/lienzo`, tableros `WA-*` para la compu y `M-WA-*` para el teléfono), y el detalle de cada elección está en el tablero «Criterio · Decisiones por pantalla». Lo construido está en [WhatsApp](../features/whatsapp.md).
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-10-03
 
 ## Contexto
 
@@ -65,41 +65,6 @@ Lo decidió el dueño del producto junto con los tableros `Plat-WA-*` y `M-Plat-
   - Las del sistema son las de [`whatsapp-plantillas.md`](../operations/whatsapp-plantillas.md): no se editan ni se borran, y el ⋮ solo deja ver el texto.
   - Sin plantillas de marketing.
 
-### Precisión del 2026-10-11 (repaso antes de la Etapa 11)
-
-Lo decidió el dueño del producto al repasar la etapa:
-- **El número de la plataforma se conecta desde la pantalla.** Plataforma › WhatsApp › Número lo conecta con el alta embebida de Meta, igual que los números de las organizaciones. Sin un número conectado, WhatsApp queda apagado, y el ingreso y el registro muestran solo correo y Google. La configuración del servidor de la Etapa 8 (`WhatsApp:PhoneNumberId`) queda solo para el arranque; cómo se pasa del valor configurado al número conectado lo fija el plan.
-- **«Cargar teléfonos de empleados» no dice si un número tiene cuenta.** La [0043](0043-las-pantallas-dicen-si-hay-cuenta.md) vale para los datos propios de quien usa la pantalla, y acá son teléfonos de otras personas. Sigue mostrando «Ya es miembro», «Se invita» o «Número inválido».
-- **La invitación por WhatsApp en español sale como Marketing** (decisión del usuario, 2026-10-12). Meta clasificó `invitacion_organizacion/es` como Marketing. Al cerrar la Etapa 8 se probó una plantilla nueva con «te invitó a unirte», y Meta la clasificó Marketing otra vez, en español y en inglés. Se mantiene `invitacion_organizacion`. Una invitación en español cuesta algo más y no le llega a quien apagó las promociones de esa empresa.
-- **Tech Provider va por producto.** La plantilla es genérica, y cada producto que salga de ella tendrá su propia marca. Al lanzarse, cada uno tramita su app con su nombre, su empresa verificada y la revisión de Meta. La plantilla desarrolla y prueba el alta con el acceso estándar de Meta, en una app propia **publicada** («Plantilla Multitenant», del portfolio Servicios Ya): una app sin publicar solo recibe los webhooks de prueba del panel, nunca los mensajes reales (precisión del 2026-10-15). Con acceso estándar, solo conectan números las personas con un rol en la app.
-
-### Precisión del 2026-10-13 (plan de la Etapa 11)
-
-Lo decidió el dueño del producto con los datos de Meta verificados ese día ([datos de Meta](../operations/configuracion.md#7-meta-la-app-y-el-alta-embebida)):
-- **Pago:** desde el 01/10/2026 Meta cobra por mensaje y da 1.000 mensajes de servicio entregados gratis por número y por mes. Sin medio de pago, el número **responde hasta esos 1.000** y no manda plantillas ni difusiones (reemplaza «no puede ni responder»). La pantalla de números muestra siempre «N de 1.000 gratis este mes».
-- **Vínculo con la cuenta:** se confirma con un botón del bot, que solo se ofrece si el número es un teléfono verificado de una cuenta. «Mensajes» muestra la conversación desde que se vinculó; un número reciclado nunca muestra mensajes del dueño anterior.
-- **Permisos:** son de organización, no por empresa. Solo el Dueño los recibe de entrada. «Atender clientes» incluye ver, editar e importar contactos y cambiar el consentimiento a mano.
-- **Retención:** el texto de los chats se guarda mientras exista el contacto (en Plataforma, la conversación) y se borra con él. Apagar el módulo no borra. *(Enmendada el 2026-11-23 por la decisión 272: ver abajo y [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad).)*
-- **Aviso por correo:** uno por equipo cuando el chat más viejo sin tomar pasa el tiempo elegido; no se repite hasta que la bandeja se vacía y vuelve a llenarse. Se puede elegir «No avisar».
-- **Bot:** no se apaga; con un número conectado siempre responde.
-- **Archivos de los clientes:** en la Etapa 11 se ve «Mandó una foto/audio/documento», sin descarga, que llega con la Etapa 14. Desconectar un número deja sus chats para leer, sin responder.
-
-### Precisión del 2026-11-18 (traspaso 15)
-
-- **Contenido cifrado:** todo lo que se escribe en el chat se guarda cifrado, con la clave de la instalación atada a cada organización; quedan en claro el nombre y el número del contacto ([0065](0065-contenido-del-chat-cifrado.md)).
-- **Retención:** sigue la de 2026-10-13. El usuario la reconfirmó frente a los 90 días de ArquitecturaBase; solo se vacían antes la ubicación y el texto de un envío de formulario. *(Cambiada el 2026-11-23 por la decisión 272: ver enmienda siguiente.)*
-- **Lo que no se sabe si salió** queda «Sin confirmar» y lo revisa una persona ([0066](0066-lo-que-no-se-sabe-si-salio.md); decisión 240, que cambia la 80).
-
-### Enmienda del 2026-11-23 (decisión 272)
-
-- **Retención:** el texto de los mensajes de los chats pasa a guardarse **90 días por defecto** desde su creación, con plazo configurable por organización (de 1 día al máximo que fija Plataforma, 3.650 por defecto) y aparte para el número de Plataforma; un mensaje vencido queda como hecho sin contenido y se purga por lotes (`TenantJobRunner`, programado en la B18 de la segunda parte de la base; ver [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad)). Apagar el módulo sigue sin borrar datos.
-
-### Enmienda del 2026-12-12 · Atención con Casos
-
-- En cada bandeja de una organización se elige si los chats nuevos se atienden manualmente o con el Asistente y cuándo vuelven al modo configurado. La regla se evalúa al llegar un mensaje. Una conversación fijada conserva su modo.
-- El Asistente atiende con Casos conforme a la [0070](0070-motor-que-contesta-whatsapp.md). El bot de menú queda en Clientes con atención manual. Internos conserva su derivación al equipo cuando corresponde. Tomar o responder desde la bandeja pasa la conversación a atención manual y deja sin efecto el turno pendiente.
-- WhatsApp registra cada cambio de modo con su fecha y la cuenta que lo hizo, cuando intervino una persona. La baja de una cuenta conserva el hecho y quita su atribución.
-
 ## Alternativas descartadas
 
 - Un bot por persona B2C: Meta no da la API a personas, y no tiene un caso de uso.
@@ -112,3 +77,34 @@ Lo decidió el dueño del producto con los datos de Meta verificados ese día ([
 ## Consecuencias
 
 La Etapa 11 deja de ser «canales por organización» y pasa a ser el módulo de atención completo, el mismo para la plataforma y para las organizaciones. La plataforma usa solo una parte del módulo, como dice «El número de la plataforma» más abajo. Sigue siendo quitable (ADR 0007): el núcleo no conoce WhatsApp y todo entra por puertos. Lo que la Etapa 8 deja hecho (cliente de Cloud API, webhook, plantillas y teléfono como método de ingreso) se reusa. Los teléfonos (`M-WA-*`) quedaron dibujados como app el 2026-10-03: barra de abajo con «Más», título en la barra, listas de borde a borde, hojas desde abajo y «+» flotante (regla en «Criterio · Marco y pantallas»). Pendiente de diseño: las ventanas del alta de Meta, que se dibujan cuando el dueño lo pida.
+
+## Enmiendas
+
+**2026-10-11.** Lo decidió el dueño del producto al repasar la etapa:
+- **El número de la plataforma se conecta desde la pantalla.** Plataforma › WhatsApp › Número lo conecta con el alta embebida de Meta, igual que los números de las organizaciones. Sin un número conectado, WhatsApp queda apagado, y el ingreso y el registro muestran solo correo y Google. La configuración del servidor de la Etapa 8 (`WhatsApp:PhoneNumberId`) queda solo para el arranque; cómo se pasa del valor configurado al número conectado lo fija el plan.
+- **«Cargar teléfonos de empleados» no dice si un número tiene cuenta.** La [0043](0043-las-pantallas-dicen-si-hay-cuenta.md) vale para los datos propios de quien usa la pantalla, y acá son teléfonos de otras personas. Sigue mostrando «Ya es miembro», «Se invita» o «Número inválido».
+- **La invitación por WhatsApp en español sale como Marketing** (decisión del usuario, 2026-10-12). Meta clasificó `invitacion_organizacion/es` como Marketing. Al cerrar la Etapa 8 se probó una plantilla nueva con «te invitó a unirte», y Meta la clasificó Marketing otra vez, en español y en inglés. Se mantiene `invitacion_organizacion`. Una invitación en español cuesta algo más y no le llega a quien apagó las promociones de esa empresa.
+- **Tech Provider va por producto.** La plantilla es genérica, y cada producto que salga de ella tendrá su propia marca. Al lanzarse, cada uno tramita su app con su nombre, su empresa verificada y la revisión de Meta. La plantilla desarrolla y prueba el alta con el acceso estándar de Meta, en una app propia **publicada** («Plantilla Multitenant», del portfolio Servicios Ya): una app sin publicar solo recibe los webhooks de prueba del panel, nunca los mensajes reales (precisión del 2026-10-15). Con acceso estándar, solo conectan números las personas con un rol en la app.
+
+**2026-10-13.** Lo decidió el dueño del producto con los datos de Meta verificados ese día ([datos de Meta](../operations/configuracion.md#7-meta-la-app-y-el-alta-embebida)):
+- **Pago:** desde el 01/10/2026 Meta cobra por mensaje y da 1.000 mensajes de servicio entregados gratis por número y por mes. Sin medio de pago, el número **responde hasta esos 1.000** y no manda plantillas ni difusiones (reemplaza «no puede ni responder»). La pantalla de números muestra siempre «N de 1.000 gratis este mes».
+- **Vínculo con la cuenta:** se confirma con un botón del bot, que solo se ofrece si el número es un teléfono verificado de una cuenta. «Mensajes» muestra la conversación desde que se vinculó; un número reciclado nunca muestra mensajes del dueño anterior.
+- **Permisos:** son de organización, no por empresa. Solo el Dueño los recibe de entrada. «Atender clientes» incluye ver, editar e importar contactos y cambiar el consentimiento a mano.
+- **Retención:** el texto de los chats se guarda mientras exista el contacto (en Plataforma, la conversación) y se borra con él. Apagar el módulo no borra. *(Enmendada el 2026-11-23 por la decisión 272: ver abajo y [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad).)*
+- **Aviso por correo:** uno por equipo cuando el chat más viejo sin tomar pasa el tiempo elegido; no se repite hasta que la bandeja se vacía y vuelve a llenarse. Se puede elegir «No avisar».
+- **Bot:** no se apaga; con un número conectado siempre responde.
+- **Archivos de los clientes:** en la Etapa 11 se ve «Mandó una foto/audio/documento», sin descarga, que llega con la Etapa 14. Desconectar un número deja sus chats para leer, sin responder.
+
+**2026-11-07.** «Entrar a mi cuenta» del bot es un botón que lleva al ingreso, sin enlace de un solo uso, y el código se pide desde la web. Invitar por WhatsApp desde «Cargar teléfonos» pide marcar «La persona aceptó recibir mensajes por WhatsApp», y cada invitación guarda quién lo confirmó y cuándo; sin la casilla no sale ninguna (`WhatsApp.PhoneImport.ConsentRequired`).
+
+**2026-11-18.** Contenido cifrado, retención y lo que no se sabe si salió:
+- **Contenido cifrado:** todo lo que se escribe en el chat se guarda cifrado, con la clave de la instalación atada a cada organización; quedan en claro el nombre y el número del contacto ([0065](0065-contenido-del-chat-cifrado.md)).
+- **Retención:** sigue la de 2026-10-13. El usuario la reconfirmó frente a los 90 días de ArquitecturaBase; solo se vacían antes la ubicación y el texto de un envío de formulario. *(Cambiada el 2026-11-23 por la decisión 272: ver enmienda siguiente.)*
+- **Lo que no se sabe si salió** queda «Sin confirmar» y lo revisa una persona ([0066](0066-lo-que-no-se-sabe-si-salio.md); decisión 240, que cambia la 80).
+
+**2026-11-23.** **Retención:** el texto de los mensajes de los chats pasa a guardarse **90 días por defecto** desde su creación, con plazo configurable por organización (de 1 día al máximo que fija Plataforma, 3.650 por defecto) y aparte para el número de Plataforma; un mensaje vencido queda como hecho sin contenido y se purga por lotes (`TenantJobRunner`, programado en la B18 de la segunda parte de la base; ver [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad)). Apagar el módulo sigue sin borrar datos.
+
+**2026-12-12.** Atención con Casos:
+- En cada bandeja de una organización se elige si los chats nuevos se atienden manualmente o con el Asistente y cuándo vuelven al modo configurado. La regla se evalúa al llegar un mensaje. Una conversación fijada conserva su modo.
+- El Asistente atiende con Casos conforme a la [0070](0070-motor-que-contesta-whatsapp.md). El bot de menú queda en Clientes con atención manual. Internos conserva su derivación al equipo cuando corresponde. Tomar o responder desde la bandeja pasa la conversación a atención manual y deja sin efecto el turno pendiente.
+- WhatsApp registra cada cambio de modo con su fecha y la cuenta que lo hizo, cuando intervino una persona. La baja de una cuenta conserva el hecho y quita su atribución.

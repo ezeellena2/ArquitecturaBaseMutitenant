@@ -1,11 +1,6 @@
 # ADR 0073 · Un bot de desarrollo en GitHub Actions lleva un ticket de KAN a sus PR
 
-Estado: aceptada el 2026-11-29 por la [decisión 299](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md) del
-usuario, que trae la ADR 0035 de ArquitecturaBase, y la elección del mismo día de probar la rama antes de unir. Rige desde
-su piloto. Para el bot, la rama y el PR son la excepción de los tickets de Jira a «todo en `main`» de
-[`AGENTS.md`](../../AGENTS.md). La regla vive en esta decisión, en [`.github/bot/AGENTS.md`](../../.github/bot/AGENTS.md)
-y en los pedidos de sus agentes; la fila de `AGENTS.md` se suma cuando el bot ande. Cómo se usa:
-[guía](../guides/bot-de-desarrollo.md).
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-11-29
 
 ## Contexto
 

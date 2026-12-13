@@ -1,0 +1,63 @@
+# Reglas de gitleaks para este repo (KAN-684). Parte de las reglas que trae la herramienta.
+# Una excepción nueva va acotada por regla, ruta y valor exacto, con su motivo. Nunca una carpeta entera ni una
+# excepción sin regla. Un secreto real no se exceptúa: se rota.
+title = "ArquitecturaBaseMultitenant"
+
+# Las rutas aceptan "b/" adelante: con --diff-merges=remerge, gitleaks informa así las de un merge.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Claves inventadas que los tests usan para comprobar que no se muestran ni se guardan a la vista"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/Assistant/Assistant(EditableCatalog|ModelCatalog|Settings)Tests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/WhatsApp/WhatsApp(AttentionJourney|Numbers|PlatformNumber)(Tests)?\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/Recorrido/RecorridoApiHost\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Modules/WhatsApp/WhatsAppFlowOutboundPayloadTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/StructuredData/DisabledStructuredDataPortsTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Domain\.UnitTests/Messaging/OutboxMessageTests\.cs$''',
+]
+regexes = [
+  '''^isolated-(own-key|platform-key)-9999$''',
+  '''^isolated-platform-7777$''',
+  '''^isolated-preflight-6666$''',
+  '''^isolated-unreadable-key-E2E1$''',
+  '''^graph-secret-token-(0001|0002|rotated-9999)$''',
+  '''^e2e-synthetic-google-secret$''',
+  '''^(secret_flow_token_value|token_without_flow_id)_1234567890$''',
+  '''^DatoSensibleSecreto-998877$''',
+  '''^protected-code-123456$''',
+]
+
+[[allowlists]]
+description = "Vector de prueba de HMAC: los bytes 0 a 31 en base64"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Services/Messaging/PrivacyKeyHasherTests\.cs$''']
+regexes = ['''^AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=$''']
+
+[[allowlists]]
+description = "Nombres del código que la regla genérica toma por claves: no son secretos"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^(?:b/)?Directory\.Packages\.props$''',
+  '''^(?:b/)?src/ArquitecturaBaseMultitenant\.Domain/Assistant/AssistantUsageFact\.cs$''',
+  '''^(?:b/)?src/ArquitecturaBaseMultitenant\.Infrastructure/Security/PlatformFactorSecrets\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/Forms/FormRecordsReadMigrationTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/Modules/WhatsApp/WhatsAppGraphClientTests\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Api\.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge\.cs$''',
+  '''^(?:b/)?tests/ArquitecturaBaseMultitenant\.Application\.UnitTests/Services/Auth/ReturnUrlsTests\.cs$''',
+]
+regexes = [
+  '''^GHSA-jhxf-6qff-p2jg\.?$''',
+  '''^call\.CacheWrite5MinutesTokens$''',
+  '''^ArquitecturaBaseMultitenant\.PlatformFactor\.Secret\.v1$''',
+  '''^20261204143000_FormWorkLeasesDropUserKey$''',
+  '''^step1\.Value\.Selection\.SelectionToken$''',
+  '''^ArquitecturaBaseMultitenant\.RecorridoE2E\.OtherPurpose\.v1$''',
+  '''^89a04808-4809-47ee-a651-b2dc84a151dd$''',
+]

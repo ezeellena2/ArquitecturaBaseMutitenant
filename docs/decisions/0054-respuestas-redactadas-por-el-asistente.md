@@ -1,6 +1,6 @@
 # ADR 0054 · Respuestas redactadas por el asistente de WhatsApp
 
-**Estado:** aceptada con el plan de la E23, 2026-11-08. Toma la 0021 de ArquitecturaBase y las decisiones 39, 51, 67, 165 y 192 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto). Precisa la [0048](0048-asistente.md), que en la v1 solo respondía con herramientas de lectura. **Enmienda 2026-11-18 (traspaso 15):** solo hechos confirmados, los controles antes de encolar con el motivo de derivar, cuando la IA no contesta, Probar con hasta cinco mensajes y los temas revisados (219); las reglas de toda la IA, en la [0064](0064-reglas-de-toda-la-ia.md).
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-08
 
 ## Contexto
 
@@ -37,3 +37,7 @@ Sigue vigente lo demás de la 0048: el modelo lee o propone, y ejecuta el módul
 - **Solo textos exactos:** es más seguro, pero no responde con sentido lo que la organización no previó. Queda como opción de cada organización.
 - **El contexto en el panel del proveedor:** no ahorra tokens, porque se manda en cada llamada, y ata la configuración a un proveedor y a una cuenta que no se editan ni se prueban desde la app.
 - **Texto libre sin validación del servidor:** contradice la 0048, donde el modelo propone y el sistema valida.
+
+## Enmiendas
+
+**2026-11-18.** Solo hechos confirmados, los controles antes de encolar con el motivo de derivar, qué pasa cuando la IA no contesta, «Probar» con hasta cinco mensajes y los temas revisados. Las reglas de toda la IA están en la [0064](0064-reglas-de-toda-la-ia.md).

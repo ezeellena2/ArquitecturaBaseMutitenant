@@ -12,7 +12,8 @@ internal sealed class AuthQueuedMessageContributor : IQueuedMessageContributor
             "identity.notify-account-recovery",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)],
             requiresKeyRing: true,
-            runsAsPlatform: true),
+            runsAsPlatform: true,
+            fairness: QueuedMessageFairness.Bounded("Una señal de Plataforma sin organización por pedido de recuperación, con su cuota por cuenta.")),
     ];
 
     public IEnumerable<QueuedMessageDefinition> Messages => Declared;

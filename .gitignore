@@ -444,3 +444,9 @@ id de cliente.txt
 .local/
 **/appsettings.*.local.json
 .claude/
+
+# Secretos: variantes de .env y claves privadas (KAN-684)
+.env.*
+!.env.example
+*.pem
+*.key

@@ -163,7 +163,7 @@ Revisión y cierre con el conductor ([conducir una etapa](../../guides/conducir-
 ## Requisitos previos
 
 - La E17 cerrada.
-- **Base de Wolverine y Hangfire** (310, [0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)) y **migración de los 23 `PeriodicWorker`** (314, `KAN-398`, [cierre](../../decisions/0076-mensajeria-y-trabajos-programados.md#el-código-listo-de-la-migración-kan-398)).
+- **Base de Wolverine y Hangfire** (310, [0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)) y **migración de los 23 `PeriodicWorker`** (314, `KAN-398`, [cierre](../../decisions/0076-mensajeria-y-trabajos-programados.md�n-kan-398)).
 - **Costuras transversales previas a la E18:** [Parte 1 · Núcleo, cuotas y Redis](patrones-transversales-pre-e18.md) (`KAN-440`, `KAN-455` a `KAN-459` y `KAN-470`), [Parte 2 · Outbox y despertadores](outbox-vigencia-y-despertadores.md) (`KAN-471` y `KAN-472`) y [Parte 3 · Rendimiento y SSE](rendimiento-y-avisos-sse.md) (`KAN-473` y `KAN-474`). Los retoques de Diseño de los tableros aprobados son de `KAN-468`.
 - **De la E10:** el adaptador de nube de `IFileStore`; en desarrollo alcanza `LocalFileStore`.
 

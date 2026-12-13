@@ -1,0 +1,139 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.Extensions.Logging;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
+
+/// <summary>
+/// El turno de una organización en su cola (ADR 0080 §2): corre ya dentro del alcance del mensaje (<see cref="QueuedMessageRunner"/>).
+/// Primero toma la marca del turno vigente de la organización (<see cref="OrganizationTurnQueue"/>): si es de otro turno, este
+/// es de más y termina sin trabajar ni volver a encolar (un turno de la versión anterior, sin id, solo trabaja si no hay
+/// marca). Después toma el lugar <c>turn:&lt;cola&gt;</c> entre copias y, si otro lo tiene, suelta la marca y termina: el
+/// dueño del lugar vuelve a encolar, o el rescate. Con el lugar, reclama y procesa ítems vencidos hasta el tope de cantidad o
+/// de tiempo; un ítem que falla se anota en su fila con la espera que declara el mensaje y el tramo sigue. Suelta el lugar y
+/// la marca y recién ahí vuelve a encolar el turno, con una marca nueva: al final de la cola si queda algo vencido, o agendado
+/// para el próximo vencimiento. Si el tramo lanza, la marca queda: el reintento del mismo sobre la vuelve a tomar.
+/// </summary>
+internal sealed partial class OrganizationTurnConsumer<TTurn>(
+    IOrganizationTurnWork<TTurn> work,
+    OrganizationTurnQueue turns,
+    IExclusiveSlots slots,
+    QueuedMessageCatalog catalog,
+    OrganizationTurnMetrics metrics,
+    TimeProvider clock,
+    ILogger<OrganizationTurnConsumer<TTurn>> logger) : IQueuedMessageConsumer<TTurn>
+    where TTurn : class, IOrganizationTurnMessage
+{
+    /// <summary>El holder del lugar de Plataforma, que no tiene organización.</summary>
+    internal static readonly Guid PlatformHolder = Guid.Empty;
+
+    internal static string SlotScope(string queueName) => "turn:" + queueName;
+
+    public async Task<Result> ConsumeAsync(TTurn message, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var definition = catalog.GetRequired(typeof(TTurn));
+        var fairness = definition.Fairness is { Kind: QueuedMessageFairnessKind.PerOrganizationTurn } declared
+            ? declared
+            : throw new InvalidOperationException($"Queued message '{definition.Identity}' is not a per-organization turn.");
+
+        // Un turno de la versión anterior no trae id: toma la marca con uno propio solo si no hay otro vigente (0060).
+        var turnId = message.TurnId ?? Guid.NewGuid();
+        if (!await turns.TryHoldAsync(message, turnId, definition.EffectiveExecutionTimeout, ct))
+        {
+            metrics.Superseded(definition.Queue);
+            return Result.Success();
+        }
+
+        var processed = 0;
+        try
+        {
+            await using var slot = await slots.TryTakeAsync(SlotScope(definition.Queue), message.TenantId ?? PlatformHolder, ct);
+            if (slot is null)
+            {
+                // Lo trabaja otra copia: sin la marca de este, su dueño (o el rescate) vuelve a encolar.
+                await turns.ReleaseAsync(message, turnId, ct);
+                metrics.Skipped(definition.Queue);
+                return Result.Success();
+            }
+
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
+            processed = await RunStretchAsync(message, definition, fairness, budget.Token, ct);
+        }
+        catch when (message.TurnId is null)
+        {
+            // Un turno de la versión anterior tomó la marca con un id que su reintento no conoce: la suelta para que el
+            // reintento pueda tomarla. Uno con id la conserva, porque su reintento trae el mismo.
+            await turns.ReleaseAsync(message, turnId, CancellationToken.None);
+            throw;
+        }
+
+        metrics.Worked(definition.Queue, processed);
+        await turns.ReleaseAsync(message, turnId, ct);
+        await RequeueAsync(message, definition, ct);
+        return Result.Success();
+    }
+
+    private async Task<int> RunStretchAsync(TTurn message, QueuedMessageDefinition definition, QueuedMessageFairness fairness,
+        CancellationToken budget, CancellationToken ct)
+    {
+        var deadline = clock.GetUtcNow() + fairness.MaxTurnDuration;
+        var processed = 0;
+        while (processed < fairness.MaxItemsPerTurn && clock.GetUtcNow() < deadline && !budget.IsCancellationRequested)
+        {
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            // Mientras se procesa, el ítem no vence para nadie más; si la copia se cae, vuelve solo pasado el plazo del consumidor.
+            var item = await work.ClaimNextDueAsync(nowUtc, nowUtc + definition.EffectiveExecutionTimeout, budget);
+            if (item is null) break;
+
+            OrganizationTurnItemOutcome outcome;
+            try
+            {
+                outcome = await work.ProcessAsync(message, item, budget);
+            }
+            catch (OperationCanceledException) when (budget.IsCancellationRequested && !ct.IsCancellationRequested)
+            {
+                // Se perdió el lugar: el ítem reclamado vuelve a vencer solo y lo retoma el próximo turno.
+                LogLeaseLost(logger, definition.Identity);
+                break;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                LogItemFailed(logger, definition.Identity, exception.GetType().Name);
+                outcome = OrganizationTurnItemOutcome.RetryLater;
+            }
+
+            if (outcome == OrganizationTurnItemOutcome.RetryLater)
+            {
+                var attempts = item.Attempts + 1;
+                var next = fairness.NextAttemptAtUtc(attempts, clock.GetUtcNow().UtcDateTime);
+                await work.RecordRetryAsync(message, item, next, ct);
+                metrics.ItemRetried(definition.Queue, exhausted: next is null);
+            }
+
+            processed++;
+        }
+
+        return processed;
+    }
+
+    private async Task RequeueAsync(TTurn message, QueuedMessageDefinition definition, CancellationToken ct)
+    {
+        if (await work.RequeueIfPendingAsync(message, ct) is { } delay)
+            metrics.Requeued(definition.Queue, scheduled: delay > TimeSpan.Zero);
+    }
+
+    [LoggerMessage(
+        EventId = 7121,
+        Level = LogLevel.Warning,
+        Message = "An item of the turn '{MessageIdentity}' failed with {ExceptionType}; it is recorded for a later attempt.")]
+    private static partial void LogItemFailed(ILogger logger, string messageIdentity, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 7122,
+        Level = LogLevel.Warning,
+        Message = "The turn '{MessageIdentity}' lost its slot; the claimed item becomes due again on its own.")]
+    private static partial void LogLeaseLost(ILogger logger, string messageIdentity);
+}

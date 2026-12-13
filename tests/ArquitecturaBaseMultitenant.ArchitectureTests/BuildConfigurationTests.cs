@@ -426,10 +426,18 @@ public sealed partial class BuildConfigurationTests
             ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
         };
 
+    [Fact]
+    public void A_blank_line_inside_on_does_not_hide_a_trigger()
+    {
+        AssertRunsOnlyOnScheduleOrDemand("on:\n  schedule:\n    - cron: '0 6 * * 1'\n\n  workflow_dispatch:\n\njobs:\n");
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            AssertRunsOnlyOnScheduleOrDemand("on:\n  schedule:\n    - cron: '0 6 * * 1'\n  workflow_dispatch:\n\n  pull_request:\n\njobs:\n"));
+    }
+
     private static void AssertRunsOnlyOnScheduleOrDemand(string workflow)
     {
-        // Los disparadores son las claves con dos espacios de sangría dentro de `on:`.
-        var on = Regex.Match(workflow, @"^on:\r?\n(?<block>(?:[ \t]+[^\r\n]*\r?\n)+)",
+        // Los disparadores son las claves con dos espacios de sangría dentro de `on:`; un renglón vacío no cierra el bloque.
+        var on = Regex.Match(workflow, @"^on:\r?\n(?<block>(?:(?:[ \t]+[^\r\n]*)?\r?\n)+)",
             RegexOptions.CultureInvariant | RegexOptions.Multiline);
         var triggers = Regex.Matches(on.Groups["block"].Value, @"^  (?<name>\w+):", RegexOptions.CultureInvariant | RegexOptions.Multiline)
             .Select(match => match.Groups["name"].Value);

@@ -1,6 +1,6 @@
 # ADR 0074 · Un solo núcleo y tres canales: cobertura total de ABMs, reportes semánticos y servidor MCP
 
-Estado: aceptada el 2026-12-03 por pedido del usuario; rige desde la Etapa 14 (cada etapa nueva sale con sus piezas de IA, reportes y MCP, y las áreas previas junto con la infraestructura de reportes y MCP quedan en la [hoja de ruta](../plans/2026-09-27-plan-de-desarrollo.md) y en Jira `KAN`).
+**Estado:** enmendada · **Programada:** parcial · **Aceptada:** 2026-12-03
 
 ## Contexto
 
@@ -91,3 +91,9 @@ Para garantizar que esta decisión se aplique etapa tras etapa sin depender de r
 - La batería genérica de acciones (`AssistantActionCatalogTests` y tests de cada `<Área>ActionSource`) verifica permisos, aislamiento 404 y prellenado de solo lectura en cada ABM.
 - Los tests de integración del motor de reportes verificarán transacción `READ ONLY`, `statement_timeout`, `FORCE RLS` cruzado entre organizaciones (404 / 0 filas ajenas), prohibición de mezclar monedas en `Money` y registro de `SubjectUserIds`.
 - Los tests de integración y seguridad de MCP más `CapabilityCoverageTests` verificarán hash de credenciales, `ADR 0061` al delegar permisos, `FORCE RLS`, cuotas 429, `Idempotency-Key`, auditoría por credencial y cobertura completa de controllers de negocio ([ADR 0059](0059-revision-de-arquitectura.md)).
+
+## Enmiendas
+
+**2026-12-05.** Cada área declara una sola vez su catálogo de capacidades en `Application/Interfaces/Integrations/Capabilities/`: sus lecturas (`IReadCapabilitySource`, sufijo `ReadSource`), sus reportes (`IReportDatasetSource`, sufijo `DatasetSource`) y sus acciones (`IAssistantActionSource`). El Asistente, el MCP y la descarga son adaptadores genéricos de ese catálogo, y se descarta el `IMcpCapabilitySource` por área. La autorización de cada capacidad pasa por un solo `ICapabilityCaller` y un solo `CapabilityInvoker`. Ninguna escritura por MCP sale sin pasar antes por la resolución y la validación de su `ActionSource` con los permisos de ese momento.
+
+**Las credenciales de integración** tienen roles propios de la organización, en lugar de una lista suelta de permisos y empresas. No dependen de quien las creó, y en la auditoría figuran como «Integración» seguido de su nombre. Nunca reciben el rol Dueño, e `integrations.manage` nunca les es efectivo. Plataforma también las crea, rota y da de baja, con motivo y `SecurityEvent`. Siempre vencen, a 30, 90, 180 o 365 días, y son el módulo aparte `integrations`, apagado por defecto. El detalle está en la [ficha del MCP](../features/mcp.md) y en la [spec del catálogo y reportes](../plans/formularios/catalogo-y-reportes.md).

@@ -58,7 +58,7 @@ test('la portada de reglas arma el menú por grupo y falla si una ficha queda af
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
   fs.mkdirSync(path.join(root, 'rules'));
   for (const f of ['guardado', 'cache', 'logs']) fs.writeFileSync(path.join(root, 'rules', `${f}.md`), '# x\n');
-  fs.writeFileSync(path.join(root, 'rules', 'README.md'), '# Reglas\n\n## Datos\n\n| a | [guardado](guardado.md) |\n| b | [cache](cache.md) |\n\n## Código\n\n| c | [logs](logs.md) |\n');
+  fs.writeFileSync(path.join(root, 'rules', 'README.md'), '# Reglas\n\n## Empezar\n\n1. [logs](logs.md), lo primero.\n\n## Datos\n\n| a | [guardado](guardado.md) |\n| b | [cache](cache.md) |\n\n## Código\n\n| c | [logs](logs.md) |\n');
   assert.deepEqual(indexGroups('rules', root), [
     { group: 'Datos', pages: ['rules/guardado', 'rules/cache'] },
     { group: 'Código', pages: ['rules/logs'] },
@@ -88,4 +88,25 @@ test('la referencia de configuración sale del inventario, por grupo y con su va
   assert.match(page, /`Files:Blob:Container` \(planeada, B3\)/);
   assert.match(page, /Contenedor \\\| Blob\./);
   assert.match(page, /\| `VITE_AUTH_ISSUER` \| — \|/);
+});
+
+test('el estado de una decisión va en un recuadro, amarillo si fue reemplazada', () => {
+  assert.match(convert('# ADR 0062 · T\n\n**Estado:** enmendada · **Programada:** sí\n', 'decisions/0062-t.md'), /<Info>\n\*\*Estado:\*\* enmendada · \*\*Programada:\*\* sí\n<\/Info>/);
+  assert.match(convert('# ADR 0041 · T\n\n**Estado:** reemplazada por la 0043\n', 'decisions/0041-t.md'), /<Warning>\n\*\*Estado:\*\* reemplazada/);
+  assert.doesNotMatch(convert('# T\n\n**Estado:** cerrado\n', 'plans/t.md'), /<Info>/);
+});
+
+test('una carpeta repartida en grupos con páginas no deja documentos fuera del menú', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { checkListed } = await import('./build.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guides-'));
+  fs.mkdirSync(path.join(root, 'guides'));
+  for (const f of ['a', 'b']) fs.writeFileSync(path.join(root, 'guides', `${f}.md`), '# x\n');
+  const groups = [{ group: 'Uno', dir: 'guides', pages: ['guides/a'] }, { group: 'Dos', dir: 'guides', pages: ['guides/b'] }];
+  assert.doesNotThrow(() => checkListed(groups, root));
+  fs.writeFileSync(path.join(root, 'guides', 'c.md'), '# x\n');
+  assert.throws(() => checkListed(groups, root), /falta en el menú: guides\/c/);
+  fs.rmSync(root, { recursive: true, force: true });
 });

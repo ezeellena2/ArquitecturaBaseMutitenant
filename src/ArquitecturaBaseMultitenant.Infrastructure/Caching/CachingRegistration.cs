@@ -61,6 +61,8 @@ internal static class CachingRegistration
         // Sin Redis, un lugar exclusivo es de la copia (ADR 0058); con Redis, es el respaldo si no responde.
         services.TryAddSingleton<LocalExclusiveSlots>();
         services.TryAddSingleton<IExclusiveSlots>(provider => provider.GetRequiredService<LocalExclusiveSlots>());
+        // Sin Redis, la marca del turno vigente de una organización es de la copia (ADR 0080, 0058).
+        services.TryAddSingleton<IOrganizationTurnMarks, LocalOrganizationTurnMarks>();
         return services;
     }
 
@@ -82,6 +84,7 @@ internal static class CachingRegistration
         services.AddSingleton<IRateLimitCounter, RedisRateLimitCounter>();
         services.AddSingleton<ISecondWindowCounter, RedisSecondWindowCounter>();
         services.AddSingleton<IExclusiveSlots, RedisExclusiveSlots>();
+        services.AddSingleton<IOrganizationTurnMarks, RedisOrganizationTurnMarks>();
         services.AddSingleton(provider => new RedisCache(Options.Create(new RedisCacheOptions
         {
             InstanceName = provider.GetRequiredService<IOptions<CacheOptions>>().Value.KeyPrefix,

@@ -1,11 +1,6 @@
 # ADR 0040 · «Para resolver» en el inicio: pendientes calculados, sin guardar
 
-Estado: aceptada el 2026-10-03 por el dueño del producto, junto con tres tableros del lienzo v77:
-- Inicio-Org (variante A);
-- Inicio-Miembro (variante A);
-- M-Inicio-Org (variante C, app).
-
-Los tableros están en `../ArquitecturaBaseMutitenantFront/docs/design/lienzo`, front `88af3c4`, generador `generadores/inicio_1004.py`.
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-10-03
 
 ## Contexto
 

@@ -1,6 +1,6 @@
 # ADR 0035 · Baja de una cuenta
 
-Estado: aceptada el 2026-09-27; precisada el 2026-10-03 por el dueño del producto. La [0045](0045-mi-cuenta-sin-codigo-de-confirmacion.md) modifica el requisito para pedir la baja: alcanza con la sesión iniciada. El cuerpo conserva la decisión original. El detalle de la conducta vigente está en [`multitenancy.md` §3.2](../architecture/multitenancy.md) y en la ficha [`identidad.md`](../features/identidad.md).
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-09-27
 
 ## Contexto
 
@@ -34,3 +34,10 @@ Una persona tiene una sola cuenta con dos accesos y puede ser Dueña de organiza
 - **Retención legal:** el módulo registra una política `IRetainedOnConsumerDeletion` en Application con el tipo compartido, un código de motivo y un plazo positivo. Domain no depende de ese puerto. Infrastructure comprueba que el tipo tenga una tabla compartida única en el modelo.
 - **Ledger durable:** `identity.ConsumerDataRetentions` conserva sólo la clave `engagement.<tabla>`, los identificadores de la fila y sus partes, el motivo técnico, `RetainUntilUtc` y `CopyReplacedAtUtc`. El vencimiento y el motivo se fijan una vez; una política posterior no los modifica. Se conservan también los registros finalizados para que una reejecución no reprograme la obligación.
 - **Purga al vencer:** el worker lista hasta 100 pendientes por corrida y procesa cada una en un scope nuevo, entrando al espacio Personal antes de abrir su UoW, aunque esté cerrado y sin membresía. Bloquea los metadatos con `FOR UPDATE SKIP LOCKED`, relee el vencimiento, reemplaza la copia y marca la finalización en el mismo commit. La lectura conserva EF/RLS `Parties` y omite sólo `SoftDelete`, para incluir copias de filas borradas lógicamente. No abre un lease adicional.
+- La conducta vigente, en detalle, está en [`multitenancy.md` §3.2](../architecture/multitenancy.md) y en la ficha [`identidad.md`](../features/identidad.md).
+
+## Enmiendas
+
+**2026-10-03.** «No cerrada» incluye las organizaciones suspendidas, tanto en la baja que pide la persona como en la que inicia la plataforma.
+
+**2026-10-06.** La [0045](0045-mi-cuenta-sin-codigo-de-confirmacion.md) cambia el requisito para pedir la baja: alcanza con la sesión iniciada, sin reautenticarse.

@@ -11,7 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Messaging;
 /// PostgreSQL de Wolverine se publica y escucha (<see cref="Queue"/>, por defecto <c>work</c>) y cuánto puede correr su
 /// consumidor antes de que la cola le cancele el token (<see cref="ExecutionTimeout"/>; sin valor, los 60 s de Wolverine). Un
 /// consumidor que gobierna su propio plazo (un turno del Asistente, una publicación con su lease) declara uno más largo, para que
-/// el corte de la cola no se adelante al suyo.
+/// el corte de la cola no se adelante al suyo. <see cref="Fairness"/> declara cómo se reparte entre organizaciones (ADR 0080);
+/// todo mensaje de producción lo declara (<c>QueuedMessageFairnessArchitectureTests</c>).
 /// </summary>
 public sealed partial record QueuedMessageDefinition(
     Type MessageType,
@@ -21,9 +22,16 @@ public sealed partial record QueuedMessageDefinition(
     bool AllowsSystemRouting = false,
     bool RunsAsPlatform = false,
     string Queue = QueuedMessageDefinition.DefaultQueue,
-    TimeSpan? ExecutionTimeout = null)
+    TimeSpan? ExecutionTimeout = null,
+    QueuedMessageFairness? Fairness = null)
 {
     public const string DefaultQueue = "work";
+
+    /// <summary>El plazo de Wolverine para un consumidor que no declara <see cref="ExecutionTimeout"/>.</summary>
+    public static readonly TimeSpan DefaultExecutionTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>El plazo efectivo del consumidor: el declarado o el de Wolverine.</summary>
+    public TimeSpan EffectiveExecutionTimeout => ExecutionTimeout ?? DefaultExecutionTimeout;
 
     /// <summary>Resuelve la clase del tenant antes de consumir un trabajo que la necesita para acceder a datos privados.</summary>
     public bool ResolvesTenantKind { get; init; }
@@ -44,7 +52,8 @@ public sealed partial record QueuedMessageDefinition(
         bool allowsSystemRouting = false,
         bool runsAsPlatform = false,
         string queue = DefaultQueue,
-        TimeSpan? executionTimeout = null)
+        TimeSpan? executionTimeout = null,
+        QueuedMessageFairness? fairness = null)
         where TMessage : class, IQueuedMessage
     {
         if (!IsValidIdentity(identity))
@@ -67,6 +76,15 @@ public sealed partial record QueuedMessageDefinition(
             ArgumentOutOfRangeException.ThrowIfGreaterThan(timeout, MaxExecutionTimeout, nameof(executionTimeout));
         }
 
+        if (fairness is { Kind: QueuedMessageFairnessKind.PerOrganizationTurn } turn
+            && turn.MaxTurnDuration >= (executionTimeout ?? DefaultExecutionTimeout) / 2)
+        {
+            // El tramo deja lugar para el último ítem que empezó a tiempo, sin que la cola corte el turno (0080 §5).
+            throw new ArgumentException(
+                "A per-organization turn must last at most half of its execution timeout.",
+                nameof(fairness));
+        }
+
         ArgumentNullException.ThrowIfNull(retryDelays);
         var copy = new TimeSpan[retryDelays.Count];
         for (var index = 0; index < retryDelays.Count; index++)
@@ -83,7 +101,8 @@ public sealed partial record QueuedMessageDefinition(
             allowsSystemRouting,
             runsAsPlatform,
             queue,
-            executionTimeout);
+            executionTimeout,
+            fairness);
     }
 
     /// <summary>
