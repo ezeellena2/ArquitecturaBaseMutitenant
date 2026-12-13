@@ -75,7 +75,7 @@ Los dos repos son públicos: una clave subida queda a la vista y hay que rotarla
 
 **Lo verifica** el workflow [`secretos.yml`](../../.github/workflows/secretos.yml) de cada repo, con gitleaks: en cada PR mira sus commits y en `main`, todo el historial. Las excepciones van en `.gitleaks.toml`, acotadas por regla, ruta y valor exacto, con su motivo. Además, GitHub frena al subir las claves de los proveedores que reconoce, pero no una contraseña de base ni una clave propia. `.gitignore` deja afuera `.env`, `.env.*`, `*.pem`, `*.key`, `*.pfx` y, en los dos repos, `client_secret_*.json`.
 
-**No hay hook previo al commit** (decisión del 2026-12-12, KAN-684): activarlo cambia la configuración de git de un checkout que comparten varias sesiones, pide instalar un binario en cada máquina y no corre en los commits armados con `git commit-tree`. El freno es el CI, que actúa después de subir: ante un hallazgo real, primero se rota la clave.
+**No hay hook previo al commit** (decisión del 2026-12-12, KAN-684): activarlo cambia la configuración de git de un checkout que comparten varias sesiones, pide instalar un binario en cada máquina y no corre en los commits armados con `git commit-tree`. El freno es el CI, que actúa después de subir: ante un hallazgo real, primero se rota la clave. Para que `main` vuelva a verde, la huella del hallazgo (`Fingerprint:` del log) va a `.gitleaksignore`, con su motivo; las excepciones de `.gitleaks.toml` son solo para valores inventados que siguen en el código.
 
 ## 3. Lo que no es secreto (`appsettings.Development.json` de la Api, en el repo)
 
