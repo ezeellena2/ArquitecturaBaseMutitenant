@@ -112,7 +112,7 @@ public sealed class AssistantTurnWriterTests
     }
 
     [Fact]
-    public async Task The_handoff_schedules_a_new_guard_before_the_second_claim_can_run()
+    public async Task The_handoff_renews_the_lease_without_a_second_guard()
     {
         var fixture = new Fixture(AssistantKeyFunding.PlatformKey, openAuthoringMonth: true, homeAuthoring: true);
         var originalDue = fixture.Work.LeaseExpiresAtUtc!.Value;
@@ -124,13 +124,13 @@ public sealed class AssistantTurnWriterTests
         var checkpoint = await fixture.Writer.StartHomeAuthoringAsync(fixture.Turn.Id, fixture.Lease, 1, AssistantHomeAuthoringKind.Form, Ct);
 
         Assert.True(checkpoint.IsSuccess, checkpoint.IsFailure ? checkpoint.Error.Code : null);
-        var nextGuard = Assert.Single(fixture.Guards);
-        Assert.Equal(fixture.Turn.Id, nextGuard.TurnId);
-        Assert.Equal(fixture.Work.LeaseExpiresAtUtc, nextGuard.DueAtUtc);
-        Assert.Equal(originalDue.AddSeconds(10), nextGuard.DueAtUtc);
+        // KAN-709: la guardia del claim sigue viva y se reagenda sola al vencimiento renovado; el pase no arma otra cadena.
+        Assert.Empty(fixture.Guards);
+        var renewedDue = fixture.Work.LeaseExpiresAtUtc!.Value;
+        Assert.Equal(originalDue.AddSeconds(10), renewedDue);
         var replacement = Guid.NewGuid();
         Assert.False(fixture.Work.Claim(replacement, originalDue, TimeSpan.FromSeconds(45)));
-        Assert.True(fixture.Work.Claim(replacement, nextGuard.DueAtUtc, TimeSpan.FromSeconds(45)));
+        Assert.True(fixture.Work.Claim(replacement, renewedDue, TimeSpan.FromSeconds(45)));
         Assert.Equal(AssistantHomeAuthoringKind.Form, fixture.Work.AuthoringHandoffKind);
         Assert.Equal(1, fixture.Finance.Operation.AuthoringAfterSequence);
     }

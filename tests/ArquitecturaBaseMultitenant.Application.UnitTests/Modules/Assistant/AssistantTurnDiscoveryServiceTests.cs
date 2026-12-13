@@ -109,6 +109,44 @@ public sealed class AssistantTurnDiscoveryServiceTests
         Assert.Equal(0, unitOfWork.Transactions);
     }
 
+    [Fact]
+    public async Task A_guard_that_loses_the_reservation_to_a_lock_retries_shortly()
+    {
+        // KAN-709: listo pero bloqueado por otro (SKIP LOCKED devuelve nada): la guardia no se consume sin sucesora.
+        var ready = Discovery();
+        var turns = new ReadyTurns([ready]) { Locked = true };
+        var unitOfWork = new FakeUnitOfWork();
+        var scheduled = new List<(object Message, TimeSpan Delay)>();
+
+        var reserved = await Service(turns, unitOfWork, new AssistantOptions(), scheduled).ReserveAsync(ready.TurnId, Ct);
+
+        Assert.True(reserved.IsSuccess);
+        Assert.Null(reserved.Value);
+        Assert.Equal((1, 1), (unitOfWork.Transactions, unitOfWork.Commits));
+        var guard = Assert.Single(scheduled);
+        Assert.Equal(new ExecuteAssistantTurn(ready.TurnId), guard.Message);
+        Assert.Equal(AssistantTurnDiscoveryService.ContendedGuardRetry, guard.Delay);
+        Assert.True(guard.Delay < new AssistantOptions().LeaseDuration);
+    }
+
+    [Fact]
+    public async Task A_guard_that_loses_the_reservation_to_a_renewal_rearms_itself_for_the_new_expiry()
+    {
+        // KAN-709: entre la lectura y la reserva un latido renovó el lease; la guardia pasa al nuevo vencimiento.
+        var ready = Discovery();
+        var turns = new ReadyTurns([ready]) { Locked = true, RenewedWhileLocked = NowUtc.AddSeconds(30) };
+        var unitOfWork = new FakeUnitOfWork();
+        var scheduled = new List<(object Message, TimeSpan Delay)>();
+
+        var reserved = await Service(turns, unitOfWork, new AssistantOptions(), scheduled).ReserveAsync(ready.TurnId, Ct);
+
+        Assert.True(reserved.IsSuccess);
+        Assert.Null(reserved.Value);
+        Assert.Equal((1, 1), (unitOfWork.Transactions, unitOfWork.Commits));
+        var guard = Assert.Single(scheduled);
+        Assert.Equal(TimeSpan.FromSeconds(30) + AssistantTurnDiscoveryService.GuardMargin, guard.Delay);
+    }
+
     private static AssistantTurnDiscoveryService Service(ReadyTurns turns, FakeUnitOfWork unitOfWork, AssistantOptions options,
         List<(object Message, TimeSpan Delay)>? scheduled = null)
     {
@@ -137,13 +175,22 @@ public sealed class AssistantTurnDiscoveryServiceTests
 
         public Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct) =>
             throw new NotSupportedException();
+        /// <summary>Otro tiene la fila bloqueada: la reserva con <c>SKIP LOCKED</c> no devuelve nada.</summary>
+        public bool Locked { get; init; }
+
+        /// <summary>El que la bloqueaba era un latido que renovó el lease hasta este vencimiento.</summary>
+        public DateTime? RenewedWhileLocked { get; init; }
+
+        private bool renewed;
+
         public Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
-            Task.FromResult(ready.Any(item => item.TurnId == turnId));
+            Task.FromResult(!renewed && ready.Any(item => item.TurnId == turnId));
         public Task<DateTime?> FindLiveLeaseExpiryAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
-            Task.FromResult(LiveLeaseExpiry);
+            Task.FromResult(renewed ? RenewedWhileLocked : LiveLeaseExpiry);
         public Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
         {
-            if (ready.FirstOrDefault(item => item.TurnId == turnId) is not { } match) return Task.FromResult<AssistantTurnDiscovery?>(null);
+            renewed = Locked && RenewedWhileLocked is not null;
+            if (Locked || ready.FirstOrDefault(item => item.TurnId == turnId) is not { } match) return Task.FromResult<AssistantTurnDiscovery?>(null);
             Reservations.Add(leaseDuration);
             return Task.FromResult<AssistantTurnDiscovery?>(match with { LeaseId = Guid.CreateVersion7() });
         }
