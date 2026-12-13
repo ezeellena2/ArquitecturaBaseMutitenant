@@ -6,3 +6,12 @@ a06530db6971cf06be69dcf2185e23e2fbfdcf75:docs/plans/2026-10-07-etapa-8-whatsapp.
 53282c18242b5d74378b6068ffce5e75c5719568:docs/plans/2026-10-07-etapa-8-whatsapp.md:generic-api-key:39
 78a7171ee1b52b94d00ceef52cdf87ff92de338f:docs/plans/2026-10-03-etapa-5-plataforma.md:generic-api-key:393
 b52746ca5b74570632afb042ab447c255f045c30:docs/plans/2026-09-29-etapa-3a-ingreso.md:generic-api-key:87
+
+# Huellas SHA de commits y del contrato OpenAPI anotadas en actas de la E8 que ya no están en HEAD.
+ee2990ceef0f42cef088aab4c1c8cf3dee46078d:docs/reviews/2026-10-10-etapa-8-cuentas-telefono-enmascarado.md:generic-api-key:11
+ee2990ceef0f42cef088aab4c1c8cf3dee46078d:docs/reviews/2026-10-10-etapa-8-cuentas-telefono-enmascarado.md:generic-api-key:12
+96c555a5f0be15cf090fc37faf791bb8443345a3:docs/reviews/2026-10-09-etapa-8b-contrato.md:generic-api-key:133
+5dcb17f0275d60e7610bafada5b3567852d4c3de:docs/reviews/2026-10-09-etapa-8-coordinacion.md:generic-api-key:331
+ce1494d7f620e0e152a12fde2c8d2eeea5b791e6:docs/reviews/2026-10-09-etapa-8b-contrato.md:generic-api-key:92
+633d5501fa03843ec24f20f0b19b8f1a6b92ee9b:docs/reviews/2026-10-09-etapa-8-coordinacion.md:generic-api-key:16
+0374aede0f50d90dedcaefa5f1eb917904ea1cfd:docs/reviews/2026-10-09-etapa-8-prueba-integral.md:generic-api-key:46
