@@ -1,3 +1,3 @@
-Configuración común de observabilidad, resiliencia y salud: la resiliencia no reintenta los métodos que no son seguros (un POST va una vez), y fuera de Development y Testing la consola escribe JSON con los scopes, donde `RequestLogScopeMiddleware` de la Api pone `UserId` y `TenantId` ([logs](../../docs/rules/logs.md)).
-Leé [docs/rules/capas-y-flujo.md](../../docs/rules/capas-y-flujo.md).
+Observabilidad, resiliencia y salud comunes; la resiliencia no reintenta un POST.
+Leé [logs](../../docs/rules/logs.md) y [backend §4.5](../../docs/architecture/backend.md).
 Copiá de [Extensions.cs](Extensions.cs).

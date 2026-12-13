@@ -1,3 +1,3 @@
-Modelos de entrada y salida de Profile.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
-Copiá de [EffectivePermissions.cs](EffectivePermissions.cs).
+Modelos del perfil: datos propios, permisos efectivos y módulos.
+Leé [Identidad](../../../../docs/features/identidad.md) y [permisos](../../../../docs/rules/permisos.md).
+Copiá de [MeResponse.cs](MeResponse.cs).

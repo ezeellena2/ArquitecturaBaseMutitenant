@@ -1,3 +1,3 @@
-Pruebas de unidad: Settings.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas de la configuración y las cuotas.
+Leé [tests](../../../docs/rules/tests.md) y [cuotas](../../../docs/rules/cuotas.md).
 Copiá de [PlatformSettingsTests.cs](PlatformSettingsTests.cs).

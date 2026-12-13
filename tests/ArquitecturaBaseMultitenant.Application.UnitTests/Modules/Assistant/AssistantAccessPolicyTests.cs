@@ -5,6 +5,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -17,6 +21,14 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using Microsoft.Extensions.Options;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
@@ -90,6 +102,278 @@ public sealed class AssistantAccessPolicyTests
         var result = await policy.AuthorizeLinksAsync([link], Ct);
 
         Assert.Equal(available, result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(AssistantAuthoringKind.Form, Permissions.Forms.Manage, true, true)]
+    [InlineData(AssistantAuthoringKind.Catalog, Permissions.Forms.CatalogsManage, true, true)]
+    [InlineData(AssistantAuthoringKind.Form, Permissions.Forms.CatalogsManage, true, false)]
+    [InlineData(AssistantAuthoringKind.Catalog, Permissions.Forms.Manage, true, false)]
+    [InlineData(AssistantAuthoringKind.Form, Permissions.Forms.Manage, false, false)]
+    public async Task Explicit_authoring_uses_live_permission_and_only_offers_the_requested_kind(
+        AssistantAuthoringKind kind, string granted, bool formsEnabled, bool allowed)
+    {
+        var permissions = allowed ? new[] { Permissions.Assistant.Use, granted, Permissions.Forms.Manage,
+            Permissions.Forms.CatalogsManage, Permissions.Forms.Read } : [Permissions.Assistant.Use, granted];
+        var access = Policy(new CountingPermissionCache(permissions, new Dictionary<Guid, IReadOnlyList<string>>()), formsEnabled);
+        var qualified = new AssistantRuntimeConfiguration(default, null!, null!, default, 1, null, 1);
+        var config = allowed ? new Dictionary<string, Func<object?[], object?>>
+        {
+            ["ResolveAuthoringAsync"] = _ => Task.FromResult(Result.Success(qualified)),
+        } : [];
+        var admission = new AssistantAuthoringAdmissionPolicy(Stub.Of<IAssistantAttachmentRepository>(new()),
+            new AssistantAuthoringTools(null!, access), Stub.Of<IAssistantConfigurationPolicy>(config), null!);
+        var actor = new ExecutionActor(UserId, Access.Business, TenantId, "es-AR", "America/Argentina/Buenos_Aires");
+
+        var result = await admission.ResolveAsync(actor, Guid.NewGuid(), [], kind, Ct);
+
+        Assert.Equal(allowed, result.IsSuccess);
+        if (allowed)
+        {
+            var offer = Assert.IsType<AssistantAuthoringAdmission>(result.Value);
+            Assert.Same(qualified, offer.Configuration);
+            Assert.Contains(AssistantAuthoringTools.ReadForms, offer.Keys);
+            Assert.Equal(kind == AssistantAuthoringKind.Form, offer.Keys.Contains(AssistantAuthoringTools.ProposeForm));
+            Assert.Equal(kind == AssistantAuthoringKind.Catalog, offer.Keys.Contains(AssistantAuthoringTools.ProposeCatalog));
+        }
+        else Assert.Equal(AccessErrors.Wrong, result.Error);
+    }
+
+    [Fact]
+    public async Task A_message_without_intent_and_a_personal_authoring_request_do_not_resolve_an_authoring_model()
+    {
+        var admission = new AssistantAuthoringAdmissionPolicy(Stub.Of<IAssistantAttachmentRepository>(new()), null!,
+            Stub.Of<IAssistantConfigurationPolicy>(new()), null!);
+        var actor = new ExecutionActor(UserId, Access.Consumer, TenantId, "es-AR", "America/Argentina/Buenos_Aires");
+        var id = Guid.NewGuid();
+
+        var regular = await admission.ResolveAsync(actor, id, [], null, Ct);
+        var explicitAuthoring = await admission.ResolveAsync(actor, id, [], AssistantAuthoringKind.Form, Ct);
+
+        Assert.True(regular.IsSuccess);
+        Assert.Null(regular.Value);
+        Assert.Equal(AccessErrors.Wrong, explicitAuthoring.Error);
+    }
+
+    [Theory]
+    [InlineData(false, Access.Business, false)]
+    [InlineData(true, Access.Consumer, false)]
+    [InlineData(true, Access.Business, true)]
+    public async Task The_natural_authoring_tool_is_only_offered_for_the_enabled_business_writer(bool enabled, Access access, bool offered)
+    {
+        var permissions = new CountingPermissionCache([Permissions.Assistant.Use, Permissions.Forms.Manage], new Dictionary<Guid, IReadOnlyList<string>>());
+        var policy = new AssistantHomeAuthoringPolicy(new AssistantAuthoringTools(null!, Policy(permissions)), null!, null!, null!,
+            Options.Create(new AssistantOptions { Authoring = new() { HomeHandoffWritesEnabled = enabled, ProviderModelId = "qualified" } }));
+        var actor = new ExecutionActor(UserId, access, TenantId, "es-AR", "America/Argentina/Buenos_Aires");
+
+        var keys = await policy.OfferAsync(actor, Ct);
+
+        Assert.Equal(offered, keys.Contains(AssistantAuthoringTools.ProposeForm));
+        Assert.DoesNotContain(AssistantAuthoringTools.ProposeCatalog, keys);
+    }
+
+    [Fact]
+    public async Task A_change_request_uses_the_latest_sealed_draft_and_stops_if_access_to_it_is_revoked()
+    {
+        var permissions = new CountingPermissionCache([Permissions.Assistant.Use, Permissions.Forms.Manage], new Dictionary<Guid, IReadOnlyList<string>>());
+        var now = new DateTime(2026, 12, 12, 18, 0, 0, DateTimeKind.Utc);
+        var conversation = Guid.NewGuid();
+        var turn = AssistantTurn.Create(conversation, now);
+        var previous = Guid.NewGuid();
+        var old = Guid.NewGuid();
+        turn.CaptureContext([old, previous]);
+        turn.OfferActions(AssistantHomeAuthoringTool.Seal([AssistantAuthoringTools.ProposeForm]).ToArray());
+        var draft = JsonSerializer.SerializeToElement(new { name = "Recepción de mercadería" });
+        var content = AssistantTurnJson.Serialize(new StructuredAuthoringDraft(StructuredAuthoringKind.Form, draft, draft));
+        var olderProposal = AssistantProposal.CreateAuthoring(Guid.NewGuid(), conversation, old, UserId, AssistantProposal.FormKind, content, now.AddMinutes(-1));
+        var current = AssistantProposal.CreateAuthoring(Guid.NewGuid(), conversation, previous, UserId, AssistantProposal.FormKind, content, now);
+        var repo = Stub.Of<IAssistantProposalRepository>(new()
+        {
+            ["ListByMessagesAsync"] = arguments =>
+            {
+                Assert.Equal(UserId, arguments[0]);
+                Assert.Equal(conversation, arguments[2]);
+                Assert.Equal<Guid>([old, previous], Assert.IsAssignableFrom<IReadOnlyList<Guid>>(arguments[3]));
+                return Task.FromResult<IReadOnlyList<AssistantProposal>>([current, olderProposal]);
+            },
+            ["FindAsync"] = arguments =>
+            {
+                Assert.Equal(current.Id, arguments[2]);
+                return Task.FromResult<AssistantProposal?>(current);
+            },
+        });
+        var visible = true;
+        var forms = Stub.Of<IStructuredAuthoring>(new()
+        {
+            ["InspectAsync"] = _ => Task.FromResult<IReadOnlyList<StructuredAuthoringAvailability>>(
+                [new(current.Id, Unavailable: visible ? null : StructuredAuthoringUnavailable.Permission)]),
+        });
+        var effort = AssistantEffort.Low;
+        var usd = new Money(1m, CurrencyCode.Create("USD").Value);
+        var model = new AssistantModelPriceResponse(Guid.NewGuid(), "Calificado", AssistantProvider.Anthropic, "qualified", usd, usd, true, 0, null);
+        var config = new AssistantRuntimeConfiguration(AssistantMode.PlatformKey, model, null!, effort, 1, null, 1);
+        var policy = new AssistantHomeAuthoringPolicy(new AssistantAuthoringTools(null!, Policy(permissions)),
+            Stub.Of<IAssistantConfigurationPolicy>(new() { ["ResolveAuthoringAsync"] = _ => Task.FromResult(Result.Success(config)) }),
+            repo, new AssistantProposalHistoryBuilder(repo, forms), Options.Create(new AssistantOptions()));
+        var work = AssistantTurnWork.Create(turn.Id, UserId, Access.Business, TenantId, TenantKind.Business, "es-AR",
+            "America/Argentina/Buenos_Aires", null, Guid.NewGuid(), "ordinary", "Low", AssistantKeyFunding.PlatformKey,
+            now, now.AddMinutes(4), offersAuthoringHandoff: true);
+
+        var selected = await policy.ChooseAsync(turn, work, AssistantHomeAuthoringKind.Continue, Ct);
+
+        Assert.True(selected.IsSuccess);
+        Assert.Equal(current.Id, selected.Value.Handoff.PreviousProposalId);
+        Assert.Equal(model.Id, selected.Value.Handoff.ModelId);
+        visible = false;
+        var revoked = await policy.ChooseAsync(turn, work, AssistantHomeAuthoringKind.Continue, Ct);
+        Assert.Equal(AccessErrors.Wrong, revoked.Error);
+    }
+
+    [Fact]
+    public async Task A_catalog_read_revoked_during_the_query_does_not_return_private_tool_data()
+    {
+        var granted = new List<string> { Permissions.Assistant.Use, Permissions.Forms.Manage, Permissions.Forms.CatalogsRead };
+        var permissions = new CountingPermissionCache(granted, new Dictionary<Guid, IReadOnlyList<string>>());
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<Result<StructuredAuthoringSnapshot>> ReadAsync()
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(Ct);
+            return new StructuredAuthoringSnapshot(JsonSerializer.SerializeToElement(new { name = "Catálogo reservado" }), false);
+        }
+        var port = Stub.Of<IStructuredAuthoring>(new() { ["ReadAsync"] = _ => ReadAsync() });
+        var tools = new AssistantAuthoringTools(new WithAuthoringPort(port), Policy(permissions));
+        var builder = new AssistantTurnToolBuilder(null!, null!, null!, null!, null!, tools, null!);
+        var keys = new HashSet<string>(StringComparer.Ordinal) { AssistantAuthoringTools.ReadCatalogs, AssistantAuthoringTools.ProposeForm };
+        var request = new AssistantMessageResponse(Guid.NewGuid(), AssistantMessageRole.User, "Armá un formulario",
+            AssistantMessageStatus.Complete, new DateTime(2026, 12, 12, 18, 0, 0, DateTimeKind.Utc), 1, [], [], null);
+        var turn = new AssistantSealedAuthoringTurn(Guid.NewGuid(), request, keys, false);
+        var running = builder.ExecuteAuthoringAsync(AssistantAuthoringTools.ReadCatalogs,
+            JsonSerializer.SerializeToElement(new { page = 1 }), turn, Ct);
+        await entered.Task.WaitAsync(Ct);
+
+        Assert.True(granted.Remove(Permissions.Forms.CatalogsRead));
+        release.SetResult();
+        var result = await running;
+
+        Assert.Equal(AssistantErrors.QuickQueryNotAvailable, result.Error);
+        Assert.False(await builder.CanForwardAuthoringAsync(keys, turn, Ct));
+        Assert.True(await builder.CanForwardAuthoringAsync(new HashSet<string>(StringComparer.Ordinal) { AssistantAuthoringTools.ProposeForm }, turn, Ct));
+    }
+
+    [Fact]
+    public async Task Revoking_form_management_during_save_does_not_archive_the_previous_proposal()
+    {
+        var granted = new List<string> { Permissions.Assistant.Use, Permissions.Forms.Manage };
+        var access = Policy(new CountingPermissionCache(granted, new Dictionary<Guid, IReadOnlyList<string>>()));
+        var now = new DateTime(2026, 12, 12, 18, 0, 0, DateTimeKind.Utc);
+        var turn = AssistantTurn.Create(Guid.NewGuid(), now);
+        turn.Bind(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var json = JsonSerializer.SerializeToElement(new { name = "Formulario propio" });
+        var draft = new StructuredAuthoringDraft(StructuredAuthoringKind.Form, json, json);
+        var previous = AssistantProposal.CreateAuthoring(Guid.NewGuid(), turn.ConversationId, Guid.NewGuid(), UserId, AssistantProposal.FormKind,
+            AssistantTurnJson.Serialize(draft), now);
+        var repo = Stub.Of<IAssistantProposalRepository>(new()
+        {
+            ["ExistsForMessageAsync"] = _ => Task.FromResult(false),
+            ["LockNewAsync"] = _ => Task.FromResult<IReadOnlyList<AssistantProposal>>([previous]),
+        });
+        var forms = Stub.Of<IStructuredAuthoring>(new()
+        {
+            ["GetOutcomesAsync"] = _ =>
+            {
+                Assert.True(granted.Remove(Permissions.Forms.Manage));
+                return Task.FromResult(Result.Success<IReadOnlyList<StructuredAuthoringOutcome>>([]));
+            },
+        });
+        var user = Stub.Of<ICurrentUser>(new() { ["get_Access"] = _ => (Access?)Access.Business, ["get_UserId"] = _ => (Guid?)UserId });
+        var turns = Stub.Of<IAssistantTurnRepository>(new() { ["GetWorkAsync"] = _ => Task.FromResult<AssistantTurnWork?>(null) });
+        var writer = new AssistantProposalWriter(repo, null!, user, forms, null!, new FakeTimeProvider(now), access, turns, null!);
+
+        var result = await writer.SaveAuthoringAsync(turn, Guid.NewGuid(), draft, Ct);
+
+        Assert.Equal(AccessErrors.Wrong, result.Error);
+        Assert.Equal(AssistantProposalStatus.New, previous.State);
+    }
+
+    [Theory]
+    [InlineData(StructuredAuthoringKind.Form, Permissions.Forms.Manage, false, true)]
+    [InlineData(StructuredAuthoringKind.Catalog, Permissions.Forms.CatalogsManage, false, true)]
+    [InlineData(StructuredAuthoringKind.CatalogImport, Permissions.Forms.CatalogsManage, false, false)]
+    [InlineData(StructuredAuthoringKind.CatalogImport, Permissions.Forms.CatalogsManage, true, true)]
+    public void An_owned_draft_requires_management_and_an_existing_import_also_requires_reading(StructuredAuthoringKind kind,
+        string management, bool readExistingCatalog, bool allowed)
+    {
+        string[] permissions = readExistingCatalog ? [management, Permissions.Forms.CatalogsRead] : [management];
+        Assert.Equal(allowed, FormAuthoringGuard.CanUseOwnProposal(permissions, kind));
+    }
+
+    private sealed class WithAuthoringPort(IStructuredAuthoring port) : ICapabilityReadOnlyScope
+    {
+        public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work, CancellationToken ct)
+            where TService : notnull => work(Assert.IsAssignableFrom<TService>(port), ct);
+
+        public bool IsStatementTimeout(Exception exception) => false;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_catalog_correction_reads_only_the_original_attachment_of_the_current_sealed_proposal(bool attachmentRelinked)
+    {
+        var permissions = new CountingPermissionCache([Permissions.Assistant.Use, Permissions.Forms.CatalogsManage],
+            new Dictionary<Guid, IReadOnlyList<string>>());
+        var now = new DateTime(2026, 12, 12, 18, 0, 0, DateTimeKind.Utc);
+        var conversationId = Guid.NewGuid();
+        var turn = AssistantTurn.Create(conversationId, now);
+        var original = Guid.NewGuid();
+        var previous = Guid.NewGuid();
+        var attachment = Guid.NewGuid();
+        turn.CaptureContext([original, previous]);
+        var json = JsonSerializer.SerializeToElement(new { name = "Proveedores" });
+        var catalog = Guid.NewGuid();
+        var draft = new StructuredAuthoringDraft(StructuredAuthoringKind.CatalogImport, json, json, catalog)
+        {
+            SpreadsheetAttachmentId = attachment,
+            SpreadsheetMessageId = original,
+        };
+        var proposal = AssistantProposal.CreateAuthoring(Guid.NewGuid(), conversationId, previous, UserId, AssistantProposal.CatalogImportKind,
+            AssistantTurnJson.Serialize(draft), now);
+        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["FindAsync"] = _ => Task.FromResult<AssistantProposal?>(proposal) });
+        var files = Stub.Of<IAssistantAttachmentRepository>(new()
+        {
+            ["GetAsync"] = args =>
+            {
+                Assert.Equal(UserId, args[0]);
+                Assert.Equal(Access.Business, args[1]);
+                Assert.Equal(conversationId, args[2]);
+                Assert.Equal(attachment, args[3]);
+                return Task.FromResult<AssistantAttachmentRow?>(new(attachment, conversationId,
+                    attachmentRelinked ? Guid.NewGuid() : original, "proveedores.xlsx",
+                    ArquitecturaBaseMultitenant.Domain.Common.FileMediaTypes.ExcelOpenXml, "fixture", 10, 1));
+            },
+        });
+        var forms = Stub.Of<IStructuredAuthoring>(new()
+        {
+            ["InspectAsync"] = _ => Task.FromResult<IReadOnlyList<StructuredAuthoringAvailability>>([new(proposal.Id)]),
+        });
+        var policy = new AssistantHomeAuthoringPolicy(new AssistantAuthoringTools(null!, Policy(permissions)), null!,
+            repo, new AssistantProposalHistoryBuilder(repo, forms), Options.Create(new AssistantOptions()), files);
+        var work = AssistantTurnWork.Create(turn.Id, UserId, Access.Business, TenantId, TenantKind.Business, "es-AR",
+            "America/Argentina/Buenos_Aires", null, Guid.NewGuid(), "ordinary", "Low", AssistantKeyFunding.PlatformKey,
+            now, now.AddMinutes(4), offersAuthoringHandoff: true);
+        var lease = Guid.NewGuid();
+        Assert.True(work.Claim(lease, now, TimeSpan.FromSeconds(45)));
+        work.BeginCall(1);
+        work.EndCall();
+        Assert.True(work.TrySealAuthoringHandoff(new(AssistantHomeAuthoringKind.Continue, proposal.Id, Guid.NewGuid(), "qualified", "Low"),
+            lease, 1, now));
+
+        var source = await policy.ReadSpreadsheetSourceAsync(turn, work, Ct);
+
+        if (attachmentRelinked) Assert.Equal(AssistantErrors.AttachmentNotFound, source.Error);
+        else Assert.Equal(new AssistantContinuedSpreadsheet(attachment, original), source.Value);
     }
 
     private static AssistantAccessPolicy Policy(CountingPermissionCache cache, bool formsEnabled = true)

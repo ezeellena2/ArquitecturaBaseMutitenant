@@ -188,6 +188,18 @@ Cada equipo puede elegir un asistente de la organización o usar el principal. E
 
 La baja de un asistente secundario vuelve a resolver sus equipos y sus próximos turnos con el principal. Si la baja se confirma durante una respuesta del secundario, esa respuesta se descarta y el chat continúa en modo Asistente. La asignación al equipo valida el estado confirmado del asistente antes de guardar. [Configuración de asistentes](asistente.md#asistentes-por-equipo-e24) · [Spec de E24](../plans/formularios/24-varios-asistentes.md).
 
+## Documentos y autoría por WhatsApp (E25)
+
+Con Formularios y Asistente habilitados, una foto, un PDF, un Word o un Excel recibido puede alimentar la lectura de un formulario publicado disponible para quien lo mandó. En Internos se comprueban la cuenta activa, el teléfono verificado y `formrecords.create`. En Clientes se comprueba que el contacto pertenezca a la organización. Los casos con entrada «Documento», administrados con `whatsapp.manage`, se evalúan antes de la lectura en modo Asistente. Una cuenta vinculada puede solicitar un formulario o un catálogo antes de los casos, con el permiso de creación correspondiente. La atención manual conserva la revisión del operador. Un formulario que se completa solo en la app queda para revisión web. [Bandeja y revisión](formularios.md#documentos-recibidos-y-catálogos-propuestos-e25).
+
+Una lectura puede ofrecer el formulario preparado, pedir que la persona elija qué documento mandó o dejarlo sin clasificar. Las planillas se preparan por filas, con un límite de 50 filas de carga por archivo y del número configurable de formularios ofrecidos por planilla. Al aceptar un Flow, la captura vuelve a validar los datos contra la versión sellada. El perfil `flow-static-7.3-r14` muestra el original adjunto por sesión y lo cuenta aunque la devolución omita el archivo. Los Flows anteriores conservan su perfil. Durante la retención del chat, la tarjeta del envío muestra si el original quedó adjunto o qué campos se prellenaron a quien puede atender la bandeja y tiene `formrecords.read`. El resumen sale de la sesión que efectivamente se envió. La captura por Flow, el pase en la web y la carga automática comparten la identidad del documento para impedir una segunda carga.
+
+Una ubicación solicitada al enviar un formulario se asigna primero a ese envío. Una ubicación o una tarjeta de contacto compartida en el chat puede completar el último formulario pendiente según las preguntas de texto que el editor asignó a esos datos. La dirección se usa si venía en el mensaje. Se reenvía con los valores y el original ya sellados, dentro del plazo del primer envío y con los permisos vigentes. Estos datos se toman del mensaje estructurado y el reenvío se prepara sin IA.
+
+La autoría por WhatsApp muestra un resumen con acciones para crear o pedir cambios. Al crear, se vuelve a comprobar el vínculo, el modo Asistente, el permiso y que el botón corresponda al último resumen. El resultado enlaza al borrador o al catálogo en la organización. [Autoría y alcance de las propuestas](asistente.md#autoría-y-audio-en-inicio-e25).
+
+Antes de habilitar el canal en I1 de E10, se verifica en un teléfono el envío real del Flow, la captura del original cuando Meta lo omite y la creación desde el último resumen de autoría. I1 incluye el proveedor de IA real, el almacenamiento en la nube y el antivirus. [Operación de WhatsApp](../guides/e2e-whatsapp.md).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
@@ -203,6 +215,8 @@ La baja de un asistente secundario vuelve a resolver sus equipos y sus próximos
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp` | guardas del módulo |
 
 ## Lo verifica
+
+`WhatsAppFlowPrefillTests`, `WhatsAppAuthoringButtonPolicyTests` y `FormDocumentRecordTests` cubren la oferta y el envío, incluida la respuesta del Flow sin el archivo original.
 
 `Etapa8ContractTests`, `OpenApiContractTests`, `AccessDeclarationTests`, `ModuleControllersTests`, `LoginMethodsCapabilitiesTests` e `InvitationDeliveryDestinationTests` verifican la parte publicada. `WhatsAppWebhookTests` prueba firma, tamaño, commit, dedupe, callbacks y propietario original; `WhatsAppInboundProcessorTests`, cola, leases, rollback y backoff en PostgreSQL real. `WhatsAppSafeTextPolicyTests` cubre códigos de cuatro a diez dígitos y separadores; `WhatsAppBotTests` verifica además que el webhook firmado no conserve esos códigos ni produzca respuestas, y que ninguna respuesta lleve un token: el botón abre `/login`. También recorre IDs públicos, operador, propietario original y bloqueo por el reloj inyectado. `WhatsAppCloudClientTests`/`WhatsAppOutboxTests` cubren la ventana vencida al despachar. `WhatsAppPhoneLinkObserverTests`, `WhatsAppAccountLifecycleTests` y `WhatsAppRetentionTests` verifican vínculo, baja y retención; `WhatsAppChatContentIsolationTests` prueba la purga de los chats de dos organizaciones sin cruce y la de los de la plataforma, y `WhatsAppSettingsServiceTests`, los plazos, los países y el 409 de su configuración. `WhatsAppWaitingEmailRendererTests` y `WhatsAppWaitingNoticeTests` verifican «Chats esperando» y «Consultas esperando». La operación real usa las [plantillas aprobadas](../operations/whatsapp-plantillas.md) y la [configuración del transporte](../operations/configuracion.md).
 

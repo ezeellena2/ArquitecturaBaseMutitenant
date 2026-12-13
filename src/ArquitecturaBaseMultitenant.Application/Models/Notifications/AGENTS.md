@@ -1,3 +1,3 @@
-Modelos de entrada y salida de notificaciones.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
-Copiá de [AccountNotice.cs](AccountNotice.cs).
+Modelos de los avisos y la campana.
+Leé [Inicio](../../../../docs/features/inicio.md) y [Identidad](../../../../docs/features/identidad.md).
+Copiá de [NotificationModels.cs](NotificationModels.cs).

@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Declara el trabajo durable de WhatsApp con colas dedicadas para adjuntos y turnos del Asistente (ADR 0076 §4).
+/// Declara el trabajo durable de WhatsApp y reserva su propia cola para las descargas de adjuntos (ADR 0076 §4).
 /// </summary>
 internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContributor
 {
@@ -35,7 +35,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
                 ChatMediaTurnDuration,
                 QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
                 typeof(WhatsAppChatFile),
-                typeof(PlatformWhatsAppChatFile))),
+                typeof(PlatformWhatsAppChatFile))) with { ResolvesTenantKind = true },
         QueuedMessageDefinition.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",
             DefaultRetries,
@@ -51,6 +51,10 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             "whatsapp.transcribe-chat-audio", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: TimeSpan.FromMinutes(2),
             fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por audio entrante: una organización lo recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")),
+        QueuedMessageDefinition.For<PrepareWhatsAppFormDocument>("whatsapp.prepare-form-document",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por documento que llega por WhatsApp: una organización los recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with { ResolvesTenantKind = true },
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             DefaultRetries,

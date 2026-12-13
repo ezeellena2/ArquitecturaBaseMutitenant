@@ -8,7 +8,7 @@ using Microsoft.Extensions.Hosting;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBrowser;
 
 /// <summary>Autoresponde a escenarios sintéticos sobre los trabajos reales de canal, únicamente en el host Testing.</summary>
-internal sealed class RecorridoChannelProvider : IAssistantChannelProvider
+internal sealed class RecorridoChannelProvider : IAssistantChannelProvider, IAssistantChannelAuthoringProvider
 {
     internal const string ModelId = "claude-haiku-5-5";
     private static readonly AssistantCallUsage Usage = new(10, 2, 0, 0, 0, 0, 0, true);
@@ -35,6 +35,28 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider
             : ReplyTo(messages.Single(message => message.Role == ChatRole.User).Text
                 ?? throw new InvalidOperationException("The channel fixture did not receive a turn."));
         return Task.FromResult(new AssistantChannelProviderResponse(formatted, Usage, null));
+    }
+
+    public bool Fits(AssistantChatBinding binding, IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools) => Fits(binding, messages);
+
+    public Task<Result<IChatClient>> OpenAuthoringAsync(AssistantChatBinding binding, CancellationToken ct) => OpenAsync(binding, ct);
+
+    public Task<AssistantChannelAuthoringProviderResponse> InvokeAuthoringAsync(IChatClient client, IReadOnlyList<ChatMessage> messages,
+        IReadOnlyList<AITool> tools, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var input = messages.SingleOrDefault(message => message.Role == ChatRole.User)?.Text;
+        var reply = input?.Contains("E25 Documento sin clasificar", StringComparison.Ordinal) == true
+            ? """
+              {"form":{"name":"Acta sin formato E25","prefix":"ACTE","audience":"Employees","submitLabel":"Registrar",
+              "questions":[{"clientFieldId":"10000000-0000-4000-8000-000000000001","label":"Asunto del acta","type":"ShortText","required":true}],
+              "titles":[],"reading":{"recognition":"Acta sin formato","writtenByAi":true,
+              "fields":[{"fieldId":"10000000-0000-4000-8000-000000000001","data":"Asunto al comienzo del acta","validations":[]}],
+              "duplicateFieldIds":[],"attachmentFieldId":null}},"similarTemplateId":null,
+              "samples":[{"fieldId":"10000000-0000-4000-8000-000000000001","text":"Actas sin formato"}]}
+              """
+            : "Sin propuesta para este pedido.";
+        return Task.FromResult(new AssistantChannelAuthoringProviderResponse([], reply, Usage, null));
     }
 
     internal static string ReplyTo(string prompt)

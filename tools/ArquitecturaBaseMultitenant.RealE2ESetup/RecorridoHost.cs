@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Recorrido;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBrowser;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
@@ -49,6 +50,8 @@ internal static class RecorridoHost
             builder.ConfigureTestServices(ReportScenario.Configure);
             builder.ConfigureTestServices(services =>
             {
+                services.RemoveAll<IStructuredDocumentReader>();
+                services.AddScoped<IStructuredDocumentReader, RecorridoDocumentReader>();
                 services.RemoveAll<IPublicOrigin>();
                 services.AddSingleton<IPublicOrigin, E2EPublicOrigin>();
                 services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(formsCapture));

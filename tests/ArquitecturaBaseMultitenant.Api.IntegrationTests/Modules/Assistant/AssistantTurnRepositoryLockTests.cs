@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
@@ -34,7 +35,8 @@ public sealed class AssistantTurnRepositoryLockTests
         connection.Columns = db.Model.FindEntityType(typeof(AssistantTurnWork))!
             .GetProperties().Select(property => property.GetColumnName()).ToArray();
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
-        var repository = new AssistantTurnRepository(db, [], new UnusedAttachments(), new TenantStub(), new AssistantReportTitleBuilder(new ReportQueryPolicy([])));
+        var repository = new AssistantTurnRepository(db, [], new UnusedAttachments(), new TenantStub(),
+            new AssistantReportTitleBuilder(new ReportQueryPolicy([])), new DisabledStructuredAuthoring());
         var turnId = Guid.CreateVersion7();
 
         var work = await repository.GetWorkAsync(turnId, forUpdate: true, Ct);
@@ -59,7 +61,8 @@ public sealed class AssistantTurnRepositoryLockTests
         var mid = Guid.Parse("00000000-0000-0000-0000-000000000002");
         var high = Guid.Parse("00000000-0000-0000-0000-000000000003");
         var store = new UnorderedTurnStore([high, low, mid]);
-        var repository = new AssistantTurnRepository(db, [store], new UnusedAttachments(), new TenantStub(), new AssistantReportTitleBuilder(new ReportQueryPolicy([])));
+        var repository = new AssistantTurnRepository(db, [store], new UnusedAttachments(), new TenantStub(),
+            new AssistantReportTitleBuilder(new ReportQueryPolicy([])), new DisabledStructuredAuthoring());
 
         await repository.CancelConversationAsync(Guid.CreateVersion7(), Access.Business, Guid.CreateVersion7(), Ct);
 
@@ -80,7 +83,8 @@ public sealed class AssistantTurnRepositoryLockTests
         connection.Columns = db.Model.FindEntityType(typeof(AssistantTurnWork))!
             .GetProperties().Select(property => property.GetColumnName()).ToArray();
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
-        var repository = new AssistantTurnRepository(db, [], new UnusedAttachments(), new TenantStub(), new AssistantReportTitleBuilder(new ReportQueryPolicy([])));
+        var repository = new AssistantTurnRepository(db, [], new UnusedAttachments(), new TenantStub(),
+            new AssistantReportTitleBuilder(new ReportQueryPolicy([])), new DisabledStructuredAuthoring());
         var nowUtc = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
         var turnId = Guid.CreateVersion7();
 

@@ -1,12 +1,7 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-
-public enum FormDocumentState { Received, Proposed, Unclassified, Confirmed, AutoLoaded, Discarded }
-
-public enum FormDocumentUnreadReason { Protected, DailyLimit, TooManyPages, RereadLimit, Unreadable }
-
-public enum FormDocumentDiscardReason { Manual, Expired }
 
 public enum FormDocumentFieldState { Read, Review, Unread, Invalid }
 
@@ -66,11 +61,25 @@ public sealed record FormReadingExampleResponse(Guid DocumentId, Guid FieldId, F
 public sealed record FormReadingCatalogMatch(Guid CatalogId, Guid? CatalogFieldId);
 
 public sealed record FormReadingFieldResponse(Guid FieldId, string Data, IReadOnlyList<FormFixedValidation> Validations,
-    FormReadingCatalogMatch? CatalogMatch);
+    FormReadingCatalogMatch? CatalogMatch)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<FormFixedValidation>? LockedValidations { get; init; }
+}
 
 public sealed record FormReadingResponse(string Recognition, bool WrittenByAi,
     IReadOnlyList<FormReadingFieldResponse> Fields, IReadOnlyList<Guid> DuplicateFieldIds, Guid? AttachmentFieldId)
 {
+    internal static FormReadingResponse? Of(FormReading? reading) => reading is null ? null : new(reading.Recognition, reading.WrittenByAi,
+        [.. reading.Fields.Select(field => new FormReadingFieldResponse(field.FieldId, field.Data, field.Validations,
+            field.CatalogMatch is { } match ? new FormReadingCatalogMatch(match.CatalogId, match.CatalogFieldId) : null)
+            { LockedValidations = field.LockedValidations })], reading.DuplicateFieldIds, reading.AttachmentFieldId);
+
+    internal FormReading ToReading() => new(Recognition, WrittenByAi,
+        [.. (Fields ?? []).Select(field => field is null ? null! : new FormReadingField(field.FieldId, field.Data, field.Validations,
+            field.CatalogMatch is { } match ? new FormReadingCatalog(match.CatalogId, match.CatalogFieldId) : null))],
+        DuplicateFieldIds ?? [], AttachmentFieldId);
+
     public override string ToString() => nameof(FormReadingResponse);
 }
 
@@ -78,6 +87,9 @@ public sealed record FormAuthoringFormContent(string Name, string Prefix, string
     IReadOnlyList<FormQuestionResponse> Questions, IReadOnlyList<FormSectionTitleResponse> Titles, FormReadingResponse? Reading,
     IReadOnlyList<FormDocumentFieldResponse>? Samples)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public FormDocumentSimilarTemplateResponse? SimilarTemplate { get; init; }
+
     public override string ToString() => nameof(FormAuthoringFormContent);
 }
 

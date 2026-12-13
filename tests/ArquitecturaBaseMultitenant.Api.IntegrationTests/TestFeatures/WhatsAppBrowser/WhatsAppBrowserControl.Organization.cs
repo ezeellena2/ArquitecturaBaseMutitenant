@@ -52,7 +52,7 @@ public sealed partial class WhatsAppBrowserControl
             "orgProcess" => await OrganizationProcessAsync(number, scenario, ct),
             "orgDeliver" => await OrganizationDeliverAsync(number, scenario, ct),
             "orgFormReply" => new { status = await OrganizationFormReplyAsync(request, number, scenario, client, nowUtc, ct) },
-            "orgInboundPhoto" or "orgInboundAudio" => new { status = await OrganizationInboundMediaAsync(number, scenario, request.Kind, client, nowUtc, ct) },
+            "orgInboundPhoto" or "orgInboundAudio" or "orgInboundReceipt" or "orgInboundUnknownDocument" => new { status = await OrganizationInboundMediaAsync(number, scenario, request.Kind, client, nowUtc, ct) },
             "orgLostFormReply" => new { status = await OrganizationLostFormReplyAsync(number, scenario, client, nowUtc, ct) },
             _ => await OrganizationOutboundAsync(number, scenario, ct),
         };

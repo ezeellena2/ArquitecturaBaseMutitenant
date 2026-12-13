@@ -252,7 +252,8 @@ public sealed class AssistantEditableCatalogTests
         var protector = new ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantKeyProtector(
             services.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), tenant, user);
         return new(settings, models, services.GetRequiredService<ITenantAdminReader>(), tenant, user,
-            new AssistantConnectionPolicy(settings, models, protector), services.GetRequiredService<ModuleLimitResolver>());
+            new AssistantConnectionPolicy(settings, models, protector), services.GetRequiredService<ModuleLimitResolver>(),
+            services.GetRequiredService<AssistantAuthoringModelPolicy>());
     }
     private sealed class CurrentUser(Guid userId) : ICurrentUser
     {

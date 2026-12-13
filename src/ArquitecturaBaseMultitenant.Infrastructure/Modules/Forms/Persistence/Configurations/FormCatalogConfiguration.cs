@@ -34,6 +34,8 @@ internal sealed class FormCatalogConfiguration : IEntityTypeConfiguration<FormCa
         builder.Property(value => value.Source).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.ValueType).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.Filters).HasColumnType("jsonb");
+        builder.Property(value => value.ProposalState).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.Proposal).HasColumnType("jsonb");
         // Exclusivos de los triggers de la migración, también cuando un repositorio marca toda la entidad para guardar.
         builder.Property(value => value.OptionCount).HasDefaultValue(0).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
         builder.Property(value => value.ActiveOptionCount).HasDefaultValue(0).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);

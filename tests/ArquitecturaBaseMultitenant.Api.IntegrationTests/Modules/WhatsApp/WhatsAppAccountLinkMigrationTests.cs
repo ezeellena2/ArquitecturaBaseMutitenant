@@ -21,7 +21,7 @@ public sealed class WhatsAppAccountLinkMigrationTests
     public async Task Preserves_the_legacy_window_and_refuses_to_expose_an_unlinked_chat_on_rollback()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
         using var person = WhatsAppAttentionJourney.Client(host);

@@ -19,16 +19,21 @@ public sealed class AssistantQualityContractTests
     public void Implemented_routes_publish_the_shared_limits_and_no_placeholder_status()
     {
         var document = JsonNode.Parse(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs/contracts/openapi.json")))!;
-        // Las dos rutas del reporte responden 501 hasta que las programa B5 de KAN-335, que saca esta excepción.
-        foreach (var path in document["paths"]!.AsObject().Where(path => path.Key.Contains("/assistant", StringComparison.Ordinal)
-            && !path.Key.Contains("/assistant/reports/", StringComparison.Ordinal)))
+        var paths = document["paths"]!.AsObject();
+        foreach (var path in paths.Where(path => path.Key.Contains("/assistant", StringComparison.Ordinal)))
             foreach (var action in path.Value!.AsObject().Where(action => action.Key is "get" or "post" or "put" or "delete"))
                 Assert.Null(action.Value!["responses"]!["501"]);
         var schemas = document["components"]!["schemas"]!;
         Assert.Equal(TextLimits.LongText, schemas["UpdatePlatformAssistantSettingsHttpRequest"]!["properties"]!["apiKey"]!["maxLength"]!.GetValue<int>());
         Assert.Equal(TextLimits.Description, schemas["CreateAssistantModelHttpRequest"]!["properties"]!["name"]!["maxLength"]!.GetValue<int>());
         Assert.Equal(AssistantTechnicalLimits.MaxAttachments, schemas["SendAssistantMessageHttpRequest"]!["properties"]!["attachmentIds"]!["maxItems"]!.GetValue<int>());
-        Assert.Equal(AssistantTechnicalLimits.AttachmentMediaTypes,
+        Assert.Equal(AssistantTechnicalLimits.BusinessAttachmentMediaTypes,
             schemas["AssistantAttachmentSummaryResponse"]!["properties"]!["mediaType"]!["enum"]!.AsArray().Select(value => value!.GetValue<string>()));
+        foreach (var side in new[] { "me", "organization", "platform" })
+        {
+            var expected = side == "organization" ? AssistantTechnicalLimits.BusinessAttachmentMediaTypes : AssistantTechnicalLimits.AttachmentMediaTypes;
+            var download = paths[$"/api/{side}/assistant/conversations/{{id}}/attachments/{{attachmentId}}"]!["get"]!["responses"]!["200"]!["content"]!;
+            Assert.Equal(expected.Order(StringComparer.Ordinal), download.AsObject().Select(media => media.Key).Order(StringComparer.Ordinal));
+        }
     }
 }

@@ -1,3 +1,3 @@
-Pruebas de integración: seguridad.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas de seguridad: códigos, tokens y ataques.
+Leé [tests](../../../docs/rules/tests.md) y [cuotas](../../../docs/rules/cuotas.md).
 Copiá de [LoginCodeSecurityTests.cs](LoginCodeSecurityTests.cs).

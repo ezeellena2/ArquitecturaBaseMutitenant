@@ -28,7 +28,7 @@ public sealed class AssistantReportsMigrationTests
     public async Task Down_refuses_to_lose_a_saved_report_and_goes_back_and_up_without_it()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = AssistantTestData.Client(isolated);
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);

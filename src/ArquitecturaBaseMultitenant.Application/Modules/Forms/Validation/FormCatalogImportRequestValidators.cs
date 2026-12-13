@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -10,10 +11,8 @@ internal sealed class FormCatalogImportPreviewRequestValidator : PagedRequestVal
 {
     public FormCatalogImportPreviewRequestValidator() : base([])
     {
-        RuleFor(request => request.Content).NotNull().OverridePropertyName("file").WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Mode).NotNull().WithMessage(_ => ValidationTexts.Required)
-            .IsInEnum().WithMessage(_ => ValidationTexts.FilterInvalid);
-        RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
+        this.ImportInput(request => request.Content, request => request.Source!, request => request.Source is not null,
+            request => request.Mode, request => request.Version);
     }
 }
 
@@ -22,14 +21,37 @@ internal sealed class ApplyFormCatalogImportRequestValidator : AbstractValidator
 {
     public ApplyFormCatalogImportRequestValidator()
     {
-        RuleFor(request => request.Content).NotNull().OverridePropertyName("file").WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Mode).NotNull().WithMessage(_ => ValidationTexts.Required)
-            .IsInEnum().WithMessage(_ => ValidationTexts.FilterInvalid);
-        RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
+        this.ImportInput(request => request.Content, request => request.Source!, request => request.Source is not null,
+            request => request.Mode, request => request.Version);
         // Un SHA-256 que no es el de estos bytes da FileChanged al aplicar, con el formato que tenga.
         RuleFor(request => request.Sha256).NotEmpty().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.ConfirmedDeactivations).GreaterThanOrEqualTo(0).When(request => request.ConfirmedDeactivations is not null)
             .WithMessage(_ => ValidationTexts.NumberRange);
+    }
+}
+
+internal static class FormCatalogImportValidationRules
+{
+    internal static void ImportInput<T>(this AbstractValidator<T> validator, Expression<Func<T, Stream?>> content,
+        Expression<Func<T, FormCatalogImportSource>> source, Func<T, bool> usesSource,
+        Expression<Func<T, FormCatalogImportMode?>> mode, Expression<Func<T, uint?>> version)
+    {
+        validator.RuleFor(content).Must((request, stream) => usesSource(request) == (stream is null))
+            .WithMessage((request, _) => request is not null && usesSource(request) ? ValidationTexts.FilterInvalid : ValidationTexts.Required)
+            .OverridePropertyName("file");
+        validator.RuleFor(source).SetValidator(new FormCatalogImportSourceValidator());
+        validator.RuleFor(mode).NotNull().WithMessage(_ => ValidationTexts.Required)
+            .IsInEnum().WithMessage(_ => ValidationTexts.FilterInvalid);
+        validator.RuleFor(version).NotNull().WithMessage(_ => ValidationTexts.Required);
+    }
+}
+
+internal sealed class FormCatalogImportSourceValidator : AbstractValidator<FormCatalogImportSource>
+{
+    public FormCatalogImportSourceValidator()
+    {
+        RuleFor(source => source.TurnId).NotEmpty().WithMessage(_ => ValidationTexts.Required);
+        RuleFor(source => source.ProposalId).NotEmpty().WithMessage(_ => ValidationTexts.Required);
     }
 }
 

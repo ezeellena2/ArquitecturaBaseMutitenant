@@ -61,6 +61,8 @@ internal sealed partial class AssistantContractContributor
                         state["monthlyBudget"] = UsageMoney(10m);
                         state["usedCost"] = UsageMoney(fraction * 10m);
                         state["monthlyBudgetProgress"] = new JsonObject { ["fraction"] = fraction, ["status"] = status };
+                        state["monthlyLimitReached"] = status == "LimitReached";
+                        state["monthlyResetAtUtc"] = status == "LimitReached" ? "2026-11-01T00:00:00Z" : null;
                         media.Examples[name + "." + language] = new OpenApiExample
                         {
                             Description = language == "es"
@@ -152,7 +154,12 @@ internal sealed partial class AssistantContractContributor
         if (schema is OpenApiSchemaReference { Reference.Id: "AssistantConversationResponse" } && example is JsonObject conversation)
             conversation["activeTurnId"] = null;
         if (schema is OpenApiSchemaReference { Reference.Id: "AssistantStateResponse" } && example is JsonObject state)
+        {
             state["monthlyBudgetProgress"] = null;
+            state["monthlyResetAtUtc"] = null;
+            state["dailyResetTimeZoneId"] = TimeZoneInfo.Utc.Id;
+            state.Remove("audioRecording");
+        }
         if (schema is OpenApiSchemaReference { Reference.Id: "AssistantReportResponse" } && example is JsonObject report)
             report.Remove("canExport");
         if (schema is OpenApiSchemaReference { Reference.Id: "AssistantUsagePageResponse" } && example is JsonObject)

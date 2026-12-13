@@ -35,11 +35,17 @@ public sealed class AssistantTurnWork : Entity
     /// esperan a la copia que los conoce y, si nadie los toma antes de su plazo, vencen y devuelven el cupo. La 2 es la de un
     /// turno que ofrece acciones (0068 §6): una copia anterior no sabe ofrecerlas, así que no lo toma.
     /// </summary>
-    public const int CurrentEngineVersion = 3;
+    public const int CurrentEngineVersion = HomeAuthoringHandoffEngineVersion;
+    public const int HomeAuthoringHandoffEngineVersion = 5;
+    public const int HomeMediaEngineVersion = 4;
+    public const int ChannelEngineVersion = 3;
+    public const int ChannelAuthoringEngineVersion = 4;
     public const int WithActionsEngineVersion = 2;
     /// <summary>La versión de un turno sin acciones: la sigue tomando la copia anterior (0060).</summary>
     public const int WithoutActionsEngineVersion = 1;
     public int EngineVersion { get; private set; }
+    public AssistantHomeAuthoringKind? AuthoringHandoffKind { get; private set; }
+    public Guid? AuthoringHandoffProposalId { get; private set; }
     /// <summary>0064 §11: un <c>traceparent</c> W3C, la única forma que entra.</summary>
     public const int TraceParentLength = 55;
     /// <summary>
@@ -56,7 +62,8 @@ public sealed class AssistantTurnWork : Entity
     }
     public static AssistantTurnWork Create(Guid turnId, Guid owner, Access access, Guid? tenantId, TenantKind? kind,
         string culture, string timeZoneId, DateTime? sessionStartedAtUtc, Guid modelId, string providerModelId,
-        string effort, AssistantKeyFunding funding, DateTime nowUtc, DateTime deadlineAtUtc, bool offersActions = false)
+        string effort, AssistantKeyFunding funding, DateTime nowUtc, DateTime deadlineAtUtc, bool offersActions = false, bool includesAudio = false,
+        bool offersAuthoring = false, bool offersAuthoringHandoff = false)
     {
         new AssistantFinancialBinding(owner, access, tenantId).Validate();
         if (turnId == Guid.Empty || modelId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc ||
@@ -68,6 +75,11 @@ public sealed class AssistantTurnWork : Entity
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
         ArgumentException.ThrowIfNullOrWhiteSpace(providerModelId);
         ArgumentException.ThrowIfNullOrWhiteSpace(effort);
+        if (offersAuthoringHandoff && (access != Access.Business || offersAuthoring))
+            throw new ArgumentException("Only an ordinary business turn can offer an authoring handoff.");
+        var engine = offersAuthoringHandoff ? HomeAuthoringHandoffEngineVersion
+            : includesAudio || offersAuthoring ? HomeMediaEngineVersion
+            : offersActions ? WithActionsEngineVersion : WithoutActionsEngineVersion;
         return new(turnId)
         {
             OwnerUserId = owner,
@@ -81,14 +93,14 @@ public sealed class AssistantTurnWork : Entity
             ProviderModelId = providerModelId,
             Effort = effort,
             Funding = funding,
-            EngineVersion = offersActions ? WithActionsEngineVersion : WithoutActionsEngineVersion,
+            EngineVersion = engine,
             CreatedAtUtc = nowUtc,
             DeadlineAtUtc = deadlineAtUtc,
         };
     }
     public static AssistantTurnWork CreateChannel(Guid turnId, AssistantFinancialBinding channel,
         string culture, string timeZoneId, Guid modelId, string providerModelId, string effort, AssistantKeyFunding funding,
-        DateTime nowUtc, DateTime deadlineAtUtc)
+        DateTime nowUtc, DateTime deadlineAtUtc, bool offersAuthoring = false)
     {
         channel.Validate();
         if (!channel.IsChannel || turnId == Guid.Empty || modelId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc
@@ -111,13 +123,37 @@ public sealed class AssistantTurnWork : Entity
             ProviderModelId = providerModelId,
             Effort = effort,
             Funding = funding,
-            EngineVersion = CurrentEngineVersion,
+            EngineVersion = offersAuthoring ? ChannelAuthoringEngineVersion : ChannelEngineVersion,
             CreatedAtUtc = nowUtc,
             DeadlineAtUtc = deadlineAtUtc,
         };
     }
 
     public bool IsTerminal => Status is AssistantTurnStatus.Complete or AssistantTurnStatus.Stopped or AssistantTurnStatus.Failed;
+    public bool OffersChannelAuthoring() => ChannelId is not null && EngineVersion == ChannelAuthoringEngineVersion;
+
+    /// <summary>El primer modelo ya cerró su llamada y la otra invocación todavía no empezó. El servicio guarda también la reserva.</summary>
+    public bool TrySealAuthoringHandoff(AssistantHomeAuthoringHandoff handoff, Guid lease, int sequence, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(handoff);
+        if (!Enum.IsDefined(handoff.Kind) || handoff.ModelId == Guid.Empty || handoff.PreviousProposalId == Guid.Empty
+            || (handoff.Kind == AssistantHomeAuthoringKind.Continue) != handoff.PreviousProposalId.HasValue || nowUtc.Kind != DateTimeKind.Utc)
+            throw new ArgumentException("The authoring handoff must bind an exact model and, when continuing, an exact proposal.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(handoff.ProviderModelId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(handoff.Effort);
+        if (EngineVersion != HomeAuthoringHandoffEngineVersion || AuthoringHandoffKind is not null
+            || Status != AssistantTurnStatus.Running || StopRequested || nowUtc >= DeadlineAtUtc
+            || LeaseId != lease || LeaseExpiresAtUtc is not { } expiresAtUtc || nowUtc >= expiresAtUtc
+            || CallStarted || sequence <= 0 || CallSequence != sequence)
+            return false;
+        AuthoringHandoffKind = handoff.Kind;
+        AuthoringHandoffProposalId = handoff.PreviousProposalId;
+        ModelId = handoff.ModelId;
+        ProviderModelId = handoff.ProviderModelId;
+        Effort = handoff.Effort;
+        return true;
+    }
+
     public bool Claim(Guid lease, DateTime nowUtc, TimeSpan leaseDuration)
     {
         if (lease == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("A UTC lease is required.");

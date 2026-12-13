@@ -33,6 +33,11 @@ public sealed class QueuedMessageFairnessArchitectureTests
         "whatsapp.run-assistant-turn",
         "whatsapp.resend-lost-flow-reply",
         "files.delete-stored-files",
+        "forms.read-document",
+        "forms.auto-load-document",
+        "forms.extract-document",
+        "forms.prepare-published-document-rereads",
+        "whatsapp.prepare-form-document",
     ];
 
     /// <summary>

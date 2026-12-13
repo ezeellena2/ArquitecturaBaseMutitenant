@@ -82,6 +82,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppChatRepository, WhatsAppChatRepository>();
         services.AddScoped<IWhatsAppAssistantActionRepository, WhatsAppAssistantActionRepository>();
         services.AddScoped<IWhatsAppAssistantTurnReader, WhatsAppAssistantTurnReader>();
+        services.AddScoped<IWhatsAppAssistantLabelReader, WhatsAppAssistantLabelReader>();
         services.AddScoped<WhatsAppAttentionRepository>();
         services.AddScoped<IWhatsAppAttentionRepository>(provider => provider.GetRequiredService<WhatsAppAttentionRepository>());
         services.AddScoped<IWhatsAppAttentionReader>(provider => provider.GetRequiredService<WhatsAppAttentionRepository>());
@@ -92,6 +93,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppChatUploadReader, WhatsAppChatUploadReader>();
         services.AddScoped<IWhatsAppChatFileRepository, WhatsAppChatFileRepository>();
         services.AddScoped<IWhatsAppChatAudioReader, WhatsAppChatAudioReader>();
+        services.AddScoped<IWhatsAppFormDocumentReader, WhatsAppFormDocumentReader>();
         services.AddScoped<IPlatformWhatsAppChatRepository, PlatformWhatsAppChatRepository>();
         services.AddScoped<Application.Interfaces.Integrations.Platform.IAccountSuspensionObserver, WhatsAppAccountSuspensionObserver>();
         services.AddScoped<IWhatsAppCustomerRepository, WhatsAppCustomerRepository>();
@@ -102,10 +104,10 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IPlatformWhatsAppTeamRepository, PlatformWhatsAppTeamRepository>();
         services.AddScoped<IWhatsAppTeamReader, WhatsAppTeamReader>();
         services.AddScoped<IWhatsAppConversationReader, WhatsAppConversationReader>();
-        services.AddScoped<IWhatsAppAssistantLabelReader, WhatsAppAssistantLabelReader>();
         services.AddScoped<IWhatsAppChatFileReader, WhatsAppChatFileReader>();
         services.AddScoped<IWhatsAppTeamNoticeRepository, WhatsAppTeamNoticeRepository>();
         services.AddScoped<IWhatsAppContactReader, WhatsAppContactReader>();
+        services.AddScoped<StructuredData.IStructuredContactNameProjection, WhatsAppContactNameProjection>();
         services.AddScoped<IWhatsAppConversationLinkRepository, WhatsAppConversationLinkRepository>();
         services.AddScoped<IWhatsAppConversationLinkReader, WhatsAppConversationLinkReader>();
         services.AddScoped<IPersonalWhatsAppChatReader, PersonalWhatsAppChatReader>();

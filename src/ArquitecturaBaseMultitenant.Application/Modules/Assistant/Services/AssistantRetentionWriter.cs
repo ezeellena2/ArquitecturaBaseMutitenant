@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantRetentionWriter(IAssistantDurableRepository durable, IAssistantConversationRepository conversations,
-    IPlatformAssistantConversationRepository platform, IAssistantAttachmentRepository attachments, TimeProvider clock)
+    IPlatformAssistantConversationRepository platform, IAssistantAttachmentRepository attachments, AssistantAudioCleanupWriter audio, TimeProvider clock)
 {
     internal async Task<int> PurgeAsync(AssistantConversationRetentionRow candidate, DateTime cutoffUtc, CancellationToken ct)
     {
@@ -17,6 +17,7 @@ internal sealed class AssistantRetentionWriter(IAssistantDurableRepository durab
         if (row is null || row.IsSaved || row.LastActivityAtUtc > cutoffUtc) return 0;
         await durable.StageFileCleanupAsync(candidate.OwnerUserId, candidate.Access, candidate.Id, clock.GetUtcNow().UtcDateTime, ct);
         await durable.RemoveContentAsync(candidate.OwnerUserId, candidate.Access, candidate.Id, ct);
+        if (candidate.Access == Access.Business) await audio.RemoveConversationAsync(candidate.OwnerUserId, candidate.Id, ct);
         if (row is PlatformAssistantConversation global) platform.Remove(global);
         else conversations.Remove((AssistantConversation)row);
         return 1;

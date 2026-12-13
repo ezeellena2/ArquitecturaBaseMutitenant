@@ -1,15 +1,13 @@
 # Capas y flujo de un caso de uso
-
-**Regla:** Domain ← Application ← Infrastructure; Api compone. Controller → I<X>Service → servicio → repositorio/reader o puerto. Helpers con sufijos de la lista cerrada y hasta ocho dependencias de negocio. Ningún método de producción pasa la complejidad ciclomática de `CodeMetricsConfig.txt`, que solo baja.
-
+**Regla:** Domain ← Application ← Infrastructure, y la Api compone. Un pedido recorre controller → `I<X>Service` → servicio → repositorio, reader o puerto; los helpers llevan un sufijo de la lista cerrada y hasta ocho dependencias de negocio, y ningún método de producción pasa la complejidad de `CodeMetricsConfig.txt`, que solo baja.
 ## Cómo se hace
-- Domain: entidades/errores sin paquetes; Application: servicios/puertos/modelos/validadores; Infrastructure: EF/adaptadores; Api: HTTP.
-- DI explícita por capa y área: DependencyInjection/Registration, opciones validadas al arrancar y una inscripción por clase. No cuentan ILogger, TimeProvider, IRequestValidator ni IUnitOfWork; IOptions y las demás dependencias sí. No partir en delegados vacíos.
-- El servicio público abre la UoW; helpers y adaptadores de puertos neutrales trabajan dentro sin otra UoW.
-- Mensajería y trabajos ([trabajos-de-fondo](trabajos-de-fondo.md)): Wolverine y Hangfire solo en Infrastructure y Api; el mensaje lleva solo ids con su identidad en `IQueuedMessageContributor`, y el consumidor es un servicio (`IQueuedMessageConsumer<T>`).
-- Un adaptador de Integrations registrado por un módulo toma nombre del contrato, conserva tope/registro y no es helper. Un `.xlsx` o un `.csv` se lee y se escribe con `Infrastructure/Spreadsheets/TabularSpreadsheet.cs`, que lee con tope (`SpreadsheetScanner`), toma las fórmulas por su valor guardado y protege lo que escribe (`SpreadsheetCellText`): el adaptador del módulo solo traduce filas y celdas, y ClosedXML no se usa fuera de `Infrastructure.Spreadsheets`. **Sufijos de las fuentes del catálogo** ([0074](../decisions/0074-ia-integral-reportes-y-mcp.md)): no son helpers, implementan un puerto de `Interfaces/Integrations/Capabilities/` y hay una de cada una por área. `ReadSource` declara las lecturas del área (`IReadCapabilitySource`) y ejecuta cada una con el `I<X>Service` de su controller, sin autorizar (lo hace `CapabilityInvoker`); va en `Application/Services/<Área>/` y se registra con `AddScoped<IReadCapabilitySource, X>()`. `DatasetSource` declara los datasets de reporte del área (`IReportDatasetSource`) y su consulta base, un `IQueryable` sin seguimiento y nunca SQL en texto; va en Infrastructure junto a los readers y se registra con `AddReportDataset<X>()` ([reportes](../features/reportes.md)). Ninguna fuente de un área ni el núcleo del catálogo usa el módulo del Asistente, que es un canal más.
-- En la Api, cada `McpWriter` implementa `IMcpActionWriter` para una `SaveRoute` del catálogo. Recibe el pedido que `ResolveAsync` y `ValidateAsync` prepararon en solo lectura y llama al mismo servicio que el controller. El módulo dueño registra sus adaptadores mediante el puerto neutral de la Api ([0068](../decisions/0068-acciones-del-asistente.md#enmienda-de-kan-341--guardado-por-mcp)).
-**Sufijos de los helpers** (lista cerrada). Scheduler/Canceller/Processor/Activator son los pasos nominales de baja y activación; no se amplían sin actualizar esta ficha. La tabla lista solo sufijos en uso.
+1. **Cada capa, lo suyo:** Domain tiene entidades y errores sin paquetes; Application, servicios, puertos, modelos y validadores; Infrastructure, EF y adaptadores; la Api, HTTP. El servicio público abre la unidad de trabajo y sus helpers trabajan dentro, sin abrir otra ([guardado](guardado.md)).
+2. **Registro explícito** por capa y área (`DependencyInjection.cs` o `*Registration.cs`): una inscripción por clase y opciones validadas al arrancar. Del tope de ocho no cuentan `ILogger<T>`, `TimeProvider`, `IRequestValidator` ni `IUnitOfWork`; `IOptions` y lo demás, sí. No se parte una clase en delegados vacíos para bajar la cuenta.
+3. **Mensajes y trabajos** ([trabajos-de-fondo](trabajos-de-fondo.md)): Wolverine y Hangfire solo en Infrastructure y Api. El mensaje lleva solo ids y se declara en un `IQueuedMessageContributor`; lo consume un servicio con `IQueuedMessageConsumer<T>`.
+4. **Lo que devuelve un lector** se llama `Row`, `Response` o `Counts`; una excepción va con su motivo en la lista de `ReaderRowNamesTests`.
+5. **Planillas:** un `.xlsx` o un `.csv` se lee y se escribe con `Infrastructure/Spreadsheets/TabularSpreadsheet.cs`, que lee con tope, toma las fórmulas por su valor guardado y protege las celdas que escribe. El adaptador del módulo solo traduce filas y celdas.
+
+**Sufijos de los helpers** (lista cerrada; la tabla lista solo sufijos en uso). `Scheduler`, `Canceller`, `Processor` y `Activator` son los pasos de baja y activación. Un sufijo nuevo se suma a esta tabla en el mismo commit.
 | Sufijo | Qué hace |
 |---|---|
 | `Policy` | Decide sin escribir: devuelve la decisión o el error. |
@@ -35,26 +33,28 @@
 | `Processor` | Ejecuta la baja vencida de una cuenta. |
 | `Activator` | Activa una organización pendiente: la aprueba y prepara a su Dueña. |
 | `PendingItems` | Aporta los pendientes de un área a «Para resolver» (`IPendingItemSource`, ADR 0040). |
-| `NotificationSource` | Aporta los avisos de un área a la campana (`INotificationSource`, base de la 12). |
+| `NotificationSource` | Aporta los avisos de un área a la campana (`INotificationSource`). |
 | `ActionSource` | Declara las acciones de un área, y las resuelve y valida sin escribir (`IAssistantActionSource`, [0068](../decisions/0068-acciones-del-asistente.md)). |
 | `ConversationAction` | Valida una acción del menú del canal de WhatsApp y prepara su salida dentro del turno ([0070](../decisions/0070-motor-que-contesta-whatsapp.md)). |
 | `Invoker` | Autoriza y ejecuta una capacidad del catálogo, igual para todos los canales (`CapabilityInvoker`, [0074](../decisions/0074-ia-integral-reportes-y-mcp.md)). |
-- El actor background usa IExecutionActorContext/Scope/Factory neutrales y ExecutionActor (binding, cultura, zona, TenantKind y SessionStartedAtUtc opcionales). Capture toma identidad firmada. RevalidateAsync relee cuenta/membresía real antes del scope, servicios privados y UoW. Consumer exige Personal activo; Business, organización/membresía activas; Platform, operador exclusivo. Preferencias históricas deshabilitadas son legibles; no se cambia CultureInfo.CurrentCulture. El actor no acepta body, header, prompt ni argumentos de herramienta.
-- Enter es síncrono y técnico: using, sin HTTP, tenant previo ni transacción. AsyncLocal anida/restaura; Dispose revoca también flujos heredados y el contenedor. ICurrentUser usa actor sólo sin HttpContext; sin ambos queda vacío. TenantContext conserva RLS y HTTP; ITenantScope.Enter(Guid) deja kind null y no sustituye al actor.
-- Cada fase/herramienta reautoriza estados, membresía sin caché, legales, feature y permisos. El aviso IA se exige antes/después de datos; aceptar el primer aviso usa autorización de acceso.
-- IdentityAccessTests fija los consumidores exactos de IUserTenantAccessReader, incluida la factory neutral y AssistantSessionPolicy; no exime namespaces.
-- **Lo que devuelve un lector** se llama `Row`, `Response` o `Counts`; una excepción va con su motivo en la lista de `ReaderRowNamesTests` (E12), que lo controla.
-
+### Lo que no es helper
+- **Sufijos de las fuentes del catálogo** ([reportes](../features/reportes.md)): `ReadSource` (`IReadCapabilitySource`, en `Application/Services/<Área>/`) ejecuta cada lectura con el `I<X>Service` de su controller, y autoriza `CapabilityInvoker`. `DatasetSource` (`IReportDatasetSource`, junto a los readers) arma un `IQueryable` sin seguimiento y se registra con `AddReportDataset<X>()`.
+- **Escritores de MCP:** cada `McpWriter` de la Api implementa `IMcpActionWriter` para las rutas de guardado del catálogo y llama al mismo servicio que el controller ([ADR 0068](../decisions/0068-acciones-del-asistente.md)).
+- **Actor de un trabajo de fondo:** `IExecutionActorFactory` captura la identidad firmada del pedido y la revalida contra la cuenta y la membresía antes de usarla; `IExecutionActorScope.Enter` la aplica sin HTTP ni transacción. Nunca sale del cuerpo, de un header ni de un argumento de la IA ([asistente](../features/asistente.md)).
 ## Prohibido
-- CQRS y mediadores (MediatR/ICommand), un `BackgroundService` propio, un consumidor con lógica en Infrastructure, repositorio genérico, Scrutor, AutoMapper o Minimal APIs de negocio.
-- EF/HttpContext en Application, IQueryable/Expression públicos o repositorios/readers en controllers.
-- Servicios que escriben mediante otro servicio; helpers con UoW o sufijo ajeno a la tabla; una `ActionSource` o una herramienta del asistente que escriba: la IA prepara y guarda la ruta de siempre ([0068](../decisions/0068-acciones-del-asistente.md)).
-
+| Qué | Por qué | Lo frena |
+|---|---|---|
+| MediatR o `ICommandHandler`, Scrutor, AutoMapper, un repositorio genérico o Minimal APIs de negocio | el recorrido es explícito y se lee de punta a punta | `ForbiddenPackagesTests`, `ControllerServiceRepositoryTests`, `GenericRepositoryTests`, `MinimalApiRoutesTests` |
+| EF, `HttpContext` o un `IQueryable` público en Application, o un repositorio o reader en un controller | cada capa ve solo la de abajo, y el controller, solo su servicio | `LayerDependencyTests`, `ApplicationPackagesTests`, `ApplicationPublicApiTests`, `ControllerServiceRepositoryTests` |
+| Un servicio que llama a otro `*Service`, o un helper con un sufijo fuera de la tabla | cada escritura va por su propio caso de uso | `ApplicationServicesTests` |
+| Un `BackgroundService` propio, o ClosedXML fuera de `Infrastructure.Spreadsheets` | los trabajos van por Wolverine y Hangfire; las planillas, por una sola pieza | `BackgroundExecutionArchitectureTests`, `SpreadsheetLibraryBoundaryTests` |
+| Una `ActionSource` o una herramienta del asistente que escriba | la IA prepara y se guarda por la ruta de siempre | `AssistantActionContractTests` |
+| Más de ocho dependencias de negocio, o un método más complejo que el umbral | se parte en helpers con su sufijo | `ServiceDependencyCountTests`, `CA1502` y `BuildConfigurationTests` |
 ## Copiá de
-- `Application/Services/Roles/RoleService.cs` y `Api/Controllers/Organization/RolesController.cs` (E4).
-
+- `Application/Services/Roles/RoleService.cs` y `Api/Controllers/Organization/RolesController.cs`
 ## Lo verifica
-- `LayerDependencyTests` (E0), `ProjectReferencesTests` (E0), `ApplicationPackagesTests` (E0), `ControllerServiceRepositoryTests` (E1), `ApplicationPublicApiTests` (E1), `ApplicationServicesTests` (E0), `ServiceDependencyCountTests` (E1), `MinimalApiRoutesTests` (E0), `IdentityAccessTests` (E0), `ForbiddenPackagesTests` (E12): ningún proyecto ni `Directory.Packages.props` trae AutoMapper, MediatR o Scrutor, `GenericRepositoryTests` (E12): ningún `IRepository<T>`, `Repository<T>` o `RepositoryBase`, ni una interfaz de repositorio con métodos genéricos, `CA1502` (E12): un método de `src` más complejo que el umbral de `CodeMetricsConfig.txt` rompe el build; `BuildConfigurationTests` (E12) frena que el umbral suba o que la regla se apague o se suprima, `ReaderRowNamesTests` (E12): lo que devuelve un lector, `SpreadsheetLibraryBoundaryTests` (E12, KAN-130): ClosedXML solo dentro de `Infrastructure.Spreadsheets`, `CapabilityArchitectureTests` (KAN-335): el sufijo de cada fuente del catálogo, su registro, que ninguna use el módulo del Asistente y que ningún dataset arme SQL en texto
-
+- `LayerDependencyTests` (E0): cada capa referencia solo las que tiene debajo, y la Api usa Infrastructure solo para componer.
+- `ControllerServiceRepositoryTests` (E1): cada controller inyecta su servicio y nada de persistencia.
+- `ApplicationServicesTests` (E0): cada helper tiene un sufijo de esta tabla, cada sufijo se usa y ningún servicio llama a otro.
 ## Detalle
-[Backend](../architecture/backend.md#3-capas-y-dependencias) y [ADR 0039](../decisions/0039-tope-de-dependencias-de-negocio.md).
+[Backend §3](../architecture/backend.md#3-capas-y-dependencias) · [ADR 0039](../decisions/0039-tope-de-dependencias-de-negocio.md)

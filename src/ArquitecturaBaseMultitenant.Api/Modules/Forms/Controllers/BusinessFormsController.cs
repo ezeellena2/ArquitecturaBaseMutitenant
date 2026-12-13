@@ -121,6 +121,9 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
             request.SubmitLabel, ToQuestions(request.Questions), ToTitles(request.Titles), request.Version, request.AppOnly)
         {
             OfferWhen = request.OfferWhen,
+            ReadingSupplied = request.ReadingSupplied,
+            Reading = request.Reading?.ToReading(),
+            AutoLoad = request.AutoLoad,
         },
             cancellationToken)).ToActionResult(this);
 

@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -15,84 +14,27 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices, AssistantToolResolver tools,
     IProfileService profiles, ICurrentUser user, AssistantAccessPolicy access, ICompanyReader companies,
-    IUserStatusReader users, IAssistantConversationReader conversations)
+    IAssistantConversationReader conversations, AssistantConversationReadPolicy reads)
 {
     internal Task<Result> AuthorizeAsync(CancellationToken ct) => notices.CheckAcceptedAsync(notices.CurrentVersion, ct);
 
     internal Task<Guid[]> ListConversationSubjectsAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct) =>
         conversations.ListConversationSubjectsAsync(owner, currentAccess, id, ct);
 
-    internal async Task<Result<IReadOnlySet<Guid>>> InspectDeletedSubjectsAsync(
-        Guid ownerUserId, bool isSaved, IReadOnlyCollection<Guid> subjects, CancellationToken ct)
-    {
-        var ids = subjects.Where(id => id != Guid.Empty).Append(ownerUserId).Distinct().ToArray();
-        var states = await users.ListDeletionStatesAsync(ids, ct);
-        if (states.IsFailure) return states.Error;
-        return InspectDeletedSubjects(ownerUserId, isSaved, subjects, states.Value);
-    }
-
-    /// <summary>
-    /// KAN-51: la regla de la lectura sobre estados ya leídos, o bloqueados por quien guarda. Sin el dueño, o sin guardar con
-    /// una cuenta citada que empezó la baja, la conversación no existe; guardada, devuelve esas cuentas y queda de solo lectura.
-    /// </summary>
-    internal static Result<IReadOnlySet<Guid>> InspectDeletedSubjects(Guid ownerUserId, bool isSaved,
-        IReadOnlyCollection<Guid> subjects, IReadOnlyList<UserDeletionStateRow> states)
-    {
-        var map = states.ToDictionary(row => row.UserId, row => row.HasDeletionStarted);
-        if (!map.TryGetValue(ownerUserId, out var ownerDeleted) || ownerDeleted)
-            return AssistantErrors.ConversationNotFound;
-        var deletedSubjects = subjects
-            .Where(id => id != Guid.Empty && (!map.TryGetValue(id, out var started) || started))
-            .ToHashSet();
-        if (deletedSubjects.Count > 0 && !isSaved)
-            return AssistantErrors.ConversationNotFound;
-        return Result.Success<IReadOnlySet<Guid>>(deletedSubjects);
-    }
+    internal Task<Result<IReadOnlySet<Guid>>> InspectDeletedSubjectsAsync(
+        Guid ownerUserId, bool isSaved, IReadOnlyCollection<Guid> subjects, CancellationToken ct) =>
+        reads.InspectSubjectsAsync(ownerUserId, isSaved, subjects, ct);
 
     /// <summary>
     /// KAN-51: la misma regla para lo que cuelga de una conversación por su id (un adjunto, una valoración): sin ella, o sin
     /// guardar con una cuenta citada que empezó la baja, no existe; guardada, devuelve esas cuentas.
     /// </summary>
-    internal async Task<Result<IReadOnlySet<Guid>>> InspectConversationAsync(Guid ownerUserId, Access currentAccess, Guid id,
-        CancellationToken ct)
-    {
-        if (await conversations.FindByIdAsync(ownerUserId, currentAccess, id, ct) is not { } conversation)
-            return AssistantErrors.ConversationNotFound;
-        return await InspectDeletedSubjectsAsync(ownerUserId, conversation.IsSaved,
-            await conversations.ListConversationSubjectsAsync(ownerUserId, currentAccess, id, ct), ct);
-    }
+    internal Task<Result<IReadOnlySet<Guid>>> InspectConversationAsync(Guid ownerUserId, Access currentAccess, Guid id,
+        CancellationToken ct) => reads.InspectConversationAsync(ownerUserId, currentAccess, id, ct);
 
-    internal async Task<Result<IReadOnlyList<AssistantConversationSummaryResponse>>> FilterDeletedListAsync(
-        Guid ownerUserId, Access currentAccess, IReadOnlyList<AssistantConversationSummaryResponse> items, CancellationToken ct)
-    {
-        var ids = items.Where(item => item.Available).Select(item => item.Id).ToArray();
-        if (ids.Length == 0) return Result.Success(items);
-        var subjectsByConversation = await conversations.ListPageSubjectsAsync(ownerUserId, currentAccess, ids, ct);
-        var distinctSubjects = items
-            .Where(item => item.Available && subjectsByConversation.TryGetValue(item.Id, out var list) && list.Length > 0)
-            .SelectMany(item => subjectsByConversation[item.Id])
-            .Distinct()
-            .ToArray();
-        if (distinctSubjects.Length == 0) return Result.Success(items);
-        var states = await users.ListDeletionStatesAsync(distinctSubjects.Append(ownerUserId).Distinct().ToArray(), ct);
-        if (states.IsFailure) return states.Error;
-        var map = states.Value.ToDictionary(row => row.UserId, row => row.HasDeletionStarted);
-        if (!map.TryGetValue(ownerUserId, out var ownerDeleted) || ownerDeleted)
-            return AssistantErrors.ConversationNotFound;
-        var updated = new List<AssistantConversationSummaryResponse>(items.Count);
-        foreach (var item in items)
-        {
-            if (!item.Available || !subjectsByConversation.TryGetValue(item.Id, out var list) || list.Length == 0)
-            {
-                updated.Add(item);
-                continue;
-            }
-            var hasDeleted = list.Any(id => !map.TryGetValue(id, out var started) || started);
-            if (hasDeleted && !item.IsSaved) continue;
-            updated.Add(hasDeleted ? item with { HasDeletedAccount = true } : item);
-        }
-        return Result.Success<IReadOnlyList<AssistantConversationSummaryResponse>>(updated);
-    }
+    internal Task<Result<IReadOnlyList<AssistantConversationSummaryResponse>>> FilterDeletedListAsync(
+        Guid ownerUserId, Access currentAccess, IReadOnlyList<AssistantConversationSummaryResponse> items, CancellationToken ct) =>
+        reads.FilterDeletedListAsync(ownerUserId, currentAccess, items, ct);
 
     internal async Task<Result> AuthorizeQuickAsync(string key, IReadOnlyList<AssistantLinkResponse> links, CancellationToken ct)
     {
@@ -155,7 +97,7 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
             AssistantRouteKey.BusinessFormPersonData => (Access.Business, Permissions.Forms.PersonDataManage),
             AssistantRouteKey.BusinessForms => (Access.Business, Permissions.Forms.Read),
             AssistantRouteKey.BusinessFormSettings => (Access.Business, Permissions.Forms.Read),
-            AssistantRouteKey.BusinessFormRecords => (Access.Business, Permissions.Forms.RecordsRead),
+            AssistantRouteKey.BusinessFormRecords or AssistantRouteKey.BusinessFormDocuments => (Access.Business, Permissions.Forms.RecordsRead),
             AssistantRouteKey.BusinessWhatsAppAgent or AssistantRouteKey.BusinessWhatsAppAttention
                 or AssistantRouteKey.BusinessWhatsAppAgents or AssistantRouteKey.BusinessWhatsAppAgentDetails or AssistantRouteKey.BusinessWhatsAppTeams => (Access.Business, Permissions.WhatsApp.Manage),
             AssistantRouteKey.BusinessWhatsAppUnanswered => (Access.Business, Permissions.WhatsApp.Manage),
@@ -170,7 +112,7 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
         };
         var module = link.RouteKey switch
         {
-            AssistantRouteKey.BusinessFormSettings or AssistantRouteKey.BusinessFormRecords => "forms",
+            AssistantRouteKey.BusinessFormSettings or AssistantRouteKey.BusinessFormRecords or AssistantRouteKey.BusinessFormDocuments => "forms",
             AssistantRouteKey.BusinessWhatsAppAgent or AssistantRouteKey.BusinessWhatsAppAttention
                 or AssistantRouteKey.BusinessWhatsAppAgents or AssistantRouteKey.BusinessWhatsAppAgentDetails or AssistantRouteKey.BusinessWhatsAppTeams => "whatsapp",
             AssistantRouteKey.BusinessWhatsAppUnanswered => "whatsapp",

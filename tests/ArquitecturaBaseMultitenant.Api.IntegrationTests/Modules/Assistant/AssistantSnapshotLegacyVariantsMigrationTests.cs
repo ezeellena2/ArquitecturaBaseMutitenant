@@ -37,7 +37,7 @@ public sealed class AssistantSnapshotLegacyVariantsMigrationTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(3));
         var ct = deadline.Token;
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         using var ownerClient = AssistantTestData.Client(factory);
         using var targetClient = AssistantTestData.Client(factory);
@@ -285,7 +285,8 @@ public sealed class AssistantSnapshotLegacyVariantsMigrationTests
             var builder = ActivatorUtilities.CreateInstance<AssistantQuickPreparationBuilder>(services, context);
             var prepared = await builder.PrepareAsync(value.QuickKey, value.Input, ct);
             Assert.True(prepared.IsSuccess, prepared.Error.Code); Assert.NotNull(prepared.Value.Existing); Assert.Null(prepared.Value.Composition);
-            var writer = ActivatorUtilities.CreateInstance<AssistantConversationWriter>(services, context);
+            var guard = ActivatorUtilities.CreateInstance<AssistantConversationWriteGuard>(services, context);
+            var writer = ActivatorUtilities.CreateInstance<AssistantConversationWriter>(services, guard);
             var beforeMessages = value.Actor.Access == Access.Platform
                 ? await db.Set<PlatformAssistantMessage>().CountAsync(row => row.ConversationId == upgraded.ConversationId, ct)
                 : await db.Set<AssistantMessage>().CountAsync(row => row.ConversationId == upgraded.ConversationId, ct);

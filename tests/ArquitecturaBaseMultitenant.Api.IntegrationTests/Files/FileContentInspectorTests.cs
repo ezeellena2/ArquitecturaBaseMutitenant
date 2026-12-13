@@ -11,83 +11,165 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Files;
 
 public sealed class FileContentInspectorTests
 {
-    private readonly FileContentInspector inspector = new();
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly FileContentInspector inspector = PdfInspectionTestFactory.CreateInspector();
 
     [Theory]
     [InlineData("word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml", FileMediaTypes.WordOpenXml)]
     [InlineData("xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml", FileMediaTypes.ExcelOpenXml)]
     [InlineData("ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml", FileMediaTypes.PowerPointOpenXml)]
-    public void Open_xml_requires_the_declared_main_part(string part, string contentType, string mediaType)
+    public async Task Open_xml_requires_the_declared_main_part(string part, string contentType, string mediaType)
     {
         using var valid = OfficeArchive(part, contentType);
         using var noPart = OfficeArchive(part, contentType, addPart: false);
         using var malformed = OfficeArchive(part, contentType, mainXml: ValidOfficeRoot(part) + "<unfinished");
         using var wrongType = OfficeArchive(part, contentType, mainXml: "<document />");
-        Assert.Equal(mediaType, inspector.Inspect(valid)?.MediaType);
-        Assert.Null(inspector.Inspect(noPart));
-        Assert.Null(inspector.Inspect(malformed));
-        Assert.Null(inspector.Inspect(wrongType));
+        Assert.Equal(mediaType, (await inspector.InspectAsync(valid, Ct))?.MediaType);
+        Assert.Null(await inspector.InspectAsync(noPart, Ct));
+        Assert.Null(await inspector.InspectAsync(malformed, Ct));
+        Assert.Null(await inspector.InspectAsync(wrongType, Ct));
     }
 
     [Fact]
-    public void Office_manifest_is_bounded()
+    public async Task Office_manifest_is_bounded()
     {
         using var large = OfficeArchive("word/document.xml",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml", padding: 65_537);
-        Assert.Null(inspector.Inspect(large));
+        Assert.Null(await inspector.InspectAsync(large, Ct));
     }
 
     [Theory]
     [InlineData("WordDocument", FileMediaTypes.Word)]
     [InlineData("Workbook", FileMediaTypes.Excel)]
     [InlineData("PowerPoint Document", FileMediaTypes.PowerPoint)]
-    public void Compound_documents_are_identified_by_their_streams(string part, string mediaType)
+    public async Task Compound_documents_are_identified_by_their_streams(string part, string mediaType)
     {
         using var valid = CompoundArchive(part);
-        Assert.Equal(mediaType, inspector.Inspect(valid)?.MediaType);
+        Assert.Equal(mediaType, (await inspector.InspectAsync(valid, Ct))?.MediaType);
         Assert.True(valid.CanRead);
     }
 
     [Fact]
-    public void Damaged_and_encrypted_compound_documents_are_rejected()
+    public async Task Damaged_and_encrypted_compound_documents_are_rejected()
     {
         using var encrypted = CompoundArchive("EncryptionInfo", "EncryptedPackage", "WordDocument");
         using var damaged = new MemoryStream([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]);
-        Assert.Null(inspector.Inspect(encrypted));
-        Assert.Null(inspector.Inspect(damaged));
+        Assert.Null(await inspector.InspectAsync(encrypted, Ct));
+        Assert.Null(await inspector.InspectAsync(damaged, Ct));
     }
 
     [Theory]
     [InlineData("WordDocument")]
     [InlineData("Workbook")]
     [InlineData("PowerPoint Document")]
-    public void Passwords_on_older_office_formats_are_rejected(string part)
+    public async Task Passwords_on_older_office_formats_are_rejected(string part)
     {
         using var document = CompoundArchive(true, part);
-        Assert.Null(inspector.Inspect(document));
+        Assert.Null(await inspector.InspectAsync(document, Ct));
     }
 
     [Fact]
-    public void Text_must_be_utf8_without_nul()
+    public async Task Text_must_be_utf8_without_nul()
     {
         using var valid = new MemoryStream(Encoding.UTF8.GetBytes("Año próximo"));
         using var binary = new MemoryStream([0x41, 0x00, 0x42]);
         using var invalidUtf8 = new MemoryStream([0xff, 0xfe]);
-        Assert.Equal(FileMediaTypes.PlainText, inspector.Inspect(valid)?.MediaType);
-        Assert.Null(inspector.Inspect(binary));
-        Assert.Null(inspector.Inspect(invalidUtf8));
+        Assert.Equal(FileMediaTypes.PlainText, (await inspector.InspectAsync(valid, Ct))?.MediaType);
+        Assert.Null(await inspector.InspectAsync(binary, Ct));
+        Assert.Null(await inspector.InspectAsync(invalidUtf8, Ct));
     }
 
     [Fact]
-    public void Pdf_requires_a_readable_document_without_encryption()
+    public async Task Private_buffer_can_be_read_through_its_handle_and_is_removed_when_closed()
+    {
+        var bytes = "%PDF-1.7\n"u8.ToArray();
+        var actual = new byte[bytes.Length];
+        string path;
+        await using (var file = PrivateFileBuffer.Create())
+        {
+            path = file.Name;
+            if (!OperatingSystem.IsWindows()) Assert.False(File.Exists(path));
+            await file.WriteAsync(bytes, Ct);
+            file.Position = 0;
+            await file.ReadExactlyAsync(actual, Ct);
+        }
+        Assert.Equal(bytes, actual);
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task Pdf_requires_a_readable_document_without_encryption()
     {
         using var plain = Pdf(password: null);
         using var encrypted = Pdf("privado");
         using var truncated = new MemoryStream("%PDF-1.7\n"u8.ToArray());
-        Assert.Equal(FileMediaTypes.Pdf, inspector.Inspect(plain)?.MediaType);
-        Assert.Null(inspector.Inspect(encrypted));
-        Assert.Null(inspector.Inspect(truncated));
+        Assert.Equal(FileMediaTypes.Pdf, (await inspector.InspectAsync(plain, Ct))?.MediaType);
+        Assert.Null(await inspector.InspectAsync(encrypted, Ct));
+        Assert.Null(await inspector.InspectAsync(truncated, Ct));
         Assert.True(plain.CanRead);
+    }
+
+    [Fact]
+    public async Task Private_review_can_keep_a_password_pdf_without_reading_it()
+    {
+        using var encrypted = Pdf("prueba-protegida");
+        Assert.Null(await inspector.InspectAsync(encrypted, Ct));
+        Assert.Equal(FileMediaTypes.Pdf, (await inspector.InspectForPrivateDocumentReviewAsync(encrypted, Ct))?.MediaType);
+        encrypted.Position = 0;
+        var reader = PdfInspectionTestFactory.CreateReader();
+        var protectedPdf = await reader.InspectAsync(encrypted, Ct);
+        Assert.Equal(PdfInspectionKind.RequiresPassword, protectedPdf.Kind);
+        Assert.Equal(0, protectedPdf.PageCount);
+
+        using var restricted = Pdf(password: null, ownerPassword: "sólo-restricciones");
+        Assert.Null(await inspector.InspectAsync(restricted, Ct));
+        Assert.Equal(FileMediaTypes.Pdf, (await inspector.InspectForPrivateDocumentReviewAsync(restricted, Ct))?.MediaType);
+        restricted.Position = 0;
+        var pages = await reader.InspectAsync(restricted, Ct);
+        Assert.Equal(PdfInspectionKind.RestrictionsOnly, pages.Kind);
+        Assert.Equal(1, pages.PageCount);
+
+        using var truncated = new MemoryStream("%PDF-1.7\n"u8.ToArray());
+        Assert.Null(await inspector.InspectForPrivateDocumentReviewAsync(truncated, Ct));
+    }
+
+    [Fact]
+    public async Task A_failed_worker_cannot_accept_a_pdf()
+    {
+        using var plain = Pdf(password: null);
+        plain.Position = 0;
+        var failingWorker = new BoundedPdfReader(typeof(PdfDocument).Assembly.Location);
+        Assert.Equal(PdfInspectionKind.Invalid, (await failingWorker.InspectAsync(plain, Ct)).Kind);
+        Assert.True(plain.CanRead);
+    }
+
+    [Fact]
+    public async Task The_deadline_interrupts_the_pipe_and_leaves_room_for_the_next_pdf()
+    {
+        using var stalled = new StalledPdfInput();
+        var bounded = PdfInspectionTestFactory.CreateReader(TimeSpan.FromSeconds(3));
+        Assert.Equal(PdfInspectionKind.LimitExceeded, (await bounded.InspectAsync(stalled, Ct)).Kind);
+        Assert.True(stalled.Started);
+        Assert.True(stalled.CanRead);
+
+        using var plain = Pdf(password: null);
+        Assert.Equal(FileMediaTypes.Pdf, (await inspector.InspectAsync(plain, Ct))?.MediaType);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Only_private_document_review_retains_a_pdf_whose_inspection_exceeded_its_limit(bool privateReview)
+    {
+        using var stalled = new StalledPdfInput(provideHeader: true);
+        var bounded = new FileContentInspector(PdfInspectionTestFactory.CreateReader(TimeSpan.FromSeconds(3)));
+
+        var inspection = privateReview
+            ? await bounded.InspectForPrivateDocumentReviewAsync(stalled, Ct)
+            : await bounded.InspectAsync(stalled, Ct);
+
+        Assert.True(stalled.Started);
+        Assert.Equal(privateReview ? FileMediaTypes.Pdf : null, inspection?.MediaType);
     }
 
     [Theory]
@@ -95,7 +177,7 @@ public sealed class FileContentInspectorTests
     [InlineData("mp42", "vide", FileMediaTypes.VideoMp4)]
     [InlineData("3gp5", "vide", FileMediaTypes.Video3Gpp)]
     [InlineData("qt  ", "vide", null)]
-    public void Iso_media_type_comes_from_the_container_and_track(string brand, string track, string? expected)
+    public async Task Iso_media_type_comes_from_the_container_and_track(string brand, string track, string? expected)
     {
         var header = new byte[8];
         Encoding.ASCII.GetBytes(brand, header);
@@ -103,7 +185,7 @@ public sealed class FileContentInspectorTests
         Encoding.ASCII.GetBytes(track, handler.AsSpan(8));
         var tracks = Box("moov", Box("trak", Box("mdia", Box("hdlr", handler))));
         using var input = new MemoryStream([.. Box("ftyp", header), .. tracks]);
-        Assert.Equal(expected, inspector.Inspect(input)?.MediaType);
+        Assert.Equal(expected, (await inspector.InspectAsync(input, Ct))?.MediaType);
     }
 
     [Fact]
@@ -111,18 +193,18 @@ public sealed class FileContentInspectorTests
     {
         using var oversized = new MemoryStream(Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAQAEAAAABCAIAAAAyoyvgAAAAC0lEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII="));
-        Assert.Null(inspector.Inspect(oversized));
+        Assert.Null(await inspector.InspectAsync(oversized, Ct));
         Assert.Null(await inspector.CreateThumbnailAsync(oversized, TestContext.Current.CancellationToken));
 
         using var bitmap = new SKBitmap(480, 240);
         bitmap.Erase(SKColors.Blue);
         using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
         using var image = png.AsStream();
-        Assert.Equal(480, inspector.Inspect(image)?.Width);
+        Assert.Equal(480, (await inspector.InspectAsync(image, Ct))?.Width);
         await using var thumbnail = await inspector.CreateThumbnailAsync(image, TestContext.Current.CancellationToken);
         Assert.NotNull(thumbnail);
         var thumbnailInfo = Assert.IsType<ArquitecturaBaseMultitenant.Application.Models.Files.FileContentInspection>(
-            inspector.Inspect(thumbnail));
+            await inspector.InspectAsync(thumbnail, Ct));
         Assert.Equal(FileMediaTypes.Jpeg, thumbnailInfo.MediaType);
         Assert.Equal(320, thumbnailInfo.Width);
         Assert.Equal(160, thumbnailInfo.Height);
@@ -141,19 +223,38 @@ public sealed class FileContentInspectorTests
         portrait.Write([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x49, 0x49, 42, 0, 8, 0, 0, 0,
             1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0]);
         portrait.Write(original.AsSpan(2));
-        Assert.Equal(240, inspector.Inspect(portrait)?.Width);
+        Assert.Equal(240, (await inspector.InspectAsync(portrait, Ct))?.Width);
         await using var thumbnail = await inspector.CreateThumbnailAsync(portrait, TestContext.Current.CancellationToken);
         Assert.NotNull(thumbnail);
-        var frame = inspector.Inspect(thumbnail);
+        var frame = await inspector.InspectAsync(thumbnail, Ct);
         Assert.Equal(160, frame?.Width);
         Assert.Equal(320, frame?.Height);
     }
 
-    private static MemoryStream Pdf(string? password)
+    private sealed class StalledPdfInput(bool provideHeader = false) : MemoryStream("%PDF-1.7\n"u8.ToArray())
+    {
+        private bool _headerRead;
+        public bool Started { get; private set; }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (provideHeader && !_headerRead)
+            {
+                _headerRead = true;
+                return await base.ReadAsync(buffer, cancellationToken);
+            }
+            Started = true;
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
+        }
+    }
+
+    private static MemoryStream Pdf(string? password, string? ownerPassword = null)
     {
         using var document = new PdfDocument();
         document.AddPage();
         if (password is not null) document.SecuritySettings.UserPassword = password;
+        if (ownerPassword is not null) document.SecuritySettings.OwnerPassword = ownerPassword;
         var output = new MemoryStream();
         document.Save(output, closeStream: false);
         return output;

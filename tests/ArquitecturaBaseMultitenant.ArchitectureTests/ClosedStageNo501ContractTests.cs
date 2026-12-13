@@ -23,31 +23,7 @@ public sealed class ClosedStageNo501ContractTests
     // Rutas temporales publicadas en la K1 de una etapa abierta (clave: "VERBO /api/..." -> número de etapa).
     // Apenas la etapa entra en HarnessStage.ClosedStages (o apenas el método deja de devolver ContractErrors.NotImplemented),
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
-    private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
-    {
-        ["POST /api/organization/forms/documents/search"] = 25,
-        ["POST /api/organization/forms/documents/facets"] = 25,
-        ["POST /api/organization/forms/documents/options/senders"] = 25,
-        ["GET /api/organization/forms/documents/{id}"] = 25,
-        ["GET /api/organization/forms/documents/{id}/content"] = 25,
-        ["PUT /api/organization/forms/documents/{id}"] = 25,
-        ["POST /api/organization/forms/documents/{id}/reading"] = 25,
-        ["POST /api/organization/forms/documents/{id}/discard"] = 25,
-        ["POST /api/organization/forms/documents/{id}/reopen"] = 25,
-        ["POST /api/organization/forms/documents/{id}/record"] = 25,
-        ["POST /api/organization/forms/documents/{id}/form-proposal"] = 25,
-        ["POST /api/organization/forms/documents/{id}/form-drafts"] = 25,
-        ["POST /api/organization/forms/assistant-proposals"] = 25,
-        ["POST /api/organization/forms/catalogs/assistant-proposals"] = 25,
-        ["POST /api/organization/forms/catalogs/{id}/approval"] = 25,
-        ["DELETE /api/organization/forms/catalogs/{id}"] = 25,
-        ["GET /api/organization/forms/{id}/reading/stats"] = 25,
-        ["GET /api/organization/forms/{id}/reading/examples"] = 25,
-        ["POST /api/organization/assistant/audio"] = 25,
-        ["GET /api/organization/assistant/audio/{requestId}"] = 25,
-        ["GET /api/organization/assistant/audio/{requestId}/file"] = 25,
-
-    };
+    private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal);
 
     private static readonly Lazy<HashSet<string>> TemporaryPlaceholderKeys = new(() =>
     {

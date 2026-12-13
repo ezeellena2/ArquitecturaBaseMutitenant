@@ -29,9 +29,37 @@ internal sealed class FormTemplateDraftBuilder(FormLogicPolicy logic)
         if (parsed.IsFailure) return parsed.Error;
         var sealedQuestions = await logic.SealCurrenciesAsync(parsed.Value, null, ct);
         if (sealedQuestions.IsFailure) return sealedQuestions.Error;
-        return FormDraft.FromTemplateInputs(draft.Audience, draft.SubmitLabel, sealedQuestions.Value,
+        var built = FormDraft.FromTemplateInputs(draft.Audience, draft.SubmitLabel, sealedQuestions.Value,
             [.. draft.Titles.Select(title => new FormDraftTitleInput(title.TitleId, title.Text, title.Start))]);
+        if (built.IsFailure || draft.Reading is null) return built;
+
+        var reading = draft.Reading.ToReading();
+        for (var index = 0; index < reading.Fields.Count; index++)
+        {
+            if (reading.Fields[index]?.CatalogMatch is not { CatalogFieldId: { } fieldId } match) continue;
+            if (!draft.Catalogs.Any(catalog => catalog.CatalogRef == match.CatalogId && catalog.Fields.Any(field => field.Id == fieldId)))
+                return FormDraftErrors.ReadingInvalid($"reading.fields.{index}.catalogMatch");
+        }
+        if (catalogIds is not null)
+            reading = reading with { Fields = [.. reading.Fields.Select(field => RemapReadingField(field, catalogIds))] };
+        var validated = FormReadingPolicy.Validate(reading, built.Value);
+        if (validated.IsFailure) return validated.Error;
+        var configured = validated.Value;
+        if (optionIds is not null)
+            configured = configured with
+            {
+                Fields = [.. configured.Fields.Select(field => field with
+                {
+                    LockedValidations = field.Validations.Count > 0 ? field.Validations : null,
+                })],
+            };
+        return built.Value with { Reading = configured };
     }
+
+    private static FormReadingField RemapReadingField(FormReadingField field, IReadOnlyDictionary<Guid, Guid> catalogs) =>
+        field?.CatalogMatch is { } match && catalogs.TryGetValue(match.CatalogId, out var newId)
+            ? field with { CatalogMatch = match with { CatalogId = newId } }
+            : field!;
 
     private static Result<IReadOnlyList<FormDraftQuestionInput>> ReadQuestions(IReadOnlyList<FormTemplateQuestion> questions,
         IReadOnlyDictionary<Guid, Guid>? catalogIds, Dictionary<Guid, Dictionary<string, Guid>>? optionIds)

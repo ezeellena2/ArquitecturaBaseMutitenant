@@ -1,0 +1,195 @@
+{
+  "examples": [
+    {
+      "name": "Propuesta con reconocimiento, preguntas y una muestra del documento",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 200,
+      "body": {
+        "proposalId": "00000000-0000-4000-8000-000000000001",
+        "content": {
+          "name": "Acta de visita",
+          "prefix": "ACT",
+          "submitLabel": "Registrar",
+          "audience": "Employees",
+          "questions": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000002",
+              "type": "ShortText",
+              "label": "Sector",
+              "help": null,
+              "required": true,
+              "maxLength": null,
+              "decimals": null,
+              "minSelections": null,
+              "maxSelections": null,
+              "catalogId": null,
+              "presentation": null,
+              "options": [],
+              "recipientFilters": null
+            }
+          ],
+          "titles": [],
+          "reading": {
+            "recognition": "Acta de visita con sector",
+            "writtenByAi": true,
+            "fields": [
+              {
+                "fieldId": "00000000-0000-4000-8000-000000000002",
+                "data": "Sector visitado",
+                "validations": [],
+                "catalogMatch": null
+              }
+            ],
+            "duplicateFieldIds": [],
+            "attachmentFieldId": null
+          },
+          "samples": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000002",
+              "label": "Sector",
+              "state": "Read",
+              "proposed": {
+                "kind": "text",
+                "text": "Sector A"
+              },
+              "current": null,
+              "validationCodes": []
+            }
+          ]
+        },
+        "similarTemplate": null
+      }
+    },
+    {
+      "name": "Propuesta reemplazada por otra del mismo documento",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esa propuesta se reemplazó por una más nueva.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Proposal.Replaced"
+      }
+    },
+    {
+      "name": "Propuesta que pertenece a otro documento",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esa propuesta ya no está disponible.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Proposal.NotFound"
+      }
+    },
+    {
+      "name": "Plantilla de origen que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.NotFound"
+      }
+    },
+    {
+      "name": "Borrador de un acta con lectura propuesta por la IA",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "Acta de visita",
+        "prefix": "ACT",
+        "prefixLocked": false,
+        "audience": "Employees",
+        "submitLabel": "Registrar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000004",
+            "type": "ShortText",
+            "label": "Sector",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          }
+        ],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": false,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 1,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null,
+        "maxFileMiB": 25,
+        "reading": {
+          "recognition": "Acta de visita con sector",
+          "writtenByAi": true,
+          "fields": [
+            {
+              "fieldId": "00000000-0000-4000-8000-000000000004",
+              "data": "Sector visitado",
+              "validations": [],
+              "catalogMatch": null
+            }
+          ],
+          "duplicateFieldIds": [],
+          "attachmentFieldId": null
+        },
+        "readingTemplate": null,
+        "whatsAppConnected": false
+      }
+    },
+    {
+      "name": "Creación sin acceso vigente a la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No atendés la bandeja de donde llegó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.InboxForbidden"
+      }
+    },
+    {
+      "name": "Propuesta sin permiso para atender la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No atendés la bandeja de donde llegó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.InboxForbidden"
+      }
+    }
+  ]
+}

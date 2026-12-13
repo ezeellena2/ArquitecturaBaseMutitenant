@@ -1,3 +1,3 @@
-Pruebas de unidad: Services.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
-Copiá de [AccessSwitchPolicyTests.cs](Auth/AccessSwitchPolicyTests.cs).
+Pruebas de los servicios, un subdirectorio por área.
+Leé [tests](../../../docs/rules/tests.md).
+Copiá de [RoleServiceWriteTests.cs](Roles/RoleServiceWriteTests.cs).

@@ -28,6 +28,8 @@ internal sealed class QueuedMessageBacklog(DatabaseConnections connections)
             throw new ArgumentException($"'{queue}' is not a valid queue name.", nameof(queue));
         }
 
-        return $"SELECT EXISTS (SELECT 1 FROM \"{QueuesRegistration.SchemaName}\".\"wolverine_queue_{queue}\")";
+        // Wolverine traduce los guiones del nombre lógico a guiones bajos en PostgreSQL.
+        var physicalQueue = queue.Replace('-', '_');
+        return $"SELECT EXISTS (SELECT 1 FROM \"{QueuesRegistration.SchemaName}\".\"wolverine_queue_{physicalQueue}\")";
     }
 }

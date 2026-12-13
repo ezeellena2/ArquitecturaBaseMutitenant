@@ -262,6 +262,28 @@ public sealed partial class MigrationSqlTests
     }
 
     [Theory]
+    [InlineData("20261212145203_FormReadingEvidence.cs", "Down", "FormDocuments", "IX_FormDocuments_ReadingEvidence", true)]
+    [InlineData("20261212145203_FormReadingEvidence.cs", "Up", "FormDocuments", "IX_FormDocuments_ReadingEvidence", false)]
+    [InlineData("20261212145203_FormReadingEvidence.cs", "Down", "FormDocuments", "IX_AnotherIndex", false)]
+    [InlineData("20261212145203_FormReadingEvidence.cs", "Down", "FormRecords", "IX_FormDocuments_ReadingEvidence", false)]
+    [InlineData("20261213010000_AnotherMigration.cs", "Down", "FormDocuments", "IX_FormDocuments_ReadingEvidence", false)]
+    public void Reading_evidence_atomically_drops_only_its_index_when_reverting(
+        string file, string method, string table, string name, bool expected)
+    {
+        var source = $$"""
+            public partial class FormReadingEvidence : Migration
+            {
+                protected override void {{method}}(MigrationBuilder migrationBuilder)
+                {
+                    migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
+                    migrationBuilder.DropIndex(name: "{{name}}", table: "{{table}}", schema: "tenant");
+                }
+            }
+            """;
+        Assert.Equal(expected, FindSafetyViolations(file, source).Count == 0);
+    }
+
+    [Theory]
     [InlineData("""migrationBuilder.AddUniqueConstraint("AK_Orders_Code", "Orders", "Code", schema: "tenant");""", "AddUniqueConstraint")]
     [InlineData("""migrationBuilder.AddPrimaryKey("PK_Orders", "Orders", "Id", schema: "tenant");""", "AddPrimaryKey")]
     public void Safety_validator_rejects_keys_that_build_their_index_with_the_table_taken(string operation, string expectedOperation)
@@ -1366,7 +1388,8 @@ public sealed partial class MigrationSqlTests
         var indexName = TryReadStringArg(invocation, scan.Constants, 0, "name") ?? "<sin nombre>";
         if (TryReadTable(scan, invocation, 1, "table", 2, out var table)
             && (scan.CreatedTables.Contains(table) || scan.DroppedTables.Contains(table)
-                || scan.IsFlowSessionIndexRollback(table, indexName) || scan.IsFormWakeupIndexRollback(table, indexName)))
+                || scan.IsFlowSessionIndexRollback(table, indexName) || scan.IsFormWakeupIndexRollback(table, indexName)
+                || scan.IsFormReadingEvidenceIndexRollback(table, indexName)))
         {
             return;
         }
@@ -1974,6 +1997,11 @@ public sealed partial class MigrationSqlTests
         public bool IsFormWakeupIndexRollback(TableRef table, string indexName) =>
             fileName == "20261212141900_FormActionWakeupDiscovery.cs" && methodName == "Down"
             && table == new TableRef("tenant", "FormActionExecutions") && indexName == "IX_FormActionExecutions_StalledNoticeReady";
+
+        // La guarda de la evidencia ya tomó la tabla. Si se niega, el índice sigue disponible.
+        public bool IsFormReadingEvidenceIndexRollback(TableRef table, string indexName) =>
+            fileName == "20261212145203_FormReadingEvidence.cs" && methodName == "Down"
+            && table == new TableRef("tenant", "FormDocuments") && indexName == "IX_FormDocuments_ReadingEvidence";
 
         public void Violation(string message) => violations.Add($"{fileName} ({methodName}): {message}");
 

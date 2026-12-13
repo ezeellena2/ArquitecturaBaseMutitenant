@@ -1,0 +1,98 @@
+{
+  "examples": [
+    {
+      "name": "Formulario creado desde el Inicio",
+      "method": "POST",
+      "path": "/api/organization/forms/assistant-proposals",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Control de equipos",
+        "prefix": "CEQ",
+        "prefixLocked": false,
+        "audience": "Employees",
+        "submitLabel": "Registrar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000002",
+            "type": "ShortText",
+            "label": "Equipo revisado",
+            "help": null,
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          }
+        ],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": false,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 1,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null,
+        "maxFileMiB": 25,
+        "readingTemplate": null,
+        "whatsAppConnected": false
+      }
+    },
+    {
+      "name": "Catálogo pendiente de aprobación creado desde el Inicio",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/assistant-proposals",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "Motivos de devolución",
+        "description": null,
+        "source": "Manual",
+        "valueType": "Text",
+        "filters": null,
+        "roles": null,
+        "companies": null,
+        "sample": null,
+        "isActive": false,
+        "usable": false,
+        "unusableReason": null,
+        "canManage": true,
+        "itemCounts": {
+          "total": 1,
+          "active": 1
+        },
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 2,
+        "fields": [],
+        "presentation": {
+          "title": [
+            "text"
+          ],
+          "description": [
+            "detail"
+          ]
+        },
+        "presentationIssues": {
+          "count": 0,
+          "examples": []
+        },
+        "usedByCount": 0,
+        "proposal": {
+          "requestedBy": null,
+          "channel": "home",
+          "requestedAtUtc": "2026-11-27T12:00:00Z"
+        },
+        "isProposal": true
+      }
+    }
+  ]
+}

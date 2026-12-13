@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,7 +16,10 @@ internal sealed class AssistantProposalConfiguration : IEntityTypeConfiguration<
     {
         AssistantConversationMapping.ConfigureMessageItem(builder, "AssistantProposals");
         builder.Property(value => value.Kind).HasMaxLength(TextLimits.ShortName).IsRequired();
-        builder.Property(value => value.ActionId).HasMaxLength(AssistantProposal.ActionIdLength).IsRequired();
+        builder.Property(value => value.ActionId).HasMaxLength(AssistantProposal.ActionIdLength);
+        builder.Property(value => value.Content).HasColumnType("jsonb");
+        builder.ToTable("AssistantProposals", Schemas.Tenant, table => table.HasCheckConstraint("CK_AssistantProposals_KindContent",
+            "(\"Kind\" = 'Action' AND \"ActionId\" IS NOT NULL AND \"ActionVersion\" IS NOT NULL AND \"Content\" IS NULL) OR (\"Kind\" IN ('Form', 'Catalog', 'CatalogImport') AND \"ActionId\" IS NULL AND \"ActionVersion\" IS NULL AND jsonb_typeof(\"Content\") = 'object' AND \"Content\" IS NOT NULL)"));
         builder.Property(value => value.Values).HasColumnType("jsonb").IsRequired();
         builder.Property(value => value.BaseVersion).HasConversion<long?>().HasColumnType("bigint");
         builder.Property(value => value.State).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();

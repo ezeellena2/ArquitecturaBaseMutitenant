@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Actions;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
@@ -23,9 +24,22 @@ public sealed class ConversationActionCatalogTests
         var catalog = new ConversationActionCatalog(strategies);
         var es = catalog.Seal(Config(cases), StructuredConversationInbox.Customers, ConversationInputKind.Text, [offer], "es-AR");
         var en = catalog.Seal(Config(cases), StructuredConversationInbox.Customers, ConversationInputKind.Text, [offer], "en");
-        Assert.Equal(Enum.GetValues<ConversationActionKind>(), es.Actions.Select(action => action.Kind));
+        Assert.Equal(strategies.Where(action => action.CanSealInCaseMenu).Select(action => action.Kind), es.Actions.Select(action => action.Kind));
         Assert.Equal(es.Actions.Count, en.Actions.Count);
         Assert.All(es.Actions.Zip(en.Actions), labels => Assert.NotEqual(labels.First.Description, labels.Second.Description));
+        Assert.All(strategies, action => Assert.NotEqual(WhatsAppTexts.Get(action.DescriptionKey, "es-AR"), WhatsAppTexts.Get(action.DescriptionKey, "en")));
+    }
+
+    [Fact]
+    public void Ordinary_assistant_case_cannot_offer_or_request_authoring()
+    {
+        var authoring = Case(ConversationActionKind.ProposeAuthoring, 0, ConversationCaseAudience.Both);
+        var config = Config([authoring]);
+        var catalog = new ConversationActionCatalog(Strategies());
+        var menu = catalog.Seal(config, StructuredConversationInbox.Customers, ConversationInputKind.Text, [], "es-AR");
+        Assert.DoesNotContain(menu.Actions, action => action.Kind == ConversationActionKind.ProposeAuthoring);
+        Assert.DoesNotContain(authoring.Id, menu.CaseIds);
+        Assert.True(catalog.Plan(Turn(menu, []), menu, config, new([Proposed(authoring)]), Limits).IsFailure);
     }
 
     [Fact]
@@ -96,7 +110,7 @@ public sealed class ConversationActionCatalogTests
 
     private static IConversationAction[] Strategies() =>
         [new OfferFormConversationAction(), new ExactReplyConversationAction(), new AnswerFromKnowledgeConversationAction(),
-        new AskButtonsConversationAction(), new HandoffConversationAction(), new IgnoreConversationAction()];
+        new AskButtonsConversationAction(), new HandoffConversationAction(), new IgnoreConversationAction(), new ProposeAuthoringConversationAction()];
 
     private static ConversationAgentConfig Config(IReadOnlyList<ConversationAgentCase> cases) =>
         new(new("Atención", "", "", "", "", "", "Te paso con una persona."), cases, new(Limits, Limits), 1, null, null);

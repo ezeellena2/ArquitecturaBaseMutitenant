@@ -10,7 +10,7 @@ public sealed class PdfLibraryBoundaryTests
     private const string Assistant = Prefix + "Modules.Assistant.Export.AssistantExportRenderer";
     private const string Forms = Prefix + "Modules.Forms.FormPdfRenderer";
     private const string Inspection = Prefix + "Files.FileDocumentInspection";
-    private const string Intake = Prefix + "Files.FileContentInspector";
+    private const string InspectionWorker = Prefix + "Files.PdfInspectionWorker";
     private const string DocumentModel = "MigraDoc.DocumentObjectModel.";
     private const string Renderer = "MigraDoc.Rendering.PdfDocumentRenderer";
 
@@ -48,6 +48,15 @@ public sealed class PdfLibraryBoundaryTests
             Unauthorized(example));
     }
 
+    [Fact]
+    public void Only_the_isolated_worker_calls_the_incoming_PDF_parser()
+    {
+        var calls = ProductionAssemblies.SelectMany(CallSites.Calls)
+            .Where(call => call.DeclaringType == Inspection && call.Method == "InspectPdf")
+            .Select(call => call.Owner).Distinct(StringComparer.Ordinal);
+        Assert.Equal([InspectionWorker], calls);
+    }
+
     private static string[] Unauthorized(IEnumerable<CallSites.TypeUse> uses) =>
         [.. uses.Where(use => (use.Type.StartsWith("MigraDoc.", StringComparison.Ordinal) || use.Type.StartsWith("PdfSharp.", StringComparison.Ordinal))
                 && !use.Owner.StartsWith(Common, StringComparison.Ordinal)
@@ -61,7 +70,5 @@ public sealed class PdfLibraryBoundaryTests
 
     private static bool IsIncomingFileInspection(CallSites.TypeUse use) =>
         (use.Owner == Inspection || use.Owner.StartsWith(Inspection + "+", StringComparison.Ordinal))
-        && use.Type.StartsWith("PdfSharp.Pdf.", StringComparison.Ordinal)
-        || (use.Owner == Intake || use.Owner.StartsWith(Intake + "+", StringComparison.Ordinal))
-        && use.Type == "PdfSharp.Pdf.IO.PdfReaderException";
+        && use.Type.StartsWith("PdfSharp.Pdf.", StringComparison.Ordinal);
 }

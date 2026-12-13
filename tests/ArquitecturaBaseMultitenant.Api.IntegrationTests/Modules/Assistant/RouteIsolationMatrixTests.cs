@@ -1,9 +1,14 @@
 using System.Net.Http.Headers;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Services.Files;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +23,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 /// </summary>
 public sealed partial class RouteIsolationMatrixTests
 {
+    private const string AssistantAudioRoot = "/api/organization/assistant/audio";
+
     private static readonly (string Side, Caller Caller, string Quick)[] AssistantSides =
     [
         ("me", Caller.Consumer, "my_signin"),
@@ -73,6 +80,10 @@ public sealed partial class RouteIsolationMatrixTests
         cases["POST /api/organization/assistant/reports/{reportid:guid}/export"] = Foreign(
             w => new(Caller.Business, ReportPath(w) + "/export", new { format = "csv" }));
 
+        static string ForeignAudio(World w) => $"{AssistantAudioRoot}/{w.B("assistant.organization.audio"):D}";
+        cases[$"GET {AssistantAudioRoot}/{{requestid:guid}}"] = Foreign(w => new(Caller.Business, ForeignAudio(w)));
+        cases[$"GET {AssistantAudioRoot}/{{requestid:guid}}/file"] = Foreign(w => new(Caller.Business, ForeignAudio(w) + "/file"));
+
         cases["PUT /api/platform/assistant/models/{id:guid}"] = Shared(PlatformWide);
         cases["GET /api/platform/tenants/{tenantid:guid}/assistant/policy"] = Shared(PlatformWide);
         cases["PUT /api/platform/tenants/{tenantid:guid}/assistant/policy"] = Shared(PlatformWide);
@@ -97,6 +108,8 @@ public sealed partial class RouteIsolationMatrixTests
 
         await ConversationAsync(world, "organization", world.OrganizationA, world.OwnerA.UserId, Access.Business, world.Own, null);
         await ConversationAsync(world, "organization", world.OrganizationB, world.OwnerB.UserId, Access.Business, world.Foreign, world.OrganizationMark);
+        var ownAudio = await SeedAudioAsync(factory, world.OrganizationA, world.OwnerA.UserId, "Grabación propia", 1);
+        world.Foreign["assistant.organization.audio"] = await SeedAudioAsync(factory, world.OrganizationB, world.OwnerB.UserId, world.OrganizationMark, 2);
         await ConversationAsync(world, "me", world.PersonalA, world.OwnerA.UserId, Access.Consumer, world.Own, null);
         await ConversationAsync(world, "me", world.PersonalB, world.OwnerB.UserId, Access.Consumer, world.Foreign, world.PersonMark);
         await PlatformConversationAsync(world, world.OperatorA.UserId, world.Own, null);
@@ -104,8 +117,35 @@ public sealed partial class RouteIsolationMatrixTests
         foreach (var (side, caller, _) in AssistantSides)
             world.OpenDoors.Add((caller, $"/api/{side}/assistant/conversations/{world.A($"assistant.{side}.conversation")}"));
         world.OpenDoors.Add((Caller.Business, $"/api/organization/assistant/proposals/{world.A("assistant.organization.proposal")}"));
+        world.OpenDoors.Add((Caller.Business, $"{AssistantAudioRoot}/{ownAudio:D}"));
+        world.OpenDoors.Add((Caller.Business, $"{AssistantAudioRoot}/{ownAudio:D}/file"));
         world.SeededTables.AddRange(["tenant.AssistantConversations", "tenant.AssistantMessages", "tenant.AssistantAttachments",
-            "tenant.AssistantProposals", "tenant.AssistantReports", "platform.PlatformAssistantConversations", "platform.PlatformAssistantTurns"]);
+            "tenant.AssistantProposals", "tenant.AssistantReports", "tenant.AssistantAudios", "tenant.StoredFiles",
+            "platform.PlatformAssistantConversations", "platform.PlatformAssistantTurns"]);
+    }
+
+    private static async Task<Guid> SeedAudioAsync(ApiFactory factory, Guid organizationId, Guid ownerId, string transcript, byte sample)
+    {
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(organizationId, TenantKind.Business);
+        using var source = new MemoryStream(AssistantAudioTests.Webm(sample));
+        var intake = services.GetRequiredService<IFileIntake>();
+        var received = await intake.IntakeAsync(AssistantAudio.FileUse, source, new DeclaredFile("audio", ByteLength: source.Length), source.Length, Ct);
+        var file = Assert.IsType<VerifiedFile>(received.File);
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var requestId = Guid.NewGuid();
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var stored = services.GetRequiredService<StoredFileWriter>().Add(file);
+            var audio = AssistantAudio.Create(Guid.NewGuid(), requestId, ownerId, stored.Id, "simulated", nowUtc, nowUtc.AddHours(1));
+            audio.Finish(transcript);
+            services.GetRequiredService<ApplicationDbContext>().Add(audio);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        await intake.ConfirmAsync(file, Ct);
+        return requestId;
     }
 
     /// <summary>

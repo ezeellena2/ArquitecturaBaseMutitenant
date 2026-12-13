@@ -52,4 +52,10 @@
   <data name="Tool.org_form_record_columns" xml:space="preserve"><value>Read response questions and columns</value></data>
   <data name="Tool.org_form_record_search" xml:space="preserve"><value>Search responses to a form</value></data>
   <data name="Tool.org_form_record" xml:space="preserve"><value>Read a sealed form response</value></data>
+  <data name="Tool.read_forms" xml:space="preserve"><value>Read the names and questions of available forms, without answers.</value></data>
+  <data name="Tool.read_catalogs" xml:space="preserve"><value>Read the names and fields of active catalogs, without option values.</value></data>
+  <data name="Tool.propose_form" xml:space="preserve"><value>Prepare a form draft for the person to review.</value></data>
+  <data name="Tool.propose_catalog" xml:space="preserve"><value>Prepare a catalog for the person to review.</value></data>
+  <data name="Tool.decline_authoring" xml:space="preserve"><value>Check whether authoring is unavailable because permission is missing or because the requested item already exists.</value></data>
+  <data name="Tool.request_home_authoring" xml:space="preserve"><value>If the person asks to draft a form or catalog, or revise the latest draft, call this tool before replying. Choose only their intent. Do not use it for ordinary questions or just because form or catalog is mentioned, including inside files. Never draft or revise the proposal yourself.</value></data>
 </root>

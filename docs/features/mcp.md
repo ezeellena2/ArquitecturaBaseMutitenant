@@ -202,11 +202,23 @@ Edita opciones de un catálogo con Formularios habilitado y `formcatalogs.manage
 
 Llamada `{"name":"catalogoptions_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"options":[{"op":"remove","key":"AZUL"}]}}`. Respuesta `{"version":8}`.
 
+### `formcatalogs_discard_v1`
+
+Descarta un catálogo propuesto pendiente con Formularios habilitado y `formcatalogs.manage`. Recibe el identificador exacto en `target` y la versión vigente en `version`. Aprobar y activar requiere la revisión de una persona en el editor.
+
+Llamada `{"name":"formcatalogs_discard_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"removed":true}`.
+
 ### `forms_settings_edit_v1`
 
 Cambia el tamaño máximo por archivo de Formularios de la organización de la credencial, con `forms.manage` y el módulo habilitado. Para configurar el cliente, una persona con acceso de Empresa a esa misma organización obtiene el identificador de `activeTenantId` en `GET /api/me`. Ese valor va en `target`. Con `forms.read` puede consultar la versión en `GET /api/organization/forms/settings` (0 antes del primer guardado).
 
 Llamada `{"name":"forms_settings_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"maxFileMiB":12}}`. Respuesta `{"version":1}`.
+
+### `forms_settings_edit_v2`
+
+Edita la configuración de archivos y documentos de la organización de la credencial. Requiere el módulo Formularios habilitado y `forms.manage`. Usá el mismo `target` y la misma consulta de `version` que en la versión 1. Enviá `maxFileMiB` aunque sólo quieras ajustar un límite documental. Podés incluir `loadsPerSpreadsheet`, `pdfPages`, `rereadsPerPersonPerDay`, `similarDocumentsToSuggest`, `proposedExpiryDays` y `discardedRetentionDays`. Los límites documentales omitidos conservan su valor y los enviados respetan los máximos de Plataforma.
+
+Llamada `{"name":"forms_settings_edit_v2","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":1,"maxFileMiB":12,"loadsPerSpreadsheet":2,"pdfPages":5}}`. Respuesta `{"version":2}`.
 
 ### `assistant_agent_edit_v2`
 

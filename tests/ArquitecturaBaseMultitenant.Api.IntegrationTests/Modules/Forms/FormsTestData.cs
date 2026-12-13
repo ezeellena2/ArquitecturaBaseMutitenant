@@ -31,14 +31,14 @@ internal static class FormsTestData
         factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
     /// <summary>Prende <c>forms</c> en la organización, como lo deja Plataforma, con su evento de seguridad.</summary>
-    internal static async Task EnableAsync(ApiFactory factory, Guid tenantId)
+    internal static async Task EnableAsync(WebApplicationFactory<Program> factory, Guid tenantId, string feature = "forms")
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             services.GetRequiredService<ITenantFeatureRepository>().Add(
-                TenantFeature.Create(tenantId, "forms", true, TenantFeatureSource.Manual, null).Value);
+                TenantFeature.Create(tenantId, feature, true, TenantFeatureSource.Manual, null).Value);
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System,
                 Guid.Empty, tenantId, "Forms fixture grant", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
             return Task.FromResult(Result.Success());
@@ -89,10 +89,14 @@ internal static class FormsTestData
         MemberAsync(factory, tenantId, permission is null ? [] : [permission]);
 
     /// <summary>Un miembro de la organización que entra como empresa, sin roles o con un rol que da exactamente esos permisos.</summary>
-    internal static async Task<HttpClient> MemberAsync(ApiFactory factory, Guid tenantId, params string[] permissions)
+    internal static Task<HttpClient> MemberAsync(ApiFactory factory, Guid tenantId, params string[] permissions) =>
+        MemberAsync(factory, factory, tenantId, permissions);
+
+    internal static async Task<HttpClient> MemberAsync(ApiFactory factory, WebApplicationFactory<Program> host, Guid tenantId,
+        params string[] permissions)
     {
-        var client = Client(factory);
-        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(host, client, Ct);
         var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
         await GrantAsync(factory, tenantId, memberId, permissions);
         await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);

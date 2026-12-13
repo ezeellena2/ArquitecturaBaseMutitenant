@@ -51,6 +51,11 @@ public sealed record StructuredRecordCapture(
     /// <summary>Campos malformados que el guardado rechaza cuando su condición los muestra.</summary>
     public IReadOnlySet<Guid> InvalidFieldIds { get; init; } = FrozenSet<Guid>.Empty;
     public Guid? SuggestedByRecordId { get; init; }
+    public Guid? SourceDocumentId { get; init; }
+    public Guid? SourceConversationId { get; init; }
+    public Guid? SourceAttachmentFieldId { get; init; }
+
+    public static string DocumentSourceKey(Guid documentId) => $"document:{documentId:D}";
 
     public override string ToString() => nameof(StructuredRecordCapture);
 }

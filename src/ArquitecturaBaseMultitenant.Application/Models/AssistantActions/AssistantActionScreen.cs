@@ -36,4 +36,6 @@ public enum AssistantActionScreen
     WhatsAppAgentDetails,
     WhatsAppAgents,
     WhatsAppTeamAssistant,
+    /// <summary>La bandeja de documentos recibidos y sus confirmaciones.</summary>
+    FormDocuments,
 }

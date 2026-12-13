@@ -1,3 +1,3 @@
-Adaptadores técnicos de Messaging / correo / Templates.
-Leé [docs/rules/textos-y-traducciones.md](../../../../../docs/rules/textos-y-traducciones.md).
+Plantillas HTML de los correos.
+Leé [textos-y-traducciones](../../../../../docs/rules/textos-y-traducciones.md).
 Copiá de [LoginCode.html](LoginCode.html).

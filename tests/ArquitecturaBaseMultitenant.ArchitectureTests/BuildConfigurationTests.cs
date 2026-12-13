@@ -13,7 +13,7 @@ public sealed partial class BuildConfigurationTests
     private static readonly Dictionary<string, (string Sha, string Version)> ActionPins =
         new Dictionary<string, (string, string)>(StringComparer.Ordinal)
         {
-            ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
+            ["checkout"] = ("3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
             ["setup-dotnet"] = ("67a3573c9a986a3f9c594539f4ab511d57bb3ce9", "v4.3.1"),
             ["setup-node"] = ("49933ea5288caeca8642d1e84afbd3f7d6820020", "v4.4.0"),
             ["upload-artifact"] = ("ea165f8d65b6e75b540449e92b4886f43607fa02", "v4.6.2"),
@@ -112,7 +112,12 @@ public sealed partial class BuildConfigurationTests
             return;
         }
 
-        AssertActionPins(File.ReadAllText(workflowPath), ["checkout", "setup-node"]);
+        // El front sigue en checkout v4.2.2: la suba a v7.0.1 (f747be02d) fue solo del back.
+        AssertActionPins(File.ReadAllText(workflowPath), ["checkout", "setup-node"],
+            new Dictionary<string, (string Sha, string Version)>(ActionPins, StringComparer.Ordinal)
+            {
+                ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
+            });
     }
 
     /// <summary>
@@ -273,8 +278,10 @@ public sealed partial class BuildConfigurationTests
         return sections;
     }
 
-    private static void AssertActionPins(string workflow, IReadOnlyCollection<string> expectedActions)
+    private static void AssertActionPins(string workflow, IReadOnlyCollection<string> expectedActions,
+        Dictionary<string, (string Sha, string Version)>? pins = null)
     {
+        pins ??= ActionPins;
         // Cada trabajo del CI usa sus acciones: la misma puede aparecer varias veces, siempre fijada al mismo commit.
         var matches = ActionReference().Matches(workflow);
         Assert.Equal(expectedActions.Order(StringComparer.Ordinal),
@@ -283,7 +290,7 @@ public sealed partial class BuildConfigurationTests
         {
             var action = match.Groups["action"].Value;
             Assert.Contains(action, expectedActions);
-            var expected = ActionPins[action];
+            var expected = pins[action];
             Assert.Equal(expected.Sha, match.Groups["sha"].Value);
             Assert.Equal(expected.Version, match.Groups["version"].Value);
         }

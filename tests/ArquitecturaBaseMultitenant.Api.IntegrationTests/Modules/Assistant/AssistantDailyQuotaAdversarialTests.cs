@@ -37,7 +37,7 @@ public sealed class AssistantDailyQuotaAdversarialTests
     [Fact]
     public async Task A_business_reservation_made_before_the_migration_still_returns_its_quota()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = AssistantTestData.Client(isolated);
         var account = await AccountJourney.RegisterAsync(isolated, client, Ct);

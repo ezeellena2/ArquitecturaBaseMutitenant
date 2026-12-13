@@ -34,7 +34,10 @@ internal sealed class FileIntake(
         if (buffered.Length == 0 || declared.ByteLength is { } length && length != buffered.Length)
             return FileIntakeResult.Rejected(FileIntakeRejection.InvalidLength);
         if (!MatchesHash(declared.Sha256, hash)) return FileIntakeResult.Rejected(FileIntakeRejection.HashMismatch);
-        if (inspector.Inspect(buffered) is not { } inspected)
+        var privateDocument = organizationId is not null && declared.PreservePdfForPrivateDocumentReview && declaredType == FileMediaTypes.Pdf;
+        var inspected = privateDocument
+            ? await inspector.InspectForPrivateDocumentReviewAsync(buffered, ct) : await inspector.InspectAsync(buffered, ct);
+        if (inspected is null)
             return FileIntakeResult.Rejected(FileIntakeRejection.Damaged);
         if (!definition.Types.TryGetValue(inspected.MediaType, out var typeLimit) || declaredType is not null && declaredType != inspected.MediaType)
             return FileIntakeResult.Rejected(FileIntakeRejection.UnsupportedType);

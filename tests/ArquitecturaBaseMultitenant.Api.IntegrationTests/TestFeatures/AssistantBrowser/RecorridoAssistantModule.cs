@@ -22,6 +22,8 @@ public static class RecorridoAssistantModule
             ["Assistant:IsolatedE2E"] = "true",
             ["Assistant:TurnWorkerEnabled"] = "true",
             ["Assistant:Channel:ProviderModelId"] = RecorridoChannelProvider.ModelId,
+            ["Assistant:Authoring:ProviderModelId"] = RecorridoChannelProvider.ModelId,
+            ["Assistant:Authoring:HomeHandoffWritesEnabled"] = "true",
             ["Speech:OpenAI:ApiKey"] = "isolated-speech-provider-key",
             ["Assistant:Platform:ApiKey"] = "isolated-assistant-provider-key",
         }))
@@ -30,6 +32,8 @@ public static class RecorridoAssistantModule
             AssistantFakeChatRegistration.Configure(services);
             services.RemoveAll<IAssistantChannelProvider>();
             services.AddScoped<IAssistantChannelProvider, RecorridoChannelProvider>();
+            services.RemoveAll<IAssistantChannelAuthoringProvider>();
+            services.AddScoped<IAssistantChannelAuthoringProvider, RecorridoChannelProvider>();
             services.RemoveAll<IAssistantSpeechClient>();
             services.AddScoped<IAssistantSpeechClient, RecorridoSpeechClient>();
             // Las acciones se ofrecen solo calificadas (0068 §12): el entorno aislado las califica con el modelo falso.

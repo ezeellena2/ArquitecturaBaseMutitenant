@@ -56,7 +56,6 @@ public sealed class SearchIndexTests(ApiFactory factory)
     // búsquedas de un módulo (y las de SqlSearches que dicen su módulo) se esperan solo con el módulo instalado.
     private static readonly ModuleSearch[] ModuleSearches =
     [
-        new("Assistant", Path.Combine("Persistence", "Repositories"), [new("tenant", "AssistantAgents", "Name")]),
         new("Forms", Path.Combine("Persistence", "Readers"),
         [
             new("platform", "FormTemplateCategories", "Name"),
@@ -72,11 +71,16 @@ public sealed class SearchIndexTests(ApiFactory factory)
             // E16: el listado de los datos de las personas busca por el nombre o la clave, y los datos para un filtro, por el nombre.
             new("tenant", "FormPersonDataDefinitions", "Name"),
             new("tenant", "FormPersonDataDefinitions", "Key"),
+            new("tenant", "FormDocuments", "SearchText"),
         ],
         // E15 (B6): las opciones de catálogo de «Filtros» se buscan por su última etiqueta sellada, una proyección agrupada por
         // opción sobre las filas de una sola pregunta, que ya acota (TenantId, FieldId, ChoiceId). Un índice trigram sobre
         // "ChoiceLabel" no se usaría y pesaría en cada respuesta que se guarda.
-        Projections: [new("FormRecordReader.Facets.cs", "Label")]),
+        Projections:
+        [
+            new("FormRecordReader.Facets.cs", "Label"),
+            new("FormDocumentReader.cs", "Label"),
+        ]),
     ];
 
     private static readonly Regex SqlLike = new(@"\bI?LIKE\b", RegexOptions.CultureInvariant);

@@ -1,1 +1,3 @@
-Casos de uso del Asistente. Leé [Asistente](../../../../docs/features/asistente.md); copiá [AssistantConversationService.cs](Services/AssistantConversationService.cs).
+Casos de uso del módulo Asistente.
+Leé [modulos](../../../../docs/rules/modulos.md) y [Asistente](../../../../docs/features/asistente.md).
+Copiá de [AssistantModule.cs](AssistantModule.cs).

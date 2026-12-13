@@ -22,6 +22,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
 [Collection(ApiTestGroup.Name)]
 public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
 {
+    private ApiFactory TestFactory => factory;
+
     static partial void ContributeAssistantQueues(List<string> queues);
 
     static partial void ContributeFormsQueues(List<string> queues);
@@ -89,7 +91,8 @@ public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
         Assert.Contains(transport.Queues, queue => queue.Name == QueuesRegistration.WorkQueueName);
         foreach (var dedicatedQueue in expectedDedicatedQueues)
         {
-            Assert.Contains(transport.Queues, queue => queue.Name == dedicatedQueue);
+            var physicalName = transport.MaybeCorrectName(dedicatedQueue);
+            Assert.Contains(transport.Queues, queue => queue.Name == physicalName && queue.EndpointName == dedicatedQueue);
         }
 
         var storage = Assert.IsAssignableFrom<MessageDatabase<NpgsqlConnection>>(runtime.Storage);

@@ -29,7 +29,7 @@ public interface IAssistantProposalRepository
     /// Las propuestas nuevas de una clase en la conversación, tomadas con lock (<c>FOR NO KEY UPDATE</c>) y leídas después,
     /// seguidas, para reemplazarlas: un intento de guardarla que la tiene termina antes y no se pisa (guardado.md).
     /// </summary>
-    Task<IReadOnlyList<AssistantProposal>> LockNewAsync(Guid conversationId, string kind, CancellationToken ct);
+    Task<IReadOnlyList<AssistantProposal>> LockNewAsync(Guid conversationId, IReadOnlyCollection<string> kinds, CancellationToken ct);
 
     void Add(AssistantProposal proposal);
 }

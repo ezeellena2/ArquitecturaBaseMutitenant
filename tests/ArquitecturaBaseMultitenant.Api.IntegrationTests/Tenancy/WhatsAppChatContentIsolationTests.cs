@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -5,6 +7,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -62,6 +65,62 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
         Assert.Equal(JsonValueKind.Null, Chat(listB, b.Customer).GetProperty("lastMessagePreview").ValueKind);
         Assert.All(Texts(await JsonAsync(b.Client.GetAsync($"{Customers}/conversations/{b.ChatId}", Ct))), Assert.Null);
         Assert.Equal(a.Marks, Texts(await JsonAsync(a.Client.GetAsync($"{Customers}/conversations/{a.ChatId}", Ct))));
+    }
+
+    [Fact]
+    public async Task Shared_contacts_are_private_and_discovered_for_chat_retention()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        var a = await OrganizationAsync(host, "CA");
+        var b = await OrganizationAsync(host, "CB");
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        const string name = "Susana Ibáñez";
+        const string phone = "+541143215678";
+        var wamid = await ReceiveContactAsync(host, anonymous, a, name, phone);
+        var otherWamid = await ReceiveContactAsync(host, anonymous, b, "Otro contacto", phone);
+
+        var id = await MessageIdAsync(a.TenantId, wamid);
+        var otherId = await MessageIdAsync(b.TenantId, otherWamid);
+        var received = await ReceivedAsync(a, id);
+        var card = received.GetProperty("sharedContact");
+        Assert.Equal(name, card.GetProperty("name").GetString());
+        Assert.Equal(phone, card.GetProperty("phone").GetString());
+        Assert.Equal(JsonValueKind.Null, received.GetProperty("text").ValueKind);
+        using var foreignChat = await b.Client.GetAsync($"{Customers}/conversations/{a.ChatId}", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, foreignChat.StatusCode);
+
+        var cipher = await ScalarAsync(a.TenantId, """SELECT "SharedContactData" FROM tenant."WhatsAppChatMessages" WHERE "Id" = @id""", ("id", id));
+        Assert.True(Hides(cipher, [name, phone]));
+        await RawAsync(b.TenantId, """UPDATE tenant."WhatsAppChatMessages" SET "SharedContactData" = @cipher WHERE "Id" = @id""",
+            ("cipher", cipher), ("id", otherId));
+        Assert.False((await ReceivedAsync(b, otherId)).TryGetProperty("sharedContact", out _));
+
+        // Sólo las dos tarjetas envejecen: una columna con contenido que no se puede abrir también se limpia.
+        foreach (var (tenantId, messageId) in new[] { (a.TenantId, id), (b.TenantId, otherId) })
+            await RawAsync(tenantId, """UPDATE tenant."WhatsAppChatMessages" SET "CreatedAtUtc" = "CreatedAtUtc" - interval '100 days' WHERE "Id" = @id""",
+                ("id", messageId));
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            var expired = await services.GetRequiredService<IWhatsAppChatRetentionRepository>()
+                .ListOrganizationIdsWithExpiredChatsAsync(services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, Ct);
+            Assert.Contains(a.TenantId, expired);
+            Assert.Contains(b.TenantId, expired);
+        }
+        var runner = host.Services.GetRequiredService<TenantJobRunner>();
+        await runner.RunAsync([a.TenantId, b.TenantId], async (services, ct) =>
+        {
+            var cleared = await services.GetRequiredService<IWhatsAppMessageRetentionService>().ClearExpiredOrganizationChatsAsync(ct);
+            Assert.True(cleared.IsSuccess);
+            Assert.Equal(1, cleared.Value);
+        }, Ct);
+        Assert.False((await ReceivedAsync(a, id)).TryGetProperty("sharedContact", out _));
+        await InScopeAsync(b.TenantId, async (services, _) =>
+        {
+            var expired = await services.GetRequiredService<IWhatsAppChatRetentionRepository>()
+                .ListExpiredMessagesAsync(services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(-90), 10, Ct);
+            Assert.Empty(expired);
+        });
     }
 
     [Fact]
@@ -424,6 +483,43 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
 
     private static bool Hides(byte[] cipher, IEnumerable<string> texts) =>
         cipher.Length > 0 && texts.All(text => cipher.AsSpan().IndexOf(Encoding.UTF8.GetBytes(text)) < 0);
+
+    private static async Task<string> ReceiveContactAsync(WebApplicationFactory<Program> host, HttpClient client, World world,
+        string name, string phone)
+    {
+        var wamid = "wamid.shared-contact." + Guid.NewGuid().ToString("N");
+        var body = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[] { new { id = "waba-" + world.PhoneNumberId, changes = new[] { new { field = "messages", value = new
+            {
+                messaging_product = "whatsapp",
+                metadata = new { display_phone_number = "5491100000000", phone_number_id = world.PhoneNumberId },
+                messages = new[] { new
+                {
+                    from = world.Customer.TrimStart('+'), id = wamid, type = "contacts",
+                    timestamp = TimeProvider.System.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                    contacts = new[] { new { name = new { formatted_name = name }, phones = new[] { new { phone } } } },
+                } },
+            } } } } },
+        });
+        using var response = await WhatsAppAttentionJourney.WebhookAsync(client, body, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
+        return wamid;
+    }
+
+    private async Task<Guid> MessageIdAsync(Guid tenantId, string wamid)
+    {
+        var id = Guid.Empty;
+        await InScopeAsync(tenantId, async (_, db) => id = await db.Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(message => message.Wamid == wamid).Select(message => message.Id).SingleAsync(Ct));
+        return id;
+    }
+
+    private static async Task<JsonElement> ReceivedAsync(World world, Guid id) =>
+        (await JsonAsync(world.Client.GetAsync($"{Customers}/conversations/{world.ChatId}", Ct))).GetProperty("messages")
+            .GetProperty("items").EnumerateArray().Single(message => message.GetProperty("id").GetGuid() == id);
 
     private static async Task<string[]> SearchAsync(HttpClient client, string search) =>
         [.. (await JsonAsync(client.GetAsync($"{Customers}/conversations?search={Uri.EscapeDataString(search)}", Ct)))

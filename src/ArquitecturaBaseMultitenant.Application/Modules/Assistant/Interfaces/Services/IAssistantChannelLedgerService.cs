@@ -14,6 +14,10 @@ internal interface IAssistantChannelLedgerService : IAssistantChannelExpiryServi
     Task<Result> BeginAsync(ConversationTurn turn, AssistantFinancialBinding binding, CancellationToken ct);
     Task<Result> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
         bool validProposal, CancellationToken ct);
+    Task<Result> BeginAuthoringCallAsync(ConversationTurn turn, AssistantFinancialBinding binding, Guid lease, int sequence, CancellationToken ct);
+    Task<Result> SettleAuthoringCallAsync(ConversationTurn turn, AssistantFinancialBinding binding, Guid lease, int sequence,
+        AssistantCallUsage? counts, CancellationToken ct);
+    Task<Result> FinishAuthoringAsync(ConversationTurn turn, AssistantFinancialBinding binding, Guid lease, bool succeeded, CancellationToken ct);
     Task<Result<AssistantTurnWork>> BeginPreviewAsync(Guid id, ExecutionActor actor, AssistantChannelModel model, AssistantRequestPlace place,
         int dailyLimit, CancellationToken ct);
     Task<Result> FinishPreviewAsync(AssistantTurnWork work, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,

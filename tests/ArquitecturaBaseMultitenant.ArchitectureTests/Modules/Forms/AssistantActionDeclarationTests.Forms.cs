@@ -9,5 +9,8 @@ public sealed partial class AssistantActionDeclarationTests
     [
         new("POST", "api/organization/forms/{id}/publications", "publicar un formulario: la IA nunca publica (0057)"),
         new("POST", "api/organization/forms/{id}/copies", "copiar un formulario: nace en borrador (0057)"),
+        new("POST", "api/organization/forms/documents/{id}/form-proposal", "armar la propuesta desde la bandeja con el cupo de la persona"),
+        new("POST", "api/organization/forms/documents/{id}/form-drafts", "confirmar la propuesta de autoría sellada para ese documento"),
+        new("POST", "api/organization/forms/catalogs/{id}/approval", "aprobar un catálogo propuesto: decisión humana (0057)"),
     ]);
 }

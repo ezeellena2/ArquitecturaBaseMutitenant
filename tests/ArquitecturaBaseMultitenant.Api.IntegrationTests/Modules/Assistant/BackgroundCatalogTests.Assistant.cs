@@ -20,6 +20,13 @@ public sealed partial class BackgroundCatalogTests
         jobs.Add(new(AssistantRetentionJob.Id, AssistantRetentionJob.Cron, typeof(AssistantRetentionJob)));
         jobs.Add(new(AssistantSnapshotRetentionJob.Id, AssistantSnapshotRetentionJob.Cron, typeof(AssistantSnapshotRetentionJob)));
 
+        messages.Add(ExpectedQueuedMessage.For<TranscribeAssistantAudio>(
+            "assistant.transcribe-audio",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            runsAsPlatform: false,
+            queue: "assistant",
+            executionTimeout: options.TurnTimeout + options.FinalizationTimeout + options.FinalizationTimeout,
+            resolvesTenantKind: true));
         messages.Add(ExpectedQueuedMessage.For<ExecuteAssistantTurn>(
             "assistant.execute-turn",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],

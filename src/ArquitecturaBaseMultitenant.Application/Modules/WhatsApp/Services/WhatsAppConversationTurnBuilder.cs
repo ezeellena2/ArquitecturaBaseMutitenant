@@ -27,8 +27,18 @@ internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnRead
     {
         var history = await reader.ListHistoryAsync(chat.Id, message.MessageId, nowUtc - WhatsAppChatBase.Window, ct);
         if (history.FirstOrDefault(item => item.IsIncoming) is not { } trigger || trigger.Id != message.MessageId) return null;
-        if (await RecipientAsync(chat, ct) is not { } recipient || await settings.FindCurrentAsync(ct) is not { } organization)
-            return null;
+        if (await RecipientAsync(chat, ct) is not { } recipient) return null;
+        return await BuildAsync(chat, trigger, recipient, history, config, nowUtc, ct);
+    }
+
+    internal Task<WhatsAppPreparedConversationTurn?> BuildDocumentAsync(WhatsAppChat chat, ConversationTurnMessage trigger,
+        StructuredRecipient recipient, ConversationAgentConfig config, DateTime nowUtc, CancellationToken ct) =>
+        BuildAsync(chat, trigger, recipient, [trigger], config, nowUtc, ct);
+
+    private async Task<WhatsAppPreparedConversationTurn?> BuildAsync(WhatsAppChat chat, ConversationTurnMessage trigger, StructuredRecipient recipient,
+        IReadOnlyList<ConversationTurnMessage> history, ConversationAgentConfig config, DateTime nowUtc, CancellationToken ct)
+    {
+        if (await settings.FindCurrentAsync(ct) is not { } organization) return null;
         var inbox = chat.Inbox == WhatsAppInbox.Customers ? StructuredConversationInbox.Customers : StructuredConversationInbox.Internal;
         var limits = inbox == StructuredConversationInbox.Customers ? config.Limits.Customers : config.Limits.Internal;
         var suggested = chat.AttentionMode == WhatsAppAttentionMode.Assistant
@@ -38,7 +48,7 @@ internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnRead
         var menu = catalog.Seal(config, inbox, trigger.Kind, candidates, organization.DefaultCulture);
         var reviewedTopics = (await unanswered.ListReviewedAsync(TopicsPerSource, ct))
             .Concat(await missing.ListReviewedAsync(TopicsPerSource, ct)).Distinct(StringComparer.Ordinal);
-        var turn = new ConversationTurn(message.MessageId, chat.ChannelId, chat.Id, recipient, inbox,
+        var turn = new ConversationTurn(trigger.Id, chat.ChannelId, chat.Id, recipient, inbox,
             [.. history.Reverse()], candidates, [.. prior.Reverse()], menu.Actions)
         {
             TraceParent = chat.AssistantBurstTraceParent,

@@ -7535,7 +7535,19 @@
       "body": {
         "maxFileMiB": 25,
         "platformMaxFileMiB": 25,
-        "version": 25
+        "version": 25,
+        "loadsPerSpreadsheet": 3,
+        "pdfPages": 10,
+        "rereadsPerPersonPerDay": 5,
+        "similarDocumentsToSuggest": 3,
+        "proposedExpiryDays": 90,
+        "discardedRetentionDays": 90,
+        "platformLoadsPerSpreadsheet": 10,
+        "platformPdfPages": 10,
+        "platformRereadsPerPersonPerDay": 100,
+        "platformSimilarDocumentsToSuggest": 20,
+        "platformProposedExpiryDays": 3650,
+        "platformDiscardedRetentionDays": 3650
       }
     },
     {
@@ -7545,7 +7557,13 @@
       "status": 200,
       "body": {
         "maxFileMiB": 25,
-        "version": 25
+        "version": 25,
+        "loadsPerSpreadsheet": 10,
+        "pdfPages": 10,
+        "rereadsPerPersonPerDay": 100,
+        "similarDocumentsToSuggest": 20,
+        "proposedExpiryDays": 3650,
+        "discardedRetentionDays": 3650
       }
     },
     {
@@ -7616,7 +7634,19 @@
       "body": {
         "maxFileMiB": 18,
         "platformMaxFileMiB": 7,
-        "version": 26
+        "version": 26,
+        "loadsPerSpreadsheet": 3,
+        "pdfPages": 10,
+        "rereadsPerPersonPerDay": 5,
+        "similarDocumentsToSuggest": 3,
+        "proposedExpiryDays": 90,
+        "discardedRetentionDays": 90,
+        "platformLoadsPerSpreadsheet": 10,
+        "platformPdfPages": 10,
+        "platformRereadsPerPersonPerDay": 100,
+        "platformSimilarDocumentsToSuggest": 20,
+        "platformProposedExpiryDays": 3650,
+        "platformDiscardedRetentionDays": 3650
       }
     },
     {
@@ -7626,7 +7656,13 @@
       "status": 200,
       "body": {
         "maxFileMiB": 7,
-        "version": 27
+        "version": 27,
+        "loadsPerSpreadsheet": 10,
+        "pdfPages": 10,
+        "rereadsPerPersonPerDay": 100,
+        "similarDocumentsToSuggest": 20,
+        "proposedExpiryDays": 3650,
+        "discardedRetentionDays": 3650
       }
     },
     {
@@ -10333,6 +10369,62 @@
       "name": "Carga cuyo cuerpo no llega dentro del plazo",
       "method": "POST",
       "path": "/api/organization/forms/{id}/records",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La respuesta tardó demasiado en subir. Volvé a enviarla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadTimedOut"
+      }
+    },
+    {
+      "name": "Cargar un cuerpo multipart demasiado grande",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 413,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+        "title": "Datos inválidos",
+        "status": 413,
+        "detail": "Lo que mandás pasa de 100 MiB. Sacá algún archivo y volvé a enviar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.TooLarge"
+      }
+    },
+    {
+      "name": "Intentar cargar mientras un envío propio está en curso",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Ya estás enviando una respuesta. Esperá a que termine.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadBusy",
+        "retryAfter": 1
+      }
+    },
+    {
+      "name": "Cargar cuando la cola de envíos está llena",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Se están enviando muchas respuestas. Probá de nuevo en un momento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.UploadQueueFull",
+        "retryAfter": 1
+      }
+    },
+    {
+      "name": "Carga cuyo cuerpo no llega dentro del plazo",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
       "status": 400,
       "body": {
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
@@ -13561,7 +13653,7 @@
             "reason": null,
             "executionId": "00000000-0000-4000-8000-000000000161",
             "actionKind": "BuildPdf",
-            "state": "InProgress",
+            "state": "Pending",
             "failureCode": null,
             "canRetry": false,
             "version": 43,
@@ -13645,7 +13737,7 @@
             "reason": null,
             "executionId": "00000000-0000-4000-8000-000000000161",
             "actionKind": "BuildPdf",
-            "state": "InProgress",
+            "state": "Pending",
             "failureCode": null,
             "canRetry": false,
             "version": 43,
@@ -14293,7 +14385,7 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
         "title": "Acceso denegado",
         "status": 403,
-        "detail": "No podés decidir una respuesta que cargaste o corregiste.",
+        "detail": "No podés decidir una respuesta que cargaste, corregiste o pasaste desde un documento.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Approval.OwnRecord"
       }

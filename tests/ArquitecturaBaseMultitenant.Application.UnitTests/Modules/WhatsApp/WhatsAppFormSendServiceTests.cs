@@ -441,6 +441,9 @@ public sealed partial class WhatsAppFormSendServiceTests
         public WhatsAppFormIssuer Issuer { get; }
         public PrefixPayloadProtector Protector { get; } = new();
         public WhatsAppFlowLocationWriter LocationWriter { get; }
+        public WhatsAppChatPrefillWriter PrefillWriter { get; }
+        public FakeDocumentResendSource DocumentResendSource { get; } = new();
+        public List<WhatsAppAssistantAction> AssistantActions { get; } = [];
 
         public Harness()
         {
@@ -483,7 +486,6 @@ public sealed partial class WhatsAppFormSendServiceTests
             var linkWriter = new WhatsAppConversationLinkWriter(
                 new NoConversationLinks(), new NoAccesses(), TenantSettings, Channels, new NoUserLookup(), notices);
             var messageWriter = new WhatsAppConversationMessageWriter(Chats, null!, linkWriter, notices, null!);
-            LocationWriter = new WhatsAppFlowLocationWriter(Sessions, Protector, Outbox, messageWriter, Users, FormSource);
             var settingsResolver = new WhatsAppSettingsResolver(
                 SettingsReader,
                 new DummyChannelSettings(),
@@ -491,6 +493,16 @@ public sealed partial class WhatsAppFormSendServiceTests
                 tenantContext);
             Issuer = new WhatsAppFormIssuer(
                 Chats, Sessions, attendance, sendPolicy, sessionBuilder, settingsResolver, messageWriter, Outbox);
+            var actions = InterfaceStub.Of<IWhatsAppAssistantActionRepository>(new()
+            {
+                [nameof(IWhatsAppAssistantActionRepository.Add)] = args =>
+                {
+                    AssistantActions.Add(Assert.IsType<WhatsAppAssistantAction>(args![0]));
+                    return null;
+                },
+            });
+            PrefillWriter = new WhatsAppChatPrefillWriter(Sessions, Bindings, FormSource, [DocumentResendSource], actions, Issuer, Protector, Users);
+            LocationWriter = new WhatsAppFlowLocationWriter(Sessions, Protector, Outbox, messageWriter, Users, FormSource, PrefillWriter);
 
             Service = new WhatsAppFormSendService(
                 FormSource, Bindings, cultureResolver, sendPolicy, Issuer,
@@ -754,6 +766,12 @@ public sealed partial class WhatsAppFormSendServiceTests
             DateTime nowUtc, CancellationToken ct) => Task.FromResult(Added.FirstOrDefault(session =>
                 session.ConversationId == conversationId && (sessionId is null || session.Id == sessionId)
                 && session.CanResolveLocation(occurredAtUtc, nowUtc)));
+        public Task<WhatsAppFlowSession?> FindLatestOfferedForUpdateAsync(Guid conversationId, DateTime nowUtc,
+            CancellationToken ct) => Task.FromResult(Existing.Concat(Added).Where(session => session.ConversationId == conversationId
+                && session.State == WhatsAppFlowSessionState.Pending && session.LocationState != WhatsAppFlowLocationState.Requested
+                && session.ResponseMessageId is null && session.ReplacedBySessionId is null
+                && session.ExpiresAtUtc > nowUtc)
+                .OrderByDescending(session => session.SentAtUtc).ThenByDescending(session => session.Id).FirstOrDefault());
         public Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, int limit, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppFlowSession>> ListInvolvingUserAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
@@ -866,6 +884,7 @@ public sealed partial class WhatsAppFormSendServiceTests
     private sealed class NoConversationLinks : IWhatsAppConversationLinkRepository
     {
         public Task<WhatsAppConversationLink?> GetByChatAsync(Guid chatId, CancellationToken ct) => Task.FromResult<WhatsAppConversationLink?>(null);
+        public Task<bool> IsLinkedAsync(Guid chatId, Guid accountId, DateTime receivedAtUtc, CancellationToken ct) => Task.FromResult(false);
         public Task<WhatsAppConversationLink?> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task<string?> FindChatWaIdAsync(Guid chatId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppConversationLink>> ListForConsumerAsync(Guid consumerTenantId, CancellationToken ct) => throw new NotSupportedException();

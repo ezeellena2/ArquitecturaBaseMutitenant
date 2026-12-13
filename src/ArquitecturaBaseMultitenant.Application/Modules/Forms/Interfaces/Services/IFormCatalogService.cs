@@ -16,4 +16,6 @@ public interface IFormCatalogService
         CancellationToken cancellationToken);
     Task<Result<FormCatalogCreatedResponse>> CreateAsync(CreateFormCatalogRequest request, CancellationToken cancellationToken);
     Task<Result<FormCatalogUpdatedResponse>> UpdateAsync(UpdateFormCatalogRequest request, CancellationToken cancellationToken);
+    Task<Result<FormCatalogUpdatedResponse>> ApproveAsync(Guid catalogId, uint version, CancellationToken ct);
+    Task<Result> DiscardProposalAsync(DiscardFormCatalogProposalRequest request, CancellationToken ct);
 }

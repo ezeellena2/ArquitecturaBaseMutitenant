@@ -27,6 +27,8 @@ internal sealed class FormPdfContentBuilder(DisplayFormatter formatter, ITimeZon
             foreach (var file in files.Files.Where(file => file.Kind == StructuredRecordFileKind.Image))
             {
                 var stored = await storedFiles.FindActiveAsync(StructuredAnswerRules.RecordFileUse, file.Id, ct);
+                if (stored is null && record.RecordId is { } id)
+                    stored = await storedFiles.FindRetainedAsync(StructuredAnswerRules.RecordFileUse, new(file.Id, id), ct);
                 if (stored is null) continue;
                 await using var stream = await objects.OpenReadAsync(stored.ThumbnailKey ?? stored.StorageKey, ct);
                 if (stream is null) continue;

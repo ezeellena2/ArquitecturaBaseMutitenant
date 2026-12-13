@@ -10,5 +10,7 @@ public sealed partial class TenantScopeUsageTests
     {
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormPublicationRunner");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormActionSafetyNetParticipant");
+        // Descubre organizaciones con documentos vencidos y las procesa por lotes con presupuesto de tiempo.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Retention.FormDocumentRetentionJob");
     }
 }

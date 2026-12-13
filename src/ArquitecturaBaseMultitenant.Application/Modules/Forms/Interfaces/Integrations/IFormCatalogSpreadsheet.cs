@@ -22,7 +22,10 @@ public interface IFormCatalogSpreadsheet
     Task<FormCatalogSheetRead> ReadAsync(string? fileName, Stream content, FormCatalogFileLimits limits, CancellationToken ct);
 }
 
-public sealed record FormCatalogFileLimits(int MaxColumns, int MaxRows, int MaxCells, long MaxUncompressedBytes, int MaxEntries);
+public sealed record FormCatalogFileLimits(int MaxColumns, int MaxRows, int MaxCells, long MaxUncompressedBytes, int MaxEntries)
+{
+    public bool IncludeFirstRowAsData { get; init; }
+}
 
 public sealed record FormCatalogSheetLayout(string Name, IReadOnlyList<FormCatalogSheetHeader> Headers);
 

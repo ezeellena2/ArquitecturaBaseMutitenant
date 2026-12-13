@@ -16,9 +16,16 @@ using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Infrastructure;
+using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Rls;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+
+if (args is [PdfInspectionWorker.Command])
+{
+    Environment.ExitCode = await PdfInspectionWorker.RunAsync();
+    return;
+}
 
 // Compone la API y su pipeline; prepara la base y sus datos antes de aceptar peticiones.
 var builder = WebApplication.CreateBuilder(args);
@@ -29,6 +36,7 @@ builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
 builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration, builder.Environment)
+    .AddPdfInspection(typeof(Program).Assembly.Location)
     .AddPresentation();
 
 ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.WhatsAppApiModule.AddWhatsAppModule(

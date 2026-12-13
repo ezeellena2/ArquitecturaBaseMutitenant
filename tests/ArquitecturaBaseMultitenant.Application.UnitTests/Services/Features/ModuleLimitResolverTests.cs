@@ -54,6 +54,23 @@ public sealed class ModuleLimitResolverTests
         Assert.Empty(contributor.Reads);
     }
 
+    [Fact]
+    public async Task Batch_preserves_the_single_key_fallback_and_ceiling_types()
+    {
+        var counts = new FixtureContributor([new("fixture.days", ModuleLimitKind.Count, 90, 1)],
+            new Dictionary<string, ModuleLimitValue> { ["fixture.days"] = new(30, null) });
+        var amounts = new FixtureContributor([new("other.budget", ModuleLimitKind.Amount, null, null)],
+            new Dictionary<string, ModuleLimitValue> { ["other.budget"] = new(null, Budget) });
+        var resolver = new ModuleLimitResolver([counts, amounts]);
+
+        var ceilings = await resolver.ResolveManyAsync(["other.budget", "fixture.days", "fixture.days"], Guid.NewGuid(), Ct);
+
+        Assert.Equal(30, ceilings["fixture.days"].Effective(null));
+        Assert.Equal(Budget, ceilings["other.budget"].Amount);
+        Assert.Equal(["fixture.days"], counts.Reads);
+        Assert.Equal(["other.budget"], amounts.Reads);
+    }
+
     [Theory]
     [InlineData(ModuleLimitKind.Count, false, true)]
     [InlineData(ModuleLimitKind.Count, false, false)]

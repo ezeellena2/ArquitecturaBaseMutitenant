@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 /// errores, y <c>confirmedDeactivations</c> es la cantidad exacta de bajas que se confirmó (C7).
 /// </summary>
 public sealed record ApplyFormCatalogImportHttpRequest(IFormFile? File, FormCatalogImportMode? Mode, string? Sha256, uint? Version,
-    bool? SkipErrorRows, int? ConfirmedDeactivations)
+    bool? SkipErrorRows, int? ConfirmedDeactivations, FormCatalogImportSource? Source)
 {
     public override string ToString() => nameof(ApplyFormCatalogImportHttpRequest);
 }

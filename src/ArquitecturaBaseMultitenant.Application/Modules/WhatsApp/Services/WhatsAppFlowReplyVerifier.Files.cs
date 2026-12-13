@@ -11,9 +11,15 @@ internal static partial class WhatsAppFlowReplyVerifier
     private const int FileNameMaxLength = 255;
 
     private static WhatsAppFlowReplyVerification? VerifyFileField(WhatsAppFlowFieldEntry entry, JsonElement? rawValue,
-        List<WhatsAppFlowFileReference> files)
+        List<WhatsAppFlowFileReference> files, bool hasRetainedDocument)
     {
         var minimum = entry.MinFiles!.Value;
+        if (hasRetainedDocument)
+        {
+            var omitted = rawValue is null || rawValue.Value.ValueKind == JsonValueKind.Null
+                || rawValue.Value.ValueKind == JsonValueKind.Array && rawValue.Value.GetArrayLength() == 0;
+            return minimum <= 1 && omitted ? null : FailField(StructuredAnswerRules.FileRejectedCode, entry);
+        }
         if (rawValue is null)
             return minimum == 0 ? null : FailField(StructuredAnswerRules.FileRejectedCode, entry);
 

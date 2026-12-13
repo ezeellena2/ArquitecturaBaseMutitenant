@@ -53,7 +53,7 @@ internal sealed class FormActionRetryGuard(FormActionModuleGuard module, FormAct
 
     internal async Task<bool> HasApprovalDecidersAsync(FormRecord record, FormRuleAction? definition, CancellationToken ct) =>
         definition is { Kind: FormRuleActionKind.RequestApproval, RoleId: { } roleId }
-        && await roles.ApprovalFailureAsync(roleId, record, definition.SubmitterMayDecide == true, ct) is null;
+        && (await roles.CheckApprovalAsync(roleId, record, definition.SubmitterMayDecide == true, ct)).Failure is null;
 
     /// <summary>
     /// Un aviso que quedó sin PDF se reintenta solo cuando el «Armar el PDF» anterior de su regla ya lo dejó, por ejemplo después de

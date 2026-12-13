@@ -37,6 +37,7 @@ public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsApp
 {
     public IReadOnlyDictionary<string, IReadOnlyList<Guid>>? PrefillScreens { get; init; }
     public bool? HasLogic { get; init; }
+    public Guid? RetainedDocumentFieldId { get; init; }
 }
 
 /// <summary>El bloque y los límites que quedaron disponibles en el Flow de una versión.</summary>

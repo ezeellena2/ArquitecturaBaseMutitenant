@@ -1,0 +1,69 @@
+{
+  "examples": [
+    {
+      "name": "Activar un catálogo que todavía espera aprobación",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Para activarlo, usá «Aprobar y activar».",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.ApprovalPending"
+      }
+    },
+    {
+      "name": "Aprobación con una versión anterior del catálogo",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Aprobación sin versión",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "La solicitud tiene un formato inválido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Request.Invalid"
+      }
+    },
+    {
+      "name": "Aprobar y activar un catálogo propuesto",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 200,
+      "body": {
+        "version": 1
+      }
+    },
+    {
+      "name": "Catálogo que ya fue aprobado",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese catálogo no espera aprobación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.NotProposed"
+      }
+    }
+  ]
+}

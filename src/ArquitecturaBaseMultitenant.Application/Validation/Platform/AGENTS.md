@@ -1,3 +1,3 @@
-Validadores de entrada de Plataforma.
-Leé [docs/features/plataforma.md](../../../../docs/features/plataforma.md).
+Validadores de Plataforma.
+Leé [validacion](../../../../docs/rules/validacion.md) y [Plataforma](../../../../docs/features/plataforma.md).
 Copiá de [ListPlatformAuditRequestValidator.cs](ListPlatformAuditRequestValidator.cs).

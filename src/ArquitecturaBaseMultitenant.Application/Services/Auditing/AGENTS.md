@@ -1,3 +1,3 @@
-Servicios de aplicación y sus helpers de auditoría.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
-Copiá de [AuditingRegistration.cs](AuditingRegistration.cs).
+Servicio de la auditoría de la organización.
+Leé [auditoria](../../../../docs/rules/auditoria.md) y [paginado-y-busqueda](../../../../docs/rules/paginado-y-busqueda.md).
+Copiá de [OrganizationAuditService.cs](OrganizationAuditService.cs).

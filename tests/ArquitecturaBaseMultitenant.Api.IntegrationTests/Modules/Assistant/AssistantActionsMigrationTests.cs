@@ -31,7 +31,7 @@ public sealed class AssistantActionsMigrationTests
     public async Task Down_refuses_to_lose_a_proposal_or_the_offered_actions_of_a_turn_and_goes_back_and_up_without_them()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = AssistantTestData.Client(isolated);
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);

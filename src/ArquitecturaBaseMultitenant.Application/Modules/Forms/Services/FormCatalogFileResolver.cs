@@ -36,22 +36,49 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
     /// <param name="valueType">El tipo del valor del catálogo.</param>
     /// <param name="fields">Los campos activos del catálogo (E13), que suman sus columnas.</param>
     /// <param name="ct">El token del pedido.</param>
-    public async Task<Result<FormCatalogFile>> ResolveAsync(string? fileName, Stream content, FormCatalogValueType valueType,
-        IReadOnlyList<FormCatalogField> fields, CancellationToken ct)
+    public Task<Result<FormCatalogFile>> ResolveAsync(string? fileName, Stream content, FormCatalogValueType valueType,
+        IReadOnlyList<FormCatalogField> fields, CancellationToken ct) =>
+        ResolveAsync(fileName, content, valueType, fields, null, includeFirstRow: false, ct);
+
+    internal async Task<Result<FormCatalogFile>> ResolveAsync(string? fileName, Stream content, FormCatalogValueType valueType,
+        IReadOnlyList<FormCatalogField> fields, IReadOnlyDictionary<string, int>? mapping, bool includeFirstRow, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(fields);
-        var sheet = await spreadsheet.ReadAsync(fileName, content, Limits, ct);
+        var limits = includeFirstRow ? Limits with { IncludeFirstRowAsData = true } : Limits;
+        var sheet = await spreadsheet.ReadAsync(fileName, content, limits, ct);
         if (sheet.Status != FormCatalogSheetStatus.Read)
             return FormCatalogImportErrors.FileInvalid(overLimits: sheet.Status == FormCatalogSheetStatus.OverLimits);
 
+        var active = fields.Where(field => field.IsActive).ToArray();
+        if (mapping is not null && !IsValidMapping(mapping, sheet.Headers.Count, valueType, active))
+            return FormProposalErrors.Invalid("columns");
         var profile = await new CultureProfiles(cultures).LoadAsync(CultureInfo.CurrentUICulture.Name, ct);
-        var (columns, fieldColumns) = Recognize(sheet.Headers, await HeaderWordsAsync(ct), valueType != FormCatalogValueType.Text,
-            [.. fields.Where(field => field.IsActive)]);
+        var (columns, fieldColumns) = mapping is null
+            ? Recognize(sheet.Headers, await HeaderWordsAsync(ct), valueType != FormCatalogValueType.Text, active)
+            : MapColumns(mapping, active);
         var rows = sheet.Rows.Select(row => Row(row, columns, fieldColumns, valueType, profile)).ToList();
         return new FormCatalogFile(sheet.Sha256 ?? string.Empty, sheet.SheetName,
             columns.ContainsKey(CodeColumn), columns.ContainsKey(TextColumn), columns.ContainsKey(DetailColumn),
             columns.ContainsKey(ValueColumn), rows, [.. fieldColumns.OrderBy(entry => entry.Value).Select(entry => entry.Key.Id)]);
+    }
+
+    /// <summary>Las columnas de la tarjeta se numeran desde 1. Código y texto pueden salir de la misma.</summary>
+    internal static bool IsValidMapping(IReadOnlyDictionary<string, int> mapping, int headers, FormCatalogValueType valueType,
+        IReadOnlyList<FormCatalogField> fields) => mapping.ContainsKey(CodeColumn) && mapping.ContainsKey(TextColumn)
+        && mapping.All(column => column.Value > 0 && column.Value <= headers
+            && (column.Key is CodeColumn or TextColumn or DetailColumn
+                || (valueType != FormCatalogValueType.Text && column.Key == ValueColumn)
+                || fields.Any(field => field.Key == column.Key)));
+
+    private static (Dictionary<string, int>, Dictionary<FormCatalogField, int>) MapColumns(IReadOnlyDictionary<string, int> mapping,
+        IReadOnlyList<FormCatalogField> fields)
+    {
+        var columns = mapping.Where(column => column.Key is CodeColumn or TextColumn or DetailColumn or ValueColumn)
+            .ToDictionary(column => column.Key, column => column.Value - 1, StringComparer.Ordinal);
+        var fieldColumns = fields.Where(field => !columns.ContainsKey(field.Key) && mapping.ContainsKey(field.Key))
+            .ToDictionary(field => field, field => mapping[field.Key] - 1);
+        return (columns, fieldColumns);
     }
 
     /// <summary>

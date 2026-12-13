@@ -1,3 +1,3 @@
-Modelos de entrada y salida de idempotencia.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
+Modelos de la idempotencia: referencia, pedido y repetición.
+Leé [idempotencia](../../../../docs/rules/idempotencia.md).
 Copiá de [IdempotentReference.cs](IdempotentReference.cs).

@@ -78,11 +78,11 @@ public sealed class SortIndexTests(ApiFactory factory)
     {
         ["Assistant"] =
         [
+            // El orden inicial combina principal primero y nombre. Los campos independientes tienen su índice.
+            new("AssistantAgentRepository.Sort", "default", null),
             new("AssistantAgentRepository.Sort", "name", new("tenant", "AssistantAgents", "Name")),
             new("AssistantAgentRepository.Sort", "isPrimary", new("tenant", "AssistantAgents", "IsPrimary")),
             new("AssistantAgentRepository.Sort", "status", new("tenant", "AssistantAgents", "IsActive")),
-            // Principal primero y después nombre. Las tres columnas que se pueden pedir tienen su índice y desempate.
-            new("AssistantAgentRepository.Sort", "default", null),
         ],
         ["WhatsApp"] =
         [
@@ -125,6 +125,15 @@ public sealed class SortIndexTests(ApiFactory factory)
             new("FormTemplateReader.Sort", "state", new("platform", "FormTemplates", "State")),
             new("FormTemplateReader.Sort", "usedByCount", null),
             new("FormTemplateReader.Sort", "lastPublishedAtUtc", new("platform", "FormTemplates", "LastPublishedAtUtc")),
+            new("FormDocumentReader.Sort", "formName", new("tenant", "FormDefinitions", "Name")),
+            // El nombre combina identidad y agenda; el número visible combina el prefijo y un correlativo de otro recurso.
+            new("FormDocumentReader.Sort", "sender", null),
+            new("FormDocumentReader.Sort", "senderKind", new("tenant", "FormDocuments", "Inbox")),
+            new("FormDocumentReader.Sort", "receivedAtUtc", new("tenant", "FormDocuments", "ReceivedAtUtc")),
+            new("FormDocumentReader.Sort", "state", new("tenant", "FormDocuments", "State")),
+            new("FormDocumentReader.Sort", "company", new("tenant", "Companies", "Name")),
+            new("FormDocumentReader.Sort", "record", null),
+            new("FormDocumentReader.Sort", "deleteAtUtc", new("tenant", "FormDocuments", "DeleteAtUtc")),
             // Formularios (E12, §3): un catálogo cuenta sus opciones y resume su estado con ellas; el nombre, el origen y el tipo
             // son columnas de la tabla.
             new("FormCatalogReader.Sort", "name", new("tenant", "FormCatalogs", "Name")),

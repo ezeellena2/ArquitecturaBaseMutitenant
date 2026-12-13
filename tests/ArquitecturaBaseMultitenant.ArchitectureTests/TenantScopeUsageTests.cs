@@ -53,12 +53,16 @@ public sealed partial class TenantScopeUsageTests
     }
     static partial void ContributeTenantScopeCallers(HashSet<string> declared);
 
-    // Entradas que además fijan la clase del espacio (Business o Personal) con Enter(Guid, TenantKind). Hoy nadie
-    // en src la usa; habilitar a alguien para Enter(Guid) no lo habilita para fijar la clase.
+    // Entradas que además fijan la clase del espacio (Business o Personal) con Enter(Guid, TenantKind).
+    // Habilitar a alguien para Enter(Guid) no lo habilita para fijar la clase.
     private static readonly HashSet<string> DeclaredClassified = CreateDeclaredClassified();
     private static HashSet<string> CreateDeclaredClassified()
     {
-        var declared = new HashSet<string>(StringComparer.Ordinal);
+        var declared = new HashSet<string>(StringComparer.Ordinal)
+        {
+            // La cola y la retención consultan el directorio global. La baja usa la clase leída al reclamar su trabajo.
+            TenantJobRunner, AccountDeletionProcessingService,
+        };
         ContributeClassifiedTenantScopeCallers(declared);
         return declared;
     }
@@ -108,15 +112,19 @@ public sealed partial class TenantScopeUsageTests
         Assert.Contains(control, IsClassifiedEnterCall);
         Assert.NotEmpty(UnauthorizedClassifiedCallers(control));
 
-        var simulatedFromDeclaredWorker = new CallSites.Call(
-            TenantJobRunner,
+        var declaredUnclassified = new CallSites.Call(
+            TenantSettingsLoader,
             typeof(ITenantScope).FullName!,
             nameof(ITenantScope.Enter),
-            ParameterCount: 2,
-            OwnerMethod: "RunForTenantAsync");
-        Assert.False(IsEnterCall(simulatedFromDeclaredWorker));
-        Assert.True(IsClassifiedEnterCall(simulatedFromDeclaredWorker));
-        Assert.Equal([$"{TenantJobRunner}.RunForTenantAsync"], UnauthorizedClassifiedCallers([simulatedFromDeclaredWorker]));
+            ParameterCount: 1,
+            OwnerMethod: "FindAsync");
+        Assert.True(IsEnterCall(declaredUnclassified));
+        Assert.Empty(UnauthorizedCallers([declaredUnclassified]));
+
+        var simulatedClassified = declaredUnclassified with { ParameterCount = 2 };
+        Assert.False(IsEnterCall(simulatedClassified));
+        Assert.True(IsClassifiedEnterCall(simulatedClassified));
+        Assert.Equal([$"{TenantSettingsLoader}.FindAsync"], UnauthorizedClassifiedCallers([simulatedClassified]));
     }
 
     private const string TenantResolutionMiddleware = "ArquitecturaBaseMultitenant.Api.Tenancy.TenantResolutionMiddleware";

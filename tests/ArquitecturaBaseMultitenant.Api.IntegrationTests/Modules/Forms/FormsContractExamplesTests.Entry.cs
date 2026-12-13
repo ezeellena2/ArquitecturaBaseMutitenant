@@ -31,6 +31,7 @@ public sealed partial class FormsContractExamplesTests
     private const string EntryDetail = EntryForm + "/entry";
     private const string EntryOptions = EntryDetail + "/questions/{fieldId}/options";
     private const string EntrySubmit = EntryForm + "/records";
+    private const string DocumentRecordSubmit = EntryForms + "/documents/{id}/record";
     private const string EntryOwn = EntryForm + "/own-records";
     private const string EntryOwnRecord = EntryOwn + "/{recordId}";
 
@@ -228,30 +229,10 @@ public sealed partial class FormsContractExamplesTests
 
         using (var invalid = new MultipartFormDataContent { { new StringContent("no-es-un-id"), "versionId" }, { new StringContent("[]"), "answers" } })
             await SendEntryBodyAsync("Cargar una respuesta con versión mal formada", form, invalid);
-        using (var large = new MultipartFormDataContent())
-        {
-            large.Headers.ContentLength = FormsEntryUploadSlotAttribute.MaxMultipartBytes + 1;
-            await SendEntryBodyAsync("Cargar un cuerpo multipart demasiado grande", form, large);
-        }
-        await using (var busy = await services.GetRequiredService<IExclusiveSlots>().TryTakeAsync(FormsEntryUploadSlotAttribute.Scope, ownerId, Ct))
-        {
-            Assert.NotNull(busy);
-            await SendEntryExampleAsync("Intentar cargar mientras un envío propio está en curso", form, version, answers);
-        }
-        using (var full = await services.GetRequiredService<FormsEntryUploadQueue>().TryAcquireAsync(tenantId, Ct))
-        {
-            Assert.NotNull(full);
-            await SendEntryExampleAsync("Cargar cuando la cola de envíos está llena", form, version, answers);
-        }
-        try
-        {
-            _client.DefaultRequestHeaders.Add(EntryExampleUploadTimeout.RequestHeader, "1");
-            await SendEntryExampleAsync("Carga cuyo cuerpo no llega dentro del plazo", form, version, answers);
-        }
-        finally
-        {
-            _client.DefaultRequestHeaders.Remove(EntryExampleUploadTimeout.RequestHeader);
-        }
+        await RecordMultipartLimitsAsync(services, tenantId, ownerId, EntrySubmit, $"{EntryForms}/{form:D}/records", "versionId", version.ToString("D"));
+        // La barrera rechaza el multipart antes de buscar el documento. Su identificador sólo tiene que ser válido para la ruta.
+        await RecordMultipartLimitsAsync(services, tenantId, ownerId, DocumentRecordSubmit,
+            $"{EntryForms}/documents/{Guid.NewGuid():D}/record", "version", "1");
         await using (var scope = services.CreateAsyncScope())
         {
             using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
@@ -470,12 +451,51 @@ public sealed partial class FormsContractExamplesTests
         return await SendEntryBodyAsync(name, form, content, key);
     }
 
-    private async Task<JsonElement> SendEntryBodyAsync(string name, Guid form, MultipartFormDataContent content, Guid? key = null)
+    private Task<JsonElement> SendEntryBodyAsync(string name, Guid form, MultipartFormDataContent content, Guid? key = null) =>
+        SendMultipartExampleAsync(name, EntrySubmit, $"{EntryForms}/{form:D}/records", content, key);
+
+    private async Task<JsonElement> SendMultipartExampleAsync(string name, string template, string path, MultipartFormDataContent content,
+        Guid? key = null, bool slowBody = false)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{EntryForms}/{form:D}/records") { Content = content };
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
         request.Headers.Add("Idempotency-Key", (key ?? Guid.NewGuid()).ToString("D"));
+        if (slowBody) request.Headers.Add(EntryExampleUploadTimeout.RequestHeader, "1");
         using var response = await _client.SendAsync(request, Ct);
-        return await _recorder.RecordAsync(name, "POST", EntrySubmit, response, Ct);
+        return await _recorder.RecordAsync(name, "POST", template, response, Ct);
+    }
+
+    private async Task RecordMultipartLimitsAsync(IServiceProvider services, Guid tenantId, Guid ownerId, string template, string path,
+        string versionField, string version)
+    {
+        MultipartFormDataContent Body() => new()
+        {
+            { new StringContent(version), versionField },
+            { new StringContent(JsonSerializer.Serialize(Array.Empty<object>())), "answers" },
+        };
+
+        using (var large = new MultipartFormDataContent())
+        {
+            large.Headers.ContentLength = FormsEntryUploadSlotAttribute.MaxMultipartBytes + 1;
+            var oversized = await SendMultipartExampleAsync("Cargar un cuerpo multipart demasiado grande", template, path, large);
+            AssertContractCode(oversized, FormEntryErrors.TooLarge.Code);
+        }
+        await using (var busy = await services.GetRequiredService<IExclusiveSlots>().TryTakeAsync(FormsEntryUploadSlotAttribute.Scope, ownerId, Ct))
+        {
+            Assert.NotNull(busy);
+            using var content = Body();
+            var running = await SendMultipartExampleAsync("Intentar cargar mientras un envío propio está en curso", template, path, content);
+            AssertContractCode(running, FormEntryErrors.UploadBusy(1).Code);
+        }
+        using (var full = await services.GetRequiredService<FormsEntryUploadQueue>().TryAcquireAsync(tenantId, Ct))
+        {
+            Assert.NotNull(full);
+            using var content = Body();
+            var exhausted = await SendMultipartExampleAsync("Cargar cuando la cola de envíos está llena", template, path, content);
+            AssertContractCode(exhausted, FormEntryErrors.UploadQueueFull(1).Code);
+        }
+        using var delayed = Body();
+        var timedOut = await SendMultipartExampleAsync("Carga cuyo cuerpo no llega dentro del plazo", template, path, delayed, slowBody: true);
+        AssertContractCode(timedOut, FormEntryErrors.UploadTimedOut.Code);
     }
 
     private sealed class EntryExamplePermissions

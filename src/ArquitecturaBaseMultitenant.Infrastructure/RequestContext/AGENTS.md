@@ -1,3 +1,3 @@
-Adaptadores técnicos de Request Context.
-Leé [docs/rules/capas-y-flujo.md](../../../docs/rules/capas-y-flujo.md).
+Arma el actor de la ejecución desde la petición o el trabajo.
+Leé [capas-y-flujo](../../../docs/rules/capas-y-flujo.md).
 Copiá de [ExecutionActorContext.cs](ExecutionActorContext.cs).

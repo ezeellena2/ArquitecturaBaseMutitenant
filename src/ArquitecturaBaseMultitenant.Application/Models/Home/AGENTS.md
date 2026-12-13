@@ -1,3 +1,3 @@
-Modelos de entrada y salida de Home.
-Leé [docs/features/inicio.md](../../../../docs/features/inicio.md).
+Modelos del inicio y «Para resolver».
+Leé [Inicio](../../../../docs/features/inicio.md).
 Copiá de [HomeModels.cs](HomeModels.cs).

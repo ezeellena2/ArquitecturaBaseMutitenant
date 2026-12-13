@@ -41,7 +41,7 @@ internal sealed class AssistantProposalRepository(ApplicationDbContext db, ITena
         db.Set<AssistantProposal>().AsNoTracking().AnyAsync(row => row.TenantId == tenant.RequiredTenantId
             && row.ConversationId == conversationId && row.MessageId == messageId, ct);
 
-    public async Task<IReadOnlyList<AssistantProposal>> LockNewAsync(Guid conversationId, string kind, CancellationToken ct)
+    public async Task<IReadOnlyList<AssistantProposal>> LockNewAsync(Guid conversationId, IReadOnlyCollection<string> kinds, CancellationToken ct)
     {
         db.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
@@ -50,7 +50,7 @@ internal sealed class AssistantProposalRepository(ApplicationDbContext db, ITena
         // ahora, el UPDATE de Replace no choca. En orden de id, así dos turnos no se cruzan.
         return await db.Set<AssistantProposal>().FromSqlInterpolated($"""
             SELECT *, xmin FROM tenant."AssistantProposals"
-            WHERE "TenantId" = {tenantId} AND "ConversationId" = {conversationId} AND "Kind" = {kind} AND "State" = {state}
+            WHERE "TenantId" = {tenantId} AND "ConversationId" = {conversationId} AND "Kind" = ANY ({kinds.ToArray()}) AND "State" = {state}
             ORDER BY "Id"
             FOR NO KEY UPDATE
             """).ToArrayAsync(ct);

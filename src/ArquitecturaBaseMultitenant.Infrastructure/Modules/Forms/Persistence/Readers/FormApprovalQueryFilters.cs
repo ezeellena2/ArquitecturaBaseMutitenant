@@ -25,7 +25,8 @@ internal static class FormApprovalQueryFilters
                    && record.DefinitionId == task.DefinitionId && record.State == FormRecordState.PendingApproval
                    && record.SupersededAtUtc == null && record.VoidedAtUtc == null
                    && (!restrictToViewer || (roleIds.Contains(task.RoleId)
-                       && (task.SubmitterMayDecide || (record.RespondentUserId != userId && record.CorrectedByUserId != userId))))
+                       && (task.SubmitterMayDecide || (record.RespondentUserId != userId
+                           && record.CorrectedByUserId != userId && task.PassedByUserId != userId))))
                select task;
     }
 }

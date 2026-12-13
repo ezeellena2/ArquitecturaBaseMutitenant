@@ -1,3 +1,3 @@
-Errores del catálogo de capacidades y del motor de reportes (ADR 0074): los comparten el Asistente y el MCP.
-Leé la [spec de la etapa](../../../docs/plans/formularios/catalogo-y-reportes.md) y [Reportes](../../../docs/features/reportes.md).
+Errores del catálogo de capacidades y del motor de reportes.
+Leé [Reportes](../../../docs/features/reportes.md) y [result-y-errores](../../../docs/rules/result-y-errores.md).
 Copiá de [CapabilityErrors.cs](CapabilityErrors.cs).

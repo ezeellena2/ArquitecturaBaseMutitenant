@@ -5,6 +5,8 @@ public sealed class AssistantOptions
     public const string SectionName = "Assistant";
     public AssistantPlatformOptions Platform { get; set; } = new();
     public AssistantChannelOptions Channel { get; set; } = new();
+    public AssistantDocumentOptions Documents { get; set; } = new();
+    public AssistantAuthoringOptions Authoring { get; set; } = new();
     public bool TurnWorkerEnabled { get; set; } = true;
     public bool UseFakeChatClient { get; set; }
     public bool IsolatedE2E { get; set; }
@@ -49,4 +51,19 @@ public sealed class AssistantPlatformOptions
 public sealed class AssistantChannelOptions
 {
     public string? ProviderModelId { get; set; }
+    /// <summary>La plataforma fija este ID cuando el mismo modelo del canal supera la calificación de autoría.</summary>
+    public string? AuthoringQualifiedProviderModelId { get; set; }
+}
+
+public sealed class AssistantDocumentOptions
+{
+    public string? ProviderModelId { get; set; }
+}
+
+/// <summary>Modelo de Inicio calificado explícitamente por Plataforma para preparar formularios o catálogos.</summary>
+public sealed class AssistantAuthoringOptions
+{
+    public string? ProviderModelId { get; set; }
+    /// <summary>Habilitar cuando las copias desplegadas ya leen el checkpoint del motor 5 y se aplicó su esquema (ADR 0060).</summary>
+    public bool HomeHandoffWritesEnabled { get; set; }
 }

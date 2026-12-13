@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabiliti
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantActions;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
@@ -15,6 +16,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -39,8 +41,8 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
     private const string Model = "assistant-action-battery";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly IAssistantActionScenarioSource[] Scenarios = [new OrganizationUserActionScenarios(), new RoleActionScenarios(), new FormCatalogActionScenarios(),
-        new FormPersonDataActionScenarios(), new FormDefinitionActionScenarios(), new FormSettingsActionScenarios(), new FormRecordActionScenarios(),
+    private static readonly IAssistantActionScenarioSource[] Scenarios = [new OrganizationUserActionScenarios(), new RoleActionScenarios(), new FormCatalogActionScenarios(), new FormCatalogProposalActionScenarios(),
+        new FormPersonDataActionScenarios(), new FormDefinitionActionScenarios(), new FormSettingsActionScenarios(), new FormRecordActionScenarios(), new FormDocumentActionScenarios(),
         new WhatsAppConfigurationActionScenarios(), new WhatsAppAgentManagementActionScenarios(), new ConversationTopicActionScenarios()];
 
     public static TheoryData<string> Actions() => [.. Scenarios.SelectMany(source => source.Actions)];
@@ -201,6 +203,38 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
         // Desde otro acceso no aparece.
         await AccountJourney.AuthorizeAsync(client, "consumer", Ct);
         Assert.DoesNotContain(action, await OfferedAsync(await AssistantExecutionActorTests.CaptureAsync(client)));
+    }
+
+    [Fact]
+    public async Task Document_action_hides_targets_in_an_inbox_the_member_cannot_attend()
+    {
+        var source = new FormDocumentActionScenarios();
+        var action = source.Actions[0];
+        var scenario = await source.PrepareAsync(factory, action, Ct);
+        using var ownerClient = scenario.Client;
+        await AssistantTestData.EnableAsync(factory, scenario.TenantId);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(ownerClient, "/api/organization/assistant/notice");
+        var owner = await AssistantExecutionActorTests.CaptureAsync(ownerClient);
+        var allowed = await ProposeAsync(owner, Arguments(action, scenario.Valid));
+        Assert.Equal(AssistantActionToolData.Accepted, allowed.Outcome);
+        var resolution = allowed.Resolution!;
+        Assert.NotNull(resolution.TargetId);
+
+        using var limitedClient = await FormsTestData.MemberAsync(factory, scenario.TenantId, Permissions.Forms.RecordsRead,
+            Permissions.Assistant.Use, Permissions.WhatsApp.Customers);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(limitedClient, "/api/organization/assistant/notice");
+        var limited = await AssistantExecutionActorTests.CaptureAsync(limitedClient);
+        Assert.Contains(action, await OfferedAsync(limited));
+        var byName = await ProposeAsync(limited, Arguments(action, scenario.Valid));
+        Assert.Equal(AssistantActionToolData.Rejected, byName.Outcome);
+        Assert.Contains(byName.Errors!, error => error.Path == "target");
+        var byId = await RunAsync(limited, (services, ct) =>
+        {
+            var documents = services.GetServices<IAssistantActionSource>().Single(item => item.Definitions.Contains(resolution.Action));
+            return documents.ReviewAsync(resolution, ct);
+        });
+        Assert.True(byId.IsFailure);
+        Assert.Equal("Forms.Document.NotFound", byId.Error.Code);
     }
 
     // Prende el módulo de la acción en la organización, como lo deja Plataforma, con su evento de seguridad.

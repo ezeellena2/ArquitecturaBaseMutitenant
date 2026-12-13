@@ -1,3 +1,3 @@
-Puertos de persistencia.
-Leé [docs/rules/persistencia-ef.md](../../../../docs/rules/persistencia-ef.md).
+Repositorios, lectores, `IUnitOfWork` e `ITenantScope`.
+Leé [persistencia-ef](../../../../docs/rules/persistencia-ef.md) y [guardado](../../../../docs/rules/guardado.md).
 Copiá de [IRoleRepository.cs](IRoleRepository.cs).

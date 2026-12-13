@@ -1,3 +1,3 @@
-Validadores de entrada de Profile.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
+Validadores del perfil.
+Leé [validacion](../../../../docs/rules/validacion.md) y [textos-libres](../../../../docs/rules/textos-libres.md).
 Copiá de [UpdateMeRequestValidator.cs](UpdateMeRequestValidator.cs).

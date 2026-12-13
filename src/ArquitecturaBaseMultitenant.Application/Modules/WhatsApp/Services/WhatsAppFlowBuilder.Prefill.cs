@@ -37,18 +37,23 @@ internal static partial class WhatsAppFlowBuilder
         var root = JsonNode.Parse(legacy.FlowJson)!.AsObject();
         var screens = root["screens"]!.AsArray();
         var declared = DeclarePrefill(screens, eligible);
+        var profile = version.ReadsDocuments ? WhatsAppFlowLimits.DocumentProfile : WhatsAppFlowLimits.PrefillProfile;
+        var retainedFieldId = version.ReadsDocuments ? version.DocumentAttachmentFieldId : null;
+        var targets = retainedFieldId is { } fieldId ? DeclareRetainedDocument(screens, legacy.ChildTargets, fieldId) : legacy.ChildTargets;
         var fieldMap = JsonSerializer.Deserialize<WhatsAppFlowFieldMap>(legacy.FieldMapJson, CompactJson)! with
         {
-            Profile = WhatsAppFlowLimits.PrefillProfile,
+            Profile = profile,
             PrefillScreens = declared.Count == 0 ? null : declared,
-            ChildTargets = legacy.ChildTargets,
+            ChildTargets = targets,
             HasLogic = hasLogic,
+            RetainedDocumentFieldId = retainedFieldId,
         };
         var json = root.ToJsonString(CompactJson);
         var bytes = Encoding.UTF8.GetBytes(json);
         return legacy with
         {
-            Profile = WhatsAppFlowLimits.PrefillProfile,
+            Profile = profile,
+            ChildTargets = targets,
             FlowJson = json,
             FlowJsonUtf8 = bytes,
             FlowJsonHash = Convert.ToHexStringLower(SHA256.HashData(bytes)),

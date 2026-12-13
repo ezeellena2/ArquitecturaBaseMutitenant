@@ -12,6 +12,7 @@ public static class ReturnUrls
     public const string InvitationPath = "/invitacion";
     public const string ConsumerHomePath = "/";
     public const string BusinessHomePath = "/org";
+    public const string OrganizationFormsPath = BusinessHomePath + "/formularios";
     public const string AccountPath = "/cuenta";
     public const string BusinessLoginPath = "/login/empresa";
     public const string SignupPath = "/registro";

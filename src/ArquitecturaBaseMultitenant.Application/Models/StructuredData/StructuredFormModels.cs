@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 
 /// <summary>A qué tipo de destinatario está dirigido un formulario estructurado.</summary>
@@ -131,6 +133,10 @@ public sealed record StructuredFormVersion(
     bool AppOnly = false,
     bool PublishedWithoutNumber = false)
 {
+    public bool ReadsDocuments { get; init; }
+    public Guid? DocumentAttachmentFieldId { get; init; }
+    public IReadOnlyDictionary<Guid, string> ChatPrefillFields { get; init; } = FrozenDictionary<Guid, string>.Empty;
+
     public override string ToString() => nameof(StructuredFormVersion);
 }
 

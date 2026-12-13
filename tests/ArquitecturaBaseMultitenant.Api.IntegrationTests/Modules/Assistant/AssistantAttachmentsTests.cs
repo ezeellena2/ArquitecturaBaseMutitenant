@@ -1,18 +1,22 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -225,6 +229,38 @@ public sealed class AssistantAttachmentsTests(ApiFactory factory)
         Assert.Equal(AssistantErrors.AttachmentTooManyPendingCode, problem.RootElement.GetProperty("code").GetString());
     }
 
+    [Fact]
+    public async Task A_real_authoring_workbook_preserves_its_mime_type_and_private_bytes()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false,
+            configure: builder => builder.UseSetting("Assistant:Authoring:ProviderModelId", "claude-sonnet-5-5"));
+        await FormsTestData.EnableAsync(session.Factory, session.TenantId!.Value);
+        var conversation = await session.ConversationAsync();
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("Repuestos");
+        sheet.Cell(1, 1).Value = "Código";
+        sheet.Cell(1, 2).Value = "Nombre";
+        sheet.Cell(2, 1).Value = "R01";
+        sheet.Cell(2, 2).Value = "Correa";
+        using var output = new MemoryStream();
+        workbook.SaveAs(output);
+        var bytes = output.ToArray();
+        const string fileName = "repuestos.xlsx";
+        using var uploaded = await UploadAsync(session.Client, conversation.Id, conversation.Version, Guid.NewGuid(), bytes,
+            FileMediaTypes.ExcelOpenXml, root: session.Path, fileName: fileName);
+        Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync(Ct));
+        var attachment = Assert.IsType<AssistantAttachmentSummaryResponse>(await uploaded.Content.ReadFromJsonAsync<AssistantAttachmentSummaryResponse>(Ct));
+        Assert.Equal((fileName, FileMediaTypes.ExcelOpenXml, bytes.LongLength), (attachment.FileName, attachment.MediaType, attachment.ByteLength));
+
+        using var downloaded = await session.Client.GetAsync($"{session.Path}/conversations/{conversation.Id:D}/attachments/{attachment.Id:D}", Ct);
+        Assert.Equal(HttpStatusCode.OK, downloaded.StatusCode);
+        Assert.Equal(FileMediaTypes.ExcelOpenXml, downloaded.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(bytes, await downloaded.Content.ReadAsByteArrayAsync(Ct));
+        Assert.Equal(0, session.Provider.Calls);
+    }
+
+
     private async Task AddPendingAsync(Guid tenant, Guid conversationId, DateTime createdAtUtc, int count)
     {
         using var scope = factory.Services.CreateScope();
@@ -238,12 +274,12 @@ public sealed class AssistantAttachmentsTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    internal static async Task<HttpResponseMessage> UploadAsync(HttpClient client, Guid conversation, uint version, Guid key, byte[] bytes, string mediaType, string boundary = "assistant-fixture-boundary", string root = "/api/me/assistant")
+    internal static async Task<HttpResponseMessage> UploadAsync(HttpClient client, Guid conversation, uint version, Guid key, byte[] bytes, string mediaType, string boundary = "assistant-fixture-boundary", string root = "/api/me/assistant", string fileName = "árbol.png")
     {
         using var content = new MultipartFormDataContent(boundary);
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
-        content.Add(file, "file", "árbol.png");
+        content.Add(file, "file", fileName);
         content.Add(new StringContent(System.Xml.XmlConvert.ToString(version)), "conversationVersion");
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{root}/conversations/{conversation}/attachments") { Content = content };
         request.Headers.Add("Idempotency-Key", key.ToString("D"));

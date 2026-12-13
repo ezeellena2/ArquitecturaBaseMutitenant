@@ -33,6 +33,9 @@ public sealed partial record QueuedMessageDefinition(
     /// <summary>El plazo efectivo del consumidor: el declarado o el de Wolverine.</summary>
     public TimeSpan EffectiveExecutionTimeout => ExecutionTimeout ?? DefaultExecutionTimeout;
 
+    /// <summary>Resuelve la clase del tenant antes de consumir un trabajo que la necesita para acceder a datos privados.</summary>
+    public bool ResolvesTenantKind { get; init; }
+
     /// <summary>El plazo más largo que admite <see cref="ExecutionTimeout"/>: un día, muy por debajo del tope de los timers.</summary>
     public static readonly TimeSpan MaxExecutionTimeout = TimeSpan.FromDays(1);
 

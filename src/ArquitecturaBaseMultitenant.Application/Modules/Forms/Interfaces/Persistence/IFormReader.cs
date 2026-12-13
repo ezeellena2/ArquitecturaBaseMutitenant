@@ -94,6 +94,12 @@ public interface IFormReader
         IReadOnlyCollection<Domain.Forms.FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<FormStoredPublishedVersionRow>>([]);
 
+    /// <summary>Versiones activas con lectura. Incluye publicaciones sólo para la aplicación.</summary>
+    Task<IReadOnlyList<FormDocumentCandidateRow>> ListDocumentCandidateVersionsAsync(
+        IReadOnlyCollection<Domain.Forms.FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct,
+        Guid? definitionId = null) =>
+        Task.FromResult<IReadOnlyList<FormDocumentCandidateRow>>([]);
+
     Task<PagedResult<FormOfferOptionRow>> ListOfferFormOptionsAsync(PagedRequest page, CancellationToken ct) =>
         Task.FromResult(PagedResult.Empty<FormOfferOptionRow>(page));
 

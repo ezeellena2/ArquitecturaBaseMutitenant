@@ -101,4 +101,5 @@ public interface IFormCatalogRepository
     void MarkUpdated(FormCatalog catalog);
 
     void Remove(FormCatalogItem item);
+    void Remove(FormCatalog catalog);
 }

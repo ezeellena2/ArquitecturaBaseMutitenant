@@ -19,6 +19,8 @@ public sealed class WhatsAppAssistantAction : Entity, ITenantOwned
     public Guid? CaseId { get; private set; }
     public Guid? DefinitionId { get; private set; }
     public string? Details { get; private set; }
+    public Guid? ProposalId { get; private set; }
+    public string? Proposal { get; private set; }
     public DateTime DecidedAtUtc { get; private set; }
     public Guid? MessageId { get; private set; }
     public Guid? OutboxMessageId { get; private set; }
@@ -68,6 +70,12 @@ public sealed class WhatsAppAssistantAction : Entity, ITenantOwned
         OutboxMessageId = outboxMessageId;
     }
 
+    public void SealDocumentProposalDelivery(Guid messageId, Guid outboxMessageId)
+    {
+        SealDelivery(messageId, outboxMessageId);
+        Kind = nameof(WhatsAppDocumentActionReasonKind.DocumentProposed);
+    }
+
     public void SealQuota(int purpose, string windowKey, string subjectHash)
     {
         if (OutboxMessageId is null || QuotaPurpose is not null)
@@ -107,5 +115,17 @@ public sealed class WhatsAppAssistantAction : Entity, ITenantOwned
         return true;
     }
 
-    public void ClearRetainedContent() => Details = null;
+    public void SealAuthoringProposal(Guid proposalId, string proposal)
+    {
+        if (ProposalId is not null || proposalId == Guid.Empty || Details is null || string.IsNullOrWhiteSpace(proposal))
+            throw new InvalidOperationException("An assistant action can seal one proposal with its summary.");
+        ProposalId = proposalId;
+        Proposal = proposal;
+    }
+
+    public void ClearRetainedContent()
+    {
+        Details = null;
+        Proposal = null;
+    }
 }

@@ -1,3 +1,3 @@
-Controllers HTTP de Plataforma.
-Leé [docs/features/plataforma.md](../../../../docs/features/plataforma.md).
+Controllers de Plataforma.
+Leé [api-http](../../../../docs/rules/api-http.md) y [Plataforma](../../../../docs/features/plataforma.md).
 Copiá de [PlatformAccountsController.cs](PlatformAccountsController.cs).

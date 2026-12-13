@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -9,7 +9,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal static partial class WhatsAppFlowReplyVerifier
 {
     private static WhatsAppFlowReplyVerification VerifyLogic(JsonElement root, WhatsAppFlowFieldMap map,
-        LogicReplyFields fields, string culture, Dictionary<Guid, Dictionary<string, WhatsAppStoredOfferedOption>> offers)
+        LogicReplyFields fields, string culture, Dictionary<Guid, Dictionary<string, WhatsAppStoredOfferedOption>> offers,
+        Guid? retainedDocumentFieldId)
     {
         if (VerifyLogicWireKeys(root, map.Rows, fields) is { } wireError) return wireError;
 
@@ -26,7 +27,7 @@ internal static partial class WhatsAppFlowReplyVerifier
 
         if (VerifyRows(root, map.Rows, fields, culture, offers, out var rows) is { } rowsError) return rowsError;
         var files = map.MaxFileBytes is not null ? new List<WhatsAppFlowFileReference>() : null;
-        if (files is not null && VerifyLogicFiles(root, fields.Root, captured, files) is { } fileError) return fileError;
+        if (files is not null && VerifyLogicFiles(root, fields.Root, captured, files, retainedDocumentFieldId) is { } fileError) return fileError;
         return WhatsAppFlowReplyVerification.Verified(captured, files, map.MaxFileBytes) with
         {
             Rows = rows,
@@ -35,14 +36,14 @@ internal static partial class WhatsAppFlowReplyVerifier
     }
 
     private static WhatsAppFlowReplyVerification? VerifyLogicFiles(JsonElement root, Dictionary<Guid, WhatsAppFlowFieldEntry> fields,
-        List<StructuredCapturedValue> captured, List<WhatsAppFlowFileReference> files)
+        List<StructuredCapturedValue> captured, List<WhatsAppFlowFileReference> files, Guid? retainedDocumentFieldId)
     {
         foreach (var entry in fields.Values.Where(entry => StructuredAnswerRules.IsFileType(entry.Type)))
         {
             // Un adjunto oculto no genera una descarga, aun si el canal mandó sus metadatos al volver atrás.
             if (!VisibleBeforeDownload(entry, fields, captured)) continue;
             var raw = root.TryGetProperty(entry.Key, out var value) ? (JsonElement?)value : null;
-            if (VerifyFileField(entry, raw, files) is { } error) return error;
+            if (VerifyFileField(entry, raw, files, retainedDocumentFieldId == entry.FieldId) is { } error) return error;
         }
         return null;
     }

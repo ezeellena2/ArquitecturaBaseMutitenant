@@ -1,0 +1,35 @@
+{
+  "examples": [
+    {
+      "name": "Documento repetido con referencia a la respuesta anterior",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya hay una respuesta cargada con este documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.Duplicate",
+        "record": {
+          "definitionId": "00000000-0000-4000-8000-000000000001",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "displayNumber": "ACT-000001",
+          "submittedAtUtc": "2026-11-27T12:00:00Z"
+        }
+      }
+    },
+    {
+      "name": "Confirmar un documento repetido",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 200,
+      "body": {
+        "recordId": "00000000-0000-4000-8000-000000000003",
+        "displayNumber": "ACT-000002",
+        "version": 1
+      }
+    }
+  ]
+}

@@ -53,4 +53,12 @@ internal sealed class FakePrivacyKeyHasher : IPrivacyKeyHasher
     public string ForConversationTopicReporter(Guid organizationId, Guid topicId, Guid subjectId) =>
         Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes($"topic:{organizationId:D}:{topicId:D}:{subjectId:D}")));
+
+    public string ForFormDocumentSignature(Guid organizationId, Guid definitionId, string values) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"document:{organizationId:D}:{definitionId:D}:{values}")));
+
+    public string ForFormDocumentSimilarity(Guid organizationId, string normalizedTopic) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"document-topic:{organizationId:D}:{normalizedTopic}")));
 }

@@ -1,3 +1,3 @@
-Pruebas de integración: sitio público.
-Leé [docs/rules/tests.md](../../../docs/rules/tests.md).
+Pruebas del sitio público y el directorio.
+Leé [tests](../../../docs/rules/tests.md) y [Sitio público](../../../docs/features/sitio-publico.md).
 Copiá de [DirectoryTests.cs](DirectoryTests.cs).

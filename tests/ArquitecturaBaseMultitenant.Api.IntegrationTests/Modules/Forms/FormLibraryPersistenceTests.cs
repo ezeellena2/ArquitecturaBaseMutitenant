@@ -108,7 +108,7 @@ public sealed class FormLibraryPersistenceTests(ApiFactory factory)
         const string before = "20261212142302_FormTemplateSourceIndex";
         const string upgrade = "20261212142303_PlatformOperatorFormTemplatePermissions";
         const string reason = "Platform operator form template permissions upgrade";
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var managerClient = FormsTestData.Client(isolated);
         using var alreadyClient = FormsTestData.Client(isolated);

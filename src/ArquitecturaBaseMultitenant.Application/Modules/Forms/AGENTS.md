@@ -1,1 +1,3 @@
-Casos de uso de Formularios (catálogos desde la E12). Leé [Catálogos](../../../../docs/plans/formularios/12-catalogos.md); copiá [AssistantModule.cs](../Assistant/AssistantModule.cs).
+Casos de uso del módulo Formularios.
+Leé [modulos](../../../../docs/rules/modulos.md) y [Formularios](../../../../docs/features/formularios.md).
+Copiá de [FormsModule.cs](FormsModule.cs).

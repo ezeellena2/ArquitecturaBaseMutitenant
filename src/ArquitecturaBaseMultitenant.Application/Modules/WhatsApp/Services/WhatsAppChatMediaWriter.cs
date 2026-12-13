@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Services.Files;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -47,6 +48,10 @@ internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links,
         links.PersistClearedFileName(link);
         if (isOrganizationAudio && await modules.IsAssistantCurrentEnabledAsync(ct))
             await queue.SendAsync(new TranscribeWhatsAppChatAudio(tenantId, link.ChatId, link.MessageId), ct);
+        if (tenantId is { } organizationId && state == WhatsAppChatFileLinkState.Stored &&
+            file is { MediaType: FileMediaTypes.Jpeg or FileMediaTypes.Png or FileMediaTypes.Pdf or FileMediaTypes.WordOpenXml or FileMediaTypes.ExcelOpenXml } &&
+            await modules.IsAssistantCurrentEnabledAsync(ct))
+            await queue.SendAsync(new PrepareWhatsAppFormDocument(organizationId, link.ChatId, link.MessageId), ct);
         if (tenantId is null) liveNotices.Platform(link.ChatId);
         else await liveNotices.OrganizationAsync([link.ChatId], ct);
         return true;

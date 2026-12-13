@@ -49,7 +49,10 @@ internal sealed record TabularReadOptions(
     bool SkipBlankRows,
     bool FailWhenRowsExceedMax,
     bool RequireHeaderRow,
-    bool ComputeSha256 = false);
+    bool ComputeSha256 = false)
+{
+    public bool IncludeFirstRowAsData { get; init; }
+}
 
 internal enum TabularReadStatus
 {
@@ -250,13 +253,14 @@ internal static class TabularSpreadsheet
         var width = sheet.LastColumnUsed()?.ColumnNumber() ?? 0;
         if (options.RequireHeaderRow && (lastRow == 0 || width == 0)) return TabularReadResult.Invalid;
         if (width > limits.MaxColumns) return TabularReadResult.OverLimits;
-        if (options.FailWhenRowsExceedMax && lastRow - 1 > limits.MaxRows) return TabularReadResult.OverLimits;
+        var firstDataRow = options.IncludeFirstRowAsData ? 1 : 2;
+        if (options.FailWhenRowsExceedMax && lastRow - firstDataRow + 1 > limits.MaxRows) return TabularReadResult.OverLimits;
 
         var headers = Enumerable.Range(1, width)
             .Select(column => ReadCell(sheet.Cell(1, column), options.PreserveTypedCells).Text ?? string.Empty)
             .ToArray();
         var rows = new List<TabularRow>();
-        for (var row = 2; row <= lastRow && (options.FailWhenRowsExceedMax || rows.Count <= limits.MaxRows); row++)
+        for (var row = firstDataRow; row <= lastRow && (options.FailWhenRowsExceedMax || rows.Count <= limits.MaxRows); row++)
         {
             var cells = Enumerable.Range(1, width).Select(column => ReadCell(sheet.Cell(row, column), options.PreserveTypedCells)).ToArray();
             if (!options.SkipBlankRows || !cells.All(cell => cell.IsBlank)) rows.Add(new TabularRow(row, cells));
@@ -313,11 +317,14 @@ internal static class TabularSpreadsheet
             recordNumber++;
             if (headers is null)
             {
-                cells += record.Length;
-                if (cells > limits.MaxCells) throw new SpreadsheetOverLimitsException();
+                if (!options.IncludeFirstRowAsData)
+                {
+                    cells += record.Length;
+                    if (cells > limits.MaxCells) throw new SpreadsheetOverLimitsException();
+                }
                 headers = [.. record.Select(value => value ?? string.Empty)];
                 if (options.RequireHeaderRow && headers.All(string.IsNullOrWhiteSpace)) return TabularReadResult.Invalid;
-                continue;
+                if (!options.IncludeFirstRowAsData) continue;
             }
 
             if (options.FailWhenRowsExceedMax)

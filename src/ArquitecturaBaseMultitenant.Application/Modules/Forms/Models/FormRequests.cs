@@ -54,6 +54,7 @@ public static class FormListSortFields
 public sealed record CreateFormRequest(string? Name, string? Prefix, FormAudience? Audience, string? SubmitLabel,
     IReadOnlyList<FormQuestionInput>? Questions, IReadOnlyList<FormSectionTitleInput>? Titles)
 {
+    public FormReading? Reading { get; init; }
     public override string ToString() => nameof(CreateFormRequest);
 }
 
@@ -62,6 +63,9 @@ public sealed record UpdateFormDraftRequest(Guid FormId, string? Name, string? P
     IReadOnlyList<FormQuestionInput>? Questions, IReadOnlyList<FormSectionTitleInput>? Titles, uint? Version, bool? AppOnly = null)
 {
     public string? OfferWhen { get; init; }
+    public bool ReadingSupplied { get; init; }
+    public FormReading? Reading { get; init; }
+    public bool? AutoLoad { get; init; }
 
     public override string ToString() => nameof(UpdateFormDraftRequest);
 }

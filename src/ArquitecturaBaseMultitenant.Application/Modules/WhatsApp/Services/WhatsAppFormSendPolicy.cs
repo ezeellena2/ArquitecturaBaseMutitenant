@@ -122,13 +122,14 @@ internal sealed class WhatsAppFormSendPolicy(
     internal Task<Result<WhatsAppVerifiedFormSend>> VerifyResendAsync(WhatsAppChat chat, Guid originalSender, CancellationToken ct) =>
         VerifyAsync(chat, originalSender, automatic: true, ct);
 
-    internal Task<Result<WhatsAppVerifiedFormSend>> VerifyAssistantOfferAsync(WhatsAppChat chat, CancellationToken ct) =>
+    internal Task<Result<WhatsAppVerifiedFormSend>> VerifyAssistantOfferAsync(WhatsAppChat chat, CancellationToken ct,
+        bool documentBatch = false) =>
         chat.AttentionMode == WhatsAppAttentionMode.Assistant
-            ? VerifyAsync(chat, sender: null, automatic: false, ct)
+            ? VerifyAsync(chat, sender: null, automatic: false, ct, documentBatch)
             : Task.FromResult(Result.Failure<WhatsAppVerifiedFormSend>(WhatsAppAttentionErrors.NotAssistantMode));
 
     private async Task<Result<WhatsAppVerifiedFormSend>> VerifyAsync(
-        WhatsAppChat chat, Guid? sender, bool automatic, CancellationToken ct)
+        WhatsAppChat chat, Guid? sender, bool automatic, CancellationToken ct, bool documentBatch = false)
     {
         var nowUtc = NowUtc;
         if (chat.AssigneeUserId is { } taker && taker != sender)
@@ -137,8 +138,8 @@ internal sealed class WhatsAppFormSendPolicy(
             return WhatsAppErrors.ConversationTakenByOther(takerName);
         }
 
-        // El reenvío automático se deduplica por sesión y sale en el orden de la cola de la persona.
-        if (!automatic && await conversations.ExistsPendingOutboundAsync(chat.Id, ct))
+        // Al reenviar o emitir una planilla, la cola de la persona ordena los mensajes ya registrados.
+        if (!automatic && !documentBatch && await conversations.ExistsPendingOutboundAsync(chat.Id, ct))
         {
             return WhatsAppErrors.ChatSendPending;
         }

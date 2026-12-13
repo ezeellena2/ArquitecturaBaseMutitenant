@@ -17,11 +17,13 @@ internal sealed class StoredFileService(IStoredFileReader reader, IFileStore sto
         StoredFileVariant variant, CancellationToken ct) =>
         OperationLog.RunQuietAsync<StoredFileResponse>(logger, clock, "OpenStoredFile", async () =>
         {
-            var policy = contributors.SelectMany(contributor => contributor.Uses)
-                .Single(definition => definition.Key == use).ReadPolicy
+            var definition = contributors.SelectMany(contributor => contributor.Uses).Single(value => value.Key == use);
+            var policy = definition.ReadPolicy
                 ?? throw new InvalidOperationException("The stored file use has no read policy.");
+            async Task<StoredFileReadRow?> ReadAsync() => await reader.FindActiveAsync(use, target.FileId, ct)
+                ?? (definition.AllowsRetainedReferences ? await reader.FindRetainedAsync(use, target, ct) : null);
             if (!await policy.CanReadAsync(target, ct)
-                || await reader.FindActiveAsync(use, target.FileId, ct) is not { } row)
+                || await ReadAsync() is not { } row)
                 return policy.NotFound;
 
             var thumbnail = variant == StoredFileVariant.Thumbnail;
@@ -33,7 +35,7 @@ internal sealed class StoredFileService(IStoredFileReader reader, IFileStore sto
             try
             {
                 if (!await policy.CanReadAsync(target, ct)
-                    || await reader.FindActiveAsync(use, target.FileId, ct) != row)
+                    || await ReadAsync() != row)
                     return policy.NotFound;
 
                 var mediaType = thumbnail ? FileMediaTypes.Jpeg : row.MediaType;

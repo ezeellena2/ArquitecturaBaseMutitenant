@@ -18,12 +18,15 @@ internal sealed class AnthropicChatClientFactory(IAssistantConfigurationPolicy p
 {
     public async Task<Result<IChatClient>> CreateAsync(CancellationToken cancellationToken)
     {
-        var resolved = await policy.ResolveAsync(cancellationToken);
+        var binding = execution.Binding;
+        var authoring = binding?.OffersAuthoring == true;
+        var resolved = authoring ? await policy.ResolveAuthoringAsync(cancellationToken) : await policy.ResolveAsync(cancellationToken);
         if (resolved.IsFailure) return resolved.Error;
         var configuration = resolved.Value;
-        if (execution.Binding is { } binding)
+        if (binding is not null)
         {
             if (configuration.Mode != binding.Mode) return AssistantErrors.SettingsNotConfigured;
+            if (authoring && configuration.Model.Id != binding.ModelId) return AssistantErrors.ModelNotAllowed;
             var admittedModel = (await models.ListAllAsync(cancellationToken)).SingleOrDefault(model => model.Id == binding.ModelId);
             if (admittedModel is null || admittedModel.ProviderModelId != binding.ProviderModelId ||
                 !AssistantModelCompatibilityPolicy.Supports(admittedModel, binding.Effort)) return AssistantErrors.ModelNotAllowed;
@@ -39,7 +42,8 @@ internal sealed class AnthropicChatClientFactory(IAssistantConfigurationPolicy p
                 ? configuration.Mode == AssistantMode.OwnKey ? protector.UnprotectOrganization(material.Ciphertext) : protector.UnprotectPlatform(material.Ciphertext)
                 : configuration.Mode == AssistantMode.PlatformKey && !material.HasOverride ? options.Value.Platform.ApiKey : null;
             if (string.IsNullOrWhiteSpace(key)) return AssistantErrors.SettingsNotConfigured;
-            return Result.Success(clients.Build(key, configuration.Model.ProviderModelId, configuration.Effort, AssistantTechnicalLimits.MaxOutputTokens));
+            var outputCap = authoring ? AssistantTechnicalLimits.AuthoringMaxOutputTokens : AssistantTechnicalLimits.MaxOutputTokens;
+            return Result.Success(clients.Build(key, configuration.Model.ProviderModelId, configuration.Effort, outputCap));
         }
         // 0064 §7: la clave que dejó de abrirse después de admitir el turno falla sin llamar al proveedor; el cupo vuelve.
         catch (CryptographicException) { return AssistantErrors.ProviderKeyUnreadable; }

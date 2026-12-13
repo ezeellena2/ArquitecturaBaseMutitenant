@@ -19,7 +19,7 @@ public sealed class FormSettingsActionSourceTests
         var reader = new SettingsReader();
         var source = new FormSettingsActionSource(reader,
             new FakeTenantContext { TenantId = organizationId, TenantKind = TenantKind.Business }, [new UpdateFormSettingsRequestValidator()]);
-        var draft = new AssistantActionDraft(Assert.Single(source.Definitions), null,
+        var draft = new AssistantActionDraft(source.Definitions.Single(action => action.Key == FormSettingsActionSource.ActionKey), null,
             [new(FormSettingsActionSource.MaxFileMiBField, JsonSerializer.SerializeToElement(12))])
         {
             RequireExactReferences = true,
@@ -40,6 +40,34 @@ public sealed class FormSettingsActionSourceTests
             .ValidateAsync(resolved.Value, 0, ct);
         Assert.True(save.IsSuccess);
         Assert.Equal(new UpdateFormSettingsRequest(12, 0), Assert.IsType<UpdateFormSettingsRequest>(save.Value.Request));
+    }
+
+    [Fact]
+    public async Task V2_resolves_document_limits_without_changing_the_fields_of_a_v1_proposal()
+    {
+        var organization = Guid.CreateVersion7();
+        var source = new FormSettingsActionSource(new SettingsReader(),
+            new FakeTenantContext { TenantId = organization, TenantKind = TenantKind.Business }, [new UpdateFormSettingsRequestValidator()]);
+        var fields = new AssistantActionInput[]
+        {
+            new(FormSettingsActionSource.MaxFileMiBField, JsonSerializer.SerializeToElement(12)),
+            new("pdfPages", JsonSerializer.SerializeToElement(5)),
+        };
+        var old = source.Definitions.Single(action => action.Key == FormSettingsActionSource.ActionKey);
+        var newer = source.Definitions.Single(action => action.Key == FormSettingsActionSource.DocumentSettingsActionKey);
+        var draft = new AssistantActionDraft(newer, null, fields) { RequireExactReferences = true, TargetId = organization };
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.True((await source.ResolveAsync(draft with { Action = old }, ct)).IsFailure);
+        var resolved = await source.ResolveAsync(draft, ct);
+        Assert.True(resolved.IsSuccess);
+        var validated = await ((IAssistantActionSaveSource)source).ValidateAsync(resolved.Value, 0, ct);
+        Assert.True(validated.IsSuccess);
+        var request = Assert.IsType<UpdateFormSettingsRequest>(validated.Value.Request);
+        Assert.Equal(new UpdateFormSettingsRequest(12, 0) { PdfPages = 5 }, request);
+
+        var invalid = draft with { Values = [fields[0], new("pdfPages", JsonSerializer.SerializeToElement(11))] };
+        Assert.True((await source.ResolveAsync(invalid, ct)).IsFailure);
     }
 
     private sealed class SettingsReader : IFormSettingsReader

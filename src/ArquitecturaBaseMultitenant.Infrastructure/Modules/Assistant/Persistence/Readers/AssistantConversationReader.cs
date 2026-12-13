@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using System.Globalization;
 using System.Text.Json;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
-internal sealed class AssistantConversationReader(ApplicationDbContext context, ITenantContext tenant, AssistantReportTitleBuilder reportTitles)
+internal sealed class AssistantConversationReader(ApplicationDbContext context, ITenantContext tenant, AssistantReportTitleBuilder reportTitles, IStructuredAuthoring authoring)
     : IAssistantConversationReader
 {
     // 0064 §6: una conversación con un mensaje que esta versión no sabe leer (AssistantKnownMessages) sale sin título ni
@@ -89,10 +90,10 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         var query = access == Access.Platform
             ? context.Set<PlatformAssistantMessage>().AsNoTracking()
                 .Where(value => value.ConversationId == conversationId && context.Set<PlatformAssistantConversation>().Any(conversation => conversation.Id == value.ConversationId && conversation.OwnerUserId == ownerUserId))
-                .Select(value => new { value.Id, value.Role, value.Status, value.Text, value.CreatedAtUtc, value.Version, value.PositiveFeedback, value.LinksJson })
+                .Select(value => new { value.Id, value.Role, value.Status, value.Text, value.CreatedAtUtc, value.Version, value.PositiveFeedback, value.LinksJson, AudioRequestId = (Guid?)null })
             : context.Set<AssistantMessage>().AsNoTracking().Where(value => value.TenantId == tenantId && value.ConversationId == conversationId
                 && context.Set<AssistantConversation>().Any(conversation => conversation.TenantId == value.TenantId && conversation.Id == value.ConversationId && conversation.OwnerUserId == ownerUserId && conversation.Access == access))
-                .Select(value => new { value.Id, value.Role, value.Status, value.Text, value.CreatedAtUtc, value.Version, value.PositiveFeedback, value.LinksJson });
+                .Select(value => new { value.Id, value.Role, value.Status, value.Text, value.CreatedAtUtc, value.Version, value.PositiveFeedback, value.LinksJson, value.AudioRequestId });
         var page = await AssistantCursorPagination.ToCursorResultAsync(query, request.Limit ?? 50, request.Cursor,
             $"messages:{tenantId:N}:{ownerUserId:N}:{access}:{conversationId:N}", true,
             value => value.CreatedAtUtc, value => value.Id, ct);
@@ -106,13 +107,20 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
             group => group.Select(row => new AssistantAttachmentSummaryResponse(row.Id, row.FileName, row.ContentType, row.Size, row.Version)).ToArray());
         // ADR 0068 §8: la propuesta del turno, con su estado guardado; el GET de la propuesta calcula lo demás.
         var proposalOf = access == Access.Platform ? new Dictionary<Guid, AssistantMessageProposalResponse>()
-            : await AssistantMessageProposalQuery.ListAsync(context, tenantId, conversationId, ids, ct);
+            : await AssistantMessageProposalQuery.ListAsync(context, tenantId, conversationId, ids, authoring, ct);
         var reportOf = access == Access.Platform ? new Dictionary<Guid, AssistantMessageReportResponse>()
             : await AssistantMessageReportQuery.ListAsync(context, reportTitles, CultureInfo.CurrentUICulture, tenantId, conversationId, ids, ct);
+        var audioOf = access == Access.Business
+            ? await AssistantMessageAudioQuery.ListAsync(context, tenantId, ownerUserId, conversationId,
+                [.. page.Items.Where(row => row.AudioRequestId.HasValue).Select(row => row.AudioRequestId!.Value).Distinct()], ct)
+            : new Dictionary<Guid, AssistantMessageAudioResponse>();
         return new CursorResult<AssistantMessageResponse>([.. page.Items.Select(value => new AssistantMessageResponse(value.Id,
             Enum.Parse<AssistantMessageRole>(value.Role), value.Text ?? "", Enum.Parse<AssistantMessageStatus>(value.Status.ToString()), value.CreatedAtUtc, value.Version,
             attachments.GetValueOrDefault(value.Id) ?? [], value.LinksJson is null ? [] : JsonSerializer.Deserialize<AssistantLinkResponse[]>(value.LinksJson)!,
-            value.PositiveFeedback == null ? null : value.PositiveFeedback.Value ? AssistantRating.Up : AssistantRating.Down, proposalOf.GetValueOrDefault(value.Id), reportOf.GetValueOrDefault(value.Id)))],
+            value.PositiveFeedback == null ? null : value.PositiveFeedback.Value ? AssistantRating.Up : AssistantRating.Down, proposalOf.GetValueOrDefault(value.Id), reportOf.GetValueOrDefault(value.Id))
+            {
+                Audio = value.AudioRequestId is { } audioId ? audioOf.GetValueOrDefault(audioId) : null,
+            })],
             page.NextCursor, page.HasMore);
     }
 

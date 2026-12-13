@@ -7,12 +7,17 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Identity;
 
 internal sealed class UserDisplayNameReader(ApplicationDbContext context) : IUserDisplayNameReader
 {
-    public async Task<IReadOnlyDictionary<Guid, string>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
-        await context.Users.AsNoTracking()
-            .Where(user => userIds.Contains(user.Id) && user.DeletedAtUtc == null && user.DeletionLeaseId == null
-                && user.DisplayName != null && user.DisplayName != string.Empty)
-            .Select(user => new { user.Id, user.DisplayName })
-            .ToDictionaryAsync(user => user.Id, user => user.DisplayName!, cancellationToken);
+    public async Task<IReadOnlyDictionary<Guid, string>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        var ids = userIds.ToArray();
+        return await NamedAccounts().Where(user => ids.Contains(user.Id))
+            .Select(user => new { user.Id, Name = user.DisplayName! })
+            .ToDictionaryAsync(user => user.Id, user => user.Name, cancellationToken);
+    }
+
+    internal IQueryable<UserDisplayNameRow> Project(IQueryable<Guid> authorizedUserIds) =>
+        NamedAccounts().Where(user => authorizedUserIds.Contains(user.Id))
+            .Select(user => new UserDisplayNameRow { Id = user.Id, Name = user.DisplayName! });
 
     public async Task<IReadOnlyDictionary<Guid, string>> FindLabelsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
     {
@@ -29,4 +34,14 @@ internal sealed class UserDisplayNameReader(ApplicationDbContext context) : IUse
 
         return labels;
     }
+
+    private IQueryable<ApplicationUser> NamedAccounts() => context.Users.AsNoTracking()
+        .Where(user => user.DeletedAtUtc == null && user.DeletionLeaseId == null
+            && user.DisplayName != null && user.DisplayName != string.Empty);
+}
+
+internal sealed class UserDisplayNameRow
+{
+    public required Guid Id { get; init; }
+    public required string Name { get; init; }
 }

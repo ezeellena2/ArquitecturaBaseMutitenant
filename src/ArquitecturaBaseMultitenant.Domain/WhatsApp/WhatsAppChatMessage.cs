@@ -9,12 +9,13 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     public Guid TenantId { get; private set; }
     /// <summary>La sesión del formulario enviado o respondido en la conversación (E14, §3); <c>null</c> en los demás mensajes.</summary>
     public Guid? FlowSessionId { get; private set; }
-    /// <summary>Cuenta verificada que envió el punto, usada solo para la purga de su ubicación.</summary>
+    /// <summary>Cuenta verificada que originó la ubicación o el contacto, usada para purgar su contenido.</summary>
     public Guid? LocationAccountId { get; private set; }
     /// <summary>Clave del aviso de Formularios; nula para los demás orígenes.</summary>
     public Guid? FormActionNoticeId { get; private set; }
     public WhatsAppFormNoticeKind? FormNoticeKind { get; private set; }
     public string? FormNoticeName { get; private set; }
+    public string? SharedContactData { get; private set; }
     public string? Transcript { get; private set; }
     public bool? TranscriptionFailed { get; private set; }
 
@@ -33,6 +34,7 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     public override void ClearContent()
     {
         base.ClearContent();
+        SharedContactData = null;
         Transcript = null;
         TranscriptionFailed = null;
     }
@@ -41,6 +43,14 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     {
         var message = new WhatsAppChatMessage();
         message.InitializeInbound(chatId, wamid, text, mediaKind, occurredAtUtc);
+        return message;
+    }
+
+    public static WhatsAppChatMessage InboundSharedContact(Guid chatId, string wamid, string contactData, DateTime occurredAtUtc,
+        Guid? sourceAccountId)
+    {
+        var message = new WhatsAppChatMessage { SharedContactData = contactData, LocationAccountId = sourceAccountId };
+        message.InitializeInbound(chatId, wamid, text: null, WhatsAppMediaKind.Other, occurredAtUtc);
         return message;
     }
 

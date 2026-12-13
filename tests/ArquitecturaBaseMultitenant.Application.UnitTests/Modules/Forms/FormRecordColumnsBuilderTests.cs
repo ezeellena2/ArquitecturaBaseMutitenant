@@ -446,6 +446,7 @@ public sealed class FormRecordColumnsBuilderTests
             new FormRecordRespondentGuard(new AllowRecordsCreatePermissions(), new ActiveUserStatusReader(),
                 new ActiveMemberReader(), new EmptyCompanyMembershipReader()),
             null!,
+            null!,
             null!);
 
         // 1) Si una opción está dada de baja, falla antes de emitir número y no registra ningún FormRecordCatalogField.
@@ -632,6 +633,7 @@ public sealed class FormRecordColumnsBuilderTests
         public void Add(FormCatalog entity) => throw new NotSupportedException();
         public void Add(FormCatalogItem item) => throw new NotSupportedException();
         public void MarkUpdated(FormCatalog entity) => throw new NotSupportedException();
+        public void Remove(FormCatalog entity) => throw new NotSupportedException();
         public void Remove(FormCatalogItem item) => throw new NotSupportedException();
     }
 

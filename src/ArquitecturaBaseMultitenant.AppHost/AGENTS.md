@@ -1,3 +1,3 @@
 Composición y arranque del entorno Aspire.
-Leé [docs/rules/capas-y-flujo.md](../../docs/rules/capas-y-flujo.md).
+Leé [backend §4.5](../../docs/architecture/backend.md) y [configuración](../../docs/operations/configuracion.md).
 Copiá de [AppHost.cs](AppHost.cs).

@@ -23,6 +23,8 @@ internal static class FormTemplateChangeBuilder
         Add(changes, FormTemplateChangeTarget.Rule, nextRules, previousRules,
             rule => FormCatalogValueText.Number(rule.Number),
             rule => DisplayFormatter.FormatResource(title, CultureInfo.CurrentCulture, rule.Number));
+        Add(changes, FormTemplateChangeTarget.Reading, ReadingOf(latest), ReadingOf(previous),
+            _ => "reading", _ => FormsTexts.Get("Forms.Template.ChangeReading"));
         return [.. changes.Take(FormTemplateLimits.Changes)];
     }
 
@@ -69,6 +71,8 @@ internal static class FormTemplateChangeBuilder
 
     private static IndexedRule[] IndexRules(IReadOnlyList<FormTemplateRule> rules) =>
         [.. rules.Select((rule, index) => new IndexedRule(index + 1, rule))];
+
+    private static FormReadingResponse[] ReadingOf(FormTemplateDraft? template) => template?.Reading is { } reading ? [reading] : [];
 
     private sealed record IndexedRule(int Number, FormTemplateRule Rule);
 }

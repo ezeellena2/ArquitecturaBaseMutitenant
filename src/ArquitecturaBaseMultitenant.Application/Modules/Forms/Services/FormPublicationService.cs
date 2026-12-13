@@ -412,7 +412,7 @@ internal sealed partial class FormPublicationService(
         {
             case StructuredPublicationState.Published:
                 {
-                    var activated = versionCreator.Activate(state, () => publication.PublishAndActivate(state, nowUtc));
+                    var activated = await versionCreator.ActivateAsync(state, () => publication.PublishAndActivate(state, nowUtc), ct);
                     if (activated.IsFailure) return activated.Error;
                     work?.Complete();
                     await channel.ScheduleRetirementCheckAsync(ct);
@@ -470,7 +470,7 @@ internal sealed partial class FormPublicationService(
 
         var work = await repository.GetWorkForUpdateAsync(publicationId, ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var resolved = versionCreator.Activate(state, () => publication.Resolve(published, state, userId, nowUtc));
+        var resolved = await versionCreator.ActivateAsync(state, () => publication.Resolve(published, state, userId, nowUtc), ct);
         if (resolved.IsFailure) return resolved;
         versionCreator.StageNotice(publication.Id);
 

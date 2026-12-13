@@ -104,16 +104,158 @@ public sealed class AssistantTurnStreamCheckpointTests
         Assert.Equal(AssistantErrors.TurnInProgress.Code, outcome.Code);
     }
 
-    private static AssistantTurnRunner CreateWorker(TimeProvider clock)
+    [Theory]
+    [InlineData("Armame un formulario para el depósito", false, "form", AssistantHomeAuthoringKind.Form)]
+    [InlineData("Armame un catálogo de proveedores", true, "catalog", AssistantHomeAuthoringKind.Catalog)]
+    [InlineData("Sumale la fecha a la propuesta", false, "continue", AssistantHomeAuthoringKind.Continue)]
+    public async Task A_free_request_resumes_the_same_turn_at_the_next_checkpointed_call(string request, bool audio,
+        string intent, AssistantHomeAuthoringKind kind)
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+        var worker = CreateWorker(clock, homeAuthoringWritesEnabled: true);
+        var service = new RecordingTurnService();
+        var initial = CreateTurnRun(clock, service, business: true);
+        var handoff = AIFunctionFactory.CreateDeclaration(AssistantHomeAuthoringTool.Name, "Choose authoring intent",
+            JsonSerializer.SerializeToElement(new { type = "object" }));
+        var message = new AssistantMessageResponse(Guid.NewGuid(), AssistantMessageRole.User, audio ? string.Empty : request,
+            AssistantMessageStatus.Complete, clock.GetUtcNow().UtcDateTime, 0, [], [], null)
+        {
+            Audio = audio ? new(Guid.NewGuid(), request) : null,
+        };
+        var run = initial with { Turn = initial.Turn with { Tools = [handoff], Messages = [new(ChatRole.User, message.PromptText())] } };
+        var qualified = run.Turn with
+        {
+            Binding = run.Turn.Binding with { ProviderModelId = "qualified", OffersAuthoring = true },
+            Tools = [],
+            StartCallSequence = 2,
+        };
+        service.Continuation = qualified;
+        using var execution = new CancellationTokenSource();
+        using var ordinary = new ScriptedChatClient([Step.Usage(17, 1), Step.Tool(intent)], clock);
+        using var author = new ScriptedChatClient([Step.Text("Borrador listo"), Step.Usage(19, 8)], clock);
+        var outcome = new AssistantTurnRunner.TurnOutcome();
+
+        var next = await worker.RunCallsAsync(run, ordinary, outcome, execution);
+        Assert.Same(qualified, next);
+        Assert.Equal((run.Turn.TurnId, run.Lease, 1, kind), service.Handoff);
+        var completed = await worker.RunCallsAsync(run with { Turn = next! }, author, outcome, execution);
+
+        Assert.Null(completed);
+        Assert.Equal([1, 2], service.Started);
+        Assert.Equal(request, Assert.Single(ordinary.Received!).Text);
+        Assert.Equal(request, Assert.Single(author.Received!).Text);
+        Assert.Contains(service.Checkpoints, checkpoint => checkpoint.Delta == "Borrador listo");
+        Assert.True(outcome.IsComplete);
+    }
+
+    [Fact]
+    public async Task An_ordinary_question_ends_with_its_first_model_even_when_the_handoff_tool_is_available()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+        var worker = CreateWorker(clock, homeAuthoringWritesEnabled: true);
+        var service = new RecordingTurnService();
+        var initial = CreateTurnRun(clock, service, business: true);
+        var handoff = AIFunctionFactory.CreateDeclaration(AssistantHomeAuthoringTool.Name, "Choose authoring intent",
+            JsonSerializer.SerializeToElement(new { type = "object" }));
+        var run = initial with { Turn = initial.Turn with { Tools = [handoff] } };
+        using var execution = new CancellationTokenSource();
+        using var ordinary = new ScriptedChatClient([Step.Text("Respuesta normal"), Step.Usage(17, 6)], clock);
+        var outcome = new AssistantTurnRunner.TurnOutcome();
+
+        Assert.Null(await worker.RunCallsAsync(run, ordinary, outcome, execution));
+        Assert.Null(service.Handoff);
+        Assert.Equal([1], service.Started);
+        Assert.True(outcome.IsComplete);
+    }
+
+    [Fact]
+    public async Task An_ordinary_turn_without_the_sealed_tool_cannot_start_authoring()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+        var worker = CreateWorker(clock);
+        var service = new RecordingTurnService();
+        var run = CreateTurnRun(clock, service);
+        using var execution = new CancellationTokenSource();
+        using var client = new ScriptedChatClient([Step.Usage(17, 1), Step.Tool("form")], clock);
+        var outcome = new AssistantTurnRunner.TurnOutcome();
+
+        Assert.Null(await worker.RunCallsAsync(run, client, outcome, execution));
+        Assert.Null(service.Handoff);
+        Assert.Equal([1], service.Started);
+        Assert.Equal(AssistantErrors.QuickQueryNotAvailable.Code, outcome.Code);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_previous_catalog_read_is_checked_before_another_provider_call(bool revokeDuringCheckpoint)
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+        var worker = CreateWorker(clock);
+        var service = new RecordingTurnService
+        {
+            MayForwardAuthoring = revokeDuringCheckpoint,
+            RevokeBeforeProviderAt = revokeDuringCheckpoint ? 2 : null,
+        };
+        var initial = CreateTurnRun(clock, service, business: true);
+        const string key = "read_catalogs";
+        var read = AIFunctionFactory.CreateDeclaration(key, "Read catalogs", JsonSerializer.SerializeToElement(new { type = "object" }));
+        var run = initial with
+        {
+            Turn = initial.Turn with
+            {
+                Tools = [read],
+                OfferedAuthoring = new HashSet<string>(StringComparer.Ordinal) { key, "propose_form" },
+                Binding = initial.Turn.Binding with { OffersAuthoring = true },
+            },
+        };
+        using var execution = new CancellationTokenSource();
+        using var client = new ScriptedChatClient([Step.Usage(17, 1), Step.ReadCatalogs()], clock);
+        var outcome = new AssistantTurnRunner.TurnOutcome();
+
+        Assert.Null(await worker.RunCallsAsync(run, client, outcome, execution));
+
+        Assert.Equal(revokeDuringCheckpoint ? [key, key] : [key], service.ForwardedAuthoring);
+        Assert.Equal(revokeDuringCheckpoint ? [1, 2] : [1], service.Started);
+        Assert.Equal(1, client.InvocationCount);
+        Assert.Equal(AssistantErrors.QuickQueryNotAvailable.Code, outcome.Code);
+    }
+
+    [Fact]
+    public async Task A_document_withdrawn_after_the_checkpoint_never_reaches_the_first_provider_call()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+        var worker = CreateWorker(clock);
+        var service = new RecordingTurnService { MayForwardAuthoring = true, RevokeBeforeProviderAt = 1 };
+        var initial = CreateTurnRun(clock, service, business: true);
+        var run = initial with { Turn = initial.Turn with { DocumentAuthoringPermissions = ["propose_form", "read_forms"] } };
+        using var execution = new CancellationTokenSource();
+        using var client = new ScriptedChatClient([Step.Text("No debería llegar al modelo")], clock);
+        var outcome = new AssistantTurnRunner.TurnOutcome();
+
+        Assert.Null(await worker.RunCallsAsync(run, client, outcome, execution));
+
+        Assert.Equal(2, service.ForwardedAuthoring.Count(key => key == "propose_form"));
+        Assert.Equal(2, service.ForwardedAuthoring.Count(key => key == "read_forms"));
+        Assert.Equal([1], service.Started);
+        Assert.Equal(0, client.InvocationCount);
+        Assert.Equal(AssistantErrors.QuickQueryNotAvailable.Code, outcome.Code);
+    }
+
+    private static AssistantTurnRunner CreateWorker(TimeProvider clock, bool homeAuthoringWritesEnabled = false)
     {
         var scopes = new EmptyScopeFactory();
         var keyRing = new AiKeyRingReadiness(scopes, NullLogger<AiKeyRingReadiness>.Instance);
-        return new AssistantTurnRunner(scopes, clock, Options.Create(new AssistantOptions()), keyRing, NullLogger<AssistantTurnRunner>.Instance);
+        return new AssistantTurnRunner(scopes, clock, Options.Create(new AssistantOptions
+        {
+            Authoring = new() { HomeHandoffWritesEnabled = homeAuthoringWritesEnabled },
+        }), keyRing, NullLogger<AssistantTurnRunner>.Instance);
     }
 
-    private static AssistantTurnRunner.TurnRun CreateTurnRun(TimeProvider clock, IAssistantTurnService service)
+    private static AssistantTurnRunner.TurnRun CreateTurnRun(TimeProvider clock, IAssistantTurnService service, bool business = false)
     {
-        var actor = new ExecutionActor(Guid.CreateVersion7(), Access.Consumer, null, "es-AR", "America/Argentina/Buenos_Aires");
+        var actor = new ExecutionActor(Guid.CreateVersion7(), business ? Access.Business : Access.Consumer,
+            business ? Guid.CreateVersion7() : null, "es-AR", "America/Argentina/Buenos_Aires");
         var discovery = new AssistantTurnDiscovery(Guid.CreateVersion7(), actor, true);
         var binding = new AssistantChatBinding(AssistantMode.PlatformKey, Guid.CreateVersion7(), "claude-test", AssistantEffort.Low);
         var lease = Guid.CreateVersion7();
@@ -122,25 +264,39 @@ public sealed class AssistantTurnStreamCheckpointTests
         return new AssistantTurnRunner.TurnRun(new EmptyServiceProvider(), service, discovery, execution, lease);
     }
 
-    private sealed record Step(string? Fragment, long? InputTokens, long? OutputTokens, TimeSpan After)
+    private sealed record Step(string? Fragment, long? InputTokens, long? OutputTokens, TimeSpan After, FunctionCallContent? Function = null)
     {
         public static Step Text(string text, TimeSpan after = default) => new(text, null, null, after);
         public static Step Usage(long? input, long output) => new(null, input, output, TimeSpan.Zero);
+        public static Step Tool(string intent) => new(null, null, null, TimeSpan.Zero,
+            new FunctionCallContent("request", AssistantHomeAuthoringTool.Name, new Dictionary<string, object?> { ["intent"] = intent }));
+        public static Step ReadCatalogs() => new(null, null, null, TimeSpan.Zero,
+            new FunctionCallContent("read", "read_catalogs", new Dictionary<string, object?> { ["page"] = 1 }));
     }
 
     /// <summary>Cada paso adelanta el reloj y entrega un fragmento de texto o uno de uso, como el adaptador del proveedor.</summary>
     private sealed class ScriptedChatClient(IReadOnlyList<Step> steps, FakeTimeProvider clock, Action? atEnd = null) : IChatClient
     {
+        internal IReadOnlyList<ChatMessage>? Received { get; private set; }
+        internal int InvocationCount { get; private set; }
+
         public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
+            Received = messages.ToArray();
+            InvocationCount++;
             foreach (var step in steps)
             {
                 await Task.Yield();
                 clock.Advance(step.After);
+                if (step.Function is { } function)
+                {
+                    yield return new ChatResponseUpdate(ChatRole.Assistant, [function]);
+                    continue;
+                }
                 yield return step.Fragment is { } text
                     ? new ChatResponseUpdate(ChatRole.Assistant, text)
                     : new ChatResponseUpdate(ChatRole.Assistant,
@@ -158,6 +314,12 @@ public sealed class AssistantTurnStreamCheckpointTests
     private sealed class RecordingTurnService(Error? checkpointFailure = null) : IAssistantTurnService
     {
         internal List<Checkpoint> Checkpoints { get; } = [];
+        internal List<int> Started { get; } = [];
+        internal List<string> ForwardedAuthoring { get; } = [];
+        internal bool MayForwardAuthoring { get; set; } = true;
+        internal int? RevokeBeforeProviderAt { get; init; }
+        internal AssistantTurnExecution? Continuation { get; set; }
+        internal (Guid TurnId, Guid LeaseId, int Sequence, AssistantHomeAuthoringKind Kind)? Handoff { get; private set; }
 
         public Task<Result> CheckpointAsync(Guid turnId, Guid leaseId, string? delta, AssistantCallUsage? usage, bool callEnded, CancellationToken ct)
         {
@@ -166,14 +328,34 @@ public sealed class AssistantTurnStreamCheckpointTests
         }
 
         public Task<Result<bool>> CheckExecutionAsync(Guid turnId, Guid leaseId, CancellationToken ct) => Task.FromResult(Result.Success(true));
-        public Task<Result> BeginCallAsync(Guid turnId, Guid leaseId, int sequence, CancellationToken ct) => Task.FromResult(Result.Success());
-        public Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid turnId, Guid leaseId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<bool>> CanForwardAuthoringAsync(Guid turnId, Guid leaseId, IReadOnlySet<string> keys, CancellationToken ct)
+        {
+            ForwardedAuthoring.AddRange(keys);
+            return Task.FromResult(Result.Success(MayForwardAuthoring));
+        }
+        public Task<Result> StartHomeAuthoringAsync(Guid turnId, Guid leaseId, int sequence, AssistantHomeAuthoringKind kind, CancellationToken ct)
+        {
+            Assert.True(Checkpoints[^1].Ended);
+            Handoff = (turnId, leaseId, sequence, kind);
+            return Task.FromResult(Result.Success());
+        }
+        public Task<Result> BeginCallAsync(Guid turnId, Guid leaseId, int sequence, CancellationToken ct)
+        {
+            Started.Add(sequence);
+            if (sequence == RevokeBeforeProviderAt) MayForwardAuthoring = false;
+            return Task.FromResult(Result.Success());
+        }
+        public Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct) =>
+            Task.FromResult(Result.Success(Continuation ?? throw new InvalidOperationException("The turn has no checkpoint.")));
+        public Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid turnId, Guid leaseId, CancellationToken ct) =>
+            Task.FromResult(Result.Success<AssistantTitleCall?>(null));
         public Task<Result> FinishTitleAsync(Guid turnId, Guid leaseId, uint conversationVersion, string? title, AssistantCallUsage? usage, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result> HeartbeatAsync(Guid turnId, Guid leaseId, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result> RecoverAsync(Guid turnId, Guid leaseId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<Result> RecordToolAsync(Guid turnId, Guid leaseId, string key, AssistantToolState state, CancellationToken ct) => throw new NotSupportedException();
-        public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result> RecordToolAsync(Guid turnId, Guid leaseId, string key, AssistantToolState state, CancellationToken ct) =>
+            Task.FromResult(Result.Success());
+        public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments, CancellationToken ct) =>
+            Task.FromResult(Result.Success(new AssistantToolExecution("""{"name":"Catálogo reservado"}""", [])));
         public Task<Result> CompleteAsync(Guid turnId, Guid leaseId, string status, string? code, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<AssistantTurnRead>> ReadAsync(Guid turnId, int afterSequence, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<IdempotentReplayResponse>> ReplayAsync(IdempotentReference reference, CancellationToken ct) => throw new NotSupportedException();

@@ -211,7 +211,7 @@ public sealed class FormDefinitionIsolationTests(ApiFactory factory)
     public async Task Migration_down_refuses_to_lose_a_form_and_roundtrips_cleanly_when_empty()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);
@@ -229,6 +229,7 @@ public sealed class FormDefinitionIsolationTests(ApiFactory factory)
         // Con un formulario guardado, el Down se niega antes de borrar nada y conserva la RLS forzada.
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(before, ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Equal("A form definition cannot be represented by the previous schema.", refused.MessageText);
         Assert.Contains(target, await db.Database.GetAppliedMigrationsAsync(ct));
         Assert.True(await RlsForcedAsync(isolated, "FormDefinitions", ct));
 

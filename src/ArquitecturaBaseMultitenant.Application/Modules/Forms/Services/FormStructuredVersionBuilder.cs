@@ -1,5 +1,7 @@
+using System.Collections.Frozen;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -19,7 +21,7 @@ internal static class FormStructuredVersionBuilder
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(contentHash);
         return Build(definitionId, versionId, number, prefix, name, draft.Audience, draft.SubmitLabel,
-            draft.Questions, draft.Titles, contentHash, appOnly: draft.AppOnly);
+            draft.Questions, draft.Titles, contentHash, appOnly: draft.AppOnly, reading: draft.Reading);
     }
 
     public static StructuredFormVersion ToStructuredVersion(FormVersion version, string prefix)
@@ -28,7 +30,7 @@ internal static class FormStructuredVersionBuilder
         ArgumentNullException.ThrowIfNull(prefix);
         return Build(version.DefinitionId, version.Id, version.Number, prefix, version.Name, version.Audience,
             version.SubmitLabel, version.ReadQuestions(), version.ReadTitles(), version.ContentHash, version.ReadMaxFileBytes(),
-            version.AppOnly, version.PublishedWithoutNumber);
+            version.AppOnly, version.PublishedWithoutNumber, version.ReadReading());
     }
 
     public static StructuredFormVersion ToStructuredVersion(FormStoredPublishedVersionRow row)
@@ -45,7 +47,8 @@ internal static class FormStructuredVersionBuilder
             FormDraft.QuestionsFromJson(row.QuestionsJson),
             FormDraft.TitlesFromJson(row.TitlesJson),
             row.ContentHash,
-            row.MaxFileBytes ?? FormFileLimits.DefaultFileMiB * FormFileLimits.BytesPerMiB, row.AppOnly, row.PublishedWithoutNumber);
+            row.MaxFileBytes ?? FormFileLimits.DefaultFileMiB * FormFileLimits.BytesPerMiB, row.AppOnly, row.PublishedWithoutNumber,
+            FormReading.Read(row.ReadingJson));
     }
 
     public static FormPublicationIssueResponse ToIssueResponse(StructuredFormIssue issue) =>
@@ -53,7 +56,8 @@ internal static class FormStructuredVersionBuilder
 
     private static StructuredFormVersion Build(Guid definitionId, Guid versionId, int number, string prefix,
         string name, FormAudience audience, string submitLabel, IReadOnlyList<FormDraftQuestion> questions,
-        IReadOnlyList<FormDraftTitle> titles, string contentHash, int? maxFileBytes = null, bool appOnly = false, bool publishedWithoutNumber = false) =>
+        IReadOnlyList<FormDraftTitle> titles, string contentHash, int? maxFileBytes = null, bool appOnly = false, bool publishedWithoutNumber = false,
+        FormReading? reading = null) =>
         new(
             definitionId,
             versionId,
@@ -65,7 +69,13 @@ internal static class FormStructuredVersionBuilder
             [.. questions.Select(MapQuestion)],
             [.. titles.Select(title => new StructuredSectionTitle(title.TitleId, title.Text, title.Start))],
             contentHash,
-            maxFileBytes, appOnly, publishedWithoutNumber);
+            maxFileBytes, appOnly, publishedWithoutNumber)
+        {
+            ReadsDocuments = reading is not null,
+            DocumentAttachmentFieldId = reading?.AttachmentFieldId,
+            ChatPrefillFields = reading is null ? FrozenDictionary<Guid, string>.Empty : reading.Fields
+                .Where(field => StructuredChatPrefillData.IsChatData(field.Data)).ToFrozenDictionary(field => field.FieldId, field => field.Data),
+        };
 
     internal static StructuredFormAudience MapAudience(FormAudience audience) => audience switch
     {

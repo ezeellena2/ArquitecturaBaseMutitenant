@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
@@ -7,7 +8,9 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -29,13 +32,57 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             if (result.IsFailure || result.Value.RecoverOnly) return result;
             var messages = result.Value.Messages.ToList();
             var context = result.Value.ContextMessages ?? [];
+            var asked = -1;
+            for (var index = 0; index < context.Count; index++) if (context[index].Role == AssistantMessageRole.User) asked = index;
+            var formAuthoring = result.Value.OfferedAuthoring?.Contains(AssistantAuthoringTools.ProposeForm) == true;
+            StructuredAuthoringExampleOffer? exampleOffer = null;
             for (var index = 0; index < context.Count; index++)
             {
-                if (context[index].Attachments.Count == 0) continue;
-                var content = await builder.ReadAttachmentsAsync(result.Value.ConversationId,
-                    context[index].Attachments.Select(row => row.Id).ToArray(), ct);
-                if (content.IsFailure) return content.Error;
-                foreach (var file in content.Value) messages[index + 1].Contents.Add(new Microsoft.Extensions.AI.DataContent(file.Bytes, file.MediaType));
+                if (context[index].Attachments.Count == 0 || formAuthoring && index != asked) continue;
+                if (formAuthoring)
+                {
+                    var includeTemplates = result.Value.OfferedAuthoring?.Contains(AssistantAuthoringTools.ReadForms) == true;
+                    var example = await tools.PrepareExampleAsync(result.Value.ConversationId, context[index], includeTemplates, ct);
+                    if (example.IsFailure) return example.Error;
+                    if (example.Value is { } prepared)
+                    {
+                        AssistantHomeDocumentPrompt.Add(messages[index + 1], messages[0], prepared, result.Value.Requester?.Culture);
+                        exampleOffer = new(prepared.File.Id, [.. prepared.Prepared.Templates.Select(template => template.Id)]);
+                        continue;
+                    }
+                }
+                var binaryIds = context[index].Attachments.Where(row => !AssistantTurnAuthoringResolver.NeedsPreparation(row.MediaType))
+                    .Select(row => row.Id).ToArray();
+                if (binaryIds.Length > 0)
+                {
+                    var content = await tools.ReadAttachmentsAsync(result.Value.ConversationId, binaryIds, ct);
+                    if (content.IsFailure) return content.Error;
+                    foreach (var file in content.Value)
+                        if (!AssistantTurnAuthoringResolver.NeedsPreparation(file.MediaType))
+                            messages[index + 1].Contents.Add(new Microsoft.Extensions.AI.DataContent(file.Bytes, file.MediaType));
+                }
+                if (index == asked && result.Value.OfferedAuthoring?.Contains(AssistantAuthoringTools.ProposeCatalog) == true)
+                {
+                    var spreadsheet = await tools.ReadSpreadsheetAsync(result.Value.ConversationId, context[index], ct);
+                    if (spreadsheet.IsFailure) return spreadsheet.Error;
+                    if (spreadsheet.Value is { } prepared)
+                        messages[index + 1].Contents.Add(new Microsoft.Extensions.AI.TextContent(
+                            AssistantTurnJson.Serialize(new { kind = "spreadsheet", sample = prepared.Sample })));
+                }
+            }
+            if (asked >= 0 && result.Value.StartCallSequence > 1
+                && result.Value.OfferedAuthoring?.Contains(AssistantAuthoringTools.ProposeCatalog) == true)
+            {
+                var source = await builder.AuthoringSpreadsheetAsync(id, ct);
+                if (source.IsFailure) return source.Error;
+                if (source.Value is { } original)
+                {
+                    var spreadsheet = await tools.ReadSpreadsheetAsync(result.Value.ConversationId, original.AttachmentId, ct);
+                    if (spreadsheet.IsFailure) return spreadsheet.Error;
+                    if (spreadsheet.Value is { } prepared)
+                        messages[asked + 1].Contents.Add(new Microsoft.Extensions.AI.TextContent(
+                            AssistantTurnJson.Serialize(new { kind = "spreadsheet", sample = prepared.Sample })));
+                }
             }
             // 0068 §7: el mensaje con una propuesta lleva la acción y lo que escribió el modelo, nunca lo resuelto ni los nombres.
             // La conversación entra entera (o el turno falla con ContextTooLarge), así la última propuesta nunca queda afuera.
@@ -44,8 +91,6 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                 if (written.TryGetValue(context[index].Id, out var proposal))
                     messages[index + 1].Contents.Add(new Microsoft.Extensions.AI.TextContent(proposal));
             // 0064 §9: la hora del pedido y la zona del perfil, al final del último mensaje de la persona, como el canal (0054 §1).
-            var asked = -1;
-            for (var index = 0; index < context.Count; index++) if (context[index].Role == AssistantMessageRole.User) asked = index;
             if (asked >= 0 && result.Value.Requester is { } requester)
                 messages[asked + 1].Contents.Add(new Microsoft.Extensions.AI.TextContent(
                     await requestTime.BuildAsync(context[asked].CreatedAtUtc, requester, ct)));
@@ -63,7 +108,9 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                     [new Microsoft.Extensions.AI.FunctionResultContent(AssistantActionTools.PreloadCallId, preloaded.Data)]));
             }
             // ADR 0074, pilar 2: los datasets que quien pregunta puede usar, también como dato y al final; sin ninguno, va sin report.
-            var datasets = await readOnly.RunAsync<AssistantTurnToolBuilder, AssistantToolExecution?>((inner, c) => inner.PreloadReportsAsync(c), ct);
+            var handoffAuthoringOnly = result.Value.StartCallSequence > 1;
+            var datasets = handoffAuthoringOnly ? null
+                : await readOnly.RunAsync<AssistantTurnToolBuilder, AssistantToolExecution?>((inner, c) => inner.PreloadReportsAsync(c), ct);
             if (datasets is not null)
             {
                 messages.Add(new(Microsoft.Extensions.AI.ChatRole.Assistant,
@@ -73,11 +120,23 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             }
             return result.Value with
             {
-                Tools = await tools.BuildAsync(preloaded is not null, datasets is not null, ct),
+                Tools = await tools.BuildAsync(preloaded is not null, datasets is not null, ct, result.Value.OfferedAuthoring,
+                    result.Value.OfferedHomeHandoff, result.Value.CanContinueAuthoring, handoffAuthoringOnly),
                 Messages = messages,
                 ContextMessages = null,
+                DocumentAuthoringExample = exampleOffer,
+                DocumentAuthoringPermissions = exampleOffer?.TemplateIds.Count switch
+                {
+                    null => null,
+                    0 => [AssistantAuthoringTools.ProposeForm],
+                    _ => [AssistantAuthoringTools.ProposeForm, AssistantAuthoringTools.ReadForms],
+                },
             };
         });
+    public Task<Result> StartHomeAuthoringAsync(Guid id, Guid lease, int sequence, AssistantHomeAuthoringKind kind, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "AssistantStartHomeAuthoring", () => unitOfWork.ExecuteInTransactionAsync(
+            c => writer.StartHomeAuthoringAsync(id, lease, sequence, kind, c), CommitPolicy.OnSuccess, ct));
+
     public Task<Result> BeginCallAsync(Guid id, Guid lease, int sequence, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnBeginCall", () => unitOfWork.ExecuteInTransactionAsync(c => writer.BeginCallAsync(id, lease, sequence, c), CommitPolicy.OnSuccess, ct));
     public Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid id, Guid lease, CancellationToken ct) =>
@@ -111,7 +170,13 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             return saved;
         });
     public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid id, Guid lease, string key, JsonElement arguments, CancellationToken ct) =>
-        OperationLog.RunAsync<AssistantToolExecution>(logger, clock, "AssistantTurnTool", async () =>
+        ExecuteToolCoreAsync(id, lease, key, arguments, null, ct);
+
+    public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid id, Guid lease, string key, JsonElement arguments,
+        StructuredAuthoringExampleOffer? example, CancellationToken ct) => ExecuteToolCoreAsync(id, lease, key, arguments, example, ct);
+
+    private Task<Result<AssistantToolExecution>> ExecuteToolCoreAsync(Guid id, Guid lease, string key, JsonElement arguments,
+        StructuredAuthoringExampleOffer? example, CancellationToken ct) => OperationLog.RunAsync<AssistantToolExecution>(logger, clock, "AssistantTurnTool", async () =>
         {
             var allowed = await builder.CheckAsync(id, lease, ct);
             if (allowed.IsFailure) return allowed.Error;
@@ -121,8 +186,10 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             var reported = key == AssistantReportBuilder.ToolKey && await builder.ReportedAsync(id, ct);
             // ADR 0068 §5: la herramienta corre en su alcance READ ONLY y descartado; lo que deje en memoria nunca llega a la
             // transacción que después ata los sujetos.
-            var result = await readOnly.RunAsync<AssistantTurnToolBuilder, Result<AssistantToolExecution>>(
-                (inner, c) => inner.ExecuteAsync(key, arguments, actions, reported, c), ct);
+            var result = AssistantAuthoringTools.Handles(key)
+                ? await tools.ExecuteAuthoringAsync(key, arguments, await builder.AuthoringAsync(id, ct), ct, example)
+                : await readOnly.RunAsync<AssistantTurnToolBuilder, Result<AssistantToolExecution>>(
+                    (inner, c) => inner.ExecuteAsync(key, arguments, actions, reported, c), ct);
             if (result.IsFailure) return result;
             allowed = await builder.CheckAsync(id, lease, ct);
             if (allowed.IsFailure) return allowed.Error;
@@ -147,6 +214,15 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             if (saved.IsSuccess) await notifier.NotifyUpdatedAsync(id, ct);
             return saved;
         });
+    public Task<Result<bool>> CanForwardAuthoringAsync(Guid id, Guid lease, IReadOnlySet<string> keys, CancellationToken ct) =>
+        OperationLog.RunQuietAsync<bool>(logger, clock, "AssistantTurnCheckAuthoring", async () =>
+        {
+            var allowed = await builder.CheckAsync(id, lease, ct);
+            if (allowed.IsFailure || !allowed.Value || keys.Count == 0) return allowed;
+            var turn = await builder.AuthoringAsync(id, ct);
+            return await tools.CanForwardAuthoringAsync(keys, turn, ct);
+        });
+
     public Task<Result<bool>> CheckExecutionAsync(Guid id, Guid lease, CancellationToken ct) =>
         OperationLog.RunQuietAsync(logger, clock, "AssistantTurnCheck", () => builder.CheckAsync(id, lease, ct));
     public Task<Result<AssistantTurnRead>> ReadAsync(Guid id, int after, CancellationToken ct) =>

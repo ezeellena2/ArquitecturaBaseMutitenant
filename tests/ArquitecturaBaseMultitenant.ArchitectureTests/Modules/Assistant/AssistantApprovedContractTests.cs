@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
@@ -62,6 +63,9 @@ public sealed class AssistantApprovedContractTests
             body["models"] = new JsonArray(new JsonObject { ["id"] = "10000000-0000-0000-0000-000000000001", ["name"] = "Modelo de ejemplo" });
             body["monthlyBudget"] = new JsonObject { ["amount"] = 10m, ["currency"] = "USD" };
             body["usedCost"] = new JsonObject { ["amount"] = body["monthlyBudgetProgress"]!["fraction"]!.GetValue<decimal>() * 10m, ["currency"] = "USD" };
+            var reached = body["monthlyBudgetProgress"]!["status"]!.GetValue<string>() == "LimitReached";
+            body["monthlyLimitReached"] = reached;
+            body["monthlyResetAtUtc"] = reached ? "2026-11-01T00:00:00Z" : null;
         }
         AssertStateRoundTrip(body, progressJson ?? "null");
     }
@@ -85,6 +89,9 @@ public sealed class AssistantApprovedContractTests
             Assert.False(success["configured"]!.GetValue<bool>());
             Assert.Null(success["monthlyBudget"]);
             Assert.Null(success["usedCost"]);
+            Assert.False(success["monthlyLimitReached"]!.GetValue<bool>());
+            Assert.Null(success["monthlyResetAtUtc"]);
+            Assert.False(success.AsObject().ContainsKey("audioRecording"));
             Assert.True(success.AsObject().ContainsKey("monthlyBudgetProgress"));
             Assert.Null(success["monthlyBudgetProgress"]);
             foreach (var sample in examples.AsObject())
@@ -133,8 +140,27 @@ public sealed class AssistantApprovedContractTests
             Assert.Equal(fraction * 10m, body["usedCost"]!["amount"]!.GetValue<decimal>());
             Assert.Equal(fraction, body["monthlyBudgetProgress"]!["fraction"]!.GetValue<decimal>());
             Assert.Equal(status, body["monthlyBudgetProgress"]!["status"]!.GetValue<string>());
+            var reached = status == "LimitReached";
+            Assert.Equal(reached, body["monthlyLimitReached"]!.GetValue<bool>());
+            Assert.Equal(reached ? "2026-11-01T00:00:00Z" : null, body["monthlyResetAtUtc"]?.GetValue<string>());
             AssertStateRoundTrip(body, name + "." + language);
         }
+    }
+
+    [Fact]
+    public void Business_state_round_trips_recording_capabilities_when_available()
+    {
+        var document = Document();
+        var schema = document["components"]!["schemas"]!["AssistantStateResponse"]!;
+        Assert.DoesNotContain("audioRecording", schema["required"]!.AsArray().Select(value => value!.GetValue<string>()));
+        var body = Examples(document, "/api/organization/assistant")["monthlyZero.es"]!["value"]!.DeepClone();
+        body["noticeAccepted"] = true;
+        body["audioRecording"] = new JsonObject
+        {
+            ["mediaTypes"] = new JsonArray(FileMediaTypes.AudioWebm, FileMediaTypes.AudioMp4),
+            ["maxBytes"] = AssistantTechnicalLimits.MaxAudioBytes,
+        };
+        AssertStateRoundTrip(body, "audioRecording");
     }
 
     private static void AssertStateRoundTrip(JsonNode body, string sample)

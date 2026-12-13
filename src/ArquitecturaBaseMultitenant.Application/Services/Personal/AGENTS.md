@@ -1,3 +1,3 @@
-Servicios de aplicación y sus helpers de acceso personal.
-Leé [docs/features/personal.md](../../../../docs/features/personal.md).
+Servicios del acceso personal (hoy vacía).
+Leé [Personal](../../../../docs/features/personal.md) y [guardado](../../../../docs/rules/guardado.md).
 Copiá de [RoleService.cs](../Roles/RoleService.cs).

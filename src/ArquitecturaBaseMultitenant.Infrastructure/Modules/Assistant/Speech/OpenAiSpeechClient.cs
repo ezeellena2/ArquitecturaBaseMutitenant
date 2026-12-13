@@ -85,7 +85,7 @@ internal sealed class OpenAiSpeechClient(IHttpClientFactory clients, IOptions<As
         FileMediaTypes.AudioMpeg => "mp3",
         FileMediaTypes.AudioMp4 => "m4a",
         "audio/wav" => "wav",
-        "audio/webm" => "webm",
+        FileMediaTypes.AudioWebm => "webm",
         _ => null,
     };
 

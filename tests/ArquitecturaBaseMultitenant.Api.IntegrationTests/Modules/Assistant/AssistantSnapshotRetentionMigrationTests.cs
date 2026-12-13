@@ -23,7 +23,7 @@ public sealed class AssistantSnapshotRetentionMigrationTests
     public async Task Upgrade_freezes_previous_xmin_preserves_original_private_HTTP_and_platform_snapshot_and_purges_missing_subject()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = AssistantTestData.Client(isolated);
         var account = await AccountJourney.RegisterAsync(isolated, client, ct);

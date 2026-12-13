@@ -1,3 +1,3 @@
-Modelos de entrada y salida de informes.
-Leé [docs/rules/capas-y-flujo.md](../../../../docs/rules/capas-y-flujo.md).
-Copiá de [RoleRow.cs](../Roles/RoleRow.cs).
+Modelos de informes (hoy vacía; los datasets están en `Models/Capabilities`).
+Leé [Reportes](../../../../docs/features/reportes.md).
+Copiá de [ReportDatasetDefinition.cs](../Capabilities/ReportDatasetDefinition.cs).

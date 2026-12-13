@@ -25,7 +25,7 @@ public sealed class SettingsRulesMigrationAdversarialTests
     public async Task Down_goes_back_without_saved_rules_and_refuses_to_drop_rules_saved_in_settings()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new WebApplicationFactoryClientOptions
         { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

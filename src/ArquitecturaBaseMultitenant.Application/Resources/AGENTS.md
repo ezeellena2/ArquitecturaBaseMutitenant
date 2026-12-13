@@ -1,3 +1,3 @@
-Resources de textos visibles en español e inglés.
-Leé [docs/rules/textos-y-traducciones.md](../../../docs/rules/textos-y-traducciones.md).
-Copiá de [Errors.resx](Errors.resx).
+Textos visibles en español e inglés.
+Leé [textos-y-traducciones](../../../docs/rules/textos-y-traducciones.md).
+Copiá de [ErrorTexts.cs](ErrorTexts.cs).

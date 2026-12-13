@@ -1,3 +1,3 @@
-Modelos de entrada y salida de empresas.
-Leé [docs/features/organizaciones.md](../../../../docs/features/organizaciones.md).
+Modelos de empresas y sus miembros.
+Leé [Organizaciones](../../../../docs/features/organizaciones.md) y [paginado-y-busqueda](../../../../docs/rules/paginado-y-busqueda.md).
 Copiá de [CompanyMemberModels.cs](CompanyMemberModels.cs).

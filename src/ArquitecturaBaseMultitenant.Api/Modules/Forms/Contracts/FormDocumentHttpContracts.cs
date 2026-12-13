@@ -1,12 +1,29 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 
 public sealed record FormDocumentFiltersHttpRequest(Guid? Form, IReadOnlyList<FormRecordRespondentFilterHttpInput>? Senders,
     FormRecordReceivedFilterHttpInput? Received, IReadOnlyList<FormDocumentState>? States, IReadOnlyList<string>? Companies,
-    string? Search, int? Page, int? PageSize, string? Sort)
+    string? Search, int? Page, int? PageSize, string? Sort, FormRespondentKind? SenderKind = null)
 {
+    internal FormDocumentSearchRequest ToApplication() => new()
+    {
+        Form = Form,
+        SenderKind = SenderKind,
+        Senders = Senders is null ? [] : [.. Senders.Select(sender =>
+            sender is null ? null : new FormRecordRespondentInput(sender.Kind, sender.Id))],
+        Received = Received is null ? null : new FormRecordReceivedInput(Received.Preset, Received.FromUtc, Received.ToUtc),
+        States = States ?? [],
+        Companies = Companies ?? [],
+        Search = Search,
+        Page = Page ?? PagedRequest.DefaultPage,
+        PageSize = PageSize ?? PagedRequest.DefaultPageSize,
+        Sort = Sort,
+    };
+
     public override string ToString() => nameof(FormDocumentFiltersHttpRequest);
 }
 
@@ -19,7 +36,7 @@ public sealed record ReadFormDocumentHttpRequest(Guid FormId, uint Version);
 
 public sealed record ChangeFormDocumentHttpRequest(uint Version);
 
-public sealed record RecordFormDocumentHttpRequest(uint Version, bool? ConfirmRepeated);
+public sealed record RecordFormDocumentHttpRequest([property: System.Text.Json.Serialization.JsonRequired] uint Version, bool? ConfirmRepeated);
 
 public sealed record RecordFormDocumentMultipartHttpRequest(uint Version, bool? ConfirmRepeated, string? Answers)
 {
@@ -31,5 +48,3 @@ public sealed record CreateFormDocumentDraftHttpRequest(Guid? ProposalId, Guid? 
 public sealed record CreateFormFromAssistantHttpRequest(Guid TurnId, Guid ProposalId);
 
 public sealed record FormReadingExamplesHttpQuery(int? Page, int? PageSize);
-
-public sealed record ApproveProposedCatalogHttpRequest(uint Version);

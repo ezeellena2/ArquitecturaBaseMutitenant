@@ -163,6 +163,8 @@ public static class DependencyInjection
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredInboxAccess,
+            StructuredData.DisabledStructuredInboxAccess>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredContactSource,
             StructuredData.DisabledStructuredContactSource>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredFormSource,
@@ -179,8 +181,30 @@ public static class DependencyInjection
             StructuredData.DisabledStructuredRecordOriginSource>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRuleDrafter,
             StructuredData.DisabledStructuredRuleDrafter>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IAssistantProposalLookup,
+            StructuredData.DisabledAssistantProposalLookup>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredChannelAuthoringImportLookup,
+            StructuredData.DisabledStructuredChannelAuthoringImportLookup>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredAuthoring,
+            StructuredData.DisabledStructuredAuthoring>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredAuthoringCreator,
+            StructuredData.DisabledStructuredAuthoringCreator>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredMissingFormSink,
             StructuredData.DisabledStructuredMissingFormSink>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredDocumentSink,
+            StructuredData.DisabledStructuredDocumentSink>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredDocumentConversation,
+            StructuredData.DisabledStructuredDocumentConversation>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredDocumentChoiceSink,
+            StructuredData.DisabledStructuredDocumentConversation>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredDocumentReader,
+            StructuredData.DisabledStructuredDocumentReader>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredDocumentAuthor,
+            StructuredData.DisabledStructuredDocumentAuthor>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredDocumentOriginGuard,
+            StructuredData.DisabledStructuredDocumentOriginGuard>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredInboxAccess,
+            StructuredData.DisabledStructuredInboxAccess>();
 
         return services;
     }
@@ -191,9 +215,9 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddScoped<IConversationAgent, DisabledConversationAgent>();
+        services.TryAddScoped<IConversationAuthoringAgent, DisabledConversationAuthoringAgent>();
         services.TryAddScoped<IConversationAgentReader, DisabledConversationAgent>();
         services.TryAddScoped<IConversationAgentSettings, DisabledConversationAgent>();
-        services.TryAddScoped<IConversationAgentCreationService, DisabledConversationAgent>();
         services.TryAddScoped<ISpeechTranscriber, DisabledSpeechTranscriber>();
         return services;
     }

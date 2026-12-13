@@ -1,0 +1,243 @@
+{
+  "source": "https://api.bcra.gob.ar/cheques/v1.0/entidades",
+  "retrievedOn": "2026-12-12",
+  "sourceSha256": "6ef795c25ecf37600449189b40664e5fc8a97eec0ac85aa264f638df30dbaef9",
+  "entities": [
+    {
+      "code": "005",
+      "name": "The Royal Bank of Scotland N.V."
+    },
+    {
+      "code": "007",
+      "name": "BANCO DE GALICIA Y BUENOS AIRES S.A."
+    },
+    {
+      "code": "011",
+      "name": "BANCO DE LA NACION ARGENTINA"
+    },
+    {
+      "code": "014",
+      "name": "BANCO DE LA PROVINCIA DE BUENOS AIRES"
+    },
+    {
+      "code": "015",
+      "name": "INDUSTRIAL AND COMMERCIAL BANK OF CHINA"
+    },
+    {
+      "code": "016",
+      "name": "CITIBANK N.A."
+    },
+    {
+      "code": "017",
+      "name": "BANCO BBVA ARGENTINA S.A."
+    },
+    {
+      "code": "018",
+      "name": "MUFG BANK, LTD"
+    },
+    {
+      "code": "020",
+      "name": "BANCO DE LA PROVINCIA DE CORDOBA S.A."
+    },
+    {
+      "code": "027",
+      "name": "BANCO SUPERVIELLE S.A."
+    },
+    {
+      "code": "029",
+      "name": "BANCO DE LA CIUDAD DE BUENOS AIRES"
+    },
+    {
+      "code": "034",
+      "name": "BANCO PATAGONIA  S.A."
+    },
+    {
+      "code": "044",
+      "name": "BANCO HIPOTECARIO S.A."
+    },
+    {
+      "code": "045",
+      "name": "BANCO DE SAN JUAN S.A."
+    },
+    {
+      "code": "060",
+      "name": "BANCO DEL TUCUMAN S.A."
+    },
+    {
+      "code": "065",
+      "name": "BANCO MUNICIPAL DE ROSARIO"
+    },
+    {
+      "code": "072",
+      "name": "BANCO SANTANDER ARGENTINA S.A."
+    },
+    {
+      "code": "079",
+      "name": "BANCO REGIONAL DE CUYO S.A."
+    },
+    {
+      "code": "083",
+      "name": "BANCO DEL CHUBUT S.A."
+    },
+    {
+      "code": "086",
+      "name": "BANCO DE SANTA CRUZ S.A."
+    },
+    {
+      "code": "093",
+      "name": "LA PAMPA SA"
+    },
+    {
+      "code": "094",
+      "name": "BANCO DE CORRIENTES S.A."
+    },
+    {
+      "code": "097",
+      "name": "BANCO PROVINCIA DEL NEUQUEN S.A."
+    },
+    {
+      "code": "147",
+      "name": "BIBANK S.A."
+    },
+    {
+      "code": "150",
+      "name": "Banco GGAL SA"
+    },
+    {
+      "code": "191",
+      "name": "BANCO CREDICOOP COOPERATIVO LIMITADO"
+    },
+    {
+      "code": "198",
+      "name": "BANCO DE VALORES S.A."
+    },
+    {
+      "code": "247",
+      "name": "BANCO ROELA S.A."
+    },
+    {
+      "code": "254",
+      "name": "BANCO MARIVA S.A."
+    },
+    {
+      "code": "259",
+      "name": "BANCO BMA S.A.U."
+    },
+    {
+      "code": "266",
+      "name": "BNP PARIBAS"
+    },
+    {
+      "code": "268",
+      "name": "BANCO PROVINCIA DE TIERRA DEL FUEGO"
+    },
+    {
+      "code": "277",
+      "name": "BANCO SAENZ S.A."
+    },
+    {
+      "code": "281",
+      "name": "BANCO MERIDIAN S.A."
+    },
+    {
+      "code": "285",
+      "name": "BANCO MACRO S.A."
+    },
+    {
+      "code": "297",
+      "name": "BANCO BANEX S.A."
+    },
+    {
+      "code": "299",
+      "name": "BANCO COMAFI SOCIEDAD ANONIMA"
+    },
+    {
+      "code": "301",
+      "name": "BANCO PIANO S.A."
+    },
+    {
+      "code": "303",
+      "name": "BANCO FINANSUR S.A."
+    },
+    {
+      "code": "305",
+      "name": "BANCO JULIO SOCIEDAD ANONIMA"
+    },
+    {
+      "code": "306",
+      "name": "BANCO PRIVADO DE INVERSIONES S.A."
+    },
+    {
+      "code": "309",
+      "name": "BANCO RIOJA SOCIEDAD ANÓNIMA UNIPERSONAL"
+    },
+    {
+      "code": "310",
+      "name": "BANCO DEL SOL S.A."
+    },
+    {
+      "code": "311",
+      "name": "NUEVO BANCO DEL CHACO S. A."
+    },
+    {
+      "code": "315",
+      "name": "BANCO DE FORMOSA S.A."
+    },
+    {
+      "code": "319",
+      "name": "BANCO CMF S.A."
+    },
+    {
+      "code": "321",
+      "name": "BANCO DE SANTIAGO DEL ESTERO S.A."
+    },
+    {
+      "code": "322",
+      "name": "BANCO INDUSTRIAL"
+    },
+    {
+      "code": "330",
+      "name": "NUEVO BANCO DE SANTA FE SOCIEDAD ANONIMA"
+    },
+    {
+      "code": "336",
+      "name": "BANCO BRADESCO ARGENTINA S.A.U."
+    },
+    {
+      "code": "338",
+      "name": "BANCO DE SERVICIOS Y TRANSACCIONES SAU"
+    },
+    {
+      "code": "341",
+      "name": "BANCO MASVENTAS S.A."
+    },
+    {
+      "code": "386",
+      "name": "NUEVO BANCO DE ENTRE RÍOS S.A."
+    },
+    {
+      "code": "389",
+      "name": "BANCO COLUMBIA S.A."
+    },
+    {
+      "code": "426",
+      "name": "BANCO BICA S.A."
+    },
+    {
+      "code": "431",
+      "name": "BANCO COINAG S.A."
+    },
+    {
+      "code": "432",
+      "name": "BANCO DE COMERCIO S.A."
+    },
+    {
+      "code": "435",
+      "name": "BANCO SUCREDITO REGIONAL S.A.U."
+    },
+    {
+      "code": "448",
+      "name": "BANCO DINO S.A."
+    }
+  ]
+}
