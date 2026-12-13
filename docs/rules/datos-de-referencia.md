@@ -1,38 +1,57 @@
 # Datos de referencia (monedas, países, zonas, culturas, identificación fiscal)
 
-**Regla:** ninguna moneda, país, zona horaria, cultura ni tipo de identificación fiscal se escribe a mano en el código. En E1 salen de JSON versionados generados desde fuentes oficiales fijadas (ISO 4217, ISO 3166, IANA y CLDR); desde E2, de las tablas de `platform` cargadas con seed idempotente. Se leen siempre por su catálogo.
+**Regla:** ninguna moneda, país, zona horaria, cultura ni tipo de identificación fiscal se escribe a mano en el código. Salen de las tablas de `platform`, cargadas con un seed idempotente desde JSON generados de fuentes oficiales (ISO 4217, ISO 3166, IANA y CLDR), y se leen siempre por su catálogo.
 
 ## Cómo se hace
-- **Leer:** inyectá el catálogo (`ICurrencyCatalog`, `ICountryCatalog`, `ITimeZoneCatalog`, `ICultureCatalog` o `ITaxIdTypeCatalog`). Nunca leas las tablas directo desde un servicio.
-- **Política de un canal:** los países que reciben códigos por WhatsApp son un subconjunto de los habilitados del catálogo, no lo reemplazan: los guarda la configuración de WhatsApp de Plataforma (`platform.WhatsAppPlatformSettings`, decisión 270), que valida cada uno contra `ICountryCatalog` y se lee en cada pedido. `WhatsApp:AllowedCountries` queda solo de respaldo mientras Plataforma no guarde los suyos, hasta el despliegue siguiente ([0060](../decisions/0060-dos-versiones-conviven.md)); su valor inicial AR viene del plan E8, y la guarda admite únicamente ese default en `WhatsAppOptions` y la propiedad exacta de `Api/appsettings.json`. El país del destino se deriva del parser; las entradas y los selectores siguen usando referencias. Otros literales, listas y propiedades continúan prohibidos.
-- **Restricción de facturación de un proveedor:** un módulo puede fijar la moneda exigida por su contrato en un resource de datos invariante, sin lista ni selector. `AssistantContractPolicy.BillingCurrency` lee `AssistantContractData`, compartido por validadores y ejemplos OpenAPI. Esa política no reemplaza `ICurrencyCatalog`: el servicio que guarda valida además la referencia habilitada y obtiene sus decimales. No se repite el literal ISO en C# ni se agrega una excepción por namespace a la guarda.
-- **Tarifas de un proveedor:** las tarifas de Meta para WhatsApp (decisión 9 de la E11) son un catálogo de referencia del módulo: un JSON por vigencia en `Modules/WhatsApp/ReferenceData/meta-rates-<fecha>.json`, con la fuente oficial, que un seed carga a `platform.WhatsAppRates` con FK a país y moneda y lee `IWhatsAppRateReader`. La guarda lo admite como catálogo; el código nunca escribe un país ni una moneda.
-- **Validar un código nuevo:** `ValidCurrency()`, `ValidCountry()`, `ValidTimeZone()`, `ValidCulture()` o `ValidTaxIdType()` de `ValidationRules`, en Application y contra los catálogos. Un código deshabilitado es inválido para un dato nuevo, pero sigue siendo legible si ya estaba guardado. `CurrencyCode.Create(code)` en Domain solo valida la sintaxis alfa-3: nunca inyecta `ICurrencyCatalog` de Application.
-- **Redondear un monto:** Application obtiene `MinorUnits` de `ICurrencyCatalog` y llama `Money.Round(minorUnits)`; Domain redondea `AwayFromZero` sin consultar el catálogo.
-- **Formatear:** siempre con `DisplayFormatter` o `shared/format`, que toman sus patrones de `Cultures`.
-- **Resolver cultura:** `CultureProfiles` es el único resolver del backend para la respuesta HTTP y el formato; compara códigos sin distinguir mayúsculas, ignora culturas pedidas o de caída deshabilitadas y acaba en la predeterminada habilitada. Traducciones de catálogo y `FormattingTexts` siguen la misma cadena.
-- **Ordenar listas:** `SortOrder` es la clave principal; a igual valor, compará el nombre o la ciudad traducida con la cultura efectiva del perfil, no con orden ordinal.
-- **Una tabla nueva que guarda un código** (moneda, país, zona, cultura o tipo fiscal) lleva FK a su tabla de referencia.
-- **Sumar datos:** actualizá fuentes con `generar.mjs --refresh` cuando cambien ISO/IANA/CLDR, ajustá `scripts/datos-de-referencia/habilitados.json` para `IsEnabled`/`SortOrder`, o editá `cultures.source.json`/`tax-id-types.source.json` si cambia una decisión del producto; revisá snapshots y hashes en `sources.lock.json`, luego regenerá. Los cinco JSON en Infrastructure son salidas: nunca los edites a mano. La generación normal y `generar.test.mjs` corren sin red con Node, paquetes y snapshots fijados y comprueban salida byte a byte.
-- **Filtrar países ISO:** usá `sources/cldr-region-validity.xml` de CLDR `release-48-2` (URL y SHA-256 en `sources.lock.json`), expandí solo sus regiones `regular` y cruzalas con `codeMappings` de `cldr-core` 48.2 que tengan alfa-3 y numérico de tres dígitos menor que 900. `AN`, `AA` y `XK` no son países ISO vigentes, aunque aparezcan en algún dato de CLDR. La versión fijada debe producir 249 países; no mantengas una lista manual.
-- **Territorios incompletos:** si ISO no aporta prefijo, moneda o zona propia, el campo queda `null` y el registro no se habilita para selección nueva. Las FK se prueban solo para valores presentes; no se inventa un valor de reemplazo.
-- **Zona predeterminada del país:** una sola zona IANA → esa zona; varias → `primaryZones` de CLDR normalizada con `cldr-bcp47`; sin principal → `null`, salvo `defaultTimeZoneId` explícito en `habilitados.json`. La ciudad sale de `exemplarCity` por ID o alias histórico CLDR; `ciudades.<idioma>.json` solo cubre excepciones del producto.
-- **Zona compartida:** `time-zones.json` conserva todos los países de cada fila IANA en `CountryCodes[]`; en E2 `platform.TimeZoneCountries` los persiste con FK y deshabilita asociaciones que IANA retire. No reduzcas la relación a un solo `TimeZones.CountryCode`. `UTC` tiene `CountryCodes: []`.
-- **Habilitación inicial:** generador habilita país y moneda de la cultura por defecto, culturas soportadas, zonas asociadas por IANA a un país habilitado más `UTC`, y tipos fiscales de país habilitado. `habilitados.json` puede cambiar estas selecciones sin un `switch` en código. `ReferenceDataCatalogTests` exige que TimeZoneSelect y TaxIdField tengan opciones iniciales.
-- **En el front:** leé todas las filas de `shared/referenceData` (`GET /api/reference-data`), filtrá `isEnabled` en los selectores de `shared/ui/fields` y usá cualquier fila para mostrar un valor existente con `shared/format`.
-- **Etapas:** E1 lee los JSON versionados con `JsonReferenceDataCatalog`; E2 agrega tablas, `ReferenceDataSeeder` y `ReferenceDataReader`, que también devuelve todas las filas. `GET /api/reference-data` reemplaza `GET /api/time-zones`, lleva `[AllowAnonymous]` e incluye `isEnabled` en cada fila.
+1. **Leer:** inyectar el catálogo (`ICurrencyCatalog`, `ICountryCatalog`, `ITimeZoneCatalog`, `ICultureCatalog` o `ITaxIdTypeCatalog`). Nunca se leen las tablas directo desde un servicio.
+2. **Validar un código nuevo:** `ValidCurrency()`, `ValidCountry()`, `ValidTimeZone()`, `ValidCulture()` o `ValidTaxIdType()`. Un código deshabilitado es inválido para un dato nuevo, pero el ya guardado se sigue leyendo y mostrando.
+3. **Guardar un código:** una tabla nueva que guarda una moneda, un país, una zona, una cultura o un tipo fiscal lleva FK a su tabla de referencia.
+4. **Formatear y resolver la cultura:** con `DisplayFormatter` o `shared/format`, que toman los patrones de `Cultures`; `CultureProfiles` es el único que resuelve la cultura y su caída en el back.
+5. **Ordenar:** `SortOrder` primero; a igual valor, el nombre traducido con la cultura efectiva, nunca en orden ordinal.
+
+```csharp
+public static IRuleBuilderOptions<T, string?> ValidCurrency<T>(
+    this IRuleBuilder<T, string?> ruleBuilder, ICurrencyCatalog catalog)
+{
+    ArgumentNullException.ThrowIfNull(catalog);
+    return ruleBuilder.MustAsync(async (code, ct) =>
+        code is null || (await catalog.FindAsync(code, ct))?.IsEnabled == true)
+        .WithMessage(_ => ValidationTexts.CurrencyInvalid);
+}
+```
+### Límite entre capas
+- `CurrencyCode.Create(code)` en Domain valida solo la forma alfa-3 y nunca inyecta un catálogo.
+- `Money.Round(minorUnits)` recibe de Application los decimales del catálogo; Domain redondea sin consultarlo ([numeros-y-moneda](numeros-y-moneda.md)).
+### Sumar o cambiar datos
+- Se cambian las entradas de `scripts/datos-de-referencia/` (`habilitados.json` para `IsEnabled` y `SortOrder`; `cultures.source.json` y `tax-id-types.source.json` si cambia una decisión del producto) y se regenera con `generar.mjs` (`--refresh` si cambiaron ISO, IANA o CLDR).
+- Los cinco JSON de `Infrastructure/Persistence/Seed/ReferenceData/` son salidas: **nunca se editan a mano**.
+- Fuentes fijadas, filtro de países, zona predeterminada, zonas compartidas y habilitación inicial: [datos-de-referencia.md §3](../architecture/datos-de-referencia.md#3-de-dónde-salen-los-datos-seed).
+### Catálogos y políticas de un módulo
+- **Países de WhatsApp:** son un subconjunto de los habilitados, que decide el módulo ([modulos](modulos.md)).
+- **Moneda de facturación de un proveedor:** un módulo la fija en un resource de datos invariante, como `AssistantContractPolicy.BillingCurrency`; el servicio igual valida la moneda contra `ICurrencyCatalog`.
+- **Tarifas de Meta:** un JSON por vigencia en `Modules/WhatsApp/ReferenceData/`, con FK a país y moneda ([WhatsApp](../features/whatsapp.md)).
+### Front
+- Lee todas las filas de `GET /api/reference-data` en `shared/referenceData`; los selectores de `shared/ui/fields` filtran `isEnabled`, y cualquier fila sirve para mostrar un valor ya guardado.
 
 ## Prohibido
-- Un `enum`, una constante o un `switch` con monedas, países, zonas o culturas (`if (currency == "ARS")`, `["ARS", "USD"]`).
-- Guardar un offset o un texto ya formateado.
-- Una lista de opciones escrita en un componente del front.
-- Los decimales de una moneda escritos a mano (`Math.Round(x, 2)` sobre un monto).
+| Qué | Por qué | Lo frena |
+|---|---|---|
+| Un `enum`, una constante o un `switch` con monedas, países, zonas o culturas (`if (currency == "ARS")`, `["ARS", "USD"]`) | se desalinea del catálogo | `ReferenceDataHardcodeTests` |
+| Editar a mano un JSON generado | lo pisa la próxima generación | `generar.test.mjs` (compara la salida byte a byte) |
+| Guardar un offset o un texto ya formateado | cambia con la fecha y la cultura | la revisión (ningún test) |
+| Una lista de opciones escrita en un componente del front | el selector sale del catálogo | la revisión (ningún test) |
+| Los decimales de una moneda escritos a mano (`Math.Round(x, 2)` sobre un monto) | cada moneda tiene los suyos | la revisión (ningún test) |
 
+| Excepción | Dónde | Motivo |
+|---|---|---|
+| El país inicial de WhatsApp en `Api/appsettings.json` y su valor por defecto en `WhatsAppOptions` | módulo WhatsApp | respaldo de la configuración de Plataforma; lo declara `ReferenceDataHardcodeTests` |
+| La cultura ICU del arranque de la base | bootstrap de la base | la necesita antes de que exista el catálogo; la declara `ReferenceDataHardcodeTests` |
 ## Copiá de
-- `docs/architecture/datos-de-referencia.md` (el diseño completo) · `Application/Interfaces/ReferenceData/ICurrencyCatalog.cs` (E1) · `Infrastructure/Persistence/Seed/ReferenceDataSeeder.cs` (E2).
-
+- `Application/Interfaces/ReferenceData/ICurrencyCatalog.cs` · `Infrastructure/Persistence/Seed/ReferenceDataSeeder.cs` · el diseño: `docs/architecture/datos-de-referencia.md`
 ## Lo verifica
-- `ReferenceDataHardcodeTests` (E1)
-
+- `ReferenceDataHardcodeTests` (E1): ningún catálogo escrito en listas, comparaciones, `switch`, `enum` ni JSON, salvo las excepciones declaradas.
+- `ReferenceDataCatalogTests` (E1): los catálogos se leen sin depender del checkout, conservan las filas deshabilitadas y cada referencia apunta a una fila existente.
+- `FormatCasesContractTests` (E1): los casos de formato cubren cada cultura habilitada.
+- `generar.test.mjs` (E1): la generación corre sin red y da la misma salida byte a byte.
 ## Detalle
 [datos-de-referencia.md](../architecture/datos-de-referencia.md) · [numeros-y-moneda](numeros-y-moneda.md) · [fechas-y-zonas](fechas-y-zonas.md) · [telefonos](telefonos.md) · [identificacion-fiscal](identificacion-fiscal.md) · [textos-y-traducciones](textos-y-traducciones.md)

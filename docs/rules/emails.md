@@ -3,33 +3,49 @@
 **Regla:** toda dirección de correo pasa por el value object `Email`, que la **normaliza** y la **valida** una sola vez. Se guarda normalizada, y la comparación y la unicidad usan ese valor.
 
 ## Cómo se hace
-- `Email.Create(texto)` devuelve `Result<Email>`:
-  1. saca los espacios de los bordes y normaliza a Unicode NFC;
-  2. pasa **todo a minúsculas**;
-  3. convierte el dominio con acentos a su forma ASCII (IDN: `ñandú.com.ar` → `xn--and-6ma2c.com.ar`) para compararlo y enviarlo, y guarda la forma legible para mostrar;
-  4. valida: una sola `@`, parte local dot-atom de 1 a 64 **bytes UTF-8** (sin separadores, controles ni caracteres de formato), dominio con punto y sin espacios, total canónico de hasta 254 **bytes UTF-8**.
-- **Error:** `Users.Email.Invalid`, atado al campo.
-- **En la base:** `varchar(254)`, ya normalizado. La unicidad en todo el sistema la da el índice único `(Type, Value)` de los métodos verificados de `identity.LoginMethods` (uno pendiente es único solo en su cuenta, D4b), la única fuente de los correos de una cuenta (ADR 0033, [multitenancy.md §12](../architecture/multitenancy.md#12-caché-locks-unicidad)). Las invitaciones pendientes tienen su propio índice único por tenant.
-- **Métodos de ingreso:** `LoginMethod.Value` es un texto genérico por tipo. Cuando `Type = Email`, se llena solo con el valor de `Email.Create`, nunca con el texto que llegó en la petición.
-- **Pedido de código:** `LoginCodeRequester` busca la cuenta verificada bajo el lock del destino. Si no existe, devuelve `Auth.LoginCode.AccountNotFound` en el campo `email`, sin emitir, renderizar ni encolar (ADR 0043). En una cuenta existente conserva la emisión y las guardas de estado; la condición de operador no se informa antes de probar su identidad.
-- **Lo que sale por correo** (un código o una invitación) cuenta en los topes diarios de la plataforma, porque el cupo es de la cuenta que manda ([ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md); [cuotas](cuotas.md)).
-- **Copia de Identity:** `ApplicationUser.Email` y `ApplicationUser.NormalizedEmail` (en `Infrastructure/Identity`, heredadas de `IdentityUser`) son solo copias del correo principal, sin índice único. Las mantiene el servicio de métodos de ingreso, y nunca se leen para buscar ni para verificar si un correo ya existe.
-- **Contratos:** el `*HttpRequest` y el `*Request` de entrada de Application reciben `string?`. El validador de Application valida con `ValidationRules.ValidEmail()` / `OptionalValidEmail()` / `ContactEmailOrPhone(...)` y el servicio construye `Email` con `EmailInput.Parse` / `EmailInput.ParseOptional` (`Application/Common/Validation`). Las entidades, `*Row`, `*Response` y modelos internos de Application usan `Email`, no `string`.
-- **EF:** un conversor de valor por convención para todo `Email`.
-- **Front:** `z.string().trim().toLowerCase().email()` como guía, con los mismos casos. Decide el back.
+1. El contrato de entrada (`*HttpRequest` y el `*Request` de Application) recibe `string?`.
+2. El validador usa `ValidEmail()`, `OptionalValidEmail()` o `ContactEmailOrPhone(...)` ([validacion](validacion.md)).
+3. El servicio arma el `Email` con `EmailInput.Parse` o `EmailInput.ParseOptional`, que atan el error `Users.Email.Invalid` al campo.
+4. De ahí en más, entidades, `*Row`, `*Response` y modelos internos usan `Email`, nunca `string`. EF lo mapea solo con `EmailConvention`, como `varchar(254)`.
+
+```csharp
+public static Result<Email> Parse(string? value, string field)
+{
+    var email = Email.Create(value);
+    return email.IsSuccess ? email.Value : FieldErrors.Validation(field, ValidationTexts.EmailInvalid);
+}
+```
+### Qué hace `Email.Create`
+- Recorta los bordes, normaliza a NFC y pasa **todo a minúsculas**.
+- Convierte un dominio con acentos a ASCII (`ñandú.com.ar` → `xn--and-6ma2c.com.ar`) en `Value`, para comparar y enviar; `DisplayValue` guarda la forma legible para mostrar.
+- Valida una sola `@`; la parte local, dot-atom de 1 a 64 bytes UTF-8, sin separadores, controles ni caracteres de formato; el dominio, con punto y sin espacios; el total canónico, hasta `Email.MaxLength` (254) bytes UTF-8.
+### Dónde vive el correo de una cuenta
+- **La única fuente** son los métodos de ingreso, `identity.LoginMethods`; el índice único `(Type, Value)` de los verificados da la unicidad en todo el sistema ([ADR 0033](../decisions/0033-metodos-de-ingreso.md), [multitenancy.md §12](../architecture/multitenancy.md#12-caché-locks-unicidad)).
+- `LoginMethod.Value` es texto genérico por tipo; con `Type = Email` se llena solo con el valor de `Email.Create`.
+- `ApplicationUser.Email` y `NormalizedEmail` (heredadas de Identity) son copias del correo principal, sin índice único, que mantiene el servicio de métodos de ingreso. Nunca se leen para buscar.
+- Cómo responde el ingreso con un correo sin cuenta: [Identidad](../features/identidad.md) ([ADR 0043](../decisions/0043-las-pantallas-dicen-si-hay-cuenta.md)). Lo que sale por correo cuenta en los topes diarios ([cuotas](cuotas.md), [ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md)).
+### Front
+- `z.string().trim().toLowerCase().email()` solo guía con los mismos casos; decide el back.
 
 ## Prohibido
-- `string` suelto para un correo en una entidad o un modelo. Además de `LoginMethod.Value` y las copias de Identity, una respuesta de Formularios de tipo `Email` conserva `Email.Value` en la columna genérica `TextValue`. Solo se escribe a partir de `Email`, en `FormRecordValue.ForEmail`. La planilla, el PDF y la tarjeta usan el valor legible de `DisplayFormatter`.
-- Expresiones regulares propias.
-- Trucos de un proveedor, como sacar los puntos o lo que va después del `+` en Gmail: mezclarían personas distintas.
-- Comparar sin normalizar.
-- Mostrar el correo en un log (se enmascara con `PersonalDataMask.Email`: `lu•••@gmail.com`).
+| Qué | Por qué | Lo frena |
+|---|---|---|
+| Un `string` suelto para un correo en una entidad, un modelo o una respuesta | se saltea la normalización | `EmailPropertyTests` |
+| Una expresión regular propia | ya valida `Email.Create` | la revisión (ningún test) |
+| Trucos de un proveedor, como sacar los puntos o lo que va después del `+` en Gmail | mezclarían personas distintas | la revisión (ningún test) |
+| Comparar sin normalizar | dos escrituras del mismo correo no coinciden | la revisión (ningún test) |
+| Mostrar un correo completo en un log | es un dato personal: va `PersonalDataMask.Email` (`lu•••@gmail.com`) | `SensitiveToStringLoggingTests` (solo los contratos), la revisión |
 
+| Excepción | Dónde | Motivo |
+|---|---|---|
+| `string` con `Type = Email` | `LoginMethod.Value` | columna genérica de todos los métodos; se escribe solo desde `Email` |
+| Copias de Identity | `ApplicationUser.Email`, `NormalizedEmail` | las hereda `IdentityUser`; las declara `EmailPropertyTests` |
+| `Email.Value` en `TextValue` | respuesta de Formularios de tipo correo | columna genérica; se escribe solo con `FormRecordValue.ForEmail` |
 ## Copiá de
-- `Domain/ValueObjects/Email.cs` (E1), con la normalización.
-
+- `Domain/ValueObjects/Email.cs` · `Application/Common/Validation/EmailInput.cs`
 ## Lo verifica
-- `EmailPropertyTests` (E1)
-
+- `EmailPropertyTests` (E1): ningún tipo de Domain, Infrastructure ni modelo de Application expone un correo como `string`, salvo pedidos y consultas de entrada.
+- `EmailTests` (E1): la normalización, los largos y el formato dan el mismo valor canónico para entradas equivalentes.
+- `SensitiveToStringLoggingTests` (E1): los contratos con datos sensibles no los muestran en `ToString`.
 ## Detalle
 [backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas)

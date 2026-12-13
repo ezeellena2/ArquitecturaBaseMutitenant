@@ -1,33 +1,56 @@
 # Validación
 
-**Regla:** cada `*Request` que lo necesita tiene un validador. Se valida con el único `IRequestValidator`, **antes** del límite transaccional.
+**Regla:** cada `*Request` que lo necesita tiene un validador, y el servicio lo corre con el único `IRequestValidator`, **antes** de abrir el límite transaccional.
 
 ## Cómo se hace
-- `Application/Validation/<Área>/<Acción>RequestValidator.cs`: `internal sealed class X : AbstractValidator<XRequest>`.
-- Reglas comunes de `ValidationRules`:
-  - textos: `Required()`, `PersonName()`, `OrganizationName()`, `ShortName()`, `Description()`, `LongText()` (los largos salen de `TextLimits`; [textos-libres](textos-libres.md));
-  - datos de contacto: `ValidEmail()` (admite mensaje propio para vacío cuando el contrato devuelve `EmailInvalid`), `OptionalValidEmail()` y `ContactEmailOrPhone(...)` ([emails](emails.md)); en los servicios, la construcción de `Email` con error por campo pasa por `EmailInput.Parse` / `EmailInput.ParseOptional` (`Application/Common/Validation`); el número fiscal lo valida `TaxId.Create` ([identificacion-fiscal](identificacion-fiscal.md));
-  - datos de referencia: `ValidCurrency()`, `ValidCountry()`, `ValidTimeZone()`, `ValidCulture()` y `ValidTaxIdType()` consultan los cinco catálogos de Application; solo aceptan códigos habilitados para un dato nuevo;
-  - permisos: `ValidPermissions()` acepta solo claves de `Permissions.All`.
-- El teléfono no tiene regla en `ValidationRules`: lo interpreta el servicio con `IPhoneNumberParser.Parse(country, number, usage)`, y el error (`Users.Phone.*`) se ata al campo `phone` con `FieldErrors.On` ([telefonos](telefonos.md)).
-- El texto de cada propiedad `string` del contrato HTTP de entrada ya llega limpio (trim, NFC, sin caracteres invisibles) gracias al modificador del resolver JSON; `[RawText]` conserva el valor literal. No se vuelve a limpiar en el servicio.
-- Los mensajes salen de `ValidationTexts` (`Validation.resx`), nunca de un literal.
-- Un listado usa `PagedRequestValidator<T>` o `CursorRequestValidator<T>`, que ya validan página, tamaño, orden y búsqueda.
-- El servicio recibe `IRequestValidator` y llama `if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;`.
-- Los campos del error van en camelCase con puntos (`permissions.0`), que es como los ve el front.
+1. Crear `Application/Validation/<Área>/<Acción>RequestValidator.cs`: `internal sealed class X : AbstractValidator<XRequest>`.
+2. Usar las reglas comunes de `ValidationRules` (`Application/Common/Validation`), cada una con su mensaje de `ValidationTexts`.
+3. En el servicio, primera línea del método público: `if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;`.
+4. Lo que necesita la base (unicidad, existencia) va adentro del límite, como `Error` ([result-y-errores](result-y-errores.md)).
+
+```csharp
+internal sealed class CreateRoleRequestValidator : AbstractValidator<CreateRoleRequest>
+{
+    public CreateRoleRequestValidator()
+    {
+        RuleFor(request => request.Name).ShortName();
+        RuleFor(request => request.Description).Description();
+        RuleFor(request => request.Scope).NotNull().WithMessage(_ => ValidationTexts.Required)
+            .Must(scope => scope is not null && Enum.IsDefined(scope.Value))
+            .WithMessage(_ => ValidationTexts.Required);
+        RuleFor(request => request.Permissions).ValidPermissions();
+    }
+}
+```
+### Qué regla usar
+- **Textos:** `Required()`, `PersonName()`, `OrganizationName()`, `ShortName()`, `Description()` y `LongText()`; los largos salen de `TextLimits` ([textos-libres](textos-libres.md)).
+- **Correo:** `ValidEmail()` (admite un mensaje propio para el vacío), `OptionalValidEmail()` y `ContactEmailOrPhone(...)`. En el servicio, el `Email` con error por campo se arma con `EmailInput.Parse` o `EmailInput.ParseOptional` ([emails](emails.md)).
+- **Datos de referencia:** `ValidCurrency()`, `ValidCountry()`, `ValidTimeZone()`, `ValidCulture()` y `ValidTaxIdType()` consultan los catálogos y aceptan solo códigos habilitados ([datos-de-referencia](datos-de-referencia.md)).
+- **Permisos:** `ValidPermissions()` acepta solo claves de `Permissions.All`.
+- **Teléfono y número fiscal:** no tienen regla de validador. El teléfono lo interpreta el servicio con `IPhoneNumberParser` ([telefonos](telefonos.md)); el número fiscal, `TaxId.Create` ([identificacion-fiscal](identificacion-fiscal.md)).
+- **Listados:** `PagedRequestValidator<T>` o `CursorRequestValidator<T>`, que ya validan página, tamaño, orden y búsqueda.
+- **Texto de entrada:** ya llega limpio del conversor JSON; no se vuelve a limpiar ([textos-libres](textos-libres.md)).
+- **Nombres de campo:** en camelCase con puntos (`permissions.0`), como los ve el front.
 
 ## Prohibido
-- Validar dentro del límite o en el controller.
-- Inyectar un `IValidator<T>` o un validador por request en el constructor. Única excepción: una fuente de acciones del asistente (`IAssistantActionSource`) recibe `IEnumerable<IValidator<T>>` de su pedido y lo corre con `RequestValidator.ValidateAsync(request, validators, ct)`, porque el puerto resuelve con `IServiceProvider` y el test del árbol de solo lectura ([0068 §5](../decisions/0068-acciones-del-asistente.md)) no lo puede recorrer; así recorre cada validador y el error sale igual que en la ruta. Otra: `ReportQueryPolicy` construye su `ReportQueryValidator`, porque valida la consulta de un reporte contra la definición de su dataset (no un pedido HTTP) y devuelve el código `Reports.Query.*` de cada falla ([0074](../decisions/0074-ia-integral-reportes-y-mcp.md)).
-- `.WithMessage("texto")` literal.
-- Reglas de negocio que necesitan la base (unicidad, existencia) en el validador: van en el servicio, como `Error`.
-- Validar un teléfono en el validador: lo decide el servicio con `IPhoneNumberParser`.
+| Qué | Por qué | Lo frena |
+|---|---|---|
+| Validar en el controller o dentro del límite | se valida una vez, afuera, sin tocar la base | la revisión (ningún test) |
+| Inyectar un `IValidator<T>` o construir un validador en un servicio | hay una sola entrada de validación | `InjectedValidatorTests` |
+| Una regla sin mensaje propio, o `.WithMessage("texto")` literal | la persona vería el texto genérico en inglés | `ValidationMessageTests` (el literal, la revisión) |
+| Unicidad o existencia en el validador | necesitan la base: van en el servicio, como `Error` | la revisión (ningún test) |
+| Validar un teléfono en el validador | lo decide el servicio con `IPhoneNumberParser` | la revisión (ningún test) |
 
+| Excepción | Dónde | Motivo |
+|---|---|---|
+| Recibe `IEnumerable<IValidator<T>>` y lo corre con `RequestValidator.ValidateAsync(request, validators, ct)` | cada `IAssistantActionSource` | el puerto resuelve con `IServiceProvider`; así el error sale igual que en la ruta ([ADR 0068](../decisions/0068-acciones-del-asistente.md)) |
+| Construye su `ReportQueryValidator` | `ReportQueryPolicy` | valida una consulta contra su dataset, no un pedido HTTP ([ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md)) |
 ## Copiá de
-- `Application/Validation/Roles/CreateRoleRequestValidator.cs` (E4)
-
+- `Application/Validation/Roles/CreateRoleRequestValidator.cs`
 ## Lo verifica
-- `ValidationMessageTests` (E7), `InjectedValidatorTests` (E1, con las excepciones de las fuentes de acciones y de `ReportQueryPolicy`), `ServiceDependencyCountTests` (E1)
-
+- `ValidationMessageTests` (E7): cada regla de cada validador tiene su mensaje de `ValidationTexts`, también en `Include` y `ChildRules`.
+- `InjectedValidatorTests` (E1): ningún servicio inyecta ni construye un validador, salvo las dos excepciones.
+- `RequestValidatorTests` (E1): el puerto corre todos los validadores y devuelve los campos con su nombre JSON.
+- `PagedRequestValidatorTests` y `CursorRequestValidatorTests` (E1): los listados validan página, tamaño, orden y búsqueda.
 ## Detalle
-[backend.md §6, "Validación"](../architecture/backend.md#6-result-pattern-y-manejo-de-errores)
+[backend.md §6](../architecture/backend.md#6-result-pattern-y-manejo-de-errores)
