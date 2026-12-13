@@ -291,6 +291,7 @@ public sealed class AssistantTurnWriterTests
 
         public Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime now, DateTime createdBeforeUtc, int take, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> IsReadyAsync(Guid turnId, DateTime now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<DateTime?> FindLiveLeaseExpiryAsync(Guid turnId, DateTime now, CancellationToken ct) => throw new NotSupportedException();
         public Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime now, TimeSpan leaseDuration, CancellationToken ct) => throw new NotSupportedException();
         public Task<AssistantTurnWork?> GetWorkAsync(Guid turnId, bool forUpdate, CancellationToken ct) => Task.FromResult<AssistantTurnWork?>(turnId == work.Id ? work : null);
         public Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct) => Task.FromResult<IAssistantTurn?>(turnId == turn.Id ? turn : null);

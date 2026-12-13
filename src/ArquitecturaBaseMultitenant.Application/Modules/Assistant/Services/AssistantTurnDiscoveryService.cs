@@ -18,19 +18,37 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// </summary>
 internal sealed class AssistantTurnDiscoveryService(
     IAssistantTurnRepository turns,
+    AssistantTurnSignalIssuer signals,
     IOptions<AssistantOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<AssistantTurnDiscoveryService> logger) : IAssistantTurnDiscoveryService
 {
+    internal static readonly TimeSpan GuardMargin = TimeSpan.FromSeconds(1);
+
     public Task<Result<AssistantTurnDiscovery?>> ReserveAsync(Guid turnId, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnReserve", async () =>
         {
             var nowUtc = clock.GetUtcNow().UtcDateTime;
             if (!await turns.IsReadyAsync(turnId, nowUtc, ct))
-                return Result.Success<AssistantTurnDiscovery?>(null);
+                return await RearmGuardAsync(turnId, nowUtc, ct);
             return await unitOfWork.ExecuteInTransactionAsync(async innerCt =>
                 Result.Success(await turns.ReserveAsync(turnId, clock.GetUtcNow().UtcDateTime, options.Value.ReservationLeaseDuration, innerCt)),
                 CommitPolicy.OnSuccess, ct);
         });
+
+    /// <summary>
+    /// Una guardia que despierta con el lease vivo se vuelve a agendar para el vencimiento, más un margen para que el turno ya
+    /// figure listo: queda una sola guardia viva por turno, en vez de una por latido (KAN-709).
+    /// </summary>
+    private async Task<Result<AssistantTurnDiscovery?>> RearmGuardAsync(Guid turnId, DateTime nowUtc, CancellationToken ct)
+    {
+        if (await turns.FindLiveLeaseExpiryAsync(turnId, nowUtc, ct) is not { } expiresAtUtc)
+            return Result.Success<AssistantTurnDiscovery?>(null);
+        return await unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+        {
+            await signals.ScheduleGuardAsync(turnId, expiresAtUtc - nowUtc + GuardMargin, innerCt);
+            return Result.Success<AssistantTurnDiscovery?>(null);
+        }, CommitPolicy.OnSuccess, ct);
+    }
 }

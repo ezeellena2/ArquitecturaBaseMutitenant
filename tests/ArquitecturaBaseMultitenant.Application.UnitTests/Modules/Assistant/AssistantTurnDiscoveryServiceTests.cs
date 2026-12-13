@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
@@ -75,9 +76,54 @@ public sealed class AssistantTurnDiscoveryServiceTests
         Assert.Equal(NowUtc.AddSeconds(1).Add(options.LeaseDuration), work.LeaseExpiresAtUtc);
     }
 
-    private static AssistantTurnDiscoveryService Service(ReadyTurns turns, FakeUnitOfWork unitOfWork, AssistantOptions options) =>
-        new(turns, Options.Create(options), unitOfWork, new FakeTimeProvider(new DateTimeOffset(NowUtc)),
+    [Fact]
+    public async Task A_guard_that_wakes_with_the_lease_alive_rearms_itself_for_the_lease_expiry()
+    {
+        // KAN-709: una sola guardia viva por turno. El latido ya no agenda otra; la que despierta antes del vencimiento se
+        // vuelve a agendar para el vencimiento más el margen, en su propia transacción.
+        var turnId = Guid.CreateVersion7();
+        var turns = new ReadyTurns([]) { LiveLeaseExpiry = NowUtc.AddSeconds(30) };
+        var unitOfWork = new FakeUnitOfWork();
+        var scheduled = new List<(object Message, TimeSpan Delay)>();
+
+        var reserved = await Service(turns, unitOfWork, new AssistantOptions(), scheduled).ReserveAsync(turnId, Ct);
+
+        Assert.True(reserved.IsSuccess);
+        Assert.Null(reserved.Value);
+        Assert.Equal((1, 1), (unitOfWork.Transactions, unitOfWork.Commits));
+        var guard = Assert.Single(scheduled);
+        Assert.Equal(new ExecuteAssistantTurn(turnId), guard.Message);
+        Assert.Equal(TimeSpan.FromSeconds(30) + AssistantTurnDiscoveryService.GuardMargin, guard.Delay);
+        Assert.Empty(turns.Reservations);
+    }
+
+    [Fact]
+    public async Task A_guard_for_a_finished_turn_schedules_nothing()
+    {
+        var unitOfWork = new FakeUnitOfWork();
+        var scheduled = new List<(object Message, TimeSpan Delay)>();
+
+        await Service(new ReadyTurns([]), unitOfWork, new AssistantOptions(), scheduled).ReserveAsync(Guid.CreateVersion7(), Ct);
+
+        Assert.Empty(scheduled);
+        Assert.Equal(0, unitOfWork.Transactions);
+    }
+
+    private static AssistantTurnDiscoveryService Service(ReadyTurns turns, FakeUnitOfWork unitOfWork, AssistantOptions options,
+        List<(object Message, TimeSpan Delay)>? scheduled = null)
+    {
+        var queue = InterfaceStub.Of<IMessageQueue>(new()
+        {
+            ["SendAsync"] = args =>
+            {
+                scheduled?.Add((args[0]!, (TimeSpan)args[1]!));
+                return Task.CompletedTask;
+            },
+        });
+        var signals = new AssistantTurnSignalIssuer(queue, Options.Create(options), new FakeLiveNoticeOutbox());
+        return new(turns, signals, Options.Create(options), unitOfWork, new FakeTimeProvider(new DateTimeOffset(NowUtc)),
             new FakeLogger<AssistantTurnDiscoveryService>());
+    }
 
     private static AssistantTurnDiscovery Discovery() =>
         new(Guid.CreateVersion7(), new ExecutionActor(Guid.CreateVersion7(), Access.Platform, null, "es-AR", "America/Argentina/Buenos_Aires"), true);
@@ -87,10 +133,14 @@ public sealed class AssistantTurnDiscoveryServiceTests
     {
         public List<TimeSpan> Reservations { get; } = [];
 
+        public DateTime? LiveLeaseExpiry { get; init; }
+
         public Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
             Task.FromResult(ready.Any(item => item.TurnId == turnId));
+        public Task<DateTime?> FindLiveLeaseExpiryAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
+            Task.FromResult(LiveLeaseExpiry);
         public Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
         {
             if (ready.FirstOrDefault(item => item.TurnId == turnId) is not { } match) return Task.FromResult<AssistantTurnDiscovery?>(null);

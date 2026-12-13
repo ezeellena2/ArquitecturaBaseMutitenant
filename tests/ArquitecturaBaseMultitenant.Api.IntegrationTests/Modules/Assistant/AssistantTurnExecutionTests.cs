@@ -265,14 +265,20 @@ public sealed class AssistantTurnExecutionTests
             Assert.True(claimed.IsSuccess, claimed.IsFailure ? claimed.Error.Code : string.Empty);
 
             const string scheduledStatus = "Scheduled";
-            var scheduledCount = await db.Database
+            Task<long> CountGuardsAsync() => db.Database
                 .SqlQuery<long>($"""
                     SELECT (SELECT count(*) FROM messaging.wolverine_queue_assistant_scheduled WHERE message_type = {messageType})
                          + (SELECT count(*) FROM messaging.wolverine_incoming_envelopes
                             WHERE message_type = {messageType} AND status = {scheduledStatus}) AS "Value"
                     """)
                 .SingleAsync(Ct);
-            Assert.Equal(1, scheduledCount);
+            Assert.Equal(1, await CountGuardsAsync());
+
+            // KAN-709: los latidos renuevan el lease sin sumar guardias; queda una sola viva por turno.
+            var turnService = claimScope.ServiceProvider.GetRequiredService<IAssistantTurnService>();
+            for (var beat = 0; beat < 3; beat++)
+                Assert.True((await turnService.HeartbeatAsync(turnId, discovery.Value.LeaseId!.Value, Ct)).IsSuccess);
+            Assert.Equal(1, await CountGuardsAsync());
         }
 
         // Levanta una réplica consumidora: sin señal inicial ni cron de rescate, la guardia agendada a los 2 s retoma y completa el turno.
