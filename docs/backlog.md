@@ -472,6 +472,8 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 - **Meta real (I1 de E10).** Aprobar y mandar una plantilla con documento a un número de prueba y verificar el aviso recibido en un teléfono.
 - **Presentación del editor de reglas.** «Guardar reglas» y el resumen en pasos con íconos (138) ya siguen el tablero. Siguen distintos, a decidir: el título de la caja («Reglas» frente a «Cuando llega una respuesta»), los textos de los eventos («Al recibirla» frente a «Se recibe una respuesta») y el encabezado «Regla N» frente al número a la izquierda. «Diseño del PDF», que el tablero no tiene, queda en el encabezado porque es el único acceso desde esta pantalla.
+- **Otras diferencias con el tablero que vio la galería de la revisión** (`a04e1a04` del front), a decidir: a 1440 el selector «Por aprobar | Por resolver | Todas» se parte en varias líneas; en el teléfono, el 403 del editor de reglas queda fuera de vista después de guardar; el panel de la campana está en otro lugar y con otro orden de columnas; una respuesta vacía dice «Sin respuesta» donde el tablero muestra «—». Falta el tablero del Excel con el chip «Por resolver», y el enlace «Exportar a Excel» de `FRM-Respuestas-21` apunta a `FRM-Respuestas-Anular.dc.html`, que no existe.
+- **Sin probar en el entorno aislado:** el aviso fuera de las 24 horas (punto 5) y el recordatorio de una aprobación anulada (punto 8), porque ahí no se puede adelantar el reloj.
 
 ## Verificación de la etapa 22-biblioteca
 
