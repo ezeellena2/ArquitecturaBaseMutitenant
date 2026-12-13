@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -13,9 +15,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Platform;
 
 /// <summary>
-/// Las cuentas y las organizaciones de Plataforma hacen las mismas consultas con 10 que con 100 filas
+/// Los listados de Plataforma hacen las mismas consultas con 10 que con 100 filas
 /// (<c>docs/rules/rendimiento.md</c>, punto 2). Cada organización nace con su Dueño, y cada Dueño con su correo y su
-/// membresía, que es lo que muestran las dos filas.
+/// membresía, que es lo que muestran las filas de cuentas y organizaciones.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class PlatformListQueryCountTests(ApiFactory factory)
@@ -43,6 +45,73 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
                      ("GET /api/platform/tenants/paged", "/api/platform/tenants/paged"),
                  })
             await ConstantQueryCount.AssertAsync(recorder, route, size => ConstantQueryCount.GetPageAsync(client, path, size, Ct));
+    }
+
+    [Fact]
+    [ConstantQueryRoute("GET /api/platform/audit")]
+    [ConstantQueryRoute("GET /api/platform/audit/organizations/paged")]
+    [ConstantQueryRoute("GET /api/platform/recoveries/paged")]
+    [ConstantQueryRoute("GET /api/platform/tenants/{id}/domains/paged")]
+    [ConstantQueryRoute("GET /api/platform/tenants/{id}/history")]
+    public async Task Platform_audit_recovery_domain_and_history_lists_make_the_same_queries_for_ten_or_one_hundred_rows()
+    {
+        var recorder = new RequestSqlRecorder();
+        await using var host = recorder.Attach(factory);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var operatorAccount = await AccountJourney.RegisterAsync(host, client, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+        var prefix = Guid.NewGuid().ToString("N")[..8];
+        var tenantId = await SeedActivityAsync(operatorAccount.UserId, prefix);
+
+        // La auditoría va primero: lo que sigue suma eventos del operador, y sus páginas tienen que mezclar eventos e ingresos.
+        (string Route, string Path, string SizeParameter)[] lists =
+        [
+            ("GET /api/platform/audit", $"/api/platform/audit?period=all&accountId={operatorAccount.UserId:D}", "limit"),
+            ("GET /api/platform/audit/organizations/paged", $"/api/platform/audit/organizations/paged?period=all&search={prefix}", "pageSize"),
+            ("GET /api/platform/recoveries/paged", $"/api/platform/recoveries/paged?search={prefix}", "pageSize"),
+            ("GET /api/platform/tenants/{id}/history", $"/api/platform/tenants/{tenantId:D}/history", "limit"),
+            ("GET /api/platform/tenants/{id}/domains/paged", $"/api/platform/tenants/{tenantId:D}/domains/paged", "pageSize"),
+        ];
+        foreach (var (route, path, sizeParameter) in lists)
+            await ConstantQueryCount.AssertAsync(recorder, route,
+                size => ConstantQueryCount.GetPageAsync(client, path, size, Ct, sizeParameter));
+    }
+
+    // 110 organizaciones con un evento cada una, para el selector de la auditoría y los pedidos de recuperación; y una
+    // organización aparte con 110 dominios y 110 eventos, intercalados con 110 ingresos del operador.
+    private async Task<Guid> SeedActivityAsync(Guid operatorId, string prefix)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var work = services.GetRequiredService<IUnitOfWork>();
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var main = Tenant.CreateBusiness($"Actividad {prefix}", requiresApproval: false);
+        Assert.True(main.Activate().IsSuccess);
+        using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(main.Id);
+        await work.ExecuteInTransactionAsync(_ =>
+        {
+            db.Add(main);
+            for (var index = 1; index <= Count; index++)
+            {
+                var other = Tenant.CreateBusiness($"{prefix} {index:D3}", requiresApproval: false);
+                Assert.True(other.Activate().IsSuccess);
+                db.AddRange(other,
+                    SecurityEvent.ForTenantAdministration(SecurityEventType.OrganizationSuspended, operatorId, other.Id,
+                        "Prueba de consultas", nowUtc.AddHours(-1).AddSeconds(-index)),
+                    SecurityEvent.ForTenantAdministration(SecurityEventType.OrganizationSuspended, operatorId, main.Id,
+                        "Prueba de consultas", nowUtc.AddSeconds(-60 - (index * 2))),
+                    LoginAudit.Success(operatorId, LoginAuditMethod.Code, nowUtc.AddSeconds(-61 - (index * 2))),
+                    TenantDomain.Create(main.Id, OrganizationEmailDomain.Create($"d{index:D3}-{main.Id:N}.example").Value,
+                        $"token-{index:D3}", nowUtc).Value,
+                    AccountRecoveryRequest.Submit(Guid.CreateVersion7(), LoginMethodType.Email,
+                        $"antes-{prefix}-{index:D3}@example.test",
+                        Email.Create($"despues-{prefix}-{index:D3}@example.test").Value, operatorId, nowUtc.AddMinutes(-index)));
+            }
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        return main.Id;
     }
 
     private async Task SeedAsync()
