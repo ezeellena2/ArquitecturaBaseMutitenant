@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -21,14 +22,20 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
         await using var host = HostWith(slow);
         using var client = host.CreateClient();
         var bootstrap = ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(host.Services);
+        try
+        {
+            await bootstrap.StartAsync(Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            await slow.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            using var health = await client.GetAsync("/health", Ct);
 
-        await bootstrap.StartAsync(Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct);
-        await slow.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-        using var health = await client.GetAsync("/health", Ct);
+            Assert.True(health.IsSuccessStatusCode, $"/health respondió {(int)health.StatusCode} con el rescate en curso.");
+            slow.Release();
+        }
+        finally
+        {
+            await StopAndDisposeAsync(slow, bootstrap);
+        }
 
-        Assert.True(health.IsSuccessStatusCode, $"/health respondió {(int)health.StatusCode} con el rescate en curso.");
-        slow.Release();
-        await bootstrap.StopAsync(Ct);
         Assert.Equal(1, slow.Runs);
     }
 
@@ -37,23 +44,64 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
     {
         var slow = new SlowParticipant();
         await using var host = HostWith(slow);
-        var first = ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(host.Services);
-        var second = ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(host.Services);
+        // Las dos copias anotan en el mismo registro: la que encuentra el lock tomado avisa que salteó el rescate.
+        var skipped = new SkippedSignal();
+        var first = ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(host.Services, skipped);
+        var second = ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(host.Services, skipped);
+        try
+        {
+            await Task.WhenAll(first.StartAsync(Ct), second.StartAsync(Ct)).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            await slow.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            // La exclusión queda probada solo si la otra copia intentó el lock mientras la primera lo tenía.
+            await skipped.Skipped.WaitAsync(TimeSpan.FromSeconds(10), Ct);
 
-        var starts = Task.WhenAll(first.StartAsync(Ct), second.StartAsync(Ct));
-        await slow.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+            Assert.Equal(1, slow.Runs);
+            slow.Release();
+        }
+        finally
+        {
+            await StopAndDisposeAsync(slow, first, second);
+        }
 
         Assert.Equal(1, slow.Runs);
+    }
+
+    // Si una aserción falla, el rescate se suelta y cada copia se detiene con tope y suelta el lock para el test siguiente.
+    private static async Task StopAndDisposeAsync(SlowParticipant slow, params BackgroundWakeupBootstrap[] bootstraps)
+    {
         slow.Release();
-        await starts.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-        await Task.WhenAll(first.StopAsync(Ct), second.StopAsync(Ct)).WaitAsync(TimeSpan.FromSeconds(10), Ct);
-        Assert.Equal(1, slow.Runs);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try
+        {
+            await Task.WhenAll(bootstraps.Select(bootstrap => bootstrap.StopAsync(timeout.Token)));
+        }
+        finally
+        {
+            foreach (var bootstrap in bootstraps) bootstrap.Dispose();
+        }
     }
 
     private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> HostWith(SlowParticipant slow) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.AddSingleton<IBackgroundSafetyNetParticipant>(slow)));
+
+    // El registro de las copias: avisa cuando una saltea el rescate porque otra tiene el lock (LogSkipped).
+    private sealed class SkippedSignal : ILogger<BackgroundWakeupBootstrap>
+    {
+        private readonly TaskCompletionSource skipped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal Task Skipped => skipped.Task;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (eventId.Name == "LogSkipped") skipped.TrySetResult();
+        }
+    }
 
     // Un rescate que tarda hasta que el test lo suelta.
     private sealed class SlowParticipant : IBackgroundSafetyNetParticipant
