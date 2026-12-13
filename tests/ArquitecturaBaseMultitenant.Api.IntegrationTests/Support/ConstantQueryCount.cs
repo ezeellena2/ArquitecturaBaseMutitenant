@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// páginas con <see cref="RequestSqlRecorder"/>. El test que lo usa declara su ruta con
 /// <see cref="ConstantQueryRouteAttribute"/>, y <c>ConstantQueryRouteInventoryTests</c> exige que toda ruta paginada lo tenga.
 /// Sobre las mismas consultas, <see cref="GrowingTablePaging"/> frena el conteo total o el salto de filas en una tabla que crece
-/// sin fin (KAN-726).
+/// sin fin (KAN-726), y <see cref="GrowingTableIndexPlan"/>, que esas tablas se lean por un índice (KAN-724).
 /// </summary>
 internal static class ConstantQueryCount
 {
@@ -29,12 +29,21 @@ internal static class ConstantQueryCount
 
         await small();
         var smallCommands = recorder.Take();
-        await large();
+        recorder.ExplainPlans = true;
+        try
+        {
+            await large();
+        }
+        finally
+        {
+            recorder.ExplainPlans = false;
+        }
         var largeCommands = recorder.Take();
 
         Assert.True(smallCommands.Length > 0 && smallCommands.Length == largeCommands.Length,
             $"{route}: la página chica hizo {smallCommands.Length} consultas y la grande {largeCommands.Length}.{Repeated(smallCommands, largeCommands)}");
         GrowingTablePaging.Assert(route, largeCommands.Select(command => command.Sql), recorder.GrowingTables);
+        GrowingTableIndexPlan.Assert(route, largeCommands, recorder.GrowingTables, recorder.IndexedColumns);
         return (smallCommands, largeCommands);
     }
 
