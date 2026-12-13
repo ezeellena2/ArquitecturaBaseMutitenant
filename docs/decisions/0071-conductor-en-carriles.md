@@ -1,12 +1,6 @@
 # ADR 0071 · El conductor en carriles: el back en copias, agentes cortos y la integración una vez por carril
 
-**Estado:** aceptada el 2026-11-24, por pedido del usuario («Sí, todo»), después de medir la base 2. Cambia la [0067](README.md) (el conductor de etapas) en tres puntos: el back pasa de un escritor a varios carriles, los agentes paran antes y los tests de integración corren por carril. Guía: [conducir una etapa](../guides/conducir-una-etapa.md). **Enmienda 2026-11-26 (código primero, pedido del usuario):** el punto 3 queda sin efecto. Cada tarea hace su código, su test dirigido y el build, y commitea; los tests rápidos enteros, la integración y la seguridad corren una vez, en la puerta. La revisión adversarial deja de ir en cada tarea: va una vez, en el cierre, como una premisa por tema de riesgo. En el reparto, cada tarea pendiente pesa uno.
-
-**Enmienda 2026-11-27 (las cinco fases, pedido del usuario):** el conductor programa y cierra en cinco fases: programar; revisar todo a la vez (un revisor por cada ficha de `docs/rules/` que tocan los archivos de la etapa, los transversales de arquitectura y de lo que no está en la spec, uno adversarial por cada tema de riesgo tocado y los tests enteros con los detectores, en copias de `HEAD` dentro de `.local/`); arreglar, con un agente por repo que comprueba cada hallazgo; una última revisión del diff entero; y cerrar el plan con su commit. Se van la puerta, los verificadores, la integración aparte y la premisa de pantallas por etapa: el E2E real, la galería y el recorrido corren en la prueba integral del cierre del bloque E12–E25. Con varias etapas, de la revisión al cierre corren una sola vez. Los carriles, `carril.mjs` y la fila pesada siguen.
-
-**Enmienda 2026-11-27 (los dos hitos, pedido del usuario):** cada etapa tiene dos hitos, que se avisan por separado. Las cinco fases la dejan en «Código listo»: el cierre retira el plan y pasa su sección «Verificación de la etapa» al backlog. «Verificada» lo da otro workflow, `verificar-etapa.js`, sobre copias del corte en `C:\e2e-<clave>\`, mientras la etapa siguiente se programa en main: el build de la copia y el contrato (la suite de integración ya corrió en la revisión), el E2E real, la galería con las pantallas contra el tablero y su verificador, y el recorrido, cada paso con su propia llamada a la fila pesada; los arreglos, en main, por dueño; y se repite solo lo que tocan. La etapa siguiente arranca con la anterior en código listo. El E2E, la galería y el recorrido dejan de esperar al cierre del bloque E12–E25, cuya prueba integral con el usuario sigue como pasada final.
-
-**Enmienda 2026-11-27 (la revisión por temas, pedido del usuario después de cerrar la E12):** se va el revisor por ficha. En la E12, la revisión lanzó unos 40 agentes; unos 30 revisores por ficha no encontraron nada o solo algo cosmético, y corriendo a la par llevaron los tests de 52 min a 1 h 48 min, mientras una revisión por tema (la de Antigravity) encontró los bugs reales. En su lugar van un revisor de reglas por repo tocado, con las fichas que tocan sus archivos, que busca solo incumplimientos con efecto (lo que una persona ve mal, un dato mal guardado, seguridad, convivencia de versiones), y tres cazadores de bugs que siempre corren: «Lo que se rompe al usarlo», «Entradas hostiles e ingreso» y «Volumen y escala», cada hallazgo con los pasos de una persona. Los transversales, los adversariales por tema de riesgo, los tests enteros y lo que sigue no cambian: la revisión pasa a unos 10 agentes. Además, un Aspire o un Vite que corren desde una copia fuera de main (`C:\e2e-*` o `.local/`) ya no frenan al conductor.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-24
 
 ## Contexto
 
@@ -20,6 +14,8 @@ La corrida de la base 2 del 2026-11-24 se midió en sus primeras 2 h 40 min. Los
   - el 12 % era la salida de git y el 10 %, la de los tests.
 
 El usuario teme que cada etapa tarde una semana.
+
+Esta decisión cambia la [0067](0067-un-conductor-por-etapa.md) (el conductor de etapas) en tres puntos: el back pasa de un escritor a varios carriles, los agentes paran antes y los tests de integración corren por carril. Guía: [conducir una etapa](../guides/conducir-una-etapa.md).
 
 ## Decisión
 
@@ -73,3 +69,12 @@ El usuario teme que cada etapa tarde una semana.
   - las cinco fases, con una sola revisión y un solo cierre para varias etapas;
   - un revisor de reglas por repo, con sus fichas y sus archivos, y los tres cazadores en cada revisión;
   - los modelos y los agentes cortos.
+
+## Enmiendas
+
+**2026-11-26.** Código primero: el punto 3 queda sin efecto. Cada tarea hace su código, su test dirigido y el build, y commitea; los tests rápidos enteros, la integración y la seguridad corren una vez, al final de la etapa. La revisión adversarial deja de ir en cada tarea: va una vez, en el cierre, como una premisa por tema de riesgo. En el reparto, cada tarea pendiente pesa uno.
+
+**2026-11-27.** Tres cambios el mismo día:
+- **Las cinco fases:** programar; revisar todo a la vez (los revisores, los adversariales por tema de riesgo tocado y los tests enteros con los detectores, en copias de `HEAD` dentro de `.local/`); arreglar, con un agente por repo que comprueba cada hallazgo; una última revisión del diff entero; y cerrar el plan con su commit. Se van la puerta, los verificadores y la integración aparte. Con varias etapas, de la revisión al cierre corren una sola vez. Los carriles, `carril.mjs` y la fila pesada siguen.
+- **Los dos hitos:** las cinco fases dejan la etapa en «Código listo», y el cierre pasa su sección «Verificación de la etapa» al backlog. «Verificada» la da `verificar-etapa.js` sobre copias del corte, mientras la siguiente se programa en `main`: el build de la copia y el contrato, el E2E real, la galería con las pantallas contra el tablero y el recorrido. Los arreglos van a `main`, con su dueño, y se repite solo lo que tocan. La prueba integral con el usuario al cierre del bloque E12–E25 sigue como pasada final.
+- **La revisión por temas:** se va el revisor por ficha. Van un revisor de reglas por repo tocado, con las fichas que tocan sus archivos, que busca solo incumplimientos con efecto, y tres cazadores de bugs que siempre corren («Lo que se rompe al usarlo», «Entradas hostiles e ingreso» y «Volumen y escala»), cada hallazgo con los pasos de una persona. La revisión pasa a unos 10 agentes. Un Aspire o un Vite que corren desde una copia fuera de `main` ya no frenan al conductor.

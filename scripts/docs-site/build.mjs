@@ -21,7 +21,7 @@ export const sections = [
   ] },
   { tab: 'Despliegue', groups: [{ group: 'Despliegue', dir: 'despliegue', first: ['README', 'levantar-en-local', 'secretos', 'referencia', 'arranque', 'en-pantalla', 'base-de-datos', 'redis-y-cache', 'identidad-y-certificados', 'correo', 'whatsapp-y-meta', 'ia', 'dominios-y-proxies', 'salud-y-ops', 'archivos', 'front', 'azure'] }] },
   { tab: 'Reglas', groups: [{ group: 'Reglas', dir: 'rules', first: ['README'], byIndex: true }] },
-  { tab: 'Decisiones', groups: [{ group: 'Decisiones (ADR)', dir: 'decisions', first: ['README'] }] },
+  { tab: 'Decisiones', groups: [{ group: 'Decisiones', dir: 'decisions', first: ['README'], byIndex: true }] },
 ];
 const publishedDirs = new Set(sections.flatMap(s => s.groups.map(g => g.dir)));
 // El manual (docs/manual/<área>/*.mdx) es la pestaña «Cómo funciona»: una carpeta por área, escrita
@@ -108,7 +108,10 @@ export function convert(source, fileRel) {
   // Las marcas de etapa «(E12)» son para el arnés (HarnessTests): en la web no se muestran.
   const withRule = (fileRel.startsWith('rules/') ? body.replace(/ ?\(E\d+[a-z]?(?:, [^)]*)?\)/g, '') : body)
     .replace(/^\*\*Regla:\*\* (.+)$/m, '<Info>\n**Regla:** $1\n</Info>');
-  return `---\ntitle: ${JSON.stringify(title)}\n---\n\n${withRule.replace(/^\n+/, '')}`;
+  // El estado de una decisión va en un recuadro: amarillo si ya no rige.
+  const withState = fileRel.startsWith('decisions/') ? withRule.replace(/^\*\*Estado:\*\* (.+)$/m, (_, rest) =>
+    /^reemplazada/.test(rest) ? `<Warning>\n**Estado:** ${rest}\n</Warning>` : `<Info>\n**Estado:** ${rest}\n</Info>`) : withRule;
+  return `---\ntitle: ${JSON.stringify(title)}\n---\n\n${withState.replace(/^\n+/, '')}`;
 }
 
 // Una carpeta con portada agrupada (byIndex): cada «## Grupo» de su README es un grupo del menú, con las
@@ -118,7 +121,9 @@ export function indexGroups(dir, root = docsRoot) {
   const groups = [];
   for (const part of index.split(/^## /m).slice(1)) {
     const [heading, ...rest] = part.split('\n');
-    const pages = [...new Set([...rest.join('\n').matchAll(/\]\(([\w-]+)\.md\)/g)].map(m => m[1]))];
+    // Solo cuentan las filas de las tablas: una lista o un párrafo puede nombrar páginas de otros grupos.
+    const rows = rest.filter(line => line.startsWith('|')).join('\n');
+    const pages = [...new Set([...rows.matchAll(/\]\(([\w-]+)\.md\)/g)].map(m => m[1]))];
     if (pages.length) groups.push({ group: heading.trim(), pages: pages.map(n => `${dir}/${webName(n)}`) });
   }
   const linked = new Set(groups.flatMap(g => g.pages));

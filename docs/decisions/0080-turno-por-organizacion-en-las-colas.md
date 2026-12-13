@@ -1,6 +1,8 @@
 # ADR 0080 · Un turno por organización en las colas de Wolverine
 
-**Estado:** aceptada el 2026-12-12 por el usuario. Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encola lo que una organización puede mandar en ráfaga) y reemplaza el «reparto justo por organización» que la ficha [trabajos de fondo](../rules/trabajos-de-fondo.md) pedía para la cola `whatsapp` sin decir cómo. Programada en `KAN-669` con `DownloadChatMedia`; lo que todavía va por ítem pasa a turno en `KAN-705`.
+**Estado:** vigente · **Programada:** parcial (E17) · **Aceptada:** 2026-12-12
+
+Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encola lo que una organización puede mandar en ráfaga) y reemplaza el «reparto justo por organización» que la ficha [trabajos de fondo](../rules/trabajos-de-fondo.md) pedía para la cola `whatsapp` sin decir cómo. Programada en `KAN-669` con `DownloadChatMedia`; lo que todavía va por ítem pasa a turno en `KAN-705`.
 
 ## Contexto
 

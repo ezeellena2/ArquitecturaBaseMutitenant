@@ -1,6 +1,6 @@
 # ADR 0077 · Costuras transversales previas a la E18: turnos sin sondeo, barridos con descubrimiento, idempotencia durable común y clientes HTTP externos
 
-**Estado:** aceptada el 2026-12-08 por el usuario y ampliada ese mismo día en el [índice](README.md) para completar en tres partes encadenadas antes de la E18 todo el saneamiento sin pantallas nuevas: Parte 1 (`KAN-455` a `KAN-459`, `KAN-440` y `KAN-470`), Parte 2 (`KAN-471`, `KAN-472` y cierre de `KAN-427`/`KAN-428`) y Parte 3 (`KAN-473` y `KAN-474`, [ADR 0078](0078-avisos-en-vivo-por-sse.md)). Quedan `KAN-460` y `KAN-469` en la E18, `KAN-461` antes de la E23, `KAN-462` (JSON/enums/restore) en la B6 de la E10, y con Diseño `KAN-475` a `KAN-477` ([ADR 0079](0079-conexiones-mcp-salientes-del-asistente.md)). La Parte 1 quedó **Verificada el 2026-12-09**. [Verificación operativa](../plans/formularios/patrones-transversales-pre-e18.md#verificación-operativa).
+**Estado:** enmendada · **Programada:** parcial (E10) · **Aceptada:** 2026-12-08
 
 ## Contexto
 
@@ -68,3 +68,7 @@ Siguiendo el mismo diseño de **motor común + estrategia/contribuidor por uso**
 
 - La E18 arranca con el molde HTTP externo listo para `IWhatsAppMediaClient` (B4), la pieza común de idempotencia durable lista para `POST conversations/{id}/attachments` (B11, sin columnas `IdempotencyKey`/`BodyHash` en `WhatsAppChatFiles`), las guardas de arquitectura activas y el Asistente y las retenciones sin sondeos ni barridos masivos.
 - Las etapas E20, E21 y E25 reusan `IDurableIdempotencyContributor` y la barrera común de `Api/Uploads/` en lugar de crear adaptadores de almacenamiento ni limitadores nuevos.
+
+## Enmiendas
+
+**2026-12-08.** Se amplía para sanear antes de la E18 todo el bloque técnico sin pantallas nuevas: suma los ajustes de caché y cuotas de la [0052](0052-cache-compartida-redis.md), los disparos puntuales de difusiones y Flows, la vigencia y los despertadores del outbox con su red de seguridad cada 15 minutos ([0076](0076-mensajeria-y-trabajos-programados.md)) y los avisos en vivo que retiran los sondeos del front ([0078](0078-avisos-en-vivo-por-sse.md)). La tolerancia entre versiones de la §5, con el interruptor `BackgroundExecution:Enabled`, queda para la E10.

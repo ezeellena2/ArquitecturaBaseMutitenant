@@ -1,15 +1,31 @@
 #!/usr/bin/env bash
 # Antes de cada commit: el formato de los .cs que entran, como lo pide el CI (`dotnet format --verify-no-changes`).
-# Usa `whitespace --folder`, que no carga la solución y tarda unos segundos. Ver scripts/hooks/README.md.
+# Usa `whitespace --folder` por proyecto, que no carga la solución y tarda unos segundos. Ver scripts/hooks/README.md.
 set -euo pipefail
 
 mapfile -t archivos < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')
 [ "${#archivos[@]}" -eq 0 ] && exit 0
 command -v dotnet >/dev/null 2>&1 || { echo "pre-commit: no hay dotnet; no controlo el formato." >&2; exit 0; }
 
-if ! dotnet format whitespace --folder --verify-no-changes --include "${archivos[@]}" >/dev/null 2>&1; then
+# Por proyecto (src/<P> o tests/<P>): con la raíz como carpeta, dotnet format recorre también .local/ y sus copias, y
+# tardaba minutos (13/12). El .editorconfig de la raíz vale igual, porque se busca hacia arriba.
+mal=()
+declare -A proyectos
+for archivo in "${archivos[@]}"; do
+    case "$archivo" in
+        */*/*) proyectos["${archivo%%/*}/$(printf '%s' "${archivo#*/}" | cut -d/ -f1)"]+="${archivo#*/*/}"$'\n' ;;
+        *) proyectos["."]+="$archivo"$'\n' ;;
+    esac
+done
+for proyecto in "${!proyectos[@]}"; do
+    mapfile -t relativos < <(printf '%s' "${proyectos[$proyecto]}")
+    if ! dotnet format whitespace "$proyecto" --folder --verify-no-changes --include "${relativos[@]}" >/dev/null 2>&1; then
+        for relativo in "${relativos[@]}"; do mal+=("$proyecto/$relativo"); done
+    fi
+done
+if [ "${#mal[@]}" -gt 0 ]; then
     echo "pre-commit: el formato de estos archivos no es el del CI:" >&2
-    printf '  %s\n' "${archivos[@]}" >&2
-    echo "Arreglalo con: dotnet format whitespace --folder --include <archivos>, sumalos y volvé a commitear." >&2
+    printf '  %s\n' "${mal[@]}" >&2
+    echo "Arreglalo con: dotnet format whitespace <carpeta del proyecto> --folder --include <archivos>, sumalos y volvé a commitear." >&2
     exit 1
 fi

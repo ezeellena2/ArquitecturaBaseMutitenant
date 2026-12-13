@@ -24,7 +24,8 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
             yield return QueuedMessageDefinition.For<TranscribeAssistantAudio>(
                 TranscribeAudioIdentity, [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
                 requiresKeyRing: true, runsAsPlatform: false, queue: QueueName,
-                executionTimeout: ExecutionTimeout(options.Value)) with
+                executionTimeout: ExecutionTimeout(options.Value),
+                fairness: QueuedMessageFairness.Bounded("Un audio por pregunta de una persona, con el cupo diario del Asistente por organización y por persona.")) with
             { ResolvesTenantKind = true };
             yield return QueuedMessageDefinition.For<ExecuteAssistantTurn>(
                 ExecuteTurnIdentity,

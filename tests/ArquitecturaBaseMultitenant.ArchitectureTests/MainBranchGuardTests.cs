@@ -15,7 +15,7 @@ public sealed class MainBranchGuardTests
         var hook = Hook("pre-commit");
 
         Assert.Contains("git diff --cached --name-only", hook, StringComparison.Ordinal);
-        Assert.Contains("dotnet format whitespace --folder --verify-no-changes", hook, StringComparison.Ordinal);
+        Assert.Contains("dotnet format whitespace \"$proyecto\" --folder --verify-no-changes", hook, StringComparison.Ordinal);
     }
 
     [Fact]

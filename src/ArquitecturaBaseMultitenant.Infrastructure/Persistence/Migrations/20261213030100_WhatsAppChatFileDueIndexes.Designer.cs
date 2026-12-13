@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261213010100_WhatsAppChatFileDueIndexes")]
+    [Migration("20261213030100_WhatsAppChatFileDueIndexes")]
     partial class WhatsAppChatFileDueIndexes
     {
         /// <inheritdoc />

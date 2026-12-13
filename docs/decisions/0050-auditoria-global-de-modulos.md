@@ -1,6 +1,6 @@
-# 0050 · Auditoría global de módulos por SecurityEvent
+# ADR 0050 · Auditoría global de módulos por SecurityEvent
 
-**Estado:** aceptada como decisión técnica, 2026-10-09.
+**Estado:** vigente · **Programada:** sí · **Aceptada:** 2026-10-09
 
 ## Contexto
 

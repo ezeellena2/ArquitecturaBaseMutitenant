@@ -1,6 +1,6 @@
 # ADR 0037 · Arneses ejecutables
 
-Estado: aceptada el 2026-10-02. La [fila 0037 del índice](README.md) resume esta decisión; el [plan](0037-arneses-ejecutables.md) la detalla y registra lo que se decidió al implementarla.
+**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-10-02
 
 ## Contexto
 
@@ -32,3 +32,7 @@ Un **arnés ejecutable** (`scripts/arneses/<nombre>/`) es una rutina que se corr
 ## Consecuencias
 
 La documentación se realinea con un costo acotado (solo los hallazgos `modelo`, con tope por corrida) y cada corrida deja una rama revisable. Los detectores son código que hay que mantener con sus fixtures; cada falso positivo se paga en tokens, así que se calibran sobre el repo real con `--detectar`. Un arnés nuevo es una carpeta ([receta](../guides/agregar-un-arnes.md)).
+
+## Enmiendas
+
+**2026-11-07.** Cambia la D8: todo va en `main`, sin worktrees ni ramas, ni siquiera temporales. La corrida completa trabaja sobre una copia de `HEAD` en `.local/arneses/copias/`, commitea ahí, y `--fusionar` trae ese commit con `--ff-only`; si `main` avanzó, no fusiona. Cómo se arma la copia: [`scripts/arneses/README.md`](../../scripts/arneses/README.md).

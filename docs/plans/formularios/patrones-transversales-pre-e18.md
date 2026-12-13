@@ -4,7 +4,7 @@
 
 ## Qué leer ✓
 
-1. **Lo anterior:** la base de Wolverine y Hangfire ([ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)), la migración `KAN-398` ([cierre en la ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md#el-código-listo-de-la-migración-kan-398)), la pieza de archivos ([ADR 0075](../../decisions/0075-archivos-en-el-nucleo.md)) y las [costuras de módulos](costuras-de-modulos.md).
+1. **Lo anterior:** la base de Wolverine y Hangfire ([ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)), la migración `KAN-398` ([cierre en la ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md�n-kan-398)), la pieza de archivos ([ADR 0075](../../decisions/0075-archivos-en-el-nucleo.md)) y las [costuras de módulos](costuras-de-modulos.md).
 2. **Decisiones:** [ADR 0077](../../decisions/0077-patrones-transversales-pre-e18.md) (con su enmienda en el [índice](../../decisions/README.md)), [0052](../../decisions/0052-cache-compartida-redis.md), [0058](../../decisions/0058-sin-redis-la-copia-sigue-en-el-trafico.md), [0060](../../decisions/0060-dos-versiones-conviven.md) y [0064](../../decisions/0064-reglas-de-toda-la-ia.md).
 3. **Fichas:**
 
