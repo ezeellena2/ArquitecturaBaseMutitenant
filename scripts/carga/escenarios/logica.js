@@ -1,13 +1,18 @@
 // Lógica pura de los escenarios de carga (E18, KAN-728): sin imports de k6, así la prueban `node --test` y la usan los
 // scripts de k6. Perfiles de tráfico, metas (`thresholds`), armado de pedidos y el resumen corto de cada corrida.
 
-/** Solo la copia local del entorno aislado: nunca producción ni otra máquina. */
+/**
+ * Solo la copia local del entorno aislado: nunca producción ni otra máquina. Sin `URL`, que k6 no trae como global:
+ * se parte la dirección a mano y se acepta solo esquema, host y puerto, con a lo sumo una barra final.
+ */
 export function apiLocal(valor) {
-  let url;
-  try { url = new URL(valor); } catch { throw new Error('CARGA_API no es una dirección válida.'); }
-  if (url.protocol !== 'https:' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+  const partes = /^([a-z][a-z0-9+.-]*):\/\/(\[[^\]/]+\]|[^:/?#@]+)(?::(\d{1,5}))?\/?$/i.exec(String(valor ?? '').trim());
+  if (!partes) throw new Error('CARGA_API no es una dirección válida.');
+  const [, esquema, host, puerto] = partes;
+  const nombre = host.toLowerCase();
+  if (esquema.toLowerCase() !== 'https' || !['localhost', '127.0.0.1', '[::1]'].includes(nombre))
     throw new Error('La prueba de carga corre solo contra el entorno aislado local (https://localhost).');
-  return url.origin;
+  return puerto && puerto !== '443' ? `https://${nombre}:${puerto}` : `https://${nombre}`;
 }
 
 // Cuánto tráfico arma cada escenario. Las tasas son iteraciones por segundo; cada iteración hace uno o más pedidos.

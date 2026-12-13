@@ -101,6 +101,12 @@ test('los escenarios solo apuntan a la copia local', () => {
   assert.throws(() => apiLocal('http://localhost:7280'), /entorno aislado local/);
   assert.throws(() => apiLocal('https://localhost.example.com'), /entorno aislado local/);
   assert.throws(() => apiLocal(''), /no es una dirección válida/);
+  assert.throws(() => apiLocal('https://localhost:7280/api'), /no es una dirección válida/);
+  // k6 no trae `URL` como global: la validación no puede depender de él.
+  const urlGlobal = globalThis.URL;
+  globalThis.URL = undefined;
+  try { assert.equal(apiLocal('https://LOCALHOST:7280'), 'https://localhost:7280'); }
+  finally { globalThis.URL = urlGlobal; }
 });
 
 test('cada escenario tiene metas de p95 y de errores', () => {
