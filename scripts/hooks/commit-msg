@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Git expone el índice temporal real también con git commit -- <rutas>.
+node scripts/docs-site/impacto.mjs back --mensaje "$1"

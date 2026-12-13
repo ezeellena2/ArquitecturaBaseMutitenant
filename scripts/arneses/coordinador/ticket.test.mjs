@@ -107,17 +107,25 @@ test('un PR, un bloqueo, una copia vieja o una guía divergente impiden iniciar'
 
 test('verifica los dos repos, exige pruebas y corta si una falla o no ejecuta casos', async t => {
   const {ejecutar, poner} = await entorno(t);
-  await ejecutar(['iniciar',key,service,prueba,ui,uiTest]);
+  const guia = 'back/docs/manual/organizacion/roles.mdx';
+  const forms = 'back/docs/manual/formularios/respuestas.mdx';
+  const imagen = 'back/docs/manual/organizacion/img/roles.jpg';
+  await ejecutar(['iniciar',key,service,prueba,ui,uiTest,guia,forms,imagen]);
   await poner(service,'class ReadingService { int x; }');
   await poner(ui,'export const a = 3;');
   await assert.rejects(ejecutar(['verificar',key], async()=>({codigo:0,stdout:''})),/prueba/i);
   await poner(uiTest,'test("a",()=>{});');
+  await poner(prueba,'namespace App.UnitTests; class ReadingTests { public void Test() {} }');
+  await assert.rejects(ejecutar(['verificar',key],async()=>{throw Error('No debe correr todavía');}),/manual/);
+  await poner(forms,'## Paso a paso\nFiltrá las respuestas.\n## Para probar\nVerificá que se respete el filtro.');
+  await poner(guia,'## Paso a paso\nGuardá el nuevo rol.\n<img src="/manual/organizacion/img/roles.jpg" alt="Roles" />\n## Para probar\nComprobá los permisos del rol.');
+  await poner(imagen,Buffer.from([255,216,255,1,255,217]));
   await assert.rejects(ejecutar(['verificar',key], async()=>({codigo:0,stdout:''})),/casos/i);
   await assert.rejects(ejecutar(['verificar',key], async()=>({codigo:1,stdout:'fallo'})),/fall/i);
   const corridas = [];
   const salida = await ejecutar(['verificar',key],async (cmd) => {
     corridas.push(cmd.join(' '));
-    return {codigo:0, stdout:'total: 2\nfailed: 0\nsucceeded: 2\nskipped: 0\nTests  2 passed (2)'};
+    return {codigo:0, stdout:'total: 2\nfailed: 0\nsucceeded: 2\nskipped: 0\nTests  2 passed (2)\n# pass 1'};
   });
   assert.match(salida,/verificados/i);
   assert.match(corridas.join(' '),/App.UnitTests.ReadingTests/);
@@ -267,8 +275,9 @@ test('verificar otra vez y fallar invalida el verde previo y un error sin rojo n
   await ejecutar(['iniciar',key,service,prueba]);
   await poner(service,'class ReadingService { int n; }');
   await assert.rejects(ejecutar(['rojo',key]),/antes/i);
-  await ejecutar(['verificar',key],async()=>({codigo:0,stdout:'total: 1\nfailed: 0\nsucceeded: 1\nskipped: 0'}));
+  const interno = '--interno=Reordenamiento privado sin cambios de permisos ni de resultados.';
+  await ejecutar(['verificar',key,interno],async()=>({codigo:0,stdout:'total: 1\nfailed: 0\nsucceeded: 1\nskipped: 0'}));
   await assert.rejects(ejecutar(['entregar',key]),/rojo/i);
-  await assert.rejects(ejecutar(['verificar',key],async()=>({codigo:1})),/Falló/);
+  await assert.rejects(ejecutar(['verificar',key,interno],async()=>({codigo:1})),/Falló/);
   await assert.rejects(ejecutar(['entregar',key]),/verific/i);
 });
