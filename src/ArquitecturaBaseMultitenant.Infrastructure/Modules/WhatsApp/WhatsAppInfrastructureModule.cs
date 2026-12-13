@@ -39,12 +39,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IBackgroundSafetyNetParticipant, Inbound.WhatsAppInboundSafetyNetParticipant>();
         services.AddQueuedMessageListener("whatsapp", maxParallelMessages: 2,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
-        // El bot primero (KAN-706): las transcripciones, que tardan minutos y llegan en ráfaga, van en su cola con un turno por
-        // organización; el bot corre hasta 4 turnos por organización, en una cola con el doble de lugares (ADR 0080).
-        services.AddQueuedMessageListener(WhatsAppModule.AssistantQueueName, maxParallelMessages: WhatsAppModule.AssistantParallelMessages,
-            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
-        services.AddQueuedMessageListener(WhatsAppModule.TranscriptionQueueName, maxParallelMessages: 2,
-            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
+        AddTurnQueues(services);
         // El drenaje de la entrada baja de Meta los archivos de Flow: va en su cola, fuera de work (KAN-695). DrainGate deja uno por copia.
         services.AddQueuedMessageListener(WhatsAppModule.InboundQueueName, maxParallelMessages: 1,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
@@ -55,12 +50,6 @@ public static class WhatsAppInfrastructureModule
         services.AddScheduledJob<WhatsAppBroadcastJob>();
         services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
         services.AddScheduledJob<WhatsAppChatMediaRescueJob>();
-        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.DownloadChatMedia>();
-        services.AddScheduledJob<WhatsAppTurnRescueJob>();
-        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.RunWhatsAppAssistantTurns>();
-        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.TranscribeWhatsAppChatAudios>();
-        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.CopyWhatsAppFormActionNotices>();
-        services.AddScoped<IWhatsAppTurnReader, WhatsAppTurnReader>();
         services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
         services.AddScoped<IWhatsAppSettingsReader, WhatsAppSettingsReader>();
@@ -200,6 +189,21 @@ public static class WhatsAppInfrastructureModule
         services.AddHealthChecks().AddCheck<WhatsAppHealthCheck>("whatsapp");
         if (configured && !webhook) services.AddHostedService<WhatsAppWebhookOffNotice>();
         return services;
+    }
+
+    // Las colas y los turnos por organización del bot, las descargas, las transcripciones y los avisos copiados (KAN-706).
+    private static void AddTurnQueues(IServiceCollection services)
+    {
+        // El bot primero (KAN-706): las transcripciones, que tardan minutos y llegan en ráfaga, van en su cola con un turno por
+        // organización; el bot corre hasta 4 turnos por organización, en una cola con el doble de lugares (ADR 0080).
+        services.AddQueuedMessageListener(WhatsAppModule.AssistantQueueName, maxParallelMessages: WhatsAppModule.AssistantParallelMessages, ProcessesInbound);
+        services.AddQueuedMessageListener(WhatsAppModule.TranscriptionQueueName, maxParallelMessages: 2, ProcessesInbound);
+        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.DownloadChatMedia>();
+        services.AddScheduledJob<WhatsAppTurnRescueJob>();
+        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.RunWhatsAppAssistantTurns>();
+        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.TranscribeWhatsAppChatAudios>();
+        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.CopyWhatsAppFormActionNotices>();
+        services.AddScoped<IWhatsAppTurnReader, WhatsAppTurnReader>();
     }
 
     // Una copia con la entrada apagada devuelve la señal a la cola para las que la procesan, en vez de confirmarla sin drenar.

@@ -76,6 +76,9 @@ public sealed partial class WhatsAppConversationLinkTests
         var noticeTurns = new OrganizationTurnEnvelopes("whatsapp", "whatsapp.copy-form-action-notices");
         Assert.Single(await noticeTurns.QueuedAsync(host, organization, Ct));
         Assert.True((await noticeTurns.RunQueuedAsync(host, organization, id => new CopyWhatsAppFormActionNotices(organization, id), Ct)).IsSuccess);
+        // El turno solo ya copió el aviso, antes de que llegue cualquier sobre de la versión anterior.
+        Assert.Single(await TextsAsync(customer, link), text => text == notice.Text);
+        Assert.Null((await StoredAsync(notice.Key)).NextAttemptAtUtc);
         await Task.WhenAll(CopyAsync(stored.Id), CopyAsync(stored.Id));
         Assert.Single(await TextsAsync(customer, link), text => text == notice.Text);
         Assert.Null((await StoredAsync(notice.Key)).NextAttemptAtUtc);

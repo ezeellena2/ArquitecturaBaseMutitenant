@@ -58,6 +58,7 @@ public static class WhatsAppModule
         services.AddSingleton<IConversationAction, HandoffConversationAction>();
         services.AddSingleton<IConversationAction, IgnoreConversationAction>();
         services.AddSingleton<IConversationAction, ProposeAuthoringConversationAction>();
+        services.AddTurnWork();
         services.AddScoped<WhatsAppAssistantCounterGuard>();
         services.AddScoped<WhatsAppAssistantTurnIssuer>();
         services.AddScoped<WhatsAppAssistantTurnPolicy>();
@@ -67,12 +68,6 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppAuthoringButtonWriter>();
         services.AddScoped<WhatsAppAssistantTurnWriter>();
         services.AddScoped<WhatsAppConversationTurnBuilder>();
-        services.AddScoped<IWhatsAppAssistantTurnService, WhatsAppAssistantTurnService>();
-        // El sobre por ráfaga de la versión anterior (0060) y el turno de la organización (ADR 0080), del mismo servicio.
-        services.AddScoped<IQueuedMessageConsumer<Models.RunWhatsAppAssistantTurn>>(provider =>
-            provider.GetRequiredService<IWhatsAppAssistantTurnService>());
-        services.AddScoped<IOrganizationTurnWork<Models.RunWhatsAppAssistantTurns>>(provider =>
-            provider.GetRequiredService<IWhatsAppAssistantTurnService>());
         services.AddScoped<WhatsAppAssistantActionWriter>();
         services.AddScoped<WhatsAppAuthoringProposalWriter>();
         services.AddScoped<IWhatsAppAssistantActionReadService, WhatsAppAssistantActionReadService>();
@@ -92,16 +87,9 @@ public static class WhatsAppModule
         services.AddScoped<IStructuredDocumentOriginGuard>(provider => provider.GetRequiredService<WhatsAppFormDocumentSource>());
         services.AddScoped<IWhatsAppFormDocumentService, WhatsAppFormDocumentService>();
         services.AddScoped<IQueuedMessageConsumer<Models.PrepareWhatsAppFormDocument>>(provider => provider.GetRequiredService<IWhatsAppFormDocumentService>());
-        // El consumidor del turno es el común de Infrastructure (AddOrganizationTurn); el módulo aporta su trabajo (ADR 0080).
-        services.AddScoped<IOrganizationTurnWork<Models.DownloadChatMedia>>(provider => provider.GetRequiredService<IWhatsAppChatFileService>());
         services.AddScoped<WhatsAppChatAudioPolicy>();
         services.AddScoped<WhatsAppChatAudioWriter>();
         services.AddScoped<IWhatsAppChatAudioService, WhatsAppChatAudioService>();
-        services.AddScoped<IQueuedMessageConsumer<Models.TranscribeWhatsAppChatAudio>>(provider =>
-            provider.GetRequiredService<IWhatsAppChatAudioService>());
-        services.AddScoped<IOrganizationTurnWork<Models.TranscribeWhatsAppChatAudios>>(provider =>
-            provider.GetRequiredService<IWhatsAppChatAudioService>());
-        services.AddScoped<WhatsAppTranscriptionIssuer>();
         services.AddScoped<WhatsAppInboundMediaWriter>();
         services.AddScoped<WhatsAppFlowLocationWriter>();
         services.AddScoped<WhatsAppChatPrefillWriter>();
@@ -162,10 +150,6 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppFormActionNoticeIssuer>();
         services.AddScoped<WhatsAppFormActionSettlementWriter>();
         services.AddScoped<IWhatsAppFormActionMirrorService, WhatsAppFormActionMirrorService>();
-        services.AddScoped<IQueuedMessageConsumer<Models.CopyWhatsAppFormActionNotice>>(provider =>
-            provider.GetRequiredService<IWhatsAppFormActionMirrorService>());
-        services.AddScoped<IOrganizationTurnWork<Models.CopyWhatsAppFormActionNotices>>(provider =>
-            provider.GetRequiredService<IWhatsAppFormActionMirrorService>());
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,
             WhatsAppStructuredRecordOriginSource>();
         services.AddScoped<IWhatsAppFlowPublicationService, WhatsAppFlowPublicationService>();
@@ -295,5 +279,30 @@ public static class WhatsAppModule
         services.AddScoped<PersonalWhatsAppChatLinkGuard>();
         services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;
+    }
+
+    /// <summary>
+    /// Los trabajos del turno de la organización (ADR 0080) y los consumidores del sobre de la versión anterior (0060): el bot,
+    /// las descargas, las transcripciones y los avisos copiados de Formularios (KAN-706).
+    /// </summary>
+    private static void AddTurnWork(this IServiceCollection services)
+    {
+        services.AddScoped<IWhatsAppAssistantTurnService, WhatsAppAssistantTurnService>();
+        // El sobre por ráfaga de la versión anterior (0060) y el turno de la organización (ADR 0080), del mismo servicio.
+        services.AddScoped<IQueuedMessageConsumer<Models.RunWhatsAppAssistantTurn>>(provider =>
+            provider.GetRequiredService<IWhatsAppAssistantTurnService>());
+        services.AddScoped<IOrganizationTurnWork<Models.RunWhatsAppAssistantTurns>>(provider =>
+            provider.GetRequiredService<IWhatsAppAssistantTurnService>());
+        // El consumidor del turno es el común de Infrastructure (AddOrganizationTurn); el módulo aporta su trabajo (ADR 0080).
+        services.AddScoped<IOrganizationTurnWork<Models.DownloadChatMedia>>(provider => provider.GetRequiredService<IWhatsAppChatFileService>());
+        services.AddScoped<IQueuedMessageConsumer<Models.TranscribeWhatsAppChatAudio>>(provider =>
+            provider.GetRequiredService<IWhatsAppChatAudioService>());
+        services.AddScoped<IOrganizationTurnWork<Models.TranscribeWhatsAppChatAudios>>(provider =>
+            provider.GetRequiredService<IWhatsAppChatAudioService>());
+        services.AddScoped<WhatsAppTranscriptionIssuer>();
+        services.AddScoped<IQueuedMessageConsumer<Models.CopyWhatsAppFormActionNotice>>(provider =>
+            provider.GetRequiredService<IWhatsAppFormActionMirrorService>());
+        services.AddScoped<IOrganizationTurnWork<Models.CopyWhatsAppFormActionNotices>>(provider =>
+            provider.GetRequiredService<IWhatsAppFormActionMirrorService>());
     }
 }

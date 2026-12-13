@@ -132,7 +132,8 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
     [Fact]
     public async Task Ten_chats_of_one_organization_are_answered_several_at_a_time_and_another_does_not_wait_behind_them()
     {
-        var agent = new Agent(TimeSpan.FromMilliseconds(1500));
+        // La IA retiene cada llamada hasta que haya 3 adentro a la vez (o venza la espera), y después las suelta todas.
+        var agent = new Agent(TimeSpan.Zero, gateAt: 3);
         await using var graph = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
         await using var cloud = graph.WithFakeCloud();
         await using var host = cloud.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -277,8 +278,10 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
         }
     }
 
-    private sealed class Agent(TimeSpan delay) : IConversationAgent, IConversationAgentReader
+    private sealed class Agent(TimeSpan delay, int gateAt = 0) : IConversationAgent, IConversationAgentReader
     {
+        private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(30);
+        private readonly TaskCompletionSource _gateOpen = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _inFlight;
         private int _maxInFlight;
         internal int MaxInFlight => Volatile.Read(ref _maxInFlight);
@@ -311,6 +314,21 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
 
             try
             {
+                if (gateAt > 0)
+                {
+                    // Una compuerta con tope: con gateAt llamadas adentro se abre para siempre; si no llegan, la espera vence y
+                    // la prueba falla por MaxInFlight, no por tiempo.
+                    if (running >= gateAt) _gateOpen.TrySetResult();
+                    try
+                    {
+                        await _gateOpen.Task.WaitAsync(GateTimeout, ct);
+                    }
+                    catch (TimeoutException)
+                    {
+                        _gateOpen.TrySetResult();
+                    }
+                }
+
                 if (delay > TimeSpan.Zero) await Task.Delay(delay, ct);
             }
             finally

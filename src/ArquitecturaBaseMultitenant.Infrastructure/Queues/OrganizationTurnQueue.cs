@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
@@ -9,11 +10,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// (Plataforma, <see cref="Guid.Empty"/>). Encolar marca con un id nuevo por la espera del envío más <see cref="MarkMargin"/>,
 /// que cubre la demora de la cola; el turno común la vuelve a tomar al empezar, por su plazo más el mismo margen, y la suelta
 /// al terminar. Un turno que vence antes (un archivo nuevo, el rescate) reemplaza al agendado para más tarde, que al llegar
-/// termina sin trabajar: la organización no espera un reintento lejano para lo nuevo. Una marca que vence sin turno (un
-/// rollback después de marcar, una copia caída) la retoma el rescate.
+/// termina sin trabajar: la organización no espera un reintento lejano para lo nuevo. Si la transacción en la que se encoló
+/// se deshace o falla, la marca se suelta sola (KAN-706): las siguientes encolan enseguida y no esperan a que venza. Una marca
+/// que vence sin turno (una copia caída) la retoma el rescate.
 /// </summary>
 internal sealed class OrganizationTurnQueue(IOrganizationTurnMarks marks, IMessageQueue queue, QueuedMessageCatalog catalog,
-    TimeProvider clock)
+    TimeProvider clock, AfterCommitInterceptor? transactions = null)
     : IOrganizationTurnQueue
 {
     internal static readonly TimeSpan MarkMargin = TimeSpan.FromMinutes(30);
@@ -50,6 +52,7 @@ internal sealed class OrganizationTurnQueue(IOrganizationTurnMarks marks, IMessa
                 throw;
             }
 
+            transactions?.AddIfRolledBack(_ => marks.ReleaseAsync(key, turnId, CancellationToken.None));
             return turn;
         }
 

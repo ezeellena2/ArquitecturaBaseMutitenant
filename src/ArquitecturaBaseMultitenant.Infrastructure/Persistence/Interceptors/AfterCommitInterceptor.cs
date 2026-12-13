@@ -11,10 +11,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
 /// <c>CacheGenerationInterceptor</c> con la caché: un rollback o una falla lo descartan, y una transacción nueva empieza sin
 /// pendientes de otra que no terminó. Lo confirmado no se deshace: una acción que falla queda en el log y las demás siguen,
 /// porque una excepción acá saldría del commit y la unidad de trabajo intentaría deshacer una transacción ya confirmada.
+/// Al revés, <see cref="AddIfRolledBack"/> deja lo que se deshace afuera de la base si la transacción no se confirma, como
+/// la marca del turno de una organización que se encoló adentro (KAN-706): un commit lo descarta.
 /// </summary>
 internal sealed partial class AfterCommitInterceptor(ILogger<AfterCommitInterceptor> logger) : DbTransactionInterceptor, IAfterCommit
 {
     private readonly List<Func<CancellationToken, Task>> _pending = [];
+    private readonly List<Func<CancellationToken, Task>> _undo = [];
+    private bool _inTransaction;
 
     public void Add(Action action)
     {
@@ -32,50 +36,64 @@ internal sealed partial class AfterCommitInterceptor(ILogger<AfterCommitIntercep
         _pending.Add(action);
     }
 
+    /// <summary>
+    /// Deja <paramref name="action"/> para cuando la transacción en curso se deshaga o falle; un commit la descarta. Sin
+    /// transacción abierta no queda nada pendiente: lo hecho afuera no lo deshace una transacción ajena que empiece después.
+    /// </summary>
+    internal void AddIfRolledBack(Func<CancellationToken, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (_inTransaction) _undo.Add(action);
+    }
+
     public override DbTransaction TransactionStarted(DbConnection connection, TransactionEndEventData eventData,
         DbTransaction result)
     {
-        _pending.Clear();
+        Start();
         return result;
     }
 
     public override ValueTask<DbTransaction> TransactionStartedAsync(DbConnection connection,
         TransactionEndEventData eventData, DbTransaction result, CancellationToken cancellationToken = default)
     {
-        _pending.Clear();
+        Start();
         return ValueTask.FromResult(result);
     }
 
     public override void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData) =>
-        RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+        RunAsync(_pending, _undo, CancellationToken.None).GetAwaiter().GetResult();
 
     public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
-        CancellationToken cancellationToken = default) => RunAsync(cancellationToken);
+        CancellationToken cancellationToken = default) => RunAsync(_pending, _undo, cancellationToken);
 
     public override void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData) =>
-        _pending.Clear();
+        RunAsync(_undo, _pending, CancellationToken.None).GetAwaiter().GetResult();
 
+    // El token del pedido ya puede estar cancelado: lo que se deshace afuera se deshace igual.
     public override Task TransactionRolledBackAsync(DbTransaction transaction, TransactionEndEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        _pending.Clear();
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => RunAsync(_undo, _pending, CancellationToken.None);
 
     public override void TransactionFailed(DbTransaction transaction, TransactionErrorEventData eventData) =>
-        _pending.Clear();
+        RunAsync(_undo, _pending, CancellationToken.None).GetAwaiter().GetResult();
 
     public override Task TransactionFailedAsync(DbTransaction transaction, TransactionErrorEventData eventData,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => RunAsync(_undo, _pending, CancellationToken.None);
+
+    private void Start()
     {
         _pending.Clear();
-        return Task.CompletedTask;
+        _undo.Clear();
+        _inTransaction = true;
     }
 
-    private async Task RunAsync(CancellationToken cancellationToken)
+    // Corre las acciones de run y descarta las de discard: el final de la transacción decide cuál de las dos listas corre.
+    private async Task RunAsync(List<Func<CancellationToken, Task>> run, List<Func<CancellationToken, Task>> discard,
+        CancellationToken cancellationToken)
     {
-        Func<CancellationToken, Task>[] actions = [.. _pending];
-        _pending.Clear();
+        _inTransaction = false;
+        discard.Clear();
+        Func<CancellationToken, Task>[] actions = [.. run];
+        run.Clear();
         foreach (var action in actions)
         {
             try

@@ -12,7 +12,8 @@ public interface IOrganizationTurnQueue
     /// <summary>
     /// Arma con <paramref name="create"/> el turno con un id nuevo y, si su organización no tiene otro vigente, lo marca y lo
     /// encola con <paramref name="delay"/> en la transacción en curso; devuelve el turno encolado, o null si ya había otro.
-    /// Si la transacción no se confirma, quien llamó suelta la marca con <see cref="ReleaseAsync{TTurn}"/>.
+    /// Si la transacción no se confirma, la marca se suelta sola; sin transacción, quien llamó la suelta con
+    /// <see cref="ReleaseAsync{TTurn}"/>.
     /// </summary>
     Task<TTurn?> TrySendAsync<TTurn>(Func<Guid, TTurn> create, TimeSpan delay, CancellationToken ct)
         where TTurn : class, IOrganizationTurnMessage;
