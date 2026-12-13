@@ -19,8 +19,14 @@ internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOpt
         StageNotice(userId, turnId);
     }
 
-    public Task ScheduleGuardAsync(Guid turnId, CancellationToken ct) =>
-        messageQueue.SendAsync(new ExecuteAssistantTurn(turnId), LeaseDuration, ct);
+    /// <summary>
+    /// La guardia del lease, una sola viva por turno (KAN-709): se agenda al reclamarlo, no en cada latido, y al despertar con
+    /// el lease todavía vivo la reserva la vuelve a agendar para su nuevo vencimiento.
+    /// </summary>
+    public Task ScheduleGuardAsync(Guid turnId, CancellationToken ct) => ScheduleGuardAsync(turnId, LeaseDuration, ct);
+
+    public Task ScheduleGuardAsync(Guid turnId, TimeSpan delay, CancellationToken ct) =>
+        messageQueue.SendAsync(new ExecuteAssistantTurn(turnId), delay, ct);
 
     internal Task ScheduleChannelExpiryAsync(Guid turnId, CancellationToken ct) =>
         messageQueue.SendAsync(new ExecuteAssistantTurn(turnId), options.Value.TurnTimeout, ct);

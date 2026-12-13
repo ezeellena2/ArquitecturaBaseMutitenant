@@ -1,6 +1,6 @@
 # Módulos y suscripciones (spec)
 
-**Estado:** pendiente · spec de la etapa «Módulos y suscripciones», que va después de la E25 y programa la [ADR 0069](../../decisions/0069-modulos-y-suscripciones.md), aprobada por el usuario el 2026-11-23. Da por cerradas las «Costuras de módulos» (0069 §4 y §8), cuya spec va aparte ([costuras de módulos](costuras-de-modulos.md)). Sus trece tableros están aprobados desde el 2026-11-24, en su lienzo aparte (v4), que abre la tarjeta «Contrata módulos» del índice del lienzo principal (v183). Se contrasta con el código real con `/plan-etapa` cuando cierre la E25.
+**Estado:** pendiente · spec de la etapa «Módulos y suscripciones», que va después de la E25 y programa la [ADR 0069](../../decisions/0069-modulos-y-suscripciones.md), aprobada por el usuario el 2026-11-23. Da por cerradas las «Costuras de módulos» (0069 §4 y §8), cuya spec va aparte ([costuras de módulos](../../rules/modulos-habilitados.md)). Sus trece tableros están aprobados desde el 2026-11-24, en su lienzo aparte (v4), que abre la tarjeta «Contrata módulos» del índice del lienzo principal (v183). Se contrasta con el código real con `/plan-etapa` cuando cierre la E25.
 
 **Partes.** Lo que no está en la tabla está acá.
 
@@ -13,9 +13,9 @@
 
 1. **Lo anterior:**
    - la spec de las Costuras de módulos: el permiso de uso con una fila por origen, el resolvedor de topes y lo que cada módulo declara de sus datos;
-   - de la [segunda parte de la base](base-de-la-12-segunda-parte.md), la Configuración de Plataforma (`Config-Plat`, B18 y F13), donde se suman dos zonas;
-   - de la [E18](18-fotos-y-documentos.md) y la [E25](25-documentos.md), cómo un módulo declara un tope y lo lee por el resolvedor;
-   - de [Acciones del asistente](acciones-del-asistente.md), la fuente de un área y la batería genérica.
+   - de la segunda parte de la base, la Configuración de Plataforma (`Config-Plat`, B18 y F13), donde se suman dos zonas;
+   - de la [E18](../../features/formularios.md) y la [E25](../../features/formularios.md), cómo un módulo declara un tope y lo lee por el resolvedor;
+   - de [Acciones del asistente](../../features/asistente.md), la fuente de un área y la batería genérica.
 2. **Decisiones:** las ADR [0069](../../decisions/0069-modulos-y-suscripciones.md) (manda), [0028](../../decisions/README.md) (el módulo no es un permiso), [0060](../../decisions/0060-dos-versiones-conviven.md), [0061](../../decisions/0061-nadie-da-lo-que-no-tiene.md), [0062](../../decisions/0062-retencion-de-los-datos-del-ingreso.md) (cada tabla nombra quién la purga), [0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md) («Sin confirmar») y [0068](../../decisions/0068-acciones-del-asistente.md); de la [hoja de ruta de formularios](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md), la 270 (reglas en pantalla), la 261 a la 264 (filas, piezas, columnas y orden) y la 269.
 3. **Fichas:**
 

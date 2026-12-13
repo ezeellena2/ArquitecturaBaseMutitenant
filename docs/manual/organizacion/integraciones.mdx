@@ -1,0 +1,42 @@
+---
+title: "Conectar un sistema externo por MCP"
+sidebarTitle: "Integraciones"
+description: "Creá un acceso limitado, controlá su vencimiento y reemplazá el secreto cuando corresponda."
+orden: 4
+---
+
+## Dónde está
+
+**Configuración → Integraciones**.
+
+## Antes de empezar
+
+La organización necesita el módulo Integraciones y vos necesitás permiso para administrarlo. Acordá con quien conecta el sistema qué empresas y acciones requiere. Usá una integración de prueba para ensayar la rotación.
+
+## Paso a paso
+
+1. Elegí **Crear integración**. Indicá el nombre, los roles y el vencimiento.
+2. Copiá el secreto al lugar seguro que usa el cliente externo. Evitá incluirlo en mensajes, capturas o reportes de prueba.
+3. Usá la **Dirección del servidor MCP** y el encabezado indicado en la pantalla para configurar el cliente.
+4. Probá una consulta permitida. Volvé al listado y revisá **Último uso** y **Vence**.
+
+## Qué cambia
+
+El sistema opera con los roles de su credencial. No puede recibir el rol Dueño ni administrar integraciones. En **Comentarios del agente** aparecen los comentarios que haya enviado ese cliente.
+
+## Comportamientos no obvios
+
+**Rotar el secreto** invalida el anterior de inmediato. Coordiná el reemplazo con quien administra el cliente. **Dar de baja** es definitivo. Si necesitás volver a conectarlo, creá otra integración.
+
+## Errores comunes
+
+- **Ya hay una integración activa con ese nombre.** Buscala antes de crear otra.
+- **Otra persona cambió esta integración mientras la editabas. Revisá los valores actuales.** Abrí los valores actuales antes de guardar.
+
+## Para probar
+
+Con un cliente de prueba limitado a Centro, consultá Centro y luego Norte. Solo la primera debe devolver datos. Rotá el secreto de prueba y verificá que la conexión anterior deje de funcionar y la nueva conserve el alcance.
+
+## Seguí con
+
+[Revisar roles y alcance](/manual/organizacion/roles)

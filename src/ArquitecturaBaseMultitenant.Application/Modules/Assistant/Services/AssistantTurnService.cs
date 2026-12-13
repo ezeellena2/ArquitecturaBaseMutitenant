@@ -156,12 +156,9 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             return saved;
         });
     public Task<Result> HeartbeatAsync(Guid id, Guid lease, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "AssistantTurnHeartbeat", () => unitOfWork.ExecuteInTransactionAsync(async c =>
-        {
-            var renewed = await writer.HeartbeatAsync(id, lease, c);
-            if (renewed.IsSuccess) await signals.ScheduleGuardAsync(id, c);
-            return renewed;
-        }, CommitPolicy.OnSuccess, ct));
+        // El latido solo renueva el lease: la guardia agendada al reclamar se vuelve a agendar sola al despertar (KAN-709).
+        OperationLog.RunAsync(logger, clock, "AssistantTurnHeartbeat", () => unitOfWork.ExecuteInTransactionAsync(
+            c => writer.HeartbeatAsync(id, lease, c), CommitPolicy.OnSuccess, ct));
     public Task<Result> RecordToolAsync(Guid id, Guid lease, string key, AssistantToolState state, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnToolState", async () =>
         {

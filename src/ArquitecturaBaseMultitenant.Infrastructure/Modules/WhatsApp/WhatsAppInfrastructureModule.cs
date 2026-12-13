@@ -35,19 +35,14 @@ public static class WhatsAppInfrastructureModule
         services.AddSingleton<Inbound.WhatsAppInboundDrain>();
         services.AddScoped<Inbound.WhatsAppFlowFileCapture>();
         services.AddSingleton<IWhatsAppInboundDrain>(provider => provider.GetRequiredService<Inbound.WhatsAppInboundDrain>());
-        // Una copia con la entrada apagada devuelve la señal a la cola para las que la procesan, en vez de confirmarla sin drenar.
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.DrainWhatsAppInbound>(
-            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.TriggerWhatsAppBroadcast>(
-            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppFlowDeprecation>(
-            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppWaitingNotices>(
-            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
+        AddInboundCopySwitches(services);
         services.AddScoped<IBackgroundSafetyNetParticipant, Inbound.WhatsAppInboundSafetyNetParticipant>();
         services.AddQueuedMessageListener("whatsapp", maxParallelMessages: 2,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
         services.AddQueuedMessageListener(WhatsAppModule.AssistantQueueName, maxParallelMessages: 2,
+            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
+        // El drenaje de la entrada baja de Meta los archivos de Flow: va en su cola, fuera de work (KAN-695). DrainGate deja uno por copia.
+        services.AddQueuedMessageListener(WhatsAppModule.InboundQueueName, maxParallelMessages: 1,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
@@ -197,6 +192,18 @@ public static class WhatsAppInfrastructureModule
         if (configured && !webhook) services.AddHostedService<WhatsAppWebhookOffNotice>();
         return services;
     }
+
+    // Una copia con la entrada apagada devuelve la señal a la cola para las que la procesan, en vez de confirmarla sin drenar.
+    private static void AddInboundCopySwitches(IServiceCollection services)
+    {
+        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.DrainWhatsAppInbound>(ProcessesInbound);
+        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.TriggerWhatsAppBroadcast>(ProcessesInbound);
+        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppFlowDeprecation>(ProcessesInbound);
+        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppWaitingNotices>(ProcessesInbound);
+    }
+
+    private static bool ProcessesInbound(IServiceProvider provider) =>
+        provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground;
 }
 internal sealed partial class WhatsAppWebhookOffNotice(ILogger<WhatsAppWebhookOffNotice> logger) : IHostedService
 {

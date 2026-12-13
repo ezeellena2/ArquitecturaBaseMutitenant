@@ -7,6 +7,8 @@ description: Entrega una tanda o un ticket de Jira por pull request desde el che
 
 Sirve para llevar a `main` un trabajo terminado que espera en el working tree, como una tanda de tickets o un ticket suelto ([`ticket`](../ticket/SKILL.md), paso 5), y para explicarle a una persona en qué está cada PR. Sale de la entrega de las Tandas 8A y 9A (PR #10 y #11, 2026-11-29).
 
+Para un ticket individual rige [la guía de tickets](../ticket/SKILL.md). Las opciones de varias tandas no habilitan a tomar varios tickets de To Do. Esta guía describe la mecánica de Git y CI, y la de tickets define los estados, la reserva y la entrega.
+
 ## Por qué se hace así
 
 - **El checkout es compartido.** Varias sesiones trabajan a la vez en la misma carpeta, en `main` y sin commitear (`AGENTS.md`, «Forma de trabajo»). Por eso nunca se hace `git checkout` a otra rama, `stash`, `reset`, `clean` ni `checkout -- .`. Si cambiás de rama, el `git commit -- <rutas>` de otra sesión cae en tu PR, y un reset le borra el trabajo a esa sesión.
@@ -26,8 +28,8 @@ Sirve para llevar a `main` un trabajo terminado que espera en el working tree, c
 1. **Los tickets:** leé en Jira la descripción y los comentarios de cada uno. Los comentarios pueden cambiar el pedido, como la opción B de KAN-142. Compará línea por línea del diff contra «Qué pasa», «Arreglo sugerido» y «Cómo se comprueba»: cada punto, o está, o tiene un motivo escrito.
 2. **Las reglas:** `AGENTS.md`, las fichas de `docs/rules/` que tocan los archivos y el chequeo 2.5 de [`ticket`](../ticket/SKILL.md). Eso incluye reutilizar las piezas existentes, la capa correcta, el tope de 8 dependencias de negocio (ADR 0039), una UoW por método público, `OperationLog` y `[LoggerMessage]`, y que convivan dos versiones (ADR 0060: un dato nuevo en el estado o en una cookie se lee aunque falte).
 3. **Los tres cazadores de bugs:** las listas de `CAZADORES` en [`etapa.js`](../../workflows/etapa.js), es decir, lo que se rompe al usarlo, las entradas hostiles y el ingreso, y el volumen y la escala. Cada hallazgo, con los pasos de una persona.
-4. **Que los tests prueben el caso real.** En la copia, deshacé el arreglo y corré el test: tiene que fallar donde dice el ticket. Después volvé a poner el arreglo y tiene que pasar. Un cambio de conducta sin test se lleva su test en el PR.
-5. **La documentación que quedó vieja:** si cambió una regla, un contrato, un encabezado, una cuota o una clave de configuración, se toca la ficha (`docs/rules/`, `docs/features/`, `docs/operations/configuracion.md`). También sale del backlog la línea que el PR resuelve. Va en un commit aparte del mismo PR.
+4. **Regresión.** Revisá que el test falle por la causa correcta y después pase. Para un ticket individual usá la comprobación del coordinador sobre los mismos archivos. Si falta o cambió, recuperá la prueba en la copia aislada antes de validar el arreglo. Las tandas sin esa comprobación demuestran el fallo en su copia.
+5. **La documentación que quedó vieja:** si cambió una regla, un contrato, un encabezado, una cuota o una clave de configuración, se toca la ficha (`docs/rules/`, `docs/features/`, `docs/operations/configuracion.md`). También sale del backlog la línea que el PR resuelve. En un ticket individual incluí la documentación pertinente en el mismo alcance verificado. Para una tanda va en un commit aparte del mismo PR.
 6. **Lo que encuentres lo arreglás vos, en el checkout,** sobre las rutas de la tanda, y lo copiás a la copia de prueba. Antes de editar, confirmá que el archivo siga como lo revisaste (`git hash-object` contra el blob del commit). Si no sigue igual, otra sesión lo está tocando: preguntá.
 
 ## 3. Armar la rama sin cambiar de rama
@@ -60,9 +62,11 @@ Sirve para llevar a `main` un trabajo terminado que espera en el working tree, c
 
 ## 5. Abrir el PR
 
+Para un ticket individual, antes del push ejecutá desde el back `node scripts/arneses/coordinador/ticket.mjs validar-pr KAN-<n> <back|front> <sha>`. Si el commit difiere, frená y volvé a verificar. No alcanza con que coincidan los nombres de archivo.
+
 1. `git push -q origin <sha>:refs/heads/<rama>` y después `gh pr create --base main --head <rama> --title "<tipo>(<área>): Tanda X · <qué> (KAN-…)" --body-file <cuerpo>`.
 2. **El cuerpo:** una tabla con una fila por ticket y qué cambia; «Agregado en la revisión»; «Revisión» con las reglas y los cazadores; «Cómo se probó», con números; `Jira: KAN-…` y el pie de Claude Code. Copiá el estilo del #10 y el #11.
-3. **El PR queda atado a la sesión:** `ccd_pr get_status`, o `bind_pr` si no aparece. Los tickets pasan a «En revisión» (transición `31`).
+3. Vinculá el PR a la sesión con `ccd_pr get_status` o `bind_pr`. Para tickets individuales, los estados de Jira se actualizan según la guía de tickets una vez abiertos todos los PR necesarios.
 4. **Dos tandas sin archivos en común** pueden ir en paralelo, cada una desde `origin/main`, y se mergean en el orden que pida la persona.
 
 ## 6. El CI, paso por paso, y qué hacer si falla
@@ -87,7 +91,7 @@ El CI es `.github/workflows/ci.yml`. Corre una vez por PR (`pull_request`) y en 
 ## 7. Cerrar: mergear, poner main al día y cerrar los tickets
 
 1. **Mergear, con el CI del PR en verde** (las dos corridas): `gh pr merge <n> --merge --match-head-commit <sha> --subject "Merge: KAN-…, <qué> (#n)" --body "Jira: KAN-…"`, más el `Co-Authored-By`.
-2. **Jira:** un comentario por ticket con qué se resolvió, el enlace al PR, el commit del merge y los tests. Después, la transición `41` («Listo»), que lo deja en «Finalizada». Lo que quedó para otro ticket se anota, por ejemplo «`AllowedHosts` sigue en KAN-36».
+2. **Jira.** Para tickets individuales aplicá primero el cierre de la guía de tickets. Para las tandas, un comentario por ticket con qué se resolvió, el enlace al PR, el commit del merge y los tests. Después, la transición `41` («Listo»), que lo deja en «Finalizada». Lo que quedó para otro ticket se anota, por ejemplo «`AllowedHosts` sigue en KAN-36».
 3. **Poner `main` local al día sin tocar el working tree** (el 2026-11-28, un «commit de todo» armado desde el checkout pisó el formato del PR #6):
    ```bash
    git fetch -q origin; OLD=$(git rev-parse main); THEIRS=$(git rev-parse origin/main)

@@ -277,8 +277,8 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         await connection.OpenAsync(Ct);
         await using var command = new NpgsqlCommand("""
             SELECT (SELECT count(*) FROM messaging.wolverine_outgoing_envelopes WHERE message_type = 'messaging.drain-outbox')
-                 + (SELECT count(*) FROM messaging.wolverine_queue_work WHERE message_type = 'messaging.drain-outbox')
-                 + (SELECT count(*) FROM messaging.wolverine_queue_work_scheduled WHERE message_type = 'messaging.drain-outbox')
+                 + (SELECT count(*) FROM messaging.wolverine_queue_outbox WHERE message_type = 'messaging.drain-outbox')
+                 + (SELECT count(*) FROM messaging.wolverine_queue_outbox_scheduled WHERE message_type = 'messaging.drain-outbox')
             """, connection);
         return (long)(await command.ExecuteScalarAsync(Ct))!;
     }

@@ -1,19 +1,40 @@
-# Trabajos de fondo: qué corre fuera de un pedido
+# Inventario de trabajos y colas
+
+| Si querés entender… | Leé |
+|---|---|
+| qué pasa cuando llega la hora, se superponen dos corridas o falla una | [Hangfire y el tablero de trabajos](hangfire.md) |
+| qué pasa después de guardar, qué se reintenta y dónde buscar un mensaje | [Wolverine y las colas](wolverine.md) |
+| qué se ejecuta al iniciar una copia de la aplicación | [Procesos de la Api](#4-procesos-de-la-api) |
 
 Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Wolverine, los trabajos por reloj de Hangfire y los procesos que arrancan con la Api. Cómo se programa uno está en la ficha de [trabajos de fondo](../rules/trabajos-de-fondo.md); por qué hay dos formas, en la [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md). La fuente de cada fila es el código: la declaración del mensaje (`*QueuedMessageContributor`) o la clase del trabajo (`IScheduledJob`, con su `Id` y su `Cron`).
 
 ## 1. Dónde corre cada cosa
 
+El recorrido de una foto muestra por qué hay dos motores. La descarga habitual arranca al recibir el mensaje. El reloj solo interviene como respaldo si se perdió el turno.
+
+```mermaid
+flowchart LR
+  Foto[Foto recibida] --> Pendiente[Adjunto pendiente]
+  Pendiente --> Turno[Wolverine · Turno de descarga]
+  Turno --> Guardado[Archivo disponible en el chat]
+  Reloj[Hangfire · Rescate periódico] --> Buscar{¿Hay un pendiente vencido sin turno?}
+  Buscar -->|Sí| Turno
+  Buscar -->|No| Fin[Fin de la revisión]
+```
+
 | Lugar | Lugares por copia | Qué atiende | Plazo si el mensaje no declara otro |
 |---|---|---|---|
 | Cola `work` | 4 (`Queues:WorkParallelMessages`) | todo mensaje que no declara otra cola | 60 s (el de Wolverine) |
-| Cola `whatsapp` | 2 | descargas de adjuntos del chat y copia de avisos de formularios | 60 s |
+| Cola `outbox` | 1 (`Messaging:Outbox:DrainInBackground` la apaga) | el drenaje de correos y WhatsApp (`KAN-694`) | 60 s |
+| Cola `files` | 2 | el borrado de archivos liberados (`KAN-698`) | 60 s |
+| Cola `whatsapp` | 2 | descargas de adjuntos del chat, copia de avisos de formularios, disparo de difusiones y retiro de Flows | 60 s |
+| Cola `whatsappinbound` | 1 (`WhatsApp:ProcessInboundInBackground` la apaga) | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 60 s |
 | Cola `whatsappassistant` | 2 | IA y audios del chat de WhatsApp, y documentos que llegan por el chat | 60 s |
 | Cola `forms` | 1, en serie (`Forms:PublicationWorkerEnabled` la apaga entera) | publicaciones, acciones y documentos de Formularios | 60 s |
 | Cola `assistant` | 4 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente | 60 s |
 | Hangfire | 2 workers (`ScheduledJobs:WorkerCount`) | los trabajos por reloj, todos juntos | sin plazo: corre hasta terminar |
 
-- **Las colas atienden en orden de llegada:** ninguna reparte por organización. El turno por organización está decidido en la [ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md) y todavía no está programado.
+- **El reparto depende del mensaje.** Las descargas de archivos del chat ya se agrupan por turno de organización. El envío de correos y WhatsApp tiene su propio reparto dentro del drenaje. No supongas que todas las colas reparten igual ni que dos trabajos terminan en orden de llegada.
 - **Hangfire corre cada trabajo una vez entre copias,** con un lock de PostgreSQL por id; si la vuelta anterior sigue corriendo, saltea la nueva. Un trabajo que recorre organizaciones lo hace de a una, con `TenantJobRunner`.
 - **El cron es UTC.**
 
@@ -21,15 +42,15 @@ Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Wolve
 
 | Mensaje | Cola | Plazo | Lo dispara |
 |---|---|---|---|
-| `messaging.drain-outbox` | `work` | 60 s | cada guardado que deja un correo o un WhatsApp en `OutboxMessages` |
+| `messaging.drain-outbox` | `outbox` | 60 s | cada guardado que deja un correo o un WhatsApp en `OutboxMessages` |
 | `identity.notify-account-recovery` | `work` | 60 s | un pedido de «Recuperar mi cuenta» |
-| `files.delete-stored-files` | `work` | 60 s | liberar archivos guardados |
-| `whatsapp.drain-inbound` | `work` | 3 min | cada webhook de Meta |
-| `whatsapp.trigger-broadcast` | `work` | 60 s | crear o reanudar una difusión |
-| `whatsapp.check-flow-deprecation` | `work` | 2 min | retirar una versión de formulario publicada como Flow |
+| `files.delete-stored-files` | `files` | 60 s | liberar archivos guardados |
+| `whatsapp.drain-inbound` | `whatsappinbound` | 3 min | cada webhook de Meta |
+| `whatsapp.trigger-broadcast` | `whatsapp` | 60 s | crear o reanudar una difusión |
+| `whatsapp.check-flow-deprecation` | `whatsapp` | 2 min | retirar una versión de formulario publicada como Flow |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
 | `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar |
-| `whatsapp.download-chat-media` | `whatsapp` | 2 min | cada adjunto que llega al chat |
+| `whatsapp.download-chat-media` | `whatsapp` | 2 min | un turno para descargar los adjuntos pendientes del chat |
 | `whatsapp.copy-form-action-notice` | `whatsapp` | 60 s | el aviso de una acción de formulario |
 | `whatsapp.run-assistant-turn` | `whatsappassistant` | 2 min | cada mensaje del chat (agrupa la ráfaga) |
 | `whatsapp.transcribe-chat-audio` | `whatsappassistant` | 2 min | cada audio del chat |
@@ -62,6 +83,7 @@ Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Wolve
 | `integrations.expiry` | `30 3 * * *` | vence las credenciales de integración | `IntegrationCredentialExpiryJob` |
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | avanza las difusiones pendientes | `WhatsAppBroadcastJob` |
+| `whatsapp.chat-media-rescue` | `*/5 * * * *` | recupera turnos perdidos de descarga de archivos de chat | `WhatsAppChatMediaRescueJob` |
 | `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | pasada diaria: sincroniza con Meta la cuenta de Plataforma y las que tienen algo pendiente, y crea las plantillas que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | borra las sesiones de Flow vencidas | `WhatsAppFlowSessionCleanupJob` |
@@ -91,5 +113,5 @@ Los avisos en vivo (SSE) no son trabajos de fondo: son pedidos largos ([ADR 0078
 ## Lo verifica
 
 - `BackgroundCatalogTests` y `QueuedMessageContractTests`: el catálogo de mensajes y trabajos.
-- `ExternalWaitQueueTests`: nada nuevo espera a un proveedor desde `work`.
+- `ExternalWaitQueueTests`: nada espera a un proveedor desde `work`; su línea base quedó vacía (`KAN-694` a `KAN-698`).
 - `ScheduledJobDiscoveryArchitectureTests` y `ScheduledJobFrequencyArchitectureTests`: la consulta previa y la frecuencia de los trabajos por reloj.

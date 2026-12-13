@@ -6,7 +6,7 @@
 
 La salida de WhatsApp va por el outbox del núcleo: reclama con lease, llama a Meta fuera de la transacción y confirma en otra ([WhatsApp](../features/whatsapp.md#operación-y-entrega)). Hoy cualquier falla vuelve a pendiente y se reintenta con espera hasta `MaxAttempts`, y `OutboxStatus` tiene solo `Pending`, `Sent`, `Failed` y `Cancelled`. Si Meta recibió el mensaje y la respuesta se cortó, el cliente lo recibe dos veces.
 
-La 80 lo había aceptado («la cola del núcleo no suma un estado incierto»), y por eso salieron «Envío sin confirmar» y su revisión de la E14 y la E21. El correo ya va para el otro lado: el núcleo deja de repetir lo incierto y la invitación suma `Uncertain` (N5, N8 y O3, programados en la [segunda parte de la base](../plans/formularios/base-de-la-12-segunda-parte.md)).
+La 80 lo había aceptado («la cola del núcleo no suma un estado incierto»), y por eso salieron «Envío sin confirmar» y su revisión de la E14 y la E21. El correo ya va para el otro lado: el núcleo deja de repetir lo incierto y la invitación suma `Uncertain` (N5, N8 y O3, programados en la segunda parte de la base).
 
 ## Decisión
 

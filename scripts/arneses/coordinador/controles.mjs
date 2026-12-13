@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+import { anclas, enlaces } from '../comun/markdown.mjs';
 import { planDe, resumenDeTests } from '../verificar.mjs';
 
 // Señales de un ticket y de su diff. Se acumulan, nunca se elige una sola.
@@ -58,6 +59,19 @@ export function analizar(rutas, texto = '') {
     [/organization|company/i,'organizaciones'],[/report/i,'reportes'],[/mcp/i,'mcp']])
     if (re.test(senales)) lecturas.add('back/docs/features/' + area + '.md');
   return { lecturas:[...lecturas], controles:[...controles], revisar:[...revisar] };
+}
+
+export function revisarEnlaces(roots, nombre, texto) {
+  const errores = [];
+  for (const enlace of enlaces(texto)) {
+    if (/^(?:[a-z]+:|\/)/i.test(enlace.ruta)) continue;
+    const destino = enlace.ruta ? resolve(dirname(nombre),decodeURIComponent(enlace.ruta)) : nombre;
+    if (!Object.values(roots).some(r=>destino.startsWith(r+sep))) continue;
+    if (!existsSync(destino) || (enlace.ancla && destino.endsWith('.md') &&
+        !anclas(readFileSync(destino,'utf8')).has(decodeURIComponent(enlace.ancla))))
+      errores.push('Enlace local inválido en '+nombre+' · '+enlace.ruta+'#'+enlace.ancla);
+  }
+  return errores;
 }
 
 export function revisarLineas(ruta, agregado) {
@@ -133,6 +147,12 @@ export function comandos(roots, rutas, cambios, riesgos) {
     if (fuentes.length) agregar('front',cli('oxlint/bin/oxlint',...fuentes));
   }
   if (hay(/^back\/docs\/contracts\//)) agregar('back',[process.execPath,'scripts/check-contracts.mjs']);
+  if (cambios.every(r=>r.endsWith('.md'))) {
+    for (const repo of ['back','front']) {
+      const docs = cambios.filter(r=>r.startsWith(repo+'/')).map(r=>r.slice(repo.length+1));
+      if (docs.length) agregar(repo,['git','--literal-pathspecs','diff','--check','HEAD','--',...docs]);
+    }
+  }
   return pasos;
 }
 

@@ -44,11 +44,12 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)]),
         ExpectedQueuedMessage.For<DrainOutbox>(
             "messaging.drain-outbox",
-            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)]),
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "outbox"),
         ExpectedQueuedMessage.For<DeleteStoredFiles>(
             "files.delete-stored-files",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)],
-            requiresKeyRing: false, runsAsPlatform: false),
+            requiresKeyRing: false, runsAsPlatform: false, queue: "files"),
     ];
 
     static partial void ContributeAssistantCatalog(
