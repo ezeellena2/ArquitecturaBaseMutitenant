@@ -53,8 +53,7 @@
 - `GrowingTablePaging` (E18, KAN-726), en cada ruta de `ConstantQueryCount`: un `count(*)` sobre una tabla `IGrowsWithoutBound`, salvo el conteo con tope (`Take(n).CountAsync()`, un `count` sobre una entrada con `LIMIT`), o un `OFFSET` con parámetro sobre ella rompe, salvo las rutas de su línea base, que solo baja. Mira solo la tabla principal del `FROM` (también dentro de una tabla derivada): no ve un conteo correlacionado sobre otra tabla ni un `OFFSET 50` literal. `GrowingTablePagingTests` (E18, KAN-726) prueba el detector y fija las rutas que la línea base puede tener.
 - `QueryIndexPlanTests` (E18): los listados de catálogos, formularios y respuestas usan un índice con volumen y con el rol de ejecución.
 - `RequestStatementTimeoutTests` (E18, KAN-725): una sentencia de un pedido se corta en su tope con `General.QueryTimeout`, y un trabajo de fondo que recibe la misma conexión no hereda el tope.
-- `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`.
-- `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
+- `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`; `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
 - `LiveNoticesMultiCopyTests` (E18): un aviso confirmado cruza de copia, un rollback no publica y sin Redis llega un `resync` a los 30 segundos.
 
 ## Detalle
