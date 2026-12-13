@@ -141,6 +141,7 @@ public sealed partial class BuildConfigurationTests
     [InlineData("<WarningsNotAsErrors>\n  NU1903\n</WarningsNotAsErrors>")]
     [InlineData("<NoWarn>\n  $(NoWarn);\n  NU1903\n</NoWarn>")]
     [InlineData("NoWarn: \"CS1591;NU1903\"")]
+    [InlineData("env:\n  NoWarn: >-\n    CS1591;\n    NU1903\n")]
     [InlineData("<PackageReference Include=\"Newtonsoft.Json\" NoWarn=\"NU1904\" />")]
     [InlineData("<TreatWarningsAsErrors>false</TreatWarningsAsErrors>")]
     [InlineData("-p:NuGetAudit=false")]
@@ -156,6 +157,7 @@ public sealed partial class BuildConfigurationTests
     [InlineData("<WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>")]
     [InlineData("<NoWarn>$(NoWarn);CS1591</NoWarn>\n<WarningsAsErrors>\n  NU1903\n</WarningsAsErrors>")]
     [InlineData("env:\n  NoWarn: CS1591\n  WarningsAsErrors: NU1903\n")]
+    [InlineData("env:\n  NoWarn: >-\n    CS1591\n  WarningsAsErrors: NU1903\n")]
     [InlineData("- run: dotnet restore -p:NoWarn=CS1591\n- run: dotnet restore -p:WarningsAsErrors=NU1903")]
     [InlineData("<NuGetAudit Condition=\"'$(Configuration)' == 'Release'\">true</NuGetAudit>")]
     [InlineData("<NuGetAuditSuppress Include=\"https://github.com/advisories/GHSA-xxxx-xxxx-xxxx\" />")]
@@ -387,11 +389,12 @@ public sealed partial class BuildConfigurationTests
     private static partial Regex ActionReference();
 
     // Después del nombre va «=» o «:» (CLI o YAML) o el cierre de la etiqueta XML, con atributos como Condition o sin ellos.
-    // Los avisos NU19xx cuentan solo en NoWarn o WarningsNotAsErrors: en WarningsAsErrors siguen siendo errores. El valor de un elemento XML puede ocupar varias líneas; el de un atributo, la CLI o YAML se lee hasta el fin del valor.
+    // Los avisos NU19xx cuentan solo en NoWarn o WarningsNotAsErrors: en WarningsAsErrors siguen siendo errores. El valor de un elemento XML puede ocupar varias líneas; el de un atributo, la CLI o YAML se lee hasta el fin del valor, y un bloque de YAML (`|` o `>`), en las líneas con más sangría que su clave.
     [GeneratedRegex(@"\bNuGetAudit\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?true\b)[^<\s]+|\bNuGetAuditLevel\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?low\b)[^<\s]+"
         + @"|\bNuGetAuditMode\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*(?![""']?all\b)[^<\s]+|TreatWarningsAsErrors\b(?:\s*[=:]|(?:\s[^<>]*)?>)\s*[""']?false\b"
-        + @"|<(?:NoWarn|WarningsNotAsErrors)\b[^<>]*>[^<]*?\bNU19\d\d\b|\b(?:NoWarn|WarningsNotAsErrors)\b\s*[=:]\s*(?:""[^""<]*?|'[^'<]*?|[^\s<]*?)\bNU19\d\d\b|<auditSources\b",
-        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+        + @"|<(?:NoWarn|WarningsNotAsErrors)\b[^<>]*>[^<]*?\bNU19\d\d\b|\b(?:NoWarn|WarningsNotAsErrors)\b\s*[=:]\s*(?:""[^""<]*?|'[^'<]*?|[^\s<]*?)\bNU19\d\d\b|<auditSources\b"
+        + @"|^(?<indent>[ \t]*)(?:NoWarn|WarningsNotAsErrors)[ \t]*:[ \t]*[|>][+-]?[ \t]*\r?\n(?:\k<indent>[ \t]+[^\r\n]*\r?\n)*?\k<indent>[ \t]+[^\r\n]*?\bNU19\d\d\b",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex AuditWeakening();
 
     [GeneratedRegex(@"<!--.*?-->|^\s*#[^\r\n]*", RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.Multiline)]
