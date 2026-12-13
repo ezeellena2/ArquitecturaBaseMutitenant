@@ -23,7 +23,7 @@
 
 2. **Un documento de paso** lleva debajo del título `**Estado:** <palabra> · <detalle>`. Hay cuatro palabras: `pendiente`, `en curso`, `cerrado` e `insumo`, que además dice `se retira cuando …`.
 3. **Una spec que no entra en 4.000 palabras** sigue en `NN-parte-<tema>.md`, con secciones enteras y sus mismos números, y la principal dice en una tabla qué hay en cada parte. Es la misma etapa: `alinear-etapas` cuenta las secciones de todas sus partes.
-4. **Un vivo** no declara estado: si está ahí, vale hoy. Cambia en el mismo commit que el código, y lo planeado lleva `(E#)`. Un cambio que se ve en una pantalla toca también la página del manual de esa tarea, si existe.
+4. **Un vivo** no declara estado. Si está ahí, vale hoy. Cambia junto con el código y lo planeado lleva `(E#)`. Cada cambio funcional actualiza la explicación y el caso «Para probar» de la misma tarea en el manual, con resultado esperado y una prueba automatizada en cada repo de código afectado. Si cambia la pantalla, renová la captura enlazada con datos ficticios. Si la tarea es nueva, sumala en el área que corresponda. Seguí el [flujo de un ticket](../../scripts/arneses/README.md#flujo-de-un-ticket) también para vincular el front y declarar los cambios internos.
 5. **Una ficha funcional que el detector marca** y sigue siendo cierta lleva `**Revisado:** AAAA-MM-DD` debajo del título.
 6. **Una decisión** cambia con una enmienda fechada al final de su archivo, en «Enmiendas» (si la enmienda no entra en la fila, la decisión recibe archivo), o con una decisión nueva que la reemplaza. El cuerpo no se reescribe; cambian el estado y la fila, que dice siempre lo vigente.
 7. **Al cerrar una etapa,** se suma a `ClosedStages` en los dos repos, lo que sirve de su plan pasa a sus vivos y el plan se retira con `git rm` (queda en `git log --diff-filter=D -- <ruta>`).
@@ -45,6 +45,6 @@
 ## Lo verifica
 - `estado-docs.test.mjs` (E11): los detectores del arnés `estado-docs` (carpeta, estado, el estado cerrado de una decisión, largo, huérfanos y anuncios vencidos).
 - `HarnessTests` (E0): el formato y los enlaces de las fichas, y `ClosedStages` igual en los dos repos.
-- `build.test.mjs` (E24): la web pone la regla de cada ficha en un recuadro y falla si una ficha queda fuera del menú.
+- `build.test.mjs` (E0) controla menú, guías, casos y capturas. `impacto.test.mjs` (E0) prueba el control por cambio que usan el coordinador, Git y CI.
 ## Detalle
 [Arnés](../architecture/arnes.md) · [arneses ejecutables](../../scripts/arneses/README.md)

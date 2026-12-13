@@ -8,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -116,7 +115,7 @@ public sealed class FormEmailActionTests(ApiFactory factory)
         Assert.False(delivery.GetProperty("canRetry").GetBoolean());
 
         Task<Result> RunAsync() => InTenantAsync(tenantId, services =>
-            services.GetRequiredService<IFormActionService>().ConsumeAsync(new ExecuteFormAction(tenantId, execution.Id), Ct));
+            FormActionTurns.ProcessAsync(services, execution.Id, Ct));
     }
 
     [Fact]
@@ -149,7 +148,7 @@ public sealed class FormEmailActionTests(ApiFactory factory)
 
         await InTenantAsync(host, tenantId, async services =>
         {
-            await services.GetRequiredService<IFormActionService>().GiveUpAsync(new ExecuteFormAction(tenantId, build.Id), Ct);
+            await FormActionTurns.GiveUpAsync(services, build.Id, Ct);
             return true;
         });
         Assert.True((await RunAsync(email.Id)).IsSuccess);
@@ -187,7 +186,7 @@ public sealed class FormEmailActionTests(ApiFactory factory)
         });
 
         Task<Result> RunAsync(Guid executionId) => InTenantAsync(host, tenantId, services =>
-            services.GetRequiredService<IFormActionService>().ConsumeAsync(new ExecuteFormAction(tenantId, executionId), Ct));
+            FormActionTurns.ProcessAsync(services, executionId, Ct));
 
         async Task<JsonElement> RecipientAsync()
         {
@@ -209,7 +208,7 @@ public sealed class FormEmailActionTests(ApiFactory factory)
             (await db.Set<FormActionExecution>().SingleAsync(row => row.Id == build.Id, Ct)).Start());
         await InTenantAsync(host, tenantId, async services =>
         {
-            await services.GetRequiredService<IFormActionService>().GiveUpAsync(new ReconcileFormAction(tenantId, build.Id), Ct);
+            await FormActionTurns.GiveUpAsync(services, build.Id, Ct);
             return true;
         });
         var uncertain = await ExecutionAsync(host, tenantId, build.Id);
@@ -289,12 +288,10 @@ public sealed class FormEmailActionTests(ApiFactory factory)
                 .Void(flow.OwnerId, "Duplicada", new DateTime(2026, 12, 12, 18, 0, 0, DateTimeKind.Utc));
         });
 
-        var message = new ReconcileFormAction(tenantId, email.Id);
         await InTenantAsync(host, tenantId, async services =>
         {
-            var actions = services.GetRequiredService<IFormActionService>();
-            if (giveUp) await actions.GiveUpAsync(message, Ct);
-            else Assert.True((await actions.ConsumeAsync(message, Ct)).IsSuccess);
+            if (giveUp) await FormActionTurns.GiveUpAsync(services, email.Id, Ct);
+            else Assert.True((await FormActionTurns.ProcessAsync(services, email.Id, Ct)).IsSuccess);
             return true;
         });
         Assert.Equal(FormActionExecutionState.Done, (await ExecutionAsync(host, tenantId, email.Id)).State);
@@ -341,7 +338,7 @@ public sealed class FormEmailActionTests(ApiFactory factory)
 
     private static Task<Result> RunAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid executionId) =>
         InTenantAsync(host, tenantId, services =>
-            services.GetRequiredService<IFormActionService>().ConsumeAsync(new ExecuteFormAction(tenantId, executionId), Ct));
+            FormActionTurns.ProcessAsync(services, executionId, Ct));
 
     // Como el despachador: reserva la fila, la manda por el canal de correo con su organización y confirma el resultado.
     private static async Task<OutboxDeliveryReceipt> DispatchEmailAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid messageId)

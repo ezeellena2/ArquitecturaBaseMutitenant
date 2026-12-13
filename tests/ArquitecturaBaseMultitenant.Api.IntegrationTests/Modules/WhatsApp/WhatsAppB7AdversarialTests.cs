@@ -89,7 +89,7 @@ public sealed class WhatsAppB7AdversarialTests
     }
 
     /// <summary>
-    /// configuracion.md §5: el módulo deja WhatsApp en tres intentos «si Messaging:Outbox:Channels:whatsapp:MaxAttempts no dice
+    /// docs/despliegue/arranque.md: el módulo deja WhatsApp en tres intentos «si Messaging:Outbox:Channels:whatsapp:MaxAttempts no dice
     /// otra cosa». Con solo la espera propia del canal (la clave que documenta y prueba OutboxOptionsValidatorTests), el
     /// TryAdd no entra y WhatsApp toma los cinco intentos generales: cuatro reintentos en vez de dos.
     /// </summary>

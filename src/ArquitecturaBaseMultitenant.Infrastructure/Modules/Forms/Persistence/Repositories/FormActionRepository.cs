@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -66,7 +67,44 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
             .Select(action => (Guid?)action.Id).SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<FormActionReadyRow>> ListReadyAsync(DateTime? createdBeforeUtc, IReadOnlyCollection<FormRuleActionKind> supported,
-        int limit, CancellationToken ct)
+        int limit, CancellationToken ct) =>
+        await Ready(createdBeforeUtc, supported).OrderBy(action => action.CreatedAtUtc).ThenBy(action => action.Id)
+            .Take(limit).Select(action => new FormActionReadyRow(action.Id,
+                action.State == FormActionExecutionState.Done ? FormActionExecutionState.Failed : action.State)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Guid>> ListDormantReadyAsync(DateTime createdBeforeUtc,
+        IReadOnlyCollection<FormRuleActionKind> supported, int limit, CancellationToken ct) =>
+        await Ready(createdBeforeUtc, supported).Where(action => action.NextAttemptAtUtc == null)
+            .OrderBy(action => action.CreatedAtUtc).ThenBy(action => action.Id).Take(limit).Select(action => action.Id).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithDueActionsAsync(DateTime dueBeforeUtc, DateTime nowUtc, int limit,
+        CancellationToken ct) =>
+        await context.Database.SqlQuery<Guid>(
+            $"SELECT tenant.list_organizations_with_due_form_actions({dueBeforeUtc}, {nowUtc}, {limit}) AS \"Value\"").ToListAsync(ct);
+
+    public async Task<OrganizationTurnItem?> ClaimNextDueAsync(DateTime nowUtc, DateTime claimedUntilUtc, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        // El turno reclama en unidades de trabajo seguidas del mismo alcance y la fila reclamada queda cargada: se suelta antes
+        // de volver a reclamar, o EF devolvería la copia de entonces en vez de lo que la base tiene bajo el bloqueo.
+        foreach (var loaded in context.ChangeTracker.Entries<FormActionExecution>()
+            .Where(entry => entry.State == EntityState.Unchanged).ToArray())
+            loaded.State = EntityState.Detached;
+        var due = (await context.Set<FormActionExecution>().FromSqlInterpolated($"""
+            SELECT *, xmin FROM tenant."FormActionExecutions"
+            WHERE "TenantId" = {tenantId} AND "NextAttemptAtUtc" <= {nowUtc}
+            ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR NO KEY UPDATE SKIP LOCKED
+            """).ToArrayAsync(ct)).SingleOrDefault();
+        if (due is null) return null;
+        due.Claim(claimedUntilUtc);
+        return new OrganizationTurnItem(due.Id, due.Attempts);
+    }
+
+    public Task<DateTime?> FindNextDueAtUtcAsync(CancellationToken ct) =>
+        Current().Where(action => action.NextAttemptAtUtc != null).MinAsync(action => action.NextAttemptAtUtc, ct);
+
+    private IQueryable<FormActionExecution> Ready(DateTime? createdBeforeUtc, IReadOnlyCollection<FormRuleActionKind> supported)
     {
         var tenantId = tenant.RequiredTenantId;
         var executions = Current();
@@ -84,11 +122,7 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
                 && previous.RuleId == action.RuleId && previous.Position < action.Position
                 && (previous.State == FormActionExecutionState.Pending || previous.State == FormActionExecutionState.InProgress
                     || previous.State == FormActionExecutionState.Uncertain)));
-        if (createdBeforeUtc is { } cutoffUtc)
-            ready = ready.Where(action => action.CreatedAtUtc <= cutoffUtc);
-        return await ready.OrderBy(action => action.CreatedAtUtc).ThenBy(action => action.Id)
-            .Take(limit).Select(action => new FormActionReadyRow(action.Id,
-                action.State == FormActionExecutionState.Done ? FormActionExecutionState.Failed : action.State)).ToListAsync(ct);
+        return createdBeforeUtc is { } cutoffUtc ? ready.Where(action => action.CreatedAtUtc <= cutoffUtc) : ready;
     }
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationsWithReadyActionsAsync(DateTime createdBeforeUtc, DateTime nowUtc,

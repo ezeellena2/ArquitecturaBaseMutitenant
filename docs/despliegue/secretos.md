@@ -47,6 +47,14 @@ La lista completa, con cuáles son secretas y cuáles obligatorias en producció
    dotnet user-secrets set "Seed:PlatformOwner:Email" "<tu-valor>" --project src/ArquitecturaBaseMultitenant.Api
    ```
 
+   Para que el valor no quede en pantalla ni en el historial de la consola:
+
+   ```powershell
+   $s = Read-Host "Email:Smtp:Password" -AsSecureString
+   dotnet user-secrets set "Email:Smtp:Password" (New-Object System.Net.NetworkCredential('', $s)).Password --project src/ArquitecturaBaseMultitenant.Api | Out-Null
+   Remove-Variable s
+   ```
+
 5. **Verificá qué falta**, sin que se muestre ningún valor:
 
    ```powershell
@@ -67,6 +75,17 @@ Las contraseñas de la base no van en la Api sino en los user-secrets del AppHos
 Cada clave va como variable de entorno, con `__` en lugar de los dos puntos: `Authentication:LoginCode:HashKey` pasa a ser `Authentication__LoginCode__HashKey`, y el primer elemento de `Authentication:Clients:Web:RedirectUris` es `Authentication__Clients__Web__RedirectUris__0`. Las cargá el gestor de secretos del host, nunca un archivo de la imagen. Los certificados viajan en base64 (`…:Base64`), porque en un contenedor no hay disco donde dejarlos.
 
 El plan de despliegue suma después dos claves que hoy **no existen**: `Migrations:ConnectionString`, la cadena de `mt_owner` que recibe solo el migrador (B11), y las listas `Previous` de los certificados para rotarlos (B4). Ver [Despliegue en Azure](azure.md).
+
+## Que no entren al repo
+
+Los dos repos son públicos: una clave subida queda a la vista y hay que rotarla, porque borrar el commit no alcanza.
+
+- **Los datos de la instalación tampoco van en un json versionado.** `Authentication:Google:ClientId`, `Email:Smtp:UserName`, `Email:Smtp:FromAddress`, `WhatsApp:PhoneNumberId`, `WhatsApp:AppId` y `WhatsApp:EmbeddedSignupConfigId` no son secretos, pero son de cada instalación: van en user-secrets o en variables de entorno. `StartupConfigurationTests` falla si aparecen en `appsettings.json` o `appsettings.Development.json`, igual que los secretos.
+- **`.gitignore`** deja afuera `.env`, `.env.*` (salvo `.env.example`), `*.pem`, `*.key`, `*.pfx` y `client_secret_*.json`.
+- **El CI busca claves con gitleaks** ([`secretos.yml`](../../.github/workflows/secretos.yml), uno en cada repo): en un PR revisa sus commits y en `main`, todo el historial. GitHub, además, frena al subir las claves de los proveedores que reconoce, pero no una contraseña de base ni una clave propia.
+- **No hay hook previo al commit.** El freno es el CI, que actúa después de subir.
+
+**Si gitleaks encuentra una clave real:** primero se rota. Después, para que `main` vuelva a verde, la huella del hallazgo (`Fingerprint:` en el log) va a `.gitleaksignore` con su motivo. Las excepciones de `.gitleaks.toml`, acotadas por regla, ruta y valor exacto, son solo para valores inventados que siguen en el código.
 
 ## Qué pasa si falta
 

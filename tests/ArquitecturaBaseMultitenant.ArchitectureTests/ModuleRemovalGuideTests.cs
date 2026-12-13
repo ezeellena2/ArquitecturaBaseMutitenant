@@ -113,7 +113,7 @@ public sealed class ModuleRemovalGuideTests
         var modules = InstalledModules.Names;
         var documents = Directory.EnumerateFiles(Path.Combine(SolutionRoot.FullPath, "docs", "rules"), "*.md")
             .Where(path => Path.GetFileName(path) != "README.md")
-            .Append(Path.Combine(SolutionRoot.FullPath, "docs", "operations", "configuracion.md"))
+            .Concat(Directory.EnumerateFiles(Path.Combine(SolutionRoot.FullPath, "docs", "despliegue"), "*.md"))
             .Select(path => (Path: Relative(SolutionRoot.FullPath, path), Text: File.ReadAllText(path)))
             .ToList();
         var issues = GuidedModules(modules)

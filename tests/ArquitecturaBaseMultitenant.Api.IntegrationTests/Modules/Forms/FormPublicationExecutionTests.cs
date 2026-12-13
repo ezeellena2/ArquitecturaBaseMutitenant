@@ -134,7 +134,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             scheduledTimes = await db.Database
                 .SqlQuery<DateTime>($"""
                     SELECT execution_time AS "Value"
-                    FROM messaging.wolverine_queue_forms_scheduled
+                    FROM messaging.wolverine_queue_formpublications_scheduled
                     WHERE message_type = {messageType}
                     UNION ALL
                     SELECT execution_time AS "Value"
@@ -206,7 +206,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             var messageType = "forms.execute-publication";
             var updated = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_forms;", ct);
+                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_formpublications;", ct);
                 await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_incoming_envelopes WHERE message_type = {messageType};", ct);
                 var work = await db.Set<FormPublicationWork>().SingleAsync(row => row.Id == publicationId, ct);
                 db.Entry(work).Property(row => row.NextCheckAtUtc).CurrentValue = nowUtc.AddMinutes(-2);
@@ -227,7 +227,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         {
             var offDb = offVerifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var queuedWhileOff = await offDb.Database
-                .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM messaging.wolverine_queue_forms")
+                .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM messaging.wolverine_queue_formpublications")
                 .SingleAsync(Ct);
             Assert.Equal(0, queuedWhileOff);
         }
@@ -277,7 +277,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             var unitOfWork = tamperScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var updated = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_forms;", ct);
+                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_formpublications;", ct);
                 var work = await db.Set<FormPublicationWork>().SingleAsync(row => row.Id == publicationId, ct);
                 db.Entry(work).Property(row => row.NextCheckAtUtc).CurrentValue = nowUtc.AddMinutes(-2);
                 return Result.Success();
@@ -307,7 +307,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
     {
         await using var scope = services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
-            .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM messaging.wolverine_queue_forms")
+            .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM messaging.wolverine_queue_formpublications")
             .SingleAsync(Ct);
     }
 

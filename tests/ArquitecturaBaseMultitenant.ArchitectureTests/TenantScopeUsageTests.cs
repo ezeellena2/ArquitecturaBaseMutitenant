@@ -210,6 +210,8 @@ public sealed partial class TenantScopeUsageTests
             IdempotencyCleanupJob,
             "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.RateLimitCounterCleanupJob",
             QueuedMessageRunner,
+            // El turno común procesa cada ítem en un scope propio de la organización del turno (ADR 0080).
+            "ArquitecturaBaseMultitenant.Infrastructure.Queues.OrganizationTurnConsumer`1",
         };
         ContributeWhatsAppTenantJobRunnerCallers(declared);
         ContributeAssistantTenantJobRunnerCallers(declared);

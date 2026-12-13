@@ -33,7 +33,7 @@
 | [cuotas](../../rules/cuotas.md) | el webhook cuenta en una cuota; los doce perfiles son cerrados |
 | [auditoria](../../rules/auditoria.md) | `SecurityEvent` con motivo en Plataforma e `IAuditLog` en la organización |
 | [numeros-y-moneda](../../rules/numeros-y-moneda.md) y [fechas-y-zonas](../../rules/fechas-y-zonas.md) | `Money` en ARS, fechas civiles y `DisplayFormatter` en los avisos |
-| [configuración, regla 270](../../operations/configuracion.md#reglas-de-negocio-en-pantalla-270) y [plantillas de WhatsApp](../../operations/whatsapp-plantillas.md) | los plazos en pantalla y las plantillas nuevas |
+| [configuración, regla 270](../../despliegue/en-pantalla.md) y [plantillas de WhatsApp](../../operations/whatsapp-plantillas.md) | los plazos en pantalla y las plantillas nuevas |
 
 4. **Código para copiar:**
    - el permiso de uso de Plataforma, de `Api/Controllers/Platform/PlatformFeaturesController.cs`, `Application/Services/Platform/PlatformFeatureService.cs` y `PlatformFeatureWriter.cs`;

@@ -12,7 +12,7 @@ Plantilla multitenant **B2B + B2C**: una persona tiene una sola cuenta con dos a
 - [`docs/rules/README.md`](docs/rules/README.md): fichas de reglas.
 - [`docs/decisions/README.md`](docs/decisions/README.md): decisiones.
 - [`docs/plans/2026-09-27-plan-de-desarrollo.md`](docs/plans/2026-09-27-plan-de-desarrollo.md): plan de desarrollo por etapas.
-- [`docs/operations/configuracion.md`](docs/operations/configuracion.md): Google, Gmail, WhatsApp y secretos.
+- [`docs/despliegue/`](docs/despliegue/README.md): configuración, secretos y despliegue.
 
 ## Levantar, probar y desplegar
 

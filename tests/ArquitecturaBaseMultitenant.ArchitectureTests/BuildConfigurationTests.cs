@@ -105,7 +105,7 @@ public sealed partial class BuildConfigurationTests
     /// KAN-683: NuGetAudit viene prendido con el SDK y, con las advertencias como errores, una dependencia con una falla
     /// conocida corta el restore (NU1901 a NU1904). Nada más lo frena: <c>dotnet list package --vulnerable</c> sale con 0.
     /// Apagarlo, subir su nivel o sacar sus avisos de los errores es una decisión, no un arreglo; un aviso sin arreglo se
-    /// calla de a uno con <c>NuGetAuditSuppress</c> (configuracion.md).
+    /// calla de a uno con <c>NuGetAuditSuppress</c> (docs/despliegue/README.md).
     /// </summary>
     [Fact]
     public void Known_vulnerabilities_keep_breaking_the_nuget_restore()
