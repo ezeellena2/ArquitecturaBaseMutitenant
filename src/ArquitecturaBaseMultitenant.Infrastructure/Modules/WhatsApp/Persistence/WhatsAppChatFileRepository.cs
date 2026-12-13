@@ -66,18 +66,18 @@ internal sealed class WhatsAppChatFileRepository(ApplicationDbContext context, I
         ForgetLoaded(_ => true);
         // Todo pendiente nuevo tiene próxima vez: la escribe esta versión y, para los que escribe la anterior, la base la pone
         // por defecto al llegar (migración WhatsAppChatFileTurns, 0060). Solo los que ya estaban antes de la migración la
-        // tienen nula y vencen ya. Así el índice parcial DueDownloads sirve al reclamo.
+        // tienen nula: vencen ya y van primero, porque son los más viejos. Así el índice parcial DueDownloads sirve al reclamo.
         WhatsAppChatFileBase? link = tenant.TenantId is { } tenantId
             ? (await context.Set<WhatsAppChatFile>().FromSqlInterpolated($"""
                 SELECT * FROM tenant."WhatsAppChatFiles"
                 WHERE "TenantId" = {tenantId} AND "State" IN ('Pending', 'Retrying')
                     AND ("NextAttemptAtUtc" <= {nowUtc} OR "NextAttemptAtUtc" IS NULL)
-                ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
+                ORDER BY "NextAttemptAtUtc" NULLS FIRST, "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
                 """).ToArrayAsync(ct)).SingleOrDefault()
             : (await context.Set<PlatformWhatsAppChatFile>().FromSqlInterpolated($"""
                 SELECT * FROM platform."PlatformWhatsAppChatFiles"
                 WHERE "State" IN ('Pending', 'Retrying') AND ("NextAttemptAtUtc" <= {nowUtc} OR "NextAttemptAtUtc" IS NULL)
-                ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
+                ORDER BY "NextAttemptAtUtc" NULLS FIRST, "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
                 """).ToArrayAsync(ct)).SingleOrDefault();
         if (link is null) return null;
         link.Claim(claimedUntilUtc);
