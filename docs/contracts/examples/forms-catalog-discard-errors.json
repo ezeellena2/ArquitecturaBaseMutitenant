@@ -1,0 +1,46 @@
+{
+  "examples": [
+    {
+      "name": "Descartar un catálogo ajeno",
+      "method": "DELETE",
+      "path": "/api/organization/forms/catalogs/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos este catálogo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.NotFound"
+      }
+    },
+    {
+      "name": "Descartar como propuesta un catálogo que no está pendiente",
+      "method": "DELETE",
+      "path": "/api/organization/forms/catalogs/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese catálogo no espera aprobación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.NotProposed"
+      }
+    },
+    {
+      "name": "Descartar con una versión que no coincide con el catálogo",
+      "method": "DELETE",
+      "path": "/api/organization/forms/catalogs/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    }
+  ]
+}

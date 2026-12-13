@@ -47,6 +47,9 @@ internal sealed partial class FormRecordCorrectionService
                 var added = files.Add(submission.Snapshot.RecordId, submission.NewQuestions!, submission.MaxFileBytes, linked,
                     isWeb: true, retained: retained);
                 if (added.IsFailure) return added.Error;
+                if (retained.SingleOrDefault(file => file.IsDocumentOriginal) is { } document
+                    && !await files.TryRetainDocumentAsync(submission.Snapshot.RecordId, document.FileId, transaction))
+                    return FormDocumentErrors.NotFound;
                 idempotency.Bind(FormRecordCorrectionIdempotencyContributor.ReferenceKind, written.Value.Record.Id);
                 journal.BeforeCommit(linked);
                 return written.Value;

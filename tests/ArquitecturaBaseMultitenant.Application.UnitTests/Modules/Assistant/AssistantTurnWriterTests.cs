@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -11,11 +12,13 @@ using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -70,21 +73,88 @@ public sealed class AssistantTurnWriterTests
         else Assert.Equal(12.34m, snapshot.Result.Usage.MonthlyUsedCost?.Amount);
     }
 
+    [Theory]
+    [InlineData(AssistantKeyFunding.PlatformKey)]
+    [InlineData(AssistantKeyFunding.OwnKey)]
+    public async Task The_handoff_accounts_for_each_model_with_one_daily_query(AssistantKeyFunding funding)
+    {
+        var fixture = new Fixture(funding, openAuthoringMonth: true, operationAlreadyInvoked: false);
+        var clock = new FakeTimeProvider(new DateTimeOffset(Fixture.NowUtc));
+        var binding = new AssistantFinancialBinding(fixture.Owner, Access.Business, fixture.TenantId);
+        var usage = new AssistantUsageWriter(fixture.Finance, clock);
+        var ordinary = await usage.BeginCallAsync(binding, fixture.Turn.Id, 1, false, Ct);
+        Assert.True(ordinary.IsSuccess);
+        var costs = new AssistantCallUsage(1000, 4000, 0, 0, 0, 0, null, true);
+        Assert.True((await usage.RecordUsageAsync(binding, fixture.Turn.Id, 1, costs, Ct)).IsSuccess);
+        var usd = ordinary.Value.Call.Price.Input.Currency;
+        Money rate = new(7m, usd);
+        var qualified = AssistantPriceSnapshot.Create(Guid.NewGuid(), "qualified", "r2", rate, rate, rate, rate, rate,
+            null, null, null, null, null, null);
+        var denied = await usage.ReserveAuthoringRemainderAsync(binding, fixture.Turn.Id, 1, qualified, new Money(0.02m, usd), Ct);
+        Assert.Equal(AssistantErrors.LimitMonthlyReachedCode, denied.Error.Code);
+        Assert.Null(fixture.Finance.Operation.AuthoringPrice);
+
+        var allowed = await usage.ReserveAuthoringRemainderAsync(binding, fixture.Turn.Id, 1, qualified, new Money(50m, usd), Ct);
+        Assert.True(allowed.IsSuccess, allowed.IsFailure ? allowed.Error.Code : null);
+        var next = await usage.BeginCallAsync(binding, fixture.Turn.Id, 2, false, Ct);
+        Assert.True(next.IsSuccess);
+        Assert.True((await usage.RecordUsageAsync(binding, fixture.Turn.Id, 2, costs, Ct)).IsSuccess);
+
+        Assert.Equal("fixture-model", ordinary.Value.Call.Price.ProviderModelId);
+        Assert.Equal(AssistantTechnicalLimits.MaxOutputTokens, ordinary.Value.Call.OutputTokens);
+        Assert.Equal("qualified", next.Value.Call.Price.ProviderModelId);
+        Assert.Equal(4000, next.Value.Call.OutputTokens);
+        Assert.Equal(0.035m, next.Value.Call.Cost.Amount);
+        Assert.Equal(funding == AssistantKeyFunding.PlatformKey ? 1 : 0, fixture.Finance.PlatformQuotaReads);
+        Assert.Equal(funding == AssistantKeyFunding.OwnKey ? 1 : 0, fixture.Finance.OwnQuotaReads);
+        Assert.True(fixture.Finance.Operation.ReservedCost.Amount > 0.01m);
+        Assert.Equal([1, 2], fixture.Finance.Calls.Select(call => call.Sequence));
+    }
+
+    [Fact]
+    public async Task The_handoff_schedules_a_new_guard_before_the_second_claim_can_run()
+    {
+        var fixture = new Fixture(AssistantKeyFunding.PlatformKey, openAuthoringMonth: true, homeAuthoring: true);
+        var originalDue = fixture.Work.LeaseExpiresAtUtc!.Value;
+        Assert.True((await fixture.Writer.BeginCallAsync(fixture.Turn.Id, fixture.Lease, 1, Ct)).IsSuccess);
+        Assert.True((await fixture.Writer.CheckpointAsync(fixture.Turn.Id, fixture.Lease, null,
+            new AssistantCallUsage(10, 1, 0, 0, 0, 0, null, true), true, Ct)).IsSuccess);
+        fixture.Clock.Advance(TimeSpan.FromSeconds(10));
+
+        var checkpoint = await fixture.Writer.StartHomeAuthoringAsync(fixture.Turn.Id, fixture.Lease, 1, AssistantHomeAuthoringKind.Form, Ct);
+
+        Assert.True(checkpoint.IsSuccess, checkpoint.IsFailure ? checkpoint.Error.Code : null);
+        var nextGuard = Assert.Single(fixture.Guards);
+        Assert.Equal(fixture.Turn.Id, nextGuard.TurnId);
+        Assert.Equal(fixture.Work.LeaseExpiresAtUtc, nextGuard.DueAtUtc);
+        Assert.Equal(originalDue.AddSeconds(10), nextGuard.DueAtUtc);
+        var replacement = Guid.NewGuid();
+        Assert.False(fixture.Work.Claim(replacement, originalDue, TimeSpan.FromSeconds(45)));
+        Assert.True(fixture.Work.Claim(replacement, nextGuard.DueAtUtc, TimeSpan.FromSeconds(45)));
+        Assert.Equal(AssistantHomeAuthoringKind.Form, fixture.Work.AuthoringHandoffKind);
+        Assert.Equal(1, fixture.Finance.Operation.AuthoringAfterSequence);
+    }
+
     private sealed class Fixture
     {
-        private static readonly DateTime NowUtc = new(2026, 11, 28, 15, 0, 0, DateTimeKind.Utc);
+        internal static readonly DateTime NowUtc = new(2026, 11, 28, 15, 0, 0, DateTimeKind.Utc);
         public Guid Owner { get; } = Guid.CreateVersion7();
         public Guid TenantId { get; } = Guid.CreateVersion7();
         public Guid Lease { get; } = Guid.CreateVersion7();
         public AssistantTurn Turn { get; }
+        public AssistantTurnWork Work { get; }
+        public FakeTimeProvider Clock { get; }
+        public List<(Guid TurnId, DateTime DueAtUtc)> Guards { get; } = [];
         public CountingFinanceRepository Finance { get; }
         public StubTurnRepository Turns { get; }
         public AssistantTurnWriter Writer { get; }
 
-        public Fixture(AssistantKeyFunding funding, Access access = Access.Business, Guid? budgetMonthId = null, decimal committedCost = 0m)
+        public Fixture(AssistantKeyFunding funding, Access access = Access.Business, Guid? budgetMonthId = null, decimal committedCost = 0m,
+            bool openAuthoringMonth = false, bool operationAlreadyInvoked = true, bool homeAuthoring = false)
         {
             var kind = access == Access.Consumer ? TenantKind.Personal : TenantKind.Business;
             var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc));
+            Clock = clock;
             var actor = new StubActor(Owner, access, TenantId, kind);
             var conversation = AssistantConversation.Create(Owner, access, NowUtc);
             Turn = AssistantTurn.Create(conversation.Id, NowUtc);
@@ -96,18 +166,24 @@ public sealed class AssistantTurnWriterTests
             var modelId = Guid.CreateVersion7();
             var work = AssistantTurnWork.Create(Turn.Id, Owner, access, TenantId, kind,
                 "es-AR", "America/Argentina/Buenos_Aires", NowUtc.AddMinutes(-10), modelId, "fixture-model", "Low",
-                funding, NowUtc.AddMinutes(-1), NowUtc.AddMinutes(5));
+                funding, NowUtc.AddMinutes(-1), NowUtc.AddMinutes(5), offersAuthoringHandoff: homeAuthoring);
+            Work = work;
+            if (homeAuthoring) Turn.OfferActions(AssistantHomeAuthoringTool.Seal([AssistantAuthoringTools.ProposeForm]).ToArray());
             Assert.True(work.Claim(Lease, NowUtc, TimeSpan.FromSeconds(45)));
 
             var usd = CurrencyCode.Create("USD").Value;
             var price = AssistantPriceSnapshot.Create(modelId, "fixture-model", "r1",
                 new(1m, usd), new(2m, usd), new(1m, usd), new(1m, usd), new(0.1m, usd), null, null, null, null, null, null);
             var day = DateOnly.FromDateTime(NowUtc);
+            var month = openAuthoringMonth
+                ? AssistantBudgetMonth.Create(TenantId, new DateOnly(day.Year, day.Month, 1), "America/Argentina/Buenos_Aires",
+                    NowUtc.AddDays(-20), NowUtc.AddDays(2)) : null;
+            budgetMonthId ??= month?.Id;
             var binding = new AssistantFinancialBinding(Owner, access, TenantId);
             var operation = AssistantFinancialOperation.Create(Turn.Id, binding, funding, day, dailyLimit: 10,
                 budgetMonthId: budgetMonthId, budget: budgetMonthId is null ? null : new(50m, usd),
                 reservation: new(0.01m, usd), price: price, titlePrice: null, nowUtc: NowUtc);
-            operation.MarkInvoked();
+            if (operationAlreadyInvoked) operation.MarkInvoked();
 
             var platformQuota = AssistantPlatformKeyDailyQuota.Create(Owner, access == Access.Business ? TenantId : null, day);
             var ownQuota = AssistantOwnKeyDailyQuota.Create(Owner, day);
@@ -121,7 +197,7 @@ public sealed class AssistantTurnWriterTests
             platformQuota.Reserve();
             ownQuota.Reserve();
 
-            Finance = new CountingFinanceRepository(operation, platformQuota, ownQuota, committedCost);
+            Finance = new CountingFinanceRepository(operation, platformQuota, ownQuota, committedCost, month);
             Turns = new StubTurnRepository(Turn, work, conversation, NowUtc);
             var durable = new StubDurableRepository(bindingId, conversation.Id, NowUtc);
             var identities = new StubIdentityReader(Owner);
@@ -129,7 +205,7 @@ public sealed class AssistantTurnWriterTests
                 new StubUserTenantAccessReader(TenantId, kind), new StubTenantReader(TenantId, kind), new StubLegalService(), identities);
             var features = new StubFeatureService();
             var noticeReader = new StubNoticeReader();
-            var permissions = new StubPermissionService(TenantId);
+            var permissions = new StubPermissionService(TenantId, homeAuthoring);
             var platformPermissions = new StubPlatformPermissionService();
             var accessPolicy = new AssistantAccessPolicy(actor, session, features, permissions, platformPermissions, noticeReader);
             var noticePolicy = new AssistantNoticePolicy(actor, new StubLegalReader(), accessPolicy, features, platformPermissions, noticeReader, clock);
@@ -138,9 +214,33 @@ public sealed class AssistantTurnWriterTests
             var usageWriter = new AssistantUsageWriter(Finance, clock);
             var identityResolver = new AssistantExecutionIdentityResolver(actor, actor);
             var privacy = new AssistantSnapshotPrivacyGuard(identities);
-
-            Writer = new AssistantTurnWriter(Turns, durable, conversationPolicy, usageWriter, Finance, identityResolver,
-                privacy, new AssistantTurnSignalIssuer(null!, Options.Create(new AssistantOptions()), new FakeLiveNoticeOutbox()), clock);
+            var options = Options.Create(new AssistantOptions());
+            var queue = AssistantAccessPolicyTests.Stub.Of<IMessageQueue>(new()
+            {
+                ["SendAsync"] = args =>
+                {
+                    var queued = Assert.IsType<ExecuteAssistantTurn>(args[0]);
+                    Guards.Add((queued.TurnId, clock.GetUtcNow().UtcDateTime.Add(Assert.IsType<TimeSpan>(args[1]))));
+                    return Task.CompletedTask;
+                },
+            });
+            var rate = new Money(7m, usd);
+            var technical = new AssistantModelTechnicalResponse(true, true, true, true, true, [AssistantEffort.Low],
+                AssistantTechnicalLimits.MaxInputTokens, AssistantTechnicalLimits.AuthoringMaxOutputTokens, rate, rate, rate, null);
+            var qualified = new AssistantModelPriceResponse(Guid.NewGuid(), "Calificado", AssistantProvider.Anthropic, "qualified",
+                rate, rate, true, 0, technical);
+            var reference = AssistantModelReferenceBuilder.Build(qualified);
+            var config = new AssistantRuntimeConfiguration(AssistantMode.PlatformKey, qualified, reference, AssistantEffort.Low, 10,
+                new Money(50m, usd), 30);
+            var model = AssistantAccessPolicyTests.Stub.Of<IAssistantConfigurationPolicy>(new()
+            {
+                ["ResolveAuthoringAsync"] = _ => Task.FromResult(Result.Success(config)),
+            });
+            var selector = homeAuthoring ? new AssistantHomeAuthoringPolicy(new AssistantAuthoringTools(new StubReadOnlyScope(), accessPolicy),
+                model, null!, null!, options) : null;
+            Writer = new AssistantTurnWriter(Turns, durable, conversationPolicy, usageWriter, identityResolver,
+                privacy, new AssistantTurnSignalIssuer(queue, options, new FakeLiveNoticeOutbox()), clock,
+                selector);
         }
     }
 
@@ -148,10 +248,12 @@ public sealed class AssistantTurnWriterTests
         AssistantFinancialOperation operation,
         AssistantPlatformKeyDailyQuota platformQuota,
         AssistantOwnKeyDailyQuota ownQuota,
-        decimal committedCost = 0m) : IAssistantFinanceRepository
+        decimal committedCost = 0m, AssistantBudgetMonth? month = null) : IAssistantFinanceRepository
     {
         public int PlatformQuotaReads { get; private set; }
         public int OwnQuotaReads { get; private set; }
+        public AssistantFinancialOperation Operation => operation;
+        public List<AssistantFinancialCall> Calls { get; } = [];
 
         public Task LockAsync(AssistantFinancialBinding binding, Guid operationId, CancellationToken ct) => Task.CompletedTask;
         public Task<AssistantFinancialOperation?> GetOperationAsync(AssistantFinancialBinding binding, Guid operationId, CancellationToken ct) =>
@@ -168,15 +270,18 @@ public sealed class AssistantTurnWriterTests
         }
         public Task<AssistantBudgetMonth?> GetLatestMonthAsync(Guid organizationId, DateTime nowUtc, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
         public Task<AssistantBudgetMonth?> GetLatestPersonalMonthAsync(DateTime nowUtc, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
-        public Task<AssistantBudgetMonth?> GetMonthAsync(Guid monthId, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
-        public Task<decimal> GetCommittedAndReservedAmountAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct) => Task.FromResult(0m);
+        public Task<AssistantBudgetMonth?> GetMonthAsync(Guid monthId, CancellationToken ct) =>
+            Task.FromResult(month?.Id == monthId ? month : null);
+        public Task<decimal> GetCommittedAndReservedAmountAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct) =>
+            Task.FromResult(operation.ReservedCost.Amount);
         public Task<decimal> GetCommittedCostAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct) => Task.FromResult(committedCost);
-        public Task<IReadOnlyList<AssistantFinancialCall>> ListCallsAsync(Guid operationId, CancellationToken ct) => Task.FromResult<IReadOnlyList<AssistantFinancialCall>>([]);
+        public Task<IReadOnlyList<AssistantFinancialCall>> ListCallsAsync(Guid operationId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<AssistantFinancialCall>>(Calls);
         public void Add(AssistantFinancialOperation value) { }
         public void Add(AssistantPlatformKeyDailyQuota quota) { }
         public void Add(AssistantOwnKeyDailyQuota quota) { }
         public void Add(AssistantBudgetMonth month) { }
-        public void Add(AssistantFinancialCall call) { }
+        public void Add(AssistantFinancialCall call) => Calls.Add(call);
         public void Add(AssistantUsageFact fact) { }
     }
 
@@ -308,9 +413,10 @@ public sealed class AssistantTurnWriterTests
         public Task<bool> ExistsAsync(Guid ownerUserId, string noticeVersion, CancellationToken ct) => Task.FromResult(true);
     }
 
-    private sealed class StubPermissionService(Guid tenantId) : IPermissionService
+    private sealed class StubPermissionService(Guid tenantId, bool homeAuthoring) : IPermissionService
     {
-        private readonly BusinessPermissions _permissions = new([Permissions.Assistant.Use], new Dictionary<Guid, IReadOnlyList<string>>(), [Permissions.Assistant.Use]) { TenantId = tenantId };
+        private readonly BusinessPermissions _permissions = new(homeAuthoring ? [Permissions.Assistant.Use, Permissions.Forms.Manage] : [Permissions.Assistant.Use],
+            new Dictionary<Guid, IReadOnlyList<string>>(), [Permissions.Assistant.Use]) { TenantId = tenantId };
         public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Assigned);
         public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Organization);
         public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Organization);

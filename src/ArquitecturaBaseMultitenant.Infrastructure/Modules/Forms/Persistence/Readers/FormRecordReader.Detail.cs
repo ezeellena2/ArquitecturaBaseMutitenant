@@ -30,6 +30,7 @@ internal sealed partial class FormRecordReader
                            {
                                Row = row,
                                record.SourceKey,
+                               record.SourceDocumentId,
                                record.CorrectionOfRecordId,
                                record.SuggestedByRecordId,
                                HasSuggestions = context.Set<FormRecord>().Any(next => next.TenantId == tenantId
@@ -68,6 +69,7 @@ internal sealed partial class FormRecordReader
         return new FormRecordDetailRow(found.Row, sourceKey, found.TitlesJson, values)
         {
             SupersededBy = found.SupersededBy,
+            SourceDocumentId = found.SourceDocumentId,
             PreviousRevisionId = found.PreviousRevisionId,
             PreviousApproval = found.PreviousApproval,
             PreviousHasPdf = found.PreviousHasPdf,

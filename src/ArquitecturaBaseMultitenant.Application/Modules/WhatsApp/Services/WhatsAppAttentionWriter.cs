@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Dentro de la entrada, decide el modo efectivo antes de agregar el mensaje y conserva sus transiciones.</summary>
 internal sealed class WhatsAppAttentionWriter(IWhatsAppAttentionRepository settings, IWhatsAppChatRepository chats,
     WhatsAppModulePolicy modules, WhatsAppAttentionBotWriter bot, WhatsAppAssistantTurnIssuer assistantTurns,
-    WhatsAppAssistantButtonWriter assistantButtons, WhatsAppAssistantMenuGuard menu)
+    WhatsAppAssistantButtonWriter assistantButtons, WhatsAppAssistantMenuGuard menu, WhatsAppDocumentChoiceWriter documents)
 {
     internal async Task<bool> ApplyInboundAsync(WhatsAppChat chat, bool created, bool startsWithBot,
         DateTime occurredAtUtc, CancellationToken ct)
@@ -36,11 +36,17 @@ internal sealed class WhatsAppAttentionWriter(IWhatsAppAttentionRepository setti
         await bot.RespondAsync(context, chat, customer, startsWithBot, occurredAtUtc, unsubscribe, ct, enablesMenu, assistantMenu);
     }
 
+    internal Task<bool> TryAuthoringButtonAsync(WhatsAppChat chat, WhatsAppAuthoringButtonContext button, DateTime nowUtc, CancellationToken ct) =>
+        assistantButtons.TryAuthoringAsync(chat, button, nowUtc, ct);
+
+    internal Task<bool> TryDocumentChoiceAsync(WhatsAppChat chat, WhatsAppInboundChannel channel, WhatsAppAuthoringButtonContext button,
+        DateTime nowUtc, CancellationToken ct) => documents.TryApplyAsync(chat, channel, button.ReplyId, button.WasAssistant, nowUtc, ct);
+
     internal async Task ScheduleAssistantAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage received,
-        string? replyId, DateTime nowUtc, CancellationToken ct)
+        WhatsAppAuthoringButtonContext button, DateTime nowUtc, CancellationToken ct)
     {
-        if (chat.AssistantTeamMenuOutboxId is null && !WhatsAppOptOutPolicy.IsOptOut(received.Text, replyId) &&
-            await assistantButtons.ShouldScheduleAsync(chat, received.Id, replyId, nowUtc, ct))
+        if (chat.AssistantTeamMenuOutboxId is null && !WhatsAppOptOutPolicy.IsOptOut(received.Text, button.ReplyId) &&
+            await assistantButtons.ShouldScheduleAsync(chat, received.Id, button, nowUtc, ct))
             await assistantTurns.ScheduleAsync(organizationId, chat, received, nowUtc, ct);
     }
 }

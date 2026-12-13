@@ -35,7 +35,7 @@ internal sealed class FormCatalogSpreadsheet : IFormCatalogSpreadsheet
             SkipBlankRows: true,
             FailWhenRowsExceedMax: true,
             RequireHeaderRow: false,
-            ComputeSha256: true);
+            ComputeSha256: true) { IncludeFirstRowAsData = limits.IncludeFirstRowAsData };
 
         var read = await TabularSpreadsheet.ReadAsync(fileName, content, options, ct);
         return read.Status switch

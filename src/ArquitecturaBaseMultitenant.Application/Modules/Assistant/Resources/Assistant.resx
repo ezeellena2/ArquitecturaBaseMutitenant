@@ -52,4 +52,10 @@
   <data name="Tool.org_form_record_columns" xml:space="preserve"><value>Consultar preguntas y columnas de respuestas</value></data>
   <data name="Tool.org_form_record_search" xml:space="preserve"><value>Buscar respuestas de un formulario</value></data>
   <data name="Tool.org_form_record" xml:space="preserve"><value>Consultar una respuesta sellada</value></data>
+  <data name="Tool.read_forms" xml:space="preserve"><value>Leé el nombre y las preguntas de los formularios disponibles, sin respuestas.</value></data>
+  <data name="Tool.read_catalogs" xml:space="preserve"><value>Leé los nombres y los campos de los catálogos activos, sin opciones.</value></data>
+  <data name="Tool.propose_form" xml:space="preserve"><value>Prepará un borrador de formulario para que la persona lo revise.</value></data>
+  <data name="Tool.propose_catalog" xml:space="preserve"><value>Prepará un catálogo para que la persona lo revise.</value></data>
+  <data name="Tool.decline_authoring" xml:space="preserve"><value>Comprobá si no podés preparar lo pedido por falta de permiso o porque ya existe.</value></data>
+  <data name="Tool.request_home_authoring" xml:space="preserve"><value>Si la persona pide crear un formulario o un catálogo, o cambiar el último borrador, llamá esta herramienta antes de responder. Elegí sólo su intención. No la uses para consultas comunes ni por leer la palabra formulario o catálogo, sola o dentro de un archivo. Nunca armes ni modifiques el borrador vos.</value></data>
 </root>

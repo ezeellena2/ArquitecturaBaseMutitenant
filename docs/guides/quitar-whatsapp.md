@@ -65,6 +65,8 @@ Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grup
 
 | Qué queda afuera | Qué hacés |
 |---|---|
+| `Api.IntegrationTests/Modules/Integrations/McpActionWriterRegistrationTests.cs` | Sacá `AddWhatsAppModule()` y el `using` de `Api.Modules.WhatsApp`. Conservá la guarda de escritores MCP duplicados con los módulos instalados. |
+| `Api.IntegrationTests/TestFeatures/AssistantActions/FormDocumentActionScenarios.cs` y `Api.IntegrationTests/Modules/Assistant/AssistantActionContractTests.cs` | Retirá los escenarios con las bandejas de WhatsApp y su prueba de acceso por bandeja. |
 | `Api.IntegrationTests/Features/TenantFeatureMultipleSourcesTests.cs` | Sacás el caso `WhatsApp_policy_without_a_session_reads_every_row_of_its_organization_only`, su ayudante `IsWhatsAppEnabledAsync` y los dos `using` de WhatsApp. |
 | `Api.IntegrationTests/Tenancy/WhatsAppChatContentIsolationTests.cs` y `Api.IntegrationTests/Tenancy/WhatsAppChatRetentionUnreadableAdversarialTests.cs` | Los borrás: prueban el cifrado y la purga de los chats. |
 | `Api.IntegrationTests/Modules/Assistant/AiKeyRingWhatsAppInboundTests.cs` | Lo borrás: prueba la cola de entrada de WhatsApp con otro anillo. |

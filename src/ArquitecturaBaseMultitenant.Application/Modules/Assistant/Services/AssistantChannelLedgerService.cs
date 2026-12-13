@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter channel, AssistantAgentSimulationWriter preview,
-    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantChannelLedgerService> logger) : IAssistantChannelLedgerService, IAssistantSpeechLedgerService
+    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantChannelLedgerService> logger) : IAssistantChannelLedgerService, IAssistantChannelWorkLedgerService
 {
     public Task<Result<AssistantTurnWork>> AdmitAsync(ConversationTurn turn, AssistantFinancialBinding binding,
         AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct) =>
@@ -41,13 +41,37 @@ internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter c
         OperationLog.RunAsync(logger, clock, "AssistantChannelBegin", () => unitOfWork.ExecuteInTransactionAsync(
             token => channel.BeginAsync(turn, binding, token), CommitPolicy.OnSuccess, ct));
 
+    public Task<Result> BeginAuthoringCallAsync(ConversationTurn turn, AssistantFinancialBinding binding, Guid lease, int sequence,
+        CancellationToken ct) => OperationLog.RunAsync(logger, clock, "AssistantChannelBeginAuthoring", () => unitOfWork.ExecuteInTransactionAsync(
+            token => channel.BeginAuthoringCallAsync(AssistantChannelWorkIdentity.From(turn), binding, lease, sequence, token),
+            CommitPolicy.OnSuccess, ct));
+
+    public Task<Result> SettleAuthoringCallAsync(ConversationTurn turn, AssistantFinancialBinding binding, Guid lease, int sequence,
+        AssistantCallUsage? counts, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "AssistantChannelSettleAuthoring", () => unitOfWork.ExecuteInTransactionAsync(
+            token => channel.SettleAuthoringCallAsync(AssistantChannelWorkIdentity.From(turn), binding, lease, sequence, counts, token),
+            CommitPolicy.OnSuccess, ct));
+
+    public Task<Result> FinishAuthoringAsync(ConversationTurn turn, AssistantFinancialBinding binding, Guid lease, bool succeeded,
+        CancellationToken ct) => OperationLog.RunAsync(logger, clock, "AssistantChannelFinishAuthoring", () => unitOfWork.ExecuteInTransactionAsync(
+            token => channel.FinishAuthoringAsync(AssistantChannelWorkIdentity.From(turn), binding, lease, succeeded, token),
+            CommitPolicy.OnSuccess, ct));
+
     public Task<Result> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
         bool validProposal, CancellationToken ct) =>
         FinishCoreAsync(AssistantChannelWorkIdentity.From(turn), binding, response, validProposal, ct);
 
-    public Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
-        bool validProposal, CancellationToken ct) =>
-        FinishCoreAsync(turn, binding, response, validProposal, ct);
+    public Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
+        AssistantChannelProviderResponse response, bool succeeded, CancellationToken ct) =>
+        FinishCoreAsync(turn, binding, response, succeeded, ct);
+
+    public Task<Result<string?>> ReplayDocumentAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, CancellationToken ct) =>
+        OperationLog.RunAsync<string?>(logger, clock, "AssistantChannelReplayDocument", () => channel.ReplayDocumentAsync(turn, binding, ct));
+
+    public Task<Result> FinishDocumentAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
+        string? validatedResult, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "AssistantChannelFinishDocument", () => unitOfWork.ExecuteInTransactionAsync(
+            token => channel.FinishAsync(turn, binding, response, validatedResult is not null, token, validatedResult), CommitPolicy.OnSuccess, ct));
 
     private Task<Result> FinishCoreAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
         bool validProposal, CancellationToken ct) =>

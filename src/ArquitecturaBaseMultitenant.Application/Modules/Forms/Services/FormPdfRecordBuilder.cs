@@ -36,7 +36,7 @@ internal sealed class FormPdfRecordBuilder(IFormRecordRepository records, IFormR
         var brand = design.IncludeOrganizationHeader ? await organizations.BuildAsync(ct) : null;
         var approver = design.IncludeApprover ? await ApproverAsync(record.Id, ct) : null;
         return new FormPdfRecord(design, brand, FormRecord.FormatDisplayNumber(form.Prefix, record.Number), record.SubmittedAtUtc,
-            await TimeZoneAsync(record, ct), questions, values, summaries, approver);
+            await TimeZoneAsync(record, ct), questions, values, summaries, approver) { RecordId = record.Id };
     }
 
     private async Task<string?> ApproverAsync(Guid recordId, CancellationToken ct)

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -21,6 +22,17 @@ internal interface IAssistantActionPreparationSource : IAssistantActionSaveSourc
 
     protected Task<Result<AssistantActionSaveRequest>> PrepareSaveAsync(AssistantActionResolution resolution, uint? expectedVersion, bool writing,
         CancellationToken cancellationToken);
+}
+
+/// <summary>Una fuente de acciones que resuelve un destino sin pedir campos ni presentar opciones.</summary>
+internal interface IAssistantActionWithoutFieldsSource : IAssistantActionPreparationSource
+{
+    Task<Result<PagedResult<AssistantActionChoiceRow>>> IAssistantActionSource.ListChoicesAsync(AssistantActionChoiceRequest request,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(Result.Failure<PagedResult<AssistantActionChoiceRow>>(AssistantActionInputs.Invalid(request.Field, ValidationError.ErrorCode)));
+
+    Task<Result<IReadOnlyList<AssistantActionField>>> IAssistantActionSource.ReadTargetFieldsAsync(AssistantActionDefinition action,
+        string target, CancellationToken cancellationToken) => Task.FromResult(Result.Success<IReadOnlyList<AssistantActionField>>([]));
 }
 
 /// <summary>El mismo pedido de la ruta HTTP y la empresa a la que aplica, cuando la acción resuelve una.</summary>

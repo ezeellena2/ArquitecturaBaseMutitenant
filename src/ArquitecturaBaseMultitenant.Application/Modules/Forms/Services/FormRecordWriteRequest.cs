@@ -7,6 +7,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed record FormRecordWriteRequest(StructuredRecordCapture Capture, Guid? WebKey = null)
 {
     public string Channel => WebKey is null ? FormRecord.WhatsAppChannel : FormRecord.WebChannel;
+    public FormReviewedDocumentCapture? ReviewedDocument { get; init; }
+    public FormDocumentCaptureSource? AutomaticDocument { get; init; }
 
     public override string ToString() => nameof(FormRecordWriteRequest);
 }

@@ -4,13 +4,15 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integ
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository channels, IAssistantTurnRepository turns,
-    AssistantLimitGuard limits, AssistantUsageWriter usage, AssistantChannelWorkFinalizer finalizer, AssistantTurnSignalIssuer signals, IOptions<AssistantOptions> options, TimeProvider clock)
+    AssistantLimitGuard limits, AssistantUsageWriter usage, AssistantChannelWorkFinalizer finalizer, AssistantTurnSignalIssuer signals, IOptions<AssistantOptions> options, TimeProvider clock,
+    IAssistantDocumentWorkResultRepository documentResults)
 {
     internal async Task<Result<AssistantTurnWork>> AdmitAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
         AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct)
@@ -31,15 +33,17 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
         var previous = active ?? await turns.GetWorkAsync(turn.TurnId, true, ct);
         if (previous is not null)
         {
-            if (!Matches(previous, binding)) return AssistantErrors.TurnNotFound;
+            if (!Matches(previous, binding) || previous.OffersChannelAuthoring() != model.OffersAuthoring)
+                return AssistantErrors.TurnNotFound;
             return previous;
         }
 
         var admitted = await limits.ReserveAsync(new AssistantFinanceAdmission(turn.TurnId, binding, model.Binding.Mode, 0,
-            model.Budget, place.TimeZoneId, model.Price, null), ct);
+            model.Budget, place.TimeZoneId, model.Price, null, model.OffersAuthoring), ct);
         if (admitted.IsFailure) return admitted.Error;
         var work = AssistantTurnWork.CreateChannel(turn.TurnId, binding, place.Culture, place.TimeZoneId, model.Binding.ModelId,
-            model.Binding.ProviderModelId, model.Binding.Effort.ToString(), admitted.Value.Funding, now, now.Add(options.Value.TurnTimeout));
+            model.Binding.ProviderModelId, model.Binding.Effort.ToString(), admitted.Value.Funding, now, now.Add(options.Value.TurnTimeout),
+            model.OffersAuthoring);
         var trace = turn.TraceParent ?? (Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity ? activity.Id : null);
         if (trace is { Length: AssistantTurnWork.TraceParentLength } && ActivityContext.TryParse(trace, null, out _))
             work.RecordTrace(trace);
@@ -52,7 +56,7 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
     {
         await channels.LockAsync(turn.ChannelId, turn.ChannelConversationId, ct);
         var work = await turns.GetWorkAsync(turn.TurnId, true, ct);
-        if (work is null || !Matches(work, binding)) return AssistantErrors.TurnNotFound;
+        if (work is null || !Matches(work, binding) || work.OffersChannelAuthoring()) return AssistantErrors.TurnNotFound;
         var now = clock.GetUtcNow().UtcDateTime;
         if (work.IsTerminal || work.CallStarted || work.DeadlineAtUtc <= now
             || !work.Claim(Guid.NewGuid(), now, options.Value.LeaseDuration))
@@ -64,13 +68,90 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
         return Result.Success();
     }
 
+    internal async Task<Result<string?>> ReplayDocumentAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, CancellationToken ct)
+    {
+        var work = await turns.GetWorkAsync(turn.TurnId, false, ct);
+        if (work is null) return Result.Success<string?>(null);
+        if (!Matches(work, binding) || work.OffersChannelAuthoring()) return AssistantErrors.TurnNotFound;
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (!work.IsTerminal)
+            return work.CallStarted && work.DeadlineAtUtc > now ? ConversationAgentErrors.Retryable : Result.Success<string?>(null);
+        if (work.Status != AssistantTurnStatus.Complete
+            || await documentResults.FindAsync(turn.TurnId, now, ct) is not { } stored) return ConversationAgentErrors.Uncertain;
+        return stored;
+    }
+
     internal async Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
-        AssistantChannelProviderResponse response, bool validProposal, CancellationToken ct)
+        AssistantChannelProviderResponse response, bool validProposal, CancellationToken ct, string? validatedDocument = null)
     {
         await channels.LockAsync(turn.ChannelId, turn.ChannelConversationId, ct);
         var work = await turns.GetWorkAsync(turn.TurnId, true, ct);
-        if (work is null || !Matches(work, binding)) return AssistantErrors.TurnNotFound;
-        return await finalizer.FinishAsync(work, binding, response, validProposal, ct);
+        if (work is null || !Matches(work, binding) || work.OffersChannelAuthoring()) return AssistantErrors.TurnNotFound;
+        var settled = await finalizer.FinishAsync(work, binding, response, validProposal, ct);
+        if (settled.IsSuccess && validatedDocument is not null)
+            documentResults.Add(turn.TurnId, validatedDocument, clock.GetUtcNow().UtcDateTime);
+        return settled;
+    }
+
+    internal async Task<Result> BeginAuthoringCallAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
+        Guid lease, int sequence, CancellationToken ct)
+    {
+        var work = await LockAuthoringAsync(turn, binding, ct);
+        if (work is null) return AssistantErrors.TurnNotFound;
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (work.IsTerminal || work.StopRequested || work.CallStarted || work.DeadlineAtUtc <= now
+            || sequence != work.CallSequence + 1 || sequence > AssistantTechnicalLimits.MaxCallsPerTurn)
+            return AssistantErrors.TurnInProgress;
+        if (sequence == 1)
+        {
+            if (!work.Claim(lease, now, options.Value.LeaseDuration)) return AssistantErrors.TurnInProgress;
+        }
+        else if (work.LeaseId != lease || work.LeaseExpiresAtUtc <= now)
+        {
+            return AssistantErrors.TurnInProgress;
+        }
+        var call = await usage.BeginCallAsync(binding, turn.TurnId, sequence, false, ct, authoring: true);
+        if (call.IsFailure) return call.Error;
+        if (!call.Value.IsNew) return AssistantErrors.TurnInProgress;
+        work.BeginCall(sequence);
+        work.Renew(now, options.Value.LeaseDuration);
+        return Result.Success();
+    }
+
+    internal async Task<Result> SettleAuthoringCallAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
+        Guid lease, int sequence, AssistantCallUsage? counts, CancellationToken ct)
+    {
+        var work = await LockAuthoringAsync(turn, binding, ct);
+        if (work is null) return AssistantErrors.TurnNotFound;
+        if (work.IsTerminal || !work.CallStarted || work.CallSequence != sequence || work.LeaseId != lease)
+            return AssistantErrors.TurnInProgress;
+        if (counts is not null)
+        {
+            var settled = await usage.RecordUsageAsync(binding, work.Id, sequence, counts, ct, authoring: true);
+            if (settled.IsFailure) return settled;
+        }
+        work.EndCall();
+        work.Renew(clock.GetUtcNow().UtcDateTime, options.Value.LeaseDuration);
+        return Result.Success();
+    }
+
+    internal async Task<Result> FinishAuthoringAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
+        Guid lease, bool succeeded, CancellationToken ct)
+    {
+        var work = await LockAuthoringAsync(turn, binding, ct);
+        if (work is null) return AssistantErrors.TurnNotFound;
+        var unclaimedReservation = !succeeded && work.LeaseId is null && work.CallSequence == 0;
+        if (work.IsTerminal || work.LeaseId != lease && !unclaimedReservation || succeeded && work.CallStarted)
+            return AssistantErrors.TurnInProgress;
+        return await finalizer.FinishAsync(work, binding, new(null, null, null), succeeded, ct);
+    }
+
+    private async Task<AssistantTurnWork?> LockAuthoringAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
+        CancellationToken ct)
+    {
+        await channels.LockAsync(turn.ChannelId, turn.ChannelConversationId, ct);
+        var work = await turns.GetWorkAsync(turn.TurnId, true, ct);
+        return work?.OffersChannelAuthoring() == true && Matches(work, binding) ? work : null;
     }
 
     internal async Task<Result> ExpireAsync(AssistantChannelExpiryRow expired, CancellationToken ct)
@@ -84,5 +165,6 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
 
     private static bool Matches(AssistantTurnWork work, AssistantFinancialBinding binding) =>
         work.OwnerUserId is null && work.ScopeTenantId == binding.ScopeTenantId && work.ChannelId == binding.ChannelId
-        && work.ChannelConversationId == binding.ChannelConversationId && work.EngineVersion == AssistantTurnWork.CurrentEngineVersion;
+        && work.ChannelConversationId == binding.ChannelConversationId
+        && work.EngineVersion is AssistantTurnWork.ChannelEngineVersion or AssistantTurnWork.ChannelAuthoringEngineVersion;
 }

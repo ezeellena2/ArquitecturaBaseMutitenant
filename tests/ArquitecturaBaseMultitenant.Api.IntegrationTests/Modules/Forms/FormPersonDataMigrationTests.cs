@@ -77,7 +77,7 @@ public sealed class FormPersonDataMigrationTests
     [Fact]
     public async Task Down_refuses_to_lose_a_data_item_or_a_value_and_goes_back_and_up_without_them()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         var (tenantId, _) = await TwoOrganizationsAsync(factory);
         var dataId = await AddDataAsync(factory, tenantId, "zona", "Centro");

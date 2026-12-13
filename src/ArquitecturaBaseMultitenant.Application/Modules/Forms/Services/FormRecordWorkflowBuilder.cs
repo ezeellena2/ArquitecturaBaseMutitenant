@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -9,16 +11,24 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRespondentResolver respondents,
-    FormActionRetryGuard retry, FormApprovalAccessGuard approvals, ICurrentUser viewer, IPayloadProtector protector)
+    FormActionRetryGuard retry, FormApprovalAccessGuard approvals, ICurrentUser viewer, IPayloadProtector protector,
+    IFormDocumentReviewReader documentReviews, IStructuredInboxAccess inboxes)
 {
     internal async Task<FormRecordWorkflowResponse> BuildAsync(FormRecordWorkflowRow row, FormRuleSet? revision,
         IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow> deliveries, CursorResult<FormWorkflowDeliveryEventRow> events,
         CancellationToken ct)
     {
         var definitions = (revision?.ReadRules() ?? []).SelectMany(rule => rule.Actions).ToDictionary(action => action.Id, action => action.Definition);
-        var context = await LoadContextAsync(row, definitions, deliveries, events.Items, ct);
+        var document = row.Record.SourceDocumentId is { } documentId ? await documentReviews.FindAsync(documentId, ct) : null;
+        var context = await LoadContextAsync(row, definitions, deliveries, events.Items, document?.ReviewedByUserId, ct);
         var approval = await DescribeApprovalAsync(row, context, ct);
-        var activity = new List<FormWorkflowActivityResponse>(row.Executions.Count + 3);
+        var activity = new List<FormWorkflowActivityResponse>(row.Executions.Count + 4);
+        if (document is { ReviewedAtUtc: { } passedAt, ReviewedByUserId: { } passedBy })
+        {
+            var detail = await inboxes.CanAttendAsync(document.SourceInbox, ct) ? (Guid?)document.Id : null;
+            activity.Add(History(FormWorkflowMoment.Received, FormWorkflowActivityKind.DocumentPass, passedAt, Actor(context, passedBy), null)
+                with { DocumentId = detail });
+        }
         AddDecisions(row, approval, context, activity);
         foreach (var execution in row.Executions)
             activity.Add(await DescribeActionAsync(row.Record, execution, definitions.GetValueOrDefault(execution.ActionId), context, ct));
@@ -34,11 +44,12 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
 
     private async Task<WorkflowContext> LoadContextAsync(FormRecordWorkflowRow row, IReadOnlyDictionary<Guid, FormRuleAction> definitions,
         IReadOnlyDictionary<Guid, FormActionRecipientDeliveryRow> deliveries, IReadOnlyList<FormWorkflowDeliveryEventRow> events,
-        CancellationToken ct)
+        Guid? passedBy, CancellationToken ct)
     {
         var roleIds = definitions.Values.Select(RoleId).Prepend(row.Approval?.RoleId).OfType<Guid>().Distinct().ToArray();
         var roleRows = roleIds.Length == 0 ? [] : await roles.ListByIdsAsync(roleIds, ct);
-        var names = await respondents.FindNamesAsync(NamesToRead(row, deliveries, events), ct);
+        var names = await respondents.FindNamesAsync(NamesToRead(row, deliveries, events)
+            .Append((FormRespondentKind.Member, passedBy)), ct);
         var canRetry = FormActionRetryGuard.IsCurrent(row.Record) && await retry.FindActorAsync(ct) is not null
             && await retry.IsModuleEnabledAsync(ct);
         return new WorkflowContext(roleRows.ToDictionary(role => role.Id, role => role.Name), names, deliveries,
@@ -51,7 +62,7 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
         var record = row.Record;
         var canDecide = approval.State == FormApprovalState.Open && record.State == FormRecordState.PendingApproval
             && FormActionRetryGuard.IsCurrent(record) && viewer.UserId is { } userId
-            && (approval.SubmitterMayDecide || (record.RespondentUserId != userId && record.CorrectedByUserId != userId))
+            && !approval.Excludes(userId, record)
             && await approvals.FindViewerAsync(userId, canReadRecords: true, ct) is { } allowed && allowed.RoleIds.Contains(approval.RoleId);
         var name = context.RoleNames.GetValueOrDefault(approval.RoleId) ?? UnknownName();
         var decidedBy = approval.DecidedAtUtc is { } atUtc ? new FormWorkflowActorResponse(Actor(context, approval.DecidedByUserId), atUtc) : null;

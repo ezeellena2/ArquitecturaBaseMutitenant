@@ -60,8 +60,11 @@ public static class AssistantModule
         services.AddScoped<IAssistantAgentRepository>(provider => provider.GetRequiredService<AssistantAgentRepository>());
         services.AddScoped<IAssistantAgentSnapshotReader>(provider => provider.GetRequiredService<AssistantAgentRepository>());
         services.AddScoped<IAssistantChannelWorkRepository, AssistantChannelWorkRepository>();
+        services.AddScoped<IAssistantDocumentWorkResultRepository, AssistantDocumentWorkResultRepository>();
         services.AddScoped<IAssistantChannelProvider, AnthropicAssistantChannelProvider>();
+        services.AddScoped<IAssistantChannelAuthoringProvider, AnthropicAssistantChannelProvider>();
         services.AddScoped<IChannelCapabilityReadOnlyScope, CapabilityReadOnlyScope>();
+        services.AddScoped<ILinkedChannelCapabilityReadOnlyScope, CapabilityReadOnlyScope>();
         services.AddScoped<IAssistantModelRepository, AssistantModelRepository>();
         services.AddScoped<IAssistantModelReader, AssistantModelReader>();
         services.AddScoped<IAssistantFinanceRepository, AssistantFinanceRepository>();
@@ -96,6 +99,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantSpeechClient, OpenAiSpeechClient>();
         services.AddScoped<IModuleDataSeedContributor, AssistantSpeechModelSeed>();
         services.AddScoped<IAssistantAttachmentRepository, AssistantAttachmentRepository>();
+        services.AddScoped<IAssistantAudioRepository, AssistantAudioRepository>();
         services.AddScoped<IAssistantAttachmentContentReader, AssistantAttachmentContentReader>();
         services.AddScoped<IAssistantExportRenderer, Export.AssistantExportRenderer>();
         services.AddScoped<IAssistantRetentionRepository, AssistantRetentionRepository>();

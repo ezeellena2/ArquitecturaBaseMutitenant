@@ -93,9 +93,7 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
                 : null;
             var original = owners[inbound.Sender];
             var kind = inbound.Text is not null && text is null ? WhatsAppMessageKind.Authentication : inbound.Kind;
-            var encryptedText = inbound.Location is { } point && route.OrganizationId is { } locationOrg
-                ? protector.Protect(WhatsAppFlowLocationPayload.Write(point), locationOrg)
-                : text is null ? null : protector.Protect(text);
+            var encryptedText = ProtectInbound(inbound, route.OrganizationId, text);
             var message = WhatsAppMessage.Create(inbound.PhoneNumberId, inbound.Wamid, WhatsAppMessage.InboundEventType, WhatsAppMessageDirection.Inbound,
                 kind, WhatsAppMessageStatus.Pending, inbound.OccurredAtUtc, nowUtc, contact.Id,
                 encryptedText, originalUserId: original?.UserId,
@@ -105,6 +103,19 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
             RecordMedia(message, inbound.Media, route.OrganizationId);
             messages.Add(message);
         }
+    }
+
+    private string? ProtectInbound(WhatsAppWebhookMessage inbound, Guid? organizationId, string? text)
+    {
+        if (organizationId is { } organization)
+        {
+            if (inbound.Location is { } point)
+                return protector.Protect(WhatsAppFlowLocationPayload.Write(new WhatsAppSharedLocation(
+                    point.Latitude, point.Longitude, point.AccuracyMeters, inbound.LocationAddress)), organization);
+            if (inbound.SharedContact is { } contact)
+                return protector.Protect(WhatsAppFlowLocationPayload.Write(contact), organization);
+        }
+        return text is null ? null : protector.Protect(text);
     }
 
     private async Task WriteEchoesAsync(IReadOnlyList<WhatsAppWebhookEcho> echoes,

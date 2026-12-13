@@ -518,6 +518,9 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
 
         public Task<Result> CompleteCleanupAsync(Guid id, CancellationToken ct) => inner.CompleteCleanupAsync(id, ct);
 
+        public Task<Result<int>> PurgeUnboundAudioAsync(Guid requestId, DateTime beforeUtc, CancellationToken ct) =>
+            inner.PurgeUnboundAudioAsync(requestId, beforeUtc, ct);
+
         public Task<Result<int>> PurgeUnboundAttachmentAsync(AssistantUnboundAttachmentRetentionRow candidate, CancellationToken ct) =>
             candidate.Id == failOnAttachment
                 ? throw new InvalidOperationException("Simulated pending attachment purge failure.")

@@ -130,18 +130,22 @@ public sealed class ConversationAgentContractTests
     }
 
     [Fact]
-    public void Personal_message_schema_keeps_assistant_actions_and_transcripts_out()
+    public void Personal_message_schema_keeps_assistant_actions_transcripts_and_document_details_out()
     {
         using var contract = ReadContract();
         var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
         var organization = schemas.GetProperty("WhatsAppChatMessageResponse").GetProperty("properties");
         var personal = schemas.GetProperty("PersonalWhatsAppChatMessageResponse").GetProperty("properties");
-        Assert.True(organization.TryGetProperty("assistantActionId", out _));
-        Assert.True(organization.TryGetProperty("transcript", out _));
-        Assert.True(organization.TryGetProperty("transcriptionFailed", out _));
-        Assert.False(personal.TryGetProperty("assistantActionId", out _));
-        Assert.False(personal.TryGetProperty("transcript", out _));
-        Assert.False(personal.TryGetProperty("transcriptionFailed", out _));
+        foreach (var field in new[] { "assistantActionId", "transcript", "transcriptionFailed", "sharedContact", "documentAction" })
+        {
+            Assert.True(organization.TryGetProperty(field, out _), field);
+            Assert.False(personal.TryGetProperty(field, out _), field);
+        }
+
+        var organizationForm = schemas.GetProperty("WhatsAppChatMessageFormResponse").GetProperty("properties");
+        var personalForm = schemas.GetProperty("PersonalWhatsAppChatMessageFormResponse").GetProperty("properties");
+        Assert.True(organizationForm.TryGetProperty("documentPrefill", out _));
+        Assert.False(personalForm.TryGetProperty("documentPrefill", out _));
     }
 
     private static JsonDocument ReadContract() =>

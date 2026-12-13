@@ -15,6 +15,7 @@ public enum LiveNoticeKind
     FormPublicationNotification,
     IntegrationCredentialExpiry,
     FormWorkflowNotification,
+    FormDocumentChanged,
 }
 
 public enum LiveNoticeAudience

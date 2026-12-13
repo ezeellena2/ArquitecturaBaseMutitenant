@@ -25,6 +25,9 @@ public sealed partial record QueuedMessageDefinition(
 {
     public const string DefaultQueue = "work";
 
+    /// <summary>Resuelve la clase del tenant antes de consumir un trabajo que la necesita para acceder a datos privados.</summary>
+    public bool ResolvesTenantKind { get; init; }
+
     /// <summary>El plazo más largo que admite <see cref="ExecutionTimeout"/>: un día, muy por debajo del tope de los timers.</summary>
     public static readonly TimeSpan MaxExecutionTimeout = TimeSpan.FromDays(1);
 

@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Declara el trabajo durable de WhatsApp con colas dedicadas para adjuntos y turnos del Asistente (ADR 0076 §4).
+/// Declara el trabajo durable de WhatsApp y reserva su propia cola para las descargas de adjuntos (ADR 0076 §4).
 /// </summary>
 internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContributor
 {
@@ -23,7 +23,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: true,
             queue: "whatsapp",
-            executionTimeout: TimeSpan.FromMinutes(2)),
+            executionTimeout: TimeSpan.FromMinutes(2)) with { ResolvesTenantKind = true },
         QueuedMessageDefinition.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",
             DefaultRetries,
@@ -36,6 +36,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
         QueuedMessageDefinition.For<TranscribeWhatsAppChatAudio>(
             "whatsapp.transcribe-chat-audio", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: TimeSpan.FromMinutes(2)),
+        QueuedMessageDefinition.For<PrepareWhatsAppFormDocument>("whatsapp.prepare-form-document",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName) with { ResolvesTenantKind = true },
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             DefaultRetries,

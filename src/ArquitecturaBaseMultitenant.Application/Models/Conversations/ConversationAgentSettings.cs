@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Conversations;
 
-public enum ConversationActionKind { OfferForm, ExactReply, AnswerFromKnowledge, AskButtons, Handoff, Ignore }
+public enum ConversationActionKind { OfferForm, ExactReply, AnswerFromKnowledge, AskButtons, Handoff, Ignore, ProposeAuthoring }
 public enum ConversationCaseAudience { Customers, Internal, Both }
 public enum ConversationInputKind { Any, Text, Audio, Document }
 public enum ConversationBusinessDayState { Unknown, Open, Closed, AllDay }

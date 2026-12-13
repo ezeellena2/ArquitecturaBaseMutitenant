@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 /// <summary>
@@ -13,8 +14,18 @@ public sealed record WhatsAppInboundContext(WhatsAppMessage Message, WhatsAppCon
 {
     internal (WhatsAppChatBase Chat, Guid? PreviousTeamId, DateTime? PreviousWaitingSinceUtc)? WaitingChange { get; set; }
 
+    internal WhatsAppAuthoringSender? AuthoringSender => Message.OriginalUserId is { } owner && OriginalMethodOwned
+        && OriginalMethodVerifiedAtUtc is { } verified && OriginalAccount is { Status: UserStatus.Active, IsPlatformOperator: false } account
+        && account.Id == owner ? new(owner, verified) : null;
+
     public override string ToString() => nameof(WhatsAppInboundContext);
 }
+internal sealed record WhatsAppAuthoringSender(Guid UserId, DateTime VerifiedAtUtc);
+internal sealed record WhatsAppAuthoringButtonContext(string? ReplyId, bool WasAssistant, WhatsAppAuthoringSender? Sender)
+{
+    public override string ToString() => nameof(WhatsAppAuthoringButtonContext);
+}
+
 /// <summary>Una entrada reclamada; con organización, se procesa dentro de su alcance (decisión 4 de la E11). <c>IsFlowReply</c> encamina <c>nfm_reply</c> sin pasar por el bot (E14, §6.7).</summary>
 public sealed record WhatsAppInboundClaim(Guid MessageId, Guid LeaseId, Guid? OrganizationId = null, bool IsFlowReply = false);
 /// <summary>El número que recibió la entrada; la organización es null en el de Plataforma.</summary>

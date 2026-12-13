@@ -18,7 +18,7 @@ public sealed class CapabilityCoverageTests
 
         Assert.NotEmpty(covered);
         var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes())
-            .Concat(AssistantChannelRoutes()).ToHashSet(Routes);
+            .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes()).ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions.Keys, Routes));
         Assert.True(exemptions.Keys.Except(httpOnlyRoutes, Routes).Count() <= 105,
             "The historical MCP exception list may only shrink.");
@@ -87,6 +87,25 @@ public sealed class CapabilityCoverageTests
         "POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/retry",
         "POST api/organization/forms/{id}/records/{recordid}/executions/{executionid}/recipients/{recipientid}/retry",
         "POST api/organization/forms/templates/{id}/use",
+        "POST api/organization/forms/catalogs/{id}/approval",
+    ];
+
+    // E25: las consultas llevan filtros privados y las decisiones conservan a la persona de la bandeja o del chat.
+    private static IReadOnlyList<string> FormDocumentReviewRoutes() =>
+    [
+        "POST api/organization/assistant/audio",
+        "POST api/organization/forms/assistant-proposals",
+        "POST api/organization/forms/catalogs/assistant-proposals",
+        "POST api/organization/forms/documents/search",
+        "POST api/organization/forms/documents/facets",
+        "POST api/organization/forms/documents/options/senders",
+        "PUT api/organization/forms/documents/{id}",
+        "POST api/organization/forms/documents/{id}/reading",
+        "POST api/organization/forms/documents/{id}/discard",
+        "POST api/organization/forms/documents/{id}/reopen",
+        "POST api/organization/forms/documents/{id}/record",
+        "POST api/organization/forms/documents/{id}/form-proposal",
+        "POST api/organization/forms/documents/{id}/form-drafts",
     ];
 
     private static IEnumerable<string> AssistantChannelRoutes()

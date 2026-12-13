@@ -24,7 +24,7 @@ public sealed class AssistantPolicyDeadColumnsMigrationTests
     public async Task Up_drops_only_the_dead_columns_and_down_brings_them_back_empty()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new WebApplicationFactoryClientOptions
         { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

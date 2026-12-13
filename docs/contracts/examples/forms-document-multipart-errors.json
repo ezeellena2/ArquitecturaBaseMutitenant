@@ -1,0 +1,56 @@
+{
+  "examples": [
+    {
+      "name": "No se puede pasar el documento con una respuesta repetida",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá las respuestas marcadas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Entry.AnswersInvalid"
+      }
+    },
+    {
+      "name": "La ubicación corregida del documento queda fuera del rango",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá la ubicación y volvé a pedirla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.LocationInvalid",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000001": [
+            "Revisá la ubicación y volvé a pedirla."
+          ]
+        }
+      }
+    },
+    {
+      "name": "El correo corregido del documento no tiene formato de correo",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/record",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "El email no es válido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Users.Email.Invalid",
+        "errors": {
+          "questions.00000000-0000-4000-8000-000000000002": [
+            "El email no es válido."
+          ]
+        }
+      }
+    }
+  ]
+}

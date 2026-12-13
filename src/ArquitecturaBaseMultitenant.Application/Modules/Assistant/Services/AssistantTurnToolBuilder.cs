@@ -3,6 +3,8 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.AI;
@@ -11,17 +13,31 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, AssistantActionTools actions, AssistantConversationPolicy policy,
-    IExecutionActorContext actors, AssistantReportBuilder reports)
+    IExecutionActorContext actors, AssistantReportBuilder reports, AssistantAuthoringTools authoring, AssistantTurnAuthoringResolver authoringFiles)
 {
     /// <summary>
     /// Las herramientas del turno; con acciones selladas que se siguen ofreciendo, también las tres de las acciones (0068 §7), y con
     /// datasets que quien pregunta puede usar, <c>report</c> (ADR 0074, pilar 2).
     /// </summary>
-    internal async Task<IReadOnlyList<AITool>> BuildAsync(bool offersActions, bool offersReports, CancellationToken ct)
+    internal async Task<IReadOnlyList<AITool>> BuildAsync(bool offersActions, bool offersReports, CancellationToken ct,
+        IReadOnlySet<string>? offeredAuthoring = null, IReadOnlySet<string>? offeredHomeHandoff = null,
+        bool canContinueAuthoring = false, bool handoffAuthoringOnly = false)
     {
-        var tools = (await catalog.ListAsync(ct)).Select(tool => Declare(tool.Key, tool.DescriptionKey, tool.Schema)).ToList();
+        var tools = handoffAuthoringOnly ? [] : (await catalog.ListAsync(ct)).Select(tool => Declare(tool.Key, tool.DescriptionKey, tool.Schema)).ToList();
+        if (offeredHomeHandoff is { Count: > 0 })
+        {
+            var live = await authoring.HomeOfferedAsync(ct);
+            var keys = offeredHomeHandoff.Where(live.Contains).ToHashSet(StringComparer.Ordinal);
+            if (keys.Contains(AssistantAuthoringTools.ProposeForm) || keys.Contains(AssistantAuthoringTools.ProposeCatalog))
+                tools.Add(AssistantHomeAuthoringTool.Declare(Culture(), keys, canContinueAuthoring));
+        }
         if (offersActions) tools.AddRange(AssistantActionTools.Keys.Select(key => Declare(key, "Tool." + key, AssistantActionTools.Schema(key))));
         if (offersReports) tools.Add(Declare(AssistantReportBuilder.ToolKey, "Tool." + AssistantReportBuilder.ToolKey, AssistantReportBuilder.Schema));
+        if (offeredAuthoring is { Count: > 0 })
+        {
+            var allowed = await authoring.HomeOfferedAsync(ct);
+            tools.AddRange(offeredAuthoring.Where(allowed.Contains).Select(key => Declare(key, "Tool." + key, AssistantAuthoringTools.Schema(key))));
+        }
         return tools;
     }
     /// <summary>La lista precargada de los datasets que quien pregunta puede usar, como dato; null si no puede usar ninguno.</summary>
@@ -39,8 +55,51 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         var list = await actions.ListAsync(turn, Culture(), ct);
         return list.Actions is { Count: 0 } ? null : new AssistantToolExecution(Serialize(list), []);
     }
-    internal string Label(string key) => AssistantActionTools.Handles(key) || key == AssistantReportBuilder.ToolKey ? "Tool." + key
+    internal string Label(string key) => AssistantActionTools.Handles(key) || AssistantAuthoringTools.Handles(key)
+        || key == AssistantReportBuilder.ToolKey ? "Tool." + key
         : catalog.Find(key)?.DescriptionKey ?? throw new InvalidOperationException("The tool is not in the server catalog.");
+
+    internal Task<Result<IReadOnlyList<AssistantAttachmentContent>>> ReadAttachmentsAsync(Guid conversationId,
+        IReadOnlyList<Guid> ids, CancellationToken ct) => authoringFiles.ReadAttachmentsAsync(conversationId, ids, ct);
+
+    internal Task<Result<StructuredAuthoringSpreadsheetInput?>> ReadSpreadsheetAsync(Guid conversationId,
+        AssistantMessageResponse message, CancellationToken ct) => authoringFiles.ReadAsync(conversationId, message, ct);
+
+    internal Task<Result<StructuredAuthoringSpreadsheetInput?>> ReadSpreadsheetAsync(Guid conversationId, Guid attachmentId,
+        CancellationToken ct) => authoringFiles.ReadAsync(conversationId, attachmentId, ct);
+
+    internal Task<Result<AssistantPreparedAuthoringExample?>> PrepareExampleAsync(Guid conversationId, AssistantMessageResponse message,
+        bool includeTemplates, CancellationToken ct) => authoringFiles.PrepareExampleAsync(conversationId, message, includeTemplates, ct);
+
+    internal async Task<Result<AssistantToolExecution>> ExecuteAuthoringAsync(string key, JsonElement arguments,
+        AssistantSealedAuthoringTurn? turn, CancellationToken ct, StructuredAuthoringExampleOffer? example = null)
+    {
+        if (turn is null || !turn.Keys.Contains(key)) return AssistantErrors.QuickQueryNotAvailable;
+        if (!(await authoring.HomeOfferedAsync(ct)).Contains(key)) return AssistantErrors.QuickQueryNotAvailable;
+        StructuredAuthoringSpreadsheetInput? spreadsheet = null;
+        if (key == AssistantAuthoringTools.ProposeCatalog)
+        {
+            var read = turn.ContinuedSpreadsheet is { } prior
+                ? await ReadSpreadsheetAsync(turn.ConversationId, prior.AttachmentId, ct)
+                : await ReadSpreadsheetAsync(turn.ConversationId, turn.Request, ct);
+            if (read.IsFailure) return read.Error;
+            spreadsheet = read.Value;
+        }
+        if (key == AssistantAuthoringTools.ProposeForm && example is not null)
+        {
+            var source = await authoringFiles.FindExampleAsync(turn.ConversationId, turn.Request, ct);
+            if (source.IsFailure) return source.Error;
+            if (source.Value != example.AttachmentId) return AssistantErrors.AttachmentNotFound;
+        }
+        var executed = await authoring.ExecuteAsync(key, arguments, turn.Keys, turn.AlreadyProposed, ct, spreadsheet, example);
+        return (await authoring.HomeOfferedAsync(ct)).Contains(key) ? executed : AssistantErrors.QuickQueryNotAvailable;
+    }
+    internal async Task<bool> CanForwardAuthoringAsync(IReadOnlySet<string> keys, AssistantSealedAuthoringTurn? turn, CancellationToken ct)
+    {
+        if (turn is null || !keys.IsSubsetOf(turn.Keys)) return false;
+        return keys.IsSubsetOf(await authoring.HomeOfferedAsync(ct));
+    }
+
     /// <summary>Ejecuta una herramienta del turno; <paramref name="reported"/> dice si el mensaje ya tiene su reporte (uno por turno).</summary>
     internal async Task<Result<AssistantToolExecution>> ExecuteAsync(string key, JsonElement arguments, AssistantActionTurn? turn, bool reported,
         CancellationToken ct)

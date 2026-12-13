@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using System.Globalization;
 using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -14,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
 internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerable<AssistantTurnStore> stores,
-    IAssistantAttachmentRepository attachments, ITenantContext tenant, AssistantReportTitleBuilder reportTitles) : IAssistantTurnRepository
+    IAssistantAttachmentRepository attachments, ITenantContext tenant, AssistantReportTitleBuilder reportTitles, IStructuredAuthoring authoring) : IAssistantTurnRepository
 {
     private AssistantTurnStore Store(Access access) => stores.Single(store => store.Handles(access));
     private async Task<T?> ReloadAsync<T>(T? row, CancellationToken ct) where T : class
@@ -32,7 +33,8 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         row.ChannelId == null
             ? (row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc)
                 && (row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc)
-            : row.EngineVersion == AssistantTurnWork.CurrentEngineVersion && row.DeadlineAtUtc <= nowUtc
+            : (row.EngineVersion == AssistantTurnWork.ChannelEngineVersion || row.EngineVersion == AssistantTurnWork.ChannelAuthoringEngineVersion)
+                && row.DeadlineAtUtc <= nowUtc
                 && (row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running);
 
     public async Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct)
@@ -113,15 +115,20 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         var files = await store.ListAttachmentsAsync(conversationId, ct);
         // ADR 0068 §8: el mensaje del SSE trae su propuesta, con su estado guardado.
         var proposals = access == Access.Platform ? new Dictionary<Guid, AssistantMessageProposalResponse>()
-            : await AssistantMessageProposalQuery.ListAsync(db, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], ct);
+            : await AssistantMessageProposalQuery.ListAsync(db, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], authoring, ct);
         var reports = access == Access.Platform ? new Dictionary<Guid, AssistantMessageReportResponse>()
             : await AssistantMessageReportQuery.ListAsync(db, reportTitles, culture ?? CultureInfo.CurrentUICulture, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], ct);
+        var audio = access == Access.Business
+            ? await AssistantMessageAudioQuery.ListAsync(db, tenant.RequiredTenantId, owner, conversationId,
+                [.. rows.OfType<AssistantMessage>().Where(row => row.AudioRequestId.HasValue).Select(row => row.AudioRequestId!.Value).Distinct()], ct)
+            : new Dictionary<Guid, AssistantMessageAudioResponse>();
         return rows.Select(row => new AssistantMessageResponse(row.Id, Enum.Parse<AssistantMessageRole>(row.Role), row.Text ?? string.Empty,
             Enum.Parse<AssistantMessageStatus>(row.Status.ToString()), row.CreatedAtUtc, row.Version, [], [], null) with
         {
             Attachments = files.Where(file => file.MessageId == row.Id).Select(file => new AssistantAttachmentSummaryResponse(file.Id, file.FileName, file.ContentType, file.Size, file.Version)).ToArray(),
             Proposal = proposals.GetValueOrDefault(row.Id),
             Report = reports.GetValueOrDefault(row.Id),
+            Audio = row is AssistantMessage { AudioRequestId: { } audioId } ? audio.GetValueOrDefault(audioId) : null,
         }).ToArray();
     }
     public async Task<bool> ValidateAttachmentsAsync(Guid owner, Access access, Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct)

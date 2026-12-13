@@ -6,7 +6,9 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,7 +24,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Capabilities;
 /// muere con ella, y siempre se deshace: lo que quede en memoria se descarta con el alcance.
 /// </summary>
 internal sealed partial class CapabilityReadOnlyScope(IServiceScopeFactory scopes, IExecutionActorContext actors,
-    TenantContext tenant, ICurrentUser user, ITenantReader tenants, ILogger<CapabilityReadOnlyScope> logger) : ICapabilityReadOnlyScope, IChannelCapabilityReadOnlyScope
+    TenantContext tenant, ICurrentUser user, ITenantReader tenants, ILogger<CapabilityReadOnlyScope> logger)
+    : ICapabilityReadOnlyScope, IChannelCapabilityReadOnlyScope, ILinkedChannelCapabilityReadOnlyScope
 {
     private static readonly int StatementTimeoutMilliseconds = (int)CapabilityLimits.StatementTimeout.TotalMilliseconds;
 
@@ -41,15 +44,42 @@ internal sealed partial class CapabilityReadOnlyScope(IServiceScopeFactory scope
         CancellationToken ct) where TService : notnull
     {
         ArgumentNullException.ThrowIfNull(work);
+        EnsureChannelCaller();
+        var access = await FindChannelTenantAsync(ct)
+            ?? throw new InvalidOperationException("A queued channel capability requires an active business tenant.");
+        return await RunCoreAsync(work, null, access, ct);
+    }
+
+    public async Task<Result<TResult>> RunForLinkedAccountAsync<TService, TResult>(Guid linkedAccountId,
+        Func<TService, CancellationToken, Task<Result<TResult>>> work, CancellationToken ct) where TService : notnull
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        EnsureChannelCaller();
+        if (linkedAccountId == Guid.Empty || await FindChannelTenantAsync(ct) is not { } access) return AccessErrors.Wrong;
+
+        // La fábrica relee cuenta, membresía y preferencias en un scope hijo que todavía no tiene tenant ni transacción.
+        await using var validation = scopes.CreateAsyncScope();
+        var factory = validation.ServiceProvider.GetRequiredService<IExecutionActorFactory>();
+        var actor = await factory.RevalidateAsync(new ExecutionActor(linkedAccountId, Access.Business, access.TenantId,
+            string.Empty, string.Empty) { TenantKind = TenantKind.Business }, ct);
+        return actor.IsSuccess ? await RunCoreAsync(work, actor.Value, null, ct) : actor.Error;
+    }
+
+    private void EnsureChannelCaller()
+    {
         if (actors.Actor is not null || user.UserId is not null || user.Access is not null)
             throw new InvalidOperationException("A channel capability requires its validated business binding without an account.");
+    }
+
+    private async Task<(Guid TenantId, TenantKind Kind)?> FindChannelTenantAsync(CancellationToken ct)
+    {
         if (tenant.AccessBinding is { Kind: TenantKind.Business } access)
-            return await RunCoreAsync(work, null, access, ct);
+            return access;
 
         if (!tenant.HasTechnicalScope || tenant.TenantKind == TenantKind.Personal || tenant.TenantId is not { } tenantId
             || await tenants.FindByIdAsync(tenantId, ct) is not { Kind: TenantKind.Business, Status: TenantStatus.Active })
-            throw new InvalidOperationException("A queued channel capability requires an active business tenant.");
-        return await RunCoreAsync(work, null, (tenantId, TenantKind.Business), ct);
+            return null;
+        return (tenantId, TenantKind.Business);
     }
 
     private async Task<TResult> RunCoreAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,

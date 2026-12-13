@@ -15,7 +15,7 @@ public sealed class PlatformOutboxValidityMigrationTests
     public async Task Upgrade_sets_defaults_and_down_refuses_to_lose_configured_values()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
         await factory.Services.SeedDatabaseAsync(ct);
 
@@ -40,6 +40,7 @@ public sealed class PlatformOutboxValidityMigrationTests
         await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE platform."PlatformSettings" SET "MaxOwnedOrganizations" = {4};""", ct);
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Equal("The previous schema cannot preserve the configured outbox validity periods.", refused.MessageText);
         Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(ct));
         Assert.Equal(new[] { 15, 24, 12, 24, 72 }, await ReadPeriodsAsync());
 

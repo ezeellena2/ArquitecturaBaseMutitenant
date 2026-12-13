@@ -21,6 +21,9 @@ internal sealed class WhatsAppModulePolicy(ITenantFeatureCache features, IFeatur
     internal Task<bool> IsAssistantCurrentEnabledAsync(CancellationToken ct) =>
         IsFeatureEnabledAsync(tenant.RequiredTenantId, "assistant", ct);
 
+    public Task<bool> IsDocumentReviewEnabledAsync(Guid organizationId, CancellationToken ct) =>
+        IsFeatureEnabledAsync(organizationId, "forms", ct);
+
     public Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct) =>
         IsFeatureEnabledAsync(organizationId, WhatsAppFeature.Key, ct);
 

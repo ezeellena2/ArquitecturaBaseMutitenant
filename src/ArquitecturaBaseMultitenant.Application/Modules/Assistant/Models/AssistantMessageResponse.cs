@@ -12,4 +12,6 @@ public sealed record AssistantMessageResponse(Guid Id, AssistantMessageRole Role
     /// <summary>La grabación transcrita de un mensaje del Inicio de la organización.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AssistantMessageAudioResponse? Audio { get; init; }
+
+    internal string PromptText() => Audio is null ? Text : string.IsNullOrWhiteSpace(Text) ? Audio.Transcript : $"{Text}\n{Audio.Transcript}";
 }

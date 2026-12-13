@@ -16,7 +16,7 @@ internal sealed class FormsFileUseContributor(ICurrentUser user, IFeatureService
 {
     private static readonly FileUseDefinition Definition = new(StructuredAnswerRules.RecordFileUse,
         StructuredAnswerRules.PhotoMediaTypes.Union(StructuredAnswerRules.DocumentMediaTypes, StringComparer.Ordinal)
-            .ToDictionary(type => type, _ => (long?)null, StringComparer.Ordinal), CreateImageThumbnail: true);
+            .ToDictionary(type => type, _ => (long?)null, StringComparer.Ordinal), CreateImageThumbnail: true) { AllowsRetainedReferences = true };
 
     public IReadOnlyList<FileUseDefinition> Uses => [Definition with { ReadPolicy = this }];
 

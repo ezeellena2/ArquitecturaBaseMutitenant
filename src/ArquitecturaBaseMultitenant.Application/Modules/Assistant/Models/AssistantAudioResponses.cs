@@ -1,8 +1,7 @@
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-
-public enum AssistantAudioState { Pending, Ready, Failed }
 
 public sealed record AssistantAudioAcceptedResponse(AssistantAudioState State);
 

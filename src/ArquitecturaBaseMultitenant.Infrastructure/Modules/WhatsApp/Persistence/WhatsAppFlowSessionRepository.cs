@@ -105,6 +105,22 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
         return await ReloadSingleAsync(waiting, ct);
     }
 
+    public async Task<WhatsAppFlowSession?> FindLatestOfferedForUpdateAsync(Guid conversationId, DateTime nowUtc, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        var latest = await context.Set<WhatsAppFlowSession>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppFlowSessions"
+            WHERE "TenantId" = {tenantId} AND "ConversationId" = {conversationId}
+              AND "State" = 'Pending' AND "LocationState" IS DISTINCT FROM 'Requested'
+              AND "ResponseMessageId" IS NULL AND "ReplacedBySessionId" IS NULL
+              AND "ExpiresAtUtc" > {nowUtc}
+            ORDER BY "SentAtUtc" DESC, "Id" DESC
+            LIMIT 1 FOR UPDATE
+            """).ToArrayAsync(ct);
+        return await ReloadSingleAsync(latest, ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(
         DateTime nowUtc,
         DateTime abandonedBeforeUtc,

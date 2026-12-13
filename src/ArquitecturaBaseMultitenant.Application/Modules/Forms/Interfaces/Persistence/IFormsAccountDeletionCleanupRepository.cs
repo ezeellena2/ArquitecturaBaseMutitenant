@@ -13,6 +13,8 @@ public interface IFormsAccountDeletionCleanupRepository
 
     Task ClearRowMemberLabelsAsync(Guid userId, CancellationToken ct);
 
+    Task ClearAuthoringRequesterAsync(Guid userId, CancellationToken ct);
+
     Task RemoveUserLocationsAsync(Guid userId, CancellationToken ct);
 
     Task<IReadOnlyList<FormWorkLease>> ListWorkLeasesAsync(Guid userId, CancellationToken ct);

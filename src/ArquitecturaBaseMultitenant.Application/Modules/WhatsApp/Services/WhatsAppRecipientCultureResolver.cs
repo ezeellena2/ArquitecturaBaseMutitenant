@@ -15,6 +15,12 @@ internal sealed class WhatsAppRecipientCultureResolver(
     ITenantSettingsReader tenantSettings,
     ICultureCatalog cultures)
 {
+    internal async Task<CultureProfile> ResolveProfileAsync(WhatsAppInbox inbox, Guid? memberUserId, string waId, CancellationToken ct)
+    {
+        var culture = await ResolveAsync(inbox, memberUserId, waId, ct);
+        return await new CultureProfiles(cultures).LoadAsync(culture, ct);
+    }
+
     internal async Task<string> ResolveAsync(WhatsAppInbox inbox, Guid? memberUserId, string waId, CancellationToken ct)
     {
         var accountCulture = inbox == WhatsAppInbox.Internal && memberUserId is { } userId

@@ -189,7 +189,7 @@ public sealed class InvitedLoginCodeTests(ApiFactory factory)
     [Fact]
     public async Task Migration_repairs_existing_owner_accesses_and_preserves_unbound_owner_reservations()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         var journey = new InvitedLoginCodeTests(isolated);
         using var client = journey.CreateClient();

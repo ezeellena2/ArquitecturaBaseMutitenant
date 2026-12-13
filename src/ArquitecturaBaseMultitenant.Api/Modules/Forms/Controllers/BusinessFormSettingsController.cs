@@ -39,5 +39,5 @@ public sealed class BusinessFormSettingsController(IFormSettingsService settings
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Update([FromBody] UpdateFormSettingsHttpRequest request, CancellationToken ct) =>
-        (await settings.UpdateOrganizationAsync(new(request.MaxFileMiB, request.Version), ct)).ToActionResult(this);
+        (await settings.UpdateOrganizationAsync(request.ToApplication(), ct)).ToActionResult(this);
 }

@@ -1,9 +1,11 @@
 using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.OpenApi;
 using FormsPermissions = ArquitecturaBaseMultitenant.Domain.Authorization.Permissions.Forms;
 
@@ -32,13 +34,16 @@ internal sealed partial class FormsContractContributor
             SetBound(nameof(FormReadingResponse), "fields", FormDraft.MaxQuestions);
             SetBound(nameof(FormReadingResponse), "duplicateFieldIds", FormDraft.MaxQuestions);
             SetBound(nameof(FormReadingFieldResponse), "validations", Enum.GetValues<FormFixedValidation>().Length);
+            SetBound(nameof(FormReadingFieldResponse), "lockedValidations", Enum.GetValues<FormFixedValidation>().Length);
             SetBound(nameof(FormReadingHttpInput), "fields", FormDraft.MaxQuestions);
             SetBound(nameof(FormReadingHttpInput), "duplicateFieldIds", FormDraft.MaxQuestions);
             SetBound(nameof(FormReadingFieldHttpInput), "validations", Enum.GetValues<FormFixedValidation>().Length);
-            SetBound(nameof(FormAuthoringFormContent), "questions", FormDraft.MaxQuestions);
-            SetBound(nameof(FormAuthoringFormContent), "titles", FormDraft.MaxQuestions);
+            SetBound(nameof(FormAuthoringFormContent), "questions", FormDraft.MaxQuestions + 1);
+            SetBound(nameof(FormAuthoringFormContent), "titles", FormDraft.MaxTitles);
             SetBound(nameof(FormAuthoringFormContent), "samples", FormDraft.MaxQuestions);
+            SetBound("AssistantMessageProposalResponse", "changedQuestionIds", FormDraft.MaxQuestions + 1);
             SetBound(nameof(FormDocumentFacetsResponse), "states", Enum.GetValues<FormDocumentState>().Length);
+            DescribeAuthoringContent(document, schemas);
             if (Property(schemas, nameof(FormDocumentSenderOptionsHttpRequest), "search") is { } search)
                 search.MaxLength = PagedRequest.MaxSearchLength;
             if (Property(schemas, nameof(SaveFormDocumentHttpRequest), "values") is { } values &&
@@ -76,8 +81,13 @@ internal sealed partial class FormsContractContributor
                 var usesAssistant = path is DocumentPath + "/reading" or DocumentPath + "/form-proposal" or DocumentPath + "/form-drafts";
                 operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(usesAssistant ? "feature:forms+assistant" : "feature:forms")!);
                 if (idempotent)
-                    operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(path == DocumentRecordPath ? "DurableReference" : "BufferedJson")!);
-                if (path == DocumentRecordPath) DescribeDocumentRecordBody(document, operation);
+                    operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(
+                        path is DocumentRecordPath or DocumentPath + "/form-drafts" ? "DurableReference" : "BufferedJson")!);
+                if (path == DocumentRecordPath)
+                {
+                    DescribeDocumentRecordBody(document, operation);
+                    DescribeEntryConflict(document, operation);
+                }
                 if (method == HttpMethod.Get && (path is DocumentPath or DocumentPath + "/content") || path == DocumentSendersPath)
                     DescribeDocumentReadHeaders(path, operation);
                 DescribeDocumentExamples(path, method, operation);
@@ -88,6 +98,51 @@ internal sealed partial class FormsContractContributor
                         response.Content.Remove("text/json");
                     }
             }
+    }
+
+    private static void DescribeAuthoringContent(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
+    {
+        if (LogicSchema(schemas, "AssistantMessageProposalResponse")?.Properties is not { } message) return;
+
+        var text = new OpenApiSchema { Type = JsonSchemaType.String };
+        var nullableText = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null };
+        var catalogField = LogicObject(new()
+        {
+            ["key"] = text,
+            ["name"] = text,
+            ["type"] = new OpenApiSchemaReference(nameof(FormCatalogFieldType), document),
+        }, "key", "name", "type");
+        var mappedColumn = LogicObject(new()
+        {
+            ["key"] = text,
+            ["column"] = LogicInteger("1"),
+            ["header"] = nullableText,
+        }, "key", "column");
+        var catalogRow = LogicObject(new()
+        {
+            ["code"] = nullableText,
+            ["text"] = text,
+            ["detail"] = nullableText,
+            ["value"] = nullableText,
+            ["fields"] = new OpenApiSchema { Type = JsonSchemaType.Object, AdditionalPropertiesAllowed = true, AdditionalProperties = nullableText },
+        }, "text");
+        schemas["FormAuthoringCatalogContent"] = LogicObject(new()
+        {
+            ["name"] = text,
+            ["description"] = nullableText,
+            ["valueType"] = new OpenApiSchemaReference(nameof(FormCatalogValueType), document),
+            ["source"] = new OpenApiSchemaReference(nameof(FormCatalogSource), document),
+            ["fields"] = LogicArray(catalogField, FormCatalogLimits.MaxFields),
+            ["columns"] = LogicArray(new OpenApiSchema { AnyOf = [text, mappedColumn] }, FormCatalogLimits.MaxFields + 4),
+            ["rows"] = LogicArray(catalogRow, 3),
+            ["total"] = LogicInteger("0"),
+            ["hasImportSource"] = new OpenApiSchema { Type = JsonSchemaType.Boolean },
+        }, "name", "valueType", "source", "fields", "columns", "rows", "total");
+        message["content"] = new OpenApiSchema
+        {
+            Description = "Vista previa de un formulario, un catálogo nuevo o la importación revisada de un catálogo existente.",
+            OneOf = [new OpenApiSchemaReference(nameof(FormAuthoringFormContent), document), new OpenApiSchemaReference("FormAuthoringCatalogContent", document)],
+        };
     }
 
     private static string[] DocumentPermissions(string path, HttpMethod method) => path switch
@@ -124,15 +179,35 @@ internal sealed partial class FormsContractContributor
             errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
             Add(409, path == DocumentPath + "/reopen" ? "Forms.Document.NotDiscarded" : "Forms.Document.AlreadyResolved");
         }
-        if (path is DocumentPath + "/reading" or DocumentPath + "/form-proposal") Add(409, "Forms.Document.BudgetExhausted");
+        if (path == DocumentPath && method == HttpMethod.Put) Add(400, "Forms.Entry.AnswersInvalid", "values");
+        if (path == DocumentPath + "/form-proposal") Add(409, "Forms.Document.BudgetExhausted");
+        if (path == DocumentPath + "/reading") Add(409, "Forms.Document.ReadingUnavailable");
+        if (path is DocumentPath + "/form-proposal" or DocumentPath + "/form-drafts")
+        {
+            Add(403, "Forms.Document.InboxForbidden");
+            Add(409, "Forms.Document.AlreadyResolved");
+        }
+        if (path == DocumentPath + "/form-proposal")
+        {
+            Add(400, "Forms.Proposal.Invalid");
+            Add(400, "Forms.Draft.ReadingInvalid", "reading");
+            Add(409, "Forms.Document.ReadingUnavailable");
+            errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict"));
+        }
         if (path == DocumentRecordPath)
         {
-            Add(400, "Forms.Document.ValidationFailed", "values");
             Add(409, "Forms.Document.Duplicate");
-            var captureErrors = new List<HttpContractError>();
-            AddEntryErrors(EntrySubmitPath, HttpMethod.Post, captureErrors);
-            var existing = errors.Select(error => (error.Status, error.Code)).ToHashSet();
-            errors.AddRange(captureErrors.Where(error => existing.Add((error.Status, error.Code))));
+            errors.Add(HttpContractDocumentation.CoreError(400, ApiErrorCodes.InvalidRequest));
+            Add(403, FormRecordErrors.NotAllowedCode);
+            Add(409, FormRecordErrors.OptionWithdrawnCode, "questions.{id}");
+            Add(409, FormOfferErrors.RecipientDataMissingCode, "questions.{id}");
+            Add(413, "Forms.Entry.TooLarge");
+            Add(429, "Forms.Entry.UploadBusy");
+            Add(429, "Forms.Entry.UploadQueueFull");
+            Add(400, "Forms.Entry.UploadTimedOut");
+            Add(400, "Forms.Entry.AnswersInvalid", "questions.{id}");
+            Add(400, LocationCode, "questions.{id}");
+            errors.Add(HttpContractDocumentation.CoreError(400, EmailErrors.InvalidCode, "questions.{id}"));
         }
         if (path is DocumentPath + "/form-drafts" or FormAuthoringPath or CatalogAuthoringPath)
         {
@@ -141,19 +216,38 @@ internal sealed partial class FormsContractContributor
             Add(409, "Forms.Proposal.Replaced");
             if (path != CatalogAuthoringPath) Add(409, "Forms.Definition.PrefixTaken", "prefix");
             if (path == FormAuthoringPath) Add(400, "Forms.Draft.CatalogUnavailable");
-            if (path == DocumentPath + "/form-drafts") Add(404, "Forms.Template.NotFound");
+            if (path == DocumentPath + "/form-drafts")
+            {
+                Add(400, "Forms.Proposal.Invalid");
+                Add(403, "Forms.Template.CatalogPermissionRequired");
+                Add(404, "Forms.Template.NotFound");
+            }
         }
         if (path is CatalogApprovalPath or CatalogDiscardPath)
         {
             Add(404, "Forms.Catalog.NotFound");
-            Add(409, "Forms.Catalog.NotProposed");
+            Add(409, FormCatalogErrors.NotProposedCode);
+            errors.Add(HttpContractDocumentation.CoreError(400, ApiErrorCodes.InvalidRequest));
             errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
+            if (path == CatalogApprovalPath) AddCatalogFilterErrors(errors);
         }
         if (path is ReadingStatsPath or ReadingExamplesPath) Add(404, "Forms.Definition.NotFound");
+        if (path == ReadingExamplesPath) errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
         if (idempotent && path != DocumentRecordPath)
             errors.AddRange([HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"),
                 HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"), HttpContractDocumentation.CoreError(409, "Request.InProgress")]);
         return errors;
+    }
+
+    private static void AddCatalogFilterErrors(List<HttpContractError> errors)
+    {
+        errors.Add(FormTextError(400, FormCatalogErrors.FiltersInvalidCode, "conditions.{i}"));
+        errors.Add(FormTextError(400, FormCatalogErrors.FiltersInvalidCode, "sourceVersion"));
+        errors.Add(FormTextError(400, FormCatalogErrors.FiltersInvalidCode, "detail"));
+        errors.Add(FormTextError(400, FormCatalogErrors.FiltersInvalidCode, "sort"));
+        errors.Add(FormTextError(400, FormCatalogErrors.SampleRequiredCode, "sampleMemberId"));
+        errors.Add(FormTextError(400, FormCatalogErrors.SampleMemberNotFoundCode, "sampleMemberId"));
+        errors.Add(FormTextError(400, FormCatalogErrors.SampleContactNotFoundCode, "sampleContactId"));
     }
 
     private static void DescribeDocumentRecordBody(OpenApiDocument document, OpenApiOperation operation)
@@ -182,6 +276,7 @@ internal sealed partial class FormsContractContributor
         var request = path switch
         {
             DocumentsPath + "/search" or DocumentsPath + "/facets" => """{"states":["Proposed"],"search":"3150,25","page":1,"pageSize":50,"sort":"-receivedAtUtc"}""",
+            DocumentSendersPath => """{"search":"Sucursal","page":1,"pageSize":10}""",
             DocumentPath when method == HttpMethod.Put => """{"values":{},"version":37}""",
             DocumentPath + "/reading" => """{"formId":"20000000-0000-4000-8000-000000000001","version":37}""",
             DocumentPath + "/discard" or DocumentPath + "/reopen" or CatalogApprovalPath => """{"version":37}""",
@@ -195,6 +290,10 @@ internal sealed partial class FormsContractContributor
         var sample = path switch
         {
             DocumentsPath + "/search" or ReadingExamplesPath => """{"items":[],"page":1,"pageSize":50,"totalCount":0,"totalPages":0,"hasPrevious":false,"hasNext":false}""",
+            DocumentSendersPath => """
+                {"items":[{"id":"60000000-0000-4000-8000-000000000001","kind":"Contact","label":"Sucursal Centro"}],
+                  "page":1,"pageSize":10,"totalCount":1,"totalPages":1,"hasPrevious":false,"hasNext":false}
+                """,
             DocumentsPath + "/facets" => """{"total":0,"states":[],"forms":[],"companies":[]}""",
             ReadingStatsPath => """{"confirmedRun":0,"precision":[]}""",
             DocumentRecordPath => """{"recordId":"20000000-0000-4000-8000-000000000001","displayNumber":"REC-000117","version":38}""",

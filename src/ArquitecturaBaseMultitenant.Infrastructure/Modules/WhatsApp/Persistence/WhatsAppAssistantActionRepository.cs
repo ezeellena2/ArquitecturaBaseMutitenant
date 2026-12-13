@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -35,10 +36,42 @@ internal sealed class WhatsAppAssistantActionRepository(ApplicationDbContext db,
         return rows.SingleOrDefault();
     }
 
+    public Task<Guid?> FindLatestProposalActionIdAsync(Guid chatId, CancellationToken ct) =>
+        db.Set<WhatsAppAssistantAction>().AsNoTracking()
+            .Where(action => action.TenantId == tenant.RequiredTenantId && action.ChatId == chatId && action.ProposalId != null)
+            .OrderByDescending(action => action.DecidedAtUtc).ThenByDescending(action => action.Id)
+            .Select(action => (Guid?)action.Id).FirstOrDefaultAsync(ct);
+
+    public Task<WhatsAppAssistantAction?> FindByProposalOriginAsync(Guid turnId, Guid proposalId, CancellationToken ct)
+    {
+        var organization = tenant.RequiredTenantId;
+        return (from message in db.Set<WhatsAppChatMessage>().AsNoTracking()
+                where message.TenantId == organization && message.Id == turnId
+                join action in db.Set<WhatsAppAssistantAction>().AsNoTracking()
+                    on new { message.TenantId, message.ChatId, TurnId = message.Id }
+                    equals new { action.TenantId, action.ChatId, action.TurnId }
+                where action.ProposalId == proposalId
+                select action).SingleOrDefaultAsync(ct);
+    }
+
+    public Task<WhatsAppAssistantAction?> FindByMessageAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+        db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleOrDefaultAsync(action => action.TenantId == tenant.RequiredTenantId
+            && action.ChatId == chatId && action.MessageId == messageId, ct);
+
     public Task<bool> IsTerminalFailureAsync(Guid outboxMessageId, CancellationToken ct) =>
         db.OutboxMessages.AsNoTracking().AnyAsync(message => message.TenantId == tenant.RequiredTenantId && message.Id == outboxMessageId &&
             (message.Status == OutboxStatus.Uncertain || message.Status == OutboxStatus.Cancelled ||
                 message.Status == OutboxStatus.Failed && message.NextAttemptAtUtc == null), ct);
+
+    public Task<bool> HasAppliedTurnAsync(Guid chatId, Guid turnId, CancellationToken ct) =>
+        db.Set<WhatsAppAssistantAction>().AsNoTracking().AnyAsync(action => action.TenantId == tenant.RequiredTenantId &&
+            action.ChatId == chatId && action.TurnId == turnId && action.State == WhatsAppAssistantActionState.Applied, ct);
+
+    public Task<bool> HasDocumentOfferAsync(Guid chatId, Guid documentId, CancellationToken ct) =>
+        db.Set<WhatsAppAssistantAction>().AsNoTracking().AnyAsync(action => action.TenantId == tenant.RequiredTenantId
+            && action.ChatId == chatId && action.TurnId == documentId
+            && (action.Kind == WhatsAppFormSuggestionKind.DocumentOperator || action.Kind == WhatsAppFormSuggestionKind.Operator
+                || action.Kind == nameof(WhatsAppDocumentActionReasonKind.DocumentProposed)), ct);
 
     public async Task<WhatsAppAssistantAction?> GetForUpdateAsync(Guid chatId, Guid actionId, CancellationToken ct)
     {

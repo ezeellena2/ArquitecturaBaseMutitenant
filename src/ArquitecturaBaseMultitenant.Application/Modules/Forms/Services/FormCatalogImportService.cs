@@ -31,7 +31,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// bajo el bloqueo del catálogo y de sus fuentes), y un campo único que vino lee todas las opciones, también al agregar.
 /// </summary>
 internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormCatalogRepository repository,
-    FormCatalogFileResolver resolver, IFormCatalogSpreadsheet spreadsheet, IFormWorkLease leases, FormCatalogFieldValuePolicy values,
+    FormCatalogImportAuthoringPolicy authoring, IFormCatalogSpreadsheet spreadsheet, IFormWorkLease leases, FormCatalogFieldValuePolicy values,
     IPermissionService permissions, ICurrentUser user, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormCatalogImportService> logger) : IFormCatalogImportService
 {
@@ -59,14 +59,16 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
             if (catalog.Version != request.Version) throw new ConcurrencyConflictException("The catalog changed since it was read.");
 
             var fields = await ActiveFieldsAsync(catalog.Id, cancellationToken);
-            var file = await resolver.ResolveAsync(request.FileName, request.Content!, catalog.ValueType, fields, cancellationToken);
-            if (file.IsFailure) return file.Error;
-            var saved = ReadsAll(request.Mode!.Value, fields, file.Value)
+            var mode = request.Mode!.Value;
+            var reading = await authoring.ReadInputAsync(catalog, request.FileName, request.Content, request.Source, mode, fields, cancellationToken);
+            if (reading.IsFailure) return reading.Error;
+            var file = reading.Value.File;
+            var saved = ReadsAll(mode, fields, file)
                 ? await ReadAllAsync(catalog.Id, cancellationToken)
-                : await ReadByCodesAsync(catalog.Id, file.Value, cancellationToken);
-            var plan = FormCatalogImportPolicy.Decide(catalog.ValueType, request.Mode!.Value, file.Value, saved, catalog.ActiveItems,
-                await ImportFieldsAsync(fields, file.Value, saved, cancellationToken));
-            return plan.ToPreview(catalog.Version, file.Value.Sha256, file.Value.SheetName, request.Page, request.PageSize);
+                : await ReadByCodesAsync(catalog.Id, file, cancellationToken);
+            var plan = FormCatalogImportPolicy.Decide(catalog.ValueType, mode, file, saved, catalog.ActiveItems,
+                await ImportFieldsAsync(fields, file, saved, cancellationToken));
+            return plan.ToPreview(catalog.Version, file.Sha256, file.SheetName, request.Page, request.PageSize);
         });
     }
 
@@ -81,12 +83,13 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
             var summary = await reader.FindAsync(request.CatalogId, cancellationToken);
             if (summary is null) return FormCatalogErrors.NotFound;
             var fields = await ActiveFieldsAsync(summary.Id, cancellationToken);
-            var file = await resolver.ResolveAsync(request.FileName, request.Content!, summary.ValueType, fields, cancellationToken);
-            if (file.IsFailure) return file.Error;
-            if (!string.Equals(file.Value.Sha256, request.Sha256!.Trim(), StringComparison.OrdinalIgnoreCase))
+            var reading = await authoring.ReadInputAsync(summary, request.FileName, request.Content, request.Source, request.Mode!.Value,
+                fields, cancellationToken);
+            if (reading.IsFailure) return reading.Error;
+            if (!string.Equals(reading.Value.File.Sha256, request.Sha256!.Trim(), StringComparison.OrdinalIgnoreCase))
                 return FormCatalogImportErrors.FileChanged;
 
-            var saved = await unitOfWork.ExecuteInTransactionAsync(ct => ApplyCoreAsync(request, userId, fields, file.Value, ct),
+            var saved = await unitOfWork.ExecuteInTransactionAsync(ct => ApplyCoreAsync(request, userId, fields, reading.Value, ct),
                 CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;
             return new VersionResponse(saved.Value.Version);
@@ -164,11 +167,27 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
     /// las fuentes de los campos, como guardar el catálogo, así una opción de la fuente no cambia mientras se decide.
     /// </summary>
     private async Task<Result<FormCatalog>> ApplyCoreAsync(ApplyFormCatalogImportRequest request, Guid userId,
-        IReadOnlyList<FormCatalogField> fields, FormCatalogFile file, CancellationToken ct)
+        IReadOnlyList<FormCatalogField> fields, (FormCatalogFile File, FormCatalogAuthoringOrigin? Origin) reading, CancellationToken ct)
     {
+        var (file, origin) = reading;
+        if (request.Source is { } source)
+        {
+            var verified = await authoring.ResolveAsync(source, request.CatalogId, request.Mode!.Value, forUpdate: true, ct);
+            if (verified.IsFailure) return verified.Error;
+            if (verified.Value.Spreadsheet != origin?.Spreadsheet) return FormProposalErrors.NotFound;
+            origin = verified.Value;
+        }
         await repository.LockWithSourcesAsync(request.CatalogId, [], ct);
-        var catalog = await repository.GetByIdAsync(request.CatalogId, request.Version!.Value, ct);
+        var expectedVersion = request.Version!.Value;
+        if (origin?.AlreadyImported == true)
+        {
+            var current = await reader.FindAsync(request.CatalogId, ct);
+            if (current is null) return FormCatalogErrors.NotFound;
+            expectedVersion = current.Version;
+        }
+        var catalog = await repository.GetByIdAsync(request.CatalogId, expectedVersion, ct);
         if (catalog is null) return FormCatalogErrors.NotFound;
+        if (origin?.AlreadyImported == true) return catalog;
         if (catalog.Version != request.Version) throw new ConcurrencyConflictException("The catalog changed since it was reviewed.");
         // El archivo se leyó con los campos de antes del bloqueo: si no son los guardados, el catálogo cambió.
         if (!ActiveFields(catalog.ReadFields()).SequenceEqual(fields))
@@ -217,6 +236,7 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
 
         foreach (var itemId in plan.Deactivations) byId[itemId].Deactivate();
         repository.MarkUpdated(catalog);
+        if (origin is not null) authoring.RecordApplied(origin, catalog.Id);
         return catalog;
     }
 
@@ -316,7 +336,7 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
     private static Result CanChange(FormCatalogStoredRow catalog)
     {
         if (catalog.Source != FormCatalogSource.Manual) return FormCatalogErrors.WrongSource;
-        return catalog.IsActive ? Result.Success() : FormCatalogErrors.Inactive;
+        return catalog.IsActive || catalog.IsPendingProposal ? Result.Success() : FormCatalogErrors.Inactive;
     }
 
     /// <summary>Todas las opciones, en lotes por posición: un reemplazo da de baja lo que no vino.</summary>

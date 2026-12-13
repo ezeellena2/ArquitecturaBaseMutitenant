@@ -1,4 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Retention;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -9,7 +11,7 @@ public sealed partial class BackgroundCatalogTests
         List<ExpectedScheduledJob> jobs,
         List<ExpectedQueuedMessage> messages)
     {
-        _ = jobs;
+        jobs.Add(new(FormDocumentRetentionJob.Id, FormDocumentRetentionJob.Cron, typeof(FormDocumentRetentionJob)));
         messages.Add(ExpectedQueuedMessage.For<ExecuteFormPublication>(
             "forms.execute-publication",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
@@ -33,6 +35,22 @@ public sealed partial class BackgroundCatalogTests
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             queue: "forms",
             runsAsPlatform: false));
+        messages.Add(ExpectedQueuedMessage.For<ReadFormDocument>(
+            "forms.read-document",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            queue: "forms", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2), resolvesTenantKind: true));
+        messages.Add(ExpectedQueuedMessage.For<AutoLoadFormDocument>(
+            "forms.auto-load-document",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)],
+            queue: "forms", runsAsPlatform: false, resolvesTenantKind: true));
+        messages.Add(ExpectedQueuedMessage.For<ExtractFormDocument>(
+            "forms.extract-document",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            queue: "forms", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2), resolvesTenantKind: true));
+        messages.Add(ExpectedQueuedMessage.For<PreparePublishedFormDocumentRereads>(
+            "forms.prepare-published-document-rereads",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            queue: "forms", runsAsPlatform: false, resolvesTenantKind: true));
     }
 
     /// <summary>

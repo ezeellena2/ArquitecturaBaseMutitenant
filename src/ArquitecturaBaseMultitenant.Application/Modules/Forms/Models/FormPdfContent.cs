@@ -6,6 +6,8 @@ internal sealed record FormPdfRecord(FormPdfDesign Design, FormPdfOrganization? 
     string TimeZoneId, IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyDictionary<Guid, FormRecordValueResponse?> Values,
     IReadOnlyDictionary<Guid, FormRecordCatalogSummaryRow> Catalogs, string? Approver)
 {
+    public Guid? RecordId { get; init; }
+
     public override string ToString() => nameof(FormPdfRecord);
 }
 

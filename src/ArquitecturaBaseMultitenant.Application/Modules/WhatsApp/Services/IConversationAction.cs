@@ -10,6 +10,7 @@ internal interface IConversationAction
     ConversationActionKind Kind { get; }
     string DescriptionKey => $"Action.Channel.{Kind}";
     bool MustBeAlone => false;
+    bool CanSealInCaseMenu => true;
     Result<WhatsAppPlannedAction> Plan(ConversationProposedAction proposal, WhatsAppConversationActionContext context);
 }
 

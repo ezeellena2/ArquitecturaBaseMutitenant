@@ -125,7 +125,7 @@ public sealed partial class FormRecordIsolationTests
     [Fact]
     public async Task File_links_migration_reapplies_when_empty_and_refuses_to_drop_existing_links()
     {
-        await using var app = new ApiFactory();
+        await using var app = ApiFactory.ForMigrationBeforeBankEntities();
         await app.InitializeAsync();
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;

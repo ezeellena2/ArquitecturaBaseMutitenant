@@ -30,7 +30,7 @@ public sealed class LoginInvitationOutboxBackfillMigrationTests
     public async Task Pending_invitation_from_before_the_column_gets_its_outbox_message_in_its_own_migration_without_blocking_readers()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new WebApplicationFactoryClientOptions
         {

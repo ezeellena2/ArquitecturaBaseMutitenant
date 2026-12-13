@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -95,6 +96,118 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         await using var otherScope = host.Services.CreateAsyncScope();
         using var otherAccess = otherScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(other.Id);
         Assert.Equal(releasedAtUtc, await ReleasedAtAsync(otherScope.ServiceProvider, otherId));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_legacy_file_is_released_after_both_owners_in_either_order(bool primaryFirst)
+    {
+        const string use = "forms:document";
+        var store = new TestStore();
+        var queue = new TestQueue();
+        await using var host = CreateHost(store, queue);
+        var owner = NewOrganization("Organización del archivo");
+        var other = NewOrganization("Organización ajena");
+        var fileId = Assert.Single(await AddAsync(host.Services, owner, CreateFiles(store, owner.Id, 1)));
+        await AddAsync(host.Services, other, []);
+        var resourceId = Guid.NewGuid();
+        var target = new StoredFileReadTarget(fileId, resourceId);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(owner.Id, TenantKind.Business);
+        var writer = services.GetRequiredService<StoredFileWriter>();
+        var reader = services.GetRequiredService<IStoredFileReader>();
+        var work = services.GetRequiredService<IUnitOfWork>();
+        Assert.NotNull(await reader.FindActiveAsync("forms:record", fileId, Ct));
+        await work.ExecuteInTransactionAsync(async ct =>
+        {
+            Assert.True(await writer.TryRetainAsync(fileId, use, resourceId, ct));
+            Assert.True(await writer.TryRetainAsync(fileId, use, resourceId, ct));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+
+        Assert.NotNull(await reader.FindRetainedAsync(use, target, Ct));
+        Assert.Null(await reader.FindRetainedAsync(use, target with { ResourceId = Guid.NewGuid() }, Ct));
+        Assert.Null(await reader.FindRetainedAsync("otro:vinculo", target, Ct));
+        await using (var foreign = host.Services.CreateAsyncScope())
+        {
+            var outside = foreign.ServiceProvider;
+            using var foreignTenant = outside.GetRequiredService<ITenantScope>().Enter(other.Id, TenantKind.Business);
+            Assert.Null(await outside.GetRequiredService<IStoredFileReader>().FindRetainedAsync(use, target, Ct));
+            var unauthorized = await outside.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+                Result.Success(await outside.GetRequiredService<StoredFileWriter>().TryRetainAsync(fileId, use, resourceId, ct)), CommitPolicy.OnSuccess, Ct);
+            Assert.False(unauthorized.Value);
+        }
+
+        Task ReleaseAsync(bool primary) => work.ExecuteInTransactionAsync(async ct =>
+        {
+            if (primary) await writer.ReleaseAsync([fileId], ct);
+            else await writer.ReleaseRetainedAsync(fileId, use, resourceId, ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+
+        await ReleaseAsync(primaryFirst);
+        Assert.Empty(queue.Messages);
+        Assert.Null(await ReleasedAtAsync(services, fileId));
+        Assert.Equal(primaryFirst, await reader.FindRetainedAsync(use, target, Ct) is not null);
+        Assert.Equal(!primaryFirst, await reader.FindActiveAsync("forms:record", fileId, Ct) is not null);
+
+        await ReleaseAsync(!primaryFirst);
+        await ReleaseAsync(primaryFirst);
+        await ReleaseAsync(!primaryFirst);
+        Assert.Equal(fileId, Assert.Single(Assert.Single(queue.Messages).FileIds));
+        Assert.NotNull(await ReleasedAtAsync(services, fileId));
+        Assert.Null(await reader.FindRetainedAsync(use, target, Ct));
+    }
+
+    [Fact]
+    public async Task Releasing_while_another_transaction_attaches_rechecks_links_after_the_lock()
+    {
+        const string use = "forms:document";
+        var store = new TestStore();
+        var queue = new TestQueue();
+        await using var host = CreateHost(store, queue);
+        var owner = NewOrganization("Dos referencias de un archivo");
+        var fileId = Assert.Single(await AddAsync(host.Services, owner, CreateFiles(store, owner.Id, 1)));
+        var resourceId = Guid.NewGuid();
+        var retained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var commitAllowed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Task InScopeAsync(Func<StoredFileWriter, CancellationToken, Task> apply) => host.Services.GetRequiredService<TenantJobRunner>()
+            .RunInResolvedScopeAsync(owner.Id, (services, token) => services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+                {
+                    await apply(services.GetRequiredService<StoredFileWriter>(), ct);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, token), Ct);
+
+        var attach = InScopeAsync(async (writer, ct) =>
+        {
+            Assert.True(await writer.TryRetainAsync(fileId, use, resourceId, ct));
+            retained.SetResult();
+            await commitAllowed.Task.WaitAsync(ct);
+        });
+        await await Task.WhenAny(retained.Task, attach).WaitAsync(TimeSpan.FromSeconds(20), Ct);
+        var release = InScopeAsync((writer, ct) =>
+        {
+            releaseStarted.SetResult();
+            return writer.ReleaseAsync([fileId], ct);
+        });
+        try
+        {
+            await releaseStarted.Task.WaitAsync(TimeSpan.FromSeconds(20), Ct);
+        }
+        finally
+        {
+            commitAllowed.TrySetResult();
+        }
+        await Task.WhenAll(attach, release);
+
+        Assert.Empty(queue.Messages);
+        await InScopeAsync((writer, ct) => writer.ReleaseRetainedAsync(fileId, use, resourceId, ct));
+        Assert.Equal(fileId, Assert.Single(Assert.Single(queue.Messages).FileIds));
     }
 
     [Fact]
@@ -217,6 +330,56 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
     private static Task<DateTime?> ReleasedAtAsync(IServiceProvider services, Guid id) =>
         services.GetRequiredService<ApplicationDbContext>().Set<StoredFile>().AsNoTracking().Where(file => file.Id == id)
             .Select(file => file.ReleasedAtUtc).SingleAsync(Ct);
+
+    [Fact]
+    public async Task A_previous_binary_releases_the_primary_use_without_deleting_a_retained_copy()
+    {
+        var store = new TestStore();
+        var queue = new TestQueue();
+        await using var host = CreateHost(store, queue);
+        var organization = NewOrganization("Retained file with previous binary");
+        var staged = Assert.Single(CreateFiles(store, organization.Id, 1));
+        var fileId = Assert.Single(await AddAsync(host.Services, organization, [staged]));
+        var resourceId = Guid.NewGuid();
+        const string use = "forms:document";
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var access = services.GetRequiredService<ITenantScope>().Enter(organization.Id, TenantKind.Business);
+        var writer = services.GetRequiredService<StoredFileWriter>();
+        var work = services.GetRequiredService<IUnitOfWork>();
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var clock = services.GetRequiredService<TimeProvider>();
+        Assert.True((await work.ExecuteInTransactionAsync(async ct =>
+            Result.Success(await writer.TryRetainAsync(fileId, use, resourceId, ct)), CommitPolicy.OnSuccess, Ct)).Value);
+
+        // La consulta del binario anterior sólo conoce la marca de liberación completa.
+        var legacy = await work.ExecuteInTransactionAsync(async ct => Result.Success(await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE tenant."StoredFiles" SET "ReleasedAtUtc" = {clock.GetUtcNow().UtcDateTime}
+            WHERE "TenantId" = {organization.Id} AND "Id" = {fileId} AND "ReleasedAtUtc" IS NULL
+            """, ct)), CommitPolicy.OnSuccess, Ct);
+        Assert.Equal(1, legacy.Value);
+        Assert.Null(await ReleasedAtAsync(services, fileId));
+        var consumer = services.GetRequiredService<IQueuedMessageConsumer<DeleteStoredFiles>>();
+        Assert.True((await consumer.ConsumeAsync(new(organization.Id, [fileId]), Ct)).IsSuccess);
+        Assert.Contains(staged.StorageKey, store.Objects);
+        var reader = services.GetRequiredService<IStoredFileReader>();
+        Assert.Null(await reader.FindActiveAsync(staged.Use, fileId, Ct));
+        Assert.NotNull(await reader.FindRetainedAsync(use, new(fileId, resourceId), Ct));
+
+        var processed = 0;
+        await host.Services.GetRequiredService<TenantJobRunner>().RunResolvedBusinessesAsync([Guid.NewGuid(), organization.Id], async (job, ct) =>
+        {
+            processed++;
+            await job.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+            {
+                await job.GetRequiredService<StoredFileWriter>().ReleaseRetainedAsync(fileId, use, resourceId, token);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct);
+        }, Ct);
+        Assert.Equal(1, processed);
+        Assert.NotNull(await ReleasedAtAsync(services, fileId));
+        Assert.Equal([fileId], Assert.Single(queue.Messages).FileIds);
+    }
 
     private sealed class TestQueue : IMessageQueue
     {

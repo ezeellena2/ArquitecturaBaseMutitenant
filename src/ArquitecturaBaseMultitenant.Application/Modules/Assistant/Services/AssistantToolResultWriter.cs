@@ -19,6 +19,8 @@ internal sealed class AssistantToolResultWriter(AssistantProposalWriter proposal
     {
         ArgumentNullException.ThrowIfNull(execution);
         if (execution.Action is { Outcome: AssistantActionToolData.Accepted } accepted) return (turn, ct) => proposals.SaveAsync(turn, accepted, ct);
+        if (execution.Authoring is { } authoring)
+            return (turn, ct) => proposals.SaveAuthoringAsync(turn, authoring.Id, authoring.Proposal, ct);
         if (execution.Report is { } report) return (turn, ct) => SaveReportAsync(turn, report, ct);
         return null;
     }

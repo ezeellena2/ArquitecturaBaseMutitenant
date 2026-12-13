@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -75,6 +76,23 @@ internal sealed partial class FormsContractContributor
             maxFileMiB.Minimum = "1";
             maxFileMiB.Maximum = "25";
         }
+        var minimums = FormDocumentLimits.Minimums;
+        var maximums = FormDocumentLimits.Maximums;
+        DocumentLimit("loadsPerSpreadsheet", minimums.LoadsPerSpreadsheet, maximums.LoadsPerSpreadsheet);
+        DocumentLimit("pdfPages", minimums.PdfPages, maximums.PdfPages);
+        DocumentLimit("rereadsPerPersonPerDay", minimums.RereadsPerPersonPerDay, maximums.RereadsPerPersonPerDay);
+        DocumentLimit("similarDocumentsToSuggest", minimums.SimilarDocumentsToSuggest, maximums.SimilarDocumentsToSuggest);
+        DocumentLimit("proposedExpiryDays", minimums.ProposedExpiryDays, maximums.ProposedExpiryDays);
+        DocumentLimit("discardedRetentionDays", minimums.DiscardedRetentionDays, maximums.DiscardedRetentionDays);
+
+        void DocumentLimit(string name, int minimum, int maximum)
+        {
+            if (Property(schemas, requestName, name) is not { } field) return;
+            field.Type = JsonSchemaType.Integer | JsonSchemaType.Null;
+            field.Minimum = VersionWireFormatter.Format(minimum);
+            field.Maximum = VersionWireFormatter.Format(maximum);
+        }
+
         if (Property(schemas, requestName, "version") is { } version)
         {
             version.Type = JsonSchemaType.Integer;
@@ -293,6 +311,7 @@ internal sealed partial class FormsContractContributor
             errors.Add(HttpContractDocumentation.CoreError(413, ApiErrorCodes.InvalidRequest));
             Add(409, FormDefinitionErrors.PrefixTakenCode, "prefix");
             if (updateDraft) Add(409, FormDefinitionErrors.PrefixLockedCode, "prefix");
+            if (updateDraft) Add(400, FormDraftErrors.ReadingInvalidCode, "reading");
             Add(400, FormDefinitionErrors.PrefixInvalidCode, "prefix");
             Add(400, FormDraftErrors.QuestionInvalidCode, "questions.{i}");
             Add(400, FormDraftErrors.TooManyQuestionsCode, "questions");

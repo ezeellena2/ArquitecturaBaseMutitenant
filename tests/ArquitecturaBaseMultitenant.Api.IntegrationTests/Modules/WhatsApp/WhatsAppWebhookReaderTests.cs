@@ -15,6 +15,51 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppWebhookReaderTests
 {
     [Fact]
+    public void Shared_contact_uses_only_the_single_unambiguous_card_and_location_preserves_an_explicit_address()
+    {
+        const string body = """
+            {"object":"whatsapp_business_account","entry":[{"changes":[{"field":"messages","value":{
+              "metadata":{"phone_number_id":"test-number"},
+              "contacts":[{"wa_id":"5491134567890","profile":{"name":"Remitente"}}],
+              "messages":[
+                {"id":"wamid.card","from":"5491134567890","timestamp":"1791400000","type":"contacts","contacts":[
+                  {"name":{"formatted_name":" Carlos  Ibáñez "},"phones":[{"phone":"+54 11 4321-5678","wa_id":"541143215678"}]}]},
+                {"id":"wamid.ambiguous","from":"5491134567890","timestamp":"1791400000","type":"contacts","contacts":[
+                  {"name":{"formatted_name":"Carlos"},"phones":[{"wa_id":"541143215678"},{"wa_id":"541143215679"}]}]},
+                {"id":"wamid.address","from":"5491134567890","timestamp":"1791400000","type":"location","location":
+                  {"latitude":-34.619,"longitude":-58.412,"address":" Av. Rivadavia 4520 ","name":"Lugar"}},
+                {"id":"wamid.point","from":"5491134567890","timestamp":"1791400000","type":"location","location":
+                  {"latitude":-34.62,"longitude":-58.41,"name":"Lugar sin dirección"}}
+              ]
+            }}]}]}
+            """;
+        var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), new FakeLogger<WhatsAppWebhookReader>());
+
+        var messages = reader.Read(Encoding.UTF8.GetBytes(body)).Value.Messages;
+
+        Assert.Collection(messages,
+            item =>
+            {
+                Assert.Equal("Remitente", item.ProfileName);
+                Assert.Equal("Carlos Ibáñez", item.SharedContact?.Name);
+                Assert.Equal("+541143215678", item.SharedContact?.Phone);
+                Assert.Null(item.Text);
+                Assert.DoesNotContain("Ibáñez", item.SharedContact!.ToString(), StringComparison.Ordinal);
+            },
+            item => Assert.Null(item.SharedContact),
+            item =>
+            {
+                Assert.Equal("Av. Rivadavia 4520", item.LocationAddress);
+                Assert.Equal(-34.619m, item.Location?.Latitude);
+            },
+            item =>
+            {
+                Assert.Null(item.LocationAddress);
+                Assert.NotNull(item.Location);
+            });
+    }
+
+    [Fact]
     public void Inbound_messages_and_echoes_from_landlines_are_accepted()
     {
         var logger = new FakeLogger<WhatsAppWebhookReader>();

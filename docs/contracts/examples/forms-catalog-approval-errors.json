@@ -1,0 +1,94 @@
+{
+  "examples": [
+    {
+      "name": "Aprobación con filtros de otra versión de la fuente",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta condición.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.FiltersInvalid",
+        "errors": {
+          "sourceVersion": [
+            "Revisá esta condición."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Aprobación de un catálogo inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos este catálogo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.NotFound"
+      }
+    },
+    {
+      "name": "Aprobación sin la persona de ejemplo de un filtro",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí una persona.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.SampleRequired",
+        "errors": {
+          "sampleMemberId": [
+            "Elegí una persona."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Aprobación con una persona de ejemplo inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Esa persona ya no es de la organización.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.SampleMemberNotFound",
+        "errors": {
+          "sampleMemberId": [
+            "Esa persona ya no es de la organización."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Aprobación con un contacto de ejemplo inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/approval",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Ese cliente ya no está en Clientes.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.SampleContactNotFound",
+        "errors": {
+          "sampleContactId": [
+            "Ese cliente ya no está en Clientes."
+          ]
+        }
+      }
+    }
+  ]
+}

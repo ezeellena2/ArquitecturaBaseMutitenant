@@ -1,7 +1,9 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -10,11 +12,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed record WhatsAppStoredPrefillValue(Guid FieldId, string Value, Guid? ItemId = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Label { get; init; }
+
     public override string ToString() => nameof(WhatsAppStoredPrefillValue);
 }
 
 internal static class WhatsAppFlowPrefillPolicy
 {
+    private static readonly JsonSerializerOptions StoredOptions = new(JsonSerializerDefaults.Web);
     private static readonly JsonSerializerOptions MapOptions = new() { Converters = { new JsonStringEnumConverter() } };
 
     internal static string DataKey(string screenId) => "prefill_" + screenId;
@@ -24,7 +30,7 @@ internal static class WhatsAppFlowPrefillPolicy
         IReadOnlyDictionary<Guid, IReadOnlyList<WhatsAppFlowRuntimeOption>> catalogOptions,
         IReadOnlyList<StructuredCapturedValue> proposed, string culture, JsonObject data)
     {
-        if (binding.Profile != WhatsAppFlowLimits.PrefillProfile || proposed.Count == 0) return [];
+        if (!WhatsAppFlowLimits.IsPrefillProfile(binding.Profile) || proposed.Count == 0) return [];
         WhatsAppFlowFieldMap? fieldMap;
         try
         {
@@ -48,11 +54,24 @@ internal static class WhatsAppFlowPrefillPolicy
                 if (!questions.TryGetValue(fieldId, out var question) || !unique.TryGetValue(fieldId, out var value)) continue;
                 if (SealValue(question, value, catalogOptions.GetValueOrDefault(fieldId), culture) is not { } sealedValue) continue;
                 values[WhatsAppFlowBuilder.FieldKey(fieldId)] = sealedValue.Wire;
-                accepted.Add(new WhatsAppStoredPrefillValue(fieldId, sealedValue.Stored, sealedValue.ItemId));
+                accepted.Add(new WhatsAppStoredPrefillValue(fieldId, sealedValue.Stored, sealedValue.ItemId) { Label = question.Label });
             }
             if (values.Count != 0) data[DataKey(screen)] = values;
         }
         return accepted;
+    }
+
+    internal static IReadOnlyList<WhatsAppStoredPrefillValue> Read(string? encrypted, IPayloadProtector protector, Guid tenantId)
+    {
+        if (encrypted is null) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<WhatsAppStoredPrefillValue[]>(protector.Unprotect(encrypted, tenantId), StoredOptions) ?? [];
+        }
+        catch (Exception error) when (error is CryptographicException or FormatException or JsonException)
+        {
+            return [];
+        }
     }
 
     private static PrefillValue? SealValue(StructuredFormQuestion question, StructuredCapturedValue value,

@@ -33,7 +33,7 @@ public sealed class FormCatalogsMigrationTests
     public async Task Formula_references_are_backfilled_from_the_sealed_version_and_guard_a_rollback()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);
@@ -110,7 +110,7 @@ public sealed class FormCatalogsMigrationTests
     public async Task References_and_option_counters_backfill_and_track_writes_from_the_previous_release()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);
@@ -217,7 +217,7 @@ public sealed class FormCatalogsMigrationTests
     public async Task Down_refuses_to_lose_a_catalog_and_goes_back_and_up_without_one()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);
@@ -265,7 +265,7 @@ public sealed class FormCatalogsMigrationTests
     public async Task Fields_down_refuses_to_lose_a_field_a_value_or_a_presentation_and_goes_back_and_up_without_them()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);

@@ -30,7 +30,7 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 [Collection(ApiTestGroup.Name)]
-public sealed class FormActionExecutionTests(ApiFactory factory)
+public sealed partial class FormActionExecutionTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -738,7 +738,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         const string previous = "20261212142201_WhatsAppFormNoticeIndexes";
         const string current = "20261212142202_FormActionDeliveryEvents";
         const string table = "tenant.\"FormActionDeliveryEvents\"";
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();
@@ -772,6 +772,7 @@ public sealed class FormActionExecutionTests(ApiFactory factory)
         await migrator.MigrateAsync(current, Ct);
         var refusal = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refusal.SqlState);
+        Assert.Equal("FormActionDeliveryEvents cannot be reverted with saved delivery history", refusal.MessageText);
         Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(Ct));
         Assert.True(await db.Database.SqlQuery<bool>($"""
             SELECT relforcerowsecurity AS "Value" FROM pg_class WHERE oid = to_regclass({table})

@@ -111,7 +111,7 @@ public sealed class FileIntakeTests : IDisposable
     public async Task If_the_thumbnail_is_cancelled_after_saving_the_original_the_store_is_empty()
     {
         var store = Store();
-        var intake = new FileIntake(new FailingThumbnailStore(store), store, new FileContentInspector(), [new FileUse()], new Scope(null));
+        var intake = new FileIntake(new FailingThumbnailStore(store), store, PdfInspectionTestFactory.CreateInspector(), [new FileUse()], new Scope(null));
         using var bitmap = new SKBitmap(20, 20);
         bitmap.Erase(SKColors.Coral);
         using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
@@ -131,7 +131,7 @@ public sealed class FileIntakeTests : IDisposable
     private LocalFileStore Store() => new(Options.Create(new LocalFileStoreOptions { RootPath = root }));
 
     private static FileIntake Intake(LocalFileStore store, Guid? scope) =>
-        new(store, store, new FileContentInspector(), [new FileUse()], new Scope(scope));
+        new(store, store, PdfInspectionTestFactory.CreateInspector(), [new FileUse()], new Scope(scope));
 
     private sealed class FileUse : IFileUseContributor
     {

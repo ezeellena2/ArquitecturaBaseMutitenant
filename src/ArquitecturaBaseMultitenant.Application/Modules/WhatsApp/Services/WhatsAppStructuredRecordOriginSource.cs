@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
@@ -23,7 +21,6 @@ internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService featu
 {
     // La clave con que la captura guarda una respuesta de un formulario mandado por WhatsApp (E14, B9).
     private const string SourceKeyPrefix = "whatsapp:";
-    private static readonly JsonSerializerOptions PrefillJson = new(JsonSerializerDefaults.Web);
 
     public async Task<StructuredRecordOrigin?> FindAsync(string sourceKey, CancellationToken ct)
     {
@@ -41,25 +38,12 @@ internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService featu
         {
             ByAssistant = session.SentByAssistant,
             AssistantName = session.SentByAssistant ? await names.HistoricalAsync(session.SentByAgentId, ct) : null,
-            Proposed = ReadProposed(session.ProtectedPrefill),
+            Proposed = [.. WhatsAppFlowPrefillPolicy.Read(session.ProtectedPrefill, protector, tenant.RequiredTenantId)
+                .Select(value => new StructuredProposedValue(value.FieldId, value.Value, Corrected: false) { ItemId = value.ItemId })],
             LocationRequested = session.LocationState is null ? null : session.SentAtUtc,
             LocationReceived = session.LocationState == WhatsAppFlowLocationState.Received ? session.LocationResolvedAtUtc : null,
             LocationSkipped = session.LocationState == WhatsAppFlowLocationState.Skipped ? session.LocationResolvedAtUtc : null,
         };
-    }
-
-    private IReadOnlyList<StructuredProposedValue> ReadProposed(string? encrypted)
-    {
-        if (encrypted is null) return [];
-        try
-        {
-            var proposed = JsonSerializer.Deserialize<WhatsAppStoredPrefillValue[]>(protector.Unprotect(encrypted, tenant.RequiredTenantId), PrefillJson) ?? [];
-            return [.. proposed.Select(value => new StructuredProposedValue(value.FieldId, value.Value, Corrected: false) { ItemId = value.ItemId })];
-        }
-        catch (Exception error) when (error is CryptographicException or FormatException or JsonException)
-        {
-            return [];
-        }
     }
 
     private async Task<bool> CanSeeAsync(WhatsAppInbox inbox, CancellationToken ct)

@@ -19,6 +19,8 @@ public interface IWhatsAppFlowSessionRepository
 
     Task<WhatsAppFlowSession?> FindWaitingLocationAsync(Guid conversationId, Guid? sessionId, DateTime occurredAtUtc, DateTime nowUtc,
         CancellationToken ct);
+    Task<WhatsAppFlowSession?> FindLatestOfferedForUpdateAsync(Guid conversationId, DateTime nowUtc,
+        CancellationToken ct);
 
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, CancellationToken ct);
 

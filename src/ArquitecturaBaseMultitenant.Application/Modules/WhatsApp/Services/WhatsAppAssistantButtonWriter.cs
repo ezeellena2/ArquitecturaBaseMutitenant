@@ -8,13 +8,28 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantButtonWriter(IWhatsAppAssistantActionRepository actions, IWhatsAppAssistantFormOfferIssuer forms,
-    IConversationAgentReader settings, WhatsAppModulePolicy modules, WhatsAppHandoffWriter handoff)
+    IConversationAgentReader settings, WhatsAppModulePolicy modules, WhatsAppHandoffWriter handoff, WhatsAppAuthoringButtonWriter authoring)
 {
-    internal async Task<bool> ShouldScheduleAsync(WhatsAppChat chat, Guid sourceMessageId, string? replyId, DateTime nowUtc, CancellationToken ct)
+    internal async Task<bool> TryAuthoringAsync(WhatsAppChat chat, WhatsAppAuthoringButtonContext button, DateTime nowUtc, CancellationToken ct)
     {
-        if (!WhatsAppAssistantButtonPayload.TryRead(replyId, out var actionId, out var position)) return true;
+        if (!WhatsAppAssistantButtonPayload.TryRead(button.ReplyId, out var id, out var position) ||
+            await actions.GetForUpdateAsync(chat.Id, id, ct) is not { ProposalId: not null } question) return false;
+        await WriteAuthoringAsync(chat, question, position, button, nowUtc, ct);
+        return true;
+    }
+
+    internal async Task<bool> ShouldScheduleAsync(WhatsAppChat chat, Guid sourceMessageId, WhatsAppAuthoringButtonContext button,
+        DateTime nowUtc, CancellationToken ct)
+    {
+        if (!WhatsAppAssistantButtonPayload.TryRead(button.ReplyId, out var actionId, out var position)) return true;
+        if (await actions.GetForUpdateAsync(chat.Id, actionId, ct) is not { } question) return false;
+        if (question.ProposalId is not null)
+        {
+            await WriteAuthoringAsync(chat, question, position, button, nowUtc, ct);
+            return false;
+        }
+
         if (chat.AttentionMode != WhatsAppAttentionMode.Assistant || !chat.IsWindowOpen(nowUtc) || !await modules.IsAssistantCurrentEnabledAsync(ct) ||
-            await actions.GetForUpdateAsync(chat.Id, actionId, ct) is not { } question ||
             WhatsAppAssistantActionDetails.Read(question.Details)?.Buttons is not { } buttons || position >= buttons.Count ||
             !question.TrySelectButton(position)) return false;
 
@@ -37,4 +52,8 @@ internal sealed class WhatsAppAssistantButtonWriter(IWhatsAppAssistantActionRepo
         actions.Add(action);
         return false;
     }
+
+    private async Task WriteAuthoringAsync(WhatsAppChat chat, WhatsAppAssistantAction question, int position,
+        WhatsAppAuthoringButtonContext button, DateTime nowUtc, CancellationToken ct) =>
+        await authoring.WriteAsync(chat, question, position, button, await modules.IsAssistantCurrentEnabledAsync(ct), nowUtc, ct);
 }

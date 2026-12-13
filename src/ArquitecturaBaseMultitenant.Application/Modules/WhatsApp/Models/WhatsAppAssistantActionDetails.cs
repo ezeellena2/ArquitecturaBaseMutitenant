@@ -11,6 +11,9 @@ public sealed record WhatsAppAssistantActionDetails(string? Text, string? Why, I
 {
     public WhatsAppFormSuggestionPayload? FormSuggestion { get; init; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? AuthoringQuestionFor { get; init; }
+
     internal string Write() => JsonSerializer.Serialize(WithBoundedUsedFields());
 
     public static WhatsAppAssistantActionDetails? Read(string? json)
@@ -31,12 +34,17 @@ public sealed record WhatsAppFormSuggestionPayload(Guid VersionId, string Name, 
 {
     public int? VersionNumber { get; init; }
     public IReadOnlyDictionary<Guid, string>? PrefillLabels { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StructuredDocumentOfferReference? SourceDocument { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StructuredDocumentBatchRow? Spreadsheet { get; init; }
     public override string ToString() => nameof(WhatsAppFormSuggestionPayload);
 }
 
 public static class WhatsAppFormSuggestionKind
 {
     public const string Operator = "OperatorFormSuggestion";
+    public const string DocumentOperator = "OperatorDocumentSuggestion";
     public const string Assistant = "AssistantFormSuggestion";
 
     internal static string For(StructuredSuggestionMode mode) => mode == StructuredSuggestionMode.Always ? Operator : Assistant;

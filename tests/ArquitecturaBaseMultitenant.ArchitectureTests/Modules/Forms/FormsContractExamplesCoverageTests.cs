@@ -38,11 +38,11 @@ public sealed class FormsContractExamplesCoverageTests
             Assert.DoesNotContain(NotReachableYet, entry => entry.Value.StartsWith("E20 ", StringComparison.Ordinal));
 
         using var openApi = Read("openapi.json");
-        using var examples = Read("examples", ExamplesFile);
+        using var examples = ReadRecordedResponses();
 
         var missing = Missing(openApi.RootElement, examples.RootElement);
 
-        Assert.True(missing.Length == 0, $"Sin ejemplo en docs/contracts/examples/{ExamplesFile} (correr FormsContractExamplesTests):\n"
+        Assert.True(missing.Length == 0, "Sin ejemplo en docs/contracts/examples/ (corré la prueba del área que graba el contrato):\n"
             + string.Join('\n', missing));
     }
 
@@ -50,7 +50,7 @@ public sealed class FormsContractExamplesCoverageTests
     public void Every_forms_example_answers_a_response_that_openapi_declares()
     {
         using var openApi = Read("openapi.json");
-        using var examples = Read("examples", ExamplesFile);
+        using var examples = ReadRecordedResponses();
         var paths = openApi.RootElement.GetProperty("paths");
 
         var undeclared = examples.RootElement.GetProperty("examples").EnumerateArray()
@@ -205,4 +205,31 @@ public sealed class FormsContractExamplesCoverageTests
 
     private static JsonDocument Read(params string[] parts) =>
         JsonDocument.Parse(File.ReadAllText(Path.Combine([SolutionRoot.FullPath, "docs", "contracts", .. parts])));
+
+    private static JsonDocument ReadRecordedResponses()
+    {
+        string[] files =
+        [
+            ExamplesFile, "forms-document-reading.json", "forms-document-browse.json", "forms-document-duplicates.json",
+            "forms-document-authoring.json", "forms-home-authoring.json", "forms-catalog-approval.json",
+            "forms-document-decisions.json", "forms-document-multipart-errors.json", "forms-document-record-selections.json",
+            "forms-home-form-authoring-errors.json", "forms-document-authoring-errors.json",
+            "forms-catalog-authoring-errors.json", "forms-catalog-discard-errors.json", "forms-catalog-approval-errors.json",
+        ];
+        using var stream = new MemoryStream();
+        using (var output = new Utf8JsonWriter(stream))
+        {
+            output.WriteStartObject();
+            output.WriteStartArray("examples");
+            foreach (var file in files)
+            {
+                using var section = Read("examples", file);
+                foreach (var example in section.RootElement.GetProperty("examples").EnumerateArray())
+                    example.WriteTo(output);
+            }
+            output.WriteEndArray();
+            output.WriteEndObject();
+        }
+        return JsonDocument.Parse(stream.ToArray());
+    }
 }

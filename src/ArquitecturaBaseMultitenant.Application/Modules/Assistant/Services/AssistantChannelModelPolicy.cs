@@ -12,11 +12,20 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantChannelModelPolicy(IAssistantSettingsReader settings, IAssistantModelReader models, ITenantAdminReader owners,
-    ITenantContext tenant, AssistantConnectionPolicy connection, ModuleLimitResolver limits, IOptions<AssistantOptions> options)
+    ITenantContext tenant, AssistantConnectionPolicy connection, ModuleLimitResolver limits, IOptions<AssistantOptions> options,
+    AssistantAuthoringModelPolicy authoring)
 {
-    internal async Task<Result<AssistantChannelModel>> ResolveAsync(CancellationToken ct)
+    internal Task<Result<AssistantChannelModel>> ResolveAsync(CancellationToken ct) =>
+        ResolveCoreAsync(options.Value.Channel.ProviderModelId, false, ct);
+
+    internal Task<Result<AssistantChannelModel>> ResolveDocumentAsync(CancellationToken ct) =>
+        ResolveCoreAsync(options.Value.Documents.ProviderModelId, false, ct);
+
+    internal Task<Result<AssistantChannelModel>> ResolveAuthoringAsync(CancellationToken ct) =>
+        ResolveCoreAsync(options.Value.Channel.ProviderModelId, true, ct);
+
+    private async Task<Result<AssistantChannelModel>> ResolveCoreAsync(string? modelId, bool offersAuthoring, CancellationToken ct)
     {
-        var modelId = options.Value.Channel.ProviderModelId;
         if (string.IsNullOrWhiteSpace(modelId)) return ConversationAgentErrors.Unavailable;
         var platform = await settings.FindPlatformAsync(ct);
         var organization = await settings.FindOrganizationAsync(ct);
@@ -30,7 +39,7 @@ internal sealed class AssistantChannelModelPolicy(IAssistantSettingsReader setti
         var model = (await models.ListAllAsync(ct)).SingleOrDefault(value =>
             value.Provider == AssistantProvider.Anthropic && value.ProviderModelId == modelId && value.IsActive);
         var effort = organization?.Effort ?? platform.Effort;
-        if (model is null || !AssistantModelCompatibilityPolicy.Supports(model, effort)
+        if (model is null || !(offersAuthoring ? authoring.IsQualifiedForChannel(model, effort) : AssistantModelCompatibilityPolicy.Supports(model, effort))
             || (!own && !platform.AllowedModelIds.Contains(model.Id))) return ConversationAgentErrors.Unavailable;
         if (!(own ? organization!.HasKey : platform.HasKey)) return ConversationAgentErrors.Unavailable;
         if (await connection.IsUnsupportedAsync(own ? organization!.ModelId : platform.DefaultModelId, ct))
@@ -43,6 +52,6 @@ internal sealed class AssistantChannelModelPolicy(IAssistantSettingsReader setti
             : (await limits.ResolveAsync(AssistantModuleLimitContributor.DailyMessagesKey, tenantId, ct)).Effective(null);
         return new AssistantChannelModel(new AssistantChatBinding(mode, model.Id, model.ProviderModelId, effort),
             AssistantPriceSnapshotBuilder.Build(model, AssistantModelReferenceBuilder.Build(model)), budget,
-            own ? organization!.Version : platform.Version, dailyLimit);
+            own ? organization!.Version : platform.Version, dailyLimit, offersAuthoring);
     }
 }

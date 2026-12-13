@@ -25,7 +25,7 @@ public sealed class WhatsAppChatMessageSentFromPhoneMigrationTests
     public async Task Existing_chat_messages_keep_sent_from_phone_false_across_up_and_down()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new WebApplicationFactoryClientOptions
         { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

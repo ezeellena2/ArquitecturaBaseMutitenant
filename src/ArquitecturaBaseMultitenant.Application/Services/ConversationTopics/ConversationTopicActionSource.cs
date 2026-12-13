@@ -1,5 +1,4 @@
 using System.Resources;
-using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
@@ -10,7 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
 
 internal abstract class ConversationTopicActionSource<TTopic>(IConversationTopicActionReader<TTopic> topics,
-    Error notFound) : IAssistantActionPreparationSource
+    Error notFound) : IAssistantActionWithoutFieldsSource
     where TTopic : ConversationTopic
 {
     public abstract IReadOnlyList<AssistantActionDefinition> Definitions { get; }
@@ -30,12 +29,6 @@ internal abstract class ConversationTopicActionSource<TTopic>(IConversationTopic
         Confirmation = AssistantActionConfirmation.RemoveConfirmation,
         Screen = screen,
     };
-
-    public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request, CancellationToken ct) =>
-        Task.FromResult(Result.Failure<PagedResult<AssistantActionChoiceRow>>(AssistantActionInputs.Invalid(request.Field, ValidationError.ErrorCode)));
-
-    public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target,
-        CancellationToken ct) => Task.FromResult(Result.Success<IReadOnlyList<AssistantActionField>>([]));
 
     public async Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken ct)
     {

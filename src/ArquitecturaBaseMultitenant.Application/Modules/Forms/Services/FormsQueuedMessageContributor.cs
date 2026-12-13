@@ -41,5 +41,16 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             requiresKeyRing: true,
             queue: "forms"),
+        QueuedMessageDefinition.For<ReadFormDocument>("forms.read-document",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: true, queue: "forms", executionTimeout: TimeSpan.FromMinutes(2)) with { ResolvesTenantKind = true },
+        QueuedMessageDefinition.For<AutoLoadFormDocument>("forms.auto-load-document",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)],
+            requiresKeyRing: true, queue: "forms") with { ResolvesTenantKind = true },
+        QueuedMessageDefinition.For<ExtractFormDocument>("forms.extract-document",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: true, queue: "forms", executionTimeout: TimeSpan.FromMinutes(2)) with { ResolvesTenantKind = true },
+        QueuedMessageDefinition.For<PreparePublishedFormDocumentRereads>("forms.prepare-published-document-rereads",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)], requiresKeyRing: true, queue: "forms") with { ResolvesTenantKind = true },
     ];
 }

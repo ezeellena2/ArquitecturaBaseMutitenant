@@ -25,7 +25,7 @@ public sealed class WhatsAppTemplateUnsubscribeButtonMigrationTests
     public async Task Existing_templates_keep_their_creation_unsubscribe_button_across_up_down_and_recategorization()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient(new WebApplicationFactoryClientOptions
         { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

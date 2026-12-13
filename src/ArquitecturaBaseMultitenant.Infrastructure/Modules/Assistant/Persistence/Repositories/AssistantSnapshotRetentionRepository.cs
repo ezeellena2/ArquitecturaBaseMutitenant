@@ -45,6 +45,15 @@ internal sealed class AssistantSnapshotRetentionRepository(ApplicationDbContext 
                 """).ToArrayAsync(ct);
             var busy = rows.Length == 0 && await db.Set<AssistantDurableOperation>().AsNoTracking()
                 .AnyAsync(row => row.Id == candidate.OperationId && row.TenantId == tenantId, ct);
+            if (!busy && rows.Length == 0)
+            {
+                var document = await db.Set<AssistantDocumentWorkResult>().FromSqlInterpolated($"""
+                    SELECT * FROM tenant."AssistantDocumentWorkResults"
+                    WHERE "Id" = {candidate.OperationId} AND "TenantId" = {tenantId} AND "ExpiresAtUtc" <= {nowUtc}
+                    FOR UPDATE
+                    """).SingleOrDefaultAsync(ct);
+                if (document is not null) db.Remove(document);
+            }
             return new(!busy, rows.FirstOrDefault());
         }
         else

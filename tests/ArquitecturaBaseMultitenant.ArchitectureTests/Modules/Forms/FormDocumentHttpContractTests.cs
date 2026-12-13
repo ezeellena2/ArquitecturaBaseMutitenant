@@ -20,6 +20,8 @@ public sealed class FormDocumentHttpContractTests
     [InlineData("post", Document + "/form-drafts", Permissions.Forms.RecordsRead, Permissions.Forms.Manage, "feature:forms+assistant")]
     [InlineData("get", Forms + "/{id}/reading/examples", Permissions.Forms.Read, Permissions.Forms.RecordsRead)]
     [InlineData("post", Forms + "/catalogs/assistant-proposals", Permissions.Forms.CatalogsRead, Permissions.Forms.CatalogsManage)]
+    [InlineData("post", Forms + "/catalogs/{id}/approval", Permissions.Forms.CatalogsManage)]
+    [InlineData("delete", Forms + "/catalogs/{id}", Permissions.Forms.CatalogsManage)]
     public void Document_and_authoring_operations_declare_the_business_scope_and_permissions(string method, string path,
         string permission, string? additionalPermission = null, string feature = "feature:forms")
     {
@@ -48,6 +50,16 @@ public sealed class FormDocumentHttpContractTests
         Assert.Single(multipart.GetProperty("patternProperties").EnumerateObject());
         Assert.Contains(operation.GetProperty("x-error-codes").EnumerateArray(), item =>
             item.GetProperty("status").GetInt32() == 409 && item.GetProperty("code").GetString() == "Forms.Document.Duplicate");
+    }
+
+    [Fact]
+    public void Creating_the_draft_replays_a_durable_reference_with_live_authorization()
+    {
+        using var contract = ReadContract();
+        var operation = Operation(contract, Document + "/form-drafts", "post");
+        Assert.Equal("DurableReference", operation.GetProperty("x-idempotency-mode").GetString());
+        Assert.Contains(operation.GetProperty("x-error-codes").EnumerateArray(), item =>
+            item.GetProperty("status").GetInt32() == 403 && item.GetProperty("code").GetString() == "Forms.Document.InboxForbidden");
     }
 
     [Fact]

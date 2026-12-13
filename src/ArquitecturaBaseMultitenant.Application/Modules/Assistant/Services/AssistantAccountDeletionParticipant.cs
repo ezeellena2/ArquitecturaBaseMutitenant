@@ -9,7 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDeletionCleanupRepository cleanup, ITenantContext tenant,
-    AssistantSnapshotRetentionWriter retention, IAssistantUsageFinalizer usage) : IAccountDeletionParticipant
+    AssistantSnapshotRetentionWriter retention, IAssistantUsageFinalizer usage, AssistantAudioCleanupWriter audio) : IAccountDeletionParticipant
 {
     public Task<IReadOnlyList<Error>> CheckAsync(AccountDeletionContext context, CancellationToken ct) => Task.FromResult<IReadOnlyList<Error>>([]);
     public async Task OnRequestedAsync(AccountDeletionContext context, CancellationToken ct)
@@ -23,6 +23,7 @@ internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDelet
         cleanup.RequireTransaction();
         // Technical recovery locks Work before finance; deletion keeps the same order.
         var works = await cleanup.LockWorksAsync(context.UserId, context.TenantId, ct);
+        if (context.TenantId is not null) await audio.RemoveAccountAsync(context.UserId, ct);
         await cleanup.LockFinanceAsync(context.UserId, context.TenantId, ct);
         var financialOperations = await cleanup.ListFinancialOperationsAsync(context.UserId, context.TenantId, ct);
         var accountingIdentity = Guid.NewGuid();

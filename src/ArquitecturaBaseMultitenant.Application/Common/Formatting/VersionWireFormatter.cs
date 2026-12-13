@@ -7,6 +7,7 @@ public static class VersionWireFormatter
 {
     public static string Format(uint version) => version.ToString(CultureInfo.InvariantCulture);
     public static string Format(long value) => value.ToString(CultureInfo.InvariantCulture);
+    public static string FormatHex(int value) => value.ToString("X", CultureInfo.InvariantCulture);
     public static string FormatUtcInstant(DateTime utc) => utc.ToString("O", CultureInfo.InvariantCulture);
     public static string FormatCanonicalDecimal(decimal value) => value.ToString("G29", CultureInfo.InvariantCulture);
     /// <summary>Un decimal exacto con punto, sin notación científica ni ceros fraccionarios de más.</summary>

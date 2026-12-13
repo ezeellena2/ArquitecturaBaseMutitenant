@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -23,7 +24,7 @@ internal sealed partial class AssistantTurnWriter
         if (work.StopRequested) return AssistantErrors.TurnInProgress;
         if (counts is not null)
         {
-            var recorded = await usage.RecordUsageAsync(Binding, id, work.CallSequence, counts, ct);
+            var recorded = await usage.RecordUsageAsync(Binding, id, work.CallSequence, counts, ct, AssistantAuthoringTools.WasOffered(turn));
             if (recorded.IsFailure) return recorded;
         }
         if (!string.IsNullOrEmpty(delta))

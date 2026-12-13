@@ -46,8 +46,13 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         var reason = state.Reason;
         // La muestra con las reglas de las listas de ejemplos (KAN-158 y KAN-159): el detalle no muestra más que ellas.
         var sample = catalog.Filters?.SampleId is { } sampleId ? await filters.FindVisibleSampleAsync(catalog.Source, sampleId, ct) : null;
-        string? modifiedBy = null;
-        if (catalog.ModifiedBy is { } modifierId) modifiedBy = (await names.FindAsync([modifierId], ct)).GetValueOrDefault(modifierId);
+        var authors = new[] { catalog.ModifiedBy, catalog.Proposal?.RequestedByUserId }.OfType<Guid>().Distinct().ToArray();
+        var labels = authors.Length == 0 ? null : await names.FindAsync(authors, ct);
+        var modifiedBy = catalog.ModifiedBy is { } modifierId ? labels?.GetValueOrDefault(modifierId) : null;
+        var proposal = catalog.Proposal is { } origin
+            ? new FormCatalogProposalResponse(origin.RequestedByUserId is { } id ? labels?.GetValueOrDefault(id) : null,
+                origin.Channel, origin.RequestedAtUtc)
+            : null;
         var granted = user.UserId is { } me ? await permissions.GetOrganizationPermissionsAsync(me, ct) : [];
         var canManage = granted.Contains(Permissions.Forms.CatalogsManage, StringComparer.Ordinal);
         var canReadForms = granted.Contains(Permissions.Forms.Read, StringComparer.Ordinal);
@@ -58,7 +63,11 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         return new FormCatalogResponse(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             ToResponse(catalog.Filters), state.Roles, state.Companies, sample, catalog.IsActive, catalog.IsActive && reason is null,
             reason, canManage, new FormCatalogItemCounts(catalog.TotalItems, catalog.ActiveItems), catalog.ModifiedAtUtc, modifiedBy,
-            catalog.Version, fields, presentation, issues, usedByCount);
+            catalog.Version, fields, presentation, issues, usedByCount)
+        {
+            IsProposal = catalog.IsPendingProposal,
+            Proposal = proposal,
+        };
     }
 
     /// <summary>La página de opciones con el aviso de lo que no entra en WhatsApp en cada una (<c>presentationIssue</c>).</summary>
@@ -69,7 +78,7 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
     private static FormCatalogRow ToRow(FormCatalogStoredRow catalog, FormCatalogUnusableReason? reason, int? usedByCount) =>
         new(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             catalog.Source == FormCatalogSource.Manual ? catalog.TotalItems : null, catalog.IsActive, catalog.IsActive && reason is null,
-            reason, usedByCount);
+            reason, usedByCount) { IsProposal = catalog.IsPendingProposal };
 
     /// <summary>
     /// Los campos del detalle en su orden, primero los activos y después los quitados, con el nombre de su fuente, cuántas opciones

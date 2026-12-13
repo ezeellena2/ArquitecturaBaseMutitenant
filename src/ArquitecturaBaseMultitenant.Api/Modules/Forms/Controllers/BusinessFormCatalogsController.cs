@@ -14,6 +14,7 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.FeatureManagement.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
@@ -114,6 +115,31 @@ public sealed class BusinessFormCatalogsController(
             ToFilters(request.Filters), request.SampleMemberId, request.SampleContactId, ToFields(request.Fields),
             ToPresentation(request.Presentation), request.ConfirmedFieldRemovals), cancellationToken)).ToActionResult(this);
 
+    [HttpPost("{id:guid}/approval")]
+    [HasPermission(Permissions.Forms.CatalogsManage)]
+    [ResponseVersion("Version")]
+    [ProducesResponseType<VersionResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> Approve([FromRoute] Guid id, [FromBody] ApproveProposedCatalogHttpRequest request, CancellationToken ct) =>
+        (await catalogs.ApproveAsync(id, request.Version, ct)).ToActionResult(this, result => new VersionResponse(result.Version));
+
+    [HttpDelete("{id:guid}")]
+    [HasPermission(Permissions.Forms.CatalogsManage)]
+    [ProducesResponseType(204)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> DiscardProposal([FromRoute] Guid id, [FromQuery, BindRequired] uint version, CancellationToken ct) =>
+        (await catalogs.DiscardProposalAsync(new DiscardFormCatalogProposalRequest(id, version), ct)).ToActionResult(this);
+
     [HttpGet("{id:guid}/items")]
     [HasPermission(Permissions.Forms.CatalogsRead)]
     [ProducesResponseType<PagedResult<FormCatalogItemRow>>(200)]
@@ -177,6 +203,7 @@ public sealed class BusinessFormCatalogsController(
             CatalogId = id,
             FileName = request.File?.FileName,
             Content = request.File?.OpenReadStream(),
+            Source = request.Source,
             Mode = request.Mode,
             Version = request.Version,
             Page = request.Page ?? PagedRequest.DefaultPage,
@@ -205,7 +232,8 @@ public sealed class BusinessFormCatalogsController(
     public async Task<IActionResult> ApplyImport([FromRoute] Guid id, [FromForm] ApplyFormCatalogImportHttpRequest request,
         CancellationToken cancellationToken) =>
         (await imports.ApplyAsync(new ApplyFormCatalogImportRequest(id, request.File?.FileName, request.File?.OpenReadStream(), request.Mode,
-            request.Sha256, request.Version, request.SkipErrorRows, request.ConfirmedDeactivations), cancellationToken)).ToActionResult(this);
+            request.Sha256, request.Version, request.SkipErrorRows, request.ConfirmedDeactivations) { Source = request.Source },
+            cancellationToken)).ToActionResult(this);
 
     [HttpGet("{id:guid}/export")]
     [RequestTimeout(FormCatalogFileSlotAttribute.TimeoutPolicy)]

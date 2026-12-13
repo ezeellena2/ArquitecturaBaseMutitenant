@@ -1,0 +1,230 @@
+{
+  "examples": [
+    {
+      "name": "El documento no está en la bandeja",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "El documento no tiene texto ni archivo legible",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El documento no tiene una lectura que se pueda volver a usar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.ReadingUnavailable"
+      }
+    },
+    {
+      "name": "Se agotó el cupo de autoría",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Se llegó al tope de lectura; queda para revisar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.BudgetExhausted"
+      }
+    },
+    {
+      "name": "La propuesta omitió la lectura",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá el valor propuesto.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Proposal.Invalid",
+        "errors": {
+          "reading": [
+            "Revisá el valor propuesto."
+          ]
+        }
+      }
+    },
+    {
+      "name": "La propuesta tiene una lectura inválida",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá la lectura de documentos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.ReadingInvalid",
+        "errors": {
+          "reading.recognition": [
+            "Revisá la lectura de documentos."
+          ]
+        }
+      }
+    },
+    {
+      "name": "El documento cambió mientras la IA trabajaba",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "El documento de la propuesta ya no está",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese documento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.NotFound"
+      }
+    },
+    {
+      "name": "La solicitud no identifica la propuesta",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá el valor propuesto.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Proposal.Invalid",
+        "errors": {
+          "proposalId": [
+            "Revisá el valor propuesto."
+          ]
+        }
+      }
+    },
+    {
+      "name": "El nombre se ocupó antes de crear el borrador",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Ya hay uno con ese nombre.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Proposal.NameInUse",
+        "errors": {
+          "name": [
+            "Ya hay uno con ese nombre."
+          ]
+        }
+      }
+    },
+    {
+      "name": "El prefijo se ocupó antes de crear el borrador",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otro formulario ya usa ese prefijo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixTaken",
+        "errors": {
+          "prefix": [
+            "Otro formulario ya usa ese prefijo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "El documento ya se registró antes de crear el borrador",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese documento ya se confirmó o se descartó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.AlreadyResolved"
+      }
+    },
+    {
+      "name": "El documento ya registrado no admite otra propuesta",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-proposal",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese documento ya se confirmó o se descartó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.AlreadyResolved"
+      }
+    },
+    {
+      "name": "El borrador no admite una lectura sin reconocimiento",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá la lectura de documentos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.ReadingInvalid",
+        "errors": {
+          "reading.recognition": [
+            "Revisá la lectura de documentos."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copiar una plantilla con catálogo requiere permiso adicional",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "Para usar esta plantilla necesitás administrar catálogos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Template.CatalogPermissionRequired"
+      }
+    }
+  ]
+}

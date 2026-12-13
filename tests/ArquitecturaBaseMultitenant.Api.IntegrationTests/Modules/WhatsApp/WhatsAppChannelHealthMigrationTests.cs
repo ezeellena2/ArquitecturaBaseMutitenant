@@ -25,7 +25,7 @@ public sealed class WhatsAppChannelHealthMigrationTests
     public async Task Up_refuses_two_owners_of_an_account_and_Down_refuses_a_paused_broadcast()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
         await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph());
         using var ownerA = WhatsAppAttentionJourney.Client(host);
@@ -56,6 +56,7 @@ public sealed class WhatsAppChannelHealthMigrationTests
         });
         var twoOwners = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(OwnerExclusion, ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, twoOwners.SqlState);
+        Assert.Equal("Cannot add EX_WhatsAppChannels_WabaId_Owner because an active WabaId is connected to more than one owner.", twoOwners.MessageText);
         Assert.False(await ExclusionExistsAsync());
         Assert.DoesNotContain(OwnerExclusion, await db.Database.GetAppliedMigrationsAsync(ct));
 
@@ -78,6 +79,7 @@ public sealed class WhatsAppChannelHealthMigrationTests
         });
         var paused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(OwnerExclusion, ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, paused.SqlState);
+        Assert.Equal("WhatsApp channel health or paused broadcast data cannot be represented by the previous schema.", paused.MessageText);
         Assert.Contains(HealthAndPause, await db.Database.GetAppliedMigrationsAsync(ct));
         Assert.True(await BroadcastRlsForcedAsync());
         Assert.False(db.Database.HasPendingModelChanges());

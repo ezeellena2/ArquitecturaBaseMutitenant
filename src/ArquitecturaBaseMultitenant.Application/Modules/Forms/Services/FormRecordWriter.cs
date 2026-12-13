@@ -1,4 +1,4 @@
-﻿using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -20,7 +20,8 @@ internal sealed partial class FormRecordWriter(
     FormRecordNumberIssuer numberIssuer,
     FormRecordRespondentGuard respondents,
     FormOfferBuilder offers,
-    FormActionPlanBuilder actions)
+    FormActionPlanBuilder actions,
+    FormDocumentCaptureWriter sourceDocuments)
 {
     public async Task<Result<FormRecordWriteOutcome>> WriteAsync(
         FormRecordWriteRequest request,
@@ -73,8 +74,18 @@ internal sealed partial class FormRecordWriter(
         if (capture.SuggestedByRecordId is { } suggestionSource && (isWeb || !await IsSuggestionSourceAsync(capture, suggestionSource, version.DefinitionId, ct)))
             return FormRecordErrors.InvalidResponse;
 
+        if (isWeb && capture.SourceDocumentId is not null) return FormRecordErrors.InvalidResponse;
+        var humanReview = request.ReviewedDocument;
+        var preparedDocument = humanReview?.Source ?? request.AutomaticDocument;
+        var source = Result.Success<FormDocumentCaptureSource?>(preparedDocument);
+        if (preparedDocument is null && capture.SourceDocumentId is not null)
+            source = await sourceDocuments.ReadAsync(capture, version, nowUtc, ct);
+        if (source.IsFailure) return source.Error;
+        var validationChannel = preparedDocument is null ? request.Channel : FormRecord.WebChannel;
+
         var questions = version.ReadQuestions();
-        var plan = FormRecordLogicPolicy.Prepare(questions, capture, request.Channel);
+        Guid[] retainedFields = source.Value?.Attachment is { } retained ? [retained.FieldId] : [];
+        var plan = FormRecordLogicPolicy.Prepare(questions, capture, validationChannel, retainedFields);
         if (plan.IsFailure) return plan.Error;
 
         // El estado del formulario antes que los catálogos, en el mismo orden que publicar y guardar el borrador: si no, una
@@ -92,8 +103,13 @@ internal sealed partial class FormRecordWriter(
 
         if (isWeb && CheckWebVersion(state, version) is { } unavailable) return unavailable;
 
-        var prepared = await PrepareValuesAsync(plan.Value, questions, capture, request.Channel, [], null, ct);
+        var prepared = await PrepareValuesAsync(plan.Value, questions, capture, validationChannel, [], null, ct);
         if (prepared.IsFailure) return prepared.Error;
+        if (source.Value is not null)
+        {
+            var verified = await sourceDocuments.ValidateBanksAsync(version, prepared.Value.Capture, validationChannel, ct);
+            if (verified.IsFailure) return verified.Error;
+        }
 
         var numberResult = await numberIssuer.IssueNextAsync(definition.Id, ct);
         if (numberResult.IsFailure)
@@ -126,7 +142,25 @@ internal sealed partial class FormRecordWriter(
                 nowUtc);
 
         if (capture.SuggestedByRecordId is { } previous) record.SealSuggestionSource(previous);
-        return await PersistAsync(record, definition, version, state, prepared.Value, nowUtc, ct);
+        if (source.Value is { } document)
+        {
+            record.SealDocumentSource(document.Document.Id);
+            if (request.AutomaticDocument is not null)
+            {
+                var loaded = document.Document.MarkAutoLoaded(record.Id, nowUtc, document.Signature);
+                if (loaded.IsFailure) return loaded.Error;
+            }
+            else if (humanReview is null) document.Document.ConfirmFromFlow(record.Id, nowUtc, document.Signature, document.ProposedExpiryDays);
+            else
+            {
+                var confirmed = document.Document.MarkConfirmed(record.Id, humanReview.Reviewer, nowUtc,
+                    humanReview.Signature, humanReview.DuplicateOfId);
+                if (confirmed.IsFailure) return confirmed.Error;
+            }
+        }
+
+        var written = await PersistAsync(record, definition, version, state, prepared.Value, nowUtc, ct);
+        return written with { RetainedDocument = source.Value?.Attachment };
     }
 
     private async Task<bool> IsSuggestionSourceAsync(StructuredRecordCapture capture, Guid sourceId, Guid definitionId, CancellationToken ct) =>
@@ -216,7 +250,7 @@ internal sealed partial class FormRecordWriter(
     internal static bool MatchesExistingSnapshot(FormStoredRecordSnapshotRow snapshot, StructuredRecordCapture capture)
     {
         if (snapshot.VersionId != capture.VersionId) return false;
-        if (snapshot.SuggestedByRecordId != capture.SuggestedByRecordId) return false;
+        if (snapshot.SuggestedByRecordId != capture.SuggestedByRecordId || snapshot.SourceDocumentId != capture.SourceDocumentId) return false;
         if (capture.DefinitionId != Guid.Empty && snapshot.DefinitionId != capture.DefinitionId) return false;
 
         var expectedKind = capture.Respondent.Kind == StructuredRecipientKind.Member

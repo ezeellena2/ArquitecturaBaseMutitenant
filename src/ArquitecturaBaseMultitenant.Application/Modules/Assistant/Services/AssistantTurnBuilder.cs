@@ -1,26 +1,21 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
-    AssistantConversationPolicy policy, ICurrentUser user, AssistantSnapshotPrivacyGuard privacy, IAssistantProposalRepository proposals,
-    IAssistantReportRepository reports, IAssistantAttachmentContentReader attachments, TimeProvider clock)
+    AssistantConversationPolicy policy, ICurrentUser user, AssistantSnapshotPrivacyGuard privacy, AssistantProposalHistoryBuilder proposals,
+    IAssistantReportRepository reports, TimeProvider clock, AssistantHomeAuthoringPolicy homeAuthoring)
 {
     private Guid Owner => user.UserId ?? throw new InvalidOperationException("A session is required.");
     private Domain.Users.Access Access => user.Access ?? throw new InvalidOperationException("An access is required.");
 
-    internal Task<Result<IReadOnlyList<AssistantAttachmentContent>>> ReadAttachmentsAsync(
-        Guid conversationId,
-        IReadOnlyList<Guid> attachmentIds,
-        CancellationToken ct) =>
-        attachments.ReadAsync(Owner, Access, conversationId, attachmentIds, ct);
     internal async Task<Result<AssistantTurnRead>> ReadAsync(Guid id, int after, CancellationToken ct)
     {
         var allowed = await policy.AuthorizeAsync(ct);
@@ -48,7 +43,7 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         var terminal = turn.Status is AssistantTurnStatus.Complete or AssistantTurnStatus.Stopped or AssistantTurnStatus.Failed;
         if (terminal && turn.Sequence + 1 > after)
         {
-            var snapshot = Restore(binding);
+            var snapshot = await PresentAuthoringAsync(turn, Restore(binding), ct);
             frames.Add(snapshot.ErrorCode is { } code
                 ? AssistantTurnJson.Frame("error", turn.Sequence + 1, new AssistantErrorEventResponse(id, code, id.ToString("N"), null, AssistantFailedStatus.Failed))
                 : AssistantTurnJson.Frame("done", turn.Sequence + 1, snapshot.Result));
@@ -78,9 +73,19 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         var safe = await privacy.CheckAsync(Owner, binding.SubjectUserIds, ct);
         if (safe.IsFailure) return safe.Error;
         binding = await durable.GetByIdAsync(Owner, Access, reference.Id, ct);
-        if (binding is null || !AssistantSnapshotRetentionPolicy.HasContent(binding, clock.GetUtcNow().UtcDateTime) ||
-            await turns.GetAsync(Owner, Access, turnId, false, ct) is null) return AssistantErrors.ConversationNotFound;
-        return new IdempotentReplayResponse<AssistantTurnResultResponse>(reference, Restore(binding).Result);
+        if (binding is null || !AssistantSnapshotRetentionPolicy.HasContent(binding, clock.GetUtcNow().UtcDateTime)
+            || await turns.GetAsync(Owner, Access, turnId, false, ct) is not { } current) return AssistantErrors.ConversationNotFound;
+        var snapshot = await PresentAuthoringAsync(current, Restore(binding), ct);
+        return new IdempotentReplayResponse<AssistantTurnResultResponse>(reference, snapshot.Result);
+    }
+
+    private async Task<AssistantTurnSnapshot> PresentAuthoringAsync(IAssistantTurn turn, AssistantTurnSnapshot snapshot, CancellationToken ct)
+    {
+        if (snapshot.ErrorCode is not null || snapshot.Result.Message.Proposal?.AuthoringCheck() is not { } proposal) return snapshot;
+        var current = await proposals.CurrentAsync(Owner, Access, proposal.ProposalId, ct);
+        if (current is { State: AssistantProposalState.New } && turn.Status == AssistantTurnStatus.Complete)
+            current = current with { TurnId = turn.Id };
+        return snapshot with { Result = snapshot.Result with { Message = snapshot.Result.Message with { Proposal = current } } };
     }
     /// <summary>Lo que selló el turno para las herramientas de acciones (0068 §6), con su modelo; null si no ofrece ninguna.</summary>
     internal async Task<Actions.AssistantActionTurn?> ActionsAsync(Guid id, CancellationToken ct)
@@ -88,8 +93,30 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         if (await turns.GetAsync(Owner, Access, id, false, ct) is not AssistantTurn { OfferedActions: not null } turn) return null;
         var work = await turns.GetWorkAsync(id, false, ct);
         // Una por turno (0068 §8): la que ya quedó guardada con el mensaje del asistente.
-        return work is null ? null : new(turn.ReadOfferedActions(), work.ProviderModelId,
+        return work is null ? null : new(AssistantAuthoringTools.WithoutAuthoring(turn.ReadOfferedActions()), work.ProviderModelId,
             await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct));
+    }
+
+    internal async Task<AssistantSealedAuthoringTurn?> AuthoringAsync(Guid id, CancellationToken ct)
+    {
+        if (await turns.GetAsync(Owner, Access, id, false, ct) is not AssistantTurn { OfferedActions: not null } turn) return null;
+        var work = await turns.GetWorkAsync(id, false, ct);
+        if (work is null) return null;
+        var keys = await homeAuthoring.ReadToolsAsync(turn, work, ct);
+        if (keys.Count == 0) return null;
+        var request = (await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.UserMessageId])).SingleOrDefault();
+        if (request is not { Role: AssistantMessageRole.User }) return null;
+        var prior = await homeAuthoring.ReadSpreadsheetSourceAsync(turn, work, ct);
+        if (prior.IsFailure) return null;
+        return new(turn.ConversationId, request, keys, await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct), prior.Value);
+    }
+
+    internal async Task<Result<AssistantContinuedSpreadsheet?>> AuthoringSpreadsheetAsync(Guid id, CancellationToken ct)
+    {
+        if (await turns.GetAsync(Owner, Access, id, false, ct) is not AssistantTurn turn
+            || await turns.GetWorkAsync(id, false, ct) is not { } work)
+            return AssistantErrors.TurnNotFound;
+        return await homeAuthoring.ReadSpreadsheetSourceAsync(turn, work, ct);
     }
 
     /// <summary>Si el mensaje del turno ya tiene su reporte (ADR 0074, pilar 2): uno por turno. Plataforma no tiene reportes.</summary>
@@ -101,17 +128,9 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
     /// Lo que la historia del turno lleva de cada propuesta de la conversación (0068 §7): la acción y lo que escribió el modelo,
     /// por mensaje; nunca lo resuelto ni los nombres.
     /// </summary>
-    internal async Task<IReadOnlyDictionary<Guid, string>> ProposalHistoryAsync(Guid conversationId, IReadOnlyList<Guid> messageIds, CancellationToken ct)
-    {
-        if (Access == Domain.Users.Access.Platform) return new Dictionary<Guid, string>();
-        var rows = await proposals.ListByMessagesAsync(Owner, Access, conversationId, messageIds, ct);
-        return rows.ToDictionary(row => row.MessageId, row =>
-        {
-            var stored = AssistantTurnJson.Restore<AssistantProposalValues>(row.Values);
-            return new AssistantProposalHistory(row.ActionKey, stored.Target,
-                stored.Values.Select(value => new AssistantProposalHistoryValue(value.Field, value.Written)).ToArray()).Render();
-        });
-    }
+    internal Task<IReadOnlyDictionary<Guid, string>> ProposalHistoryAsync(Guid conversationId, IReadOnlyList<Guid> messageIds, CancellationToken ct) =>
+        proposals.HistoryAsync(Owner, Access, conversationId, messageIds, ct);
+
     internal async Task<Result<bool>> CheckAsync(Guid id, Guid lease, CancellationToken ct)
     {
         var allowed = await policy.AuthorizeAsync(ct);
@@ -138,3 +157,6 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         };
     }
 }
+
+internal sealed record AssistantSealedAuthoringTurn(Guid ConversationId, AssistantMessageResponse Request,
+    IReadOnlySet<string> Keys, bool AlreadyProposed, AssistantContinuedSpreadsheet? ContinuedSpreadsheet = null);

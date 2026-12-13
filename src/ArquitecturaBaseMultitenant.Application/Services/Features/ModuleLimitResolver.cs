@@ -29,12 +29,36 @@ internal sealed class ModuleLimitResolver
     internal async Task<ModuleLimitCeiling> ResolveAsync(string key, Guid? organizationId, CancellationToken ct)
     {
         _ = organizationId;
-        if (!limits.TryGetValue(key, out var limit))
-            throw new ArgumentException($"Module limit key '{key}' is not declared by any module.", nameof(key));
+        var limit = Find(key);
         var maximum = await limit.Contributor.ReadPlatformMaximumAsync(key, ct);
-        if (!HasOnly(limit.Definition.Kind, maximum))
-            throw new InvalidOperationException($"Module limit '{key}' is a {limit.Definition.Kind} and its platform maximum is not.");
-        return new ModuleLimitCeiling(key, maximum.Count, maximum.Amount) { Default = limit.Definition.Default };
+        return CreateCeiling(limit.Definition, maximum);
+    }
+
+    internal async Task<IReadOnlyDictionary<string, ModuleLimitCeiling>> ResolveManyAsync(IReadOnlyCollection<string> keys,
+        Guid? organizationId, CancellationToken ct)
+    {
+        _ = organizationId;
+        var result = new Dictionary<string, ModuleLimitCeiling>(keys.Count, StringComparer.Ordinal);
+        var groups = keys.Distinct(StringComparer.Ordinal).Select(Find).GroupBy(limit => limit.Contributor);
+        foreach (var group in groups)
+        {
+            var definitions = group.Select(limit => limit.Definition).ToArray();
+            var maximums = await group.Key.ReadPlatformMaximumsAsync([.. definitions.Select(definition => definition.Key)], ct);
+            foreach (var definition in definitions)
+                result.Add(definition.Key, CreateCeiling(definition, maximums[definition.Key]));
+        }
+        return result;
+    }
+
+    private (IModuleLimitContributor Contributor, ModuleLimitDefinition Definition) Find(string key) =>
+        limits.TryGetValue(key, out var limit) ? limit
+            : throw new ArgumentException($"Module limit key '{key}' is not declared by any module.", nameof(key));
+
+    private static ModuleLimitCeiling CreateCeiling(ModuleLimitDefinition definition, ModuleLimitValue maximum)
+    {
+        if (!HasOnly(definition.Kind, maximum))
+            throw new InvalidOperationException($"Module limit '{definition.Key}' is a {definition.Kind} and its platform maximum is not.");
+        return new ModuleLimitCeiling(definition.Key, maximum.Count, maximum.Amount) { Default = definition.Default };
     }
 
     private static bool HasOnly(ModuleLimitKind kind, ModuleLimitValue value) => kind switch

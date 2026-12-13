@@ -8,4 +8,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.In
 public interface IWhatsAppModuleState
 {
     Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct);
+    Task<bool> IsDocumentReviewEnabledAsync(Guid organizationId, CancellationToken ct) => Task.FromResult(false);
 }

@@ -20,14 +20,16 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
         DescribeProposals(document);
         if (document.Components?.Schemas?.TryGetValue("AssistantAttachmentSummaryResponse", out var attachmentSchema) == true
             && attachmentSchema is OpenApiSchema attachment && attachment.Properties?["mediaType"] is OpenApiSchema mediaType)
-            mediaType.Enum = AssistantTechnicalLimits.AttachmentMediaTypes.Concat([
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                "text/csv",
-            ]).Distinct(StringComparer.Ordinal).Select(value => (JsonNode)JsonValue.Create(value)!).ToList();
+            mediaType.Enum = AssistantTechnicalLimits.BusinessAttachmentMediaTypes.Select(value => (JsonNode)JsonValue.Create(value)!).ToList();
         if (document.Components?.Schemas?.TryGetValue("SendAssistantMessageHttpRequest", out var sendSchema) == true
-            && sendSchema is OpenApiSchema send && send.Properties?["attachmentIds"] is OpenApiSchema ids)
-            ids.MaxItems = AssistantTechnicalLimits.MaxAttachments;
+            && sendSchema is OpenApiSchema send && send.Properties is { } properties)
+        {
+            if (properties.TryGetValue("attachmentIds", out var attachmentIds) && attachmentIds is OpenApiSchema ids)
+                ids.MaxItems = AssistantTechnicalLimits.MaxAttachments;
+            if (properties.TryGetValue("authoringKind", out var authoringKind) && authoringKind is OpenApiSchema kind)
+                kind.Description = "Intención explícita de armar un formulario (Form) o catálogo (Catalog). Sólo en Empresa, "
+                    + "con Formularios habilitado y el permiso correspondiente. Se aplica únicamente a este turno, también si lleva audio.";
+        }
 
         foreach (var (path, item) in document.Paths.Where(pair => IsOwnPath(pair.Key)))
             foreach (var (method, operation) in item.Operations ?? [])
@@ -137,6 +139,8 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
     {
         if (path.EndsWith("/attachments", StringComparison.Ordinal) && method == HttpMethod.Post)
         {
+            var formats = path.StartsWith("/api/organization/", StringComparison.Ordinal)
+                ? "PNG/JPEG/WebP/PDF o, para autoría autorizada, DOCX/XLSX/CSV" : "PNG/JPEG/WebP/PDF";
             operation.RequestBody = new OpenApiRequestBody
             {
                 Required = true,
@@ -150,7 +154,7 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
                             Required = new HashSet<string>(StringComparer.Ordinal) { "file", "conversationVersion" },
                             Properties = new Dictionary<string, IOpenApiSchema>
                             {
-                                ["file"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary", Description = $"Un archivo PNG/JPEG/WebP/PDF, hasta {AssistantTechnicalLimits.MaxAttachmentBytes} bytes." },
+                                ["file"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary", Description = $"Un archivo {formats}, hasta {AssistantTechnicalLimits.MaxAttachmentBytes} bytes." },
                                 ["conversationVersion"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "uint32", Minimum = "0", Maximum = "4294967295" },
                             },
                         },
@@ -162,7 +166,8 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
         if (method != HttpMethod.Get || !path.EndsWith("/export", StringComparison.Ordinal) && !path.Contains("/attachments/", StringComparison.Ordinal)) return;
         if (operation.Responses!["200"] is not OpenApiResponse response) return;
         var mediaTypes = path.EndsWith("/export", StringComparison.Ordinal) ? new[] { "text/markdown", "application/pdf" }
-            : AssistantTechnicalLimits.AttachmentMediaTypes.ToArray();
+            : path.StartsWith("/api/organization/", StringComparison.Ordinal) ? AssistantTechnicalLimits.BusinessAttachmentMediaTypes
+            : AssistantTechnicalLimits.AttachmentMediaTypes;
         response.Content = mediaTypes.ToDictionary(value => value, value => new OpenApiMediaType
         {
             Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },

@@ -16,6 +16,8 @@
   <data name="Forms.Catalog.ValueInvalid.DecimalNumber" xml:space="preserve"><value>Escribí un número.</value></data>
   <data name="Forms.Catalog.ValueInvalid.Date" xml:space="preserve"><value>Escribí una fecha.</value></data>
   <data name="Forms.Catalog.MoveOutOfRange" xml:space="preserve"><value>No se puede mover más.</value></data>
+  <data name="Forms.Catalog.NotProposed" xml:space="preserve"><value>Ese catálogo no espera aprobación.</value></data>
+  <data name="Forms.Catalog.ApprovalPending" xml:space="preserve"><value>Para activarlo, usá «Aprobar y activar».</value></data>
   <data name="Forms.Catalog.Inactive" xml:space="preserve"><value>El catálogo está dado de baja. Reactivalo para cambiar sus opciones.</value></data>
   <data name="Forms.Catalog.WrongSource" xml:space="preserve"><value>Eso no corresponde al origen de este catálogo.</value></data>
   <data name="Forms.Catalog.SampleRequired" xml:space="preserve"><value>Elegí una persona.</value></data>
@@ -148,6 +150,8 @@
   <data name="RecordExport.Channel.web" xml:space="preserve"><value>App</value></data>
   <data name="Copy.Name" xml:space="preserve"><value>{0} (copia)</value></data>
   <data name="RecordExport.NotAsked" xml:space="preserve"><value>—</value></data>
+  <data name="Action.formcatalogs.discard@1.Name" xml:space="preserve"><value>Descartar un catálogo propuesto</value></data>
+  <data name="Action.formcatalogs.discard@1.Description" xml:space="preserve"><value>Descarta una propuesta pendiente. Indicá el nombre del catálogo para revisar la confirmación.</value></data>
   <data name="Action.catalogoptions.edit@1.Name" xml:space="preserve"><value>Cambiar las opciones de un catálogo</value></data>
   <data name="Action.catalogoptions.edit@1.Description" xml:space="preserve"><value>Suma, cambia o quita opciones de un catálogo a mano. Cada opción guardada se nombra por su código o su texto, y lo que no se nombra queda como está. No cambia el orden ni importa un archivo.</value></data>
   <data name="Action.catalogoptions.edit@1.Field.options" xml:space="preserve"><value>Opciones</value></data>
@@ -288,6 +292,9 @@
   <data name="Forms.Rules.PlaceholderInvalid" xml:space="preserve"><value>Pregunta no disponible: quitala del mensaje.</value></data>
   <data name="Forms.Rules.OptionUnavailable" xml:space="preserve"><value>La opción ya no está disponible: elegí otra.</value></data>
   <data name="Rules.OptionLabelUnavailable" xml:space="preserve"><value>La opción «{0}» ya no está: elegí otra.</value></data>
+  <data name="AuditSummary.FormDocument.Confirmed" xml:space="preserve"><value>Pasó un documento al formulario</value></data>
+  <data name="AuditSummary.FormDocument.Discarded" xml:space="preserve"><value>Descartó un documento</value></data>
+  <data name="AuditSummary.FormDocument.Reopened" xml:space="preserve"><value>Reabrió un documento</value></data>
   <data name="AuditSummary.FormRecord.Corrected" xml:space="preserve"><value>Corrigió una respuesta</value></data>
   <data name="AuditSummary.FormRecord.Voided" xml:space="preserve"><value>Anuló una respuesta</value></data>
   <data name="Entity.FormRecord" xml:space="preserve"><value>una respuesta</value></data>
@@ -297,7 +304,7 @@
   <data name="Forms.PdfDesign.Invalid" xml:space="preserve"><value>Revisá esta parte del diseño.</value></data>
   <data name="Forms.Approval.NotFound" xml:space="preserve"><value>No encontramos esa aprobación.</value></data>
   <data name="Forms.Approval.AlreadyDecided" xml:space="preserve"><value>Otra persona ya la decidió.</value></data>
-  <data name="Forms.Approval.OwnRecord" xml:space="preserve"><value>No podés decidir una respuesta que cargaste o corregiste.</value></data>
+  <data name="Forms.Approval.OwnRecord" xml:space="preserve"><value>No podés decidir una respuesta que cargaste, corregiste o pasaste desde un documento.</value></data>
   <data name="Forms.Approval.RoleRequired" xml:space="preserve"><value>No tenés el rol que la decide.</value></data>
   <data name="Forms.Approval.ReasonRequired" xml:space="preserve"><value>Escribí el motivo del rechazo.</value></data>
   <data name="Forms.Record.NotCorrectable" xml:space="preserve"><value>Esta respuesta ya no se puede corregir.</value></data>
@@ -352,7 +359,7 @@
   <data name="Forms.Document.NotFound" xml:space="preserve"><value>No encontramos ese documento.</value></data>
   <data name="Forms.Document.AlreadyResolved" xml:space="preserve"><value>Ese documento ya se confirmó o se descartó.</value></data>
   <data name="Forms.Document.ValidationFailed" xml:space="preserve"><value>Hay datos que no pasan las validaciones.</value></data>
-  <data name="Forms.Document.Duplicate" xml:space="preserve"><value>Ya se cargó en {0} el {1}.</value></data>
+  <data name="Forms.Document.Duplicate" xml:space="preserve"><value>Ya hay una respuesta cargada con este documento.</value></data>
   <data name="Forms.Document.BudgetExhausted" xml:space="preserve"><value>Se llegó al tope de lectura; queda para revisar.</value></data>
   <data name="Forms.Document.InboxForbidden" xml:space="preserve"><value>No atendés la bandeja de donde llegó.</value></data>
   <data name="Forms.Document.NotDiscarded" xml:space="preserve"><value>Ese documento no está descartado.</value></data>
@@ -360,7 +367,29 @@
   <data name="Forms.Proposal.NotFound" xml:space="preserve"><value>Esa propuesta ya no está disponible.</value></data>
   <data name="Forms.Proposal.Replaced" xml:space="preserve"><value>Esa propuesta se reemplazó por una más nueva.</value></data>
   <data name="Forms.Proposal.NameInUse" xml:space="preserve"><value>Ya hay uno con ese nombre.</value></data>
-  <data name="Forms.Proposal.ChatUnavailable" xml:space="preserve"><value>No lo creé: este chat ya no está con el asistente o tu cuenta ya no está vinculada a este número.</value></data>
-  <data name="Forms.Catalog.NotProposed" xml:space="preserve"><value>Ese catálogo no espera aprobación.</value></data>
-  <data name="Forms.Catalog.ApprovalPending" xml:space="preserve"><value>Para activarlo, usá «Aprobar y activar».</value></data>
+  <data name="Forms.Template.ChangeReading" xml:space="preserve"><value>Lectura de documentos</value></data>
+  <data name="Forms.Document.ReadingUnavailable" xml:space="preserve"><value>El documento no tiene una lectura que se pueda volver a usar.</value></data>
+  <data name="Forms.Settings.Documents.Invalid.Range" xml:space="preserve">
+    <value>Elegí un valor entre {0} y {1}.</value>
+  </data>
+  <data name="Forms.Settings.Documents.Invalid.PlatformRange" xml:space="preserve">
+    <value>Elegí un valor entre {0} y {1}. El máximo de Plataforma es {1}.</value>
+  </data>
+  <data name="Action.forms.settings.edit@2.Name" xml:space="preserve"><value>Cambiar la configuración de Formularios</value></data>
+  <data name="Action.forms.settings.edit@2.Description" xml:space="preserve"><value>Cambia el tamaño de archivos y los topes de los documentos recibidos. Usá «Configuración de Formularios» como destino.</value></data>
+  <data name="Action.forms.settings.edit@2.Target" xml:space="preserve"><value>Configuración de Formularios</value></data>
+  <data name="Action.forms.settings.edit@2.Field.maxFileMiB" xml:space="preserve"><value>Tamaño máximo por archivo (MB)</value></data>
+  <data name="Action.forms.settings.edit@2.Field.loadsPerSpreadsheet" xml:space="preserve"><value>Formularios por planilla</value></data>
+  <data name="Action.forms.settings.edit@2.Field.pdfPages" xml:space="preserve"><value>Páginas de un PDF</value></data>
+  <data name="Action.forms.settings.edit@2.Field.rereadsPerPersonPerDay" xml:space="preserve"><value>Relecturas por persona y día</value></data>
+  <data name="Action.forms.settings.edit@2.Field.similarDocumentsToSuggest" xml:space="preserve"><value>Parecidos para sugerir un formulario</value></data>
+  <data name="Action.forms.settings.edit@2.Field.proposedExpiryDays" xml:space="preserve"><value>Vencer los propuestos sin revisar</value></data>
+  <data name="Action.forms.settings.edit@2.Field.discardedRetentionDays" xml:space="preserve"><value>Borrar los descartados</value></data>
+  <data name="Forms.Document.AutoLoadedNotice" xml:space="preserve"><value>Cargué tu documento. El número de respuesta es {0}.</value></data>
+  <data name="Forms.Proposal.Invalid" xml:space="preserve"><value>Revisá el valor propuesto.</value></data>
+  <data name="Forms.Proposal.ChatUnavailable" xml:space="preserve"><value>La propuesta ya no está disponible en este chat.</value></data>
+  <data name="Action.formdocuments.discard@1.Name" xml:space="preserve"><value>Descartar un documento</value></data>
+  <data name="Action.formdocuments.discard@1.Description" xml:space="preserve"><value>Abre la confirmación de descarte del documento en «Documentos recibidos».</value></data>
+  <data name="Action.formdocuments.record@1.Name" xml:space="preserve"><value>Pasar al formulario</value></data>
+  <data name="Action.formdocuments.record@1.Description" xml:space="preserve"><value>Abre el documento para revisarlo y confirmar la carga. Al confirmar se ejecutan las reglas del formulario, que pueden enviar correo o WhatsApp.</value></data>
 </root>

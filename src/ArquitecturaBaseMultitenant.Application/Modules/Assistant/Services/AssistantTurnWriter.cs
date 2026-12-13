@@ -11,8 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// (<c>.Completion</c>). Cada paso relee el turno con sus locks en <c>LoadAsync</c> (KAN-66).
 /// </summary>
 internal sealed partial class AssistantTurnWriter(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
-    AssistantConversationPolicy policy, AssistantUsageWriter usage, IAssistantFinanceRepository finance,
-    AssistantExecutionIdentityResolver identity, AssistantSnapshotPrivacyGuard privacy, AssistantTurnSignalIssuer signals, TimeProvider clock)
+    AssistantConversationPolicy policy, AssistantUsageWriter usage, AssistantExecutionIdentityResolver identity,
+    AssistantSnapshotPrivacyGuard privacy, AssistantTurnSignalIssuer signals, TimeProvider clock, AssistantHomeAuthoringPolicy? homeAuthoring = null)
 {
     private Guid Owner => identity.Owner;
     private Domain.Users.Access Access => identity.Access;

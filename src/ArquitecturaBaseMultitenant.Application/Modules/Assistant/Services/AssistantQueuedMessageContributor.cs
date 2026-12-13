@@ -15,11 +15,16 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
 {
     public const string QueueName = "assistant";
     public const string ExecuteTurnIdentity = "assistant.execute-turn";
+    public const string TranscribeAudioIdentity = "assistant.transcribe-audio";
 
     public IEnumerable<QueuedMessageDefinition> Messages
     {
         get
         {
+            yield return QueuedMessageDefinition.For<TranscribeAssistantAudio>(
+                TranscribeAudioIdentity, [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+                requiresKeyRing: true, runsAsPlatform: false, queue: QueueName,
+                executionTimeout: ExecutionTimeout(options.Value)) with { ResolvesTenantKind = true };
             yield return QueuedMessageDefinition.For<ExecuteAssistantTurn>(
                 ExecuteTurnIdentity,
                 [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
