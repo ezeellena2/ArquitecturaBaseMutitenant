@@ -8,11 +8,13 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// <summary>
 /// KAN-681: toda tabla dice quién la limpia o por qué no se borra, también las de los módulos. Las que tienen datos
 /// personales ya lo dicen en <see cref="PersonalDataPurgeTests"/>; las demás, en <c>TableRetention.txt</c>. Las
-/// «pendiente» son las que había al crear el control y solo bajan: una tabla nueva nace con su retención o su motivo.
+/// «pendiente» son las que había al crear el control (<c>TableRetentionOriginalPending.txt</c>) y solo bajan: una tabla
+/// nueva nace con su retención o su motivo.
 /// </summary>
 public sealed class TableRetentionTests
 {
     private const string FileName = "TableRetention.txt";
+    private const string OriginalPendingFileName = "TableRetentionOriginalPending.txt";
     private const string Pending = "pendiente";
     private const string Kept = "se conserva";
     private const string Purged = "purga: ";
@@ -46,8 +48,29 @@ public sealed class TableRetentionTests
     }
 
     [Fact]
-    public void Pending_tables_only_go_down() =>
-        Assert.Equal(PendingCeiling, Declared().Values.Count(fields => fields[0] == Pending));
+    public void Pending_tables_only_go_down()
+    {
+        var declared = Declared();
+        var added = AddedAsPending(declared, Lines(OriginalPendingFileName).ToHashSet(StringComparer.Ordinal));
+
+        Assert.True(added.Length == 0,
+            $"Una tabla nueva no nace «{Pending}»: decí en {FileName} quién la limpia o por qué se conserva. " +
+            string.Join(", ", added));
+        Assert.Equal(PendingCeiling, declared.Values.Count(fields => fields[0] == Pending));
+    }
+
+    [Fact]
+    public void The_control_rejects_a_new_table_marked_as_pending()
+    {
+        var declared = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["tenant.Vieja"] = [Pending],
+            ["tenant.Nueva"] = [Pending],
+        };
+
+        // El total no sube si otra pendiente recibe su motivo en el mismo cambio: por eso se comparan los nombres.
+        Assert.Equal(["tenant.Nueva"], AddedAsPending(declared, ["tenant.Vieja", "tenant.Otra"]));
+    }
 
     [Theory]
     [InlineData(true, "pendiente")]
@@ -71,9 +94,16 @@ public sealed class TableRetentionTests
         return purger.StartsWith("trigger ", StringComparison.Ordinal) || workers.Contains(purger);
     }
 
+    private static string[] AddedAsPending(Dictionary<string, string[]> declared, HashSet<string> original) =>
+        [.. declared.Where(line => line.Value[0] == Pending && !original.Contains(line.Key))
+            .Select(line => line.Key).Order(StringComparer.Ordinal)];
+
+    private static IEnumerable<string> Lines(string file) =>
+        File.ReadLines(Path.Combine(SolutionRoot.FullPath, "tests", "ArquitecturaBaseMultitenant.ArchitectureTests", file))
+            .Where(line => line.Length > 0 && line[0] != '#');
+
     private static Dictionary<string, string[]> Declared() =>
-        File.ReadLines(Path.Combine(SolutionRoot.FullPath, "tests", "ArquitecturaBaseMultitenant.ArchitectureTests", FileName))
-            .Where(line => line.Length > 0 && line[0] != '#')
+        Lines(FileName)
             .Select(line => line.Split('|', StringSplitOptions.TrimEntries))
             .ToDictionary(fields => fields[0], fields => fields[1..], StringComparer.Ordinal);
 
