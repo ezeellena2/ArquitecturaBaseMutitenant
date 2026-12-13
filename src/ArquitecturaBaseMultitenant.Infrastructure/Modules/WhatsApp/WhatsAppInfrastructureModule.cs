@@ -55,6 +55,8 @@ public static class WhatsAppInfrastructureModule
         services.AddScheduledJob<WhatsAppTemplateSyncJob>();
         services.AddScheduledJob<WhatsAppBroadcastJob>();
         services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
+        services.AddScheduledJob<WhatsAppChatMediaRescueJob>();
+        services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.DownloadChatMedia>();
         services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
         services.AddScoped<IWhatsAppSettingsReader, WhatsAppSettingsReader>();

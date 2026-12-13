@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -27,38 +28,73 @@ internal sealed class WhatsAppChatFileRepository(ApplicationDbContext context, I
         }
     }
 
-    public Task<WhatsAppChatMediaSource?> FindMediaAsync(Guid chatId, Guid messageId, CancellationToken ct)
+    public Task<WhatsAppChatMediaSource?> FindMediaAsync(Guid linkId, CancellationToken ct)
     {
         if (tenant.TenantKind == TenantKind.Personal) return Task.FromResult<WhatsAppChatMediaSource?>(null);
         return tenant.TenantId is { } tenantId
             ? (from file in context.Set<WhatsAppChatFile>().AsNoTracking()
                join chat in context.Set<WhatsAppChat>().AsNoTracking()
                    on new { file.TenantId, Id = file.ChatId } equals new { chat.TenantId, chat.Id }
-               where file.TenantId == tenantId && file.ChatId == chatId && file.MessageId == messageId
-                   && file.MetaMediaId != null && file.MediaType != null
+               where file.TenantId == tenantId && file.Id == linkId && file.MetaMediaId != null && file.MediaType != null
                select new WhatsAppChatMediaSource(chat.ChannelId, file.MetaMediaId!, file.MediaType!, file.Sha256, file.DeclaredFileName))
                 .SingleOrDefaultAsync(ct)
             : (from file in context.Set<PlatformWhatsAppChatFile>().AsNoTracking()
                join chat in context.Set<PlatformWhatsAppChat>().AsNoTracking() on file.ChatId equals chat.Id
-               where file.ChatId == chatId && file.MessageId == messageId && file.MetaMediaId != null && file.MediaType != null
+               where file.Id == linkId && file.MetaMediaId != null && file.MediaType != null
                select new WhatsAppChatMediaSource(chat.ChannelId, file.MetaMediaId!, file.MediaType!, file.Sha256, file.DeclaredFileName))
                 .SingleOrDefaultAsync(ct);
     }
 
-    public async Task<WhatsAppChatFileBase?> FindForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct)
+    public async Task<WhatsAppChatFileBase?> FindForUpdateAsync(Guid linkId, CancellationToken ct)
     {
         context.RequireTransaction();
         if (tenant.TenantKind == TenantKind.Personal) return null;
+        ForgetLoaded(entry => entry.Id == linkId);
         if (tenant.TenantId is { } tenantId)
             return (await context.Set<WhatsAppChatFile>().FromSqlInterpolated($"""
-                SELECT * FROM tenant."WhatsAppChatFiles"
-                WHERE "TenantId" = {tenantId} AND "ChatId" = {chatId} AND "MessageId" = {messageId}
-                FOR UPDATE
+                SELECT * FROM tenant."WhatsAppChatFiles" WHERE "TenantId" = {tenantId} AND "Id" = {linkId} FOR UPDATE
                 """).ToArrayAsync(ct)).SingleOrDefault();
         return (await context.Set<PlatformWhatsAppChatFile>().FromSqlInterpolated($"""
-            SELECT * FROM platform."PlatformWhatsAppChatFiles" WHERE "ChatId" = {chatId} AND "MessageId" = {messageId}
-            FOR UPDATE
+            SELECT * FROM platform."PlatformWhatsAppChatFiles" WHERE "Id" = {linkId} FOR UPDATE
             """).ToArrayAsync(ct)).SingleOrDefault();
+    }
+
+    public async Task<OrganizationTurnItem?> ClaimNextDueAsync(DateTime nowUtc, DateTime claimedUntilUtc, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (tenant.TenantKind == TenantKind.Personal) return null;
+        ForgetLoaded(_ => true);
+        // Todo pendiente tiene próxima vez: la escribe esta versión y, para los que escribe la anterior, la base la pone por
+        // defecto al llegar (migración WhatsAppChatFileTurns, 0060). Así el índice parcial DueDownloads sirve al reclamo.
+        WhatsAppChatFileBase? link = tenant.TenantId is { } tenantId
+            ? (await context.Set<WhatsAppChatFile>().FromSqlInterpolated($"""
+                SELECT * FROM tenant."WhatsAppChatFiles"
+                WHERE "TenantId" = {tenantId} AND "State" IN ('Pending', 'Retrying')
+                    AND "NextAttemptAtUtc" <= {nowUtc}
+                ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
+                """).ToArrayAsync(ct)).SingleOrDefault()
+            : (await context.Set<PlatformWhatsAppChatFile>().FromSqlInterpolated($"""
+                SELECT * FROM platform."PlatformWhatsAppChatFiles"
+                WHERE "State" IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" <= {nowUtc}
+                ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
+                """).ToArrayAsync(ct)).SingleOrDefault();
+        if (link is null) return null;
+        link.Claim(claimedUntilUtc);
+        return new OrganizationTurnItem(link.Id, link.Attempts);
+    }
+
+    public async Task<DateTime?> FindNextDueAtUtcAsync(CancellationToken ct)
+    {
+        if (tenant.TenantKind == TenantKind.Personal) return null;
+        return tenant.TenantId is { } tenantId
+            ? await context.Database.SqlQuery<DateTime?>($"""
+                SELECT MIN("NextAttemptAtUtc") AS "Value" FROM tenant."WhatsAppChatFiles"
+                WHERE "TenantId" = {tenantId} AND "State" IN ('Pending', 'Retrying')
+                """).SingleAsync(ct)
+            : await context.Database.SqlQuery<DateTime?>($"""
+                SELECT MIN("NextAttemptAtUtc") AS "Value" FROM platform."PlatformWhatsAppChatFiles"
+                WHERE "State" IN ('Pending', 'Retrying')
+                """).SingleAsync(ct);
     }
 
     public void PersistClearedFileName(WhatsAppChatFileBase file)
@@ -89,6 +125,18 @@ internal sealed class WhatsAppChatFileRepository(ApplicationDbContext context, I
             """).ToArrayAsync(ct);
         context.RemoveRange(platformRows);
         return (platformRows.Length, FileIds(platformRows));
+    }
+
+    /// <summary>
+    /// El turno reclama y confirma en unidades de trabajo seguidas del mismo alcance, y la fila reclamada queda cargada (sin
+    /// cambios desde su commit). Se suelta antes de bloquearla de nuevo: si no, EF devolvería la copia de entonces en vez de lo
+    /// que la base tiene bajo el bloqueo.
+    /// </summary>
+    private void ForgetLoaded(Func<WhatsAppChatFileBase, bool> which)
+    {
+        foreach (var loaded in context.ChangeTracker.Entries<WhatsAppChatFileBase>()
+            .Where(entry => entry.State == EntityState.Unchanged && which(entry.Entity)).ToArray())
+            loaded.State = EntityState.Detached;
     }
 
     private static Guid[] FileIds(IEnumerable<WhatsAppChatFileBase> files) => [.. files.Select(file => file.FileId).OfType<Guid>()];

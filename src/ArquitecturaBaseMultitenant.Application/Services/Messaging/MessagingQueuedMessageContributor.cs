@@ -18,7 +18,8 @@ internal sealed class MessagingQueuedMessageContributor : IQueuedMessageContribu
                 DrainOutboxIdentity,
                 [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
                 requiresKeyRing: true,
-                runsAsPlatform: true);
+                runsAsPlatform: true,
+                fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; el outbox ya elige por turnos de organización (0066 §6)."));
         }
     }
 }

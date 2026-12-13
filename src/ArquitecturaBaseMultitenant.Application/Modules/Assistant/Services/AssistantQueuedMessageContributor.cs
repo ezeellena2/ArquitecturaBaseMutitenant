@@ -26,7 +26,8 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
                 requiresKeyRing: true,
                 runsAsPlatform: true,
                 queue: QueueName,
-                executionTimeout: ExecutionTimeout(options.Value));
+                executionTimeout: ExecutionTimeout(options.Value),
+                fairness: QueuedMessageFairness.Bounded("Un turno por pregunta de una persona, con el cupo diario del Asistente por organización y por persona."));
         }
     }
 

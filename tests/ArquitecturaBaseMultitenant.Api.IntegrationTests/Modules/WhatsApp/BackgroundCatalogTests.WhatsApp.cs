@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention;
@@ -18,10 +17,11 @@ public sealed partial class BackgroundCatalogTests
         jobs.Add(new(WhatsAppWaitingNoticeJob.Id, WhatsAppWaitingNoticeJob.Cron, typeof(WhatsAppWaitingNoticeJob)));
         jobs.Add(new(WhatsAppBroadcastJob.Id, WhatsAppBroadcastJob.Cron, typeof(WhatsAppBroadcastJob)));
         jobs.Add(new(WhatsAppFlowDeprecationJob.Id, WhatsAppFlowDeprecationJob.Cron, typeof(WhatsAppFlowDeprecationJob)));
+        jobs.Add(new(WhatsAppChatMediaRescueJob.Id, WhatsAppChatMediaRescueJob.Cron, typeof(WhatsAppChatMediaRescueJob)));
 
         messages.Add(ExpectedQueuedMessage.For<DownloadChatMedia>(
             "whatsapp.download-chat-media",
-            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
             queue: "whatsapp", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2)));
         messages.Add(ExpectedQueuedMessage.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",

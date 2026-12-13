@@ -33,6 +33,7 @@ Con las carpetas del módulo se van sus namespaces y sus archivos, y del catálo
 | Qué queda afuera | Qué hacés |
 |---|---|
 | `Application.UnitTests/Common/SpreadsheetHeaderNormalizerTests.cs` | Cambiás `FormsTexts.Get("CatalogImport.Header." + key, profile)` por un diccionario local es/en en la prueba y sacás el `using` de `Modules.Forms.Resources`. |
+| `ArchitectureTests/QueuedMessageFairnessArchitectureTests.cs` | Sacás `FormPublicationWork` de `RetryColumnBaseline`, los mensajes de Formularios de `PerItemUntilTurnBaseline` y el `using` de `Domain.Forms`. |
 | `Domain.UnitTests/Common/IdentifierNormalizerTests.cs` | Sacás los `Assert` de `FormCatalogField.KeyFromName` y `FormCatalogItem.NormalizeCode`, sus `<see cref>` del comentario y el `using` de `Domain.Forms`. |
 | `Domain.UnitTests/Authorization/RoleTests.cs` y `Application.UnitTests/Services/Roles/PermissionServiceTests.cs` | Sacás las pruebas de `Permissions.Forms.RecordsExport` (`TenantAdmin` e inclusión `formrecords.export` → `formrecords.read`, decisión 260). |
 | `ArchitectureTests/SpreadsheetImportLimitsTests.cs` | Sacás `Assert.Equal(SpreadsheetLimits.MaxFileBytes, FormCatalogLimits.MaxFileBytes)` y el `using` de `Modules.Forms.Models` (si WhatsApp sigue instalado, sus rutas de importación siguen probando el límite multipart; si no queda ninguna ruta multipart con `[RequestSizeLimit]`, sale también `Assert.NotEmpty(limited)`). |

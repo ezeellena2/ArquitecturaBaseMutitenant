@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 internal sealed class WhatsAppChatFileReader(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppChatFileReader
 {
+    public async Task<WhatsAppDueChatMediaTargetsRow> FindDueChatMediaTargetsAsync(DateTime dueBeforeUtc, CancellationToken ct)
+    {
+        var rows = await context.Database.SqlQuery<Guid?>($"""
+            SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_due_chat_media({dueBeforeUtc}) AS id
+            UNION ALL
+            SELECT NULL::uuid AS "Value" WHERE EXISTS (
+                SELECT 1 FROM platform."PlatformWhatsAppChatFiles"
+                WHERE "State" IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" <= {dueBeforeUtc})
+            """).ToArrayAsync(ct);
+        return new WhatsAppDueChatMediaTargetsRow([.. rows.OfType<Guid>()], rows.Any(row => row is null));
+    }
+
     public Task<Guid?> FindChannelAsync(WhatsAppInbox? inbox, Guid chatId, CancellationToken ct) =>
         inbox is { } box
             ? BusinessChats(chatId).Where(chat => chat.Inbox == box).Select(chat => (Guid?)chat.ChannelId).SingleOrDefaultAsync(ct)

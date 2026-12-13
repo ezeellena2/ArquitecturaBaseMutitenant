@@ -22,12 +22,14 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
             requiresKeyRing: true,
             runsAsPlatform: true,
             queue: "forms",
-            executionTimeout: PublicationExecutionTimeout),
+            executionTimeout: PublicationExecutionTimeout,
+            fairness: QueuedMessageFairness.Bounded("Una publicación por formulario, con su lease; una organización no publica en ráfaga.")),
         QueuedMessageDefinition.For<ExecuteFormAction>(
             "forms.execute-action",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             requiresKeyRing: true,
-            queue: "forms"),
+            queue: "forms",
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Una por acción de cada respuesta: una organización la manda en ráfaga; pasa a turno en KAN-705 (ADR 0080).")),
         QueuedMessageDefinition.For<ReconcileFormAction>(
             "forms.reconcile-action",
             [
@@ -35,11 +37,13 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
                 TimeSpan.FromMinutes(8), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15),
             ],
             requiresKeyRing: true,
-            queue: "forms"),
+            queue: "forms",
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Una por acción de cada respuesta: una organización la manda en ráfaga; pasa a turno en KAN-705 (ADR 0080).")),
         QueuedMessageDefinition.For<NotifyStalledFormAction>(
             "forms.notify-stalled-action",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             requiresKeyRing: true,
-            queue: "forms"),
+            queue: "forms",
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Una por acción de cada respuesta: una organización la manda en ráfaga; pasa a turno en KAN-705 (ADR 0080).")),
     ];
 }

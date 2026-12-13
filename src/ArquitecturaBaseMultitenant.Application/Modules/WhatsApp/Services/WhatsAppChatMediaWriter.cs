@@ -19,20 +19,17 @@ internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links,
         return count;
     }
 
-    public async Task<bool> RecordAsync(DownloadChatMedia message, WhatsAppChatFileLinkState state, string? mediaId, VerifiedFile? file,
+    /// <summary>Deja el vínculo pendiente en su estado final; false si ya no estaba pendiente o cambió de archivo en Meta.</summary>
+    public async Task<bool> RecordAsync(Guid linkId, Guid? tenantId, WhatsAppChatFileLinkState state, string? mediaId, VerifiedFile? file,
         CancellationToken ct)
     {
-        var link = await links.FindForUpdateAsync(message.ChatId, message.MessageId, ct);
+        var link = await links.FindForUpdateAsync(linkId, ct);
         if (link is null || !link.CanDownload || mediaId is not null && mediaId != link.MetaMediaId) return false;
-        var isOrganizationAudio = message.TenantId is not null &&
+        var isOrganizationAudio = tenantId is not null &&
             WhatsAppChatMediaPolicy.Find(link.MediaType)?.Kind == WhatsAppMediaKind.Audio;
 
         switch (state)
         {
-            case WhatsAppChatFileLinkState.Retrying:
-                link.ScheduleRetry();
-                // La API sigue mostrando Pending. No hay un cambio visible para avisar.
-                return true;
             case WhatsAppChatFileLinkState.Failed:
                 link.Fail();
                 break;
@@ -49,9 +46,16 @@ internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links,
 
         links.PersistClearedFileName(link);
         if (isOrganizationAudio && await modules.IsAssistantCurrentEnabledAsync(ct))
-            await queue.SendAsync(new TranscribeWhatsAppChatAudio(message.TenantId, message.ChatId, message.MessageId), ct);
-        if (message.TenantId is null) liveNotices.Platform(message.ChatId);
-        else await liveNotices.OrganizationAsync([message.ChatId], ct);
+            await queue.SendAsync(new TranscribeWhatsAppChatAudio(tenantId, link.ChatId, link.MessageId), ct);
+        if (tenantId is null) liveNotices.Platform(link.ChatId);
+        else await liveNotices.OrganizationAsync([link.ChatId], ct);
         return true;
+    }
+
+    /// <summary>Anota un intento fallido en la fila; la API sigue mostrando el archivo pendiente, sin un cambio para avisar.</summary>
+    public async Task ScheduleRetryAsync(Guid linkId, DateTime nextAttemptAtUtc, CancellationToken ct)
+    {
+        var link = await links.FindForUpdateAsync(linkId, ct);
+        link?.ScheduleRetry(nextAttemptAtUtc);
     }
 }
