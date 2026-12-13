@@ -12,7 +12,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
 /// <summary>
 /// Fija la sesión PostgreSQL cada vez que EF abre una conexión: el tenant y el tiempo máximo de cada sentencia. Dentro de un
 /// pedido HTTP el tope es el de <see cref="DatabaseTimeoutOptions"/> (KAN-725); fuera de un pedido vuelve el valor por
-/// defecto del rol, para que una conexión del pool que atendió un pedido no corte después a un trabajo de fondo.
+/// defecto del rol, para que una conexión del pool que atendió un pedido no corte después a un trabajo de fondo. Una ruta con
+/// <see cref="ILongRunningStatementsMetadata"/> (exportaciones e importaciones por planilla) usa el tope ampliado.
 /// </summary>
 internal sealed class TenantConnectionInterceptor(
     ITenantContext tenantContext,
@@ -48,10 +49,18 @@ internal sealed class TenantConnectionInterceptor(
         var command = connection.CreateCommand();
         command.CommandText = SetSessionSql;
         AddText(command, "tenant_id", tenantContext.TenantId?.ToString("D") ?? string.Empty);
-        AddText(command, "statement_timeout", httpContextAccessor.HttpContext is null
-            ? null
-            : (timeouts.Value.RequestStatementSeconds * 1000).ToString(CultureInfo.InvariantCulture));
+        AddText(command, "statement_timeout", RequestStatementTimeout(httpContextAccessor.HttpContext));
         return command;
+    }
+
+    // Una ruta que declara [LongRunningStatements] usa el tope de las planillas enteras; sin pedido, ninguno (el del rol).
+    private string? RequestStatementTimeout(HttpContext? httpContext)
+    {
+        if (httpContext is null) return null;
+        var seconds = httpContext.GetEndpoint()?.Metadata.GetMetadata<ILongRunningStatementsMetadata>() is null
+            ? timeouts.Value.RequestStatementSeconds
+            : timeouts.Value.LongRequestStatementSeconds;
+        return (seconds * 1000).ToString(CultureInfo.InvariantCulture);
     }
 
     private static void AddText(DbCommand command, string name, string? value)

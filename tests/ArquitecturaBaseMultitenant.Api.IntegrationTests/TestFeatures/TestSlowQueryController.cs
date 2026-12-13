@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.RequestContext;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,14 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures;
 public sealed class TestSlowQueryController(ApplicationDbContext db) : ControllerBase
 {
     [HttpGet("{milliseconds:int}")]
-    public async Task<IActionResult> Sleep(int milliseconds, CancellationToken cancellationToken)
+    public Task<IActionResult> Sleep(int milliseconds, CancellationToken cancellationToken) => SleepAsync(milliseconds, cancellationToken);
+
+    /// <summary>La misma consulta en una ruta que amplía el tope, como una exportación por planilla.</summary>
+    [HttpGet("long/{milliseconds:int}")]
+    [LongRunningStatements]
+    public Task<IActionResult> SleepLong(int milliseconds, CancellationToken cancellationToken) => SleepAsync(milliseconds, cancellationToken);
+
+    private async Task<IActionResult> SleepAsync(int milliseconds, CancellationToken cancellationToken)
     {
         var seconds = milliseconds / 1000.0;
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_sleep({seconds})", cancellationToken);

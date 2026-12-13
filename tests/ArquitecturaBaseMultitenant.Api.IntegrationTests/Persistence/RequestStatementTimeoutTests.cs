@@ -3,8 +3,10 @@ using System.Net;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +42,45 @@ public sealed class RequestStatementTimeoutTests(ApiFactory factory)
 
         using var quick = await client.GetAsync("/test/slow-query/10", Ct);
         Assert.Equal(HttpStatusCode.NoContent, quick.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_route_that_declares_long_running_statements_gets_the_wider_timeout_and_a_common_one_does_not()
+    {
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Database:Timeouts:RequestStatementSeconds", "1");
+            builder.UseSetting("Database:Timeouts:LongRequestStatementSeconds", "5");
+        });
+        using var client = host.CreateClient();
+
+        using var common = await client.GetAsync("/test/slow-query/2000", Ct);
+        using var wide = await client.GetAsync("/test/slow-query/long/2000", Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, common.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, wide.StatusCode);
+    }
+
+    [Fact]
+    public void Only_the_spreadsheet_exports_and_imports_widen_the_request_timeout()
+    {
+        var widened = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<ILongRunningStatementsMetadata>() is not null)
+            .Select(endpoint => $"{endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Single()} /{endpoint.RoutePattern.RawText?.TrimStart('/')}")
+            .Where(route => !route.Contains("test/", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal);
+
+        // Un listado nunca amplía el tope: solo las rutas que leen o escriben una planilla entera, con su tope de filas.
+        Assert.Equal(
+        [
+            "GET /api/organization/forms/catalogs/{id:guid}/export",
+            "POST /api/organization/forms/catalogs/{id:guid}/imports",
+            "POST /api/organization/forms/catalogs/{id:guid}/imports/previews",
+            "POST /api/organization/forms/{id:guid}/records/export",
+            "POST /api/organization/whatsapp/contacts/import",
+            "POST /api/organization/whatsapp/contacts/import/preview",
+        ], widened);
     }
 
     [Fact]
