@@ -30,6 +30,18 @@ internal static class E7Preparation
     public static async Task<(Guid BusinessId, Guid UserId)> CreateOwnerAsync(IServiceProvider rootServices,
         Email email, string organizationName, CancellationToken cancellationToken)
     {
+        var (userId, region) = await CreateAccountAsync(rootServices, email, cancellationToken);
+        var businessId = await CreateOrganizationAsync(rootServices, organizationName, region, [userId], cancellationToken);
+        return (businessId, userId);
+    }
+
+    /// <summary>
+    /// Una cuenta con su correo verificado, los documentos legales aceptados y su espacio Personal. Devuelve también la
+    /// configuración regional de ese espacio, que hereda la organización que la cuenta funda.
+    /// </summary>
+    public static async Task<(Guid UserId, AccountRegion Region)> CreateAccountAsync(IServiceProvider rootServices,
+        Email email, CancellationToken cancellationToken)
+    {
         await using var scope = rootServices.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var personalSpaces = services.GetRequiredService<IPersonalSpaceProvisioner>();
@@ -76,20 +88,35 @@ internal static class E7Preparation
             }, CommitPolicy.OnSuccess, cancellationToken);
         }
 
+        return (created.Value, new AccountRegion(draft.Settings.DefaultCulture, draft.Settings.DefaultTimeZoneId,
+            draft.Settings.DefaultCurrency));
+    }
+
+    /// <summary>Una organización nueva y activa con ese nombre, con esas cuentas como Dueñas. La orden «load» le suma varias.</summary>
+    public static async Task<Guid> CreateOrganizationAsync(IServiceProvider rootServices, string organizationName,
+        AccountRegion region, IReadOnlyCollection<Guid> ownerIds, CancellationToken cancellationToken)
+    {
+        await using var scope = rootServices.CreateAsyncScope();
+        var services = scope.ServiceProvider;
         var business = Tenant.CreateBusiness(organizationName, requiresApproval: false);
         if (business.Activate().IsFailure)
             throw new InvalidOperationException("The E2E organization could not be activated.");
-        using (tenantScope.Enter(business.Id))
+        using (services.GetRequiredService<ITenantScope>().Enter(business.Id))
         {
-            await unitOfWork.ExecuteInTransactionAsync(ct =>
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
             {
                 services.GetRequiredService<TenantSpaceProvisioner>().Stage(business,
-                    TenantSettings.Create(draft.Settings.DefaultCulture,
-                        draft.Settings.DefaultTimeZoneId, draft.Settings.DefaultCurrency), [created.Value]);
+                    TenantSettings.Create(region.Culture, region.TimeZoneId, region.Currency), [.. ownerIds]);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, cancellationToken);
         }
 
-        return (business.Id, created.Value);
+        return business.Id;
+    }
+
+    /// <summary>La cultura, la zona y la moneda del espacio Personal de una cuenta nueva, que hereda la organización que funda.</summary>
+    internal sealed record AccountRegion(string Culture, string TimeZoneId, string Currency)
+    {
+        public override string ToString() => nameof(AccountRegion);
     }
 }

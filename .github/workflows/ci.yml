@@ -60,8 +60,9 @@ jobs:
           npm ci
           npm test
 
+      # La lógica pura de la prueba de carga; la carga con k6 es manual y nunca corre en CI (KAN-728).
       - name: Probar arneses ejecutables y el reparto de la integración (sin red ni modelo)
-        run: node --test "scripts/arneses/**/*.test.mjs" "tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/*.test.mjs" "scripts/cobertura/*.test.mjs"
+        run: node --test "scripts/arneses/**/*.test.mjs" "tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/*.test.mjs" "scripts/cobertura/*.test.mjs" "scripts/carga/*.test.mjs"
 
       # Informativo: sale 2 si hay desvíos entre la documentación y el código; no frena el build.
       - name: Detectar desvíos de documentación

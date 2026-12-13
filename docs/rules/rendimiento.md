@@ -51,6 +51,7 @@
 - `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`.
 - `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
 - `LiveNoticesMultiCopyTests` (E18): un aviso confirmado cruza de copia, un rollback no publica y sin Redis llega un `resync` a los 30 segundos.
+- La [prueba de carga con k6](../../scripts/carga/README.md), manual y nunca en CI, mide cuántos pedidos por segundo aguanta una copia y qué se satura primero; su lógica la prueban `carga.test.mjs` (E18, KAN-728) y `LoadVolumeSeederTests` (E18, KAN-728).
 
 ## Detalle
 [paginado-y-busqueda](paginado-y-busqueda.md) · [cache](cache.md) · [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md) · [ADR 0078](../decisions/0078-avisos-en-vivo-por-sse.md)
