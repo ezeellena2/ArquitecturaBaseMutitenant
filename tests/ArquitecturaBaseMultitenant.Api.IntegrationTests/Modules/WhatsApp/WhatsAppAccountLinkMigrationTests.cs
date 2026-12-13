@@ -54,6 +54,17 @@ public sealed class WhatsAppAccountLinkMigrationTests
         var current = migrations[index];
         var migrator = db.GetService<IMigrator>();
 
+        // Las colas creadas después de la migración que se prueba se niegan a bajar con sobres (ADR 0060), y el mensaje que
+        // abrió la ventana deja uno en la cola de entrada: se vacían, así la vuelta atrás llega a la guardia de los chats.
+        await db.Database.ExecuteSqlAsync($"""
+            DO $$ DECLARE queue text; BEGIN
+                FOR queue IN SELECT tablename FROM pg_catalog.pg_tables
+                    WHERE schemaname = 'messaging' AND tablename LIKE 'wolverine\_queue\_%' LOOP
+                    EXECUTE format('DELETE FROM messaging.%I', queue);
+                END LOOP;
+            END $$;
+            """, ct);
+
         var rejected = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, ct));
         Assert.Contains("cannot be reverted with unlinked chats", rejected.MessageText);
         Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(ct));

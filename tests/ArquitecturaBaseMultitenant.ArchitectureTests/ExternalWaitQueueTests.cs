@@ -29,24 +29,10 @@ public sealed class ExternalWaitQueueTests
 
     /// <summary>
     /// Los mensajes en <c>work</c> que ya esperaban a un proveedor el 2026-12-12, con su motivo. Solo baja: un mensaje
-    /// que se muda a su cola sale de acá en el mismo commit. Uno de un módulo retirado deja de contar.
+    /// que se muda a su cola sale de acá en el mismo commit. Uno de un módulo retirado deja de contar. Vacía desde KAN-694 a
+    /// KAN-698, que mudaron los cinco que había a <c>outbox</c>, <c>files</c>, <c>whatsappinbound</c> y <c>whatsapp</c>.
     /// </summary>
-    private static readonly Dictionary<string, string> Baseline = new(StringComparer.Ordinal)
-    {
-        ["messaging.drain-outbox"] =
-            "Drenaje del outbox (correo y WhatsApp) con DrainGate, que corta a los 30 s y reencola otra señal; pendiente de mover a cola propia.",
-        ["files.delete-stored-files"] =
-            "Borra del almacén los archivos liberados de una página antes de borrar sus filas; pendiente de mover a cola propia.",
-        ["whatsapp.drain-inbound"] =
-            "Drenaje de la entrada con DrainGate (corte a los 30 s); una respuesta de Flow con archivos los baja de Meta y los "
-            + "guarda en el almacén dentro del drenaje; pendiente de mover a la cola whatsapp.",
-        ["whatsapp.trigger-broadcast"] =
-            "Hasta 20 tandas por vuelta; cada una puede consultar a Meta el tope de mensajes de la cuenta "
-            + "(WhatsAppBroadcastBudgetResolver); pendiente de mover a la cola whatsapp.",
-        ["whatsapp.check-flow-deprecation"] =
-            "Hasta 20 llamadas a Meta para deprecar Flows, con un presupuesto de 1 min y ExecutionTimeout de 2 min; pendiente de "
-            + "mover a la cola whatsapp.",
-    };
+    private static readonly Dictionary<string, string> Baseline = new(StringComparer.Ordinal);
 
     [Fact]
     public void Messages_whose_consumer_waits_for_a_provider_do_not_run_in_the_shared_work_queue()

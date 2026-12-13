@@ -22,6 +22,13 @@ public static class WhatsAppModule
     /// <summary>Cola dedicada para ejecutar turnos del Asistente de WhatsApp y transcribir sus audios.</summary>
     public const string AssistantQueueName = "whatsappassistant";
 
+    /// <summary>
+    /// Cola dedicada del drenaje de la entrada, que puede bajar de Meta los archivos de una respuesta de Flow (KAN-695). Va
+    /// aparte de <c>whatsapp</c> para que la entrada, de la que dependen las respuestas del bot, no espere detrás de las
+    /// descargas de archivos.
+    /// </summary>
+    public const string InboundQueueName = "whatsappinbound";
+
     public static IServiceCollection AddWhatsAppModule(this IServiceCollection services)
     {
         services.AddScoped<IWhatsAppWebhookService, WhatsAppWebhookService>();
