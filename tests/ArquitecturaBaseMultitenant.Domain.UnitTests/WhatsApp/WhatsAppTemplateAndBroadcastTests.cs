@@ -295,10 +295,35 @@ public sealed class WhatsAppTemplateAndBroadcastTests
 
         Assert.True(channel.ApplyQuality(WhatsAppQualityRating.Red, true, Now.AddMinutes(2)));
         Assert.False(channel.ApplyQuality(WhatsAppQualityRating.Green, false, Now.AddMinutes(1)));
-        Assert.Equal((WhatsAppQualityRating.Red, true, Now.AddMinutes(2)),
-            (channel.QualityRating, channel.QualityFlagged, channel.QualityEventAtUtc));
+        Assert.Equal((WhatsAppQualityRating.Red, true, Now.AddMinutes(2), Now.AddMinutes(2)),
+            (channel.QualityRating, channel.QualityFlagged, channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc));
 
         Assert.True(channel.ApplyQuality(WhatsAppQualityRating.Yellow, false, Now.AddMinutes(3)));
         Assert.Equal(WhatsAppQualityRating.Yellow, channel.QualityRating);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_rating_and_the_flag_are_ordered_each_by_its_own_time(bool flagArrivesFirst)
+    {
+        var channel = WhatsAppChannel.Connect(Guid.CreateVersion7(), null, "pn-quality-split", "waba-quality",
+            PhoneNumber.Create("+5491155550096").Value, "Calidad", false, true, WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires", Now, WhatsAppQualityRating.Yellow);
+
+        // KAN-676: Meta manda la bandera (minuto 1) y la calificación (minuto 2) en avisos separados, en cualquier orden.
+        // Un FLAGGED solo y más viejo no se descarta por un GREEN solo y más nuevo, ni al revés.
+        var flag = () => channel.ApplyQuality(null, true, Now.AddMinutes(1));
+        var rating = () => channel.ApplyQuality(WhatsAppQualityRating.Green, null, Now.AddMinutes(2));
+        if (flagArrivesFirst) { Assert.True(flag()); Assert.True(rating()); }
+        else { Assert.True(rating()); Assert.True(flag()); }
+
+        Assert.Equal((WhatsAppQualityRating.Green, true, Now.AddMinutes(2), Now.AddMinutes(1)),
+            (channel.QualityRating, channel.QualityFlagged, channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc));
+
+        // Cada campo sigue rechazando su propio aviso viejo.
+        Assert.False(channel.ApplyQuality(WhatsAppQualityRating.Red, null, Now.AddMinutes(1).AddSeconds(30)));
+        Assert.False(channel.ApplyQuality(null, false, Now.AddSeconds(30)));
+        Assert.Equal((WhatsAppQualityRating.Green, true), (channel.QualityRating, channel.QualityFlagged));
     }
 }

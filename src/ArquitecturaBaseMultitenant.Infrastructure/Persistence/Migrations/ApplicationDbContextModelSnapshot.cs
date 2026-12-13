@@ -7654,7 +7654,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
-                    b.Property<DateTime?>("QualityEventAtUtc")
+                    b.Property<DateTime?>("QualityFlagEventAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("QualityFlagged")
@@ -7668,6 +7668,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasDefaultValue("Unknown");
+
+                    b.Property<DateTime?>("QualityRatingEventAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("RestrictedUntilUtc")
                         .HasColumnType("timestamp with time zone");

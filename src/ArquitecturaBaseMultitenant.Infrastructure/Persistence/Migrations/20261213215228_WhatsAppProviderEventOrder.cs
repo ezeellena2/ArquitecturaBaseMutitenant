@@ -6,9 +6,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// KAN-676: la hora de Meta del último aviso aplicado al estado y, aparte, a la categoría de una plantilla, y a la calidad del
-    /// número, para que un aviso viejo que llega tarde no pise uno nuevo. Son columnas nulas que solo ordenan: la versión anterior
-    /// las ignora, una fila sin hora acepta el próximo aviso, y el <c>Down</c> las borra sin daño.
+    /// KAN-676: la hora de Meta del último aviso aplicado al estado y, aparte, a la categoría de una plantilla, y a la calificación
+    /// y, aparte, a la bandera de calidad del número, para que un aviso viejo que llega tarde no pise uno nuevo. Son columnas
+    /// nulas que solo ordenan: la versión anterior las ignora, una fila sin hora acepta el próximo aviso, y el <c>Down</c> las
+    /// borra sin daño.
     /// </summary>
     public partial class WhatsAppProviderEventOrder : Migration
     {
@@ -31,7 +32,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 nullable: true);
 
             migrationBuilder.AddColumn<DateTime>(
-                name: "QualityEventAtUtc",
+                name: "QualityFlagEventAtUtc",
+                schema: "identity",
+                table: "WhatsAppChannels",
+                type: "timestamp with time zone",
+                nullable: true);
+
+            migrationBuilder.AddColumn<DateTime>(
+                name: "QualityRatingEventAtUtc",
                 schema: "identity",
                 table: "WhatsAppChannels",
                 type: "timestamp with time zone",
@@ -53,7 +61,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 table: "WhatsAppTemplateStates");
 
             migrationBuilder.DropColumn(
-                name: "QualityEventAtUtc",
+                name: "QualityFlagEventAtUtc",
+                schema: "identity",
+                table: "WhatsAppChannels");
+
+            migrationBuilder.DropColumn(
+                name: "QualityRatingEventAtUtc",
                 schema: "identity",
                 table: "WhatsAppChannels");
         }

@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261213170956_WhatsAppProviderEventOrder")]
+    [Migration("20261213215228_WhatsAppProviderEventOrder")]
     partial class WhatsAppProviderEventOrder
     {
         /// <inheritdoc />
@@ -2820,6 +2820,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ActionId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2847,6 +2850,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("LastRequestedByUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<short>("Position")
                         .HasColumnType("smallint");
@@ -2891,6 +2897,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "RecordId", "Event", "RuleId", "Position");
+
+                    b.HasIndex(new[] { "TenantId", "NextAttemptAtUtc" }, "IX_FormActionExecutions_DueWork")
+                        .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL");
 
                     b.ToTable("FormActionExecutions", "tenant");
                 });
@@ -7648,7 +7657,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
-                    b.Property<DateTime?>("QualityEventAtUtc")
+                    b.Property<DateTime?>("QualityFlagEventAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("QualityFlagged")
@@ -7662,6 +7671,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasDefaultValue("Unknown");
+
+                    b.Property<DateTime?>("QualityRatingEventAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("RestrictedUntilUtc")
                         .HasColumnType("timestamp with time zone");

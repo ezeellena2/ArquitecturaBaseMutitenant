@@ -31,8 +31,13 @@ public sealed class WhatsAppChannel : Entity, IGlobalSecurityAudited, IVersioned
     public WhatsAppNumberStatus Status { get; private set; }
     public WhatsAppQualityRating QualityRating { get; private set; }
     public bool QualityFlagged { get; private set; }
-    /// <summary>La hora de la entrada del último <c>phone_number_quality_update</c> aplicado; ordena los avisos (KAN-676).</summary>
-    public DateTime? QualityEventAtUtc { get; private set; }
+    /// <summary>
+    /// La hora de la entrada del último <c>phone_number_quality_update</c> que trajo calificación; ordena solo la calificación
+    /// (KAN-676). Meta manda la calificación y la bandera por separado: cada una lleva su hora.
+    /// </summary>
+    public DateTime? QualityRatingEventAtUtc { get; private set; }
+    /// <summary>La hora de la entrada del último aviso que trajo la bandera; ordena solo la bandera (KAN-676).</summary>
+    public DateTime? QualityFlagEventAtUtc { get; private set; }
     public DateTime? RestrictedUntilUtc { get; private set; }
     public bool IsPermanentlyRestricted { get; private set; }
     /// <summary>
@@ -254,23 +259,34 @@ public sealed class WhatsAppChannel : Entity, IGlobalSecurityAudited, IVersioned
     }
 
     /// <summary>
-    /// Aplica la calidad que informó Meta. Con <paramref name="occurredAtUtc"/> anterior a la del último aviso aplicado no
-    /// cambia nada: Meta no garantiza el orden y uno viejo no pisa al nuevo (KAN-676).
+    /// Aplica la calidad que informó Meta. La calificación y la bandera se ordenan cada una por su hora: un campo con
+    /// <paramref name="occurredAtUtc"/> anterior al último aviso que trajo ese mismo campo no cambia nada, porque Meta no
+    /// garantiza el orden y uno viejo no pisa al nuevo (KAN-676); un campo que no vino no mueve su hora. Devuelve si cambió
+    /// la calificación o la bandera; las horas pueden avanzar sin que cambie ninguna.
     /// </summary>
     public bool ApplyQuality(WhatsAppQualityRating? qualityRating, bool? flagged, DateTime? occurredAtUtc = null)
     {
         if (qualityRating is { } rating && !Enum.IsDefined(rating))
             throw new ArgumentOutOfRangeException(nameof(qualityRating));
         if (IsDisconnected) return false;
-        if (occurredAtUtc is { } at && QualityEventAtUtc is { } last && at < last) return false;
-        if (occurredAtUtc is { } applied) QualityEventAtUtc = applied;
-        var nextRating = qualityRating is { } next && next != WhatsAppQualityRating.Unknown ? next : QualityRating;
-        var nextFlagged = flagged ?? QualityFlagged;
-        if (QualityRating == nextRating && QualityFlagged == nextFlagged) return false;
-        QualityRating = nextRating;
-        QualityFlagged = nextFlagged;
-        return true;
+        var changed = false;
+        if (qualityRating is { } next && next != WhatsAppQualityRating.Unknown && !IsOlder(occurredAtUtc, QualityRatingEventAtUtc))
+        {
+            QualityRatingEventAtUtc = occurredAtUtc ?? QualityRatingEventAtUtc;
+            changed |= QualityRating != next;
+            QualityRating = next;
+        }
+        if (flagged is { } flag && !IsOlder(occurredAtUtc, QualityFlagEventAtUtc))
+        {
+            QualityFlagEventAtUtc = occurredAtUtc ?? QualityFlagEventAtUtc;
+            changed |= QualityFlagged != flag;
+            QualityFlagged = flag;
+        }
+        return changed;
     }
+
+    private static bool IsOlder(DateTime? occurredAtUtc, DateTime? appliedAtUtc) =>
+        occurredAtUtc is { } at && appliedAtUtc is { } last && at < last;
 
     public void ServeCompany(Guid? companyId)
     {

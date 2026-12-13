@@ -142,8 +142,13 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
                 {
                     var beforeRating = channel.QualityRating;
                     var beforeFlagged = channel.QualityFlagged;
-                    if (!channel.ApplyQuality(update.QualityRating, update.Flagged, update.OccurredAtUtc)) continue;
+                    var beforeMarks = (channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc);
+                    var changed = channel.ApplyQuality(update.QualityRating, update.Flagged, update.OccurredAtUtc);
+                    // Una hora que avanza sin cambiar el valor también se guarda: si no, un aviso viejo de ese campo
+                    // que llegue después lo pisaría (KAN-676).
+                    if (!changed && beforeMarks == (channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc)) continue;
                     channels.MarkUpdated(channel);
+                    if (!changed) continue;
                     var changes = new SecurityEventChanges();
                     changes.AddEnum("whatsappQualityRating", beforeRating, channel.QualityRating);
                     changes.AddBoolean("whatsappQualityFlagged", beforeFlagged, channel.QualityFlagged);
