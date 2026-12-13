@@ -200,6 +200,49 @@ public sealed partial class BuildConfigurationTests
         Assert.DoesNotMatch(@"(?m)^\s+continue-on-error:", step.Value);
     }
 
+    /// <summary>
+    /// KAN-686: la cobertura se publica sin umbral y los mutantes tardan demasiado para un PR, así que van aparte, una vez por
+    /// semana y a pedido (tests.md).
+    /// </summary>
+    [Fact]
+    public void Backend_ci_publishes_coverage_and_runs_mutation_testing_only_on_schedule_or_demand()
+    {
+        var workflows = Path.Combine(SolutionRoot.FullPath, ".github", "workflows");
+        var ci = File.ReadAllText(Path.Combine(workflows, "ci.yml"));
+
+        Assert.Contains("--coverage-output-format cobertura", ci, StringComparison.Ordinal);
+        Assert.Contains("node scripts/cobertura/resumen.mjs TestResults/cobertura >> \"$GITHUB_STEP_SUMMARY\"", ci, StringComparison.Ordinal);
+        Assert.Contains("name: cobertura-back", ci, StringComparison.Ordinal);
+        Assert.DoesNotContain("mutantes", ci, StringComparison.OrdinalIgnoreCase);
+        var mutants = File.ReadAllText(Path.Combine(workflows, "mutantes.yml"));
+        AssertRunsOnlyOnScheduleOrDemand(mutants);
+        Assert.Contains("run: node scripts/mutantes.mjs", mutants, StringComparison.Ordinal);
+        AssertActionPins(mutants, ["checkout", "setup-dotnet", "setup-node", "upload-artifact"]);
+    }
+
+    [Fact]
+    public void Front_ci_publishes_coverage_and_runs_mutation_testing_only_on_schedule_or_demand_when_the_sibling_checkout_is_present()
+    {
+        var workflows = Path.GetFullPath(Path.Combine(
+            SolutionRoot.FullPath, "..", "ArquitecturaBaseMutitenantFront", ".github", "workflows"));
+        if (!Directory.Exists(workflows))
+        {
+            Console.WriteLine("Front checkout absent; skipping the cross-repository coverage and mutation check.");
+            return;
+        }
+
+        var ci = File.ReadAllText(Path.Combine(workflows, "ci.yml"));
+        // La cobertura va en su trabajo, solo en main: instrumentar hace vencer tests y no puede frenar un PR.
+        Assert.Matches(@"(?m)^  cobertura:\r?\n    if: github\.event_name == 'push' && github\.ref == 'refs/heads/main'\r?$", ci);
+        Assert.Contains("run: npm test -- --coverage", ci, StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^\s+run: npm test\r?$", ci);
+        Assert.DoesNotContain("mutantes", ci, StringComparison.OrdinalIgnoreCase);
+        var mutants = File.ReadAllText(Path.Combine(workflows, "mutantes.yml"));
+        AssertRunsOnlyOnScheduleOrDemand(mutants);
+        Assert.Contains("run: npm run mutantes", mutants, StringComparison.Ordinal);
+        AssertActionPins(mutants, ["checkout", "setup-node", "upload-artifact"], FrontActionPins());
+    }
+
     [Fact]
     public void Front_ci_pins_the_same_official_actions_when_the_sibling_checkout_is_present()
     {
@@ -211,12 +254,7 @@ public sealed partial class BuildConfigurationTests
             return;
         }
 
-        // El front sigue en checkout v4.2.2: la suba a v7.0.1 (f747be02d) fue solo del back.
-        AssertActionPins(File.ReadAllText(workflowPath), ["checkout", "setup-node"],
-            new Dictionary<string, (string Sha, string Version)>(ActionPins, StringComparer.Ordinal)
-            {
-                ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
-            });
+        AssertActionPins(File.ReadAllText(workflowPath), ["checkout", "setup-node", "upload-artifact"], FrontActionPins());
     }
 
     /// <summary>
@@ -381,10 +419,35 @@ public sealed partial class BuildConfigurationTests
         return sections;
     }
 
+    // El front sigue en checkout v4.2.2: la suba a v7.0.1 fue solo del back.
+    private static Dictionary<string, (string Sha, string Version)> FrontActionPins() =>
+        new(ActionPins, StringComparer.Ordinal)
+        {
+            ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
+        };
+
+    [Fact]
+    public void A_blank_line_inside_on_does_not_hide_a_trigger()
+    {
+        AssertRunsOnlyOnScheduleOrDemand("on:\n  schedule:\n    - cron: '0 6 * * 1'\n\n  workflow_dispatch:\n\njobs:\n");
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            AssertRunsOnlyOnScheduleOrDemand("on:\n  schedule:\n    - cron: '0 6 * * 1'\n  workflow_dispatch:\n\n  pull_request:\n\njobs:\n"));
+    }
+
+    private static void AssertRunsOnlyOnScheduleOrDemand(string workflow)
+    {
+        // Los disparadores son las claves con dos espacios de sangría dentro de `on:`; un renglón vacío no cierra el bloque.
+        var on = Regex.Match(workflow, @"^on:\r?\n(?<block>(?:(?:[ \t]+[^\r\n]*)?\r?\n)+)",
+            RegexOptions.CultureInvariant | RegexOptions.Multiline);
+        var triggers = Regex.Matches(on.Groups["block"].Value, @"^  (?<name>\w+):", RegexOptions.CultureInvariant | RegexOptions.Multiline)
+            .Select(match => match.Groups["name"].Value);
+
+        Assert.Equal(["schedule", "workflow_dispatch"], triggers);
+    }
+
     private static void AssertActionPins(string workflow, IReadOnlyCollection<string> expectedActions,
         Dictionary<string, (string Sha, string Version)>? pins = null)
     {
-        pins ??= ActionPins;
         // Cada trabajo del CI usa sus acciones: la misma puede aparecer varias veces, siempre fijada al mismo commit.
         var matches = ActionReference().Matches(workflow);
         Assert.Equal(expectedActions.Order(StringComparer.Ordinal),
@@ -393,7 +456,7 @@ public sealed partial class BuildConfigurationTests
         {
             var action = match.Groups["action"].Value;
             Assert.Contains(action, expectedActions);
-            var expected = pins[action];
+            var expected = (pins ?? ActionPins)[action];
             Assert.Equal(expected.Sha, match.Groups["sha"].Value);
             Assert.Equal(expected.Version, match.Groups["version"].Value);
         }

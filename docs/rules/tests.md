@@ -9,6 +9,8 @@
 4. **Una acción nueva del asistente** suma sus casos y su escenario en `TestFeatures/AssistantActions/`; la batería genérica prueba sola permisos, aislamiento, validación, que no escriba y el guardado único ([receta](../guides/agregar-una-accion-al-asistente.md)).
 5. **Los datos de prueba** se preparan dentro de un límite real: `IUnitOfWork.ExecuteInTransactionAsync` desde un scope de la fábrica. Lo que existe solo para probar va en `TestFeatures/`, nunca en `src/`.
 6. **La cancelación** es `TestContext.Current.CancellationToken`, no `CancellationToken.None`.
+7. **Cobertura:** el resumen del job «Compilar y tests rápidos» trae la tabla de líneas por proyecto y el artefacto `cobertura-back`, el detalle. Mide solo Domain y Application con sus tests unitarios ([`cobertura.config`](../../tests/cobertura.config)): lo que cubre la integración figura sin cubrir. No hay umbral.
+8. **Mutantes:** `node scripts/mutantes.mjs` (Stryker sobre Domain; en CI, `mutantes.yml`, semanal o a pedido) deja el informe HTML en `.local/mutantes/reports/`. Un mutante que **sobrevive** es un cambio de conducta que ningún test notó: se agrega o se afina el test, salvo que el cambio no altere nada que importe. No lo corras junto con otro build del mismo checkout.
 
 | Qué | Dónde | Con qué |
 |---|---|---|
@@ -35,6 +37,7 @@
 ## Copiá de
 - `Application.UnitTests/Services/Roles/RoleServiceWriteTests.cs` y `Api.IntegrationTests/Organization/RolesTests.cs`
 ## Lo verifica
+- `BuildConfigurationTests` (E10): el CI publica la cobertura y los mutantes corren solo por semana o a pedido.
 - `RouteIsolationMatrixTests` (E9): toda ruta con identificadores tiene su caso, y los de otra organización, persona u operador dan 404.
 - `ExplicitRouteInventoryTests` (E1): la lista de rutas de la Api es exactamente la declarada.
 - `SharedPostgresRulesTests` (E14): ninguna prueba nombra `appdb` ni lee vistas del servidor sin filtrar por su base.
