@@ -16,7 +16,7 @@ export const sections = [
   { tab: 'Desarrollo', groups: [
     { group: 'Desarrollo', dir: 'architecture', pages: ['architecture/README'] },
     { group: 'Arquitectura', dir: 'architecture', pages: ['architecture/backend', 'architecture/multitenancy', 'architecture/datos-de-referencia', 'architecture/estandares', 'architecture/arbol'] },
-    { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/hangfire', 'architecture/wolverine'] },
+    { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/workers-y-consumo', 'architecture/limpiezas-y-retencion', 'architecture/hangfire', 'architecture/wolverine'] },
     { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio', 'features/notificaciones', 'features/organizaciones', 'features/roles', 'features/sitio-publico', 'features/plataforma'] },
     { group: 'Módulos y contratos', dir: 'features', pages: ['features/formularios', 'features/whatsapp', 'features/asistente', 'features/reportes', 'features/mcp', 'features/contrato-http'] },
     { group: 'Recetas', dir: 'guides', pages: ['guides/leer-backend', 'guides/agregar-un-area', 'guides/permiso-nuevo', 'guides/prefijo-de-backend', 'guides/migracion', 'guides/agregar-una-accion-al-asistente', 'guides/agregar-una-herramienta-al-asistente', 'guides/e2e-whatsapp', 'guides/quitar-whatsapp', 'guides/quitar-formularios', 'guides/quitar-asistente', 'guides/quitar-integraciones'] },

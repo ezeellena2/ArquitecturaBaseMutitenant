@@ -2,6 +2,8 @@
 
 | Si querés entender… | Leé |
 |---|---|
+| cuánto trabajo queda en reposo y qué puede aumentar la factura | [Workers y consumo de recursos](workers-y-consumo.md) |
+| qué datos se eliminan, cuándo y cómo detectar un atraso | [Limpiezas y retención de datos](limpiezas-y-retencion.md) |
 | qué pasa cuando llega la hora, se superponen dos corridas o falla una | [Hangfire y el tablero de trabajos](hangfire.md) |
 | qué pasa después de guardar, qué se reintenta y dónde buscar un mensaje | [Wolverine y las colas](wolverine.md) |
 | qué se ejecuta al iniciar una copia de la aplicación | [Procesos de la Api](#4-procesos-de-la-api) |
@@ -82,13 +84,13 @@ flowchart LR
 | `rate-limit.counter-cleanup` | `35 * * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
 | `idempotency.cleanup` | `40 * * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
 | `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a encolar el borrado de los archivos liberados | `StoredFileSafetyNetJob` |
-| `integrations.expiry` | `30 3 * * *` | vence las credenciales de integración | `IntegrationCredentialExpiryJob` |
+| `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales y elimina devoluciones antiguas de integraciones | `IntegrationCredentialExpiryJob` |
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | avanza las difusiones pendientes | `WhatsAppBroadcastJob` |
 | `whatsapp.chat-media-rescue` | `*/5 * * * *` | recupera turnos perdidos de descarga de archivos de chat | `WhatsAppChatMediaRescueJob` |
 | `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
-| `whatsapp.template-sync` | `55 4 * * *` | pasada diaria: sincroniza con Meta la cuenta de Plataforma y las que tienen algo pendiente, y crea las plantillas que faltan | `WhatsAppTemplateSyncJob` |
-| `whatsapp.flow-session-cleanup` | `50 * * * *` | borra las sesiones de Flow vencidas | `WhatsAppFlowSessionCleanupJob` |
+| `whatsapp.template-sync` | `55 * * * *` | cada hora consulta las plantillas de las cuentas no desconectadas, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
+| `whatsapp.flow-session-cleanup` | `50 * * * *` | limpia ofertas y ubicaciones protegidas de sesiones de Flow cuando corresponde | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
 | `forms.document-retention` | `11,26,41,56 * * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
 | `assistant.budget-alerts` | `*/10 * * * *` | reintenta los avisos de presupuesto que no salieron | `AssistantBudgetAlertJob` |
