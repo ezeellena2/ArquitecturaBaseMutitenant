@@ -19,7 +19,7 @@ export const sections = [
     { group: 'Guías', dir: 'guides', first: [] },
     { group: 'Operación', dir: 'operations', first: [] },
   ] },
-  { tab: 'Reglas', groups: [{ group: 'Reglas', dir: 'rules', first: ['README'] }] },
+  { tab: 'Reglas', groups: [{ group: 'Reglas', dir: 'rules', first: ['README'], byIndex: true }] },
   { tab: 'Decisiones', groups: [{ group: 'Decisiones (ADR)', dir: 'decisions', first: ['README'] }] },
 ];
 const publishedDirs = new Set(sections.flatMap(s => s.groups.map(g => g.dir)));
@@ -103,7 +103,26 @@ export function convert(source, fileRel) {
       : escapeOutsideInlineCode(line);
     return escaped.replace(/\]\(([^)\s]+)\)/g, (_, t) => `](${rewriteLink(t, fileRel)})`);
   }).join('\n');
-  return `---\ntitle: ${JSON.stringify(title)}\n---\n\n${body.replace(/^\n+/, '')}`;
+  // La regla de una ficha (docs/rules) va en un recuadro arriba.
+  const withRule = body.replace(/^\*\*Regla:\*\* (.+)$/m, '<Info>\n**Regla:** $1\n</Info>');
+  return `---\ntitle: ${JSON.stringify(title)}\n---\n\n${withRule.replace(/^\n+/, '')}`;
+}
+
+// Una carpeta con portada agrupada (byIndex): cada «## Grupo» de su README es un grupo del menú, con las
+// páginas que enlaza. Una página que la portada no enlaza falla acá, para que nunca quede fuera del menú.
+export function indexGroups(dir, root = docsRoot) {
+  const index = fs.readFileSync(path.join(root, dir, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+  const groups = [];
+  for (const part of index.split(/^## /m).slice(1)) {
+    const [heading, ...rest] = part.split('\n');
+    const pages = [...new Set([...rest.join('\n').matchAll(/\]\(([\w-]+)\.md\)/g)].map(m => m[1]))];
+    if (pages.length) groups.push({ group: heading.trim(), pages: pages.map(n => `${dir}/${webName(n)}`) });
+  }
+  const linked = new Set(groups.flatMap(g => g.pages));
+  const missing = fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith('.md') && f !== 'README.md')
+    .map(f => `${dir}/${f.slice(0, -3)}`).filter(p => !linked.has(p));
+  if (missing.length) throw new Error(`${dir}/README.md no enlaza: ${missing.join(', ')}`);
+  return groups;
 }
 
 const pagesOf = ({ dir, first }) => {
@@ -135,7 +154,9 @@ export function build(outDir) {
     navigation: {
       tabs: [
         { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] }, ...manual] },
-        ...sections.map(({ tab, groups }) => ({ tab, groups: groups.map(g => ({ group: g.group, pages: pagesOf(g) })) })),
+        ...sections.map(({ tab, groups }) => ({ tab, groups: groups.flatMap(g => g.byIndex
+          ? [{ group: g.group, pages: [`${g.dir}/index`] }, ...indexGroups(g.dir)]
+          : [{ group: g.group, pages: pagesOf(g) }]) })),
       ],
     },
     search: { prompt: 'Buscar en la documentación…' },
