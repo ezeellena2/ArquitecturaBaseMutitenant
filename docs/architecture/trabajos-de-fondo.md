@@ -86,6 +86,7 @@ flowchart LR
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | avanza las difusiones pendientes | `WhatsAppBroadcastJob` |
 | `whatsapp.turn-rescue` | `*/5 * * * *` | encola el turno de las organizaciones con un audio, una ráfaga o un aviso vencido hace más de 2 min y sin turno vigente | `WhatsAppTurnRescueJob` |
+| `whatsapp.chat-media-rescue` | `*/5 * * * *` | recupera turnos perdidos de descarga de archivos de chat | `WhatsAppChatMediaRescueJob` |
 | `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | pasada diaria: sincroniza con Meta la cuenta de Plataforma y las que tienen algo pendiente, y crea las plantillas que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | borra las sesiones de Flow vencidas | `WhatsAppFlowSessionCleanupJob` |
