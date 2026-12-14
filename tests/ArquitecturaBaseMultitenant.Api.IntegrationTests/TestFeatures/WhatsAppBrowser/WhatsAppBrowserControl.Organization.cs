@@ -16,6 +16,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
 
@@ -76,8 +77,22 @@ public sealed partial class WhatsAppBrowserControl
         }
         var phoneNumberId = OrganizationNumberPrefix + request.Scenario;
         var wabaId = OrganizationWabaId(request.Scenario);
-        await using var scope = _services.CreateAsyncScope();
+        var channelId = await ConnectOrganizationNumberAsync(_services, tenantId, phoneNumberId, wabaId, ct);
+        _organizationNumbers.Add(request.Scenario, new OrganizationNumber(tenantId, channelId, phoneNumberId, wabaId));
+        return channelId;
+    }
+
+    /// <summary>
+    /// Un número Connected de esa organización con el creador real (token cifrado y su evento), sin pasar por Meta, y su bot
+    /// atendiendo todo el día. Lo usan el recorrido (E11) y la prueba de carga (E18, KAN-728), siempre en Testing.
+    /// </summary>
+    public static async Task<Guid> ConnectOrganizationNumberAsync(IServiceProvider rootServices, Guid tenantId, string phoneNumberId,
+        string wabaId, CancellationToken ct)
+    {
+        await using var scope = rootServices.CreateAsyncScope();
         var services = scope.ServiceProvider;
+        if (!services.GetRequiredService<IHostEnvironment>().IsEnvironment("Testing"))
+            throw new InvalidOperationException("Fixture requires Testing.");
         var tenant = await services.GetRequiredService<ApplicationDbContext>().Tenants.AsNoTracking()
             .SingleOrDefaultAsync(value => value.Id == tenantId, ct);
         if (tenant is not { Kind: TenantKind.Business }) throw new InvalidOperationException("Fixture organization not found.");
@@ -103,7 +118,6 @@ public sealed partial class WhatsAppBrowserControl
             return Result.Success(channelId);
         }, CommitPolicy.OnSuccess, ct);
         if (created.IsFailure) throw new InvalidOperationException("Fixture organization number was not created.");
-        _organizationNumbers.Add(request.Scenario, new OrganizationNumber(tenantId, created.Value, phoneNumberId, wabaId));
         return created.Value;
     }
 

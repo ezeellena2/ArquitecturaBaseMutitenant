@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Recorrido;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBrowser;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Carga;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -57,15 +58,7 @@ internal static class RecorridoHost
                 services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(formsCapture));
             });
         });
-        // Certificado efímero propio. El cliente interno fija su huella; Vite conserva HTTPS5174.
-        using var key = RSA.Create(2048);
-        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        var san = new SubjectAlternativeNameBuilder();
-        san.AddDnsName("localhost"); san.AddIpAddress(IPAddress.Loopback);
-        request.CertificateExtensions.Add(san.Build());
-        var now = TimeProvider.System.GetUtcNow();
-        using var generated = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(1));
-        using var certificate = X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+        using var certificate = CreateCertificate();
         app.UseKestrel(options => options.Listen(IPAddress.Loopback, port, listen => listen.UseHttps(certificate)));
         using var startup = app.CreateClient();
         using var handler = new HttpClientHandler
@@ -80,6 +73,11 @@ internal static class RecorridoHost
         var quota = new RecorridoInvitationQuota(app.Services);
         var forms = new FormsCommand(formsCapture, client, factory.AdminConnectionString);
         var reports = new ReportsCommand(app.Services);
+        // E18, KAN-728: la prueba de carga manual; cada operador ingresa con su propio cliente y sus cookies.
+        using var load = new LoadCommand(app.Services, () => new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (_, peer, _, _) => peer?.GetCertHashString() == certificate.GetCertHashString(),
+        }, new Uri($"https://localhost:{port}/"), LoadVolumeSeeder.SuperuserConnectionString(factory));
         await using (var marker = new FileStream(readyFile, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             await marker.FlushAsync(ct);
         while (!ct.IsCancellationRequested)
@@ -103,10 +101,24 @@ internal static class RecorridoHost
             await PrivateCommandGuard.ExecuteAsync(readyFile, "forms", forms.ExecuteAsync, ct);
             // catalogo-y-reportes: otra organización con su Dueña, para pedir desde ahí un reporte ajeno por su id.
             await PrivateCommandGuard.ExecuteAsync(readyFile, "reports", reports.ExecuteAsync, ct);
+            await PrivateCommandGuard.ExecuteAsync(readyFile, "load", load.ExecuteAsync, ct);
             // Un único claim email por tick; WhatsApp cifrado permanece disponible para su control privado.
             await RecorridoEmailPump.ProcessOnceAsync(app.Services, ct);
         }
         return 0;
+    }
+
+    /// <summary>Certificado efímero propio. El cliente interno fija su huella; Vite conserva HTTPS5174.</summary>
+    private static X509Certificate2 CreateCertificate()
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddDnsName("localhost"); san.AddIpAddress(IPAddress.Loopback);
+        request.CertificateExtensions.Add(san.Build());
+        var now = TimeProvider.System.GetUtcNow();
+        using var generated = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(1));
+        return X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
     }
 
     /// <summary>Un mensaje del chat es del módulo de WhatsApp; una invitación, del núcleo.</summary>
