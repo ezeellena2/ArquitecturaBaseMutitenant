@@ -1,7 +1,5 @@
 // Lógica pura del informe de carga (E18, KAN-728): de lo que devolvió k6 (`handleSummary`) y del muestreo de los pools
 // arma cuántos pedidos por segundo aguantó la copia, qué metas quedaron en rojo y qué se saturó primero.
-import { perfiles, tasaObjetivo } from '../escenarios/logica.js';
-
 const numero = (valor, decimales = 0) => (typeof valor === 'number' && Number.isFinite(valor) ? valor.toFixed(decimales) : 's/d');
 
 /** Lo que importa del resumen de k6. */
@@ -21,17 +19,17 @@ export function resumirK6(data) {
   };
 }
 
-/** El primer pool que abrió todas sus conexiones, con el segundo y la tasa que se pedía ahí; null si ninguno llegó. */
-export function primeraSaturacion(muestreo, escenario) {
+/**
+ * El primer pool que abrió todas sus conexiones, con el segundo del muestreo; null si ninguno llegó. Sin la tasa pedida en
+ * ese momento: el muestreo arranca antes que k6 (que además prepara sus datos antes de la primera vuelta) y no hay un reloj
+ * común confiable para restar, así que una tasa calculada con ese segundo sería inventada.
+ */
+export function primeraSaturacion(muestreo) {
   const limites = muestreo?.limits ?? {};
   for (const muestra of muestreo?.samples ?? []) {
     for (const [pool, uso] of Object.entries(muestra.pools ?? {})) {
       const tope = limites[pool];
-      if (typeof tope === 'number' && uso.open >= tope) {
-        const perfil = perfiles[escenario];
-        const tasa = perfil?.tipo === 'tasa' ? tasaObjetivo(perfil.etapas, muestra.t) : null;
-        return { pool, t: muestra.t, abiertas: uso.open, tope, tasa };
-      }
+      if (typeof tope === 'number' && uso.open >= tope) return { pool, t: muestra.t, abiertas: uso.open, tope };
     }
   }
   return null;
@@ -52,12 +50,10 @@ export function maximos(muestreo) {
 }
 
 /** Qué cedió primero, en una frase. */
-export function queSeSaturo(resumen, muestreo, escenario) {
-  const saturacion = primeraSaturacion(muestreo, escenario);
-  if (saturacion) {
-    const tasa = saturacion.tasa === null ? '' : `, con unas ${numero(saturacion.tasa)} vueltas por segundo pedidas`;
-    return `el pool «${saturacion.pool}» abrió sus ${saturacion.tope} conexiones a los ${numero(saturacion.t, 1)} s${tasa}`;
-  }
+export function queSeSaturo(resumen, muestreo) {
+  const saturacion = primeraSaturacion(muestreo);
+  if (saturacion)
+    return `el pool «${saturacion.pool}» abrió sus ${saturacion.tope} conexiones a los ${numero(saturacion.t, 1)} s de empezar el muestreo`;
   if (resumen.descartadas > 0)
     return `k6 descartó ${resumen.descartadas} vueltas: la copia respondió más lento de lo que llegaban los pedidos`;
   const roja = resumen.metas.find((meta) => !meta.ok);
@@ -75,7 +71,7 @@ export function seccion(escenario, data, muestreo, codigoSalida) {
     '',
     `- Aguantó ${numero(resumen.pedidosPorSegundo, 1)} pedidos/s (${resumen.pedidos ?? 's/d'} pedidos), p95 ${numero(resumen.p95)} ms, `
       + `errores ${numero(resumen.errores * 100, 2)} %.`,
-    `- Qué se saturó primero: ${queSeSaturo(resumen, muestreo, escenario)}.`,
+    `- Qué se saturó primero: ${queSeSaturo(resumen, muestreo)}.`,
   ];
   if (resumen.cuotaEsperada > 0) lineas.push(`- Rechazos esperados por cuota (429, no cuentan como error): ${resumen.cuotaEsperada}.`);
   if (codigoSalida !== 0 && codigoSalida !== 99) lineas.push(`- k6 terminó con el código ${codigoSalida}: la corrida no se completó.`);
@@ -87,7 +83,19 @@ export function seccion(escenario, data, muestreo, codigoSalida) {
       lineas.push(`| ${pool} | ${uso.abiertas} | ${uso.ocupadas} | ${limites[pool] ?? 's/d'} |`);
     lineas.push('', `Esperas por lock en PostgreSQL (máx. a la vez): ${locks}.`);
   } else lineas.push('', 'Sin muestras de los pools de conexiones.');
-  return { texto: lineas.join('\n'), verde: codigoSalida === 0 && resumen.metas.every((meta) => meta.ok) };
+  // Sin resumen de k6 (no se escribió o no se pudo leer) no hay metas que mirar: la sección no queda en verde.
+  if (resumen.metas.length === 0) lineas.push('', 'Sin metas: no se pudo leer el resumen de k6.');
+  const verde = codigoSalida === 0 && resumen.metas.length > 0 && resumen.metas.every((meta) => meta.ok);
+  return { texto: lineas.join('\n'), verde };
+}
+
+/**
+ * El código de salida del runner: 0 solo si no se cortó, corrió todos los escenarios pedidos (al menos uno) y todos quedaron
+ * en verde. Una lista vacía de resultados no es un éxito.
+ */
+export function codigoDeSalida({ pedidos, secciones, cortado }) {
+  const completo = !cortado && pedidos.length > 0 && secciones.length === pedidos.length;
+  return completo && secciones.every((item) => item.verde) ? 0 : 1;
 }
 
 /** El informe entero. */

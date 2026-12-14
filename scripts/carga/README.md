@@ -44,12 +44,12 @@ Un 429 del pedido de código (la espera entre envíos de un mismo correo) es esp
 ## Leer el informe
 Al terminar, el runner imprime el informe y lo deja en `.local/carga/informe-<fecha>.md`. Por escenario dice:
 - cuántos pedidos por segundo aguantó, su p95 y el porcentaje de errores;
-- **qué se saturó primero**: el primer pool de conexiones a PostgreSQL que abrió todas las suyas (con el segundo y la tasa pedida en ese momento), si no, las vueltas que k6 descartó porque la copia respondía más lento de lo que llegaban, si no, la meta de latencia que quedó en rojo;
+- **qué se saturó primero**: el primer pool de conexiones a PostgreSQL que abrió todas las suyas (con el segundo desde que empezó el muestreo, que arranca un poco antes que k6: por eso no se informa la tasa pedida en ese momento), si no, las vueltas que k6 descartó porque la copia respondía más lento de lo que llegaban, si no, la meta de latencia que quedó en rojo;
 - cada meta en verde o rojo, y el máximo de conexiones abiertas y ocupadas por pool (`app`, `cache`, `messaging`, `jobs`, `health`) contra su tope (`Database:Pools`), y las esperas por lock.
 
 El uso del pool no es una meta de k6: la Api no lo publica (`/health` responde una sola palabra y las métricas de Npgsql van por OpenTelemetry). Lo muestrea el preparador cada medio segundo en `pg_stat_activity`, por el `Application Name` de cada pool. Un pool que abre todas sus conexiones no es un error en sí: es lo primero a mirar si la latencia sube.
 
-El runner sale con 1 si alguna meta quedó en rojo o un escenario no terminó.
+El runner sale con 1 si alguna meta quedó en rojo, un escenario no terminó o no dejó su resumen, o la corrida se cortó antes de completar los escenarios pedidos.
 
 ## Pruebas
 `node --test "scripts/carga/*.test.mjs"` prueba la lógica pura (argumentos, la orden y su respuesta, los escenarios y el informe), y `LoadVolumeSeederTests` (E18, KAN-728) la siembra y el ingreso de un operador contra la Api real. La corrida con k6 solo es manual.

@@ -42,8 +42,9 @@ export function leerArgumentos(argv) {
     const valor = resto.join('=');
     if (nombre === '--sin-build' && resto.length === 0) resultado.build = false;
     else if (nombre === '--k6' && valor) resultado.k6 = valor;
-    else if (nombre === '--escenarios' && valor) {
+    else if (nombre === '--escenarios' && resto.length > 0) {
       const pedidos = valor.split(',').map((item) => item.trim()).filter(Boolean);
+      if (pedidos.length === 0) throw new Error(`--escenarios necesita al menos uno. Hay: ${escenarios.join(', ')}.`);
       const desconocido = pedidos.find((item) => !escenarios.includes(item));
       if (desconocido) throw new Error(`Escenario desconocido: ${desconocido}. Hay: ${escenarios.join(', ')}.`);
       resultado.escenarios = escenarios.filter((item) => pedidos.includes(item));

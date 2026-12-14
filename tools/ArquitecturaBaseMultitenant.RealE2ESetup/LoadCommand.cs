@@ -4,6 +4,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Carga;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
+using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -15,8 +16,8 @@ namespace ArquitecturaBaseMultitenant.RealE2ESetup;
 /// La orden «load» de la prueba de carga manual (E18, KAN-728, <c>scripts/carga/</c>), solo en el entorno aislado:
 /// <list type="bullet">
 /// <item><c>seed</c> arma una organización grande y varias chicas, con WhatsApp prendido, un número y volumen; sus operadores
-/// son Dueños con correo sintético, e ingresan por la puerta real. Contesta los tokens, las cookies y los ids, que el runner
-/// guarda en su temporal y nunca imprime.</item>
+/// tienen correo sintético (el primero es el Dueño y los demás, administradores de la organización) e ingresan por la puerta
+/// real. Contesta los tokens, las cookies y los ids, que el runner guarda en su temporal y nunca imprime.</item>
 /// <item><c>tokens</c> vuelve a ingresar a los mismos operadores, porque el token vence a los 15 minutos.</item>
 /// <item><c>poolStart</c> y <c>poolStop</c> muestrean <c>pg_stat_activity</c> por pool de la Api mientras corre un escenario:
 /// la Api no publica el uso de sus pools por HTTP.</item>
@@ -65,16 +66,17 @@ internal sealed class LoadCommand(IServiceProvider services, Func<HttpClientHand
             var isBig = index == 0;
             var emails = Enumerable.Range(1, isBig ? bigOperators : smallOperators)
                 .Select(number => Email.Create($"e2e-load-{_run}-{index}-{number}@example.test").Value).ToArray();
-            var ownerIds = new List<Guid>();
+            var operatorIds = new List<Guid>();
             E7Preparation.AccountRegion? region = null;
             foreach (var email in emails)
             {
                 var (userId, created) = await E7Preparation.CreateAccountAsync(services, email, ct);
-                ownerIds.Add(userId);
+                operatorIds.Add(userId);
                 region ??= created;
             }
-            var tenantId = await E7Preparation.CreateOrganizationAsync(services,
-                isBig ? "Carga grande" : $"Carga chica {index}", region!, ownerIds, ct);
+            // El primero es el Dueño; los demás, administradores de la organización, para leer la bandeja y los listados.
+            var tenantId = await LoadOrganizationStager.StageAsync(services, isBig ? "Carga grande" : $"Carga chica {index}",
+                TenantSettings.Create(region!.Culture, region.TimeZoneId, region.Currency), operatorIds, ct);
             await LoadVolumeSeeder.EnableWhatsAppAsync(services, tenantId, ct);
             var phoneNumberId = $"load-{_run}-{index}";
             var wabaId = $"load-waba-{_run}-{index}";

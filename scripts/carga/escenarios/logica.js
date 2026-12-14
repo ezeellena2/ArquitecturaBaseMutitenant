@@ -61,26 +61,6 @@ export function metas(nombre) {
   }
 }
 
-/** Segundos de una duración de k6 («10s», «2m»). */
-export function segundos(duracion) {
-  const partes = /^(\d+)(s|m)$/.exec(duracion);
-  if (!partes) throw new Error(`Duración no soportada: ${duracion}`);
-  return Number(partes[1]) * (partes[2] === 'm' ? 60 : 1);
-}
-
-/** La tasa pedida a los t segundos de empezar, interpolando entre etapas como `ramping-arrival-rate` (desde 0). */
-export function tasaObjetivo(etapas, t) {
-  let desde = 0;
-  let inicio = 0;
-  for (const etapa of etapas) {
-    const largo = segundos(etapa.duration);
-    if (t <= inicio + largo) return desde + (etapa.target - desde) * ((t - inicio) / largo);
-    desde = etapa.target;
-    inicio += largo;
-  }
-  return desde;
-}
-
 /** El escenario de k6 de un perfil de tasa. */
 export function escenarioDeTasa(perfil, exec) {
   return {
@@ -132,6 +112,19 @@ export function codigoDeRetorno(location) {
 /** El cuerpo de un formulario `application/x-www-form-urlencoded`. */
 export function formulario(campos) {
   return Object.entries(campos).map(([clave, valor]) => `${encodeURIComponent(clave)}=${encodeURIComponent(valor)}`).join('&');
+}
+
+/**
+ * Un GUID v4 con 16 bytes al azar (en k6, `randomBytes(16)` de `k6/crypto`, porque `crypto.randomUUID` no está en todas sus
+ * versiones). La Api exige un GUID en `Idempotency-Key` y responde 400 a cualquier otra cosa.
+ */
+export function uuidV4(bytes) {
+  const b = Array.from(bytes ?? []);
+  if (b.length !== 16 || b.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) throw new Error('Un GUID necesita 16 bytes.');
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = b.map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** Un elemento al azar (azar entre 0 y 1). */

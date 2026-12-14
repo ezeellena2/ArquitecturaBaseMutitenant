@@ -1,13 +1,14 @@
 // Lógica pura de la prueba de carga manual (E18, KAN-728): argumentos, la orden y la respuesta del preparador, los
 // escenarios y el informe. La corrida con k6 es manual (README.md).
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  apiLocal, codigoDeRetorno, cuerpoWebhook, elegir, escenarioDeTasa, formulario, metas, perfiles, rutaAutorizar, segundos,
-  tasaObjetivo, telefono, textoCorto,
+  apiLocal, codigoDeRetorno, cuerpoWebhook, elegir, escenarioDeTasa, formulario, metas, perfiles, rutaAutorizar, telefono,
+  textoCorto, uuidV4,
 } from './escenarios/logica.js';
-import { informe, maximos, primeraSaturacion, queSeSaturo, resumirK6, seccion } from './lib/informe.mjs';
+import { codigoDeSalida, informe, maximos, primeraSaturacion, queSeSaturo, resumirK6, seccion } from './lib/informe.mjs';
 import {
   argumentosK6, escenarios, leerArgumentos, ordenDeSiembra, tokensPorVencer, validarRespuesta, volumenPorDefecto,
 } from './lib/orden.mjs';
@@ -56,6 +57,11 @@ test('rechaza escenarios desconocidos, números fuera de tope y combinaciones im
   assert.throws(() => leerArgumentos(['--organizaciones=0']), /vecino ruidoso/);
   assert.doesNotThrow(() => leerArgumentos(['--organizaciones=0', '--escenarios=bandeja']));
   assert.throws(() => leerArgumentos(['--produccion']), /Argumento desconocido/);
+});
+
+test('rechaza --escenarios vacío en vez de correr ninguno', () => {
+  for (const argumento of ['--escenarios=', '--escenarios=,', '--escenarios= , '])
+    assert.throws(() => leerArgumentos([argumento]), /--escenarios necesita al menos uno/, argumento);
 });
 
 test('la orden de siembra lleva el volumen y entra en el tope del preparador', () => {
@@ -119,15 +125,7 @@ test('cada escenario tiene metas de p95 y de errores', () => {
   assert.throws(() => metas('otro'), /desconocido/);
 });
 
-test('la tasa pedida sigue las etapas de ramping-arrival-rate', () => {
-  const etapas = perfiles.webhook.etapas;
-  assert.equal(segundos('10s'), 10);
-  assert.equal(segundos('2m'), 120);
-  assert.equal(tasaObjetivo(etapas, 0), 0);
-  assert.equal(tasaObjetivo(etapas, 5), 10);
-  assert.equal(tasaObjetivo(etapas, 20), 20);
-  assert.equal(tasaObjetivo(etapas, 32.5), 60);
-  assert.equal(tasaObjetivo(etapas, 500), 10);
+test('los perfiles de tasa arman un ramping-arrival-rate', () => {
   const escenario = escenarioDeTasa(perfiles.webhook, 'default');
   assert.equal(escenario.executor, 'ramping-arrival-rate');
   assert.equal(escenario.maxVUs, 200);
@@ -155,6 +153,24 @@ test('el ingreso arma la autorización con PKCE, lee el código del retorno y el
   assert.equal(formulario({ grant_type: 'authorization_code', code: 'a b' }), 'grant_type=authorization_code&code=a%20b');
   assert.equal(elegir([1, 2, 3], 0.999), 3);
   assert.throws(() => elegir([], 0.5), /No hay/);
+});
+
+test('la clave de idempotencia del ingreso es un GUID v4 distinto en cada pedido, como lo exige la Api', () => {
+  const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  assert.match(uuidV4(new Uint8Array(16).fill(255)), guid);
+  assert.equal(uuidV4(new Uint8Array(16)), '00000000-0000-4000-8000-000000000000');
+  const claves = new Set(Array.from({ length: 200 }, () => uuidV4(randomBytes(16))));
+  assert.equal(claves.size, 200);
+  for (const clave of claves) assert.match(clave, guid);
+  assert.throws(() => uuidV4(new Uint8Array(15)), /16 bytes/);
+  assert.throws(() => uuidV4([256, ...new Array(15).fill(0)]), /16 bytes/);
+  assert.throws(() => uuidV4(undefined), /16 bytes/);
+});
+
+test('el escenario de ingreso manda la clave de idempotencia con uuidV4 y k6/crypto, no un texto propio', () => {
+  const fuente = readFileSync(new URL('./escenarios/ingreso.js', import.meta.url), 'utf8');
+  assert.match(fuente, /from 'k6\/crypto'/);
+  assert.match(fuente, /'Idempotency-Key': uuidV4\(/);
 });
 
 const resumenK6 = {
@@ -188,25 +204,27 @@ const muestreo = {
   ],
 };
 
-test('qué se saturó primero: el primer pool que abrió todas sus conexiones, con la tasa pedida en ese momento', () => {
-  assert.deepEqual(primeraSaturacion(muestreo, 'webhook'), { pool: 'app', t: 32.5, abiertas: 10, tope: 10, tasa: 60 });
-  assert.equal(primeraSaturacion(muestreo, 'bandeja').tasa, null);
-  assert.match(queSeSaturo(resumirK6(resumenK6), muestreo, 'webhook'), /pool «app» abrió sus 10 conexiones a los 32\.5 s, con unas 60 vueltas/);
+test('qué se saturó primero: el primer pool que abrió todas sus conexiones, sin inventar la tasa con el reloj del muestreo', () => {
+  assert.deepEqual(primeraSaturacion(muestreo), { pool: 'app', t: 32.5, abiertas: 10, tope: 10 });
+  const frase = queSeSaturo(resumirK6(resumenK6), muestreo);
+  assert.match(frase, /pool «app» abrió sus 10 conexiones a los 32\.5 s de empezar el muestreo$/);
+  assert.doesNotMatch(frase, /vueltas por segundo/);
   assert.deepEqual(maximos(muestreo), { pools: { app: { abiertas: 10, ocupadas: 10 }, cache: { abiertas: 4, ocupadas: 4 } }, locks: 2 });
 });
 
 test('sin pools llenos, lo primero que cede son las vueltas descartadas o la latencia', () => {
   const tranquilo = { limits: { app: 10 }, samples: [{ t: 1, pools: { app: { open: 2, busy: 1 } }, locked: 0 }] };
-  assert.match(queSeSaturo({ descartadas: 12, metas: [] }, tranquilo, 'webhook'), /descartó 12 vueltas/);
-  assert.match(queSeSaturo({ descartadas: 0, metas: [{ metrica: 'm', condicion: 'p(95)<1', ok: false }] }, tranquilo, 'x'), /la latencia \(m p\(95\)<1\)/);
-  assert.equal(queSeSaturo({ descartadas: 0, metas: [{ ok: true }] }, null, 'x'), 'nada llegó a su tope con esta carga');
+  assert.match(queSeSaturo({ descartadas: 12, metas: [] }, tranquilo), /descartó 12 vueltas/);
+  assert.match(queSeSaturo({ descartadas: 0, metas: [{ metrica: 'm', condicion: 'p(95)<1', ok: false }] }, tranquilo), /la latencia \(m p\(95\)<1\)/);
+  assert.equal(queSeSaturo({ descartadas: 0, metas: [{ ok: true }] }, null), 'nada llegó a su tope con esta carga');
 });
 
 test('el informe junta los escenarios y queda en verde solo si todos terminaron con sus metas', () => {
   const rojo = seccion('webhook', resumenK6, muestreo, 99);
   assert.equal(rojo.verde, false);
   assert.match(rojo.texto, /\| app \| 10 \| 10 \| 10 \|/);
-  const verde = seccion('bandeja', { metrics: { http_reqs: { values: { rate: 10, count: 600 } } } }, null, 0);
+  const verde = seccion('bandeja', { metrics: { http_reqs: { values: { rate: 10, count: 600 } },
+    http_req_failed: { values: { rate: 0 }, thresholds: { 'rate<0.01': { ok: true } } } } }, null, 0);
   assert.equal(verde.verde, true);
   assert.match(verde.texto, /Sin muestras de los pools/);
   assert.match(seccion('listado', null, null, 107).texto, /código 107/);
@@ -214,4 +232,23 @@ test('el informe junta los escenarios y queda en verde solo si todos terminaron 
   assert.match(texto, /hay metas en rojo/);
   assert.match(texto, /50 operadores, 2000 contactos, 40000 mensajes/);
   assert.match(informe({ fecha: 'x', volumen: volumenPorDefecto, secciones: [verde] }), /todas las metas en verde/);
+});
+
+test('una sección sin resumen de k6 o sin metas no queda en verde aunque k6 haya salido con 0', () => {
+  for (const data of [null, {}, { metrics: { http_reqs: { values: { rate: 1, count: 1 } } } }]) {
+    const sinMetas = seccion('bandeja', data, null, 0);
+    assert.equal(sinMetas.verde, false);
+    assert.match(sinMetas.texto, /Sin metas: no se pudo leer el resumen de k6/);
+  }
+  assert.match(informe({ fecha: 'x', volumen: volumenPorDefecto, secciones: [seccion('bandeja', null, null, 0)] }), /hay metas en rojo/);
+});
+
+test('el runner sale con 0 solo si completó todos los escenarios pedidos en verde y no se cortó', () => {
+  const verde = { verde: true };
+  assert.equal(codigoDeSalida({ pedidos: ['bandeja', 'webhook'], secciones: [verde, verde], cortado: false }), 0);
+  assert.equal(codigoDeSalida({ pedidos: ['bandeja', 'webhook'], secciones: [verde], cortado: false }), 1);
+  assert.equal(codigoDeSalida({ pedidos: ['bandeja'], secciones: [verde], cortado: true }), 1);
+  assert.equal(codigoDeSalida({ pedidos: ['bandeja'], secciones: [], cortado: true }), 1);
+  assert.equal(codigoDeSalida({ pedidos: [], secciones: [], cortado: false }), 1);
+  assert.equal(codigoDeSalida({ pedidos: ['bandeja'], secciones: [{ verde: false }], cortado: false }), 1);
 });

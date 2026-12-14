@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { api, levantarEntorno, raiz } from './lib/entorno.mjs';
-import { informe, seccion } from './lib/informe.mjs';
+import { codigoDeSalida, informe, seccion } from './lib/informe.mjs';
 import { argumentosK6, leerArgumentos, ordenDeSiembra, tokensPorVencer, validarRespuesta } from './lib/orden.mjs';
 
 const carpetaEscenarios = path.join(path.dirname(fileURLToPath(import.meta.url)), 'escenarios');
@@ -68,7 +68,8 @@ async function principal() {
   const archivo = path.join(carpeta, `informe-${fecha.replaceAll(':', '-')}.md`);
   await writeFile(archivo, texto);
   console.log(`\n${texto}\nInforme: ${archivo}`);
-  return secciones.every((item) => item.verde) ? 0 : 1;
+  if (cortado) console.error('La corrida se cortó: el informe no cubre todos los escenarios pedidos.');
+  return codigoDeSalida({ pedidos: opciones.escenarios, secciones, cortado });
 }
 
 principal().then((codigo) => { process.exitCode = codigo; }, (error) => {

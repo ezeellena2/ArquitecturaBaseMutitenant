@@ -3,9 +3,10 @@
 // aparte en `cuota_esperada`.
 import http from 'k6/http';
 import { check } from 'k6';
+import { randomBytes } from 'k6/crypto';
 import { Counter } from 'k6/metrics';
 import { api, datos, opcionesBase, resumen } from './comun.js';
-import { codigoDeRetorno, elegir, escenarioDeTasa, formulario, metas, perfiles, rutaAutorizar } from './logica.js';
+import { codigoDeRetorno, elegir, escenarioDeTasa, formulario, metas, perfiles, rutaAutorizar, uuidV4 } from './logica.js';
 
 const cuotaEsperada = new Counter('cuota_esperada');
 const operadores = datos.organizations.flatMap((organizacion) =>
@@ -20,7 +21,7 @@ export const options = {
 export default function () {
   const operador = elegir(operadores, Math.random());
   const pedido = http.post(`${api}/api/auth/login-code`, JSON.stringify({ email: operador.email }), {
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `carga-${__VU}-${__ITER}-${Date.now()}` },
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': uuidV4(new Uint8Array(randomBytes(16))) },
     tags: { paso: 'codigo' },
     responseCallback: http.expectedStatuses(202, 429),
   });

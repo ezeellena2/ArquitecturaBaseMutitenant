@@ -31,7 +31,7 @@ internal static class E7Preparation
         Email email, string organizationName, CancellationToken cancellationToken)
     {
         var (userId, region) = await CreateAccountAsync(rootServices, email, cancellationToken);
-        var businessId = await CreateOrganizationAsync(rootServices, organizationName, region, [userId], cancellationToken);
+        var businessId = await CreateOrganizationAsync(rootServices, organizationName, region, userId, cancellationToken);
         return (businessId, userId);
     }
 
@@ -92,9 +92,9 @@ internal static class E7Preparation
             draft.Settings.DefaultCurrency));
     }
 
-    /// <summary>Una organización nueva y activa con ese nombre, con esas cuentas como Dueñas. La orden «load» le suma varias.</summary>
-    public static async Task<Guid> CreateOrganizationAsync(IServiceProvider rootServices, string organizationName,
-        AccountRegion region, IReadOnlyCollection<Guid> ownerIds, CancellationToken cancellationToken)
+    /// <summary>Una organización nueva y activa con ese nombre y esa cuenta como Dueña.</summary>
+    private static async Task<Guid> CreateOrganizationAsync(IServiceProvider rootServices, string organizationName,
+        AccountRegion region, Guid ownerId, CancellationToken cancellationToken)
     {
         await using var scope = rootServices.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -106,7 +106,7 @@ internal static class E7Preparation
             await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
             {
                 services.GetRequiredService<TenantSpaceProvisioner>().Stage(business,
-                    TenantSettings.Create(region.Culture, region.TimeZoneId, region.Currency), [.. ownerIds]);
+                    TenantSettings.Create(region.Culture, region.TimeZoneId, region.Currency), [ownerId], ownerId);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, cancellationToken);
         }

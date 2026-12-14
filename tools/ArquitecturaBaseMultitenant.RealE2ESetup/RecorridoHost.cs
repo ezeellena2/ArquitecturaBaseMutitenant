@@ -58,15 +58,7 @@ internal static class RecorridoHost
                 services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(formsCapture));
             });
         });
-        // Certificado efímero propio. El cliente interno fija su huella; Vite conserva HTTPS5174.
-        using var key = RSA.Create(2048);
-        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        var san = new SubjectAlternativeNameBuilder();
-        san.AddDnsName("localhost"); san.AddIpAddress(IPAddress.Loopback);
-        request.CertificateExtensions.Add(san.Build());
-        var now = TimeProvider.System.GetUtcNow();
-        using var generated = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(1));
-        using var certificate = X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+        using var certificate = CreateCertificate();
         app.UseKestrel(options => options.Listen(IPAddress.Loopback, port, listen => listen.UseHttps(certificate)));
         using var startup = app.CreateClient();
         using var handler = new HttpClientHandler
@@ -114,6 +106,19 @@ internal static class RecorridoHost
             await RecorridoEmailPump.ProcessOnceAsync(app.Services, ct);
         }
         return 0;
+    }
+
+    /// <summary>Certificado efímero propio. El cliente interno fija su huella; Vite conserva HTTPS5174.</summary>
+    private static X509Certificate2 CreateCertificate()
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddDnsName("localhost"); san.AddIpAddress(IPAddress.Loopback);
+        request.CertificateExtensions.Add(san.Build());
+        var now = TimeProvider.System.GetUtcNow();
+        using var generated = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(1));
+        return X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
     }
 
     /// <summary>Un mensaje del chat es del módulo de WhatsApp; una invitación, del núcleo.</summary>

@@ -164,4 +164,4 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobCatalogSyn
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/InvitationCommand.cs | InvitationCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 97
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/PlatformCommand.cs | PlatformCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 86
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/Program.cs | <top-level> | - | 96
-tools/ArquitecturaBaseMultitenant.RealE2ESetup/RecorridoHost.cs | RecorridoHost.RunAsync(Email, string, CancellationToken) | - | 77
+tools/ArquitecturaBaseMultitenant.RealE2ESetup/RecorridoHost.cs | RecorridoHost.RunAsync(Email, string, CancellationToken) | - | 75
