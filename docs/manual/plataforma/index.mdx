@@ -4,6 +4,8 @@ sidebarTitle: "Qué ve un operador"
 description: "Guía para el equipo que administra el servicio y para quienes prueban con una cuenta operadora."
 ordenArea: 6
 orden: 0
+icon: "compass"
+iconoArea: "shield"
 ---
 
 **Plataforma** es la administración del servicio entero: aprobás organizaciones, atendés a las personas que perdieron el acceso, invitás a otros operadores, publicás los términos y mirás la auditoría. Entrás con una **cuenta de operador**, que es exclusiva: no tiene perfil personal y no entra a ninguna organización. Ser Dueño de una organización no da acceso a Plataforma.
@@ -19,6 +21,16 @@ En la compu, el menú tiene dos grupos. **Gestión**: **Organizaciones**, **Cuen
 Si el Asistente está prendido y tenés permiso para usarlo, Plataforma abre en **Inicio**, con **Para resolver**: las **Organizaciones por aprobar** y las **Recuperaciones pendientes**. En ese caso, en el celular **Recuperaciones** pasa a **Más**.
 
 ## Circuito recomendado
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#FFFBEB','primaryBorderColor':'#D97706','primaryTextColor':'#78350F','lineColor':'#D97706','fontSize':'15px'}}}%%
+flowchart TD
+  A["Entrá con dos pasos"] --> B["Sumá a tu equipo de operadores"]
+  B --> C["Atendé las organizaciones"]
+  B --> D["Atendé a las personas"]
+  C --> E["Administrá el servicio"]
+  D --> E
+```
 
 <Steps>
   <Step title="Entrá con dos pasos">
@@ -48,6 +60,21 @@ Si el Asistente está prendido y tenés permiso para usarlo, Plataforma abre en 
 | Una cuenta no puede entrar | [Cuentas](/manual/plataforma/cuentas) | El estado de la cuenta es distinto del de sus organizaciones. |
 | Una página dejó de verse | [Página pública y dominios](/manual/plataforma/moderacion-y-dominios) | Si Plataforma la despublicó, **Permitir publicar** le devuelve la opción. |
 | Hay que saber quién hizo un cambio | [Auditoría](/manual/plataforma/auditoria) | Filtrá por período y tipo; mirá el detalle. |
+
+## Todas las tareas
+
+<Columns cols={3}>
+  <Card title="Organizaciones" icon="building" color="#D97706" href="/manual/plataforma/organizaciones">Revisá una organización y aprobala, rechazala, suspendela, reactivala o cerrala; o creala desde Plataforma.</Card>
+  <Card title="Recuperaciones" icon="life-buoy" color="#D97706" href="/manual/plataforma/recuperaciones">Comprobá el método anterior y el nuevo antes de aprobar o rechazar un pedido de «Recuperar mi cuenta».</Card>
+  <Card title="Entrar" icon="log-in" color="#D97706" href="/manual/plataforma/entrar">El primer ingreso de un operador, la verificación en dos pasos de cada día y la confirmación antes de un cambio.</Card>
+  <Card title="Operadores" icon="user-cog" color="#D97706" href="/manual/plataforma/operadores">Invitá a un operador, reenviá o revocá su invitación, cambiá sus permisos, quitalo o restablecé su autenticador.</Card>
+  <Card title="Cuentas" icon="users" color="#D97706" href="/manual/plataforma/cuentas">Revisá el estado de una cuenta y suspendela, reactivala, cerrá sus sesiones o pedí borrarla.</Card>
+  <Card title="Módulos" icon="blocks" color="#D97706" href="/manual/plataforma/modulos">Revisá qué funciones tiene una organización y prendé, extendé o apagá un módulo.</Card>
+  <Card title="Página pública y dominios" icon="globe" color="#D97706" href="/manual/plataforma/moderacion-y-dominios">Despublicá la página de una organización o permití que vuelva a publicarla, y verificá o quitá su dominio de correo.</Card>
+  <Card title="Documentos legales" icon="scale" color="#D97706" href="/manual/plataforma/documentos-legales">Publicá una versión nueva de los Términos y condiciones o de la Política de privacidad, con su fecha de vigencia.</Card>
+  <Card title="Auditoría" icon="history" color="#D97706" href="/manual/plataforma/auditoria">Buscá los cambios de Plataforma y los ingresos de todo el servicio, con quién, sobre qué y por qué.</Card>
+  <Card title="Configuración" icon="settings" color="#D97706" href="/manual/plataforma/configuracion">Cómo se registran personas y organizaciones, los correos de contacto, el nombre de la app, los plazos de retención, la cola de salida y los límites de uso.</Card>
+</Columns>
 
 ## Lo que conviene saber
 

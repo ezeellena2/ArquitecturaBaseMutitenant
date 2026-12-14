@@ -103,7 +103,7 @@ flowchart LR
 
 | Proceso | Cuándo | Qué hace |
 |---|---|---|
-| `BackgroundWakeupBootstrap` | al arrancar cada copia | vuelve a encolar lo pendiente que quedó sin mensaje tras una caída, con los mismos participantes que `platform.background-safety-net` (fuera de Testing) |
+| `BackgroundWakeupBootstrap` | al arrancar cada copia | vuelve a encolar lo pendiente que quedó sin mensaje tras una caída, con los mismos participantes que `platform.background-safety-net` (fuera de Testing); corre en segundo plano sin frenar el arranque y con el lock de esa red, así que entre las copias que arrancan juntas corre una sola (KAN-712, `BackgroundWakeupBootstrapTests`) |
 | `ScheduledJobCatalogSync` | al arrancar y al apagar | sincroniza el catálogo de Hangfire; borra solo los trabajos que ninguna copia viva declara, así no se pisan las dos versiones, y un id que la copia no conoce se saltea |
 | `WhatsAppPlatformChannelBootstrap` | al arrancar | prepara el canal de WhatsApp de Plataforma |
 | `WhatsAppWebhookOffNotice` | al arrancar, si WhatsApp está configurado sin webhook | avisa en el log que el webhook está apagado |

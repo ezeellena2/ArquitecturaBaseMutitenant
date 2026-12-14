@@ -216,6 +216,37 @@ public sealed class BusinessSignupTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Concurrent_creations_with_one_slot_left_create_exactly_one_organization()
+    {
+        // KAN-675: la cuenta tiene un solo lugar libre (límite de organizaciones propias) y ocho pedidos distintos
+        // llegan a la vez. El bloqueo de la cuenta serializa el conteo: uno crea y el resto choca con el límite.
+        await factory.Services.SeedDatabaseAsync(Ct);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = true,
+        });
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var requests = Enumerable.Range(0, 8).Select(index => new BusinessSignupRequest($"Organización {index}",
+            $"conc-{Guid.NewGuid():N}"[..20], $"Empresa {index}", null, true)).ToArray();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var tasks = requests.Select(request => Task.Run(async () =>
+        {
+            await start.Task;
+            return await CreateOrganizationAsync(account.UserId, Guid.NewGuid(), request);
+        }, Ct)).ToArray();
+        start.SetResult();
+        var results = await Task.WhenAll(tasks);
+
+        Assert.Single(results, result => result.IsSuccess);
+        Assert.All(results.Where(result => result.IsFailure),
+            result => Assert.Equal(BusinessSignupErrors.LimitReachedCode, result.Error.Code));
+        Assert.Equal(requests.Length - 1, results.Count(result => result.IsFailure));
+    }
+
+    [Fact]
     public async Task Repeating_the_same_creation_without_the_saved_response_returns_the_organization()
     {
         // La respuesta guardada por Idempotency-Key venció o no llegó a guardarse: el mismo operationId con los

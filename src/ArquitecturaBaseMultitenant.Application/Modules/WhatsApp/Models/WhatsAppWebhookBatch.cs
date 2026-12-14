@@ -56,9 +56,12 @@ public enum WhatsAppWebhookAccountEvent { RestrictionApplied, RestrictionCleared
 public sealed record WhatsAppWebhookAccountUpdate(string WabaId, WhatsAppWebhookAccountEvent Event, bool IsPermanent = false,
     DateTime? RestrictionUntilUtc = null, DateTime? OccurredAtUtc = null);
 
-/// <summary>Cambio de calidad de un número informado por <c>phone_number_quality_update</c> (KAN-52).</summary>
+/// <summary>
+/// Cambio de calidad de un número informado por <c>phone_number_quality_update</c> (KAN-52), con la hora de su entrada
+/// (<c>entry.time</c>) si vino: ordena los avisos (KAN-676).
+/// </summary>
 public sealed record WhatsAppWebhookQualityUpdate(string WabaId, string? PhoneNumberId, string? DisplayNumber,
-    WhatsAppQualityRating? QualityRating, bool? Flagged)
+    WhatsAppQualityRating? QualityRating, bool? Flagged, DateTime? OccurredAtUtc = null)
 {
     public override string ToString() => nameof(WhatsAppWebhookQualityUpdate);
 }

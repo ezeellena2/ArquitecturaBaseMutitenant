@@ -4,6 +4,8 @@ sidebarTitle: "Del diseño a la respuesta"
 description: "Cómo una organización arma catálogos y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y las revisa."
 ordenArea: 3
 orden: 0
+icon: "compass"
+iconoArea: "clipboard-list"
 ---
 
 Con **Formularios** tu organización junta datos ordenados: un pedido de repuestos, una visita, un comprobante de pago. Quien diseña arma el formulario y sus listas de opciones, los empleados lo completan en la app o por WhatsApp, los clientes lo responden por WhatsApp, y cada respuesta llega con un número propio a una planilla. Si hace falta, una regla pide aprobación, arma un PDF o avisa a alguien.
@@ -15,6 +17,18 @@ Todo está en el panel **Gestión de formularios**: **Formularios**, **Documento
 </Frame>
 
 ## Circuito recomendado
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#ECFDF5','primaryBorderColor':'#059669','primaryTextColor':'#064E3B','lineColor':'#059669','fontSize':'15px'}}}%%
+flowchart TD
+  A["Catálogos y datos de las personas"] --> B["Diseñá y publicá el formulario"]
+  B --> C["Se responde en la app o por WhatsApp"]
+  C --> D["Cada respuesta llega con su número"]
+  D --> E{"¿Tiene una regla?"}
+  E -->|Sí| F["Aprobación, PDF o aviso"]
+  E -->|No| G["Planilla y Excel"]
+  F --> G
+```
 
 <Steps>
   <Step title="Prepará las listas de opciones">
@@ -51,12 +65,22 @@ Todo está en el panel **Gestión de formularios**: **Formularios**, **Documento
 
 El Dueño tiene todos. Los demás permisos se asignan por rol: ver [Roles](/manual/organizacion/roles).
 
-## Más tareas
+## Todas las tareas
 
-<CardGroup cols={2}>
-  <Card title="Documentos recibidos" href="/manual/formularios/documentos">Revisar una foto o un PDF y pasarlo al formulario.</Card>
-  <Card title="Configuración de Formularios" href="/manual/formularios/configuracion">El tamaño de los archivos y los límites de la lectura de documentos.</Card>
-</CardGroup>
+<Columns cols={3}>
+  <Card title="Catálogos y opciones" icon="list" color="#059669" href="/manual/formularios/catalogos">Listas de opciones, como «Repuestos», para varios formularios.</Card>
+  <Card title="Crear y publicar" icon="send" color="#059669" href="/manual/formularios/publicar">Las preguntas, para quién es y dónde se responde.</Card>
+  <Card title="Cargar una respuesta" icon="pencil-line" color="#059669" href="/manual/formularios/cargar">Completar un formulario en la app, con archivos.</Card>
+  <Card title="Reglas y aprobaciones" icon="badge-check" color="#059669" href="/manual/formularios/aprobar">Pedir aprobación, armar un PDF o avisar a alguien.</Card>
+  <Card title="Respuestas y Excel" icon="table" color="#059669" href="/manual/formularios/respuestas">La planilla, cada respuesta, Excel y el tablero.</Card>
+  <Card title="Documentos recibidos" icon="scan-text" color="#059669" href="/manual/formularios/documentos">Pasar una foto o un PDF a una respuesta.</Card>
+  <Card title="Datos de las personas" icon="id-card" color="#059669" href="/manual/formularios/datos-de-las-personas">Que cada persona vea solo sus opciones.</Card>
+  <Card title="Baja, borrado y copia" icon="archive" color="#059669" href="/manual/formularios/dar-de-baja-y-copiar">Qué se conserva al dar de baja y cómo copiar.</Card>
+  <Card title="Biblioteca" icon="book-open" color="#059669" href="/manual/formularios/biblioteca">Empezar desde un formulario armado.</Card>
+  <Card title="Corregir y anular" icon="eraser" color="#059669" href="/manual/formularios/corregir-y-anular">Cambiar una respuesta sin perder su historia.</Card>
+  <Card title="Sugerencias" icon="lightbulb" color="#059669" href="/manual/formularios/sugerencias">Qué formulario ofrecer después de una respuesta.</Card>
+  <Card title="Configuración" icon="settings" color="#059669" href="/manual/formularios/configuracion">El tamaño de los archivos y la lectura de documentos.</Card>
+</Columns>
 
 ## Para probar
 

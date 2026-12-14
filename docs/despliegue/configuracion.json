@@ -736,6 +736,36 @@
       "tarea": null
     },
     {
+      "clave": "Database:Timeouts:LongRequestStatementSeconds",
+      "grupo": "Base de datos",
+      "descripcion": "Segundos que puede tardar cada sentencia en las rutas que exportan o importan una planilla entera ([LongRunningStatements]) (1–300).",
+      "tipo": "int",
+      "defecto": "30",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Configuration/Background/DatabaseTimeoutOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
+      "clave": "Database:Timeouts:RequestStatementSeconds",
+      "grupo": "Base de datos",
+      "descripcion": "Segundos que puede tardar cada sentencia PostgreSQL dentro de un pedido HTTP antes de cortarse con General.QueryTimeout (1–60); los trabajos de fondo no lo llevan.",
+      "tipo": "int",
+      "defecto": "5",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Configuration/Background/DatabaseTimeoutOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Migrations:ConnectionString",
       "grupo": "Base de datos",
       "descripcion": "Cadena con mt_owner que recibirá el paso migrador y la factory de diseño; hoy la factory tiene una cadena fija.",
