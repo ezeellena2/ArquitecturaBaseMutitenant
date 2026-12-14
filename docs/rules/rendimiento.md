@@ -14,14 +14,12 @@
 9. **La escala se diseña antes de programar:** el plan de la etapa (`/plan-etapa`) y el revisor «Volumen y escala» de `.agents/workflows/etapa.js` pasan cada flujo nuevo por las preguntas de abajo. Un diseño que falla una se cambia en el plan, no en el código.
 
 ### Las preguntas de escala
-- **¿Qué ocupa un lugar compartido mientras espera a un tercero?** Lo que espera a un proveedor (Meta, correo, IA, archivos) va en la cola de su módulo, con su `ExecutionTimeout`, nunca en `work` ([trabajos-de-fondo](trabajos-de-fondo.md)).
-  - Nunca dentro de `ExecuteInTransactionAsync`: se guarda la intención y el efecto sale después del commit ([guardado](guardado.md)).
+- **¿Qué ocupa un lugar compartido mientras espera a un tercero?** Lo que espera a un proveedor (Meta, correo, IA, archivos) va en la cola de su módulo, con su `ExecutionTimeout`, nunca en `work` ([trabajos-de-fondo](trabajos-de-fondo.md)), y nunca dentro de `ExecuteInTransactionAsync`: se guarda la intención y el efecto sale después del commit ([guardado](guardado.md)).
   - Un pedido HTTP espera a un proveedor solo su plazo corto; lo lento va a la cola y la pantalla muestra el estado.
 - **¿Una organización puede frenar a las demás?** Lo que llega en ráfaga se reparte por turnos ([ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md)); un trabajo grande se parte en tramos retomables.
   - Nada atiende de a uno para todas: ni un lock global, ni un worker en serie, ni una fila que todos actualizan. Los topes de gasto son por persona y por organización ([cuotas](cuotas.md)).
 - **¿Qué pasa si llega 1.000 veces?** Un doble clic, un reintento o un webhook repetido no duplican el efecto ([idempotencia](idempotencia.md)).
-  - Si muchos piden a la vez un dato vencido de la caché, uno lo recalcula y los demás esperan. El front espera a que la persona termine de escribir y no pide una vez por fila.
-  - Los reintentos esperan cada vez más, con azar y con tope.
+  - Si muchos piden a la vez un dato vencido de la caché, uno lo recalcula y los demás esperan. El front espera a que la persona termine de escribir y no pide una vez por fila. Los reintentos esperan cada vez más, con azar y con tope.
 - **¿Qué pasa con muchas personas a la vez?** «Hay cupo, entonces reservo» va en un solo paso atómico: un índice único o un `UPDATE … WHERE … RETURNING` ([concurrencia](concurrencia.md)).
   - Una fila que todos actualizan (contador, saldo) se reemplaza por registros que se suman después. Los bloqueos se toman siempre en el mismo orden.
 - **¿Qué crece con el total y no con lo que cambió?** Un trabajo recurrente descubre primero qué organizaciones tienen algo vencido y procesa solo eso.
@@ -57,7 +55,6 @@
 - `RequestStatementTimeoutTests` (E18, KAN-725): una sentencia de un pedido se corta en su tope con `General.QueryTimeout`, y un trabajo de fondo que recibe la misma conexión no hereda el tope.
 - `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`; `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
 - `LiveNoticesMultiCopyTests` (E18): un aviso confirmado cruza de copia, un rollback no publica y sin Redis llega un `resync` a los 30 segundos.
-- La [prueba de carga con k6](../../scripts/carga/README.md), manual y nunca en CI, mide cuántos pedidos por segundo aguanta una copia y qué se satura primero; su lógica la prueban `carga.test.mjs` (E18, KAN-728) y `LoadVolumeSeederTests` (E18, KAN-728).
 
 ## Detalle
 [paginado-y-busqueda](paginado-y-busqueda.md) · [cache](cache.md) · [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md) · [ADR 0078](../decisions/0078-avisos-en-vivo-por-sse.md)
