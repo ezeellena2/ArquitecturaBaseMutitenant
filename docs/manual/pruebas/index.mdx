@@ -1,65 +1,40 @@
 ---
 title: "Recorridos de QA"
 sidebarTitle: "Casos por función"
-description: "Elegí el flujo que cambió, prepará los perfiles y compará el resultado con lo esperado."
+description: "Elegí el área que cambió, prepará los perfiles y compará el resultado con lo esperado."
 ordenArea: 7
 orden: 0
 icon: "list-checks"
 iconoArea: "flask-conical"
 ---
 
-Estos recorridos describen **lo que debería pasar**. Cada guía de tarea amplía el caso en **Para probar**. Para verificar un cambio puntual, elegí la fila que corresponda y el límite que pueda afectar.
+Estos recorridos describen **lo que debería pasar** y **lo que no tiene que pasar**: que una organización no vea datos de otra, que nadie haga más de lo que le permiten sus roles y que lo interno no llegue a quien no corresponde. Cada caso lleva a la tarea del manual que lo explica. Para verificar un cambio puntual, abrí el área y corré los casos del límite que pueda afectar.
 
 ## Prepará el escenario
 
-- **Organización de prueba A** con las empresas Centro y Norte. Usá una cuenta de administración, una de carga limitada a Centro y otra de aprobación.
-- **Organización de prueba B** con nombres o datos fáciles de distinguir. Usá sesiones separadas para comparar accesos. Para Plataforma usá una cuenta operadora aparte.
+- **Organización de prueba A** (por ejemplo, Taller Sur) con las empresas Centro y Norte. Usá una cuenta Dueña, una de carga limitada a Centro y otra de aprobación.
+- **Organización de prueba B** con nombres o datos fáciles de distinguir, y una cuenta que sea miembro de las dos.
+- **Una cuenta operadora** de Plataforma, aparte de las demás.
+- **Sesiones separadas** (otra ventana o una ventana privada) para comparar accesos.
 - **Datos de prueba** que puedas reconocer al volver a abrir el caso. Anotá organización, perfil, fecha, hora y número del registro. Si el caso no usa un canal externo, dejalo fuera de la prueba.
+
+Cada página suma lo que su área necesita además de esto.
 
 <Warning>
 Usá destinos de prueba y archivos ficticios. Si falta autorización para enviar mensajes, usar IA o conectar un proveedor, utilizá datos preparados o detené la prueba antes de confirmar. Indicá qué parte quedó sin verificar.
 </Warning>
 
-## Accesos y administración
+## Todas las tareas
 
-| Caso | Acción | Resultado esperado |
-|---|---|---|
-| [Ingreso](/manual/identidad/entrar) | Entrá con un código válido. Probá el mismo código en otra sesión. | El segundo intento no inicia otra sesión con ese código ya usado. |
-| [Perfiles](/manual/identidad/persona-o-empresa) | Pasá de la organización A a B y después a Personal. | El inicio y las acciones corresponden al perfil actual. No quedan datos privados del anterior. |
-| [Invitaciones](/manual/organizacion/usuarios) | Revocá una invitación de prueba y después abrí su enlace. | La persona no se incorpora por ese enlace. |
-| [Roles](/manual/organizacion/roles) | Asigná consulta solo en Centro e intentá editar y ver Norte. | El usuario puede consultar Centro sin editar ni acceder a Norte. |
-| [Página pública](/manual/organizacion/pagina-publica) | Compará la página publicada y retirada desde una ventana privada. | Solo la publicada muestra el contenido en la dirección y el directorio. |
-| [Módulos](/manual/plataforma/organizaciones) | Compará un miembro autorizado y otro sin permiso para la misma función. | La habilitación del módulo conserva la diferencia de permisos. |
-| [Recuperaciones](/manual/plataforma/recuperaciones) | Abrí un pedido sin cuenta asociada. | El operador puede rechazarlo y no puede aprobarlo. |
-
-## Pedido de repuestos de punta a punta
-
-<Steps>
-  <Step title="Diseñá y publicá">
-    Seguí el [ejemplo del taller](/manual/formularios/index). Publicá para miembros en la app. Guardá un cambio aparte como borrador. La carga conserva la última versión publicada.
-  </Step>
-  <Step title="Enviá con la cuenta de carga">
-    En [Cargar](/manual/formularios/cargar), dejá vacía la cantidad obligatoria. Corregila a 2 y enviá. Anotá el número. Debe haber un único pedido por dos filtros.
-  </Step>
-  <Step title="Decidí con la segunda cuenta">
-    Con una [regla de aprobación](/manual/formularios/aprobar) que excluya al autor, comprobá que solo la persona habilitada pueda aprobar. Una decisión resuelta deja de figurar como pendiente.
-  </Step>
-  <Step title="Comprobá el resultado">
-    Abrí [Actividad y Excel](/manual/formularios/respuestas). Contrastá número, versión, cantidad y estado con el detalle. Desde otra organización, el pedido no debe aparecer.
-  </Step>
-</Steps>
-
-## Documentos, mensajes y automatización
-
-| Caso | Acción | Resultado esperado |
-|---|---|---|
-| [Planilla](/manual/formularios/documentos) | Usá dos pagos ficticios de 10 y 20 con una fila total de 30. | Dos pagos por un total de 30. Si aparecen tres por 60, registrá la diferencia antes de confirmar. |
-| [Documento repetido](/manual/formularios/documentos) | Dos personas revisan el mismo archivo y una lo pasa al formulario. | Ambas ven el mismo número al actualizar. El segundo intento no crea otra carga. |
-| [Atención](/manual/whatsapp/chats) | Dos personas intentan tomar el mismo chat. | Queda un responsable y la segunda conoce el cambio. |
-| [Difusiones](/manual/whatsapp/difusiones) | Consultá un envío sin confirmación. | Se distingue de una entrega confirmada y no se repite automáticamente. |
-| [Asistente](/manual/asistente/acciones) | Cancelá una propuesta y volvé a la pantalla de origen. | El dato de negocio sigue igual. |
-| [Reporte](/manual/asistente/reportes) | Quitá el permiso y volvé a abrir el reporte anterior. | El mensaje antiguo no permite volver a obtener datos restringidos. |
-| [Integraciones](/manual/organizacion/integraciones) | Rotá una credencial de prueba. | La anterior deja de funcionar y la nueva conserva los permisos asignados. |
+<Columns cols={3}>
+  <Card title="Identidad e ingreso" icon="key-round" color="#475569" href="/manual/pruebas/identidad">El ingreso con código, el registro, Mi cuenta, las invitaciones y el cambio entre persona y empresa.</Card>
+  <Card title="Organización y empresas" icon="building-2" color="#475569" href="/manual/pruebas/organizacion">Usuarios, roles, empresas, página pública, auditoría e integraciones, con sus límites entre organizaciones.</Card>
+  <Card title="Formularios" icon="clipboard-list" color="#475569" href="/manual/pruebas/formularios">Un pedido de punta a punta, la publicación, las respuestas, la aprobación, los catálogos y los documentos.</Card>
+  <Card title="WhatsApp" icon="message-circle" color="#475569" href="/manual/pruebas/whatsapp">Las bandejas, el bot, los equipos, los contactos, las difusiones y Mensajes.</Card>
+  <Card title="Asistente" icon="sparkles" color="#475569" href="/manual/pruebas/asistente">Lo que lee con tus permisos, las propuestas, los reportes, las conversaciones y los topes.</Card>
+  <Card title="Plataforma" icon="shield" color="#475569" href="/manual/pruebas/plataforma">Los operadores, el segundo factor, las organizaciones, los módulos, las cuentas y las recuperaciones.</Card>
+  <Card title="Recorrido automático" icon="bot" color="#475569" href="/manual/pruebas/recorrido-automatico">Cómo se corre el recorrido con Playwright en un entorno aislado y cómo se lee su resultado.</Card>
+</Columns>
 
 ## Si algo difiere
 

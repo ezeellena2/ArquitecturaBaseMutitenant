@@ -1,0 +1,158 @@
+---
+title: "Probar la organización, los roles y la página pública"
+sidebarTitle: "Organización y empresas"
+description: "Casos de QA de usuarios, invitaciones, roles, empresas, página pública, configuración, auditoría e integraciones, con sus límites entre organizaciones."
+orden: 2
+icon: "building-2"
+---
+
+Estos casos prueban que cada persona hace solo lo que le permiten sus roles, en el lugar donde valen, y que nada de una organización se ve desde otra.
+
+## Escenario
+
+- **Organización A (Taller Sur)** con las empresas **Centro** y **Norte**, y estas cuentas:
+  - la **Dueña**;
+  - **Gestión**, con un rol de organización que tiene **Ver usuarios**, **Invitar usuarios** y **Administrar usuarios**, pero no **Administrar roles**;
+  - **Consulta Centro**, con un rol que vale solo en Centro y tiene **Ver miembros**.
+- **Organización B**, con otros nombres, y una cuenta que sea miembro de A y de B.
+- Una ventana privada sin sesión, para la página pública y el directorio.
+
+## Usuarios e invitaciones
+
+### Inicio de cada perfil
+
+[Entender el inicio](/manual/organizacion/index)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Entrá con la Dueña y con **Consulta Centro**. Después, con la cuenta de A y B, pasá de A a B. | La Dueña ve las tarjetas de las áreas. **Consulta Centro** ve **Tus empresas** con Centro. | **Consulta Centro** no ve Norte. En B no queda ningún dato de Taller Sur. |
+
+### Invitar y revocar
+
+[Usuarios](/manual/organizacion/usuarios)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Invitá a dos correos de prueba y revocá la segunda invitación. Aceptá la primera y abrí el enlace revocado en otra sesión. | La primera persona pasa a **Activo**. | El enlace revocado no da acceso a la organización. |
+
+### Invitación repetida
+
+[Usuarios](/manual/organizacion/usuarios)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Invitá a un correo que ya tiene una invitación pendiente en la organización. | Avisa que ya hay una invitación pendiente para ese correo. | No se manda una segunda invitación. |
+
+### Nadie da lo que no tiene
+
+[Roles y permisos](/manual/organizacion/roles)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con **Gestión**, abrí la ficha de una persona y dale el rol Dueño. Después abrí la ficha de la Dueña e intentá cambiarle los roles o darla de baja. | En los dos casos aparece un aviso: no podés dar un rol con permisos que no tenés, y esa persona tiene permisos que vos no tenés. | No cambia ningún rol ni el estado de nadie. |
+
+### Siempre queda una Dueña
+
+[Usuarios](/manual/organizacion/usuarios)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con la única Dueña, quitate el rol Dueño. Después intentá darte de baja de la organización. | Aparece «Tiene que quedar al menos un Dueño activo.». La baja propia también se rechaza. | La organización no queda sin Dueña. Nadie se da de baja a sí mismo. |
+
+## Roles y empresas
+
+### Un rol que vale en una empresa
+
+[Roles y permisos](/manual/organizacion/roles)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con **Consulta Centro**, abrí la ficha de Centro y la de Norte. En Centro, buscá **Agregar miembro**. Después quitale el rol y volvé a entrar. | La ficha de Centro abre. Sin el rol, ya no ve Centro. | La ficha de Norte no abre. En Centro no puede agregar miembros. |
+
+### Roles del sistema y roles con personas
+
+[Roles y permisos](/manual/organizacion/roles)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Intentá renombrar el rol Dueño o cambiarle los permisos. Después intentá borrar un rol que tiene personas asignadas. | El rol con personas avisa que tiene usuarios asignados y que hay que reasignarlos antes de borrarlo. | Los roles del sistema no se renombran, no se borran y no cambian sus permisos. El rol con personas sigue existiendo. |
+
+### Membresía de una empresa
+
+[Empresas](/manual/organizacion/empresas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Creá Norte y sumá a una persona activa con un rol de consulta. Entrá con su cuenta. Después dala de baja en Norte y volvé a entrar. | Primero ve Norte en **Tus empresas**. Después de la baja, Norte ya no aparece y sigue en la organización. | La baja en una empresa no la saca de la organización ni de otras empresas. |
+
+### Último administrador de una empresa
+
+[Empresas](/manual/organizacion/empresas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En una empresa con un solo Administrador activo, dalo de baja o quitale el rol. | Aparece «Tiene que quedar al menos un administrador en la empresa.». | La empresa no queda sin Administrador. |
+
+### Una ficha de otra organización
+
+[Usuarios](/manual/organizacion/usuarios)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con la cuenta de A y B, abrí en A la ficha de una persona, de una empresa y de un rol, y copiá cada dirección. Pasá a B y pegalas. | Cada una muestra «No encontramos esta página», igual que una dirección inventada. | No se ve ningún dato de A. La pantalla no da a entender que el registro existe en otra organización. |
+
+## Página pública
+
+### Publicar y retirar
+
+[Página pública](/manual/organizacion/pagina-publica)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Publicá la página y abrí su dirección en la ventana privada. Buscala en **Empresas**. Despublicala y repetí. | Publicada, se ve la tarjeta y aparece en el directorio. Retirada, la dirección dice **Esta página no está disponible**. | La página retirada no aparece en el directorio ni deja ver su contenido. |
+
+### El borrador no es público
+
+[Página pública](/manual/organizacion/pagina-publica)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Dejá la página en borrador. Abrí su dirección con la sesión de la Dueña de A y con la de un miembro de B. Buscala en **Empresas**. | Las dos sesiones ven **Esta página no está disponible**, igual que la ventana privada. | Poder editar el borrador no lo publica. El directorio no muestra un borrador, aunque la sesión sea de esa organización. |
+
+## Configuración, auditoría e integraciones
+
+### Dominio de correo
+
+[Configuración](/manual/organizacion/configuracion)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con un dominio de prueba que controles, agregalo y tocá **Comprobar** sin el TXT. Cargá el TXT y comprobá de nuevo. | Sin el TXT queda **Pendiente** y figura en **Para resolver**. Con el TXT pasa a **Verificado** y sale de **Para resolver**. | El dominio no se verifica sin el TXT. |
+
+### Auditoría de la organización
+
+[Auditoría](/manual/organizacion/auditoria)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Invitá a un correo de prueba y revocá la invitación. Filtrá **Hoy** y el tema **Usuarios**. Pedile a un operador que haga un cambio de Plataforma sobre la organización, como prender un módulo. | Aparecen **Invitó a …** y la revocación, con vos en **Quién**. El cambio de Plataforma figura como «Plataforma». | El correo no se muestra completo. La entrada de Plataforma no muestra el nombre del operador ni el motivo. |
+
+### Integraciones
+
+[Integraciones](/manual/organizacion/integraciones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Creá una integración con un rol limitado a Centro. Desde el cliente, consultá Centro y Norte. Rotá el secreto. | Centro devuelve datos. Con el secreto nuevo, la conexión conserva el mismo alcance. | Norte no devuelve datos. El secreto anterior deja de andar. |
+
+### Integraciones con el módulo apagado
+
+[Integraciones](/manual/organizacion/integraciones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Pedile a un operador que apague el módulo Integraciones de la organización y repetí una consulta desde el cliente. | La consulta se rechaza. | La credencial no autentica. Tampoco se puede crear, rotar ni dar de baja una credencial mientras el módulo esté apagado. |
+
+## Para probar
+
+Si tenés poco tiempo, corré **Una ficha de otra organización**, **Nadie da lo que no tiene** y **El borrador no es público**. Son los tres límites que no se ven al usar la app de forma normal: entre organizaciones, entre permisos y entre lo privado y lo público.

@@ -1,0 +1,179 @@
+---
+title: "Probar la atención por WhatsApp"
+sidebarTitle: "WhatsApp"
+description: "Casos de QA de las bandejas, el bot, los equipos, los contactos, las plantillas, las difusiones y Mensajes, con sus permisos."
+orden: 4
+icon: "message-circle"
+---
+
+Estos casos prueban que cada chat tiene un solo responsable, que cada persona ve solo las bandejas de sus permisos y que lo interno del equipo nunca le llega a quien escribe.
+
+## Escenario
+
+- **Organización A** con el módulo WhatsApp prendido, un número de prueba conectado y estas cuentas:
+  - **Atención clientes**, solo con **Atender clientes**;
+  - **Atención completa**, con **Atender clientes** y **Atender internos**;
+  - **Administración**, con **Administrar WhatsApp**.
+- Un **celular de prueba** que no sea de un empleado, para escribir como cliente.
+- Una **cuenta personal** con ese mismo número verificado, para **Mensajes**.
+- **Organización B**, para comprobar que nada se cruza.
+
+<Warning>
+Mandar plantillas y difusiones sale por Meta y puede tener costo. Usá contactos de prueba y frená antes de confirmar si no tenés autorización.
+</Warning>
+
+## Bandejas y atención
+
+### Bandejas según el permiso
+
+[Atender un chat](/manual/whatsapp/chats)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con **Atención clientes**, abrí **Chats**. Después entrá como persona y abrí **Mensajes**. | **Atención clientes** ve la bandeja **Clientes**. En **Mensajes** la persona lee sus conversaciones. | **Atención clientes** no ve la bandeja **Internos**. En **Mensajes** no hay botones para tomar ni pasar chats. |
+
+### Dos personas toman el mismo chat
+
+[Atender un chat](/manual/whatsapp/chats)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Dos personas abren el mismo chat sin tomar. La primera toca **Tomar** y después la segunda. | La segunda ve «No pudimos tomar el chat: *Nombre* lo tomó antes.». | El chat no queda con dos responsables, y el mensaje de la segunda no sale. |
+
+### Pasar a quien no puede atender
+
+[Atender un chat](/manual/whatsapp/chats)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Sumá a **Atención clientes**, que no tiene **Atender internos**, a un equipo de **Internos**. En un chat de esa bandeja, tocá **Pasar** y elegila. | El pase se rechaza con un aviso. | El chat no queda tomado por alguien que no puede ver esa bandeja. |
+
+### Perder el permiso con un chat tomado
+
+[Atender un chat](/manual/whatsapp/chats)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| **Atención completa** toma un chat de **Internos**. Quitale **Atender internos** desde [Roles y permisos](/manual/organizacion/roles) y abrí la bandeja con otra cuenta. | El chat vuelve a **Sin tomar**. | El chat no sigue a nombre de quien ya no puede atenderlo. |
+
+### Nota interna
+
+[Mensajes](/manual/whatsapp/mensajes)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En un chat vinculado, mandá una respuesta y una **Nota interna**. Con la cuenta personal, abrí **Mensajes**. | **Mensajes** muestra la respuesta. | La nota no le llega a la persona ni aparece en **Mensajes**. Tampoco se ve quién de la organización respondió. |
+
+### Vincular un chat a la cuenta
+
+[Mensajes](/manual/whatsapp/mensajes)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Desde tu número verificado, escribile a la organización. En **Mi cuenta › Chat de WhatsApp**, vinculalo con el código y abrí **Mensajes**. | Antes de vincular figura **Sin vincular**. Después, la conversación aparece con **Vinculada desde el** y la fecha de hoy. | Lo anterior al vínculo no se copia a **Mensajes**. |
+
+## Bot, equipos y asistentes
+
+### El bot pasa a un equipo
+
+[Bot y equipos](/manual/whatsapp/bot-y-equipos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Creá el equipo «Ventas» en **Clientes** y una opción del menú que **Pasa a un equipo** «Ventas». Desde el celular de prueba, elegí esa opción. | El chat aparece en **Chats › Clientes** sin tomar, con el filtro **Equipo** «Ventas». | El chat no queda tomado por nadie. |
+
+### Asistente por equipo
+
+[Asistentes](/manual/whatsapp/asistentes)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Creá «Delta Ventas» con **Nuevo asistente** y asignalo a «Ventas». Dalo de baja desde el ⋮. | La columna **Equipos** dice «Ventas». Después, su **Estado** pasa a **De baja** y el menú ofrece **Reactivar**. | En la fila del asistente principal, **Dar de baja** sigue apagado. |
+
+### Preguntas sin respuesta
+
+[Preguntas sin respuesta](/manual/whatsapp/preguntas-sin-respuesta)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con un tema **Sin revisar**, tocá **Marcar como revisado** y después descartalo. | Primero pasa a **Abierto** y sigue en **Pendientes**. Después aparece en **Descartados** con tu nombre en **Lo descartó**. | El tema descartado no sigue en **Pendientes**. |
+
+## Contactos, plantillas y difusiones
+
+### Importar un número repetido
+
+[Contactos](/manual/whatsapp/contactos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Importá un archivo con dos filas del mismo número. | La revisión muestra esa fila en **No se importan** con «El teléfono está repetido en el archivo.». | No se guarda nada hasta que confirmes. |
+
+### Cargar teléfonos de empleados
+
+[Cargar teléfonos](/manual/whatsapp/cargar-telefonos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con una cuenta con **Invitar usuarios**, pegá tres renglones: el teléfono verificado de un miembro activo, un número nuevo válido y «123». | La revisión muestra **Queda vinculado**, **Le llega una invitación por WhatsApp** y **No se carga**, y el botón dice **Vincular y mandar 1 invitación**. | «123» no se carga. |
+
+### Plantilla aprobada
+
+[Plantillas](/manual/whatsapp/plantillas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Creá una plantilla de Marketing con **Nombre del contacto** y mandala a Meta. Cuando esté aprobada, abrí **Nueva difusión**. | Primero queda **En revisión**. Aprobada, aparece en **Plantilla** y su vista previa tiene **No recibir más**. | La plantilla en revisión no se ofrece para una difusión. |
+
+### Difusión a quienes aceptan
+
+[Difusiones](/manual/whatsapp/difusiones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con dos contactos que aceptan promociones y uno que no, creá una difusión a **Todos los que aceptan**. Después de mandarla, uno toca **No recibir más**. | La vista previa dice 2 contactos. En **Resultados**, el que se dio de baja figura en **Se dieron de baja** y su ficha lo dice. | El contacto que no acepta promociones no recibe la difusión. |
+
+### Envío sin confirmar
+
+[Difusiones](/manual/whatsapp/difusiones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En **Resultados** de una difusión, buscá un envío sin confirmación de Meta. | Se distingue de una entrega confirmada. | No se repite solo. |
+
+## Número, configuración y módulo
+
+### Número sin medio de pago
+
+[Conectar un número](/manual/whatsapp/conectar-un-numero)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con una cuenta de prueba de Meta sin medio de pago, conectá un número. Cargá el medio de pago y tocá **Comprobar**. | Primero queda **Falta medio de pago** y aparece en **Para resolver**. Después ves «El número ya tiene medio de pago» y pasa a **Conectado**. | Sin medio de pago no salen plantillas ni difusiones. |
+
+### Configuración sin permiso de cambio
+
+[Configuración](/manual/whatsapp/configuracion)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con **Ver la configuración** pero sin **Cambiar la configuración**, abrí la configuración de WhatsApp. | Dice «No tenés permiso para cambiar la configuración.». | No deja guardar. |
+
+### Países que reciben códigos
+
+[WhatsApp de la plataforma](/manual/whatsapp/whatsapp-de-la-plataforma)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con un operador, dejá solo Argentina en **Configuración › WhatsApp**. En **Mi cuenta** de una cuenta de prueba, sumá un número de Uruguay. | Responde «WhatsApp no está habilitado para ese país.». | No se manda un código a ese número. |
+
+### Módulo apagado
+
+[Módulos](/manual/plataforma/modulos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Pedile a un operador que apague WhatsApp en la organización A, con una difusión en curso. Después pedile que lo prenda. | Con el módulo apagado, la sección WhatsApp desaparece y la difusión queda en pausa. Al prenderlo, sigue sola. | No se borran chats, contactos ni difusiones. |
+
+## Para probar
+
+Si tenés poco tiempo, corré **Bandejas según el permiso**, **Dos personas toman el mismo chat** y **Nota interna**. Prueban los permisos de cada bandeja, el responsable único y que lo interno no sale del equipo.

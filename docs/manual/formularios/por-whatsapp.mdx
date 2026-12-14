@@ -1,0 +1,117 @@
+---
+title: "Responder un formulario por WhatsApp"
+sidebarTitle: "Responder por WhatsApp"
+description: "Cómo le llega un formulario a una persona por WhatsApp, qué ve al completarlo y cómo vuelve su respuesta al chat."
+orden: 16
+icon: "message-circle"
+---
+
+Un formulario publicado **En la app y por WhatsApp** se puede mandar desde un chat. A la persona le llega un mensaje con el botón **Abrir formulario**, lo completa dentro de WhatsApp sin salir de la conversación, y la respuesta vuelve al chat con su número, igual que si la hubiera cargado en la app. Los clientes responden siempre por acá.
+
+## Dónde está
+
+| Quién | Dónde |
+|---|---|
+| quien atiende | **WhatsApp › Chats**, en la conversación, **Enviar formulario** |
+| quien responde | su WhatsApp, en el mensaje con **Abrir formulario** |
+| la persona, después | **Mensajes**, con su respuesta: ver [Mensajes](/manual/whatsapp/mensajes) |
+
+<Frame caption="La respuesta vuelve al chat con sus ítems, el total calculado y el número con que se guardó.">
+  <img src="/manual/formularios/img/por-whatsapp.jpg" alt="La respuesta vuelve al chat con sus ítems, el total calculado y el número con que se guardó." />
+</Frame>
+
+## Antes de empezar
+
+1. El formulario tiene que estar publicado por WhatsApp: ver [Crear y publicar](/manual/formularios/publicar). Uno **Solo en la app** aparece apagado con «Se completa solo en la app.».
+2. Quien manda necesita el permiso de la bandeja (**Atender clientes** o **Atender internos**) y que el chat no lo atienda otra persona: ver [Atender un chat](/manual/whatsapp/chats).
+3. La persona tiene que haber escrito en las últimas 24 horas.
+4. El tiempo para contestar lo fija **Tiempo para contestar un formulario**: ver [Configuración de WhatsApp](/manual/whatsapp/configuracion).
+
+## Paso a paso
+
+<Steps>
+  <Step title="Mandá el formulario desde el chat">
+    En la conversación, tocá **Enviar formulario**. Elegí el **Formulario**, revisá **Se puede mandar hasta** y el **Mensaje que lo acompaña** (por defecto, «Completá el formulario «Nombre».»), y tocá **Enviar formulario**.
+  </Step>
+  <Step title="Seguí el envío">
+    En el chat, la tarjeta del formulario muestra **En cola** mientras sale, y después la hora, y **Leído** cuando la persona lo lee.
+  </Step>
+  <Step title="La persona lo abre">
+    Le llega tu mensaje con el botón **Abrir formulario**. Si el formulario pide una ubicación, primero le llega «Para completar «Nombre», mandanos tu ubicación.»; si es opcional, puede tocar **Seguir sin ubicación**.
+  </Step>
+  <Step title="Lo completa por pantallas">
+    Cada pantalla trae algunas preguntas y el botón **Continuar**. En un bloque, cada ítem tiene su pantalla («Productos · ítem 1») y después la pregunta «¿Agregás otro ítem?». La última pantalla dice «Tocá «Enviar» para mandar el formulario.», con el texto del botón final del formulario.
+  </Step>
+  <Step title="La respuesta vuelve al chat">
+    Mientras se guarda ves «Llegó una respuesta de formulario. La estamos guardando…». Guardada, la tarjeta muestra los valores y **Guardada como** con su número, por ejemplo PED-000045.
+  </Step>
+</Steps>
+
+<Frame caption="Al enviar elegís el formulario y escribís el mensaje que lo acompaña.">
+  <img src="/manual/formularios/img/por-whatsapp-enviar.jpg" alt="Al enviar elegís el formulario y escribís el mensaje que lo acompaña." />
+</Frame>
+
+## Qué cambia
+
+| Respecto de la app | Por WhatsApp |
+|---|---|
+| Quién responde | Empleados por **Internos** y clientes por **Clientes**. Un formulario solo para clientes no se carga en la app. |
+| Cálculos | No se muestran mientras se completa: se calculan al guardar y aparecen en la tarjeta. |
+| Ítems de un bloque | Hasta 10; en la app, hasta el máximo del bloque. |
+| Elegir varias | Hasta 20 opciones. |
+| Condiciones | Algunas no se pueden mostrar, como las de números o fechas; el editor las marca al diseñar. Ver [Condiciones y cálculos](/manual/formularios/condiciones-y-calculos). |
+| Ubicación | Se pide antes de abrir el formulario, y una sola. |
+| Números | Sin puntos de miles y con coma para los decimales, como dice la ayuda de la pregunta. |
+| Plazo | Hay un tiempo para contestar, que fija la organización. |
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Un envío por vez">
+    Mientras un formulario no salió, **Enviar formulario** queda apagado con «Hay un envío pendiente en esta conversación.».
+  </Accordion>
+  <Accordion title="Sin confirmar">
+    Si WhatsApp no confirma que salió, la tarjeta dice **Sin confirmar**. No se manda de nuevo solo: mirá el chat en el teléfono y tocá **Marcar como revisado**, que deja **Revisado** con la fecha y no lo reenvía.
+  </Accordion>
+  <Accordion title="Si pasa el plazo">
+    Si la persona no contesta a tiempo, la tarjeta dice **Venció sin respuesta**. Si contesta tarde, ves «La respuesta del formulario llegó vencida y no se guardó.». Cambiar el plazo vale para los envíos que vienen: uno ya mandado conserva el suyo.
+  </Accordion>
+  <Accordion title="Si a la persona le falta un dato">
+    Si el formulario muestra opciones según un dato de la persona, como su zona, y no lo tiene cargado, el formulario aparece apagado con «A Nombre le falta el dato «Zona». Cargalo en Datos de las personas.». Ver [Datos de las personas](/manual/formularios/datos-de-las-personas). Esos formularios no se mandan a clientes.
+  </Accordion>
+  <Accordion title="Las preguntas obligatorias">
+    WhatsApp no deja seguir sin completar una pregunta obligatoria. Una pregunta que queda oculta por **Mostrar si** no se pide y no guarda valor.
+  </Accordion>
+  <Accordion title="Si la respuesta se pierde">
+    Si WhatsApp avisa que no entregó la respuesta, se le manda el formulario de nuevo solo: «No me llegó tu respuesta al formulario «Nombre». Completalo de nuevo, por favor.». Pasa si quien lo mandó sigue con permiso y la conversación está dentro de las 24 horas.
+  </Accordion>
+  <Accordion title="Si no se pudo guardar">
+    Por ejemplo, «Una opción se dio de baja. No se guardó la respuesta.», o un archivo que no se pudo bajar. En esos casos la tarjeta ofrece **Mandar de nuevo**.
+  </Accordion>
+  <Accordion title="Ver la respuesta pide otro permiso">
+    Atender el chat no alcanza para ver los valores: sin permiso para ver las respuestas, la tarjeta dice «No tenés permiso para ver las respuestas de este formulario.».
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Pasaron 24 horas desde su último mensaje.» | Mandá una plantilla y esperá que conteste: ver [Atender un chat](/manual/whatsapp/chats). |
+| «Lo atiende *Nombre*.» | Pedile que te pase el chat. |
+| «No está publicado para este número. Avisale a quien publica los formularios.» | Hay que volver a publicar el formulario por WhatsApp. |
+| «Supera las *N* opciones que admite WhatsApp. Ajustá el catálogo antes de mandar.» | Achicá el catálogo o sus filtros. |
+| «Depende de un dato de la persona: no se le puede mandar a un cliente.» | Mandalo a un empleado o usá otro formulario. |
+| «Escribí el mensaje que acompaña al formulario.» | Completá **Mensaje que lo acompaña**. |
+| «No pudimos guardar la respuesta. Hay un ítem incompleto o la cantidad de ítems no es válida.» | Volvé a mandarle el formulario con **Enviar formulario**. |
+
+## Para probar
+
+Con un número de prueba, mandate desde **Internos** un formulario con un bloque y un total. Completalo con dos ítems en tu teléfono: en el chat tiene que aparecer una sola tarjeta con los dos ítems, el total calculado y **Guardada como** con su número, y esa misma respuesta en la pestaña **Respuestas** del formulario.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Atender un chat" href="/manual/whatsapp/chats">Tomar, responder y pasar la conversación.</Card>
+  <Card title="Respuestas y Excel" href="/manual/formularios/respuestas">Ver la respuesta en la planilla.</Card>
+</CardGroup>

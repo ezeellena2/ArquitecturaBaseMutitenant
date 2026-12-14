@@ -51,7 +51,8 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
     if (page.startsWith('manual/') && !page.endsWith('/index')) {
       assert.match(content, /^## Para probar\r?\n\s*\S/m, page);
     }
-    if (page.startsWith('manual/') && page !== 'manual/pruebas/index') {
+    // Los recorridos de QA van sin capturas, como en impacto.mjs: son casos, no tareas de una pantalla.
+    if (page.startsWith('manual/') && !page.startsWith('manual/pruebas/')) {
       const images = [...content.matchAll(/<img\s+src="\/([^"]+)"\s+alt="([^"]+)"/g)];
       assert.ok(images.length, 'Falta captura con texto alternativo en ' + page);
       for (const [,src,alt] of images) {

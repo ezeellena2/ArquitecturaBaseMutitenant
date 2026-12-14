@@ -1,0 +1,176 @@
+---
+title: "Probar los formularios de punta a punta"
+sidebarTitle: "Formularios"
+description: "Casos de QA del diseño, la publicación, la carga, las respuestas, la aprobación, los catálogos y los documentos, con sus permisos."
+orden: 3
+icon: "clipboard-list"
+---
+
+Estos casos prueban que un formulario se carga una sola vez, con la versión publicada, y que cada persona ve solo las respuestas que le permite su rol.
+
+## Escenario
+
+- **Organización A** con el módulo Formularios prendido y estas cuentas:
+  - **Diseño**, con **Diseñar formularios** y **Publicar formularios**;
+  - **Carga**, solo con **Responder formularios**;
+  - **Aprobación**, con **Ver respuestas** y **Aprobar o rechazar respuestas**.
+- **Organización B**, para comprobar que nada se cruza.
+- Para los casos con WhatsApp, un número de prueba conectado y un celular que no sea de un empleado.
+- Archivos ficticios: una foto liviana, una más pesada y un documento sin datos reales.
+
+## Pedido de repuestos de punta a punta
+
+<Steps>
+  <Step title="Diseñá y publicá">
+    Seguí el [ejemplo del taller](/manual/formularios/index) y publicá para miembros en la app. Guardá un cambio aparte como borrador. **Tiene que pasar:** la carga sigue mostrando la última versión publicada. **No tiene que pasar:** que el borrador aparezca en **Cargar**.
+  </Step>
+  <Step title="Enviá con la cuenta de carga">
+    En [Cargar](/manual/formularios/cargar), dejá vacía la cantidad obligatoria y enviá. Corregila a 2, enviá y anotá el número. **Tiene que pasar:** la pantalla marca la pregunta vacía y conserva lo demás, y después queda un único pedido por dos filtros. **No tiene que pasar:** dos respuestas al actualizar la página.
+  </Step>
+  <Step title="Decidí con la segunda cuenta">
+    Con una [regla de aprobación](/manual/formularios/aprobar) que excluya al autor, aprobá con la cuenta de aprobación. **Tiene que pasar:** la decisión resuelta deja de figurar como pendiente. **No tiene que pasar:** que el autor pueda aprobar su propia respuesta.
+  </Step>
+  <Step title="Comprobá el resultado">
+    Abrí [Actividad y Excel](/manual/formularios/respuestas) y contrastá número, versión, cantidad y estado con el detalle. **No tiene que pasar:** que el pedido aparezca desde la organización B.
+  </Step>
+</Steps>
+
+## Diseño y publicación
+
+### Versión publicada y borrador
+
+[Publicar](/manual/formularios/publicar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Publicá la versión 1 solo en la app y agregá otra pregunta al borrador. Con **Carga**, abrí **Cargar**. Después publicá la versión 2. | La pregunta nueva aparece recién con la versión 2. | La pregunta del borrador no aparece antes de publicar. |
+
+### Formulario solo para clientes
+
+[Publicar](/manual/formularios/publicar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Elegí **Para quién es: Clientes** en una organización sin número de WhatsApp conectado e intentá publicar. | Avisa que el formulario es solo para clientes, que responden por WhatsApp, y pide conectar un número o cambiar **Para quién es**. | No se publica. Un formulario solo para clientes no se carga desde la web. |
+
+### Dar de baja y reactivar
+
+[Dar de baja y copiar](/manual/formularios/dar-de-baja-y-copiar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Dale de baja a un formulario con respuestas y después reactivalo. | Con la baja desaparece de **Cargar** y sus respuestas siguen en **Respuestas**. Al reactivarlo vuelve con una versión nueva. | La baja no borra respuestas. |
+
+### Tamaño máximo de un archivo
+
+[Configuración](/manual/formularios/configuracion)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Bajá **Tamaño máximo de un archivo**, publicá de nuevo un formulario con una pregunta de foto y cargá la foto pesada desde la web. | Aparece «Cada archivo debe tener contenido y pesar hasta …». | La respuesta no se guarda con el archivo pesado. |
+
+## Carga y respuestas
+
+### Respuestas propias y respuestas de todos
+
+[Respuestas](/manual/formularios/respuestas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| **Carga** y otra persona mandan una respuesta cada una. **Carga** abre **Respuestas**, navega entre respuestas y abre sus archivos. Después entrá con **Aprobación**. | **Carga** ve solo la suya. **Aprobación**, con **Ver respuestas**, ve las dos. | **Carga** no llega a la respuesta de la otra persona, tampoco al navegar ni desde un archivo. |
+
+### Corregir una respuesta aprobada
+
+[Corregir y anular](/manual/formularios/corregir-y-anular)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con **Corregir y anular respuestas**, cambiá la cantidad de una respuesta aprobada con regla de aprobación. Después, con **Carga**, buscá cómo corregir una respuesta propia ya aprobada. | El número no cambia, la respuesta queda **Por aprobar otra vez** y **Ver la versión anterior** muestra la cantidad original. | El autor no corrige su respuesta ya aprobada. |
+
+### Dos decisiones a la vez
+
+[Aprobar](/manual/formularios/aprobar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Abrí la misma respuesta por aprobar en dos ventanas con permiso. Aprobá en una y rechazá en la otra. | La segunda muestra «La aprobación cambió…». | No quedan dos decisiones. |
+
+### Color del comprobante
+
+[Aprobar](/manual/formularios/aprobar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En un diseño sin color propio, compará la muestra Verde con la vista previa y el PDF. Cambiá a Petróleo, guardá y volvé a abrir. | El color elegido se mantiene en la vista previa y en el PDF. | El menú y el logo de la organización no cambian. |
+
+### Un formulario de otra organización
+
+[Respuestas](/manual/formularios/respuestas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con una cuenta de A y B, copiá en A la dirección de las respuestas de un formulario. Pasá a B y pegala. | La pantalla responde igual que con una dirección inventada. | No se ve ninguna respuesta de A desde B. |
+
+## Catálogos, datos de las personas y biblioteca
+
+### Opción dada de baja
+
+[Catálogos](/manual/formularios/catalogos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Elegí «Filtro» en una respuesta y después dale de baja a esa opción. | La respuesta anterior sigue mostrando «Filtro». | «Filtro» no aparece en una carga nueva. |
+
+### Filtro por un dato de la persona
+
+[Datos de las personas](/manual/formularios/datos-de-las-personas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Definí «Zona» con «Norte» y «Sur», cargale «Norte» a una persona y dejá a otra sin dato. Filtrá una pregunta por la zona de quien la recibe. | La primera ve solo las opciones del Norte. | La persona sin dato no puede recibir el formulario. |
+
+### Plantilla de la biblioteca
+
+[Biblioteca](/manual/formularios/biblioteca)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Usá una plantilla con un catálogo, cambiá una opción del catálogo creado y volvé a abrir la plantilla. | La plantilla sigue como estaba. | El cambio en tu catálogo no toca la plantilla de la biblioteca. |
+
+## Documentos y sugerencias
+
+### Planilla con una fila de total
+
+[Documentos](/manual/formularios/documentos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Subí una planilla ficticia con dos pagos de 10 y 20 y una fila de total de 30. | La propuesta trae dos pagos por un total de 30. | Si propone tres pagos por 60, anotá la diferencia antes de confirmar. |
+
+### El mismo documento en dos sesiones
+
+[Documentos](/manual/formularios/documentos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Revisá el mismo documento desde dos sesiones. Pasalo al formulario en una y, en la otra, intentá pasarlo también. | La segunda muestra «El documento cambió…» y las dos ven el mismo número al actualizar. | No se crea una segunda respuesta. |
+
+### Formulario sugerido por WhatsApp
+
+[Sugerencias](/manual/formularios/sugerencias)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Sugerí «Pedido de repuestos» con **Preguntar siempre** después de «Visita técnica» y vinculá el cliente. Respondé la visita por WhatsApp. | El asistente ofrece el pedido con el cliente completo, y la respuesta del pedido muestra la cadena. | La cadena no vuelve a ofrecer un formulario que ya apareció en ella. |
+
+## Módulo apagado
+
+[Módulos](/manual/plataforma/modulos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Pedile a un operador que apague Formularios en la organización A. Volvé a entrar. Después pedile que lo prenda. | Con el módulo apagado, las pantallas de Formularios desaparecen. Al prenderlo, los formularios y las respuestas siguen ahí. | Apagar el módulo no borra nada, y la organización B no cambia. |
+
+## Para probar
+
+Si tenés poco tiempo, corré **Pedido de repuestos de punta a punta** y **Respuestas propias y respuestas de todos**. El primero prueba la numeración y la versión; el segundo, que **Responder formularios** no deja ver las respuestas de otros.

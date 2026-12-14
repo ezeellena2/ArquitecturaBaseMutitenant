@@ -110,6 +110,17 @@ En el repo no hay ningún valor. Cada clave la carga el dueño en la pantalla de
 
 `WhatsApp:BusinessAccountId` y `WhatsApp:DisplayPhoneNumber` existen en la [referencia de configuración](../despliegue/referencia.md), pero no están cargadas en local.
 
+## El alta embebida está frenada (14/12/2026)
+
+Al abrir la ventana del alta con la configuración de desarrollo, Meta muestra la primera pantalla, pero al tocar **Editar configuración** responde «Servicios Ya no puede incorporar clientes en este momento». Pasa con coexistencia y sin ella. Hasta que se destrabe, **ninguna organización puede conectar un número** desde `/org/whatsapp/numeros`.
+
+Según la documentación de Meta, las causas posibles son:
+- la app todavía no tiene aprobado el acceso avanzado (App Review) de `whatsapp_business_management` y `whatsapp_business_messaging`;
+- venció el acceso de la configuración de desarrollo, que dura 60 días;
+- el portafolio llegó al tope de cuentas nuevas: 10 por semana, o 200 con el negocio verificado y la revisión aprobada.
+
+Lo revisa el dueño en el panel de la app «Plantilla Multitenant» y en el Business Manager de «Servicios Ya». En la pantalla de Meta no hay que tocar «Sí, compartir mi información de contacto».
+
 ## Lo que falta confirmar
 
 1. **El número de Plataforma de desarrollo.** No es el de la otra cuenta del portafolio, y el MCP oculta el número de prueba. El que manda es el guardado en `identity.WhatsAppChannels`.

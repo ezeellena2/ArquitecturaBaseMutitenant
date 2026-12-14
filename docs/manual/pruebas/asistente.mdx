@@ -1,0 +1,126 @@
+---
+title: "Probar el Asistente"
+sidebarTitle: "Asistente"
+description: "Casos de QA del chat con IA: lo que lee con tus permisos, las propuestas, los reportes, las conversaciones, la configuración y los topes."
+orden: 5
+icon: "sparkles"
+---
+
+Estos casos prueban que el Asistente lee solo lo que la persona ve en sus pantallas, que no guarda nada por su cuenta y que sus topes son de cada organización.
+
+## Escenario
+
+- **Organización A** con el módulo Asistente prendido y estas cuentas:
+  - **Consulta**, con **Usar el asistente** y **Ver usuarios**;
+  - **Gestión**, con **Usar el asistente**, **Ver usuarios** e **Invitar usuarios**;
+  - la **Dueña**, que tiene además **Configurar el asistente**.
+- **Organización B** con el Asistente prendido, y una cuenta que sea miembro de A y de B.
+- Un **operador de Plataforma** con **Configurar el asistente de Plataforma**, para los topes globales.
+
+<Warning>
+Cada consulta al proveedor de IA puede tener costo. Si no tenés autorización, usá las consultas rápidas o el [recorrido automático](/manual/pruebas/recorrido-automatico), que responde con un modelo de prueba. Nunca pegues una clave real en el reporte.
+</Warning>
+
+## Lo que lee
+
+### El mismo pedido con dos cuentas
+
+[Resumen del Asistente](/manual/asistente/index)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Hacé el mismo pedido desde **Consulta** y desde **Gestión**. | Cada una recibe solo los datos que ve en sus pantallas, aunque el texto de la respuesta cambie. | Ninguna recibe datos de una pantalla a la que no puede entrar. |
+
+### Conversaciones de otra persona
+
+[Conversaciones](/manual/asistente/conversaciones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con **Consulta**, guardá una conversación. Entrá con la Dueña y abrí el historial. | La Dueña ve solo sus conversaciones. | La conversación de **Consulta** no aparece, aunque la Dueña tenga todos los permisos. |
+
+### Un reporte sin el permiso
+
+[Reportes](/manual/asistente/reportes)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Pedí «Contá los miembros por estado» y anotá los totales. Cambiá el estado de un miembro y volvé a la conversación. Después quitale **Ver usuarios** a la cuenta. | El total se mantiene y se redistribuye entre los grupos. Sin el permiso, la tarjeta dice **Este reporte ya no está disponible**. | La tarjeta vieja no ofrece la descarga ni vuelve a traer datos restringidos. |
+
+## Propuestas
+
+### Cancelar y perder el permiso
+
+[Revisar una propuesta](/manual/asistente/acciones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con **Gestión**, abrí una propuesta de invitación con **Revisar e invitar** y cerrá sin confirmar. Después quitale **Invitar usuarios** y volvé a la conversación. | La tarjeta sigue abierta. Sin el permiso, dice **Ya no disponible**. | En **Usuarios** no aparece una invitación nueva. El Asistente no guarda nada sin tu confirmación. |
+
+<Note>
+La ficha técnica aclara que el chat del Inicio ofrece propuestas solo con acciones calificadas con un modelo real. Si el entorno no ofrece ninguna, anotalo como «sin propuestas en este entorno» y no como falla.
+</Note>
+
+## Conversaciones
+
+### Guardar, renombrar, exportar y borrar
+
+[Conversaciones](/manual/asistente/conversaciones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Guardá y renombrá una conversación de prueba. Exportala en PDF. Borrala y recargá. | Aparece en **Guardadas** con el nombre nuevo. El PDF trae tus mensajes y las respuestas. | Borrada, no vuelve al recargar. |
+
+### Borrador y plegado del historial
+
+[Conversaciones](/manual/asistente/conversaciones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Escribí un borrador sin enviarlo. Plegá el historial y volvé a abrirlo. | La consulta aprovecha el ancho disponible y el texto se conserva. La flecha y **Nueva conversación** se usan por separado. | El borrador no se pierde al plegar. |
+
+## Configuración y topes
+
+### Clave propia inválida
+
+[Configurar el Asistente](/manual/asistente/configurar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En una organización con la clave propia permitida, elegí **La nuestra**, pegá una clave inválida de prueba y guardá. Después elegí **La de la plataforma** y guardá. | Aparece «Anthropic rechazó la clave.». Con la de la plataforma, los topes dicen «Los fija la plataforma.». | La clave inválida no reemplaza la configuración anterior. |
+
+### Cupo por persona en cada organización
+
+[Topes y uso](/manual/asistente/topes-y-uso)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En A, con la clave propia, poné **Consultas por persona por día** en 2. Hacé dos consultas. Con la misma cuenta, pasá a B y consultá. Al terminar, volvé el tope a su valor. | Después de la segunda aparece **Consultas de hoy** con la fecha y la hora en que vuelven. | El cupo gastado en A no frena las consultas en B. |
+
+### Consultas a la vez por organización
+
+[Preguntar](/manual/asistente/preguntar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con el operador, bajá **Consultas a la vez › Por organización** a 1. En A, abrí dos conversaciones y mandá una consulta larga en cada una. Mientras tanto, consultá desde B. Al terminar, volvé el tope a su valor. | La segunda de A muestra **Tu consulta está en espera; es la próxima** y empieza sola al terminar la primera. B responde enseguida. | La espera de A no demora a B. |
+
+### Asistente en el espacio personal
+
+[Configurar el Asistente](/manual/asistente/configurar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con el operador, desmarcá **Las personas pueden usar el asistente**. Entrá como persona y buscá el Asistente en el Inicio. Volvé a marcarlo. | Con la casilla marcada, la persona puede consultar desde su Inicio. | Con la casilla desmarcada, la persona no puede usar el Asistente en su espacio personal. |
+
+### Módulo apagado
+
+[Módulos](/manual/plataforma/modulos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Pedile a un operador que apague el Asistente en A. Entrá como empresa en A y en B. | En B el Asistente sigue disponible. | En A no se puede usar el Asistente, y apagarlo no borra las conversaciones guardadas. |
+
+## Para probar
+
+Si tenés poco tiempo, corré **El mismo pedido con dos cuentas** y **Un reporte sin el permiso**. Los dos prueban la regla del Asistente: lee con los permisos de quien pregunta, en el momento en que pregunta.
