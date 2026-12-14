@@ -12,6 +12,7 @@ identity.WhatsAppCodeQuotaIps | pendiente
 identity.WhatsAppCodeQuotas | pendiente
 identity.WhatsAppContacts | pendiente
 identity.WhatsAppMessages | pendiente
+identity.WhatsAppTemplateRefreshes | se conserva | una fila por cuenta de Meta, que se pisa en cada pedido: no crece con el uso
 identity.WhatsAppTemplateStates | pendiente
 platform.AccountRecoveryNotices | pendiente
 platform.AiKeyRingControls | pendiente

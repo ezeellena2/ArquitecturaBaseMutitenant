@@ -215,10 +215,12 @@ internal static class WhatsAppAttentionJourney
         {
             await using (var scope = host.Services.CreateAsyncScope())
             {
-                var leased = await scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.Persistence.ApplicationDbContext>()
-                    .Set<WhatsAppMessage>().AsNoTracking()
-                    .AnyAsync(value => value.Wamid == wamid && value.LeaseId != null, ct);
-                if (!leased) return;
+                // Con «FOR UPDATE» la lectura espera a la reserva que todavía no se confirmó: sin eso se la ve libre y el test sigue
+                // antes de que el mensaje exista para nadie.
+                var leases = await scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.Persistence.ApplicationDbContext>()
+                    .Database.SqlQuery<Guid?>($"""SELECT "LeaseId" AS "Value" FROM identity."WhatsAppMessages" WHERE "Wamid" = {wamid} FOR UPDATE""")
+                    .ToListAsync(ct);
+                if (leases.TrueForAll(lease => lease is null)) return;
             }
 
             Assert.True(TimeProvider.System.GetUtcNow() < deadline, $"The inbound message {wamid} is still leased after 30 s.");
