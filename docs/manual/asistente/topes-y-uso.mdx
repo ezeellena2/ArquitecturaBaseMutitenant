@@ -1,0 +1,79 @@
+---
+title: "Cupo del día, tope del mes y pantalla de uso"
+sidebarTitle: "Topes y uso"
+description: "Cuántas consultas te quedan, qué pasa al llegar al tope y cómo ver el gasto de la organización."
+orden: 5
+icon: "gauge"
+---
+
+## Dónde está
+
+- Tu cupo aparece en el chat cuando te quedan pocas consultas.
+- El uso de la organización está en **Asistente → Uso**, para quien tiene el permiso **Configurar el asistente**.
+- En Plataforma, en **Asistente → Uso**, con el permiso **Ver el uso del asistente**.
+
+<Frame caption="El aviso del cupo aparece en el mismo chat del Asistente.">
+  <img src="/manual/asistente/img/topes-y-uso.jpg" alt="El chat del Asistente, donde aparece el aviso del cupo del día." />
+</Frame>
+
+## Antes de empezar
+
+Hay dos topes:
+
+| Tope | De quién | Se renueva |
+|---|---|---|
+| **Consultas de hoy** | de cada persona en cada organización | a la medianoche de la zona horaria de la organización; como persona, a la de tu perfil |
+| **Tope del mes** | de la organización, según la clave que paga | al empezar el mes siguiente |
+
+Como persona, hay además un tope del mes compartido por todas las personas, que fija la plataforma.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Mirá cuántas te quedan">
+    Cuando te quedan 10 o menos, el chat muestra **Te quedan N consultas hoy.**
+  </Step>
+  <Step title="Si llegaste al cupo del día">
+    Aparece **Consultas de hoy** con «Usaste tus N consultas de hoy en *Organización*. Vuelven el …, a las …, hora de *Organización*.» En otra organización podés seguir consultando: cada una tiene su cupo.
+  </Step>
+  <Step title="Revisá el uso de la organización">
+    Abrí **Asistente → Uso**, elegí el **Mes** y mirá el **Resumen de uso** y el **Uso del tope mensual**. Cambiá entre **Por día** y **Por persona** para ver quién consultó y cuánto costó.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Al llegar a un tope, el Asistente deja de responder consultas nuevas hasta que se renueva. Las consultas rápidas y tus conversaciones siguen disponibles. Quien configura con la clave propia de la organización puede subir los topes: ver [Configurar el Asistente](/manual/asistente/configurar).
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Los avisos por correo">
+    Al llegar al 80 % y al 100 % del tope del mes sale un correo una sola vez por mes. Con la clave propia lo reciben los Dueños con correo verificado; con la clave de la plataforma, el soporte de la plataforma.
+  </Accordion>
+  <Accordion title="Lo intentado cuenta">
+    Una consulta cuenta aunque el proveedor no llegue a confirmar la respuesta. Solo vuelve al cupo si venció sin llegar a enviarse al proveedor.
+  </Accordion>
+  <Accordion title="El uso no muestra conversaciones">
+    La pantalla **Uso** muestra cantidades, personas y costos. Nunca muestra qué preguntó cada persona. El costo se conserva aunque se borren las conversaciones.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Usaste tus N consultas de hoy. Vuelven el …, a las …, hora de tu perfil.» | Esperá a que se renueve. |
+| «*Organización* llegó al tope del mes del asistente.» | Esperá al mes siguiente o pedile a quien configura que revise el tope. **Ver uso** abre la pantalla de uso. |
+| «El asistente llegó al cupo de uso de este mes. Vuelve a estar disponible el …» | Es el tope de las personas: vuelve el mes siguiente. |
+
+## Para probar
+
+En una organización de prueba con la clave propia, poné **Consultas por persona por día** en 2. Hacé dos consultas: después de la segunda tiene que aparecer **Consultas de hoy** con la fecha y la hora en que vuelven. Desde otra organización, la misma cuenta tiene que poder seguir consultando. Volvé el tope a su valor anterior.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Configurar el Asistente" href="/manual/asistente/configurar">Clave, modelo y topes.</Card>
+  <Card title="Hacer una consulta" href="/manual/asistente/preguntar">Volver al chat.</Card>
+</CardGroup>

@@ -3,47 +3,91 @@ title: "Tomar, responder y pasar un chat"
 sidebarTitle: "Atender un chat"
 description: "Seguí una consulta desde el primer mensaje hasta que queda resuelta."
 orden: 1
+icon: "messages-square"
 ---
 
 ## Dónde está
 
-En **WhatsApp → Chats**, elegí la bandeja que corresponde a la persona que escribió.
+| Pantalla | Quién la ve |
+|---|---|
+| **WhatsApp › Chats**, bandeja **Clientes** | quien tiene **Atender clientes** |
+| **WhatsApp › Chats**, bandeja **Internos** | quien tiene **Atender internos** |
+
+El número junto a **WhatsApp** en el menú cuenta los chats sin tomar de las bandejas que podés ver.
 
 <Frame caption="La bandeja de clientes muestra las conversaciones y quién las atiende.">
   <img src="/manual/whatsapp/img/chats.jpg" alt="La bandeja de clientes muestra las conversaciones y quién las atiende." />
 </Frame>
 
+En la compu podés contraer el menú con los tres chevrones junto a **Inicio**. **WhatsApp** sigue marcado y su panel queda abierto. La flecha del borde cierra solo el panel.
+
 ## Antes de empezar
 
-Necesitás acceso a esa bandeja y un número operativo. Para pruebas, usá una conversación y un destinatario autorizados. Revisá la hora del último mensaje entrante.
+Necesitás el permiso de esa bandeja y un número conectado. Cada bandeja se ve entera: los equipos ordenan a quién le llega cada chat y sirven de filtro (**Equipo: todos**, y **Todos**, **Sin tomar** o **Míos**).
 
 ## Paso a paso
 
-1. Abrí la conversación, leé los últimos mensajes y verificá si otra persona ya la está atendiendo.
-2. Elegí **Tomar** y comprobá que quedaste a cargo antes de responder.
-3. Escribí la respuesta o elegí **Enviar formulario**. Si el formulario pide ubicación antes de abrirse, esperá a que llegue.
-4. Para derivar la consulta, elegí **Pasar** y el destino. Si la terminaste, usá **Marcar como resuelta**.
+<Steps>
+  <Step title="Abrí la conversación">
+    Leé los últimos mensajes. Arriba ves si alguien ya la atiende.
+  </Step>
+  <Step title="Tomala">
+    Tocá **Tomar**. Si escribís sin tomarla, al mandar la tomás igual.
+  </Step>
+  <Step title="Respondé">
+    Escribí en **Mensaje** y tocá **Enviar**. Para dejar algo solo para el equipo, usá **Nota interna**: nunca le llega a la persona. Podés adjuntar un archivo con **Adjuntar un archivo** o mandar un formulario con **Enviar formulario**.
+  </Step>
+  <Step title="Pasala o terminá">
+    Para derivarla, tocá **Pasar** y elegí un equipo o una persona. Si tu organización tiene el Asistente, el menú del chat ofrece además **Marcar como resuelta**, que cuenta para la regla de retorno al asistente de la bandeja.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-Tomar asigna la atención. Pasar cambia quién debe continuar. Enviar un formulario deja un envío que puede esperar respuesta. Para confirmar que se guardó, buscá la respuesta y su número en Formularios con una cuenta autorizada.
+- **Tomar** te deja como responsable: los demás ven **Lo atiende** con tu nombre.
+- **Pasar a un equipo** deja el chat sin tomar en ese equipo; **pasar a una persona** se lo deja tomado a ella.
+- La conversación termina sola 24 horas después del último mensaje de la persona. Si vuelve a escribir, pasa otra vez por el bot y queda sin tomar en el equipo que elija.
 
 ## Comportamientos no obvios
 
-- **Pasaron 24 horas**. Fuera de la ventana desde el último mensaje entrante se necesita una plantilla aprobada y las condiciones de envío del número.
-- **Sin confirmar**. Verificá el chat en el teléfono antes de repetir el envío. Marcarlo como revisado no lo reenvía.
-- Si se están descargando archivos, esperá el resultado antes de pedirle otra carga a la persona.
+<AccordionGroup>
+  <Accordion title="Pasaron 24 horas">
+    WhatsApp solo deja mandarle una plantilla aprobada. Tocá **Elegir plantilla** y mandale una; cuando conteste, podés volver a escribirle por 24 horas. Si en esas 24 horas te contesta la plantilla, el chat sigue con vos, sin pasar por el bot.
+  </Accordion>
+  <Accordion title="Sin confirmar">
+    WhatsApp no confirmó si el mensaje salió. Mirá el chat en el teléfono antes de mandarlo de nuevo: no se repite solo. **Marcar como revisado** deja constancia y no lo reenvía.
+  </Accordion>
+  <Accordion title="Enviado desde el celular">
+    Si el número también se usa en la app WhatsApp Business del celular, lo que se responde desde ahí aparece en el chat con esa marca y cuenta como respuesta.
+  </Accordion>
+  <Accordion title="Si te sacan el permiso">
+    Si te suspenden, te quitan de la organización o tu rol pierde el permiso de una bandeja, los chats que tenías tomados en esa bandeja vuelven a **Sin tomar** de su equipo.
+  </Accordion>
+  <Accordion title="Fotos, audios y documentos">
+    Lo que manda la persona se baja solo: mientras tanto ves **Bajando la foto…** (o el audio, el video o el documento).
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **No hay a quién pasarlo**. Revisá quién está disponible en el equipo.
-- **Hay un envío pendiente en esta conversación.** Revisá el envío anterior.
-- **No tenés permiso para ver las respuestas de este formulario.** La atención del chat y el acceso a respuestas se autorizan por separado.
+| Mensaje | Qué hacer |
+|---|---|
+| «No pudimos tomar el chat: *Nombre* lo tomó antes.» | Ya lo atiende otra persona. Pedile que te lo pase. |
+| «No pudimos mandar tu mensaje: *Nombre* tomó el chat antes.» | Tu mensaje no salió. |
+| «Pasaron 24 horas» | Mandá una plantilla con **Elegir plantilla**. |
+| «Número desconectado» | Pedile a quien administra WhatsApp que lo conecte de nuevo. |
+| «Número para reconectar» | Pedile a quien administra WhatsApp que reconecte el número. |
+| «Sin medio de pago» | Ya se usaron los mensajes gratis del mes: falta el medio de pago en Meta. |
+| «No hay a quién pasarlo» | Nadie del equipo está activo con permiso para esa bandeja. |
+| «Hay un envío pendiente en esta conversación.» | Esperá que se confirme el formulario anterior. |
+| «No tenés permiso para ver las respuestas de este formulario.» | Atender el chat y ver respuestas son permisos distintos. |
 
 ## Para probar
 
-Dos agentes abren el mismo chat libre. Uno lo toma y el otro intenta tomarlo desde la vista anterior. Comprobá que se conserve un solo responsable y que el segundo se entere del cambio. Repetí la consulta después de pasar el chat.
+- Con Chats abierto, contraé el menú y revisá el contador del panel. Navegá con Tab y comprobá que el foco se vea sobre el fondo grafito y el blanco. En el teléfono, verificá el acceso desde la barra inferior.
+
+Dos personas abren el mismo chat sin tomar. La primera toca **Tomar**; la segunda toca **Tomar** desde su pantalla: tiene que ver «No pudimos tomar el chat: *Nombre* lo tomó antes.» y el chat queda con un solo responsable.
 
 ## Seguí con
 
-[Ver la respuesta de un formulario](/manual/formularios/respuestas) · [Revisar envíos](/manual/whatsapp/difusiones)
+[Contactos](/manual/whatsapp/contactos) · [Plantillas](/manual/whatsapp/plantillas) · [Ver la respuesta de un formulario](/manual/formularios/respuestas)

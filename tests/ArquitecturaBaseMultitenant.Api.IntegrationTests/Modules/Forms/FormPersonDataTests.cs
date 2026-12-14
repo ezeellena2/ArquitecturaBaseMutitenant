@@ -64,6 +64,33 @@ public sealed partial class FormPersonDataTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Eight_creations_at_once_with_one_place_left_only_one_fits()
+    {
+        // KAN-675: con 19 datos activos queda un solo lugar y ocho altas llegan a la vez; el bloqueo de las definiciones
+        // serializa el conteo, así que una entra y el resto recibe TooMany.
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Dato veinte x8");
+        owner.Dispose();
+        for (var index = 1; index < FormPersonDataDefinition.MaxActive; index++)
+            Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text($"Dato {index}"), Ct)));
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var tasks = Enumerable.Range(0, 8).Select(index => Task.Run(async () =>
+        {
+            await start.Task;
+            return await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text($"Nuevo {index}"), Ct));
+        }, Ct)).ToArray();
+        start.SetResult();
+        var results = await Task.WhenAll(tasks);
+
+        Assert.Single(results, result => result.IsSuccess);
+        Assert.All(results.Where(result => result.IsFailure),
+            result => Assert.Equal(FormPersonDataErrors.TooManyCode, result.Error.Code));
+        var active = Value(await RunAsync(tenantId, ownerId, service => service.ListAsync(
+            new ListFormPersonDataRequest { Status = FormPersonDataStatusFilter.Active, PageSize = 50 }, Ct)));
+        Assert.Equal(FormPersonDataDefinition.MaxActive, active.TotalCount);
+    }
+
+    [Fact]
     public async Task Reactivating_the_twenty_first_data_item_is_too_many_and_deactivating_one_frees_its_place()
     {
         var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Dato veintiuno");

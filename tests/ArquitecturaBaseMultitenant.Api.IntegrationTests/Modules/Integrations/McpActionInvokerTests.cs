@@ -85,6 +85,25 @@ public sealed class McpActionInvokerTests
     }
 
     [Fact]
+    public async Task A_write_cut_by_the_statement_timeout_releases_the_key_so_the_retry_creates_once()
+    {
+        var definition = Action("roles.create", "POST api/roles", AssistantActionKind.Create, AssistantActionEffect.None);
+        var source = new Source(definition);
+        var writer = new Writer(definition.SaveRoute) { FailNext = new StatementTimeout() };
+        var store = new Store();
+        var invoker = Create(source, writer, store);
+        var arguments = ArgumentsOf(definition);
+
+        await Assert.ThrowsAsync<StatementTimeout>(() =>
+            invoker.InvokeAsync(source, definition, ToolName(definition), arguments, new Caller(), Ct));
+        var retry = await invoker.InvokeAsync(source, definition, ToolName(definition), arguments, new Caller(), Ct);
+
+        Assert.True(retry.IsSuccess, retry.IsFailure ? retry.Error.Code : null);
+        Assert.Equal(1, writer.Commits);
+        Assert.Equal(1, store.Releases);
+    }
+
+    [Fact]
     public async Task A_stale_version_leaves_the_writer_uninvoked()
     {
         var definition = Action("roles.edit", "PUT api/roles/{id}", AssistantActionKind.Edit, AssistantActionEffect.None);
@@ -153,8 +172,10 @@ public sealed class McpActionInvokerTests
         public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,
             CancellationToken cancellationToken) where TService : notnull =>
             work((TService)(object)new IAssistantActionSource[] { source }, cancellationToken);
-        public bool IsStatementTimeout(Exception exception) => false;
+        public bool IsStatementTimeout(Exception exception) => exception is StatementTimeout;
     }
+
+    private sealed class StatementTimeout : Exception;
 
     private sealed class CurrentIntegration : ICurrentUser
     {
@@ -199,9 +220,17 @@ public sealed class McpActionInvokerTests
         public IReadOnlyList<string> SaveRoutes { get; } = [route];
         internal int Writes { get; private set; }
         internal IdempotentRequestContext? Binding { get; set; }
+        internal Exception? FailNext { get; set; }
+        internal int Commits { get; private set; }
         public Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken ct)
         {
             Writes++;
+            if (FailNext is { } failure)
+            {
+                FailNext = null;
+                throw failure;
+            }
+            Commits++;
             var receipt = IntegrationWriteReceipts.RoleCreated(TargetId);
             Binding?.CommitBinding(receipt.Reference.Kind, receipt.Reference.Id);
             return Task.FromResult<Result<McpActionWriteResult>>(McpActionWriteResult.FromReceipt(receipt));
@@ -211,26 +240,36 @@ public sealed class McpActionInvokerTests
     private sealed class Store : IIdempotencyStore, IDurableIdempotencyService
     {
         private IdempotentReference? _reference;
+        private bool _reserved;
         internal (Guid? Tenant, Guid Actor, Guid Key, string Route) Scope { get; private set; }
+        internal int Releases { get; private set; }
 
         public Task<IdempotencyReservation> ReserveAsync(Guid? tenantId, Guid userId, Guid key, string bodyHash, string route,
             CancellationToken ct)
         {
             Scope = (tenantId, userId, key, route);
-            return Task.FromResult(_reference is { } reference
-                ? new IdempotencyReservation(Key, IdempotencyReservationState.Replay, reference.StatusCode, Reference: reference)
-                : new IdempotencyReservation(Key, IdempotencyReservationState.Reserved));
+            if (_reference is { } reference)
+                return Task.FromResult(new IdempotencyReservation(Key, IdempotencyReservationState.Replay, reference.StatusCode, Reference: reference));
+            if (_reserved) return Task.FromResult(new IdempotencyReservation(Key, IdempotencyReservationState.InProgress));
+            _reserved = true;
+            return Task.FromResult(new IdempotencyReservation(Key, IdempotencyReservationState.Reserved));
         }
 
         public Task CompleteReferenceAsync(Guid id, IdempotentReference reference, CancellationToken cancellationToken)
         {
             _reference = reference;
+            _reserved = false;
             return Task.CompletedTask;
         }
 
         public Task CompleteAsync(Guid id, int statusCode, string responseBody, string? responseLocation, CancellationToken ct) =>
             throw new InvalidOperationException("The global store cannot hold tool output.");
-        public Task ReleaseAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
+        public Task ReleaseAsync(Guid id, CancellationToken ct)
+        {
+            Releases++;
+            _reserved = false;
+            return Task.CompletedTask;
+        }
         public Task<int> CleanupExpiredAsync(CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Result<IdempotentReference?>> ValidateAsync(IdempotentRequest request, CancellationToken ct) =>

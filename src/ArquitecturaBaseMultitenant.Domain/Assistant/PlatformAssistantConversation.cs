@@ -1,6 +1,8 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
-public sealed class PlatformAssistantConversation : AssistantConversationBase
+public sealed class PlatformAssistantConversation : AssistantConversationBase, IGrowsWithoutBound
 {
     private PlatformAssistantConversation() { }
     public PlatformAssistantConversationActivity Activity { get; private set; } = null!;

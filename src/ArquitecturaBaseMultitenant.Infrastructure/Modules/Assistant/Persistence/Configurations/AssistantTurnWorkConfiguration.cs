@@ -30,6 +30,12 @@ internal sealed class AssistantTurnWorkConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(row => new { row.CreatedAtUtc, row.Id }).HasDatabaseName("IX_AssistantTurnWorks_Open")
             .HasFilter("\"Status\" = 'Pending' OR \"Status\" = 'Running'");
         builder.HasIndex(row => new { row.OwnerUserId, row.ScopeTenantId, row.Id });
+        // KAN-708: los lugares de las consultas del Inicio se cuentan por organización y por clave, solo sobre lo abierto.
+        const string OpenHome = "\"ChannelId\" IS NULL AND (\"Status\" = 'Pending' OR \"Status\" = 'Running')";
+        builder.HasIndex(row => new { row.ScopeTenantId, row.CreatedAtUtc, row.Id }).HasDatabaseName("IX_AssistantTurnWorks_OpenByScope")
+            .HasFilter(OpenHome);
+        builder.HasIndex(row => new { row.Funding, row.CreatedAtUtc, row.Id }).HasDatabaseName("IX_AssistantTurnWorks_OpenByFunding")
+            .HasFilter(OpenHome);
         builder.HasIndex(row => new { row.ScopeTenantId, row.OwnerUserId, row.ChannelId, row.ChannelConversationId })
             .HasDatabaseName("IX_AssistantTurnWorks_ActiveChannel").IsUnique().AreNullsDistinct(false)
             .HasFilter(""" "ChannelId" IS NOT NULL AND ("Status" = 'Pending' OR "Status" = 'Running') """);

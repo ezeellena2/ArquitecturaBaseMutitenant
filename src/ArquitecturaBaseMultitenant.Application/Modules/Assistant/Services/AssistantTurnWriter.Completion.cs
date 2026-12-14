@@ -6,6 +6,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed partial class AssistantTurnWriter
 {
+    private async Task<Result> FailWithoutContentAsync(IAssistantTurn turn, AssistantTurnWork work, CancellationToken ct)
+    {
+        turn.Finish("Failed"); work.Finish("Failed");
+        await turns.FinishMessageStatusAsync(Owner, Access, turn, "Failed", ct);
+        await turns.SetSnapshotAsync(Owner, Access, turn.BindingId, null, ct);
+        return Result.Success();
+    }
+
     internal async Task<Result> CompleteAsync(Guid id, Guid lease, string status, string? code, CancellationToken ct)
     {
         // Final accounting does not depend on live permission/feature/notice. It uses the admitted binding.
@@ -36,6 +44,8 @@ internal sealed partial class AssistantTurnWriter
         if (completed.IsFailure) return completed;
         work.Finish(status);
         signals.StageNotice(Owner, id);
+        // KAN-708: el lugar que deja lo toma la que espera.
+        await signals.WakeAfterFinishAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         // Deletion can race a provider callback; no deleted content is reconstructed.
         if (!mayWriteContent) return Result.Success();
         var safe = await privacy.CheckAsync(Owner, [], ct);
@@ -43,24 +53,12 @@ internal sealed partial class AssistantTurnWriter
         var turn = await turns.GetAsync(Owner, Access, id, true, ct);
         if (turn is null) return Result.Success();
         var allowed = await policy.AuthorizeAsync(ct);
-        if (allowed.IsFailure)
-        {
-            // Only technical terminal metadata changes after revocation; do not read partial chat for a new snapshot.
-            turn.Finish("Failed"); work.Finish("Failed");
-            await turns.FinishMessageStatusAsync(Owner, Access, turn, "Failed", ct);
-            await turns.SetSnapshotAsync(Owner, Access, turn.BindingId, null, ct);
-            return Result.Success();
-        }
+        // Only technical terminal metadata changes after revocation; do not read partial chat for a new snapshot.
+        if (allowed.IsFailure) return await FailWithoutContentAsync(turn, work, ct);
         var binding = await durable.GetByIdAsync(Owner, Access, turn.BindingId, ct);
         if (binding?.SnapshotJson is null) return Result.Success();
         var safeSubjects = await privacy.CheckAsync(Owner, binding.SubjectUserIds, ct);
-        if (safeSubjects.IsFailure)
-        {
-            turn.Finish("Failed"); work.Finish("Failed");
-            await turns.FinishMessageStatusAsync(Owner, Access, turn, "Failed", ct);
-            await turns.SetSnapshotAsync(Owner, Access, turn.BindingId, null, ct);
-            return Result.Success();
-        }
+        if (safeSubjects.IsFailure) return await FailWithoutContentAsync(turn, work, ct);
         await turns.CheckpointMessageAsync(Owner, Access, turn, null, status, ct);
         turn.Finish(status);
         var messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.AssistantMessageId],
@@ -89,6 +87,7 @@ internal sealed partial class AssistantTurnWriter
         if (completed.IsFailure) return completed;
         work.Finish("Failed");
         signals.StageNotice(owner, id);
+        await signals.WakeAfterFinishAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         var turn = await turns.GetAsync(owner, work.Access, id, true, ct);
         if (turn is not null)
         {

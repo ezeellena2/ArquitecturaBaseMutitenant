@@ -1,13 +1,14 @@
 ---
-title: "Preparar una difusión y leer los resultados"
-sidebarTitle: "Plantillas y difusiones"
-description: "Revisá qué se va a mandar, a quién y cómo distinguir pendientes de entregas."
+title: "Mandar una difusión y leer los resultados"
+sidebarTitle: "Difusiones"
+description: "Mandá una promoción a los contactos que la aceptan y entendé qué pasó con cada uno."
 orden: 2
+icon: "megaphone"
 ---
 
 ## Dónde está
 
-En **WhatsApp**, revisá **Plantillas** y después **Difusiones → Nueva difusión**.
+**WhatsApp › Difusiones**, con el permiso **Mandar difusiones**. **Nueva difusión** abre el formulario.
 
 <Frame caption="Revisá el estado y los resultados de las difusiones.">
   <img src="/manual/whatsapp/img/difusiones.jpg" alt="Revisá el estado y los resultados de las difusiones." />
@@ -15,32 +16,69 @@ En **WhatsApp**, revisá **Plantillas** y después **Difusiones → Nueva difusi
 
 ## Antes de empezar
 
-Necesitás permiso para gestionar la difusión, un número habilitado y una plantilla aprobada. Para revisar el circuito sin contactar a nadie, detenete en la vista previa y consultá una difusión de prueba existente.
+- Una plantilla de **Marketing** aprobada por Meta, creada en la app ([Plantillas](/manual/whatsapp/plantillas)).
+- Un número conectado con medio de pago en Meta.
+- Contactos que aceptan promociones ([Contactos](/manual/whatsapp/contactos)).
 
 ## Paso a paso
 
-1. Verificá el estado de la plantilla. **Mandar a Meta** solicita la revisión de la plantilla.
-2. En **Nueva difusión**, elegí el número, la plantilla y los destinatarios. Revisá los valores que reemplazan las variables.
-3. En **Vista previa**, compará cantidad y destinatarios con la selección esperada. Revisá la fecha si vas a programarla.
-4. Solo para un envío autorizado, confirmá el envío o la programación. Abrí **Resultados** y revisá cada destinatario.
+<Steps>
+  <Step title="Elegí qué mandar">
+    En **Nueva difusión**, escribí el **Nombre** y elegí la **Plantilla**. Completá sus variables.
+  </Step>
+  <Step title="Elegí a quién">
+    En **Destinatarios**, **Todos los que aceptan** o **Una etiqueta**.
+  </Step>
+  <Step title="Elegí cuándo">
+    En **Cuándo**, **Ahora** o **Programar** con **Fecha y hora**.
+  </Step>
+  <Step title="Revisá y confirmá">
+    La **Vista previa** muestra el mensaje con el botón **No recibir más**, cuántos contactos la reciben y el **Costo estimado, según los precios de Meta**. Tocá **Mandar** o **Programar** y confirmá.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-**Entregados** y **Leídos** cuentan confirmaciones diferentes. **Sin confirmar** deja el envío en duda. Evitá sumar esos casos a los fallidos o repetirlos por tu cuenta.
+La difusión aparece en la lista como **Programada** o **Enviando**, y después **Enviada**. En su detalle, **Resultados** cuenta **Mandados**, **Entregados**, **Leídos**, **Respondieron**, **Se dieron de baja**, **No llegaron** y **Sin confirmar**, y la tabla muestra el estado de cada contacto.
 
 ## Comportamientos no obvios
 
-Si la difusión está pausada, consultá **Por qué está pausada**. Cuando se resuelva el problema del número, elegí **Reanudar** en la difusión pendiente. Crear otra con la lista original puede duplicar envíos.
+<AccordionGroup>
+  <Accordion title="Solo a quienes aceptan promociones">
+    Los destinatarios se fijan al crearla, y al mandar se vuelve a mirar el consentimiento: quien se dio de baja en el medio no la recibe.
+  </Accordion>
+  <Accordion title="La baja">
+    Tocar **No recibir más**, o contestar solo «baja», «stop» o «no recibir más», da de baja al contacto de las promociones. Una respuesta en los 7 días siguientes cuenta en **Respondieron**.
+  </Accordion>
+  <Accordion title="Pausada">
+    Si el número necesita reconectarse, Meta lo restringió, falta el medio de pago o deja de estar disponible, la difusión queda **Pausada**. Tocá **Por qué está pausada**, resolvé el número y, en el ⋮ de la difusión, tocá **Reanudar**. No crees otra: duplicarías los envíos.
+  </Accordion>
+  <Accordion title="Sin confirmar">
+    WhatsApp no confirmó si le llegó. No se repite solo y no cuenta como mandado ni como «No llegó».
+  </Accordion>
+  <Accordion title="Una plantilla que Meta pasó a Marketing">
+    Una plantilla creada como Utilidad que Meta pasó después a Marketing no tiene el botón para darse de baja, así que no sirve para difusiones.
+  </Accordion>
+  <Accordion title="Cancelar">
+    **Cancelar difusión** vale mientras está programada o pausada: lo que falta no se manda. Para repetirla, **Duplicar**.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Todavía no hay plantillas**. Revisá el número seleccionado y si hay plantillas disponibles.
-- **Todavía no hay destinatarios**. Verificá la selección antes de programar.
+| Mensaje | Qué hacer |
+|---|---|
+| «Ninguno de esos contactos acepta promociones.» | Elegí otra etiqueta o revisá los consentimientos en Contactos. |
+| «Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.» | Creá una plantilla de Marketing. |
+| «Meta todavía no aprobó esa plantilla.» | Esperá la aprobación en Plantillas. |
+| «Esa difusión ya no se puede cancelar.» | Ya salió entera o ya estaba cancelada. |
+| «Solo podés reanudar una difusión que está en pausa.» | Recargá la lista: puede que ya se haya reanudado. |
+| «Sin tarifa disponible» | No hay tarifas de Meta cargadas para estimar el costo: avisale a Plataforma. |
 
 ## Para probar
 
-Inspeccioná una difusión de prueba con resultados distintos. Contrastá los totales con el detalle por destinatario. Un envío sin confirmar no debe aparecer como entrega confirmada. Comprobá que cancelar la preparación antes de confirmar no inicie un envío.
+Con dos contactos de prueba que aceptan promociones y uno que no, creá una difusión a **Todos los que aceptan**: la vista previa tiene que decir 2 contactos. Después de mandarla, uno de ellos toca **No recibir más**: en **Resultados** aparece en **Se dieron de baja** y su ficha dice «Se dio de baja de las promociones».
 
 ## Seguí con
 
-[Consultar el estado del número](/manual/whatsapp/index)
+[Plantillas](/manual/whatsapp/plantillas) · [Contactos](/manual/whatsapp/contactos) · [Conectar un número](/manual/whatsapp/conectar-un-numero)

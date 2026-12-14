@@ -58,6 +58,10 @@ internal sealed class AssistantSettingsWriter(IAssistantSettingsRepository repos
         changes.AddCount("assistant.maxReplyLength", row.MaxReplyLength, request.MaxReplyLength ?? row.MaxReplyLength);
         changes.AddCount("assistant.maxRepliesPerDay", row.MaxRepliesPerDay, request.MaxRepliesPerDay ?? row.MaxRepliesPerDay);
         changes.AddCount("assistant.maxFormOffersPerDay", row.MaxFormOffersPerDay, request.MaxFormOffersPerDay ?? row.MaxFormOffersPerDay);
+        changes.AddCount("assistant.maxConcurrentTurnsPerOrganization", row.MaxConcurrentTurnsPerOrganization,
+            request.MaxConcurrentTurnsPerOrganization ?? row.MaxConcurrentTurnsPerOrganization);
+        changes.AddCount("assistant.maxConcurrentPlatformKeyTurns", row.MaxConcurrentPlatformKeyTurns,
+            request.MaxConcurrentPlatformKeyTurns ?? row.MaxConcurrentPlatformKeyTurns);
         changes.AddEnum("assistant.effort", Enum.Parse<AssistantEffort>(row.Effort), request.Effort!.Value);
         changes.AddBoolean("assistant.modelSelectionChanged", false,
             row.DefaultModelId != request.DefaultModelId || !row.AllowedModelIds.Order().SequenceEqual(allowedIds.Order()));
@@ -67,6 +71,7 @@ internal sealed class AssistantSettingsWriter(IAssistantSettingsRepository repos
         row.Update(request.DefaultModelId!.Value, allowedIds.ToArray(), request.Effort.Value.ToString(),
             request.DailyMessageLimit!.Value, request.MonthlyOrganizationBudget!, personalBudget, request.PersonalEnabled!.Value, request.RetentionDays!.Value);
         row.UpdateAgentMaximums(request.MaxReplyLength, request.MaxRepliesPerDay, request.MaxFormOffersPerDay);
+        row.UpdateTurnPlaces(request.MaxConcurrentTurnsPerOrganization, request.MaxConcurrentPlatformKeyTurns);
         if (request.KeyAction == AssistantKeyAction.Replace) row.ReplaceKey(protector.ProtectPlatform(request.ApiKey!), Suffix(request.ApiKey!));
         if (request.KeyAction == AssistantKeyAction.Clear || discard) row.ReplaceKey(null, null);
         (await repository.FindPlatformIssueAsync(ct))?.Record(null, clock.GetUtcNow().UtcDateTime);

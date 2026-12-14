@@ -1,0 +1,88 @@
+---
+title: "Buscar una cuenta y actuar sobre ella"
+sidebarTitle: "Cuentas"
+description: "Revisá el estado de una cuenta y suspendela, reactivala, cerrá sus sesiones o pedí borrarla."
+orden: 5
+icon: "users"
+---
+
+**Cuentas** reúne a todas las personas y operadores del servicio. Desde acá ves si una cuenta puede entrar, con qué métodos y en qué organizaciones está, y podés frenarla si hace falta.
+
+## Dónde está
+
+**Plataforma → Cuentas**. Buscá por nombre, correo o teléfono, y filtrá por **Tipo** (**Personas** u **Operadores**) y por **Estado**. Tocá una cuenta para abrir su ficha.
+
+<Frame caption="Revisá el estado de una cuenta y suspendela, reactivala, cerrá sus sesiones o pedí borrarla.">
+  <img src="/manual/plataforma/img/cuentas.jpg" alt="Revisá el estado de una cuenta y suspendela, reactivala, cerrá sus sesiones o pedí borrarla." />
+</Frame>
+
+## Antes de empezar
+
+1. Para consultar necesitás **Ver cuentas**; para actuar, **Administrar cuentas**. El **Historial de seguridad** de la ficha pide además **Ver la auditoría**.
+2. Confirmá que es la cuenta correcta: compará el correo o el teléfono, sus **Métodos de ingreso** y sus **Organizaciones**.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Encontrá la cuenta">
+    Buscala y mirá su **Estado**.
+  </Step>
+  <Step title="Elegí la acción">
+    Desde el menú de la fila o desde la ficha: **Suspender**, **Reactivar**, **Cerrar sus sesiones** o **Borrar la cuenta**.
+  </Step>
+  <Step title="Escribí el motivo y confirmá">
+    Leé qué va a pasar, escribí el **Motivo** y confirmá. Si te lo pide, confirmá con el código de tu app.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+| Acción | Qué le pasa a la cuenta | ¿Le avisamos? |
+|---|---|---|
+| **Suspender** | No entra como persona ni en sus organizaciones, y se cierran sus sesiones. Sus organizaciones siguen funcionando para el resto. | No |
+| **Reactivar** | Vuelve a entrar con los mismos roles. Si tenía un borrado pedido, vuelve a quedar **Por borrar**. | No |
+| **Cerrar sus sesiones** | Tiene que volver a ingresar en todos sus dispositivos. No cambia nada más. | No |
+| **Borrar la cuenta** | Queda **Por borrar** y se cierran sus sesiones. Tiene 30 días para cancelarlo ingresando; después se borra. | Sí, por todos sus métodos, sin el motivo |
+
+Los estados que vas a ver: **Activas**, **Suspendidas**, **Necesitan recuperación** (no le queda ningún método que sirva para entrar), **Por borrar**, **Borradas**, **Invitación pendiente** e **Invitación vencida** (operadores que todavía no entraron).
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="La plataforma no puede cancelar un borrado">
+    Solo la persona lo cancela, ingresando antes de la fecha. Si la cuenta estaba suspendida, sigue suspendida con la fecha de borrado y no puede cancelarlo.
+  </Accordion>
+  <Accordion title="El único Dueño de una organización no se borra">
+    Si la persona es el único Dueño de una organización que no está cerrada, el borrado queda bloqueado. Primero la organización tiene que sumar otro Dueño, o la plataforma tiene que cerrarla.
+  </Accordion>
+  <Accordion title="Dos operadores a la vez">
+    Si dos operadores suspenden la misma cuenta al mismo tiempo, uno lo logra y el otro ve que la cuenta ya no se puede cambiar a ese estado.
+  </Accordion>
+  <Accordion title="«Necesita recuperación»">
+    Pasa, por ejemplo, cuando su único correo era de una organización que la dio de baja. La persona puede pedir [Recuperar su cuenta](/manual/identidad/recuperar-tu-cuenta), y el pedido llega a [Recuperaciones](/manual/plataforma/recuperaciones).
+  </Accordion>
+  <Accordion title="Los datos se ven tapados">
+    En la ficha, los métodos se ven tapados (por ejemplo, «•••• 4521»). La columna **Sirve para ingresar** dice si ese método sirve hoy para entrar: un WhatsApp verificado no sirve si el canal está apagado.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «No se puede cambiar la cuenta a ese estado.» | Otro operador ya la cambió. Volvé a abrir la cuenta. |
+| «Esa cuenta ya está por borrarse.» | Ya tiene un borrado pedido. Mirá la fecha en la ficha. |
+| «Es el único Dueño de *organización*. Primero la organización tiene que sumar otro Dueño, o la plataforma tiene que cerrarla.» | Resolvé primero la organización. |
+| «No podés aplicar este cambio sobre tu propia cuenta.» | Pedíselo a otro operador. |
+| «Ninguna cuenta coincide con los filtros» | Tocá **Limpiar filtros** y revisá lo que escribiste. |
+
+## Para probar
+
+Con una cuenta de prueba abierta en otra pestaña, suspendela desde Plataforma: la otra pestaña pierde la sesión y al ingresar ve «Tu cuenta está suspendida.». Reactivala y comprobá que vuelve a entrar con los mismos roles. Después pedí borrarla y comprobá que figura **Por borrar** con su fecha.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Operadores" href="/manual/plataforma/operadores">Permisos y autenticador de un operador.</Card>
+  <Card title="Borrar tu cuenta" href="/manual/identidad/borrar-tu-cuenta">Lo que ve la persona durante el plazo.</Card>
+</CardGroup>

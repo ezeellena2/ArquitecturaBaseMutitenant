@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Api.RequestContext;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -129,6 +130,7 @@ public sealed partial class BusinessFormRecordsController(IFormRecordQueryServic
         (await records.GetNavigationAsync(id, recordId, request.ToRequest(), cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/export")]
+    [LongRunningStatements]
     [HasPermission(Permissions.Forms.RecordsExport)]
     [ProducesResponseType<byte[]>(200, Spreadsheet)]
     [ProducesProblem(400)]

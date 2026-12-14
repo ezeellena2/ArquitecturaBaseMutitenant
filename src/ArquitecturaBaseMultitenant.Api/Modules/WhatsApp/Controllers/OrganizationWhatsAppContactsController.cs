@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Api.RequestContext;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
@@ -125,6 +126,7 @@ public sealed class OrganizationWhatsAppContactsController(IWhatsAppContactServi
     private const long MaxImportRequestBytes = SpreadsheetLimits.MaxRequestBytes;
 
     [HttpPost("import/preview")]
+    [LongRunningStatements]
     [RequestSizeLimit(MaxImportRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxImportRequestBytes)]
     [Consumes("multipart/form-data")]
@@ -140,6 +142,7 @@ public sealed class OrganizationWhatsAppContactsController(IWhatsAppContactServi
         .ToActionResult(this);
 
     [HttpPost("import")]
+    [LongRunningStatements]
     [Idempotent]
     [RequestSizeLimit(MaxImportRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxImportRequestBytes)]

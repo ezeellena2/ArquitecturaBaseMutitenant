@@ -15,9 +15,11 @@ const githubBlob = 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blo
 export const sections = [
   { tab: 'Desarrollo', groups: [
     { group: 'Desarrollo', dir: 'architecture', pages: ['architecture/README'] },
-    { group: 'Arquitectura', dir: 'architecture', pages: ['architecture/backend', 'architecture/multitenancy', 'architecture/datos-de-referencia', 'architecture/estandares', 'architecture/arbol'] },
-    { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/hangfire', 'architecture/wolverine'] },
-    { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio', 'features/organizaciones', 'features/roles', 'features/sitio-publico', 'features/plataforma'] },
+    { group: 'Arquitectura', dir: 'architecture', pages: ['architecture/backend', 'architecture/multitenancy',
+      { group: 'Datos de referencia', icon: 'globe', pages: ['architecture/datos-de-referencia', 'architecture/datos-de-referencia-monedas', 'architecture/datos-de-referencia-paises', 'architecture/datos-de-referencia-zonas-horarias', 'architecture/datos-de-referencia-culturas', 'architecture/datos-de-referencia-identificacion-fiscal'] },
+      'architecture/estandares', 'architecture/arbol'] },
+    { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/workers-y-consumo', 'architecture/limpiezas-y-retencion', 'architecture/hangfire', 'architecture/wolverine'] },
+    { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio', 'features/notificaciones', 'features/organizaciones', 'features/roles', 'features/sitio-publico', 'features/plataforma'] },
     { group: 'Módulos y contratos', dir: 'features', pages: ['features/formularios', 'features/whatsapp', 'features/asistente', 'features/reportes', 'features/mcp', 'features/contrato-http'] },
     { group: 'Recetas', dir: 'guides', pages: ['guides/leer-backend', 'guides/agregar-un-area', 'guides/permiso-nuevo', 'guides/prefijo-de-backend', 'guides/migracion', 'guides/agregar-una-accion-al-asistente', 'guides/agregar-una-herramienta-al-asistente', 'guides/e2e-whatsapp', 'guides/quitar-whatsapp', 'guides/quitar-formularios', 'guides/quitar-asistente', 'guides/quitar-integraciones'] },
     { group: 'Operación', dir: 'operations', first: [] },
@@ -27,6 +29,9 @@ export const sections = [
   { tab: 'Reglas', groups: [{ group: 'Reglas', dir: 'rules', first: ['README'], byIndex: true }] },
   { tab: 'Decisiones', groups: [{ group: 'Decisiones', dir: 'decisions', first: ['README'], byIndex: true }] },
 ];
+// La primera página de un subgrupo es su resumen: en el menú se llama «Resumen», bajo el nombre del subgrupo.
+const summaryPages = new Set(sections.flatMap(s => s.groups.flatMap(g => (g.pages ?? [])
+  .filter(p => typeof p !== 'string').map(p => p.pages[0]))));
 const publishedDirs = new Set(sections.flatMap(s => s.groups.map(g => g.dir)));
 // El manual (docs/manual/<área>/*.mdx) es la pestaña «Cómo funciona»: una carpeta por área, escrita
 // para quien usa el producto. Va en MDX tal cual (pasos, recuadros, tarjetas), sin escapar.
@@ -34,7 +39,7 @@ const manualDir = 'manual';
 // Las fichas conservan su URL y su contenido técnico. El enlace lleva a la tarea correspondiente.
 const manualForFeature = {
   identidad: 'identidad/index', personal: 'identidad/persona-o-empresa',
-  inicio: 'organizacion/index', organizaciones: 'organizacion/usuarios', roles: 'organizacion/roles',
+  inicio: 'identidad/inicio', notificaciones: 'identidad/avisos', organizaciones: 'organizacion/usuarios', roles: 'organizacion/roles',
   'sitio-publico': 'organizacion/pagina-publica', plataforma: 'plataforma/index',
   formularios: 'formularios/index', whatsapp: 'whatsapp/index', asistente: 'asistente/index',
   reportes: 'asistente/reportes', mcp: 'organizacion/integraciones',
@@ -51,10 +56,11 @@ export function manualGroups(root = docsRoot) {
         const src = fs.readFileSync(path.join(base, area, f), 'utf8');
         return { page: `${manualDir}/${area}/${f.slice(0, -4)}`, order: Number(frontmatterField(src, 'orden') ?? 99), title: frontmatterField(src, 'title') };
       }).sort((a, b) => a.order - b.order || a.page.localeCompare(b.page));
-      return { group: meta[0]?.title ?? area, order: Number(frontmatterField(fs.readFileSync(path.join(base, area, 'index.mdx'), 'utf8'), 'ordenArea') ?? 99), pages: meta.map(m => m.page) };
+      const index = fs.readFileSync(path.join(base, area, 'index.mdx'), 'utf8');
+      return { group: meta[0]?.title ?? area, icon: frontmatterField(index, 'iconoArea'), order: Number(frontmatterField(index, 'ordenArea') ?? 99), pages: meta.map(m => m.page) };
     })
     .sort((a, b) => a.order - b.order)
-    .map(({ group, pages }) => ({ group, pages }));
+    .map(({ group, icon, pages }) => (icon ? { group, icon, pages } : { group, pages }));
 }
 // Mintlify no publica los README.md: en la web cada README es la página índice de su carpeta.
 const webName = name => (name === 'README' ? 'index' : name);
@@ -124,7 +130,7 @@ export function convert(source, fileRel) {
   const withState = fileRel.startsWith('decisions/') ? withRule.replace(/^\*\*Estado:\*\* (.+)$/m, (_, rest) =>
     /^reemplazada/.test(rest) ? `<Warning>\n**Estado:** ${rest}\n</Warning>` : `<Info>\n**Estado:** ${rest}\n</Info>`) : withRule;
   const topic = fileRel.startsWith('decisions/') && title.match(/^ADR \d+ · (.+)$/)?.[1];
-  const sidebar = topic ? `sidebarTitle: ${JSON.stringify(topic)}\n` : '';
+  const sidebar = topic ? `sidebarTitle: ${JSON.stringify(topic)}\n` : summaryPages.has(fileRel.slice(0, -3)) ? 'sidebarTitle: "Resumen"\n' : '';
   const guide = fileRel.startsWith('features/') && manualForFeature[path.posix.basename(fileRel, '.md')];
   const links = guide
     ? `<Tip>¿Querés usar o probar esta función? [Ver el manual](/manual/${guide}) · [Recorridos de QA](/manual/pruebas/index)</Tip>\n\n`
@@ -175,8 +181,14 @@ export function referencePage(inventory) {
   return lines.join('\n');
 }
 
+// Una entrada de `pages` puede ser un subgrupo ({ group, icon, pages }): un tema amplio con una página por parte.
+const webPage = p => `${path.posix.dirname(p)}/${webName(path.posix.basename(p))}`;
+const subPages = pages => pages.flatMap(p => (typeof p === 'string' ? [p] : subPages(p.pages)));
+const navOf = pages => pages.flatMap(p => (typeof p === 'string'
+  ? (fs.existsSync(path.join(docsRoot, `${p}.md`)) ? [webPage(p)] : [])
+  : [{ group: p.group, ...(p.icon ? { icon: p.icon } : {}), pages: navOf(p.pages) }]));
 const pagesOf = ({ dir, first, pages }) => {
-  if (pages) return pages.filter(p => fs.existsSync(path.join(docsRoot, `${p}.md`))).map(p => `${path.posix.dirname(p)}/${webName(path.posix.basename(p))}`);
+  if (pages) return navOf(pages);
   const names = fs.readdirSync(path.join(docsRoot, dir)).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3));
   if (fs.existsSync(path.join(docsRoot, dir, 'configuracion.json')) && dir === path.posix.dirname(inventoryFile)) names.push('referencia');
   names.sort();
@@ -186,7 +198,7 @@ const pagesOf = ({ dir, first, pages }) => {
 // Una carpeta repartida en grupos con «pages» no puede dejar un documento fuera del menú.
 export function checkListed(groups, root = docsRoot) {
   for (const dir of new Set(groups.filter(g => g.pages).map(g => g.dir))) {
-    const listed = new Set(groups.filter(g => g.pages).flatMap(g => g.pages));
+    const listed = new Set(groups.filter(g => g.pages).flatMap(g => subPages(g.pages)));
     const missing = fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith('.md')).map(f => `${dir}/${f.slice(0, -3)}`).filter(p => !listed.has(p));
     if (missing.length) throw new Error(`falta en el menú: ${missing.join(', ')}`);
   }
@@ -219,11 +231,14 @@ export function build(outDir) {
     if (fs.existsSync(images)) fs.cpSync(images, path.join(outDir, area, 'img'), { recursive: true });
   }
   fs.copyFileSync(path.join(here, 'index.mdx'), path.join(outDir, 'index.mdx'));
+  // Los colores de cada área y los detalles del manual (Mintlify carga solo los .css de la raíz).
+  fs.copyFileSync(path.join(here, 'estilo.css'), path.join(outDir, 'estilo.css'));
   const config = {
     $schema: 'https://mintlify.com/docs.json',
     theme: 'mint',
     name: 'ArquitecturaBaseMultitenant',
     colors: { primary: '#2563EB', light: '#60A5FA', dark: '#1D4ED8' },
+    icons: { library: 'lucide' },
     navigation: {
       tabs: [
         { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] }, ...manual] },

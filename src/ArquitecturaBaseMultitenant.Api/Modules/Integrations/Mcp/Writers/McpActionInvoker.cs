@@ -88,6 +88,13 @@ internal sealed class McpActionInvoker(IEnumerable<IMcpActionWriter> writers, IC
             {
                 return await RejectAsync(reservation, RequestErrors.ConcurrencyConflict);
             }
+            catch (Exception exception) when (reservation is { } cut && binding.CommittedBinding is null
+                && readOnly.IsStatementTimeout(exception))
+            {
+                // El tope de la consulta deshizo la transacción: nada quedó guardado y la clave se libera para el reintento.
+                await store.ReleaseAsync(cut, CancellationToken.None);
+                throw;
+            }
             if (result.IsFailure) return await RejectAsync(reservation, result.Error);
             if (reservation is { } completed)
             {

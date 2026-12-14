@@ -98,6 +98,7 @@
   <data name="Roles.Role.PermissionIncluded" xml:space="preserve"><value>Ese permiso lo incluye otro que el rol sigue teniendo: quitá también el que lo incluye.</value></data>
   <data name="Roles.Role.Ambiguous" xml:space="preserve"><value>Ese nombre coincide con más de un rol: decí cuál.</value></data>
   <data name="General.ConcurrencyConflict" xml:space="preserve"><value>Otra persona cambió esto. Revisá la versión más reciente antes de guardar.</value></data>
+  <data name="General.QueryTimeout" xml:space="preserve"><value>La consulta tardó demasiado. Probá de nuevo en un momento.</value></data>
   <data name="Request.InProgress" xml:space="preserve"><value>La solicitud todavía se está procesando.</value></data>
   <data name="Request.IdempotencyKeyRequired" xml:space="preserve"><value>Falta la clave para identificar esta solicitud.</value></data>
   <data name="Request.IdempotencyKeyReused" xml:space="preserve"><value>Esta clave ya se usó para otra solicitud.</value></data>

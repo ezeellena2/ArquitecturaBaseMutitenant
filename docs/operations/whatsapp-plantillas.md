@@ -1,55 +1,40 @@
-# Plantillas de WhatsApp: cuándo y cómo crearlas
+# Plantillas de WhatsApp
 
-## Alcance vigente
+Las plantillas son los mensajes que Meta deja mandar fuera de las 24 horas posteriores al último mensaje de la persona. Un mensaje libre solo sale dentro de esa ventana: por eso el bot de ingreso no necesita plantilla para el botón «Entrar a mi cuenta», el registro ni la respuesta neutra al operador. Este documento cuenta las plantillas **del sistema**, que manda el número de Plataforma, y cómo cargarlas en Meta. La conducta del módulo está en [WhatsApp](../features/whatsapp.md#plantillas).
 
-La E8 usa **16 nombres: una Authentication y quince solicitadas como Utility**, en español e inglés. La invitación española está aprobada como Marketing y el usuario aceptó esa categoría ([ADR 0038](../decisions/0038-whatsapp-de-atencion.md)). Esto es inventario funcional, no una afirmación de que estén creadas o aprobadas en Meta. `codigo_ingreso` existe en la configuración de ArquitecturaBase; comprobar su estado e idiomas en la WABA de prueba antes de reutilizarlo. [ADR 0043](../decisions/0043-las-pantallas-dicen-si-hay-cuenta.md), [0045](../decisions/0045-mi-cuenta-sin-codigo-de-confirmacion.md) y [0049](../decisions/0049-precisiones-whatsapp-y-asistente.md) mandan sobre ejemplos viejos del lienzo.
+## Plantillas del sistema
 
-Meta exige plantilla aprobada para iniciar una conversación. Un mensaje libre solo se envía dentro de las 24 horas posteriores a una entrada real de la persona. El bot de ingreso responde en esa ventana: no necesita plantilla para el botón «Entrar a mi cuenta», el registro ni la respuesta neutra al operador.
+Son 16 nombres en español y en inglés (32 variantes): una Authentication y quince Utility, salvo `invitacion_organizacion` en español, que Meta aprobó como Marketing y quedó así ([ADR 0038](../decisions/0038-whatsapp-de-atencion.md)): cuesta algo más y no le llega a quien apagó las promociones de esa empresa. Ninguna otra va como Marketing. Las claves y sus nombres predeterminados están en `WhatsAppTemplateOptions` (`Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs`) y el orden de los parámetros en `WhatsAppTemplateCatalog.cs`; una instalación puede cambiar un nombre con `WhatsApp:Templates:<Clave>`. Eso configura el envío, no crea ni aprueba nada en Meta. [ADR 0043](../decisions/0043-las-pantallas-dicen-si-hay-cuenta.md), [0045](../decisions/0045-mi-cuenta-sin-codigo-de-confirmacion.md) y [0049](../decisions/0049-precisiones-whatsapp-y-asistente.md) fijan qué avisos existen.
 
-## Inventario de E8
-
-| Nombre Meta | Categoría | Uso y variables funcionales |
+| Nombre en Meta | Categoría | Cuándo sale y qué datos lleva |
 |---|---|---|
-| `codigo_ingreso` | Authentication | Código para ingresar, registro y probar método nuevo (también recuperación). **No** confirma principal/quitar/baja en Mi cuenta. |
-| `invitacion_organizacion` | Marketing (es), Utility (en) | Quien invita, organización y vencimiento; botón del enlace Email de invitación existente. Reemplaza invitacion_acceso. |
-| `aviso_metodo_ingreso` | Utility | Cambio localizado, método enmascarado, fecha; LoginMethodChanged. |
-| `revisa_metodos_ingreso` | Utility | Organización; ReviewLoginMethods. |
-| `baja_cuenta_pedida` | Utility | Fecha de borrado; DeletionRequested por la persona. |
-| `baja_cuenta_cancelada` | Utility | Sin variables; DeletionCancelled. |
-| `cuenta_eliminada` | Utility | Sin variables; AccountDeleted. |
-| `baja_cuenta_plataforma` | Utility | Fecha de borrado; DeletionRequested por Plataforma, cuenta activa y cancelable. |
-| `baja_cuenta_plataforma_suspendida` | Utility | Fecha de borrado y soporte; DeletionRequested por Plataforma, suspendida y no cancelable. |
-| `recuperacion_recibida` | Utility | RecoveryReceived al método nuevo, pedido efectivamente registrado. |
-| `recuperacion_aprobada` | Utility | RecoveryApproved al método nuevo; botón del ActionUrl vigente. |
-| `recuperacion_rechazada` | Utility | RecoveryRejected al método nuevo; no revela datos de la cuenta. |
-| `recuperacion_aviso_cuenta` | Utility | Soporte; RecoveryRequested a los métodos activos de la cuenta anterior; nunca muestra el método nuevo. |
-| `organizacion_aprobada` | Utility | Organización; OrganizationApproved. |
-| `organizacion_rechazada` | Utility | Organización; OrganizationRejected. |
-| `pagina_publica_moderada` | Utility | Organización y estado localizado; PublicPageModerated bloqueada/permitido volver a publicar. |
+| `codigo_ingreso` | Authentication | El código para ingresar, registrarse, probar un método nuevo o recuperar la cuenta. **No** confirma cambios en Mi cuenta. |
+| `invitacion_organizacion` | Marketing (es), Utility (en) | Quien invita, la organización y el vencimiento; botón al mismo enlace de la invitación por correo. |
+| `aviso_metodo_ingreso` | Utility | Cambió un método de ingreso: qué cambió, el método enmascarado y la fecha. |
+| `revisa_metodos_ingreso` | Utility | Dejó de ser miembro de una organización: revisar sus métodos de ingreso. |
+| `baja_cuenta_pedida` | Utility | La persona pidió borrar su cuenta: la fecha de borrado. |
+| `baja_cuenta_cancelada` | Utility | Se canceló el borrado. Sin variables. |
+| `cuenta_eliminada` | Utility | La cuenta se borró. Sin variables. |
+| `baja_cuenta_plataforma` | Utility | Plataforma pidió borrar una cuenta activa, que puede cancelarlo: la fecha. |
+| `baja_cuenta_plataforma_suspendida` | Utility | Plataforma pidió borrar una cuenta suspendida, que no puede cancelarlo: la fecha y el soporte. |
+| `recuperacion_recibida` | Utility | Al método nuevo, cuando se registró un pedido de recuperación. |
+| `recuperacion_aprobada` | Utility | Al método nuevo, cuando se aprobó la recuperación; botón para ingresar. |
+| `recuperacion_rechazada` | Utility | Al método nuevo, cuando se rechazó; no revela datos de la cuenta. |
+| `recuperacion_aviso_cuenta` | Utility | A los métodos activos de la cuenta, cuando alguien pidió recuperarla: el soporte; nunca el método nuevo. |
+| `organizacion_aprobada` | Utility | Plataforma aprobó el alta de la organización. |
+| `organizacion_rechazada` | Utility | Plataforma rechazó el alta de la organización. |
+| `pagina_publica_moderada` | Utility | Plataforma despublicó la página pública o permitió volver a publicarla. |
 
-El núcleo emite el `AccountNotice` cerrado existente por `IAccountNoticeChannel`. El adaptador Email sigue en el núcleo y WhatsApp atiende Phone dentro de su módulo, con outbox cifrado. DeletionRequested se mapea a tres plantillas según RequestedByPlatform/CanCancel. No inventar una variante de AccountNotice por cada nombre Meta. OrganizationApproved/Rejected y PublicPageModerated **no tienen ActionUrl**: sus plantillas no añaden botones ni enlaces.
+**Cómo se elige.** El núcleo emite un aviso de la cuenta por `IAccountNoticeChannel` y WhatsApp elige el nombre según el tipo; el pedido de borrar la cuenta tiene tres plantillas según quién lo pidió y si se puede cancelar. No hay una variante del aviso por cada nombre de Meta. Los avisos de organización aprobada, rechazada y página moderada no llevan enlace ni botón.
 
-**Derogadas:** `metodo_ingreso_en_uso` y `recuperacion_metodo_en_uso`. No crearlas ni emitirlas: 0043 informa número ocupado en la pantalla sin código ni aviso al dueño. RecoveryRequested sigue vigente para un pedido registrado. Exportación de datos e invitación de operador van solo por correo. Los cuatro correos de costo del asistente también van solo por email; no aumentan este inventario.
+**Retiradas:** `metodo_ingreso_en_uso` y `recuperacion_metodo_en_uso` no se crean ni se mandan: la pantalla avisa que el número está ocupado, sin código ni aviso al dueño (ADR 0043). La exportación de datos, la invitación de un operador y los correos de costo del asistente van solo por correo.
 
-## Textos de los tres avisos incorporados por 0049
+## Textos para cargar en Meta
 
-Paquete de carga definido para estos tres nombres. Categoría Utility, cuerpo sin encabezado ni footer y **sin botones**, es/en. Las muestras son ficticias; el adaptador pasa variables localizadas y formateadas desde resources, sin teléfonos/correos completos.
+Los cuerpos definitivos, con el orden de las variables y muestras ficticias. En Utility no hay encabezado ni pie: el texto preventivo va en el cuerpo. Los destinos nunca van en la plantilla y ningún cuerpo termina en una variable (Meta lo rechaza con «Leading or Trailing Params Not Allowed»).
 
-| Nombre / idioma | Cuerpo | Variables y muestra |
-|---|---|---|
-| organizacion_aprobada / es | Aprobamos {{1}} y terminamos el alta. Ya podés entrar como Dueño de tu organización. Ingresá con los métodos de tu cuenta y elegí tu organización. | {{1}}: Taller del Sur |
-| organizacion_aprobada / en | We approved {{1}} and completed its setup. You can now sign in as the owner of your organization. Use your account's sign-in methods and select your organization. | {{1}}: South Workshop |
-| organizacion_rechazada / es | No aprobamos la solicitud de alta de {{1}}. Tu cuenta y tu espacio personal siguen funcionando. | {{1}}: Taller del Sur |
-| organizacion_rechazada / en | We did not approve the application to create {{1}}. Your account and personal space continue to work. | {{1}}: South Workshop |
-| pagina_publica_moderada / es | La página pública de {{1}}: {{2}}. Tu organización y sus accesos siguen funcionando. | {{1}}: Taller del Sur; {{2}}: la plataforma la despublicó; quedó en borrador y no se puede publicar hasta que la plataforma lo permita |
-| pagina_publica_moderada / en | The public page of {{1}}: {{2}}. Your organization and its access continue to work. | {{1}}: South Workshop; {{2}}: the platform unpublished it; it is a draft and cannot be published until the platform allows it |
-
-Para IsBlocked=false, {{2}} es «la plataforma permitió volver a publicarla; podés revisarla y publicarla desde tu organización» / “the platform allowed publishing it again; you can review and publish it from your organization”. Esto permite la acción; **no republica automáticamente**. Dos estados, una plantilla por idioma; no dos nombres Meta. Usar el mismo contenido funcional que el correo: no sumar una decisión de negocio, motivo interno ni acción inexistente. Diseño incorpora los ejemplos WhatsApp de bloqueo y permiso para volver a publicar en Mensajes antes de implementar T03.
-
-## Paquete de carga es/en de T03
-
-Los trece nombres originales se completan con este paquete, cotejado con Mensajes v115 y los DTO del núcleo. Los tres avisos de organización de la tabla anterior completan los **16 nombres y 32 variantes**. Ninguna fila implica aprobación de Meta. En Utility no hay encabezado ni footer; el texto preventivo forma parte del cuerpo. El nombre del producto del lienzo se mantiene fijo: no agrega una variable ni cambia el orden congelado. Las muestras son ficticias y los destinos no se incluyen en las plantillas.
-
+| Nombre / idioma | Cuerpo | Variables y muestras | Botón |
+|---|---|---|---|
 | Nombre / idioma | Cuerpo definitivo | Variables y muestras | Botón |
 |---|---|---|---|
 | codigo_ingreso / es | Tu código de verificación es *{{1}}*. Por tu seguridad, no lo compartas. | {{1}}: 483920 | Copiar código |
@@ -78,35 +63,24 @@ Los trece nombres originales se completan con este paquete, cotejado con Mensaje
 | recuperacion_rechazada / en | We reviewed your request to recover your ArquitecturaBase account and could not confirm that it belongs to you. You can submit a new request from the sign-in page. | No variables | None |
 | recuperacion_aviso_cuenta / es | Alguien pidió recuperar tu cuenta de ArquitecturaBase. Una persona de la plataforma revisa el pedido antes de cambiar algo. Si fuiste vos, no tenés que hacer nada. Si no fuiste vos, escribí a {{1}} para pedir ayuda. | {{1}}: soporte@ejemplo.com | Ninguno |
 | recuperacion_aviso_cuenta / en | Someone requested recovery of your ArquitecturaBase account. A person from the platform will review the request before changing anything. If this was you, you do not need to do anything. If it was not you, contact {{1}} for help. | {{1}}: support@example.com | None |
+| organizacion_aprobada / es | Aprobamos {{1}} y terminamos el alta. Ya podés entrar como Dueño de tu organización. Ingresá con los métodos de tu cuenta y elegí tu organización. | {{1}}: Taller del Sur | Ninguno |
+| organizacion_aprobada / en | We approved {{1}} and completed its setup. You can now sign in as the owner of your organization. Use your account's sign-in methods and select your organization. | {{1}}: South Workshop | None |
+| organizacion_rechazada / es | No aprobamos la solicitud de alta de {{1}}. Tu cuenta y tu espacio personal siguen funcionando. | {{1}}: Taller del Sur | Ninguno |
+| organizacion_rechazada / en | We did not approve the application to create {{1}}. Your account and personal space continue to work. | {{1}}: South Workshop | None |
+| pagina_publica_moderada / es | La página pública de {{1}}: {{2}}. Tu organización y sus accesos siguen funcionando. | {{1}}: Taller del Sur; {{2}}: la plataforma la despublicó; quedó en borrador y no se puede publicar hasta que la plataforma lo permita | Ninguno |
+| pagina_publica_moderada / en | The public page of {{1}}: {{2}}. Your organization and its access continue to work. | {{1}}: South Workshop; {{2}}: the platform unpublished it; it is a draft and cannot be published until the platform allows it | None |
 
-**Base de la 12 (2026-11-08):** las cinco plantillas de la cuenta (`baja_cuenta_pedida`, `baja_cuenta_plataforma`, `baja_cuenta_plataforma_suspendida`, `baja_cuenta_cancelada` y `cuenta_eliminada`) dicen «borrar» en lugar de «baja» y «eliminar» en español, como «Borrar mi cuenta». Conservan el nombre, las variables, la categoría y el inglés. Los nombres de Meta no cambian. **Aprobadas el 2026-11-20** en la cuenta de desarrollo compartida con ArquitecturaBase, con el mismo nombre y los textos de la tabla (I2 del plan): se editó solo el cuerpo en español, y el inglés siguió aprobado.
+En `pagina_publica_moderada`, cuando la plataforma permite volver a publicar, {{2}} es «la plataforma permitió volver a publicarla; podés revisarla y publicarla desde tu organización» / “the platform allowed publishing it again; you can review and publish it from your organization”: habilita la acción, no republica sola.
 
-Authentication utiliza los componentes oficiales de Meta: recomendación de seguridad activada, footer de vencimiento **10 minutos** y botón OTP de tipo Copiar código. La consulta real del 2026-10-08 confirmó `codigo_ingreso` **APPROVED / AUTHENTICATION**, es/en, con esos componentes; el texto generado por Meta puede diferir del orden del ejemplo visual y no se modifica la plantilla activa. Su único parámetro se envía igual en body y botón; el código nunca se copia a la tabla de mensajes. La vigencia del código configurada debe corresponder al footer aprobado; un cambio de vigencia exige revisar esa plantilla.
+**El código** (`codigo_ingreso`) usa los componentes oficiales de Authentication: recomendación de seguridad, pie de vencimiento de **10 minutos** y botón Copiar código. Su único parámetro va igual en el cuerpo y en el botón, y el código nunca se copia a la tabla de mensajes. La vigencia del código está fija en 10 minutos (`WhatsAppOptionsValidator`) para coincidir con el pie aprobado.
 
-Los únicos botones URL de Utility son los dos de la tabla: invitación y recuperación aprobada, índice 0. Al cargar se fija el origen público HTTPS de la instalación y `{{1}}` como sufijo dinámico de URL; por ejemplo `https://app.example.com/{{1}}`. Muestras de sufijo: `invitacion/ejemplo-de-carga` y `login`. En ejecución se usa **el ActionUrl del DTO**, separando su origen autorizado del resto del enlace; no se fabrica otra identidad, token ni ruta. La base aprobada tiene que corresponder al origen público configurado. Los tres avisos de organización carecen de ActionUrl y de botón.
+**Los botones con enlace** son solo dos, en el índice 0: la invitación y la recuperación aprobada. Al cargarlos se fija el origen público HTTPS de la instalación y `{{1}}` como sufijo variable (por ejemplo `https://app.example.com/{{1}}`, con muestras `invitacion/ejemplo-de-carga` y `login`). Al mandar se usa el enlace del aviso, separando su origen del resto; nunca se fabrica otra ruta ni token. El origen aprobado tiene que ser el de la instalación: desarrollo y producción se aprueban por separado.
 
-Las variables de fecha y hora salen de `DisplayFormatter` con cultura y zona explícitas; el cambio de método es localizado y el método está enmascarado. Para baja suspendida y aviso de recuperación, si soporte no está configurado la variable usa la instrucción localizada de contacto con soporte de la plataforma, sin inventar una dirección. No usar el método nuevo en el aviso de recuperación a la cuenta anterior.
+**Los datos** de fecha y hora salen de `DisplayFormatter` con cultura y zona explícitas, y el método de ingreso va enmascarado. Si no hay correo de soporte configurado, la variable usa la instrucción localizada de contacto con soporte, sin inventar una dirección. El aviso de recuperación a la cuenta anterior nunca muestra el método nuevo.
 
-**Ajuste operativo aprobado el 2026-10-09:** Meta rechazó crear baja suspendida y aviso de recuperación en es/en porque sus cuerpos terminaban en un parámetro, aun seguido de punto (`100/2388299`, Leading or Trailing Params Not Allowed). El cierre «para pedir ayuda.» / «for help.» de la tabla y los dos ejemplos WhatsApp de Mensajes fue aprobado por el usuario; conserva variables, acción y categoría. No cambia los correos ni autoriza convertir una plantilla a Marketing.
+## Plantillas de las organizaciones
 
-**Estado operativo (Graph del 2026-10-11, 13:14 UTC; revisión UI histórica del 10/10 a las 17:38 UTC):** las **32 variantes están creadas** con autorización del usuario: dos Authentication aprobadas (`codigo_ingreso`, es/en), **29 APPROVED / UTILITY** y una excepción. `aviso_metodo_ingreso/en` pasó de IN_APPEAL a APPROVED / UTILITY; `pagina_publica_moderada/en` e `invitacion_organizacion/en` conservan APPROVED / UTILITY. Estas aprobaciones no acreditan nuevas entregas. Los botones de `invitacion_organizacion` y `recuperacion_aprobada`, es/en, ya tienen el origen público HTTPS del túnel de prueba. Recuperación aprobada tiene ambas variantes APPROVED / UTILITY; su aviso con botón y el ingreso posterior se comprobaron en el circuito real.
-
-| Excepción aceptada | Estado / categoría | Decisión vigente |
-|---|---|---|
-| `invitacion_organizacion/es` | APPROVED / MARKETING | El usuario aceptó esta categoría el 12/10/2026 ([ADR 0038](../decisions/0038-whatsapp-de-atencion.md)); se mantiene el nombre y la configuración. |
-
-Las revisiones de categoría y la apelación se solicitaron desde WhatsApp Manager el 09/10. La revisión de categoría española fue rechazada. El usuario aceptó el 12/10 que `invitacion_organizacion/es` salga como Marketing: cuesta algo más y no le llega a quien apagó las promociones de esa empresa ([ADR 0038](../decisions/0038-whatsapp-de-atencion.md)). La consulta Graph posterior a la limpieza de C0 confirma **APPROVED / MARKETING en es** y **APPROVED / UTILITY en en**. Esta excepción no autoriza Marketing para las otras plantillas. No duplicar apelaciones ni reenviar revisiones. `invitacion_acceso` pertenece a ArquitecturaBase y no se reutiliza en E8. El origen aprobado de los botones corresponde a este entorno de prueba; producción requiere su propio origen y aprobación. Los estados pueden cambiar: volver a consultarlos antes de cada recorrido Meta. La suite de payloads y el transporte controlado no certifican aprobación ni `delivered`.
-
-## Cómo crearlas y comprobarlas
-
-**C0 cerrado (12/10/2026):** por pedido del usuario y conforme a ADR 0038 se borró en Meta `invitacion_organizacion_literal`, incluidas las variantes es/en; la consulta posterior devuelve cero variantes. Se conserva `invitacion_organizacion` y no se tocó `WhatsApp:Templates:Invitation` ni otra configuración. La plantilla literal también había sido reclasificada Marketing. Las muestras eran ficticias y no se enviaron invitaciones a personas.
-
-1. En [Meta Business Suite](https://business.facebook.com/), WhatsApp Manager → Administrar plantillas, seleccionar la WABA correcta: desarrollo comparte la de ArquitecturaBase; producción tiene la propia. Ver [configuración §4](../despliegue/whatsapp-y-meta.md#1-la-app-de-meta).
-2. Crear el nombre snake_case de la tabla, Authentication solo para código (texto/botón Copiar código de Meta); Utility para los demás. La única excepción aceptada es `invitacion_organizacion/es` como Marketing (ADR 0038).
-3. Cargar es y en por separado, con cuerpo, orden de variables y muestras del paquete T03. Enlaces existentes mediante botón URL con base pública configurada y sufijo variable; nunca inventar ActionUrl donde no existe.
-4. Enviar a revisión **antes de programar el envío**, para que la aprobación avance en paralelo. Comprobar que ambas variantes estén activas en la WABA usada. Dibujada, configurada, aprobada y delivered son estados distintos.
-5. El módulo E8 ya define las 16 claves y sus nombres predeterminados en `WhatsAppTemplateOptions` (`WhatsAppOptions.cs`), y el orden de parámetros en `WhatsAppTemplateCatalog.cs`, bajo `Infrastructure/Modules/WhatsApp/`. Una instalación puede sobrescribir el nombre con `WhatsApp:Templates:<Clave>` no secreta. Esto configura el envío; no crea ni aprueba la plantilla en Meta.
-6. Tests del catálogo verifican 16 nombres, ambas culturas, variante seleccionada y orden del payload. Una prueba del flujo real al celular de prueba debe recibir el mensaje y su evento delivered por el túnel, según la puerta E8.
+Cada organización crea las suyas, Utility o Marketing, desde WhatsApp › Plantillas; la app las manda a Meta en la cuenta de cada número vigente, les agrega el botón «No recibir más» si son Marketing y las sincroniza cada hora. Plataforma crea las suyas «Para consultas», solo Utility. Cómo funcionan: [WhatsApp](../features/whatsapp.md#plantillas); cómo se usan: [manual](../manual/whatsapp/plantillas.mdx).
 
 ## Plantillas con documento
 
@@ -124,10 +98,17 @@ Una plantilla Utility o Marketing puede llevar un PDF en el encabezado (`HeaderF
 
 Con la plantilla aprobada, el PDF recibido y el código del paso 4, se prende el flag.
 
+## Cómo cargarlas y comprobarlas
+
+1. En [Meta Business Suite](https://business.facebook.com/), WhatsApp Manager › Administrar plantillas, elegí la cuenta de WhatsApp correcta: desarrollo comparte la de ArquitecturaBase y producción tiene la propia ([WhatsApp y Meta](../despliegue/whatsapp-y-meta.md#1-la-app-de-meta)).
+2. Creá cada nombre de la tabla: Authentication solo para el código, Utility para los demás.
+3. Cargá español e inglés por separado, con el cuerpo, el orden de variables y las muestras de arriba. Los enlaces van en un botón URL con el origen público y el sufijo variable.
+4. Mandalas a revisión antes de programar un envío nuevo, así la aprobación avanza en paralelo. Comprobá que las dos variantes estén activas en la cuenta usada: creada, aprobada y entregada son estados distintos, y pueden cambiar; mirá el estado antes de cada prueba con Meta.
+5. Los tests del catálogo verifican los 16 nombres, las dos culturas, la variante elegida y el orden de los parámetros. No acreditan aprobación ni entrega.
+
 ## Reglas
 
-- Nunca mensaje libre fuera de las 24 horas ni usar delivered para iniciar esa ventana.
-- Envío siempre por outbox cifrado y llamadas externas fuera de UoW; nunca OTP o enlace en logs/WhatsAppMessage.
-- No modificar una plantilla activa sin revisar el impacto de la nueva aprobación; para cambio incompatible usar nombre versionado y mantener ambas mientras se migra.
-- Desarrollo y producción usan el mismo paquete funcional, pero sus aprobaciones son independientes.
-- Mensaje nuevo de un producto: agregar inventario/etapa y preparar su plantilla antes del envío.
+- Nunca un mensaje libre fuera de las 24 horas, ni usar «entregado» para abrir esa ventana.
+- Envío siempre por el outbox cifrado y las llamadas a Meta fuera de la transacción; nunca un código o un enlace en los logs ni en los mensajes guardados.
+- Corregir solo el texto de una plantilla aprobada se edita en Meta con el mismo nombre (así se pasó de «baja» a «borrar» en las de la cuenta). Cambiar sus variables o su categoría rompe los envíos en curso: se crea otra con sufijo (`_v2`) y conviven mientras se migra ([módulos](../rules/modulos.md)).
+- Un mensaje nuevo del producto suma su fila acá y su plantilla se carga antes de programar el envío.

@@ -3,11 +3,12 @@ title: "Revisar una propuesta antes de confirmar"
 sidebarTitle: "Propuestas y cambios"
 description: "Comprobá el destino de una acción y verificá el efecto en la pantalla de origen."
 orden: 1
+icon: "wand"
 ---
 
 ## Dónde está
 
-En una conversación del **Asistente**, buscá la tarjeta de la acción propuesta.
+Entrá **como empresa** y abrí el **Asistente**. Cuando pedís un cambio, la propuesta aparece como una tarjeta en la conversación, con el nombre de la acción (por ejemplo **Invitación de usuario**) y los datos que preparó.
 
 <Frame caption="Revisá el destino y los datos de la invitación antes de confirmarla.">
   <img src="/manual/asistente/img/acciones.jpg" alt="Revisá el destino y los datos de la invitación antes de confirmarla." />
@@ -15,31 +16,62 @@ En una conversación del **Asistente**, buscá la tarjeta de la acción propuest
 
 ## Antes de empezar
 
-Necesitás el mismo acceso que para hacer la operación desde la pantalla correspondiente. Para el ejemplo usá una organización de prueba y un correo controlado. Una invitación confirmada puede enviar un aviso.
+- Necesitás el mismo permiso que para hacer el cambio a mano. Para invitar, **Invitar usuarios**.
+- El Asistente prepara solo los cambios que la plataforma ya habilitó para su modelo. Si no hay ninguno habilitado, solo responde consultas.
+- Para el ejemplo usá una organización de prueba y un correo controlado: una invitación confirmada manda un correo.
 
 ## Paso a paso
 
-1. Pedí que prepare una invitación e indicá la persona y la organización. Si faltan datos, completalos antes de seguir.
-2. Abrí la revisión. Compará correo, empresa y roles con el pedido. Si algo no coincide, cancelá.
-3. Para aplicar una propuesta autorizada, revisá los datos finales y confirmá la acción una sola vez.
-4. Abrí **Usuarios** y buscá el correo. Contrastá el estado con el resultado del Asistente.
+<Steps>
+  <Step title="Pedí el cambio">
+    Por ejemplo: «Invitá a ana@ejemplo.com con el rol Lectura». Si falta un dato o hay dos parecidos, el Asistente te pregunta.
+  </Step>
+  <Step title="Revisá la tarjeta">
+    Compará el destino y cada dato con lo que pediste. Si algo no coincide, pedí el cambio en el chat: la propuesta nueva reemplaza a la anterior.
+  </Step>
+  <Step title="Abrí la pantalla de siempre">
+    Tocá el botón de la tarjeta, por ejemplo **Revisar e invitar**. Se abre la pantalla de **Usuarios** con los datos cargados.
+  </Step>
+  <Step title="Confirmá vos">
+    Revisá los datos finales y confirmá en esa pantalla, una sola vez. Si cerrás sin confirmar, no cambia nada.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-La propuesta permite revisar la operación antes de ejecutarla. Cerrar la revisión sin confirmar debe dejar el listado como estaba. Después de confirmar, verificá el resultado en el área afectada.
+Después de confirmar, la tarjeta dice lo que se hizo (por ejemplo **Invitación enviada**) y ofrece **Ver en Usuarios**. El cambio se guarda con las mismas reglas que si lo hicieras a mano: el Asistente no tiene otro camino para guardar.
 
 ## Comportamientos no obvios
 
-Si revocaron un permiso o cambió el elemento desde que se preparó la propuesta, la operación puede dejar de estar disponible. Si figura **Sin confirmar**, revisá primero la pantalla de origen para evitar repetir una acción que pudo haberse guardado.
+<AccordionGroup>
+  <Accordion title="Reemplazada">
+    Si pediste otra propuesta del mismo tipo en la conversación, la anterior queda **Reemplazada** y ya no se puede abrir.
+  </Accordion>
+  <Accordion title="Ya no disponible">
+    Si te quitaron el permiso, se apagó el módulo, cambió o desapareció el destino, o la persona se dio de baja, la tarjeta dice **Ya no disponible** con el motivo.
+  </Accordion>
+  <Accordion title="Sin confirmar">
+    Si intentaste guardar y no se sabe si terminó, la tarjeta dice **Sin confirmar** y ofrece **Revisar en Usuarios**. Mirá primero ahí antes de volver a intentarlo, para no hacerlo dos veces.
+  </Accordion>
+  <Accordion title="El registro cambió desde la propuesta">
+    Si otra persona cambió lo mismo después de que el Asistente preparó la propuesta, la pantalla te avisa al guardar como en cualquier edición.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Ya no tenés el permiso «Invitar usuarios».** Revisá los permisos actuales.
-- **Esa función ya no está habilitada en tu organización.** Verificá el módulo correspondiente.
+| Mensaje | Qué hacer |
+|---|---|
+| «Ya no tenés el permiso «Invitar usuarios».» | Revisá tus permisos actuales. |
+| «Esa función ya no está habilitada en tu organización.» | El módulo de esa acción se apagó. |
+| «Es de una versión anterior. Pedila de nuevo.» | Pedí el cambio otra vez en el chat. |
+| «La cuenta de esa persona se dio de baja.» | La propuesta ya no se puede usar. |
+| «Esta propuesta ya se guardó.» | Ya está hecho: buscalo en la pantalla de origen. |
+| «No pudimos confirmar que se guardó.» | Revisá la pantalla de origen antes de repetir. |
 
 ## Para probar
 
-Abrí una propuesta y cancelala. Comprobá que no aparezca una invitación nueva. Con una propuesta preparada en el entorno de prueba, quitá el permiso antes de confirmar. El listado debe seguir sin cambios.
+Con una propuesta de invitación en una organización de prueba, abrí **Revisar e invitar** y cerrá sin confirmar: en **Usuarios** no tiene que aparecer una invitación nueva y la tarjeta sigue abierta. Después quitá el permiso **Invitar usuarios** a esa cuenta y volvé a la conversación: la tarjeta tiene que decir **Ya no disponible**.
 
 ## Seguí con
 

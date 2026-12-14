@@ -29,6 +29,7 @@ public sealed partial class ErrorCodeTests
         "Validation.Failed",
         "General.Unexpected",
         "General.ConcurrencyConflict",
+        "General.QueryTimeout",
         "Request.Invalid",
         "Request.InProgress",
         "Request.IdempotencyKeyRequired",

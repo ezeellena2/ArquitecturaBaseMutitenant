@@ -1,46 +1,93 @@
 ---
-title: "Configurar una aprobación y resolver el pedido"
+title: "Reglas, aprobaciones y PDF"
 sidebarTitle: "Reglas y aprobaciones"
-description: "Distinguí quién cargó el pedido, quién puede decidir y qué ocurre con los avisos."
+description: "Que una respuesta pida aprobación, arme un PDF o avise a alguien, y cómo se aprueba o rechaza."
 orden: 4
+icon: "badge-check"
 ---
+
+Las reglas dicen qué pasa con cada respuesta: **Al recibirla**, **Al aprobarla** o **Al rechazarla**, y si se cumple una condición, la regla hace sus acciones. Se guardan aparte del diseño y se aplican sin volver a publicar el formulario.
 
 ## Dónde está
 
-Quien administra el formulario abre **Reglas**. Quien decide busca **Por aprobar** o abre la tarea desde el aviso.
+| Para… | Tocá | Pantalla |
+|---|---|---|
+| armar las reglas | el formulario, pestaña **Reglas** | **Reglas** |
+| diseñar el PDF | en **Reglas**, **Diseño del PDF** | **Diseño del PDF** |
+| decidir lo pendiente | en Inicio, **Respuestas por aprobar › Revisar**; o en el formulario, **Respuestas › Por aprobar** | la respuesta, con **Aprobar** y **Rechazar** |
 
 <Frame caption="Revisá el detalle de la respuesta antes de decidir.">
   <img src="/manual/formularios/img/aprobar.jpg" alt="Revisá el detalle de la respuesta antes de decidir." />
 </Frame>
 
+El color de **Diseño del PDF** se usa en el documento. Si dejás el verde predeterminado, el PDF conserva ese verde aunque el menú use petróleo.
+
 ## Antes de empezar
 
-Usá un formulario de prueba y dos cuentas distintas. Quien decide necesita el permiso de aprobación y el rol asignado a la tarea. Para la prueba, dejá desactivado **Puede decidir quien cargó** y evitá avisos a destinatarios reales.
+1. Para armar reglas y el PDF necesitás **Administrar reglas y PDF**.
+2. Para decidir necesitás **Aprobar o rechazar respuestas** y tener el rol que eligió la regla.
+3. Para una prueba usá dos cuentas: una carga y la otra decide.
 
 ## Paso a paso
 
-1. Definí cuándo se pide aprobación y qué rol decide. Revisá las condiciones y elegí **Guardar reglas** antes de cargar el pedido.
-2. Desde la primera cuenta, enviá una respuesta que cumpla la condición.
-3. Desde la segunda, buscá el mismo número en **Por aprobar**, revisá los datos y elegí aprobar o rechazar. Confirmá la decisión.
-4. Volvé al detalle y revisá **Actividad**. Si corresponde un comprobante o aviso, comprobá su resultado por separado.
+<Steps>
+  <Step title="Armá la regla">
+    En **Reglas**, tocá **Agregar regla**. En **Cuándo** elegí **Al recibirla**; en **Si**, con **Agregar condición**, por ejemplo «Cantidad es mayor o igual a 10».
+  </Step>
+  <Step title="Elegí qué hacer">
+    En **Qué hacer**, elegí **Pedir aprobación** y el **Rol** que decide. Revisá **Puede decidir quien cargó** (apagada por defecto) y **Exigir motivo al rechazar** (prendida). Otras acciones: **Armar el PDF**, **Avisar a quien la cargó**, **Avisar a un rol**, **Avisar a una persona**, **Mandar por correo** y **Mandar el PDF a un cliente**.
+  </Step>
+  <Step title="Guardá">
+    Tocá **Guardar reglas**. Cada guardado queda en **Historial**.
+  </Step>
+  <Step title="Decidí">
+    Con la otra cuenta, abrí la respuesta desde **Por aprobar**, revisala y tocá **Aprobar** o **Rechazar**. Al rechazar, escribí el **Motivo**.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-La decisión resuelve la tarea pendiente. Una corrección puede volver a activar reglas. El número de respuesta permite seguir las distintas revisiones.
+La decisión queda en la pestaña **Actividad** de la respuesta, con quién decidió y cuándo. Si la regla tiene acciones **Al aprobarla** o **Al rechazarla**, corren en ese momento. Quien cargó ve la decisión y el motivo en sus respuestas, sin el nombre de quien decidió.
 
 ## Comportamientos no obvios
 
-Con la opción de decidir la propia carga desactivada, quien cargó, corrigió o pasó el documento al formulario queda excluido de esa decisión. Si una regla se armó desde un texto, revisá sus condiciones antes de guardarla.
+<AccordionGroup>
+  <Accordion title="Quién no puede decidir">
+    Con **Puede decidir quien cargó** apagada, quien cargó, corrigió o pasó desde un documento la respuesta no puede aprobarla ni rechazarla.
+  </Accordion>
+  <Accordion title="«Pedir aprobación» va última">
+    Va al recibirla y como última acción de su regla. El PDF que muestra la aprobación se arma recién al aprobarla.
+  </Accordion>
+  <Accordion title="Una acción que no salió">
+    Si un aviso no llegó, la acción queda **No se pudo** o **En duda** y la respuesta aparece en **Por resolver**. **Reintentar** lo manda otra vez solo a esa persona.
+  </Accordion>
+  <Accordion title="Armar la regla desde un texto">
+    Con el asistente prendido, **Armar desde un texto** convierte lo que escribís en una regla normal, que revisás antes de guardar.
+  </Accordion>
+  <Accordion title="El PDF es una copia fija">
+    **Diseño del PDF** define estilo, secciones y firmas; **Vista previa** muestra el resultado. Cada PDF que se arma queda fijo: si cambiás el diseño, los ya armados no cambian. Se abre con **Ver PDF** en la actividad.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **No hay respuestas por aprobar**. Revisá el rol, el permiso, la condición y quién hizo la carga.
-- **La acción cambió. Revisá su estado antes de reintentar.** Actualizá la actividad para evitar repetir un aviso.
+| Mensaje | Qué hacer |
+|---|---|
+| «No hay respuestas por aprobar» | Revisá que tengas el rol de la regla y que la respuesta cumpla la condición. |
+| «La aprobación cambió. Volvé a revisar el estado antes de decidir.» | Otra persona decidió primero: abrí de nuevo la respuesta. |
+| «Escribí el motivo.» | La regla exige motivo al rechazar. |
+| «La acción cambió. Revisá su estado antes de reintentar.» | Actualizá la actividad: puede que ya se haya reintentado. |
+| ««Pedir aprobación» va al recibirla, como última acción.» | Mové la acción al final de una regla **Al recibirla**. |
 
 ## Para probar
 
-Abrí la misma tarea en dos ventanas autorizadas. Aprobá en una e intentá rechazar la tarea anterior en la otra. Volvé a abrir el detalle. Debe quedar una sola decisión efectiva para esa tarea.
+- En Diseño del PDF, compará la muestra verde con la vista previa. Cambiá a petróleo, guardá y volvé a abrir. Comprobá que el color del documento cambie y el del menú siga igual.
+
+Abrí la misma respuesta por aprobar en dos ventanas con permiso. Aprobá en una y rechazá en la otra: la segunda muestra «La aprobación cambió…» y queda una sola decisión.
 
 ## Seguí con
 
-[Corregir o consultar una respuesta](/manual/formularios/respuestas)
+<CardGroup cols={2}>
+  <Card title="Corregir y anular" href="/manual/formularios/corregir-y-anular">Una corrección puede pedir aprobación otra vez.</Card>
+  <Card title="Respuestas y Excel" href="/manual/formularios/respuestas">Ver el estado de cada respuesta.</Card>
+</CardGroup>

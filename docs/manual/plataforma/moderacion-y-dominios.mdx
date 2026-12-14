@@ -1,0 +1,90 @@
+---
+title: "Moderar la página pública y verificar un dominio"
+sidebarTitle: "Página pública y dominios"
+description: "Despublicá la página de una organización o permití que vuelva a publicarla, y verificá o quitá su dominio de correo."
+orden: 7
+icon: "globe"
+---
+
+Plataforma puede intervenir en dos cosas que la organización arma por su cuenta: su **página pública** (la que se ve en su subdominio) y su **dominio de correo** (el que hace que los correos de ese dominio queden administrados por la organización).
+
+## Dónde está
+
+**Plataforma → Organizaciones**, abrí la ficha y entrá a **Página pública** o a **Dominio verificado**.
+
+<Frame caption="Despublicá la página de una organización o permití que vuelva a publicarla, y verificá o quitá su dominio de correo.">
+  <img src="/manual/plataforma/img/moderacion-y-dominios.jpg" alt="Despublicá la página de una organización o permití que vuelva a publicarla, y verificá o quitá su dominio de correo." />
+</Frame>
+
+## Antes de empezar
+
+1. Necesitás **Administrar organizaciones**: sin ese permiso, estas pestañas no aparecen.
+2. Al abrirlas, la consulta queda registrada en la Auditoría, porque son datos de la organización.
+
+## Paso a paso: despublicar o permitir publicar
+
+<Steps>
+  <Step title="Revisá la página">
+    En **Página pública** ves la **Dirección** y desde cuándo está publicada (**Publicada el**).
+  </Step>
+  <Step title="Elegí la acción">
+    **Despublicar** la saca de la vista; **Permitir publicar** levanta el bloqueo.
+  </Step>
+  <Step title="Escribí el motivo y confirmá">
+    Ves **Despublicamos *dirección*.** o ***Organización* ya puede publicar su página.**
+  </Step>
+</Steps>
+
+## Paso a paso: verificar o quitar un dominio
+
+<Steps>
+  <Step title="Mirá el dominio">
+    En **Dominio verificado** aparece cada **Dominio** con su **Registro TXT** mientras está pendiente.
+  </Step>
+  <Step title="Verificalo">
+    Cuando la organización cargó el registro TXT en su DNS, tocá **Verificar**. Ves **Verificamos *dominio*.**
+  </Step>
+  <Step title="O quitalo">
+    **Quitar** pide un **Motivo**. Ves **Quitamos *dominio*.**
+  </Step>
+</Steps>
+
+## Qué cambia
+
+| Acción | Qué pasa |
+|---|---|
+| **Despublicar** | La página deja de verse y la organización no puede volver a publicarla hasta que lo permitas. Avisamos a sus Dueños, sin el motivo. |
+| **Permitir publicar** | La organización puede volver a publicar su página cuando quiera; no se publica sola. |
+| **Verificar** | Los correos de ese dominio pasan a ser administrados por la organización: cuando alguien deja la organización, ese correo deja de servirle para entrar. |
+| **Quitar** | Deja de contar como dominio de la organización para los correos nuevos. Los que ya estaban administrados siguen así. |
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Despublicar no borra nada">
+    El contenido queda como borrador bloqueado. Cuando permitís publicar, la organización decide cuándo vuelve a publicarlo.
+  </Accordion>
+  <Accordion title="Quitar un dominio no libera los correos">
+    Un exmiembro con un correo de ese dominio sigue sin poder entrar con él. Ver [Mi cuenta](/manual/identidad/mi-cuenta).
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «No encontramos el registro TXT de verificación en el DNS.» | Pedile a la organización que cargue el registro y esperá a que el DNS lo publique. |
+| «No pudimos consultar el DNS ahora. Probá de nuevo en unos minutos.» | Esperá y volvé a tocar **Verificar**. |
+| «El dominio ya está verificado.» | No hace falta hacer nada. |
+| «El bloqueo de moderación necesita un motivo.» | Escribí el motivo. |
+
+## Para probar
+
+Con una organización de prueba que tenga su página publicada, despublicala: su subdominio deja de mostrarla y, desde la organización, la página figura **Despublicada por la plataforma**. Permití publicar y comprobá que la organización puede volver a publicarla.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="La página pública de la organización" href="/manual/organizacion/pagina-publica">Lo que ve y hace la organización.</Card>
+  <Card title="Organizaciones" href="/manual/plataforma/organizaciones">El estado de la organización.</Card>
+</CardGroup>

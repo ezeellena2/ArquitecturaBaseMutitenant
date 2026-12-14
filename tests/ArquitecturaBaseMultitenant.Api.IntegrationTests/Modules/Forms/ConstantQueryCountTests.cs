@@ -17,7 +17,14 @@ public sealed class ConstantQueryCountTests(ApiFactory factory)
 
         foreach (var list in fixture.Lists)
         {
-            var (small, large) = await ConstantQueryCount.AssertAsync(fixture.Recorder, list.Path,
+            // La ruta del contrato, no la dirección con el id: es la clave de la línea base de GrowingTablePaging.
+            var route = list.Table switch
+            {
+                "FormCatalogs" => "GET /api/organization/forms/catalogs",
+                "FormDefinitions" => "GET /api/organization/forms",
+                _ => "POST /api/organization/forms/{id}/records/search",
+            };
+            var (small, large) = await ConstantQueryCount.AssertAsync(fixture.Recorder, route,
                 pageSize => fixture.AssertPageAsync(list, pageSize, ct));
             if (list.Table == "FormRecords")
             {

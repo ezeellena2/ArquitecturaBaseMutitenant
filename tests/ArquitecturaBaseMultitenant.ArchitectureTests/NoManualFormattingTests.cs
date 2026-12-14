@@ -32,6 +32,7 @@ public sealed class NoManualFormattingTests
         "ArquitecturaBaseMultitenant.Application.Common.Formatting.VersionWireFormatter",
         "ArquitecturaBaseMultitenant.Infrastructure.Caching.CacheKeyFormat", // Generaciones de la clave física (ADR 0052).
         "ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogValueText", // El valor canónico de una opción de catálogo (C6 de la E12).
+        "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors.TenantConnectionInterceptor", // Los milisegundos de statement_timeout que lee PostgreSQL (KAN-725).
     };
 
     [Fact]

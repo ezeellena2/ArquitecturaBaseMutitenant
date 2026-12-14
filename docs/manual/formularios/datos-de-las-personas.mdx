@@ -1,0 +1,85 @@
+---
+title: "Datos de las personas"
+sidebarTitle: "Datos de las personas"
+description: "Definí datos como «Zona» y cargalos a cada persona, para que cada una vea solo sus opciones."
+orden: 7
+icon: "id-card"
+---
+
+Un dato de las personas es algo que cada miembro tiene, como su «Zona» o su «Sucursal». Sirve para filtrar las opciones de una pregunta: cada persona recibe solo los repuestos de su zona, sin armar un formulario por zona.
+
+## Dónde está
+
+| Para… | Tocá | Pantalla |
+|---|---|---|
+| definir los datos | **Administración › Datos de las personas** | **Datos de las personas** |
+| cargar los valores de alguien | **Usuarios**, la persona, pestaña **Datos** | la ficha de la persona |
+| usarlos en una pregunta | el editor del formulario, **Qué opciones ve cada persona** | el editor |
+
+<Frame caption="Definí datos como «Zona» y cargalos a cada persona, para que cada una vea solo sus opciones.">
+  <img src="/manual/formularios/img/datos-de-las-personas.jpg" alt="Definí datos como «Zona» y cargalos a cada persona, para que cada una vea solo sus opciones." />
+</Frame>
+
+## Antes de empezar
+
+1. Para definir los datos necesitás **Administrar los datos de las personas**; para ver la tabla de personas, además **Ver usuarios**.
+2. Para cargar los valores en la ficha necesitás **Administrar usuarios**.
+3. Si el dato elige de una lista, [armá el catálogo](/manual/formularios/catalogos) antes, escrito a mano y activo.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Definí el dato">
+    En **Datos de las personas**, tocá **Agregar dato**. Escribí el **Nombre** («Zona») y la **Clave**, y elegí el **Tipo**: **Texto** o **De un catálogo**, con su **Catálogo**. Tocá **Guardar**.
+  </Step>
+  <Step title="Cargá el valor de cada persona">
+    Abrí la persona en **Usuarios**, pestaña **Datos**, completá su zona y tocá **Guardar cambios**. En la tabla **Personas** ves quién no lo tiene («N sin Zona»).
+  </Step>
+  <Step title="Usalo en el formulario">
+    En una pregunta de un catálogo que tenga un campo de papel **Filtro**, abrí **Qué opciones ve cada persona**, tocá **Agregar filtro** y elegí **Según quien lo recibe** con el **Dato de la persona**. **Como si lo recibiera** muestra qué ve una persona de ejemplo.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Al mandar o cargar el formulario, cada persona recibe solo las opciones que cumplen el filtro con su dato. Al publicar, los **Avisos** dicen cuántas personas no tienen el dato y si alguien se queda sin opciones.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Sin el dato no se manda">
+    A quien le falta el dato no se le puede mandar el formulario: nunca recibe la lista entera. En la carga web ve «Te falta el dato «…».».
+  </Accordion>
+  <Accordion title="Un dato en uso no cambia">
+    Mientras un formulario lo use para filtrar, no se puede cambiar su tipo o catálogo ni darlo de baja.
+  </Accordion>
+  <Accordion title="Cambiar el tipo borra valores">
+    Si el dato ya tiene valores y le cambiás el tipo o el catálogo, tenés que confirmar «Sí, cambiar el dato y borrar los valores de N personas».
+  </Accordion>
+  <Accordion title="Los valores son de la organización">
+    Cuando una persona deja la organización, sus datos se borran. No viajan a otras organizaciones ni a su cuenta personal.
+  </Accordion>
+  <Accordion title="Los clientes no tienen datos">
+    Un formulario que filtra por un dato de la persona no se puede mandar a un cliente.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Llegó a 20 datos, el máximo de una organización.» | Da de baja uno que no se use. |
+| «Otro dato ya usa esa clave.» | Elegí otra clave. |
+| «Elegí un catálogo activo escrito a mano.» | Los datos solo eligen de catálogos escritos a mano. |
+| «Para ver las personas necesitás «Ver usuarios».» | Pedí ese permiso para ver la tabla. |
+
+## Para probar
+
+Definí «Zona» de un catálogo con «Norte» y «Sur», cargá «Norte» a una persona y dejá a otra sin dato. Filtrá una pregunta por la zona de quien la recibe: la primera ve solo las opciones del Norte y la segunda no puede recibir el formulario.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Catálogos y opciones" href="/manual/formularios/catalogos">El campo de papel Filtro.</Card>
+  <Card title="Crear y publicar" href="/manual/formularios/publicar">Los avisos al publicar.</Card>
+</CardGroup>
