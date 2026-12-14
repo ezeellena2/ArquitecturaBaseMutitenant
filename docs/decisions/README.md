@@ -28,7 +28,7 @@ Estas diez explican casi todo el sistema:
 
 **Lo que no hacemos:**
 - un marketplace de productos con catálogo, carrito y compras (solo la mecánica genérica, en la 0032);
-- una base obligatoria por organización (la 0081 admite dedicadas optativas);
+- una base obligatoria por organización (la [0081](0081-almacenamiento-hibrido.md) admite dedicadas optativas);
 - resolver la organización de la sesión por subdominio: el subdominio resuelve solo lo público (0031);
 - nueve roles de base de datos y una clase de transacción por caso de uso;
 - un proveedor de identidad externo para los operadores: tienen TOTP propio.
@@ -59,7 +59,7 @@ Estas diez explican casi todo el sistema:
 
 | Nº | Decisión | Estado | Programada |
 |---|---|---|---|
-| 0008 | Una base compartida: cada dato privado lleva `TenantId`, el filtro de EF `"Tenant"` y RLS forzado en el esquema `tenant`. La 0081 suma bases dedicadas optativas, todavía sin programar. | enmendada | sí |
+| 0008 | Una base compartida: cada dato privado lleva `TenantId`, el filtro de EF `"Tenant"` y RLS forzado en el esquema `tenant`. La [0081](0081-almacenamiento-hibrido.md) suma bases dedicadas optativas, todavía sin programar. | enmendada | sí |
 | 0010 | Dos roles de base de datos: `mt_owner` para las migraciones y `mt_app`, sin privilegios, para la app. Se validan al arrancar. | vigente | sí |
 | 0011 | Las cuentas (`identity.AspNetUsers`) son globales, sin RLS. Los listados de negocio parten de `tenant.Members`, y la búsqueda global vive solo en `Infrastructure/Identity`. Excepciones: «Cuentas» de Plataforma y el nombre de quien actuó en la auditoría. | enmendada | sí |
 | 0012 | Las empresas viven dentro de la organización; `companyId` va en la URL, nunca en el token. Los roles valen en la organización o en sus empresas (los alcances, en la 0034). | vigente | sí |
@@ -94,7 +94,7 @@ Estas diez explican casi todo el sistema:
 | 0053 | Nada que escriba una persona o un modelo se ejecuta como SQL: los catálogos filtran con columnas y operadores de una lista cerrada, y los reportes de la IA usan fuentes tipadas de solo lectura (0074). | enmendada | sí |
 | [0060](0060-dos-versiones-conviven.md) | Dos versiones conviven en cada despliegue: se agrega antes de borrar, un valor nuevo se lee un despliegue antes de escribirse y las colas no pierden lo que una copia no entiende. | enmendada | parcial (E10) |
 | [0075](0075-archivos-en-el-nucleo.md) | Un archivo vive solo en `StoredFiles` (de la organización, con RLS, o de Plataforma); cada módulo declara sus usos y guarda solo el vínculo. Se sube, se descarga y se borra por un solo camino. | enmendada | sí |
-| 0081 | Almacenamiento híbrido por organización: destinos compartidos o dedicados para los datos operativos, con compatibilidad entre los dos, mantenimiento por organización y una herramienta administrativa. | vigente | no (E10-H) |
+| [0081](0081-almacenamiento-hibrido.md) | Almacenamiento híbrido por organización: destinos compartidos o dedicados para los datos operativos, con compatibilidad entre los dos, mantenimiento por organización y una herramienta administrativa. | vigente | no (E10-H) |
 
 ## Mensajería, colas y trabajos
 

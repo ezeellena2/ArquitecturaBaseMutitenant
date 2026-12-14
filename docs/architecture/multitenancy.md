@@ -102,6 +102,7 @@ Todo dato nuevo se clasifica **antes** de escribir su entidad:
 | Decisión | Valor |
 |---|---|
 | Aislamiento | Una base compartida, `TenantId`, filtros de EF con nombre y **RLS forzado** en `tenant`, `public_site` y `engagement` |
+| Ubicación física | Hoy todos los esquemas comparten base. La [ADR 0081](../decisions/0081-almacenamiento-hibrido.md) separa la ubicación operativa de la clasificación de acceso (E10). |
 | Identidad | Global: una persona, una cuenta (correo y teléfono únicos) |
 | Accesos | `access` = `consumer` \| `business` \| `platform` en el token. B2C nunca crea empresas; el alta B2B es "Registrá tu empresa" |
 | Tenant activo | Solo del claim `tenant_id` (el espacio personal en B2C; la organización elegida en B2B). El host solo resuelve lo **público** |

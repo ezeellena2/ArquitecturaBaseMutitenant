@@ -2,6 +2,8 @@
 
 Las migraciones productivas viven solo en `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/`. Cada cambio de modelo se entrega con su migración y con el SQL revisado. Los datos globales de referencia van en `platform`; las tablas de negocio se clasifican antes de crearlas según [multitenancy](../architecture/multitenancy.md#4-tres-clases-de-datos).
 
+Para cambios de esquema, revisá la [ubicación de cada entidad](../rules/persistencia-ef.md). El [migrador por destino (E10)](../plans/2026-12-12-etapa-10-almacenamiento-hibrido.md) está pendiente.
+
 ## Crear una migración
 
 1. Definí la entidad y su `IEntityTypeConfiguration` en el esquema correcto. Una entidad `ITenantOwned` usa `tenant`, una `IPublishedByBusiness` usa `public_site` y una `IConsumerBusinessShared` usa `engagement`. Las tablas globales explícitas van en `platform` o `identity`.

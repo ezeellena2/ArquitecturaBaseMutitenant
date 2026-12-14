@@ -33,6 +33,7 @@ Las decisiones están en [`docs/decisions/README.md`](docs/decisions/README.md) 
 | tocar el registro, la cuenta o datos personales | [datos-personales](docs/rules/datos-personales.md) |
 | mostrar un texto al usuario | [textos-y-traducciones](docs/rules/textos-y-traducciones.md) |
 | crear una entidad o una tabla | [persistencia-ef](docs/rules/persistencia-ef.md), [multitenancy](docs/rules/multitenancy.md), [auditoria](docs/rules/auditoria.md), [migracion](docs/guides/migracion.md) (dos versiones conviven) |
+| definir dónde se guarda un dato o agregar un módulo | [persistencia y ubicación](docs/rules/persistencia-ef.md), [ADR 0081](docs/decisions/0081-almacenamiento-hibrido.md) y [E10-H](docs/plans/2026-12-12-etapa-10-almacenamiento-hibrido.md) (implementación pendiente) |
 | cachear un dato o cambiar uno cacheado | [cache](docs/rules/cache.md) (Redis con generaciones; nunca invalidar a mano) |
 | limitar pedidos o declarar la cuota de una ruta | [cuotas](docs/rules/cuotas.md) (trece perfiles cerrados; nunca un limitador por proceso) |
 | subir, guardar o mostrar un archivo | [archivos](docs/rules/archivos.md) (un solo registro en `StoredFiles`; el módulo guarda solo el vínculo, [ADR 0075](docs/decisions/0075-archivos-en-el-nucleo.md)) |

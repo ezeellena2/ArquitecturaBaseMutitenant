@@ -3,6 +3,7 @@
 **Regla:** EF Core vive solo en Infrastructure. Se escribe con repositorios (`I<X>Repository`) y se lee con readers (`I<X>Reader`), sin repositorio genérico. Cada entidad tiene su configuración.
 
 ## Cómo se hace
+- **Ubicación (E10).** Para cada entidad nueva o modificada, indicá en el diseño del área si queda central o se traslada con la organización, además de su aislamiento. Identificá las escrituras que deben confirmarse juntas, sus FK, triggers, SQL directo y trabajos. Mantené esas garantías en una base y definí cómo probar traslado y recuperación. Hoy se usa una sola base. Ver [ADR 0081](../decisions/0081-almacenamiento-hibrido.md).
 - Las configuraciones aportadas por un módulo pueden declarar una FK a `ApplicationUser` únicamente si implementan `IEntityTypeConfiguration<T>`, pertenecen al namespace declarado por su contribuidor y `T` figura explícitamente como entidad global `identity`. Esto no habilita repositorios, readers ni servicios a acceder a Identity; lo comprueba `IdentityAccessTests` (E2).
 - **Entidad:**
   - hereda de `Entity` (Id Guid v7). El Guid v7 no ordena lo creado en el mismo milisegundo: el `Id` es solo el último desempate;
