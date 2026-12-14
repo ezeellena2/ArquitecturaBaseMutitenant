@@ -133,7 +133,9 @@ internal sealed class RequestSqlRecorder : DbCommandInterceptor
     /// Por tabla (<c>esquema."Tabla"</c>), las columnas con las que un índice encuentra filas de una organización: la segunda de
     /// cada índice que empieza por <c>TenantId</c> y la primera de los demás. Un índice parcial cuenta solo si su <c>WHERE</c> son
     /// <c>IS [NOT] NULL</c>, que la propia búsqueda por esa columna ya implica; uno que compara valores (el de <c>AuditEntries</c>, solo
-    /// para invitaciones) puede no servir a la consulta y no cuenta. Se lee del catálogo con el primer plan (KAN-724).
+    /// para invitaciones) puede no servir a la consulta y no cuenta. Tampoco cuenta el que pide <c>IS NOT NULL</c> de una columna
+    /// posterior de su clave, el único «cuando hay valor» de <c>(TenantId, ExecutionId, UserId)</c>: buscar por la columna
+    /// anterior sola no lo implica y PostgreSQL no lo puede usar (KAN-852). Se lee del catálogo con el primer plan (KAN-724).
     /// </summary>
     internal IReadOnlyDictionary<string, HashSet<string>> IndexedColumns =>
         indexedColumns ?? new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -153,6 +155,12 @@ internal sealed class RequestSqlRecorder : DbCommandInterceptor
             LEFT JOIN pg_catalog.pg_attribute second ON second.attrelid = t.oid AND second.attnum = i.indkey[1]
             WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
               AND (i.indpred IS NULL OR pg_catalog.pg_get_expr(i.indpred, i.indrelid) !~ '(=|<|>|ANY|LIKE)')
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS key(attnum, position)
+                  JOIN pg_catalog.pg_attribute later ON later.attrelid = t.oid AND later.attnum = key.attnum
+                  WHERE key.position > CASE WHEN first.attname = 'TenantId' THEN 2 ELSE 1 END
+                    AND strpos(pg_catalog.pg_get_expr(i.indpred, i.indrelid), quote_ident(later.attname) || ' IS NOT NULL') > 0)
             """, connection, transaction);
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         await using var reader = await query.ExecuteReaderAsync(ct);

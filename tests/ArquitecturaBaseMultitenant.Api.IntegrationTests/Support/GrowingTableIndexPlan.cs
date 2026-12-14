@@ -34,18 +34,22 @@ internal static partial class GrowingTableIndexPlan
     /// forma <c>esquema."Tabla"</c>: un <c>Seq Scan</c>, un índice recorrido sin condición, o uno cuya única condición es la
     /// organización (la de RLS) y que después filtra por igualdad solo columnas que ningún índice de <paramref name="indexed"/>
     /// sirve. Con pocas filas PostgreSQL toma cualquier índice que empiece por <c>TenantId</c>; por eso la última regla mira el
-    /// catálogo y no el índice elegido.
+    /// catálogo y no el índice elegido. Un <c>EXISTS</c> correlacionado puede salir con una tabla hash o fila por fila según las
+    /// estadísticas, y las dos variantes dan el mismo veredicto: la clave de la tabla hash cuenta como la igualdad que la otra
+    /// pone en el filtro, y la comparación con la tabla hash no cuenta (KAN-852).
     /// </summary>
     internal static string[] FullReads(string planJson, IReadOnlySet<string> growingTables,
         IReadOnlyDictionary<string, HashSet<string>> indexed)
     {
         using var plan = JsonDocument.Parse(planJson);
+        var hashed = HashedSubPlanPattern().Matches(planJson).Select(match => match.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
         return
         [
-            .. Nodes(plan.RootElement[0].GetProperty("Plan"))
-                .Where(node => node.TryGetProperty("Relation Name", out _))
-                .Select(node => (Node: node, Table: TableOf(node)))
-                .Where(scan => growingTables.Contains(scan.Table) && ReadsEverything(scan.Node, indexed.GetValueOrDefault(scan.Table)))
+            .. Nodes(plan.RootElement[0].GetProperty("Plan"), hashed, [])
+                .Where(scan => scan.Node.TryGetProperty("Relation Name", out _))
+                .Select(scan => (scan.Node, scan.Keys, Table: TableOf(scan.Node)))
+                .Where(scan => growingTables.Contains(scan.Table)
+                    && ReadsEverything(scan.Node, scan.Keys, indexed.GetValueOrDefault(scan.Table)))
                 .Select(scan => scan.Table)
                 .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal),
@@ -79,14 +83,14 @@ internal static partial class GrowingTableIndexPlan
     private static string TableOf(JsonElement node) =>
         $"{(node.TryGetProperty("Schema", out var schema) ? schema.GetString() : "public")}.\"{node.GetProperty("Relation Name").GetString()}\"";
 
-    private static bool ReadsEverything(JsonElement node, HashSet<string>? indexed) =>
+    private static bool ReadsEverything(JsonElement node, string[] keys, HashSet<string>? indexed) =>
         node.GetProperty("Node Type").GetString() switch
         {
             "Seq Scan" => true,
             "Index Scan" or "Index Only Scan" => !node.TryGetProperty("Index Cond", out var condition)
-                || OnlyTheOrganization(condition) && FiltersAnUnindexedColumn(node, indexed),
+                || OnlyTheOrganization(condition) && FiltersAnUnindexedColumn(node, keys, indexed),
             "Bitmap Heap Scan" => node.TryGetProperty("Recheck Cond", out var recheck)
-                && OnlyTheOrganization(recheck) && FiltersAnUnindexedColumn(node, indexed),
+                && OnlyTheOrganization(recheck) && FiltersAnUnindexedColumn(node, keys, indexed),
             _ => false,
         };
 
@@ -99,20 +103,46 @@ internal static partial class GrowingTableIndexPlan
 
     // Un filtro que busca por igualdad, y ninguna de sus columnas tiene un índice que la sirva: con volumen, la base recorre
     // todas las filas de la organización para encontrarlas. Si una sí lo tiene, PostgreSQL lo usa y filtra el resto adentro. Un
-    // filtro sin igualdades (un indicador, un rango) acompaña a un índice de orden y no cuenta.
-    private static bool FiltersAnUnindexedColumn(JsonElement node, HashSet<string>? indexed)
+    // filtro sin igualdades (un indicador, un rango) acompaña a un índice de orden y no cuenta. Las claves de una subconsulta que
+    // PostgreSQL resolvió con una tabla hash (keys) cuentan como igualdades: es la misma condición que la
+    // variante correlacionada pone en el filtro, y cuál elige depende de las estadísticas. Por lo mismo, comparar con una tabla
+    // hash no cuenta: es una búsqueda en memoria que la otra variante hace con su propio índice, en la otra tabla.
+    private static bool FiltersAnUnindexedColumn(JsonElement node, string[] keys, HashSet<string>? indexed)
     {
-        if (!node.TryGetProperty("Filter", out var filter) || filter.GetString() is not { } text) return false;
-        var columns = EqualityPattern().Matches(text).Select(match => match.Groups["column"].Value).ToArray();
+        var text = node.TryGetProperty("Filter", out var filter) ? filter.GetString() ?? string.Empty : string.Empty;
+        string[] columns = [.. EqualityPattern().Matches(text).Select(match => match.Groups["column"].Value), .. keys];
         return columns.Length > 0 && !columns.Any(column => indexed?.Contains(column) == true);
     }
 
-    private static IEnumerable<JsonElement> Nodes(JsonElement node) =>
-        node.TryGetProperty("Plans", out var children)
-            ? [node, .. children.EnumerateArray().SelectMany(Nodes)]
-            : [node];
+    // Cada nodo con las columnas propias (de su alias) por las que la subconsulta hash que lo contiene arma su tabla: la salida
+    // de esa subconsulta. El texto del plan dice «hashed SubPlan N» donde la usa.
+    private static IEnumerable<(JsonElement Node, string[] Keys)> Nodes(JsonElement node, HashSet<string> hashed, string[] outputs)
+    {
+        if (node.TryGetProperty("Subplan Name", out var name) && name.GetString() is { } subplan)
+            outputs = hashed.Contains(subplan) && node.TryGetProperty("Output", out var output)
+                ? [.. output.EnumerateArray().Select(column => column.GetString() ?? string.Empty)]
+                : [];
+        var alias = node.TryGetProperty("Alias", out var own) ? own.GetString() : null;
+        string[] keys = alias is null ? [] :
+        [
+            .. outputs.Select(column => OutputColumnPattern().Match(column))
+                .Where(match => match.Success && match.Groups["alias"].Value == alias)
+                .Select(match => match.Groups["column"].Value),
+        ];
+        IEnumerable<(JsonElement, string[])> self = [(node, keys)];
+        return node.TryGetProperty("Plans", out var children)
+            ? self.Concat(children.EnumerateArray().SelectMany(child => Nodes(child, hashed, outputs)))
+            : self;
+    }
 
-    // «a."Columna" = …», «(a."Columna")::text = …» o «a."Columna" = ANY (…)».
-    [GeneratedRegex(@"\w+\.""(?<column>[^""]+)""\)?(?:::[\w ]+?)?\s=\s", RegexOptions.CultureInvariant)]
+    // «a."Columna" = …», «(a."Columna")::text = …» o «a."Columna" = ANY (…)», pero no «a."Columna" = (hashed SubPlan 3).col1».
+    [GeneratedRegex(@"\w+\.""(?<column>[^""]+)""\)?(?:::[\w ]+?)?\s=\s(?!\(hashed SubPlan )", RegexOptions.CultureInvariant)]
     private static partial Regex EqualityPattern();
+
+    [GeneratedRegex(@"hashed (?<name>SubPlan \d+)", RegexOptions.CultureInvariant)]
+    private static partial Regex HashedSubPlanPattern();
+
+    // Una salida que es una columna sola: «a."Columna"».
+    [GeneratedRegex(@"^(?<alias>\w+)\.""(?<column>[^""]+)""$", RegexOptions.CultureInvariant)]
+    private static partial Regex OutputColumnPattern();
 }

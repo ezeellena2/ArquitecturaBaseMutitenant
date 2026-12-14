@@ -2108,7 +2108,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OccurredAtUtc", "Id");
 
-                    b.HasIndex("UserId", "OccurredAtUtc");
+                    b.HasIndex("UserId", "OccurredAtUtc", "Id");
 
                     b.ToTable("LoginAudits", "identity");
                 });
@@ -2998,6 +2998,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "ExecutionId");
 
                     b.HasIndex("TenantId", "LocationAccountId")
                         .HasFilter("\"LocationAccountId\" IS NOT NULL");
