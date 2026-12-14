@@ -4,6 +4,8 @@ sidebarTitle: "Resumen"
 description: "Cómo una persona crea su cuenta, entra como persona o como empresa, se suma a una organización y cuida su acceso."
 ordenArea: 1
 orden: 0
+icon: "compass"
+iconoArea: "key-round"
 ---
 
 Con **una sola cuenta** usás el servicio de dos maneras que no se mezclan: **como persona**, en tu espacio personal, y **como empresa**, en cada organización a la que pertenecés. No hay contraseñas: entrás con un código que te llega por correo o por WhatsApp, o con tu cuenta de Google.
@@ -27,6 +29,18 @@ Las dos usan la misma cuenta: si ya entraste por una, cambiás a la otra desde e
 
 ## Circuito recomendado
 
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#F5F3FF','primaryBorderColor':'#7C3AED','primaryTextColor':'#3B0764','lineColor':'#7C3AED','fontSize':'15px'}}}%%
+flowchart TD
+  A["Creá tu cuenta"] --> B["Entrá con un código"]
+  B --> C{"¿Cómo la vas a usar?"}
+  C -->|Como persona| D["Tu inicio personal"]
+  C -->|Como empresa| E["Registrá tu empresa o aceptá una invitación"]
+  E --> F["Inicio de la organización"]
+  D -.-> G["Mi cuenta: sumá otro método"]
+  F -.-> G
+```
+
 <Steps>
   <Step title="Creá tu cuenta">
     Con tu correo, tu WhatsApp o Google. [Crear tu cuenta](/manual/identidad/crear-tu-cuenta).
@@ -42,16 +56,20 @@ Las dos usan la misma cuenta: si ya entraste por una, cambiás a la otra desde e
   </Step>
 </Steps>
 
-## En el día a día
+## Todas las tareas
 
-<CardGroup cols={2}>
-  <Card title="Tu inicio" icon="house" href="/manual/identidad/inicio">
-    Las tarjetas de cada área y **Para resolver**, al entrar como empresa.
-  </Card>
-  <Card title="Avisos" icon="bell" href="/manual/identidad/avisos">
-    La campana junta lo que te espera en cada perfil.
-  </Card>
-</CardGroup>
+<Columns cols={3}>
+  <Card title="Crear tu cuenta" icon="user-plus" color="#7C3AED" href="/manual/identidad/crear-tu-cuenta">Con tu correo, tu WhatsApp o Google, sin contraseña.</Card>
+  <Card title="Entrar" icon="log-in" color="#7C3AED" href="/manual/identidad/entrar">Pedí el código y escribilo, como persona o como empresa.</Card>
+  <Card title="Persona o empresa" icon="repeat" color="#7C3AED" href="/manual/identidad/persona-o-empresa">Cambiá de perfil sin volver a entrar.</Card>
+  <Card title="Registrar tu empresa" icon="building-2" color="#7C3AED" href="/manual/identidad/registrar-tu-empresa">Tu organización, su página y su primera empresa.</Card>
+  <Card title="Aceptar una invitación" icon="mail-open" color="#7C3AED" href="/manual/identidad/aceptar-una-invitacion">Sumate a la organización que te invitó.</Card>
+  <Card title="Mi cuenta" icon="user-cog" color="#7C3AED" href="/manual/identidad/mi-cuenta">Tus datos y tus formas de entrar.</Card>
+  <Card title="Tu inicio" icon="house" color="#7C3AED" href="/manual/identidad/inicio">Las tarjetas de cada área y **Para resolver**.</Card>
+  <Card title="Avisos" icon="bell" color="#7C3AED" href="/manual/identidad/avisos">La campana junta lo que te espera.</Card>
+  <Card title="Recuperar tu cuenta" icon="life-buoy" color="#7C3AED" href="/manual/identidad/recuperar-tu-cuenta">Si perdiste el correo o el número.</Card>
+  <Card title="Borrar tu cuenta" icon="trash-2" color="#7C3AED" href="/manual/identidad/borrar-tu-cuenta">Con 30 días para arrepentirte.</Card>
+</Columns>
 
 ## Para probar
 

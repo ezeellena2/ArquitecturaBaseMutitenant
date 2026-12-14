@@ -51,10 +51,11 @@ export function manualGroups(root = docsRoot) {
         const src = fs.readFileSync(path.join(base, area, f), 'utf8');
         return { page: `${manualDir}/${area}/${f.slice(0, -4)}`, order: Number(frontmatterField(src, 'orden') ?? 99), title: frontmatterField(src, 'title') };
       }).sort((a, b) => a.order - b.order || a.page.localeCompare(b.page));
-      return { group: meta[0]?.title ?? area, order: Number(frontmatterField(fs.readFileSync(path.join(base, area, 'index.mdx'), 'utf8'), 'ordenArea') ?? 99), pages: meta.map(m => m.page) };
+      const index = fs.readFileSync(path.join(base, area, 'index.mdx'), 'utf8');
+      return { group: meta[0]?.title ?? area, icon: frontmatterField(index, 'iconoArea'), order: Number(frontmatterField(index, 'ordenArea') ?? 99), pages: meta.map(m => m.page) };
     })
     .sort((a, b) => a.order - b.order)
-    .map(({ group, pages }) => ({ group, pages }));
+    .map(({ group, icon, pages }) => (icon ? { group, icon, pages } : { group, pages }));
 }
 // Mintlify no publica los README.md: en la web cada README es la página índice de su carpeta.
 const webName = name => (name === 'README' ? 'index' : name);
@@ -219,11 +220,14 @@ export function build(outDir) {
     if (fs.existsSync(images)) fs.cpSync(images, path.join(outDir, area, 'img'), { recursive: true });
   }
   fs.copyFileSync(path.join(here, 'index.mdx'), path.join(outDir, 'index.mdx'));
+  // Los colores de cada área y los detalles del manual (Mintlify carga solo los .css de la raíz).
+  fs.copyFileSync(path.join(here, 'estilo.css'), path.join(outDir, 'estilo.css'));
   const config = {
     $schema: 'https://mintlify.com/docs.json',
     theme: 'mint',
     name: 'ArquitecturaBaseMultitenant',
     colors: { primary: '#2563EB', light: '#60A5FA', dark: '#1D4ED8' },
+    icons: { library: 'lucide' },
     navigation: {
       tabs: [
         { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] }, ...manual] },
