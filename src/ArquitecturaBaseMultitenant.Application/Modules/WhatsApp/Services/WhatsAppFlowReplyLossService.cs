@@ -1,6 +1,6 @@
-using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
@@ -15,7 +15,11 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Rehace los envíos abiertos con archivos del chat que Meta identificó en un 131052.</summary>
+/// <summary>
+/// Rehace los envíos abiertos con archivos del chat que Meta identificó en un 131052. Avanza por tramos de
+/// <see cref="TrancheSize"/> sesiones, cada uno en su transacción (KAN-704): retiene el lock de los responsables y del chat
+/// solo mientras dura el tramo, y si quedan sesiones encola la continuación desde la última revisada.
+/// </summary>
 internal sealed class WhatsAppFlowReplyLossService(
     WhatsAppFlowLossReceiptResolver receipts,
     IWhatsAppFlowSessionRepository sessions,
@@ -24,54 +28,47 @@ internal sealed class WhatsAppFlowReplyLossService(
     IWhatsAppFlowBindingReader bindings,
     WhatsAppFormIssuer issuer,
     ICultureCatalog cultures,
+    IMessageQueue queue,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<WhatsAppFlowReplyLossService> logger) : IWhatsAppFlowReplyLossService
 {
-    private const int BatchSize = 1_000;
+    internal const int TrancheSize = 50;
 
     public Task<Result> ConsumeAsync(ResendLostFlowReply message, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "ResendLostFlowReply", () =>
-            unitOfWork.ExecuteInTransactionAsync(token => ResendInsideTransactionAsync(message, token), CommitPolicy.OnSuccess, ct));
+            unitOfWork.ExecuteInTransactionAsync(token => ResendTrancheAsync(message, token), CommitPolicy.OnSuccess, ct));
 
-    private async Task<Result> ResendInsideTransactionAsync(ResendLostFlowReply message, CancellationToken ct)
+    private async Task<Result> ResendTrancheAsync(ResendLostFlowReply message, CancellationToken ct)
     {
         if (await receipts.FindAsync(message, ct) is not { } receipt) return Result.Success();
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var first = await sessions.ListResendCandidatesAsync(receipt.ChannelId, receipt.WaId, receipt.OccurredAtUtc,
-            nowUtc, after: null, BatchSize, ct);
-        if (first.Count == 0) return Result.Success();
+        (DateTime SentAtUtc, Guid SessionId)? after = message is { AfterSentAtUtc: { } sentAtUtc, AfterSessionId: { } sessionId }
+            ? (sentAtUtc, sessionId)
+            : null;
+        // Uno más que el tramo, para saber en esta vuelta si queda otro.
+        var fetched = await sessions.ListResendCandidatesAsync(receipt.ChannelId, receipt.WaId, receipt.OccurredAtUtc,
+            nowUtc, after, TrancheSize + 1, ct);
+        if (fetched.Count == 0) return Result.Success();
+        var tranche = fetched.Count > TrancheSize ? fetched.Take(TrancheSize).ToArray() : fetched;
 
-        // El lock de los responsables precede al del chat; la captura de respuesta toma chat antes de sesión.
-        // El repositorio toma todos los locks de responsables juntos para ordenar sus claves globalmente.
-        var senders = new HashSet<Guid>();
-        await foreach (var batch in CandidateBatchesAsync(receipt, nowUtc, first, ct))
-            senders.UnionWith(batch.Select(candidate => candidate.SenderUserId));
+        // El lock de los responsables precede al del chat; la captura de respuesta toma chat antes de sesión. El repositorio
+        // toma juntos los locks de los responsables del tramo, con sus claves ordenadas.
+        var senders = tranche.Select(candidate => candidate.SenderUserId).ToHashSet();
         await chats.LockAssigneesAsync(senders, ct);
         await chats.LockAsync(receipt.ChannelId, receipt.WaId, ct);
         var lockedChats = new Dictionary<Guid, WhatsAppChat?>();
-        await foreach (var batch in CandidateBatchesAsync(receipt, nowUtc, first, ct))
-            foreach (var candidate in batch)
-                if (senders.Contains(candidate.SenderUserId))
-                    await TryResendAsync(receipt, candidate, lockedChats, ct);
+        foreach (var candidate in tranche)
+            await TryResendAsync(receipt, candidate, lockedChats, ct);
+
+        if (fetched.Count > TrancheSize)
+        {
+            var last = tranche[^1];
+            await queue.SendAsync(message with { AfterSentAtUtc = last.SentAtUtc, AfterSessionId = last.SessionId }, ct);
+        }
 
         return Result.Success();
-    }
-
-    private async IAsyncEnumerable<IReadOnlyList<WhatsAppFlowResendCandidate>> CandidateBatchesAsync(WhatsAppLostFlowReply receipt,
-        DateTime nowUtc, IReadOnlyList<WhatsAppFlowResendCandidate> first, [EnumeratorCancellation] CancellationToken ct)
-    {
-        var batch = first;
-        while (batch.Count > 0)
-        {
-            yield return batch;
-            if (batch.Count < BatchSize) yield break;
-
-            var last = batch[^1];
-            batch = await sessions.ListResendCandidatesAsync(receipt.ChannelId, receipt.WaId, receipt.OccurredAtUtc, nowUtc,
-                (last.SentAtUtc, last.SessionId), BatchSize, ct);
-        }
     }
 
     private async Task TryResendAsync(WhatsAppLostFlowReply receipt, WhatsAppFlowResendCandidate candidate,

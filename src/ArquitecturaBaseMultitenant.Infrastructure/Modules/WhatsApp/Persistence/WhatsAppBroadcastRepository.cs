@@ -11,8 +11,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppBroadcastRepository
 {
-    public Task LockChannelAsync(Guid channelId, CancellationToken ct) =>
-        context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenant.RequiredTenantId, "whatsapp-broadcast", channelId)], ct);
+    public async Task LockDailyLimitAsync(Guid channelId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        // Primero el de la organización y después el del número, siempre en ese orden: dos llamadas, porque
+        // AcquireAdvisoryLocksAsync ordena las claves de una misma lista por texto.
+        await context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenantId, "whatsapp-broadcast-limit", tenantId)], ct);
+        // Dos versiones conviven (ADR 0060): la anterior cuenta el tope bajo este lock del número, así que mientras pueda correr
+        // se toma también. Sale un despliegue después de KAN-675, cuando ya no quede ninguna copia de la versión anterior.
+        await context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenantId, "whatsapp-broadcast", channelId)], ct);
+    }
 
     public async Task<WhatsAppBroadcast?> GetForUpdateAsync(Guid id, uint? expectedVersion, CancellationToken ct)
     {

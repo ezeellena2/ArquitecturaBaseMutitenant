@@ -33,4 +33,7 @@ public sealed record WhatsAppMetaTemplate(string? MetaTemplateId, string MetaNam
 {
     public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
     public bool HeaderRead { get; init; }
+
+    /// <summary>La hora de la entrada del webhook que lo trajo; ordena los avisos, que Meta no entrega en orden (KAN-676).</summary>
+    public DateTime? OccurredAtUtc { get; init; }
 }

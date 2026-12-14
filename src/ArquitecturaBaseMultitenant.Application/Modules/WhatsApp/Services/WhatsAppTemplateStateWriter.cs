@@ -50,9 +50,14 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
             var language = WhatsAppTemplateBase.ToMetaLanguage(update.MetaLanguage);
             seen.Add((update.MetaName, language));
             var state = current.Find(value => value.MetaName == update.MetaName && value.MetaLanguage == language);
+            // La hora del aviso, o la de la lista entera de la sincronización: lo más viejo que lo aplicado no pisa nada, y el
+            // estado y la categoría se comparan cada uno con su propia hora (KAN-676). Se comparan al segundo: el webhook trae
+            // entry.time en segundos enteros y la sincronización, milisegundos; un aviso del mismo segundo que la lista no es
+            // más viejo. fullListAtUtc queda exacto para la limpieza de abajo.
+            var occurredAtUtc = (update.OccurredAtUtc ?? fullListAtUtc) is { } at ? WhatsAppFeature.TruncateToSecond(at) : (DateTime?)null;
             if (update.Deleted)
             {
-                if (state is not null) { states.Remove(state); current.Remove(state); }
+                if (state is not null && !state.IsStatusOlderThanApplied(occurredAtUtc)) { states.Remove(state); current.Remove(state); }
                 continue;
             }
             seenNames.Add(update.MetaName);
@@ -61,7 +66,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
                 state = WhatsAppTemplateState.Create(wabaId, update.MetaName, language, update.Category ?? WhatsAppTemplateCategory.Utility, nowUtc);
                 states.Add(state); current.Add(state);
             }
-            state.Apply(update.MetaTemplateId, update.Status, update.Category, update.RejectionReason, nowUtc);
+            state.Apply(update.MetaTemplateId, update.Status, update.Category, update.RejectionReason, nowUtc, occurredAtUtc);
             if (update.HeaderRead) state.ReadHeader(update.HeaderFormat);
         }
         if (fullListAtUtc is { } listedAtUtc)
