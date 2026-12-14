@@ -5,6 +5,8 @@ description: "Creá un acceso limitado, controlá su vencimiento y reemplazá el
 orden: 4
 ---
 
+Una **integración** es un acceso para que otro sistema (por ejemplo, un agente de IA) consulte datos, pida reportes y haga cambios en tu organización por MCP. Trabaja con sus propios roles, como si fuera una persona más, y queda registrada en la auditoría como «Integración» con su nombre.
+
 ## Dónde está
 
 **Configuración → Integraciones**.
@@ -15,31 +17,64 @@ orden: 4
 
 ## Antes de empezar
 
-La organización necesita el módulo Integraciones y vos necesitás permiso para administrarlo. Acordá con quien conecta el sistema qué empresas y acciones requiere. Usá una integración de prueba para ensayar la rotación.
+- La organización necesita el módulo Integraciones prendido y vos, el permiso **Administrar integraciones**.
+- Acordá con quien conecta el sistema qué empresas y qué acciones necesita. Solo podés darle roles cuyos permisos tenés, y nunca el rol Dueño.
+- Usá una integración de prueba para ensayar la rotación.
 
 ## Paso a paso
 
-1. Elegí **Crear integración**. Indicá el nombre, los roles y el vencimiento.
-2. Copiá el secreto al lugar seguro que usa el cliente externo. Evitá incluirlo en mensajes, capturas o reportes de prueba.
-3. Usá la **Dirección del servidor MCP** y el encabezado indicado en la pantalla para configurar el cliente.
-4. Probá una consulta permitida. Volvé al listado y revisá **Último uso** y **Vence**.
+<Steps>
+  <Step title="Creala">
+    Tocá **Nueva integración**. Completá **Nombre**, **Descripción** y **Vence en** (30, 90, 180 o 365 días). Elegí los **Roles de la organización** o una **Empresa** y sus **Roles en la empresa**. Tocá **Crear integración**.
+  </Step>
+  <Step title="Copiá el secreto">
+    Aparece «Creamos «*Nombre*»: copiá el secreto». Tocá **Copiar** y guardalo en el sistema que se conecta: no lo vas a volver a ver. Evitá pegarlo en mensajes o capturas.
+  </Step>
+  <Step title="Configurá el cliente">
+    En el mismo cuadro, **Copiar dirección** copia la **Dirección del servidor MCP** y **Copiar encabezado** copia el **Encabezado** que el cliente manda en cada pedido.
+  </Step>
+  <Step title="Comprobá que anda">
+    Hacé una consulta permitida desde el sistema externo. En el listado, revisá **Último uso** y **Vence**.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-El sistema opera con los roles de su credencial. No puede recibir el rol Dueño ni administrar integraciones. En **Comentarios del agente** aparecen los comentarios que haya enviado ese cliente.
+El sistema opera con los permisos de sus roles, en las empresas que le diste, con las mismas reglas que la web. Lo que cambia queda en la auditoría a nombre de la integración. En la ficha de la integración, **Comentarios del agente** muestra lo que el sistema externo avisó que le faltó o no entendió.
 
 ## Comportamientos no obvios
 
-**Rotar el secreto** invalida el anterior de inmediato. Coordiná el reemplazo con quien administra el cliente. **Dar de baja** es definitivo. Si necesitás volver a conectarlo, creá otra integración.
+<AccordionGroup>
+  <Accordion title="Rotar el secreto">
+    En el menú de la fila, **Rotar el secreto** genera uno nuevo con un vencimiento nuevo. «El secreto de ahora deja de andar en el acto: el sistema que la usa tiene que cargar el nuevo.» Coordiná el cambio con quien administra el sistema.
+  </Accordion>
+  <Accordion title="Vencimiento">
+    Siete días antes de vencer, la campana avisa a quienes administran integraciones. Vencida, deja de andar hasta que rotes el secreto.
+  </Accordion>
+  <Accordion title="Dar de baja">
+    **Dar de baja** es definitivo: «Deja de andar en el acto y no se puede reactivar». Para volver a conectar ese sistema, creá otra integración. Las invitaciones que haya mandado siguen vigentes.
+  </Accordion>
+  <Accordion title="Lo que puede hacer Plataforma">
+    A pedido de la organización, un operador de Plataforma puede ver el listado, crear, rotar y dar de baja integraciones, siempre con un motivo que queda en el historial. No puede editarlas ni leer los comentarios del agente.
+  </Accordion>
+  <Accordion title="Un rol en uso">
+    Mientras una integración tenga un rol, ese rol no se puede borrar ni cambiar dónde vale. Quitáselo o dala de baja primero.
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Ya hay una integración activa con ese nombre.** Buscala antes de crear otra.
-- **Otra persona cambió esta integración mientras la editabas. Revisá los valores actuales.** Abrí los valores actuales antes de guardar.
+| Mensaje | Qué hacer |
+|---|---|
+| «Ya hay una integración activa con ese nombre.» | Buscala antes de crear otra o usá otro nombre. |
+| «Una integración no puede tener el rol Dueño.» | Elegí otro rol. |
+| «Elegí al menos un rol.» | La integración necesita al menos un rol. |
+| «Otra persona cambió esta integración mientras la editabas. Revisá los valores actuales.» | Tocá **Revisar valores actuales** antes de guardar. |
+| «Otra persona ya dio de baja «*Nombre*».» | No hace falta hacer nada más. |
 
 ## Para probar
 
-Con un cliente de prueba limitado a Centro, consultá Centro y luego Norte. Solo la primera debe devolver datos. Rotá el secreto de prueba y verificá que la conexión anterior deje de funcionar y la nueva conserve el alcance.
+Creá una integración de prueba con un rol limitado a la empresa Centro. Desde el cliente, consultá Centro y después Norte: solo la primera tiene que devolver datos. Rotá el secreto: la conexión con el secreto anterior tiene que dejar de andar y la nueva tiene que conservar el mismo alcance.
 
 ## Seguí con
 

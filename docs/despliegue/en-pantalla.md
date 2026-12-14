@@ -8,12 +8,12 @@ Una parte de la configuración no va en archivos ni en variables de entorno: la 
 
 | Qué | Pantalla | Tabla | Cifrado |
 |---|---|---|---|
-| Alta de personas y de empresas, organizaciones por dueño, días de gracia de una baja, correos de ventas y soporte, las cuotas de los trece perfiles, plazos de retención (ingresos, códigos, invitaciones cerradas, comentarios de integraciones), las vigencias de la cola de salida, nombre de la app, remitente y logo de los correos | `/plataforma/configuracion` | `platform.PlatformSettings` | no |
+| Alta de personas y de empresas, organizaciones por dueño, correos de ventas y soporte, las cuotas de los trece perfiles, plazos de retención (ingresos, códigos, invitaciones cerradas, comentarios de integraciones), las vigencias de la cola de salida, nombre de la app, remitente y logo de los correos (la gracia de una baja, 30 días, es fija: `PlatformSettings.DeletionGraceDays`) | `/plataforma/configuracion` | `platform.PlatformSettings` | no |
 | Cultura, zona horaria y moneda por defecto de la organización | `/org/configuracion` | `tenant.TenantSettings` | no |
-| Países que reciben códigos por WhatsApp, retención de chats y su máximo, máximo de horas de una sesión de Flow | `/plataforma/whatsapp` | `platform.WhatsAppPlatformSettings` | no |
+| Países que reciben códigos por WhatsApp, retención de chats y su máximo, máximo de horas de una sesión de Flow | `/plataforma/configuracion`, sección WhatsApp | `platform.WhatsAppPlatformSettings` | no |
 | Retención de chats y horas de Flow de la organización | `/org/whatsapp/configuracion` | `tenant.WhatsAppOrganizationSettings` | no |
 | Número de WhatsApp de Plataforma y de cada organización, con el token y el PIN que entrega Meta en el alta embebida | `/plataforma/whatsapp/numero`, `/org/whatsapp/numeros` | `identity.WhatsAppChannels` | sí: `EncryptedToken` y `EncryptedPin` |
-| Asistente de Plataforma: modelo por defecto y permitidos, esfuerzo, cupos, presupuestos, retención y **la clave de Anthropic** | `/plataforma/asistente/configuracion` | `platform.AssistantPlatformSettings` | sí: `EncryptedApiKey` |
+| Asistente de Plataforma: modelo por defecto y permitidos, esfuerzo, cupos, consultas a la vez (10 por organización y 50 con la clave de Plataforma, KAN-708), presupuestos, retención y **la clave de Anthropic** | `/plataforma/asistente/configuracion` | `platform.AssistantPlatformSettings` | sí: `EncryptedApiKey` |
 | Catálogo de modelos del asistente y sus precios | pestaña de catálogo de la misma pantalla | `platform.AssistantModelPrices` | no |
 | Asistente de la organización: modo (clave de Plataforma o propia), modelo, cupo, presupuesto, retención y **la clave propia** | `/org/asistente/configuracion` | `tenant.AssistantOrganizationSettings` | sí: `EncryptedApiKey` |
 | Tamaño máximo de archivo de Formularios | `/plataforma/formularios/configuracion`, `/org/formularios/configuracion` | `platform.FormPlatformSettings`, `tenant.FormOrganizationSettings` | no |

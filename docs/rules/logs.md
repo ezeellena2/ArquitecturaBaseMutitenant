@@ -13,6 +13,7 @@
 - `RequestLogScopeMiddleware` (`Api/RequestContext/`) abre en cada pedido con sesión un scope con el `UserId` y, si el acceso tiene organización, el `TenantId`. Salen del acceso ya validado, nunca del host.
 - Fuera de Development y Testing, la consola escribe una línea JSON por log con sus scopes (`ServiceDefaults/Extensions.cs`). Así, el `traceId` que ve la persona lleva a la cuenta y a la organización.
 - `TenantTelemetryMiddleware` suma al span `tenant.id` y `tenant.kind`. Plataforma, un pedido anónimo y el sitio público quedan sin organización.
+- Un mensaje que encola un pedido (`IMessageQueue`) lleva la traza en su sobre de Wolverine: su consumidor corre con el mismo `TraceId` que el pedido, así un error de fondo se sigue hasta quien lo pidió. Un trabajo de Hangfire no tiene pedido de origen que seguir.
 - El exportador OTLP se enciende con `OTEL_EXPORTER_OTLP_ENDPOINT`. La alerta de 5xx queda para la E10.
 
 ### Excepciones y métricas
@@ -39,5 +40,6 @@
 - `RequestLogScopeTests` (E12): el scope de cada pedido lleva solo el id de la persona y el de la organización.
 - `MetricTagsTests` (E12): ninguna métrica se etiqueta con la organización, la empresa, un teléfono, un correo ni un contenido.
 - `QueuedMessageRunnerTests` (E17): un mensaje que falla deja su error saneado.
+- `RequestTraceToConsumerTests` (E18, KAN-690): el consumidor de un mensaje que encoló un pedido corre en la traza del pedido, y uno encolado fuera de un pedido, en otra.
 ## Detalle
 [backend.md §17](../architecture/backend.md#17-logging-openapi-health-rate-limiting-caché)

@@ -1,13 +1,15 @@
 ---
 title: "Revisar un documento y pasarlo al formulario"
 sidebarTitle: "Documentos recibidos"
-description: "Contrastá los datos sugeridos con el archivo original y evitá cargas duplicadas."
+description: "Compará lo que leyó la IA con el original y convertilo en una respuesta, sin cargas repetidas."
 orden: 6
 ---
 
+Cuando alguien manda por WhatsApp una foto, un PDF, un Word o un Excel, la IA puede reconocer qué formulario corresponde, leer sus datos y proponer la respuesta prellenada. Una persona la revisa y la pasa al formulario, salvo que el formulario permita cargarla sola.
+
 ## Dónde está
 
-**Formularios → Documentos recibidos**. Filtrá por empresa, persona, formulario, fecha o estado.
+**Gestión de formularios › Documentos recibidos**. Filtrá por formulario, persona, empresa, fecha o estado, y tocá **Revisar** en la fila.
 
 <Frame caption="Compará los datos propuestos con el documento original antes de pasarlo.">
   <img src="/manual/formularios/img/documentos.jpg" alt="Compará los datos propuestos con el documento original antes de pasarlo." />
@@ -15,34 +17,64 @@ orden: 6
 
 ## Antes de empezar
 
-Necesitás acceso a los documentos de la empresa. Prepará un comprobante ficticio con monto, moneda, fecha y número de operación conocidos. Usá un formulario con lectura configurada.
+1. Necesitás **Ver respuestas** y poder atender la bandeja de WhatsApp de donde vino el documento.
+2. Formularios y el asistente tienen que estar prendidos, y el formulario tiene que tener la lectura de documentos **Activada** y publicada.
 
 ## Paso a paso
 
-1. Buscá el archivo y elegí **Revisar**. Compará **Documento original** con **Lo leído**.
-2. Si figura **Sin clasificar**, elegí el formulario adecuado. Si el sugerido es incorrecto, usá **Cambiar formulario**.
-3. Revisá cada dato dudoso y las validaciones. Antes de elegir **Pasar al formulario**, comprobá si se detectó una respuesta anterior.
-4. Si faltan datos obligatorios, completá la carga. Confirmá y abrí el número de respuesta asociado al documento.
+<Steps>
+  <Step title="Compará">
+    Mirá **Documento original** al lado de **Lo leído**. Cada dato dice si quedó **Leído**, **Para revisar**, **Sin leer** o si **No pasa la validación**.
+  </Step>
+  <Step title="Elegí el formulario">
+    Si figura **Sin clasificar**, elegí uno en **Elegí un formulario**. Si el propuesto no es el correcto, tocá **Cambiar formulario**.
+  </Step>
+  <Step title="Pasalo">
+    Corregí lo que haga falta y tocá **Pasar al formulario**. Si falta un dato obligatorio, se abre la carga con lo leído para completarla.
+  </Step>
+</Steps>
 
 ## Qué cambia
 
-El pase guarda la respuesta a nombre de quien mandó el documento. La actividad permite distinguir a quien lo revisó. Se ejecutan las reglas del formulario, incluidos los avisos configurados.
+La respuesta se guarda a nombre de quien mandó el documento, con el original adjunto, y en **Actividad** queda quién la revisó. Se ejecutan las reglas del formulario, incluidos sus avisos. El documento pasa a **Cargado**, con **Abrir N** para ir a la respuesta.
 
 ## Comportamientos no obvios
 
-- **Propuesto** indica que hay datos para revisar. **Cargado** o **Cargada automáticamente** indica que ya hay una respuesta.
-- **¿Pasarlo igual?** puede indicar que otro documento tiene los mismos datos. Revisá el número anterior antes de decidir. Reabrir el mismo archivo ya cargado es un caso distinto.
-- **Cargar solo si es seguro** requiere reconocimiento, validaciones, ausencia de repetidos y un historial de confirmaciones precisas. Una lectura confiada por sí sola no alcanza.
+<AccordionGroup>
+  <Accordion title="Los estados">
+    **Recibido**: llegó y se está preparando. **Propuesto**: hay datos para revisar. **Sin clasificar**: no se reconoció el formulario. **Cargado** y **Cargada automáticamente**: ya hay una respuesta. **Descartado**: lo descartaron o venció sin revisión.
+  </Accordion>
+  <Accordion title="Repetidos">
+    **¿Pasarlo igual?** avisa que ya hay una respuesta con los mismos datos («Ya está cargado en N desde el …»). Abrí esa respuesta antes de tocar **Pasar igual**.
+  </Accordion>
+  <Accordion title="«Cargar solo si es seguro»">
+    Si el formulario lo tiene prendido, el documento se carga solo cuando se reconoce, pasa las validaciones, no es repetido y las últimas cargas confirmadas fueron precisas. Que la IA diga estar segura no alcanza.
+  </Accordion>
+  <Accordion title="Armar un formulario desde un documento">
+    En uno **Sin clasificar**, **Armar formulario con la IA** propone un formulario nuevo o una plantilla parecida (**Usar la plantilla** o **Armar igual con la IA**). **Crear borrador** lo deja para que lo revises y publiques. Necesitás también **Diseñar formularios**.
+  </Accordion>
+  <Accordion title="Los plazos">
+    Los propuestos que nadie revisa vencen, y los descartados se borran pasado un plazo. Los fija [Configuración de Formularios](/manual/formularios/configuracion).
+  </Accordion>
+</AccordionGroup>
 
 ## Errores comunes
 
-- **Protegido: tiene contraseña.** Pedí un archivo de prueba que pueda leerse.
-- **El documento cambió. Cerrá esta confirmación y volvé a revisarlo.** Verificá si otra persona ya lo pasó.
+| Mensaje | Qué hacer |
+|---|---|
+| «Protegido: tiene contraseña.» | Pedí el archivo sin contraseña. |
+| «El PDF tiene más de N páginas.» | Pedí solo las páginas necesarias. |
+| «Se llegó al tope de lecturas del día.» | Se vuelve a leer al día siguiente. |
+| «El documento cambió. Cerrá esta confirmación y volvé a revisarlo.» | Otra persona lo pasó o lo descartó: tocá **Leer la versión actual**. |
+| «No se pudo abrir el documento original.» | Usá **Descargar**. |
 
 ## Para probar
 
-Revisá el mismo documento desde dos sesiones. Pasalo en una y actualizá la otra. Ambas deben llevar a una sola respuesta. En una planilla con dos movimientos y una fila de total, compará cada propuesta con el original y comprobá que el total no se cuente como un tercer movimiento.
+Revisá el mismo documento desde dos sesiones. Pasalo en una y, en la otra, intentá pasarlo también: aparece «El documento cambió…» y queda una sola respuesta.
 
 ## Seguí con
 
-[Probar los casos de datos y duplicados](/manual/pruebas/index) · [Revisar la aprobación](/manual/formularios/aprobar)
+<CardGroup cols={2}>
+  <Card title="Reglas y aprobaciones" href="/manual/formularios/aprobar">Quien pasa un documento no aprueba su propia carga.</Card>
+  <Card title="Probar los casos" href="/manual/pruebas/index">Datos ficticios y repetidos.</Card>
+</CardGroup>

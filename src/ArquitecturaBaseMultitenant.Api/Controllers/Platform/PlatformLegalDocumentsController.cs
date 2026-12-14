@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.Contracts.Platform;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Hosting;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
@@ -36,10 +37,12 @@ public sealed class PlatformLegalDocumentsController(IPlatformLegalService servi
 
     [HttpPost]
     [Idempotent]
+    [RequestSizeLimit(RequestBodyLimits.LegalDocument)]
     [ProducesResponseType<PublishedLegalDocumentResponse>(StatusCodes.Status201Created)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
+    [ProducesProblem(StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> Publish([FromBody] PublishLegalDocumentHttpRequest request, CancellationToken ct) =>
         (await service.PublishAsync(request.ToModel(), ct)).ToCreatedResult(this, nameof(Find), value => new { id = value.Id });
 }

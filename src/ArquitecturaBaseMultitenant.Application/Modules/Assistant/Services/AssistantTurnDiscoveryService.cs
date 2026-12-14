@@ -1,9 +1,12 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -19,6 +22,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantTurnDiscoveryService(
     IAssistantTurnRepository turns,
     AssistantTurnSignalIssuer signals,
+    AssistantTurnQueueGuard queue,
+    IAssistantTurnNotifier notifier,
     IOptions<AssistantOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -39,16 +44,48 @@ internal sealed class AssistantTurnDiscoveryService(
                     return Result.Success<AssistantTurnDiscovery?>(null);
                 return await ScheduleSuccessorAsync(turnId, expiresAtUtc - nowUtc + GuardMargin, ct);
             }
-            return await unitOfWork.ExecuteInTransactionAsync(async innerCt =>
-            {
-                var reservedAtUtc = clock.GetUtcNow().UtcDateTime;
-                if (await turns.ReserveAsync(turnId, reservedAtUtc, options.Value.ReservationLeaseDuration, innerCt) is { } reserved)
-                    return Result.Success<AssistantTurnDiscovery?>(reserved);
-                if (await NextGuardDelayAsync(turnId, reservedAtUtc, innerCt) is { } delay)
-                    await signals.ScheduleGuardAsync(turnId, delay, innerCt);
-                return Result.Success<AssistantTurnDiscovery?>(null);
-            }, CommitPolicy.OnSuccess, ct);
+            var reserved = await unitOfWork.ExecuteInTransactionAsync(innerCt => ReserveReadyAsync(turnId, innerCt), CommitPolicy.OnSuccess, ct);
+            if (reserved.IsFailure) return reserved.Error;
+            // KAN-708: quien espera lo ve enseguida, sin esperar la próxima vuelta del stream.
+            if (reserved.Value.Waiting) await notifier.NotifyUpdatedAsync(turnId, ct);
+            return Result.Success(reserved.Value.Discovery);
         });
+
+    /// <summary>
+    /// KAN-708: la consulta que necesita lugar y no lo tiene queda pendiente y en espera, y el oyente queda libre para otra
+    /// organización; la que lo tiene se toma y, si sobra lugar, despierta a la que sigue. Una reserva perdida porque otro tiene
+    /// la fila no consume la única guardia del turno (KAN-709).
+    /// </summary>
+    private async Task<Result<(AssistantTurnDiscovery? Discovery, bool Waiting)>> ReserveReadyAsync(Guid turnId, CancellationToken ct)
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var row = await turns.LockReadyAsync(turnId, nowUtc, ct);
+        if (row is null)
+        {
+            if (await NextGuardDelayAsync(turnId, nowUtc, ct) is { } delay)
+                await signals.ScheduleGuardAsync(turnId, delay, ct);
+            return (null, false);
+        }
+        AssistantTurnPlace? place = null;
+        if (AssistantTurnQueuePolicy.NeedsPlace(row, nowUtc))
+        {
+            place = await queue.AdmitAsync(row, nowUtc, ct);
+            if (!place.Starts)
+            {
+                row.Wait(nowUtc);
+                return (null, true);
+            }
+        }
+        var lease = Guid.NewGuid();
+        if (!row.Claim(lease, nowUtc, options.Value.ReservationLeaseDuration)) return (null, false);
+        if (place is not null) await signals.WakeAfterStartAsync(row, place, nowUtc, ct);
+        return (Discovery(row, lease), false);
+    }
+
+    private static AssistantTurnDiscovery Discovery(AssistantTurnWork row, Guid lease) =>
+        new(row.Id, new ExecutionActor(row.OwnerUserId!.Value, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
+        { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc },
+            row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent, lease);
 
     /// <summary>
     /// Una guardia que despierta con el lease vivo se vuelve a agendar para el vencimiento, más un margen para que el turno ya

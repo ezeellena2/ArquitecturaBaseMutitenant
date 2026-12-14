@@ -168,8 +168,11 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
         var runs = acmeTurns.Select(turn => RunTurnAsync(host, acme, turn)).ToList();
         var bosqueDone = RunTurnAsync(host, bosque, bosqueTurn);
         runs.Add(bosqueDone);
+        var results = await Task.WhenAll(runs);
+        // Si la compuerta venció sin Bosque y tres llamadas de Acme adentro, la prueba lo dice antes que cualquier cuenta.
+        Assert.Null(agent.GateFailure);
         Assert.True((await bosqueDone).IsSuccess);
-        Assert.All(await Task.WhenAll(runs), result => Assert.True(result.IsSuccess));
+        Assert.All(results, result => Assert.True(result.IsSuccess));
 
         // Varios chats de Acme se contestaron a la vez, y Bosque no esperó a que terminaran todos.
         Assert.True(agent.MaxInFlight > 2, $"At most {agent.MaxInFlight} bursts ran at the same time.");
@@ -289,14 +292,19 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
         private int _othersInFlight;
         private int _answeredWhenReleased = -1;
         private int _inFlight;
+        private string? _gateFailure;
 
         /// <summary>Cuántas respuestas había cuando llegó la llamada que suelta la compuerta; -1 si no llegó.</summary>
         internal int AnsweredWhenReleased => Volatile.Read(ref _answeredWhenReleased);
 
+        /// <summary>Por qué la compuerta venció sin abrirse; null si se abrió con Bosque y tres llamadas de Acme adentro.</summary>
+        internal string? GateFailure => Volatile.Read(ref _gateFailure);
+
         /// <summary>Retiene toda llamada hasta que llegue la de <paramref name="chatId"/>, que pasa y abre la compuerta.</summary>
         internal void HoldUntil(Guid chatId) => _releaser = chatId;
 
-        private static async Task WaitOrTimeoutAsync(Task signal, CancellationToken ct)
+        // Una espera vencida no abre la compuerta: anota el motivo, hace fallar a las que esperan y corta esta llamada.
+        private async Task WaitOrFailAsync(Task signal, string failure, CancellationToken ct)
         {
             try
             {
@@ -304,6 +312,10 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
             }
             catch (TimeoutException)
             {
+                Interlocked.CompareExchange(ref _gateFailure, failure, null);
+                var exception = new InvalidOperationException(GateFailure);
+                _gateOpen.TrySetException(exception);
+                throw exception;
             }
         }
         private int _maxInFlight;
@@ -339,24 +351,20 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
             {
                 if (_releaser is { } releaser)
                 {
-                    // La llamada del chat que suelta espera a que haya tres de las demás adentro (así el orden de llegada no
-                    // decide MaxInFlight), anota cuántas respuestas había y abre la compuerta para siempre; las demás esperan.
-                    // Cada espera vence a los 30 s y la prueba falla por la cuenta, no por tiempo.
+                    // La llamada del chat que suelta anota cuántas respuestas había apenas entra, espera a que haya tres de
+                    // las demás adentro (así el orden de llegada no decide MaxInFlight) y abre la compuerta para siempre; las
+                    // demás esperan. Cada espera vence a los 30 s: si vence, la prueba falla con el motivo, sin abrirla.
                     if (turn.ChannelConversationId == releaser)
                     {
-                        await WaitOrTimeoutAsync(_othersInside.Task, ct);
-                        if (Interlocked.CompareExchange(ref _answeredWhenReleased, Proposals, -1) == -1) _gateOpen.TrySetResult();
+                        if (Interlocked.CompareExchange(ref _answeredWhenReleased, Proposals, -1) == -1)
+                        {
+                            await WaitOrFailAsync(_othersInside.Task, $"Bosque reached the AI but fewer than {HeldBeforeRelease} calls of Acme were inside after {GateTimeout.TotalSeconds} s.", ct);
+                            _gateOpen.TrySetResult();
+                        }
                     }
                     else if (Interlocked.Increment(ref _othersInFlight) >= HeldBeforeRelease) _othersInside.TrySetResult();
 
-                    try
-                    {
-                        await _gateOpen.Task.WaitAsync(GateTimeout, ct);
-                    }
-                    catch (TimeoutException)
-                    {
-                        _gateOpen.TrySetResult();
-                    }
+                    await WaitOrFailAsync(_gateOpen.Task, $"The gate did not open after {GateTimeout.TotalSeconds} s: Bosque never reached the AI with {HeldBeforeRelease} calls of Acme inside.", ct);
                 }
 
                 if (delay > TimeSpan.Zero) await Task.Delay(delay, ct);

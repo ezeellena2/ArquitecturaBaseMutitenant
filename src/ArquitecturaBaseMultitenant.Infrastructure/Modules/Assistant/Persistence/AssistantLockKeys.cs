@@ -14,6 +14,11 @@ internal static class AssistantLockKeys
     internal static string AccountFinance(Guid owner) => AdvisoryLockKeys.Account(owner) + ":assistant:finance";
     internal static string Budget(Guid tenantId) => AdvisoryLockKeys.For(tenantId, "assistant:finance:budget", tenantId);
     internal const string PersonalBudget = "global:assistant:finance:budget:personal";
+    /// <summary>KAN-708: los lugares de las consultas de una organización (o de Plataforma, sin organización).</summary>
+    internal static string TurnPlaces(Guid? tenantId) => tenantId is { } id
+        ? AdvisoryLockKeys.For(id, "assistant:turn-places", id) : "global:assistant:turn-places:platform";
+    /// <summary>KAN-708: los lugares de la clave de Plataforma, entre todas las organizaciones.</summary>
+    internal const string PlatformKeyTurnPlaces = "global:assistant:turn-places:platform-key";
     internal static string FinancialOperation(Guid operationId) => "global:assistant:finance:operation:" + operationId.ToString("N");
     internal static string BudgetAlert(Guid monthId) => "global:assistant:budget-alert:" + monthId.ToString("N");
     internal static string Resource(Guid owner, Access access, Guid? tenantId, string resource, Guid id) => access == Access.Platform

@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
-public sealed class AssistantConversation : AssistantConversationBase, ITenantOwned
+public sealed class AssistantConversation : AssistantConversationBase, ITenantOwned, IGrowsWithoutBound
 {
     private AssistantConversation() { }
     public Guid TenantId { get; private set; }

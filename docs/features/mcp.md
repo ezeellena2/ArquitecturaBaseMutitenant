@@ -1,34 +1,69 @@
-# Integraciones MCP
+# Integraciones
 
-Una organización con el módulo Integraciones puede darles a sistemas externos credenciales con roles propios. Desde Configuración › Integraciones, quien tiene permiso puede crear, editar, rotar y dar de baja las credenciales. Los operadores de Plataforma las administran a pedido de la organización y registran un motivo en cada escritura.
+**Revisado:** 2026-12-13
 
-## Administrar credenciales
+Módulo quitable `integrations`: una organización les da a sistemas externos credenciales con roles propios, y esos sistemas leen, piden reportes y hacen cambios por un servidor MCP (Model Context Protocol) con las mismas reglas que la web.
 
-En Configuración › Integraciones, `integrations.manage` permite administrar credenciales y leer sus comentarios cuando el módulo está habilitado. La credencial tiene sus propios roles de organización o empresa. Desde la organización se pueden asignar solo permisos propios. Una credencial jamás recibe el rol Dueño ni el permiso efectivo `integrations.manage`.
+No confundir con las conexiones MCP salientes del Asistente ([ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md), sin programar). Decisión: [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) y su enmienda en el índice de decisiones. Cómo lo usa una persona: [Conectar un sistema externo por MCP](../manual/organizacion/integraciones.mdx).
 
-Al crear o rotar se elige un vencimiento de 30, 90, 180 o 365 días. La campana avisa en los siete días previos. La baja es definitiva. En Plataforma, `platform.integrations.read` abre el listado y `platform.integrations.manage` permite escribir con motivo obligatorio. Cada operación registra su evento en la organización correspondiente.
+## Quién puede qué
 
-Al actualizar una instalación existente, una migración concede los dos permisos de Integraciones a quienes ya administran operadores de Plataforma (`platform.operators.manage`). La concesión queda en Auditoría. Los cambios de permisos posteriores se conservan al reiniciar.
+| | Organización (`integrations.manage`) | Plataforma |
+|---|---|---|
+| Ver el listado | sí, en Configuración › Integraciones | con `platform.integrations.read`, en la pestaña Integraciones de la organización |
+| Crear, rotar y dar de baja | sí | con `platform.integrations.manage`, a pedido y con motivo obligatorio |
+| Editar nombre, descripción y roles | sí | no |
+| Leer los comentarios del agente | sí | no: solo cantidades por tipo y herramienta (`IntegrationFeedbackMetrics`) |
 
-La API identifica las credenciales ajenas con `Integrations.Credential.NotFound`, los nombres repetidos con `Integrations.Credential.NameTaken` y un intento de asignar el rol Dueño con `Integrations.Credential.OwnerRoleNotAllowed`.
+- Cada escritura deja su evento en la auditoría de la organización; las de Plataforma, además, un `SecurityEvent` con el motivo.
+- Con el módulo apagado en la organización, sus credenciales no autentican y no se pueden crear, rotar ni dar de baja (`Integrations.ModuleDisabled`).
+
+## Rutas
+
+| Método y ruta | Permiso | Qué hace |
+|---|---|---|
+| `GET /api/organization/integrations` | `integrations.manage` | Lista paginada, con filtro por estado. |
+| `GET /api/organization/integrations/{id}` | `integrations.manage` | La ficha de una credencial. |
+| `POST /api/organization/integrations` | `integrations.manage` | Crea y devuelve el secreto una sola vez (201, con `Idempotency-Key`). |
+| `PUT /api/organization/integrations/{id}` | `integrations.manage` | Edita nombre, descripción y roles, con `version`. |
+| `POST /api/organization/integrations/{id}/rotate` | `integrations.manage` | Genera un secreto nuevo con un vencimiento nuevo; el anterior deja de andar. |
+| `POST /api/organization/integrations/{id}/revoke` | `integrations.manage` | Da de baja, definitiva. |
+| `GET /api/organization/integrations/{id}/feedback` | `integrations.manage` | Los comentarios del agente, paginados. |
+| `GET /api/organization/integrations/companies`, `…/roles` | `integrations.manage` | Las empresas y los roles que se pueden asignar. |
+| `GET /api/platform/tenants/{tenantId}/integrations` | `platform.integrations.read` | El listado de una organización. |
+| `POST …/integrations`, `…/{id}/rotate`, `…/{id}/revoke`, `GET …/companies`, `…/roles` | `platform.integrations.manage` | Lo mismo a pedido, cada escritura con `reason`. |
+| `POST /mcp` | la credencial | El servidor MCP ([abajo](#conectar-un-cliente)). |
+
+## Credenciales
+
+- **Los roles** son de organización o de empresa, como los de una persona. Desde la organización solo se dan permisos que quien pide tiene ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md)). Una credencial nunca recibe el rol Dueño (`Integrations.Credential.OwnerRoleNotAllowed`) ni ejerce `integrations.manage`, aunque un rol lo traiga (`Permissions.IntegrationEffective`).
+- **El nombre** es único entre las credenciales activas (`Integrations.Credential.NameTaken`).
+- **El vencimiento** se elige al crear y al rotar entre 30, 90, 180 y 365 días (`IntegrationCredentialRequestValidators`). La campana avisa a quienes administran integraciones `IntegrationCredential.ExpiryNoticeDays` días antes, una sola vez aunque corran varias copias. Vencida, deja de autenticar hasta rotarla.
+- **El secreto** se muestra una sola vez y se guarda solo su huella. Repetir el pedido con la misma clave de idempotencia no lo vuelve a mostrar: responde `Integrations.Credential.SecretAlreadyIssued`.
+- **La baja** es definitiva (`Integrations.Credential.AlreadyRevoked` si ya estaba dada de baja).
+- **Un rol que todavía usa una credencial**, también vencida, no se borra ni cambia dónde vale: ver [Roles](roles.md).
+
+## Actor de integración
+
+- `POST /mcp` autentica con su propio esquema (`IntegrationCredentialAuthenticationHandler`): busca la credencial por el prefijo del secreto, compara la huella en tiempo constante y rechaza una vencida o dada de baja.
+- El principal es de Empresa, con la organización de la credencial en `tenant_id` y su id en `integration_credential_id`, sin cuenta humana. `ICurrentUser.IntegrationCredentialId` lo identifica en el resto del sistema.
+- Los permisos salen de los roles de la credencial en la organización y en sus empresas (`IntegrationCapabilityCaller`, con `IPermissionService.GetIntegrationPermissionsAsync`).
+- En la auditoría figura «Integración» con su nombre (`AuditActorKind.Integration`). Una invitación hecha por una credencial se presenta al destinatario a nombre de la organización, guarda qué credencial invitó (`Invitation.InviterIntegrationCredentialId`) y sigue vigente si la credencial se rota o se da de baja.
 
 ## Conectar un cliente
 
-`POST /mcp` acepta MCP Streamable HTTP sin sesión en el servidor. Configurá el cliente con la dirección HTTPS de la instalación terminada en `/mcp` y el encabezado `Authorization: Bearer <secreto>`. Guardá el secreto cuando lo copies al crear o rotar la credencial. Desde que se confirma una rotación, los pedidos nuevos con el secreto anterior reciben 401.
-
-El servidor enumera las herramientas disponibles en cada llamada según los roles, las empresas y los módulos habilitados. Esas condiciones se comprueban también cuando se pide ejecutar una herramienta.
-
-## Cuotas y auditoría
-
-Después del límite por IP, cada pedido autenticado aplica las cuotas de la organización y de la credencial. La cuota `integrationCall` se administra desde Configuración de Plataforma. De entrada permite 120 pedidos por credencial en 60 segundos. Un 429 informa `Retry-After`.
-
-La API verifica el secreto contra su huella guardada. Los cambios quedan atribuidos a la integración o al operador de Plataforma que los confirmó. Las escrituras MCP pasan por las mismas reglas y servicios de negocio que usa la web. Para las operaciones que llevan clave de idempotencia, el recibo de una escritura confirmada se puede recuperar aunque la respuesta se haya perdido.
+- `POST /mcp` acepta MCP Streamable HTTP sin sesión en el servidor. El cliente usa la dirección HTTPS de la instalación terminada en `/mcp` y el encabezado `Authorization: Bearer <secreto>`.
+- El orden de cada pedido (`IntegrationCredentialMiddleware`): la cuota por IP; la credencial y que la organización esté activa (si no, 401 `Integrations.Credential.Invalid`); el módulo prendido (si no, 404); las cuotas `tenant` e `integrationCall` de la credencial, que se ajustan en la configuración de Plataforma ([cuotas](../rules/cuotas.md)), y el último uso. Un 429 informa `Retry-After`.
+- Desde que se confirma una rotación, el secreto anterior recibe 401.
+- Las escrituras pasan por los mismos servicios y reglas que la web, quedan atribuidas a la integración y, con clave de idempotencia, recuperan su recibo aunque la respuesta se haya perdido ([idempotencia](../rules/idempotencia.md)).
 
 ## Herramientas
 
-`tools/list` publica el esquema exacto de lo que esta credencial puede usar. Los ejemplos muestran los argumentos y una respuesta ilustrativa abreviada. Los reportes reciben `metrics` y, opcionalmente, `filters`, `groupBy` y `sort`. La lista de métricas, dimensiones y operadores depende de cada dataset. Devuelven hasta 50 filas agregadas con sus columnas, el total y el indicador `truncated`.
-
-Los destinos y las referencias de empresa usan identificadores UUID. Las acciones validan los campos con los mismos servicios que las pantallas. Una versión desactualizada da un conflicto. Repetir una acción con la misma clave de idempotencia y los mismos argumentos recupera el recibo sin repetir el efecto.
+- `tools/list` publica, en cada llamada, lo que esta credencial puede usar según sus roles, sus empresas y los módulos prendidos, y se vuelve a comprobar al ejecutar (`McpCapabilityCatalog`).
+- Se publican las lecturas y los reportes del acceso Empresa del [catálogo de capacidades](reportes.md#catálogo-de-capacidades), y solo las acciones que tienen un escritor MCP (`IMcpActionWriter`) para su ruta de guardado. Por eso, por ejemplo, anular una respuesta o los datos de las personas de Formularios no salen por MCP.
+- Los reportes reciben `metrics` y, opcionalmente, `filters`, `groupBy` y `sort`; devuelven hasta 50 filas agregadas con sus columnas, el total y `truncated` ([Reportes](reportes.md)).
+- Los destinos y las empresas van por UUID. Una versión vieja da conflicto. Repetir una acción con la misma clave de idempotencia y los mismos argumentos devuelve el recibo sin repetir el efecto.
+- Cada herramienta tiene abajo su sección con una llamada y una respuesta de ejemplo abreviada; un test exige una por herramienta publicada.
 
 ### `org_users_v1`
 
@@ -270,13 +305,27 @@ Llamada `{"name":"submit_feedback_v1","arguments":{"kind":"unclear","tool":"org_
 
 ## Comentarios del agente
 
-`submit_feedback_v1` permite que una integración explique qué le faltó o qué resultado no esperaba. La organización ve el comentario en la ficha de la credencial que lo mandó. Plataforma recibe cantidades por tipo y herramienta. El plazo de conservación se configura en Privacidad y retención.
+- `submit_feedback_v1` permite que el agente cuente qué le faltó o qué resultado no esperaba. La organización lo ve en la ficha de la credencial que lo mandó; Plataforma recibe solo cantidades por tipo y herramienta.
+- Se borran solos al vencer el plazo que fija Plataforma en Privacidad y retención (`IntegrationFeedbackRetentionDays`).
+
+## Errores
+
+Los textos en es y en están en `IntegrationsTexts.resx`.
+
+| Código | Cuándo | Texto |
+|---|---|---|
+| `Integrations.Credential.NotFound` (404) | la credencial no existe o es de otra organización | «No encontramos la integración.» |
+| `Integrations.Credential.NameTaken` (409) | otra credencial activa tiene ese nombre | «Ya hay una integración activa con ese nombre.» |
+| `Integrations.Credential.OwnerRoleNotAllowed` (422) | se asigna el rol Dueño | «Una integración no puede tener el rol Dueño.» |
+| `Integrations.Credential.AlreadyRevoked` (409) | la credencial ya estaba dada de baja | «La integración ya se dio de baja.» |
+| `Integrations.Credential.SecretAlreadyIssued` (409) | se repite un alta o una rotación ya respondida | «El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.» |
+| `Integrations.Credential.Invalid` (401) | `POST /mcp` sin una credencial válida, vigente y de una organización activa | «La credencial de integración no es válida.» |
+| `Integrations.ModuleDisabled` (409) | el módulo está apagado en la organización | «El módulo Integraciones está apagado para esta organización.» |
+| error MCP `InvalidParams` (`McpToolEndpoint`) | la herramienta pedida no está disponible para esta credencial | «La herramienta no está disponible.» |
 
 ## Primer despliegue
 
-Dejá `integrations` apagado en el primer despliegue que incorpora el actor de integración. Habilitalo después de desplegar una versión que ya conviva con esos lectores en todas las copias, incluida la imagen disponible para la vuelta atrás. [ADR 0060](../decisions/0060-dos-versiones-conviven.md)
-
-Las invitaciones hechas por una credencial se presentan al destinatario a nombre de la organización. La auditoría conserva qué integración invitó. La migración se niega a borrar ese dato al volver al esquema anterior.
+Al desplegar por primera vez una versión con el actor de integración, el módulo queda apagado hasta que todas las copias, incluida la imagen de la vuelta atrás, conozcan esos lectores ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)).
 
 ## Carpetas
 
@@ -286,7 +335,7 @@ Las invitaciones hechas por una credencial se presentan al destinatario a nombre
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Integrations` | Gestión de credenciales, autorización, comentarios y avisos |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Integrations` | Persistencia, políticas RLS, trabajo diario y métricas |
 | `src/ArquitecturaBaseMultitenant.Domain/Integrations` | Credenciales, asignaciones, vencimiento y comentarios |
-| `src/modules/integrations` del front | Listado, editores, secreto de un solo uso y comentarios |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Integrations` | vencimientos, comentarios y cuotas del servidor MCP |
 
 ## Lo verifica
 

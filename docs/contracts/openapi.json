@@ -122851,6 +122851,17 @@
             }
           },
           {
+            "event": "queue",
+            "schema": {
+              "$ref": "#/components/schemas/AssistantQueueEventResponse"
+            },
+            "example": {
+              "turnId": "10000000-0000-0000-0000-000000000001",
+              "waiting": false,
+              "ahead": 1
+            }
+          },
+          {
             "event": "delta",
             "schema": {
               "$ref": "#/components/schemas/AssistantDeltaEventResponse"
@@ -131711,6 +131722,17 @@
               "userMessageId": "10000000-0000-0000-0000-000000000001",
               "assistantMessageId": "10000000-0000-0000-0000-000000000001",
               "conversationVersion": 1
+            }
+          },
+          {
+            "event": "queue",
+            "schema": {
+              "$ref": "#/components/schemas/AssistantQueueEventResponse"
+            },
+            "example": {
+              "turnId": "10000000-0000-0000-0000-000000000001",
+              "waiting": false,
+              "ahead": 1
             }
           },
           {
@@ -142424,6 +142446,17 @@
             }
           },
           {
+            "event": "queue",
+            "schema": {
+              "$ref": "#/components/schemas/AssistantQueueEventResponse"
+            },
+            "example": {
+              "turnId": "10000000-0000-0000-0000-000000000001",
+              "waiting": false,
+              "ahead": 1
+            }
+          },
+          {
             "event": "delta",
             "schema": {
               "$ref": "#/components/schemas/AssistantDeltaEventResponse"
@@ -149733,7 +149766,9 @@
                       "unsupportedProvider": false,
                       "maxReplyLength": 1,
                       "maxRepliesPerDay": 1,
-                      "maxFormOffersPerDay": 1
+                      "maxFormOffersPerDay": 1,
+                      "maxConcurrentTurnsPerOrganization": 1,
+                      "maxConcurrentPlatformKeyTurns": 1
                     }
                   }
                 }
@@ -155958,6 +155993,16 @@
                       "traceId": "example-trace-id"
                     }
                   }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -185837,6 +185882,28 @@
         ],
         "type": "string"
       },
+      "AssistantQueueEventResponse": {
+        "required": [
+          "turnId",
+          "waiting",
+          "ahead"
+        ],
+        "type": "object",
+        "properties": {
+          "turnId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "waiting": {
+            "type": "boolean"
+          },
+          "ahead": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "El evento `queue` del stream (KAN-708): la consulta espera un lugar y tiene Ahead antes; sale otra vez\ncon Waiting en false cuando deja de esperar."
+      },
       "AssistantQuickDataResponse": {
         "type": "object",
         "oneOf": [
@@ -186533,6 +186600,9 @@
             "$ref": "#/components/schemas/AssistantStreamHttpResponseAssistantStartStreamHttpResponse"
           },
           {
+            "$ref": "#/components/schemas/AssistantStreamHttpResponseAssistantQueueStreamHttpResponse"
+          },
+          {
             "$ref": "#/components/schemas/AssistantStreamHttpResponseAssistantDeltaStreamHttpResponse"
           },
           {
@@ -186552,6 +186622,7 @@
           "propertyName": "event",
           "mapping": {
             "start": "#/components/schemas/AssistantStreamHttpResponseAssistantStartStreamHttpResponse",
+            "queue": "#/components/schemas/AssistantStreamHttpResponseAssistantQueueStreamHttpResponse",
             "delta": "#/components/schemas/AssistantStreamHttpResponseAssistantDeltaStreamHttpResponse",
             "tool": "#/components/schemas/AssistantStreamHttpResponseAssistantToolStreamHttpResponse",
             "title": "#/components/schemas/AssistantStreamHttpResponseAssistantTitleStreamHttpResponse",
@@ -186613,6 +186684,25 @@
           },
           "data": {
             "$ref": "#/components/schemas/AssistantErrorEventResponse"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssistantStreamHttpResponseAssistantQueueStreamHttpResponse": {
+        "required": [
+          "data",
+          "event"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "enum": [
+              "queue"
+            ],
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AssistantQueueEventResponse"
           }
         },
         "additionalProperties": false
@@ -206617,6 +206707,22 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "maxConcurrentTurnsPerOrganization": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "KAN-708: las consultas de una organización que corren a la vez.",
+            "format": "int32"
+          },
+          "maxConcurrentPlatformKeyTurns": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "KAN-708: las consultas con la clave de Plataforma que corren a la vez, entre todas las organizaciones.",
+            "format": "int32"
           }
         }
       },
@@ -211035,6 +211141,24 @@
           },
           "maxFormOffersPerDay": {
             "maximum": 50,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxConcurrentTurnsPerOrganization": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxConcurrentPlatformKeyTurns": {
+            "maximum": 2000,
             "minimum": 1,
             "type": [
               "null",

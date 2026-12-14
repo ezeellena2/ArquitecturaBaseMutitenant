@@ -162,6 +162,8 @@ public abstract class AssistantControllerBase(IAssistantConversationService serv
 
     [HttpPost("conversations/{id:guid}/attachments")]
     [AssistantUploadSlot]
+    [RequestSizeLimit(AssistantUploadSlotAttribute.MaxAttachmentMultipartBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AssistantUploadSlotAttribute.MaxAttachmentMultipartBytes)]
     [IdempotencyDurable(typeof(AssistantDurableAdapter))]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [ProducesResponseType<AssistantAttachmentSummaryResponse>(201)]

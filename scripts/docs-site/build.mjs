@@ -16,8 +16,8 @@ export const sections = [
   { tab: 'Desarrollo', groups: [
     { group: 'Desarrollo', dir: 'architecture', pages: ['architecture/README'] },
     { group: 'Arquitectura', dir: 'architecture', pages: ['architecture/backend', 'architecture/multitenancy', 'architecture/datos-de-referencia', 'architecture/estandares', 'architecture/arbol'] },
-    { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/hangfire', 'architecture/wolverine'] },
-    { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio', 'features/organizaciones', 'features/roles', 'features/sitio-publico', 'features/plataforma'] },
+    { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/workers-y-consumo', 'architecture/limpiezas-y-retencion', 'architecture/hangfire', 'architecture/wolverine'] },
+    { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio', 'features/notificaciones', 'features/organizaciones', 'features/roles', 'features/sitio-publico', 'features/plataforma'] },
     { group: 'Módulos y contratos', dir: 'features', pages: ['features/formularios', 'features/whatsapp', 'features/asistente', 'features/reportes', 'features/mcp', 'features/contrato-http'] },
     { group: 'Recetas', dir: 'guides', pages: ['guides/leer-backend', 'guides/agregar-un-area', 'guides/permiso-nuevo', 'guides/prefijo-de-backend', 'guides/migracion', 'guides/agregar-una-accion-al-asistente', 'guides/agregar-una-herramienta-al-asistente', 'guides/e2e-whatsapp', 'guides/quitar-whatsapp', 'guides/quitar-formularios', 'guides/quitar-asistente', 'guides/quitar-integraciones'] },
     { group: 'Operación', dir: 'operations', first: [] },
@@ -34,7 +34,7 @@ const manualDir = 'manual';
 // Las fichas conservan su URL y su contenido técnico. El enlace lleva a la tarea correspondiente.
 const manualForFeature = {
   identidad: 'identidad/index', personal: 'identidad/persona-o-empresa',
-  inicio: 'organizacion/index', organizaciones: 'organizacion/usuarios', roles: 'organizacion/roles',
+  inicio: 'identidad/inicio', notificaciones: 'identidad/avisos', organizaciones: 'organizacion/usuarios', roles: 'organizacion/roles',
   'sitio-publico': 'organizacion/pagina-publica', plataforma: 'plataforma/index',
   formularios: 'formularios/index', whatsapp: 'whatsapp/index', asistente: 'asistente/index',
   reportes: 'asistente/reportes', mcp: 'organizacion/integraciones',

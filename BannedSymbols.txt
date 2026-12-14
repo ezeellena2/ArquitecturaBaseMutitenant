@@ -39,3 +39,7 @@ T:Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute;Prohibido limita
 T:Microsoft.AspNetCore.Builder.RateLimiterApplicationBuilderExtensions;Prohibido UseRateLimiter por proceso: las cuotas compartidas corren en RateLimitMiddleware (docs/rules/cuotas.md)
 M:Microsoft.AspNetCore.Builder.RateLimiterApplicationBuilderExtensions.UseRateLimiter(Microsoft.AspNetCore.Builder.IApplicationBuilder);Prohibido UseRateLimiter por proceso: las cuotas compartidas corren en RateLimitMiddleware (docs/rules/cuotas.md)
 M:Microsoft.AspNetCore.Builder.RateLimiterApplicationBuilderExtensions.UseRateLimiter(Microsoft.AspNetCore.Builder.IApplicationBuilder,Microsoft.AspNetCore.RateLimiting.RateLimiterOptions);Prohibido UseRateLimiter por proceso: las cuotas compartidas corren en RateLimitMiddleware (docs/rules/cuotas.md)
+M:System.Math.Round(System.Decimal);Redondeo de decimal sin modo: .NET redondea al par. Pasá MidpointRounding.AwayFromZero (docs/rules/numeros-y-moneda.md)
+M:System.Math.Round(System.Decimal,System.Int32);Redondeo de decimal sin modo: .NET redondea al par. Pasá MidpointRounding.AwayFromZero (docs/rules/numeros-y-moneda.md)
+M:System.Decimal.Round(System.Decimal);Redondeo de decimal sin modo: .NET redondea al par. Pasá MidpointRounding.AwayFromZero (docs/rules/numeros-y-moneda.md)
+M:System.Decimal.Round(System.Decimal,System.Int32);Redondeo de decimal sin modo: .NET redondea al par. Pasá MidpointRounding.AwayFromZero (docs/rules/numeros-y-moneda.md)

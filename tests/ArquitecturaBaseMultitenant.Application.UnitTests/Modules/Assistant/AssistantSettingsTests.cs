@@ -97,6 +97,25 @@ public sealed class AssistantSettingsTests
         if (!valid) Assert.Contains(result.Errors, error => error.PropertyName == "RetentionDays");
     }
 
+    [Theory]
+    [InlineData(0, 50, "MaxConcurrentTurnsPerOrganization")]
+    [InlineData(201, 50, "MaxConcurrentTurnsPerOrganization")]
+    [InlineData(10, 0, "MaxConcurrentPlatformKeyTurns")]
+    [InlineData(10, 2001, "MaxConcurrentPlatformKeyTurns")]
+    [InlineData(1, 1, null)]
+    [InlineData(200, 2000, null)]
+    public void Queries_at_a_time_stay_within_their_range(int perOrganization, int platformKey, string? invalid)
+    {
+        // KAN-708: los dos topes de Plataforma de las consultas a la vez.
+        var modelId = Guid.CreateVersion7();
+        var budget = new Money(100m, CurrencyCode.Create("USD").Value);
+        var request = new UpdatePlatformAssistantSettingsRequest(modelId, [modelId], AssistantEffort.Low, 50, budget, budget, false, 30, AssistantKeyAction.Keep, null, 1)
+        { MaxConcurrentTurnsPerOrganization = perOrganization, MaxConcurrentPlatformKeyTurns = platformKey };
+        var result = new UpdatePlatformAssistantSettingsRequestValidator().Validate(request);
+        Assert.Equal(invalid is null, result.IsValid);
+        if (invalid is not null) Assert.Contains(result.Errors, error => error.PropertyName == invalid);
+    }
+
     [Fact]
     public void Provider_tariffs_preserve_subcent_values_but_reject_loss_of_six_digit_precision()
     {
