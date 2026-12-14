@@ -55,4 +55,4 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 - `NetworkFaultTests` (E18, KAN-729): la base cortada adentro del límite no deja nada a medias, responde 503 `Http.ServiceUnavailable` con `traceId` y, como la conexión rota vacía el pool (`BrokenConnectionPoolInterceptor`), el reintento con la misma clave lo guarda una vez.
 - `EmailQuotaAdversarialTests` (E12): un aviso que depende de lo guardado no sale si la transacción se deshace.
 ## Detalle
-[backend.md §5, «Repositorio, reader y UnitOfWork»](../architecture/backend.md#repositorio-reader-y-unitofwork) · el outbox: [ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)
+[backend.md §5, «Repositorio, reader y UnitOfWork»](../architecture/backend-capas.md#repositorio-reader-y-unitofwork) · el outbox: [ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)

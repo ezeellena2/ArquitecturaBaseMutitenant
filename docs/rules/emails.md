@@ -48,4 +48,4 @@ public static Result<Email> Parse(string? value, string field)
 - `EmailTests` (E1): la normalización, los largos y el formato dan el mismo valor canónico para entradas equivalentes.
 - `SensitiveToStringLoggingTests` (E1): los contratos con datos sensibles no los muestran en `ToString`.
 ## Detalle
-[backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas)
+[backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas)

@@ -118,7 +118,7 @@ Valen todas las de [AGENTS.md](../../AGENTS.md) y las [fichas](../rules/README.m
 | [Números](../rules/numeros-y-moneda.md) | «Número con decimales» es `decimal` con precisión y escala, nunca `double`; `null` es «Sin respuesta». |
 | [Textos](../rules/textos-y-traducciones.md) y [textos libres](../rules/textos-libres.md) | La interfaz sale de resources es/en. Las preguntas son contenido de la organización: un solo texto, como lo escribió la persona, sin idioma ni traducciones (decisión 35). Lo que escribe la persona pasa por `TextLimits`. |
 | Producto genérico | Ningún cliente, tipo de documento ni respuesta va escrito en el código: lo particular es configuración de cada organización (2026-10-24). |
-| [Formato](../architecture/backend.md#18-representación-y-formato-de-datos-unificado) | El PDF y los avisos por WhatsApp se formatean con `DisplayFormatter`, con cultura y zona explícitas. |
+| [Formato](../architecture/backend-datos.md#18-representación-y-formato-de-datos-unificado) | El PDF y los avisos por WhatsApp se formatean con `DisplayFormatter`, con cultura y zona explícitas. |
 | [Paginado](../rules/paginado-y-busqueda.md) | Planilla, catálogos y listados paginados, 10 por defecto. En la planilla (E15) y en la bandeja de documentos (E25), los filtros con texto libre van en el cuerpo; los listados simples usan `search` común. |
 | [Logs](../rules/logs.md) | `[LoggerMessage]` y `OperationLog.RunAsync`. Nunca el token de sesión, los valores de una respuesta ni teléfonos completos. |
 | [Datos personales](../rules/datos-personales.md) | Las respuestas guardan quién respondió: el módulo registra su `IAccountDeletionParticipant`. Qué se conserva lo fija la decisión 23. |

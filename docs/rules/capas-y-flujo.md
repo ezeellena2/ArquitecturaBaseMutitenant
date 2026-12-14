@@ -57,4 +57,4 @@
 - `ControllerServiceRepositoryTests` (E1): cada controller inyecta su servicio y nada de persistencia.
 - `ApplicationServicesTests` (E0): cada helper tiene un sufijo de esta tabla, cada sufijo se usa y ningún servicio llama a otro. `MethodSizeTests` (E0, KAN-727): ningún método nuevo pasa los topes y ninguno de `MethodSizeBaseline.txt` crece; las líneas no cuentan vacías, comentarios ni atributos. `InheritanceTests` (E0, KAN-687): la herencia propia tiene como mucho dos niveles y las clases base son la lista de `BaseClasses.txt`, que solo baja.
 ## Detalle
-[Backend §3](../architecture/backend.md#3-capas-y-dependencias) · [ADR 0039](../decisions/0039-tope-de-dependencias-de-negocio.md)
+[Backend §3](../architecture/backend-capas.md#3-capas-y-dependencias) · [ADR 0039](../decisions/0039-tope-de-dependencias-de-negocio.md)

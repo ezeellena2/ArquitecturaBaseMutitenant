@@ -42,4 +42,4 @@
 - `AssistantPersistenceModelTests` (E8): la marca global se rechaza en una entidad privada.
 
 ## Detalle
-[backend.md §10](../architecture/backend.md#10-auditoría) · [ADR 0050](../decisions/0050-auditoria-global-de-modulos.md)
+[backend.md §10](../architecture/backend-datos.md#10-auditoría) · [ADR 0050](../decisions/0050-auditoria-global-de-modulos.md)

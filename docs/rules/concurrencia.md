@@ -57,4 +57,4 @@ Lo que no corre dos veces a la vez para una misma persona responde enseguida, si
 - `FormWorkLeaseTests` (E12) y `FormCatalogFileSlotTests` (E12): la barrera en PostgreSQL cuenta lugares por organización y en la instalación, vence sola y, tomada, se responde sin leer el archivo.
 
 ## Detalle
-[backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas) · front: `docs/rules/formularios.md`, «Ediciones simultáneas» · [trabajos-de-fondo](trabajos-de-fondo.md)
+[backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas) · front: `docs/rules/formularios.md`, «Ediciones simultáneas» · [trabajos-de-fondo](trabajos-de-fondo.md)

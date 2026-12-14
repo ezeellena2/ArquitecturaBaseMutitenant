@@ -53,4 +53,4 @@
 - `RouteIsolationMatrixTests` (E9) y `SecurityHeadersTests` (E9): las rutas del módulo aisladas y su aporte a la CSP validado.
 
 ## Detalle
-[backend.md §15](../architecture/backend.md#15-whatsapp-un-módulo-quitable) · [modulos-habilitados](modulos-habilitados.md) · [WhatsApp](../features/whatsapp.md)
+[backend.md §15](../architecture/backend-hosting.md#15-whatsapp-un-módulo-quitable) · [modulos-habilitados](modulos-habilitados.md) · [WhatsApp](../features/whatsapp.md)

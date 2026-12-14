@@ -47,4 +47,4 @@
 - `ModuleLimitArchitectureTests` (E12) y `ModuleLimitResolverTests` (E12): cada máximo leído solo por su aporte, y el tope efectivo.
 
 ## Detalle
-[backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas) · [ADR 0069](../decisions/0069-modulos-y-suscripciones.md) · [módulos quitables](modulos.md)
+[backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas) · [ADR 0069](../decisions/0069-modulos-y-suscripciones.md) · [módulos quitables](modulos.md)

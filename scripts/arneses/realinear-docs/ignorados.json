@@ -10,12 +10,7 @@
     "fecha": "2026-10-04"
   },
   {
-    "id": "simbolos|back|docs/architecture/backend.md|simbolo-inexistente|IIdentityService",
-    "motivo": "Nombra a propósito el tipo de ArquitecturaBase que esta plantilla reemplazó por ISignInService.",
-    "fecha": "2026-10-04"
-  },
-  {
-    "id": "simbolos|back|docs/architecture/backend.md|simbolo-inexistente|IQuery",
+    "id": "simbolos|back|docs/architecture/backend-capas.md|simbolo-inexistente|IQuery",
     "motivo": "Está en la lista de lo prohibido (sin ICommand ni IQuery): no tiene que existir.",
     "fecha": "2026-10-04"
   },

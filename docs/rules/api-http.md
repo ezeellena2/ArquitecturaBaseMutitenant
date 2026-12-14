@@ -52,4 +52,4 @@
 - `FormsContractExamplesCoverageTests` (E12): un ejemplo real por cada respuesta y cada error de negocio del módulo.
 
 ## Detalle
-[backend.md §5](../architecture/backend.md#controller) · [backend.md §19](../architecture/backend.md#19-front-y-hosting) · [errores técnicos del contrato](../features/contrato-http.md)
+[backend.md §5](../architecture/backend-capas.md#controller) · [backend.md §19](../architecture/backend-hosting.md#19-front-y-hosting) · [errores técnicos del contrato](../features/contrato-http.md)

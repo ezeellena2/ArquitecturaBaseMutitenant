@@ -54,4 +54,4 @@ public Money Round(int minorUnits) =>
 - `DisplayFormatterTests` (E1): dinero, decimales y porcentajes según los casos de `format-cases.json`.
 - `ReferenceDataHardcodeTests` (E1): ninguna moneda escrita en el código.
 ## Detalle
-[backend.md §18](../architecture/backend.md#18-representación-y-formato-de-datos-unificado) · el catálogo visual en el front: [formatos](../../../ArquitecturaBaseMutitenantFront/docs/rules/formatos.md)
+[backend.md §18](../architecture/backend-datos.md#18-representación-y-formato-de-datos-unificado) · el catálogo visual en el front: [formatos](../../../ArquitecturaBaseMutitenantFront/docs/rules/formatos.md)

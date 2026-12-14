@@ -57,4 +57,4 @@
 - `PermissionTextsTests` (E4): cada permiso tiene nombre y descripción en español e inglés.
 
 ## Detalle
-[backend.md §14](../architecture/backend.md#14-autorización) · [Roles y permisos](../features/roles.md)
+[backend.md §14](../architecture/backend-seguridad.md#14-autorización) · [Roles y permisos](../features/roles.md)

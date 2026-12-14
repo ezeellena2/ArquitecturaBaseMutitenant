@@ -53,4 +53,4 @@ if (text is null
 - `DisplayFormatterTests` (E1): fechas, horas, meses y lo transcurrido, con los casos de `format-cases.json`.
 - `CultureProfilesTests` (E1): calendario, separadores y caída de cultura.
 ## Detalle
-[backend.md §11](../architecture/backend.md#11-fechas-utc-y-zonas-horarias) · [backend.md §18](../architecture/backend.md#18-representación-y-formato-de-datos-unificado)
+[backend.md §11](../architecture/backend-datos.md#11-fechas-utc-y-zonas-horarias) · [backend.md §18](../architecture/backend-datos.md#18-representación-y-formato-de-datos-unificado)

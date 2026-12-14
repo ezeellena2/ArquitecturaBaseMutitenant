@@ -46,4 +46,4 @@ var valid = type.ValidatorKey switch
 - `DisplayFormatterTests` (E1): el formato con guiones de `format-cases.json`.
 - `ReferenceDataCatalogTests` (E1): cada tipo fiscal habilitado es de un país habilitado.
 ## Detalle
-[backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas) · [datos-de-referencia.md](../architecture/datos-de-referencia.md)
+[backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas) · [datos-de-referencia.md](../architecture/datos-de-referencia.md)

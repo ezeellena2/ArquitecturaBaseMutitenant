@@ -57,4 +57,4 @@ public static class ErrorTexts
 - `CoreTextsNeutralTests` (E12): ningún resource del núcleo nombra a un módulo, salvo los permisos del catálogo.
 - `WhatsAppErrorLocalizationTests` (E8): el error de un módulo sale traducido por su puerto.
 ## Detalle
-[backend.md §12](../architecture/backend.md#12-idioma-traducciones-y-resources)
+[backend.md §12](../architecture/backend-datos.md#12-idioma-traducciones-y-resources)

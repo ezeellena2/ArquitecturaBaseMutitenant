@@ -55,4 +55,4 @@
 - `IdempotencyCleanupTests` (E13): las vencidas por lotes, sin esperar una fila tomada ni tocar las vigentes.
 
 ## Detalle
-[backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas) · [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md)
+[backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas) · [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md)

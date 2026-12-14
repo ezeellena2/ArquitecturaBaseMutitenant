@@ -54,4 +54,4 @@
 - `WindowQuotaCounterTests` (E23) y `WindowQuotaCounterIntegrationTests` (E23): la admisión por lote y la limpieza de los cubos.
 
 ## Detalle
-[backend.md §17](../architecture/backend.md#17-logging-openapi-health-rate-limiting-caché) · [ADR 0052](../decisions/0052-cache-compartida-redis.md) · [ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md)
+[backend.md §17](../architecture/backend-operacion.md#17-logging-openapi-health-rate-limiting-caché) · [ADR 0052](../decisions/0052-cache-compartida-redis.md) · [ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md)

@@ -48,4 +48,4 @@ Si el estado solo lo puede producir un bug (una fila sembrada que falta, un pedi
 - `ErrorHandlingTests` (E1): el status y el ProblemDetails de cada tipo, los errores por campo y la falla inesperada.
 - `ValidationProblemTests` (E1): títulos y detalles traducidos, y la metadata que no pisa `code`, `errors` ni `traceId`.
 ## Detalle
-[backend.md §6](../architecture/backend.md#6-result-pattern-y-manejo-de-errores)
+[backend.md §6](../architecture/backend-capas.md#6-result-pattern-y-manejo-de-errores)

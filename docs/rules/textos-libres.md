@@ -46,4 +46,4 @@
 - `NestedInputJsonTests` (E12): los `*HttpInput`, las listas de textos y los valores por campo se limpian como el pedido.
 - `FormCatalogSpreadsheetTests` (E13): las celdas de un archivo importado llegan limpias.
 ## Detalle
-[backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas)
+[backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas)

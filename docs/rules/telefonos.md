@@ -52,4 +52,4 @@ return phone.Value;
 - `LibPhoneNumberParserTests` (E3): lo que escribe la persona, por país y por uso, incluido el 9 de Argentina.
 - `DisplayFormatterTests` (E1): el formato nacional e internacional de `format-cases.json`.
 ## Detalle
-El componente y el formato en pantalla: [ficha del front](../../../ArquitecturaBaseMutitenantFront/docs/rules/telefonos.md) · [backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas)
+El componente y el formato en pantalla: [ficha del front](../../../ArquitecturaBaseMutitenantFront/docs/rules/telefonos.md) · [backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas)

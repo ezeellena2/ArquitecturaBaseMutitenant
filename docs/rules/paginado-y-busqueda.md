@@ -56,4 +56,4 @@ var page = await roles.ToPagedResultAsync(request, cancellationToken);
 - `FormRecordsTests` (E15): los filtros de las respuestas van solo en la ruta o en el cuerpo, y una página fuera de rango vuelve vacía con su total.
 
 ## Detalle
-[backend.md §9, «Paginado, orden y búsqueda»](../architecture/backend.md#paginado-orden-y-búsqueda)
+[backend.md §9, «Paginado, orden y búsqueda»](../architecture/backend-datos.md#paginado-orden-y-búsqueda)

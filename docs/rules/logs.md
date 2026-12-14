@@ -42,4 +42,4 @@
 - `QueuedMessageRunnerTests` (E17): un mensaje que falla deja su error saneado.
 - `RequestTraceToConsumerTests` (E18, KAN-690): el consumidor de un mensaje que encoló un pedido corre en la traza del pedido, y uno encolado fuera de un pedido, en otra.
 ## Detalle
-[backend.md §17](../architecture/backend.md#17-logging-openapi-health-rate-limiting-caché)
+[backend.md §17](../architecture/backend-operacion.md#17-logging-openapi-health-rate-limiting-caché)

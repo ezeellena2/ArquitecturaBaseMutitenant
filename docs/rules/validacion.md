@@ -53,4 +53,4 @@ internal sealed class CreateRoleRequestValidator : AbstractValidator<CreateRoleR
 - `RequestValidatorTests` (E1): el puerto corre todos los validadores y devuelve los campos con su nombre JSON.
 - `PagedRequestValidatorTests` y `CursorRequestValidatorTests` (E1): los listados validan página, tamaño, orden y búsqueda.
 ## Detalle
-[backend.md §6](../architecture/backend.md#6-result-pattern-y-manejo-de-errores)
+[backend.md §6](../architecture/backend-capas.md#6-result-pattern-y-manejo-de-errores)

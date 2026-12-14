@@ -43,4 +43,4 @@
 - `SharedPostgresRulesTests` (E14): ninguna prueba nombra `appdb` ni lee vistas del servidor sin filtrar por su base.
 - `HarnessTests` (E0): los tests nombrados en las fichas existen.
 ## Detalle
-[backend.md §4.6](../architecture/backend.md#46-tests)
+[backend.md §4.6](../architecture/backend-capas.md#46-tests)

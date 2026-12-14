@@ -47,4 +47,4 @@
 - `PermissionInclusionAdversarialTests` (E12): la caché de permisos conserva un código que solo conoce la versión siguiente.
 
 ## Detalle
-[ADR 0052](../decisions/0052-cache-compartida-redis.md) · [backend.md §17](../architecture/backend.md#17-logging-openapi-health-rate-limiting-caché)
+[ADR 0052](../decisions/0052-cache-compartida-redis.md) · [backend.md §17](../architecture/backend-operacion.md#17-logging-openapi-health-rate-limiting-caché)

@@ -28,4 +28,4 @@ Redondear cada llamada a centavos falsea el consumo. Acumular `decimal` sin mone
 
 T03 verifica tarifas con seis decimales, rechazo de escala excesiva sin truncamiento y presupuestos según las unidades menores del catálogo. T06 verifica costos por token, acumulación de subcentavos, conservación de snapshots, reservas concurrentes y cruces 80/100; la persistencia se prueba con PostgreSQL Docker. No se declara ese cálculo implementado por publicar esta decisión.
 
-La regla operativa queda en [números y moneda](../rules/numeros-y-moneda.md) y [backend §18](../architecture/backend.md#18-representación-y-formato-de-datos-unificado). El contrato aprobado CC01–CC03 conserva sus campos, rutas, permisos y tipos.
+La regla operativa queda en [números y moneda](../rules/numeros-y-moneda.md) y [backend §18](../architecture/backend-datos.md#18-representación-y-formato-de-datos-unificado). El contrato aprobado CC01–CC03 conserva sus campos, rutas, permisos y tipos.

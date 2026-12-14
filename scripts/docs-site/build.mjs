@@ -15,7 +15,9 @@ const githubBlob = 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blo
 export const sections = [
   { tab: 'Desarrollo', groups: [
     { group: 'Desarrollo', dir: 'architecture', pages: ['architecture/README'] },
-    { group: 'Arquitectura', dir: 'architecture', pages: ['architecture/backend', 'architecture/multitenancy',
+    { group: 'Arquitectura', dir: 'architecture', pages: [
+      { group: 'Backend', icon: 'server', pages: ['architecture/backend', 'architecture/backend-stack', 'architecture/backend-capas', 'architecture/backend-peticion', 'architecture/backend-datos', 'architecture/backend-seguridad', 'architecture/backend-operacion', 'architecture/backend-hosting'] },
+      'architecture/multitenancy',
       { group: 'Datos de referencia', icon: 'globe', pages: ['architecture/datos-de-referencia', 'architecture/datos-de-referencia-monedas', 'architecture/datos-de-referencia-paises', 'architecture/datos-de-referencia-zonas-horarias', 'architecture/datos-de-referencia-culturas', 'architecture/datos-de-referencia-identificacion-fiscal'] },
       'architecture/estandares', 'architecture/arbol'] },
     { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/workers-y-consumo', 'architecture/limpiezas-y-retencion', 'architecture/hangfire', 'architecture/wolverine'] },
