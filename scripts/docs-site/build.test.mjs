@@ -25,7 +25,9 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
   build(out);
   const read = file => fs.readFileSync(path.join(out, file), 'utf8');
   const { navigation: { tabs } } = JSON.parse(read('docs.json'));
-  const pages = tabs.flatMap(tab => tab.groups.flatMap(group => group.pages));
+  // Un subgrupo (un tema con una página por parte) se recorre como sus páginas.
+  const flat = list => list.flatMap(p => (typeof p === 'string' ? [p] : flat(p.pages)));
+  const pages = tabs.flatMap(tab => tab.groups.flatMap(group => flat(group.pages)));
   assert.equal(new Set(pages).size, pages.length);
   const manual = tabs.find(tab => tab.tab === 'Cómo funciona');
   const home = read('index.mdx');
