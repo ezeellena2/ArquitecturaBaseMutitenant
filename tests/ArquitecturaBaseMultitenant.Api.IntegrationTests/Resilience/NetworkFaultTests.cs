@@ -123,7 +123,8 @@ public sealed class NetworkFaultTests(ApiFactory factory) : IClassFixture<ApiFac
     {
         var database = new NpgsqlConnectionStringBuilder(factory.RuntimeConnectionString);
         await using var proxy = TcpFaultProxy.Start(database.Host!, database.Port);
-        var attempts = new NoticeAttempts(proxy);
+        var attempts = new NoticeAttempts(proxy, async id => await CountAsync(
+            """SELECT count(*) FROM platform."AccountRecoveryNotices" WHERE "Id" = @id""", ("id", id)) > 0);
         await using var host = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:appdb", ThroughProxy(database, proxy));
@@ -273,10 +274,10 @@ public sealed class NetworkFaultTests(ApiFactory factory) : IClassFixture<ApiFac
 
     /// <summary>
     /// Anota cada intento del consumidor de <see cref="NotifyAccountRecovery"/>. En el primero deja pasar el COMMIT de la
-    /// marca a la base, descarta su respuesta y un momento después corta todas las conexiones: el commit quedó hecho y el
-    /// consumidor ve la red caída, como cuando la respuesta se pierde.
+    /// marca a la base, descarta su respuesta y, cuando una conexión directa ve la marca confirmada, corta todas las
+    /// conexiones: el commit quedó hecho y el consumidor ve la red caída, como cuando la respuesta se pierde.
     /// </summary>
-    private sealed class NoticeAttempts(TcpFaultProxy proxy) : DbTransactionInterceptor
+    private sealed class NoticeAttempts(TcpFaultProxy proxy, Func<Guid, Task<bool>> committed) : DbTransactionInterceptor
     {
         private static readonly AsyncLocal<bool> InFirstAttempt = new();
         private readonly ConcurrentQueue<TaskCompletionSource<Attempt>> _waiting = new();
@@ -310,13 +311,20 @@ public sealed class NetworkFaultTests(ApiFactory factory) : IClassFixture<ApiFac
             TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
         {
             if (InFirstAttempt.Value && eventData.Context is { } context
-                && context.ChangeTracker.Entries<AccountRecoveryNotice>().Any())
+                && context.ChangeTracker.Entries<AccountRecoveryNotice>().FirstOrDefault() is { } notice)
             {
                 InFirstAttempt.Value = false;
                 proxy.HoldResponses = true;
+                var noticeId = notice.Entity.Id;
                 _ = Task.Run(async () =>
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None);
+                    // Corta recién cuando el COMMIT llegó a la base: con un plazo fijo, un CI lento cortaba antes y deshacía la marca.
+                    var deadline = Stopwatch.StartNew();
+                    while (!await committed(noticeId) && deadline.Elapsed < TimeSpan.FromSeconds(30))
+                    {
+                        await Task.Delay(TimeSpan.FromMilliseconds(50), CancellationToken.None);
+                    }
+
                     proxy.CutAll();
                     proxy.HoldResponses = false;
                 }, CancellationToken.None);
