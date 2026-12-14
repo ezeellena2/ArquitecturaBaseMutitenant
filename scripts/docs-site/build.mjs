@@ -19,8 +19,13 @@ export const sections = [
       { group: 'Datos de referencia', icon: 'globe', pages: ['architecture/datos-de-referencia', 'architecture/datos-de-referencia-monedas', 'architecture/datos-de-referencia-paises', 'architecture/datos-de-referencia-zonas-horarias', 'architecture/datos-de-referencia-culturas', 'architecture/datos-de-referencia-identificacion-fiscal'] },
       'architecture/estandares', 'architecture/arbol'] },
     { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/workers-y-consumo', 'architecture/limpiezas-y-retencion', 'architecture/hangfire', 'architecture/wolverine'] },
-    { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio', 'features/notificaciones', 'features/organizaciones', 'features/roles', 'features/sitio-publico', 'features/plataforma'] },
-    { group: 'Módulos y contratos', dir: 'features', pages: ['features/formularios', 'features/whatsapp', 'features/asistente', 'features/reportes', 'features/mcp', 'features/contrato-http'] },
+    { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio', 'features/notificaciones', 'features/organizaciones', 'features/roles', 'features/sitio-publico',
+      { group: 'Plataforma', icon: 'shield', pages: ['features/plataforma', 'features/plataforma-operadores', 'features/plataforma-segundo-factor', 'features/plataforma-organizaciones', 'features/plataforma-cuentas', 'features/plataforma-recuperaciones', 'features/plataforma-legales-y-auditoria', 'features/plataforma-configuracion'] }] },
+    { group: 'Módulos y contratos', dir: 'features', pages: [
+      { group: 'Formularios', icon: 'clipboard-list', pages: ['features/formularios', 'features/formularios-catalogos', 'features/formularios-personas', 'features/formularios-diseno', 'features/formularios-respuestas', 'features/formularios-reglas', 'features/formularios-documentos', 'features/formularios-integracion'] },
+      { group: 'WhatsApp', icon: 'message-circle', pages: ['features/whatsapp', 'features/whatsapp-numeros', 'features/whatsapp-atencion', 'features/whatsapp-contactos', 'features/whatsapp-plantillas-y-difusiones', 'features/whatsapp-flows', 'features/whatsapp-entrega', 'features/whatsapp-privacidad'] },
+      { group: 'Asistente', icon: 'sparkles', pages: ['features/asistente', 'features/asistente-configuracion', 'features/asistente-turnos', 'features/asistente-conversaciones', 'features/asistente-acciones', 'features/asistente-whatsapp'] },
+      'features/reportes', 'features/mcp', 'features/contrato-http'] },
     { group: 'Recetas', dir: 'guides', pages: ['guides/leer-backend', 'guides/agregar-un-area', 'guides/permiso-nuevo', 'guides/prefijo-de-backend', 'guides/migracion', 'guides/agregar-una-accion-al-asistente', 'guides/agregar-una-herramienta-al-asistente', 'guides/e2e-whatsapp', 'guides/quitar-whatsapp', 'guides/quitar-formularios', 'guides/quitar-asistente', 'guides/quitar-integraciones'] },
     { group: 'Operación', dir: 'operations', first: [] },
     { group: 'Cómo trabajamos', dir: 'guides', pages: ['guides/conducir-una-etapa', 'guides/etapa-en-paralelo', 'guides/revisar-arquitectura', 'guides/bot-de-desarrollo', 'architecture/arnes', 'guides/agregar-un-arnes'] },
@@ -43,6 +48,18 @@ const manualForFeature = {
   'sitio-publico': 'organizacion/pagina-publica', plataforma: 'plataforma/index',
   formularios: 'formularios/index', whatsapp: 'whatsapp/index', asistente: 'asistente/index',
   reportes: 'asistente/reportes', mcp: 'organizacion/integraciones',
+  // Las subpáginas que tienen una tarea propia en el manual; las demás heredan el de su ficha.
+  'plataforma-operadores': 'plataforma/operadores', 'plataforma-segundo-factor': 'plataforma/entrar',
+  'plataforma-organizaciones': 'plataforma/organizaciones', 'plataforma-cuentas': 'plataforma/cuentas',
+  'plataforma-recuperaciones': 'plataforma/recuperaciones', 'plataforma-legales-y-auditoria': 'plataforma/documentos-legales',
+  'plataforma-configuracion': 'plataforma/configuracion',
+  'formularios-catalogos': 'formularios/catalogos', 'formularios-personas': 'formularios/datos-de-las-personas',
+  'formularios-diseno': 'formularios/publicar', 'formularios-respuestas': 'formularios/respuestas',
+  'formularios-reglas': 'formularios/aprobar', 'formularios-documentos': 'formularios/documentos',
+  'whatsapp-numeros': 'whatsapp/conectar-un-numero', 'whatsapp-atencion': 'whatsapp/chats',
+  'whatsapp-contactos': 'whatsapp/contactos', 'whatsapp-plantillas-y-difusiones': 'whatsapp/plantillas',
+  'asistente-configuracion': 'asistente/configurar', 'asistente-turnos': 'asistente/preguntar',
+  'asistente-conversaciones': 'asistente/conversaciones', 'asistente-acciones': 'asistente/acciones',
 };
 const frontmatterField = (src, field) => src.match(new RegExp(`^${field}:\\s*"?(.*?)"?\\s*$`, 'm'))?.[1];
 
@@ -131,7 +148,11 @@ export function convert(source, fileRel) {
     /^reemplazada/.test(rest) ? `<Warning>\n**Estado:** ${rest}\n</Warning>` : `<Info>\n**Estado:** ${rest}\n</Info>`) : withRule;
   const topic = fileRel.startsWith('decisions/') && title.match(/^ADR \d+ · (.+)$/)?.[1];
   const sidebar = topic ? `sidebarTitle: ${JSON.stringify(topic)}\n` : summaryPages.has(fileRel.slice(0, -3)) ? 'sidebarTitle: "Resumen"\n' : '';
-  const guide = fileRel.startsWith('features/') && manualForFeature[path.posix.basename(fileRel, '.md')];
+  // Una subpágina de una ficha (features/whatsapp-chats) hereda el manual de su ficha si no tiene uno propio.
+  const featureName = path.posix.basename(fileRel, '.md');
+  const featureKey = Object.keys(manualForFeature).filter(k => featureName === k || featureName.startsWith(`${k}-`))
+    .sort((a, b) => b.length - a.length)[0];
+  const guide = fileRel.startsWith('features/') && manualForFeature[featureKey];
   const links = guide
     ? `<Tip>¿Querés usar o probar esta función? [Ver el manual](/manual/${guide}) · [Recorridos de QA](/manual/pruebas/index)</Tip>\n\n`
     : '';

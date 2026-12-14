@@ -27,8 +27,16 @@ function deLargo(ctx, archivo, texto, estado) {
   return ctx.crear({ archivo, linea: 1, tipo: 'muy-largo', clave: 'palabras', real, accion: 'humano' });
 }
 
+// Una ficha amplia se reparte en subpáginas (docs/features/<área>-<parte>.md): Carpetas y Lo verifica
+// quedan solo en su resumen, docs/features/<área>.md.
+const esSubpagina = (ctx, archivo) => {
+  const nombre = archivo.match(/^docs\/features\/([^/]+)\.md$/)?.[1] ?? '';
+  return nombre.split('-').slice(1).some((_, i, partes) =>
+    ctx.archivos.existe(`docs/features/${nombre.split('-').slice(0, partes.length - i).join('-')}.md`));
+};
+
 function deSecciones(ctx, archivo, texto) {
-  if (/^docs\/features\//.test(archivo)) {
+  if (/^docs\/features\//.test(archivo) && !esSubpagina(ctx, archivo)) {
     const faltan = faltantes(ctx, texto, SECCIONES_DE_FEATURE);
     if (faltan.length === 0) return null;
     return ctx.crear({ archivo, linea: 1, tipo: 'formato-feature', clave: 'secciones', real: `${archivo}: falta ${enPalabras(faltan)}`, accion: 'humano' });
