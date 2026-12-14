@@ -26,12 +26,12 @@ internal sealed partial class FormActionSafetyNetParticipant(
     private const int BatchSize = 100;
     internal static readonly TimeSpan MinimumReadyAge = TimeSpan.FromMinutes(1);
 
-    public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
+    public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
         var kinds = effects.Select(effect => effect.Kind).ToArray();
         if (kinds.Length == 0) return;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var cutoffUtc = isStartup ? nowUtc : nowUtc - MinimumReadyAge;
+        var cutoffUtc = startedAtUtc ?? nowUtc - MinimumReadyAge;
         var ready = await executions.ListOrganizationsWithReadyActionsAsync(cutoffUtc, nowUtc, kinds, BatchSize, cancellationToken);
         var due = await executions.ListOrganizationsWithDueActionsAsync(cutoffUtc, nowUtc, BatchSize, cancellationToken);
         var tenantIds = ready.Union(due).ToArray();

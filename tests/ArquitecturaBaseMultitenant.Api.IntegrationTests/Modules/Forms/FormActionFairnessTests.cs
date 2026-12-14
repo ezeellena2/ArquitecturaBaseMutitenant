@@ -143,7 +143,7 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
     {
         await using var scope = host.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetServices<IBackgroundSafetyNetParticipant>().OfType<FormActionSafetyNetParticipant>().Single()
-            .RunAsync(isStartup: true, Ct);
+            .RunAsync(scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, Ct);
     }
 
     private static Task<int> CountAsync(WebApplicationFactory<Program> host, Guid tenantId, FormActionExecutionState state) =>
