@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -238,6 +239,16 @@ public sealed class LiveNoticesMultiCopyTests(ApiFactory factory) : IClassFixtur
         await reconnected.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
         clock.Advance(TimeSpan.FromSeconds(30));
         Assert.Null(await LineAsync(reader));
+
+        // La copia que publica lo hace después del commit y sin reintento: si su conexión todavía no volvió, el aviso se pierde.
+        var writerConnection = await writer.Services.GetRequiredService<RedisConnection>().GetAsync();
+        var writerBack = Stopwatch.StartNew();
+        while (!writerConnection.IsConnected && writerBack.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await Task.Delay(50, Ct);
+        }
+
+        Assert.True(writerConnection.IsConnected, "La copia que publica no recuperó Redis.");
 
         using var recovered = await OpenAsync(receiver);
         using var recoveredReader = await ReaderAsync(recovered);
