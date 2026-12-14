@@ -11,7 +11,8 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links, StoredFileWriter stored, IFileIntake intake,
-    IAfterCommit afterCommit, WhatsAppLiveNoticeIssuer liveNotices, IMessageQueue queue, WhatsAppModulePolicy modules)
+    IAfterCommit afterCommit, WhatsAppLiveNoticeIssuer liveNotices, IMessageQueue queue, WhatsAppModulePolicy modules,
+    WhatsAppTranscriptionIssuer transcriptions)
 {
     public async Task<int> PurgeExpiredAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
@@ -26,8 +27,8 @@ internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links,
     {
         var link = await links.FindForUpdateAsync(linkId, ct);
         if (link is null || !link.CanDownload || mediaId is not null && mediaId != link.MetaMediaId) return false;
-        var isOrganizationAudio = tenantId is not null &&
-            WhatsAppChatMediaPolicy.Find(link.MediaType)?.Kind == WhatsAppMediaKind.Audio;
+        var organizationAudio = tenantId is { } audioTenantId &&
+            WhatsAppChatMediaPolicy.Find(link.MediaType)?.Kind == WhatsAppMediaKind.Audio ? audioTenantId : (Guid?)null;
 
         switch (state)
         {
@@ -46,8 +47,8 @@ internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links,
         }
 
         links.PersistClearedFileName(link);
-        if (isOrganizationAudio && await modules.IsAssistantCurrentEnabledAsync(ct))
-            await queue.SendAsync(new TranscribeWhatsAppChatAudio(tenantId, link.ChatId, link.MessageId), ct);
+        if (organizationAudio is { } audioOrganization)
+            await transcriptions.ScheduleAsync(audioOrganization, null, link.ChatId, link.MessageId, ct);
         if (tenantId is { } organizationId && state == WhatsAppChatFileLinkState.Stored &&
             file is { MediaType: FileMediaTypes.Jpeg or FileMediaTypes.Png or FileMediaTypes.Pdf or FileMediaTypes.WordOpenXml or FileMediaTypes.ExcelOpenXml } &&
             await modules.IsAssistantCurrentEnabledAsync(ct))

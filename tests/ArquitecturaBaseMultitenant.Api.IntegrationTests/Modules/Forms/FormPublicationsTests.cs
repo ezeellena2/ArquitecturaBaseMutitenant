@@ -218,7 +218,8 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.True(lifecycle.GetProperty("appOnly").GetBoolean());
         Assert.True(lifecycle.GetProperty("loadsInApp").GetBoolean());
         await RunWorkerIterationAsync(host.Services);
-        Assert.Empty(channel.PublishCalls);
+        // La iteración toma lo pendiente de toda la base compartida: se mira solo la publicación de este test.
+        Assert.DoesNotContain(receipt.GetProperty("publicationId").GetGuid(), channel.PublishCalls);
 
         var customersOnly = await CreatePublishableFormAsync(owner, "Visita para clientes", "Customers");
         var customersCheck = await CheckAsync(owner, customersOnly);

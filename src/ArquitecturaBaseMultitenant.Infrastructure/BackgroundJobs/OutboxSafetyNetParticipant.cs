@@ -18,9 +18,9 @@ internal sealed partial class OutboxSafetyNetParticipant(
     IOptions<OutboxOptions> options,
     ILogger<OutboxSafetyNetParticipant> logger) : IBackgroundSafetyNetParticipant
 {
-    public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
+    public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
-        _ = isStartup;
+        _ = startedAtUtc;
         if (!options.Value.DrainInBackground)
         {
             return;

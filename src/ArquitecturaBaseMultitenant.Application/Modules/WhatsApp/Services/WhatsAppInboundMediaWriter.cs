@@ -11,8 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// tiene un turno vigente, encola uno (ADR 0080 §1, <see cref="IOrganizationTurnQueue"/>): una ráfaga de 600 fotos deja 600
 /// filas y un solo turno. Si la transacción no se confirma, la marca queda sin turno hasta que vence y lo retoma el rescate.
 /// </summary>
-internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository files, IMessageQueue queue, IOrganizationTurnQueue turns,
-    IPayloadProtector protector, WhatsAppModulePolicy modules)
+internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository files, IOrganizationTurnQueue turns,
+    IPayloadProtector protector, WhatsAppTranscriptionIssuer transcriptions)
 {
     public string? Unprotect(string? cipher) => cipher is null ? null : protector.Unprotect(cipher);
 
@@ -31,8 +31,7 @@ internal sealed class WhatsAppInboundMediaWriter(IWhatsAppChatFileRepository fil
         files.Add(link);
         if (link.CanDownload)
             await turns.TrySendAsync(id => new DownloadChatMedia(tenantId, id), TimeSpan.Zero, ct);
-        else if (tenantId is not null && message.MediaKind == WhatsAppMediaKind.Audio &&
-            await modules.IsAssistantCurrentEnabledAsync(ct))
-            await queue.SendAsync(new TranscribeWhatsAppChatAudio(tenantId, message.ChatId, message.Id), ct);
+        else if (tenantId is { } organizationId && message is WhatsAppChatMessage { MediaKind: WhatsAppMediaKind.Audio } audio)
+            await transcriptions.ScheduleAsync(organizationId, audio, audio.ChatId, audio.Id, ct);
     }
 }

@@ -22,6 +22,7 @@ internal static class MessagingRegistration
             provider.GetRequiredService<IOutboxDrainService>());
         services.AddSingleton<IQueuedMessageContributor, MessagingQueuedMessageContributor>();
         services.AddScoped<IOutboxRetentionService, OutboxRetentionService>();
+        services.AddScoped<OrganizationTurnIssuer>();
         services.AddOptions<EmailQuotaOptions>()
             .BindConfiguration(EmailQuotaOptions.SectionName)
             .ValidateDataAnnotations()

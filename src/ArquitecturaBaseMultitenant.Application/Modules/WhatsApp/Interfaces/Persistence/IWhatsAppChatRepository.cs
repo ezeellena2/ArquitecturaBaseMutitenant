@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -47,4 +49,16 @@ public interface IWhatsAppChatRepository
     Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct);
     Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppChatMessage>> ListOutboundByOutboxIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
+
+    /// <summary>Un mensaje de la organización por su id, bajo su lock de fila, para el ítem de un turno (ADR 0080).</summary>
+    Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid messageId, CancellationToken ct);
+
+    /// <summary>
+    /// Reclama el ítem de <paramref name="kind"/> vencido más viejo de la organización con <c>FOR UPDATE SKIP LOCKED</c> y corre
+    /// su próxima vez a <paramref name="claimedUntilUtc"/> (ADR 0080 §2); el id es el del chat de la ráfaga o el del mensaje.
+    /// </summary>
+    Task<OrganizationTurnItem?> ClaimNextDueAsync(WhatsAppTurnItemKind kind, DateTime nowUtc, DateTime claimedUntilUtc, CancellationToken ct);
+
+    /// <summary>La próxima vez más cercana de un ítem pendiente de <paramref name="kind"/> en la organización; null si no hay.</summary>
+    Task<DateTime?> FindNextDueAtUtcAsync(WhatsAppTurnItemKind kind, CancellationToken ct);
 }

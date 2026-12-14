@@ -25,9 +25,6 @@ public sealed class QueuedMessageFairnessArchitectureTests
     /// <summary>Lo que todavía va por ítem (KAN-705). Solo baja: al pasar uno a turno, se saca de acá.</summary>
     private static readonly HashSet<string> PerItemUntilTurnBaseline =
     [
-        "whatsapp.copy-form-action-notice",
-        "whatsapp.transcribe-chat-audio",
-        "whatsapp.run-assistant-turn",
         "whatsapp.resend-lost-flow-reply",
         "files.delete-stored-files",
         "forms.read-document",
@@ -79,7 +76,15 @@ public sealed class QueuedMessageFairnessArchitectureTests
         foreach (var definition in turns)
         {
             Assert.True(typeof(IOrganizationTurnMessage).IsAssignableFrom(definition.MessageType), definition.Identity);
-            Assert.Equal([nameof(IQueuedMessage.TenantId), nameof(IOrganizationTurnMessage.TurnId)], PayloadProperties(definition.MessageType));
+            // Con varios carriles por organización (KAN-706), el sobre lleva además su carril, con 0 por omisión.
+            var lanes = definition.Fairness!.LanesPerOrganization > 1;
+            string[] payload = lanes
+                ? [nameof(IOrganizationTurnMessage.Lane), nameof(IQueuedMessage.TenantId), nameof(IOrganizationTurnMessage.TurnId)]
+                : [nameof(IQueuedMessage.TenantId), nameof(IOrganizationTurnMessage.TurnId)];
+            Assert.Equal(payload, PayloadProperties(definition.MessageType));
+            if (lanes)
+                Assert.All(definition.MessageType.GetConstructors(), constructor => Assert.Contains(constructor.GetParameters(),
+                    parameter => parameter.Name == nameof(IOrganizationTurnMessage.Lane) && parameter is { HasDefaultValue: true, DefaultValue: 0 }));
             // Un sobre de la versión anterior llega sin id: el campo se lee igual, con null (ADR 0060).
             Assert.All(definition.MessageType.GetConstructors(), constructor => Assert.Contains(constructor.GetParameters(),
                 parameter => parameter.Name == nameof(IOrganizationTurnMessage.TurnId) && parameter is { HasDefaultValue: true, DefaultValue: null }));
@@ -105,6 +110,8 @@ public sealed class QueuedMessageFairnessArchitectureTests
 
         Assert.Contains(typeof(WhatsAppChatFile), withRetryColumns);
         Assert.Contains(typeof(FormActionExecution), withRetryColumns);
+        Assert.Contains(typeof(WhatsAppChat), withRetryColumns);
+        Assert.Contains(typeof(WhatsAppChatMessage), withRetryColumns);
         Assert.Empty(withRetryColumns.Where(type => !allowed.Contains(type)).Select(type => type.FullName));
     }
 
@@ -112,6 +119,7 @@ public sealed class QueuedMessageFairnessArchitectureTests
     public void The_declaration_rejects_an_unexplained_bound_and_a_stretch_that_the_queue_would_cut()
     {
         Assert.Throws<ArgumentException>(() => QueuedMessageFairness.Bounded(" "));
+        Assert.Throws<InvalidOperationException>(() => QueuedMessageFairness.Bounded("Acotado.").WithLanesPerOrganization(2));
         Assert.Throws<ArgumentException>(() => QueuedMessageFairness.PerItemUntilTurn(""));
         Assert.Throws<ArgumentException>(() => QueuedMessageFairness.PerOrganizationTurn(5, TimeSpan.FromSeconds(20), []));
         Assert.Throws<ArgumentException>(() => QueuedMessageDefinition.For<TurnProbe>("files.turn-probe", [],

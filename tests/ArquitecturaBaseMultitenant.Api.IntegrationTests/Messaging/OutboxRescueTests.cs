@@ -57,7 +57,7 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
             Assert.True(seeded.IsSuccess);
 
             // Con DrainInBackground=false (el valor base de ApiFactory), la red de seguridad no encola ni entrega nada.
-            await ActivatorUtilities.CreateInstance<OutboxSafetyNetParticipant>(silentHost.Services).RunAsync(isStartup: false, Ct);
+            await ActivatorUtilities.CreateInstance<OutboxSafetyNetParticipant>(silentHost.Services).RunAsync(startedAtUtc: null, Ct);
             var stillPending = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
                 .SingleAsync(row => row.Id == messageId, Ct);
             Assert.Equal(OutboxStatus.Pending, stillPending.Status);
@@ -123,7 +123,7 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
             new FixedScopeFactory(measuredScope.ServiceProvider),
             Microsoft.Extensions.Options.Options.Create(new Application.Configuration.Messaging.OutboxOptions { DrainInBackground = true }),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OutboxSafetyNetParticipant>.Instance);
-        await participant.RunAsync(isStartup: false, Ct);
+        await participant.RunAsync(startedAtUtc: null, Ct);
 
         Assert.Equal(1, counter.Commands);
         Assert.Equal(0, counter.Transactions);

@@ -13,9 +13,9 @@ internal sealed partial class AccountRecoverySafetyNetParticipant(
     IServiceScopeFactory scopes,
     ILogger<AccountRecoverySafetyNetParticipant> logger) : IBackgroundSafetyNetParticipant
 {
-    public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
+    public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
-        _ = isStartup;
+        _ = startedAtUtc;
         TimeProvider clock;
         await using (var checkScope = scopes.CreateAsyncScope())
         {

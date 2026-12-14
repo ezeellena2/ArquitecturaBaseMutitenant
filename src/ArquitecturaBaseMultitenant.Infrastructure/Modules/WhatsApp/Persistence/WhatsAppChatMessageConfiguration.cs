@@ -37,5 +37,11 @@ internal sealed class WhatsAppChatMessageConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(value => new { value.TenantId, value.CreatedAtUtc, value.Id }, "WhatsAppChatSharedContactRetention")
             .HasDatabaseName("IX_WhatsAppChatMessages_RetainedSharedContact")
             .HasFilter("\"SharedContactData\" IS NOT NULL");
+        // ADR 0080 (KAN-705 y KAN-706): los audios que esperan su transcripción y los avisos que esperan su copia, por
+        // organización y próxima vez, para el turno de cada una y el rescate; CONCURRENTLY en migración (WhatsAppTurnIndexes).
+        builder.HasIndex(value => new { value.TenantId, value.NextAttemptAtUtc }, "IX_WhatsAppChatMessages_DueTranscriptions")
+            .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL AND \"MediaKind\" = 'Audio'");
+        builder.HasIndex(value => new { value.TenantId, value.NextAttemptAtUtc }, "IX_WhatsAppChatMessages_DueNoticeCopies")
+            .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL AND \"FormActionNoticeId\" IS NOT NULL");
     }
 }

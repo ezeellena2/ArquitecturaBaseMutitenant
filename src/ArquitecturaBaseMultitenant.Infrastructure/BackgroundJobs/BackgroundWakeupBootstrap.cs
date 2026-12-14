@@ -17,6 +17,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 internal sealed partial class BackgroundWakeupBootstrap(
     IServiceScopeFactory scopes,
     DatabaseConnections connections,
+    TimeProvider clock,
     ILogger<BackgroundWakeupBootstrap> logger) : IHostedService, IDisposable
 {
     private readonly CancellationTokenSource _stopping = new();
@@ -24,7 +25,9 @@ internal sealed partial class BackgroundWakeupBootstrap(
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _run = Task.Run(() => RunOnceAsync(_stopping.Token), CancellationToken.None);
+        // Antes de atender pedidos: lo que se cree desde acá lo atiende esta copia y el rescate no lo toca.
+        var startedAtUtc = clock.GetUtcNow().UtcDateTime;
+        _run = Task.Run(() => RunOnceAsync(startedAtUtc, _stopping.Token), CancellationToken.None);
         return Task.CompletedTask;
     }
 
@@ -36,7 +39,7 @@ internal sealed partial class BackgroundWakeupBootstrap(
 
     public void Dispose() => _stopping.Dispose();
 
-    private async Task RunOnceAsync(CancellationToken cancellationToken)
+    private async Task RunOnceAsync(DateTime startedAtUtc, CancellationToken cancellationToken)
     {
         try
         {
@@ -52,7 +55,7 @@ internal sealed partial class BackgroundWakeupBootstrap(
                 cancellationToken, locks.GetLeaseToken(BackgroundSafetyNetJob.Id));
             await using var scope = scopes.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>()
-                .ExecuteAsync(isStartup: true, lease.Token);
+                .ExecuteAsync(startedAtUtc, lease.Token);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

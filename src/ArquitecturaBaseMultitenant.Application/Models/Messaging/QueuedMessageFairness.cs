@@ -57,6 +57,22 @@ public sealed record QueuedMessageFairness
 
     public IReadOnlyList<Type> ItemTypes { get; }
 
+    /// <summary>
+    /// Cuántos turnos de una misma organización corren a la vez (ADR 0080, enmienda de KAN-706): 1 en lo que puede esperar
+    /// (descargas, avisos, audios); más en lo que una persona espera, como el bot, sin pasar del paralelismo de la copia. Cada
+    /// carril tiene su marca y su lugar; los ítems se reparten entre carriles con el reclamo <c>FOR UPDATE SKIP LOCKED</c>.
+    /// </summary>
+    public int LanesPerOrganization { get; private init; } = 1;
+
+    /// <summary>El mismo turno con <paramref name="lanes"/> carriles por organización.</summary>
+    public QueuedMessageFairness WithLanesPerOrganization(int lanes)
+    {
+        if (Kind != QueuedMessageFairnessKind.PerOrganizationTurn)
+            throw new InvalidOperationException("Only a per-organization turn has lanes.");
+        ArgumentOutOfRangeException.ThrowIfLessThan(lanes, 1);
+        return this with { LanesPerOrganization = lanes };
+    }
+
     public static QueuedMessageFairness Bounded(string reason)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);

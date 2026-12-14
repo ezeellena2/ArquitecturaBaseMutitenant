@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -222,6 +223,71 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         Assert.Null(stored.AssistantBurstMessageId);
         var handoff = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.ChatId == chat.Id, Ct);
         Assert.Equal(model.PrimaryId, handoff.AgentId);
+    }
+
+    [Fact]
+    public async Task A_burst_that_fails_for_good_while_a_new_message_arrives_leaves_the_new_burst_to_be_answered()
+    {
+        var model = new FakeAgent();
+        await using var graphHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var cloudHost = graphHost.WithFakeCloud();
+        await using var host = cloudHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IConversationAgent>(model);
+            services.AddSingleton<IConversationAgentReader>(model);
+        }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await EnableAssistantAsync(host.Services, tenantId);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        await using var organization = host.Services.CreateAsyncScope();
+        var services = organization.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var attention = services.GetRequiredService<IWhatsAppAttentionService>();
+        var settings = (await attention.GetAsync(Ct)).Value;
+        Assert.True((await attention.SaveAsync(settings with
+        {
+            Customers = new(WhatsAppAttentionMode.Assistant, WhatsAppAttentionReturnRule.Never, null, settings.Customers.Version),
+        }, Ct)).IsSuccess);
+
+        using var visitor = WhatsAppAttentionJourney.Client(host);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Consulta", Ct);
+        var first = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.WaId == phone, Ct);
+
+        // El turno reclama la ráfaga vieja (con un reloj adelantado, ya vencida) y la IA está llamándose.
+        var work = services.GetRequiredService<IOrganizationTurnWork<RunWhatsAppAssistantTurns>>();
+        var turn = new RunWhatsAppAssistantTurns(tenantId, Guid.NewGuid());
+        var later = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddHours(1);
+        var claimed = Assert.IsType<OrganizationTurnItem>(await work.ClaimNextDueAsync(later, later.AddMinutes(5), Ct));
+        Assert.Equal(first.Id, claimed.Id);
+        Assert.Equal(first.AssistantBurstMessageId, claimed.Version);
+
+        // Mientras tanto llega otro mensaje: la ráfaga es otra, con sus intentos en cero.
+        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Otra consulta", Ct);
+        var fresh = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == first.Id, Ct);
+        Assert.NotEqual(first.AssistantBurstMessageId, fresh.AssistantBurstMessageId);
+
+        // La vieja falla: ni su espera ni su abandono tocan la nueva, y el chat no se deriva.
+        await work.RecordRetryAsync(turn, claimed, later.AddMinutes(10), Ct);
+        await work.RecordRetryAsync(turn, claimed, null, Ct);
+        var kept = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == first.Id, Ct);
+        Assert.Equal(fresh.AssistantBurstMessageId, kept.AssistantBurstMessageId);
+        Assert.Equal(fresh.TurnDueAtUtc, kept.TurnDueAtUtc);
+        Assert.Equal(0, kept.Attempts);
+        Assert.Equal(fresh.NextAttemptAtUtc, kept.NextAttemptAtUtc);
+        Assert.Null(kept.NeedsPersonAtUtc);
+        Assert.False(await db.Set<WhatsAppAssistantAction>().AsNoTracking().AnyAsync(row => row.ChatId == first.Id, Ct));
+
+        // La nueva igual se contesta, con su mensaje.
+        Assert.True((await services.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>()
+            .ConsumeAsync(Burst(tenantId, kept), Ct)).IsSuccess);
+        Assert.Equal(1, model.Proposals);
+        Assert.Equal(kept.AssistantBurstMessageId, model.LastTurn!.Messages.Last(row => row.IsIncoming).Id);
     }
 
     private static RunWhatsAppAssistantTurn Burst(Guid tenantId, WhatsAppChat chat, bool manual = false) =>

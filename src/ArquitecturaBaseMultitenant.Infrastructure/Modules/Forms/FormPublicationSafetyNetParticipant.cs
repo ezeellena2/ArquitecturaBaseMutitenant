@@ -21,11 +21,11 @@ internal sealed partial class FormPublicationSafetyNetParticipant(
     private static readonly TimeSpan MinimumReadyAge = TimeSpan.FromMinutes(1);
     private const int BatchSize = 10;
 
-    public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
+    public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var readyBeforeUtc = isStartup ? nowUtc : nowUtc - MinimumReadyAge;
+        var readyBeforeUtc = startedAtUtc ?? nowUtc - MinimumReadyAge;
         var repository = scope.ServiceProvider.GetRequiredService<IFormPublicationRepository>();
         var rescuableIds = await repository.ListRescuableIdsAsync(nowUtc, readyBeforeUtc, BatchSize, cancellationToken);
         if (rescuableIds.Count == 0

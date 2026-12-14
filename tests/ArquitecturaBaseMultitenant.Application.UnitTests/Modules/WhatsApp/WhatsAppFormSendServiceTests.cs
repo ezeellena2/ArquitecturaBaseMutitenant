@@ -706,6 +706,14 @@ public sealed partial class WhatsAppFormSendServiceTests
 
     private sealed class FakeChatRepository(params WhatsAppChat[] chats) : IWhatsAppChatRepository
     {
+        public Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid messageId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<OrganizationTurnItem?> ClaimNextDueAsync(WhatsAppTurnItemKind kind, DateTime nowUtc, DateTime claimedUntilUtc,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<DateTime?> FindNextDueAtUtcAsync(WhatsAppTurnItemKind kind, CancellationToken ct) => throw new NotSupportedException();
+
         public List<WhatsAppChatMessage> AddedMessages { get; } = [];
         public int LockedChatReads { get; private set; }
 

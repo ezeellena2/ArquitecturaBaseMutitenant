@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention;
 
@@ -19,6 +21,7 @@ public sealed partial class BackgroundCatalogTests
         jobs.Add(new(WhatsAppBroadcastJob.Id, WhatsAppBroadcastJob.Cron, typeof(WhatsAppBroadcastJob)));
         jobs.Add(new(WhatsAppFlowDeprecationJob.Id, WhatsAppFlowDeprecationJob.Cron, typeof(WhatsAppFlowDeprecationJob)));
         jobs.Add(new(WhatsAppChatMediaRescueJob.Id, WhatsAppChatMediaRescueJob.Cron, typeof(WhatsAppChatMediaRescueJob)));
+        jobs.Add(new(WhatsAppTurnRescueJob.Id, WhatsAppTurnRescueJob.Cron, typeof(WhatsAppTurnRescueJob)));
 
         messages.Add(ExpectedQueuedMessage.For<DownloadChatMedia>(
             "whatsapp.download-chat-media",
@@ -32,6 +35,19 @@ public sealed partial class BackgroundCatalogTests
             "whatsapp.drain-inbound",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
             queue: "whatsappinbound", executionTimeout: TimeSpan.FromMinutes(3)));
+        // KAN-705 y KAN-706: el turno de cada organización; el sobre por ítem de la versión anterior se sigue atendiendo (0060).
+        messages.Add(ExpectedQueuedMessage.For<RunWhatsAppAssistantTurns>(
+            "whatsapp.run-assistant-turns",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "whatsappassistant", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(5), resolvesTenantKind: true));
+        messages.Add(ExpectedQueuedMessage.For<TranscribeWhatsAppChatAudios>(
+            "whatsapp.transcribe-chat-audios",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "whatsapptranscription", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(5), resolvesTenantKind: true));
+        messages.Add(ExpectedQueuedMessage.For<CopyWhatsAppFormActionNotices>(
+            "whatsapp.copy-form-action-notices",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "whatsapp", runsAsPlatform: false, resolvesTenantKind: true));
         messages.Add(ExpectedQueuedMessage.For<RunWhatsAppAssistantTurn>(
             "whatsapp.run-assistant-turn",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
@@ -76,5 +92,9 @@ public sealed partial class BackgroundCatalogTests
         Assert.Equal("*/5 * * * *", WhatsAppBroadcastJob.Cron);
         Assert.Equal("*/15 * * * *", WhatsAppFlowDeprecationJob.Cron);
         Assert.Equal("*/15 * * * *", WhatsAppWaitingNoticeJob.Cron);
+        Assert.Equal("*/5 * * * *", WhatsAppTurnRescueJob.Cron);
+        // KAN-706: el bot de una organización corre en varios carriles, pero nunca ocupa todos los lugares de la copia.
+        Assert.True(WhatsAppQueuedMessageContributor.AssistantLanesPerOrganization > 1);
+        Assert.True(WhatsAppQueuedMessageContributor.AssistantLanesPerOrganization * 2 <= WhatsAppModule.AssistantParallelMessages);
     }
 }

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
@@ -12,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// El turno de una organización en su cola (ADR 0080 §2): corre ya dentro del alcance del mensaje (<see cref="QueuedMessageRunner"/>).
 /// Primero toma la marca del turno vigente de la organización (<see cref="OrganizationTurnQueue"/>): si es de otro turno, este
 /// es de más y termina sin trabajar ni volver a encolar (un turno de la versión anterior, sin id, solo trabaja si no hay
-/// marca). Después toma el lugar <c>turn:&lt;cola&gt;</c> entre copias y, si otro lo tiene, suelta la marca y termina: el
+/// marca). Después toma el lugar <c>turn:&lt;cola&gt;:&lt;mensaje&gt;[:&lt;carril&gt;]</c> entre copias y, si otro lo tiene, suelta la marca y termina: el
 /// dueño del lugar vuelve a encolar, o el rescate. Con el lugar, reclama y procesa ítems vencidos hasta el tope de cantidad o
 /// de tiempo; un ítem que falla se anota en su fila con la espera que declara el mensaje y el tramo sigue. Suelta el lugar y
 /// la marca y recién ahí vuelve a encolar el turno, con una marca nueva: al final de la cola si queda algo vencido, o agendado
@@ -34,7 +35,13 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
     /// <summary>El holder del lugar de Plataforma, que no tiene organización.</summary>
     internal static readonly Guid PlatformHolder = Guid.Empty;
 
-    internal static string SlotScope(string queueName) => "turn:" + queueName;
+    /// <summary>
+    /// El lugar de la organización para este mensaje de turno en su cola. Es por mensaje: en una cola con dos mensajes de turno,
+    /// el de uno no deja sin lugar al otro, que lo perdería hasta el rescate.
+    /// </summary>
+    internal static string SlotScope(QueuedMessageDefinition definition, int lane = 0) =>
+        "turn:" + definition.Queue + ":" + definition.Identity
+        + (lane == 0 ? string.Empty : ":" + VersionWireFormatter.Format(lane));
 
     public async Task<Result> ConsumeAsync(TTurn message, CancellationToken ct)
     {
@@ -55,7 +62,7 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
         var processed = 0;
         try
         {
-            await using var slot = await slots.TryTakeAsync(SlotScope(definition.Queue), message.TenantId ?? PlatformHolder, ct);
+            await using var slot = await slots.TryTakeAsync(SlotScope(definition, message.Lane), message.TenantId ?? PlatformHolder, ct);
             if (slot is null)
             {
                 // Lo trabaja otra copia: sin la marca de este, su dueño (o el rescate) vuelve a encolar.

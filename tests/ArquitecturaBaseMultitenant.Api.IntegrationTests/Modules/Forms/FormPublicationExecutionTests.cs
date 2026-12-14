@@ -300,7 +300,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
     {
         await using var scope = services.CreateAsyncScope();
         await ActivatorUtilities.CreateInstance<FormPublicationSafetyNetParticipant>(scope.ServiceProvider)
-            .RunAsync(isStartup: false, Ct);
+            .RunAsync(startedAtUtc: null, Ct);
     }
 
     private static async Task<long> CountQueuedAsync(IServiceProvider services)

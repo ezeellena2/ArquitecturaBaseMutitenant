@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -189,6 +191,82 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
             """).ToArrayAsync(ct);
         return rows.SingleOrDefault();
     }
+
+    public async Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid messageId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        var rows = await context.Set<WhatsAppChatMessage>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppChatMessages" WHERE "TenantId" = {tenantId} AND "Id" = {messageId} FOR UPDATE
+            """).ToArrayAsync(ct);
+        var message = rows.SingleOrDefault();
+        // Bajo el lock, uno ya cargado sin cambios se relee; uno con cambios de esta transacción se conserva.
+        if (message is not null && context.Entry(message).State == EntityState.Unchanged) await context.Entry(message).ReloadAsync(ct);
+        return message;
+    }
+
+    public async Task<OrganizationTurnItem?> ClaimNextDueAsync(WhatsAppTurnItemKind kind, DateTime nowUtc, DateTime claimedUntilUtc,
+        CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        // Cada consulta va por su índice parcial (WhatsAppTurnIndexes), en el orden de la próxima vez.
+        if (kind == WhatsAppTurnItemKind.AssistantBurst)
+        {
+            var chat = await WhatsAppChatForUpdate.SingleAsync(context, context.Set<WhatsAppChat>().FromSqlInterpolated($"""
+                SELECT *, xmin FROM tenant."WhatsAppChats"
+                WHERE "TenantId" = {tenantId} AND "AssistantBurstMessageId" IS NOT NULL AND "TurnDueAtUtc" IS NOT NULL
+                    AND "NextAttemptAtUtc" <= {nowUtc}
+                ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
+                """), expectedVersion: null, ct);
+            if (chat is null) return null;
+            chat.ClaimAssistantBurst(claimedUntilUtc);
+            // La ráfaga reclamada: si llega otro mensaje mientras se procesa, el reintento no se le aplica a la nueva.
+            return new OrganizationTurnItem(chat.Id, chat.Attempts)
+            {
+                Version = chat.AssistantBurstMessageId,
+                VersionAtUtc = chat.TurnDueAtUtc,
+            };
+        }
+
+        // Un mensaje ya cargado en este alcance no se refresca con el FromSql: se olvida antes de reclamar.
+        foreach (var loaded in context.ChangeTracker.Entries<WhatsAppChatMessage>()
+            .Where(entry => entry.State == EntityState.Unchanged).ToArray())
+            loaded.State = EntityState.Detached;
+        var message = (kind == WhatsAppTurnItemKind.Transcription
+            ? await context.Set<WhatsAppChatMessage>().FromSqlInterpolated($"""
+                SELECT * FROM tenant."WhatsAppChatMessages"
+                WHERE "TenantId" = {tenantId} AND "MediaKind" = 'Audio' AND "NextAttemptAtUtc" <= {nowUtc}
+                ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
+                """).ToArrayAsync(ct)
+            : await context.Set<WhatsAppChatMessage>().FromSqlInterpolated($"""
+                SELECT * FROM tenant."WhatsAppChatMessages"
+                WHERE "TenantId" = {tenantId} AND "FormActionNoticeId" IS NOT NULL AND "NextAttemptAtUtc" <= {nowUtc}
+                ORDER BY "NextAttemptAtUtc", "Id" LIMIT 1 FOR UPDATE SKIP LOCKED
+                """).ToArrayAsync(ct)).SingleOrDefault();
+        if (message is null) return null;
+        message.ClaimTurnItem(claimedUntilUtc);
+        return new OrganizationTurnItem(message.Id, message.Attempts);
+    }
+
+    public Task<DateTime?> FindNextDueAtUtcAsync(WhatsAppTurnItemKind kind, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return kind switch
+        {
+            WhatsAppTurnItemKind.AssistantBurst => context.Set<WhatsAppChat>().AsNoTracking()
+                .Where(chat => chat.TenantId == tenantId && chat.AssistantBurstMessageId != null && chat.TurnDueAtUtc != null
+                    && chat.NextAttemptAtUtc != null)
+                .MinAsync(chat => chat.NextAttemptAtUtc, ct),
+            WhatsAppTurnItemKind.Transcription => Messages(tenantId)
+                .Where(message => message.MediaKind == WhatsAppMediaKind.Audio).MinAsync(message => message.NextAttemptAtUtc, ct),
+            _ => Messages(tenantId)
+                .Where(message => message.FormActionNoticeId != null).MinAsync(message => message.NextAttemptAtUtc, ct),
+        };
+    }
+
+    private IQueryable<WhatsAppChatMessage> Messages(Guid tenantId) => context.Set<WhatsAppChatMessage>().AsNoTracking()
+        .Where(message => message.TenantId == tenantId && message.NextAttemptAtUtc != null);
 
     public void Add(WhatsAppChat chat) { context.RequireTransaction(); _ = tenant.RequiredTenantId; context.Set<WhatsAppChat>().Add(chat); }
     public void Add(WhatsAppChatModeChange change) { context.RequireTransaction(); _ = tenant.RequiredTenantId; context.Set<WhatsAppChatModeChange>().Add(change); }

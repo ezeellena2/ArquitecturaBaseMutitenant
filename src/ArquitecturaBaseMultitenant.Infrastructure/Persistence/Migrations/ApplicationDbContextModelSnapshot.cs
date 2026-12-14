@@ -7824,6 +7824,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AssistantTeamMenuReminderOutboxId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
                     b.Property<string>("AttentionMode")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -7869,6 +7872,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("NeedsPersonReplyLimit")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Pinned")
                         .ValueGeneratedOnAdd()
@@ -7922,6 +7928,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Inbox", "TeamId", "WaitingSinceUtc");
 
                     b.HasIndex(new[] { "TenantId", "Inbox", "AssigneeUserId", "LastMessageAtUtc", "Id" }, "IX_WhatsAppChats_Assignee");
+
+                    b.HasIndex(new[] { "TenantId", "NextAttemptAtUtc" }, "IX_WhatsAppChats_DueAssistantBursts")
+                        .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL AND \"AssistantBurstMessageId\" IS NOT NULL");
 
                     b.HasIndex(new[] { "TenantId", "Inbox", "LastMessageAtUtc", "Id" }, "IX_WhatsAppChats_NeedsPerson")
                         .HasFilter("\"NeedsPersonAtUtc\" IS NOT NULL");
@@ -8005,6 +8014,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
                     b.Property<string>("AuthorName")
                         .HasMaxLength(201)
                         .HasColumnType("character varying(201)");
@@ -8051,6 +8063,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<string>("MediaKind")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("OutboxMessageId")
                         .HasColumnType("uuid");
@@ -8112,6 +8127,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"Text\" IS NOT NULL OR \"AuthorName\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "ChatId", "CreatedAtUtc", "Id");
+
+                    b.HasIndex(new[] { "TenantId", "NextAttemptAtUtc" }, "IX_WhatsAppChatMessages_DueNoticeCopies")
+                        .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL AND \"FormActionNoticeId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "TenantId", "NextAttemptAtUtc" }, "IX_WhatsAppChatMessages_DueTranscriptions")
+                        .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL AND \"MediaKind\" = 'Audio'");
 
                     b.HasIndex(new[] { "TenantId", "CreatedAtUtc", "Id" }, "WhatsAppChatAudioRetention")
                         .HasDatabaseName("IX_WhatsAppChatMessages_RetainedAudio")
