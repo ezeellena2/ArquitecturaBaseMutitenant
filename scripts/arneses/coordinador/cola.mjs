@@ -9,7 +9,7 @@ const unicos = lista => [...new Set(lista)];
 
 export function claves(titulo) {
   const ids = new Set();
-  for (const [grupo] of titulo.matchAll(/\bKAN-\d+\b(?:\s*(?:,|\by\b|\ba\b|[-–…]|\.\.)\s*(?:KAN-)?\d+\b)*/gi)) {
+  for (const [grupo] of titulo.matchAll(/\bKAN-\d+\b(?:\s*(?:(?:,|\by\b|\ba\b|[–…]|\.\.)\s*(?:KAN-)?|-\s*KAN-)\d+\b)*/gi)) {
     let anterior;
     for (const [, salto, valor] of grupo.matchAll(/(a|[-–…]|\.\.)?\s*(?:KAN-)?(\d+)/gi)) {
       const n = Number(valor);

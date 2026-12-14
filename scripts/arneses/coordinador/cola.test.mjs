@@ -39,9 +39,40 @@ test('una página incompleta de GitHub no reemplaza el corte', async () => {
 test('lee listas y rangos explícitos sin tomar la dependencia de la descripción', () => {
   assert.deepEqual(claves('KAN-713 a KAN-715, 720 y 724'), ['KAN-713','KAN-714','KAN-715','KAN-720','KAN-724']);
   assert.deepEqual(claves('(KAN-699, 701) y KAN-14'), ['KAN-699','KAN-701','KAN-14']);
+  assert.deepEqual(claves('KAN-685, 681, 687'), ['KAN-685','KAN-681','KAN-687']);
   assert.deepEqual(claves('KAN-11 a 13'), ['KAN-11','KAN-12','KAN-13']);
+  assert.deepEqual(claves('kan-11 a 13 y kan-15'), ['KAN-11','KAN-12','KAN-13','KAN-15']);
+  assert.deepEqual(claves('KAN-353..355 y KAN-11–13'), ['KAN-353','KAN-354','KAN-355','KAN-11','KAN-12','KAN-13']);
+  assert.deepEqual(claves('KAN-11-KAN-13'), ['KAN-11','KAN-12','KAN-13']);
   assert.deepEqual(claves('KAN-1111 y KAN-1111'), ['KAN-1111']);
-  assert.throws(() => claves('KAN-1 a 999999'));
+  assert.equal(claves('KAN-1 a 501').length, 501);
+  assert.throws(() => claves('KAN-1 a 502'), /Rango de KAN inválido/);
+  assert.throws(() => claves('KAN-1 a 999999'), /Rango de KAN inválido/);
+  assert.throws(() => claves('KAN-15 a 12'), /Rango de KAN inválido/);
+  assert.throws(() => claves('KAN-15..12'), /Rango de KAN inválido/);
+  assert.throws(() => claves('KAN-15–12'), /Rango de KAN inválido/);
+  assert.throws(() => claves('KAN-15-KAN-12'), /Rango de KAN inválido/);
+});
+
+test('ignora sufijos numéricos de ramas sin fallar ni inventar claves', () => {
+  assert.deepEqual(claves('Merge pull request #38 from ezeellena2/kan-685-413-legales'), ['KAN-685']);
+  assert.deepEqual(claves('Merge pull request #39 from ezeellena2/kan-685-700-legales'), ['KAN-685']);
+  assert.deepEqual(claves('ezeellena2/kan-685-700'), ['KAN-685']);
+});
+
+test('ordena el historial con ramas con sufijos numéricos sin descartar menciones reales', () => {
+  const items = [incidencia(413), incidencia(685), incidencia(686)];
+  const res = ordenar(preparar(items, []), {
+    historial: [
+      'front/4139aa95bc Merge pull request #38 from ezeellena2/kan-685-413-legales',
+      'back/e94bf55401 Tope de tamaño por ruta (KAN-685)',
+      'front/1111111111 Merge pull request #39 from ezeellena2/kan-685-687-legales',
+    ],
+  });
+  assert.equal(res.todos.find(x => x.key === 'KAN-685').commit, 'front/4139aa95bc');
+  assert.equal(res.todos.find(x => x.key === 'KAN-413').commit, undefined);
+  assert.equal(res.todos.find(x => x.key === 'KAN-686').commit, undefined);
+  assert.deepEqual(res.listos.map(x => x.key), ['KAN-413', 'KAN-686']);
 });
 
 test('excluye trabajo tomado, PR abierto, decisión, épico, bloqueo entrante y estado desconocido', () => {
