@@ -200,6 +200,7 @@ public static class WhatsAppInfrastructureModule
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.TriggerWhatsAppBroadcast>(ProcessesInbound);
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppFlowDeprecation>(ProcessesInbound);
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppWaitingNotices>(ProcessesInbound);
+        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.SyncWhatsAppTemplates>(ProcessesInbound);
     }
 
     private static bool ProcessesInbound(IServiceProvider provider) =>

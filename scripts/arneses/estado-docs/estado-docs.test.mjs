@@ -67,6 +67,16 @@ test('formato: una ficha funcional termina en Carpetas y Lo verifica', async () 
   assert.deepEqual(await formato.detectar(contexto({ archivos: completa })), []);
 });
 
+test('formato: la subpágina de una ficha no repite Carpetas ni Lo verifica, que quedan en su resumen', async () => {
+  const archivos = {
+    'docs/features/algo.md': '# Algo\n## Conducta\n## Carpetas\n## Lo verifica',
+    'docs/features/algo-parte.md': '# Parte\n## Conducta',
+    'docs/features/otra-cosa.md': '# Otra cosa\n## Conducta',
+  };
+  const hallazgos = await formato.detectar(contexto({ archivos }));
+  assert.deepEqual(hallazgos.map((h) => h.archivo), ['docs/features/otra-cosa.md']);
+});
+
 test('formato: una decisión lleva estado, contexto y decisión, en las dos formas del estado', async () => {
   const buena = '# 0001\n\n**Estado:** enmendada · **Programada:** parcial (E25) · **Aceptada:** 2026-10-01\n\n## Contexto\n## Decisión';
   const tambien = '# 0002\n\n**Estado:** reemplazada por la 0003 el 2026-10-06\n\n## Contexto\n## Decisión';

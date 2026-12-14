@@ -21,8 +21,11 @@ internal sealed class WhatsAppTemplateRefreshRequester(IWhatsAppChannelReader ch
         var accounts = await channels.ListTemplateAccountsAsync(platform, cancellationToken);
         if (accounts.Count == 0) return Result.Success();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (await refreshes.TryClaimAsync([.. accounts.Select(account => account.WabaId)], nowUtc, nowUtc - MinimumInterval, cancellationToken))
-            await SendAsync(platform, cancellationToken);
+        var claimed = await refreshes.TryClaimAsync([.. accounts.Select(account => account.WabaId)], nowUtc, nowUtc - MinimumInterval,
+            cancellationToken);
+        if (claimed.Count > 0)
+            await SendAsync(platform, [.. accounts.Where(account => claimed.Contains(account.WabaId)).Select(account => account.ChannelId)],
+                cancellationToken);
         return Result.Success();
     }
 
@@ -30,10 +33,17 @@ internal sealed class WhatsAppTemplateRefreshRequester(IWhatsAppChannelReader ch
     internal async Task<Result<WhatsAppConnectedChannel>> ConnectedAsync(Result<WhatsAppConnectedChannel> connected, bool platform,
         CancellationToken cancellationToken)
     {
-        if (connected.IsSuccess) await SendAsync(platform, cancellationToken);
+        if (connected.IsFailure) return connected;
+        var channel = connected.Value.Channel;
+        // La sincronización es por cuenta y la representa uno de sus números: van el recién conectado y el que ya la representaba,
+        // porque al guardar esta conexión puede quedar cualquiera de los dos.
+        var existing = (await channels.ListTemplateAccountsAsync(platform, cancellationToken))
+            .Where(account => account.WabaId == channel.WabaId && account.ChannelId != channel.Id)
+            .Select(account => account.ChannelId);
+        await SendAsync(platform, [channel.Id, .. existing], cancellationToken);
         return connected;
     }
 
-    private Task SendAsync(bool platform, CancellationToken cancellationToken) =>
-        queue.SendAsync(new SyncWhatsAppTemplates(platform ? null : tenant.RequiredTenantId), cancellationToken);
+    private Task SendAsync(bool platform, IReadOnlyList<Guid> channelIds, CancellationToken cancellationToken) =>
+        queue.SendAsync(new SyncWhatsAppTemplates(platform ? null : tenant.RequiredTenantId, channelIds), cancellationToken);
 }

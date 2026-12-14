@@ -90,10 +90,12 @@ public static class DependencyInjection
             .ValidateDataAnnotations().ValidateOnStart();
     }
 
-    /// <summary>El presupuesto de conexiones y los intervalos de colas y trabajos programados (ADR 0076 §6).</summary>
+    /// <summary>El presupuesto de conexiones, el tope de las consultas de un pedido y los intervalos de colas y trabajos programados (ADR 0076 §6).</summary>
     private static void AddBackgroundOptions(this IServiceCollection services)
     {
         services.AddOptions<DatabasePoolOptions>().BindConfiguration(DatabasePoolOptions.SectionName)
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<DatabaseTimeoutOptions>().BindConfiguration(DatabaseTimeoutOptions.SectionName)
             .ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<QueueOptions>().BindConfiguration(QueueOptions.SectionName)
             .ValidateDataAnnotations().ValidateOnStart();

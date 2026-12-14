@@ -23,6 +23,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -986,7 +987,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         }
 
         var (first, second) = await hold.RaceAsync(host.Services, DispatchOnceAsync, DispatchOnceAsync, Ct);
-        Assert.True(hold.SecondWaited, "La segunda copia no esperó el lock consultivo del canal de difusiones.");
+        Assert.True(hold.SecondWaited, "La segunda copia no esperó el lock consultivo del tope de difusiones de la organización.");
         Assert.Equal([false, true], new[] { await first, await second }.Order());
 
         var secondDetail = await DetailAsync(owner, secondBroadcastId);
@@ -1000,6 +1001,71 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
             .Set<WhatsAppBroadcastRecipient>().AsNoTracking()
             .CountAsync(recipient => recipient.Status == WhatsAppRecipientStatus.Sent, Ct);
         Assert.Equal(2, sentCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_dispatch_waits_for_the_organization_lock_and_for_the_one_the_previous_version_takes_on_the_sending_number(
+        bool previousVersionLock)
+    {
+        // KAN-675: el tope de la organización se cuenta bajo su propio lock, sin depender del lock del número. Y con dos
+        // versiones a la vez (ADR 0060) la anterior cuenta el tope bajo el lock del número que envía: mientras una copia vieja
+        // lo tiene, la nueva no cuenta ni envía; lo toma después del de la organización y sigue al soltarse.
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: new FakeTemplates { MessagingLimit = 10 });
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        await StageDueBroadcastAsync(host, owner, anonymous, "Promo lock anterior", "promo_lock_anterior", WhatsAppAttentionJourney.NewPhone());
+
+        async Task<bool> DispatchOnceAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+            var dispatched = await scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastDispatchService>().DispatchNextAsync(Ct);
+            Assert.True(dispatched.IsSuccess);
+            return dispatched.Value;
+        }
+
+        await using var holderScope = host.Services.CreateAsyncScope();
+        holderScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+        var db = holderScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var channelId = await db.Set<WhatsAppChannel>().AsNoTracking()
+            .Where(channel => channel.OrganizationId == tenant).Select(channel => channel.Id).SingleAsync(Ct);
+        var held = previousVersionLock
+            ? AdvisoryLockKeys.For(tenant, "whatsapp-broadcast", channelId)
+            : AdvisoryLockKeys.For(tenant, "whatsapp-broadcast-limit", tenant);
+        await using var holder = await db.Database.BeginTransactionAsync(Ct);
+        await db.AcquireAdvisoryLocksAsync([held], Ct);
+
+        var dispatch = DispatchOnceAsync();
+        Assert.True(await AdvisoryWaiterAsync(held, dispatch),
+            previousVersionLock
+                ? "El envío no esperó el lock del número que toma la versión anterior."
+                : "El envío no esperó el lock del tope de la organización.");
+        await holder.CommitAsync(Ct);
+        Assert.True(await dispatch);
+    }
+
+    /// <summary>
+    /// Si otra sesión de la base de esta prueba espera el lock consultivo <paramref name="key"/>, sin conceder: pg_locks lo
+    /// muestra con la clave partida en classid y objid. El plazo es solo una guarda; falla antes si el envío terminó sin esperar.
+    /// </summary>
+    private async Task<bool> AdvisoryWaiterAsync(string key, Task dispatch)
+    {
+        await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, null, Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(@key, 0))
+            """, connection);
+        command.Parameters.AddWithValue("key", key);
+        for (var attempt = 0; attempt < 400 && !dispatch.IsCompleted; attempt++)
+        {
+            if ((bool)(await command.ExecuteScalarAsync(Ct))!) return true;
+            await Task.Delay(25, Ct);
+        }
+        return false;
     }
 
     private static async Task<Guid> StageDueBroadcastAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient anonymous,

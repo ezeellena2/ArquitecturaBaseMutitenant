@@ -13,7 +13,7 @@ internal sealed class PlatformStoredFileConfiguration : IEntityTypeConfiguration
         builder.ToTable("PlatformStoredFiles", Schemas.Platform);
         builder.HasKey(file => file.Id);
         StoredFileMapping.Configure(builder, ProtectedTextScope.Platform);
-        builder.HasIndex(file => new { file.ReleasedAtUtc, file.Id }).HasFilter("\"ReleasedAtUtc\" IS NOT NULL");
+        builder.HasIndex(file => new { file.ReleasedAtUtc, file.Id }).HasDatabaseName("IX_PlatformStoredFiles_ReleasedRetryable").HasFilter("\"ReleasedAtUtc\" IS NOT NULL AND \"CleanupAttempts\" < 10");
         builder.HasIndex(file => file.StorageKey).IsUnique();
         builder.HasIndex(file => file.ThumbnailKey).IsUnique().HasFilter("\"ThumbnailKey\" IS NOT NULL");
     }

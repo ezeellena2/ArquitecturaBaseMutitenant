@@ -74,6 +74,29 @@ public sealed class IdentityRetentionTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_batch_of_sign_ins_is_filled_with_removable_rows_so_kept_ones_do_not_hold_back_the_rest()
+    {
+        using var client = factory.CreateClient();
+        // Fechas que ningún otro test usa: al principio de la tabla quedan solo filas que se conservan.
+        var oldUtc = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        for (var day = 0; day < 3; day++)
+            await AuditAsync(LoginAudit.Success(await CreateUserAsync(), LoginAuditMethod.Code, oldUtc.AddDays(day)));
+        var removable = await AuditAsync(LoginAudit.Failure(null, LoginAuditMethod.Code, LoginCodeErrors.Expired, oldUtc.AddDays(3)));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var removed = 0;
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            removed = (await scope.ServiceProvider.GetRequiredService<IIdentityRetentionRepository>()
+                .DeleteLoginAuditsAsync(oldUtc.AddDays(30), after: null, limit: 2, ct)).Removed;
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+
+        Assert.Equal(1, removed);
+        Assert.False(await ExistsAsync<LoginAudit>(removable.Id));
+    }
+
+    [Fact]
     public async Task Sessions_are_pruned_fourteen_days_after_they_expired_or_were_revoked()
     {
         using var client = factory.CreateClient();

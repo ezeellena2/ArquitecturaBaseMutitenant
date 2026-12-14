@@ -68,14 +68,7 @@ public sealed partial class QueuedMessageRunner(
 
         if (definition.RequiresKeyRing && !await _keyRingChecks.AllMatchAsync(cancellationToken))
         {
-            if (context.Envelope is { Attempts: > 0 } envelope)
-            {
-                envelope.Attempts--;
-            }
-
-            var retrySeconds = options.Value.KeyRingRetrySeconds;
-            LogKeyRingDeferred(logger, definition.Identity, message.TenantId, retrySeconds);
-            await context.ReScheduleCurrentAsync(clock.GetUtcNow().AddSeconds(retrySeconds));
+            await DeferForKeyRingAsync(message, definition.Identity, context);
             return;
         }
 
@@ -88,6 +81,7 @@ public sealed partial class QueuedMessageRunner(
             if (result.IsFailure)
             {
                 LogBusinessFailure(logger, definition.Identity, attempt, message.TenantId, result.Error.Code);
+                if (definition.RetriesFailures) throw new InvalidOperationException(result.Error.Code);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -110,6 +104,20 @@ public sealed partial class QueuedMessageRunner(
 
             throw new QueuedMessageFailedException(definition.Identity, exception.GetType().Name);
         }
+    }
+
+    /// <summary>Sin el llavero de claves, el mensaje vuelve más tarde y el intento no cuenta.</summary>
+    private async Task DeferForKeyRingAsync<TMessage>(TMessage message, string identity, IMessageContext context)
+        where TMessage : class, IQueuedMessage
+    {
+        if (context.Envelope is { Attempts: > 0 } envelope)
+        {
+            envelope.Attempts--;
+        }
+
+        var retrySeconds = options.Value.KeyRingRetrySeconds;
+        LogKeyRingDeferred(logger, identity, message.TenantId, retrySeconds);
+        await context.ReScheduleCurrentAsync(clock.GetUtcNow().AddSeconds(retrySeconds));
     }
 
     /// <summary>

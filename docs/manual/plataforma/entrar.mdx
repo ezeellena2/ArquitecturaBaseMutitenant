@@ -1,0 +1,96 @@
+---
+title: "Entrar a Plataforma con dos pasos"
+sidebarTitle: "Entrar"
+description: "El primer ingreso de un operador, la verificación en dos pasos de cada día y la confirmación antes de un cambio."
+orden: 3
+icon: "log-in"
+---
+
+Un operador entra en dos pasos: primero con el código que le llega por correo (o con Google), y después con el código de una **app de autenticación** en su celular. La primera vez configura esa app y guarda sus códigos de recuperación.
+
+## Dónde está
+
+Abrí **Ingresar** en el correo de la invitación, o entrá a la dirección de Plataforma del servicio: si no tenés sesión, te lleva al ingreso.
+
+<Frame caption="El primer ingreso de un operador, la verificación en dos pasos de cada día y la confirmación antes de un cambio.">
+  <img src="/manual/plataforma/img/entrar.jpg" alt="El primer ingreso de un operador, la verificación en dos pasos de cada día y la confirmación antes de un cambio." />
+</Frame>
+
+## Antes de empezar
+
+1. Necesitás una invitación de operador vigente o una cuenta de operador. Ver [Operadores](/manual/plataforma/operadores).
+2. Instalá en tu celular una app de autenticación que lea códigos QR.
+
+## Paso a paso: la primera vez
+
+<Steps>
+  <Step title="Pedí el código">
+    Escribí el correo de la invitación, tocá **Enviar código** y escribí los 6 números (o entrá con Google, si es la misma cuenta).
+  </Step>
+  <Step title="Configurá la app">
+    Aparece **Protegé tu cuenta de operador**. Escaneá el QR con la app. Si no podés, copiá la clave que aparece debajo de **Si no podés escanearlo, escribí esta clave:**.
+  </Step>
+  <Step title="Activala">
+    Escribí el código que muestra la app y tocá **Activar**.
+  </Step>
+  <Step title="Guardá los códigos de recuperación">
+    En **Guardá tus códigos de recuperación** aparecen 8 códigos. Tocá **Descargar** o **Copiar**, guardalos en un lugar seguro y marcá **Los guardé en un lugar seguro**.
+  </Step>
+  <Step title="Entrá">
+    Tocá **Entrar a la plataforma**. Con este paso queda aceptada tu invitación.
+  </Step>
+</Steps>
+
+## Paso a paso: cada vez que entrás
+
+<Steps>
+  <Step title="Primer paso">
+    Pedí el código por correo y escribilo, o entrá con Google.
+  </Step>
+  <Step title="Segundo paso">
+    En **Verificación en dos pasos**, escribí el código de 6 números de la app. Si no tenés el celular, tocá **Usar un código de recuperación** y escribí uno de los que guardaste.
+  </Step>
+</Steps>
+
+## A dónde llegás
+
+A Plataforma: a **Inicio** si el Asistente está prendido para vos, o a **Organizaciones**. Si no tenés permiso para ninguna sección, ves la pantalla de permiso denegado.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="«Confirmá que sos vos» antes de un cambio">
+    Aprobar, suspender, guardar la configuración, publicar un documento y cualquier otro cambio de gestión piden una confirmación de los últimos 10 minutos. Si venció, aparece **Confirmá que sos vos**: escribí el código de la app (o uno de recuperación) y tocá **Confirmar**. La acción sigue sola. Entrar cuenta como confirmación; otra pestaña de la misma sesión la comparte.
+  </Accordion>
+  <Accordion title="Cada código de recuperación sirve una vez">
+    Si usás uno, tachalo. Si te quedás sin códigos o perdiste el celular, pedile a otro operador que use **Restablecer el autenticador** en tu cuenta. Ver [Operadores](/manual/plataforma/operadores).
+  </Accordion>
+  <Accordion title="Tenés 10 minutos para el segundo paso">
+    Si tardás más después del primer paso, aparece **Volvé a ingresar para continuar.** y hay que empezar de nuevo.
+  </Accordion>
+  <Accordion title="Demasiados intentos">
+    Los códigos equivocados de la app suman al bloqueo de la cuenta, como los del correo. Entrar con Google no saltea el segundo paso.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «El código no es válido.» y «Revisá que la hora de tu celular esté bien.» | Escribí el código nuevo de la app. Si sigue fallando, poné la hora del celular en automático. |
+| «Ese código no es válido o ya lo usaste.» | Usá otro código de recuperación. |
+| «Volvé a ingresar para continuar.» | Pasaron más de 10 minutos: empezá el ingreso de nuevo. |
+| «Volvé al paso actual para continuar.» | Recargá la página y seguí desde el paso que aparece. |
+| «Tu cuenta está bloqueada por unos minutos por demasiados intentos fallidos. Probá de nuevo en 15 minutos.» | Esperá y volvé a intentar. |
+| «Esta cuenta es de un operador: solo entra a Plataforma» | Entraste por la puerta de personas o empresas. Tocá **Ir a Plataforma**. |
+
+## Para probar
+
+Con un operador de prueba, entrá y dejá pasar más de 10 minutos. Después intentá suspender una cuenta de prueba: tiene que aparecer **Confirmá que sos vos**, y la acción sigue al escribir el código. Usá un código de recuperación para entrar y probá usarlo otra vez: el segundo intento muestra «Ese código no es válido o ya lo usaste.».
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Operadores" href="/manual/plataforma/operadores">Invitar, cambiar permisos y restablecer el autenticador.</Card>
+  <Card title="Entrar como persona" href="/manual/identidad/entrar">La puerta común del ingreso con código o Google.</Card>
+</CardGroup>

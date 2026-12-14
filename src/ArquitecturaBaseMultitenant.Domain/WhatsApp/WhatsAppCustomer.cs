@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 /// Un contacto de la organización: un número que le escribió o que se importó, con sus etiquetas y si acepta promociones,
 /// con el origen y la fecha de ese dato (ADR 0038). Sin «Sí» queda «Sin respuesta» y no recibe difusiones.
 /// </summary>
-public sealed class WhatsAppCustomer : Entity, ITenantOwned, IVersioned
+public sealed class WhatsAppCustomer : Entity, ITenantOwned, IVersioned, IGrowsWithoutBound
 {
     private readonly List<string> tags = [];
     private WhatsAppCustomer() { }

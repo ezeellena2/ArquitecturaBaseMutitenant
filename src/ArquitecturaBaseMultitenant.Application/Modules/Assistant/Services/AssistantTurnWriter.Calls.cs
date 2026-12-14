@@ -19,7 +19,8 @@ internal sealed partial class AssistantTurnWriter
         var call = await usage.BeginCallAsync(Binding, id, sequence, false, ct, AssistantAuthoringTools.WasOffered(turn));
         if (call.IsFailure) return call.Error;
         if (!call.Value.IsNew) return AssistantErrors.TurnInProgress;
-        work.BeginCall(sequence); work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
+        if (!await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct)) return AssistantErrors.TurnInProgress;
+        work.BeginCall(sequence);
         return Result.Success();
     }
     internal async Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid id, Guid lease, CancellationToken ct)
@@ -36,7 +37,8 @@ internal sealed partial class AssistantTurnWriter
         var call = await usage.BeginCallAsync(Binding, id, work.CallSequence + 1, true, ct);
         if (call.IsFailure) return call.Error;
         if (!call.Value.IsNew) return Result.Success<AssistantTitleCall?>(null);
-        work.BeginCall(work.CallSequence + 1); work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
+        if (!await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct)) return AssistantErrors.TurnInProgress;
+        work.BeginCall(work.CallSequence + 1);
         var rows = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.UserMessageId, turn.AssistantMessageId]);
         var system = Resources.AssistantTexts.ResourceManager.GetString("Runtime.TitlePrompt", System.Globalization.CultureInfo.GetCultureInfo(work.Culture))!;
         return new AssistantTitleCall(new AssistantChatBinding(work.Funding == AssistantKeyFunding.OwnKey ? AssistantMode.OwnKey : AssistantMode.PlatformKey,
@@ -53,7 +55,8 @@ internal sealed partial class AssistantTurnWriter
             var recorded = await usage.RecordUsageAsync(Binding, id, work.CallSequence, counts, ct);
             if (recorded.IsFailure) return recorded;
         }
-        work.EndCall(); work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
+        work.EndCall();
+        await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         var conversation = await turns.GetConversationAsync(Owner, Access, turn.ConversationId, null, ct);
         var normalized = title?.Trim().Trim('"');
         if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > Domain.Common.TextLimits.AssistantTitle)

@@ -20,6 +20,7 @@
 - **Dependencias de un controller de protocolo:** además de su servicio, solo las de la lista cerrada de `ControllerServiceRepositoryTests` (como `OpenIdPrincipalFactory` en `ConnectController` o `PendingDeletionCookie` en `ExternalLoginController`).
 - **Antiforgery:** se declara con `[ValidateAntiforgeryProblem]` (con `NoStore = true` si la respuesta no se cachea). Solo `GET /api/auth/external/google/antiforgery` recibe `IAntiforgery`, para emitir el token; `POST /api/auth/external/google` recibe `[FromForm]` porque el navegador navega al desafío de Google.
 - **Clave de idempotencia:** una ruta `[Idempotent]` que necesita el `Guid` lo lee con `this.GetIdempotencyKey()`.
+- **Tamaño del cuerpo:** toda ruta tiene el tope por defecto de 1 MiB (`RequestBodyLimits.Default`, KAN-685). La que recibe un archivo o un texto más largo declara el suyo con `[RequestSizeLimit]`; una de archivo, además, `[RequestFormLimits]`. Nunca `[DisableRequestSizeLimit]`.
 - **Encabezados:** toda respuesta lleva `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` y la CSP, y fuera de Development, HSTS. `script-src` nunca tiene `'unsafe-inline'` ni `'unsafe-eval'`; una capacidad del navegador (cámara, micrófono) se abre en `SecurityHeadersExtensions`.
 - **Cookies:** Secure, HttpOnly, SameSite Lax como mínimo y sin `Domain`.
 
@@ -46,6 +47,7 @@
 - `ControllerInputContractTests` (E1) y `ControllerOutputContractTests` (E7): solo contratos y respuestas admitidas, sin validar a mano.
 - `ControllerServiceRepositoryTests` (E0): un controller depende de un servicio y de nada más fuera de su lista cerrada.
 - `SensitiveToStringLoggingTests` (E1): ningún contrato con datos sensibles los muestra al loguearse.
+- `RequestBodyLimitTests` (E0, KAN-685): el tope por defecto puesto en Kestrel, el 413 al pasarlo y un tope propio en toda ruta que recibe archivos.
 - `SecurityHeadersTests` (E9) y `BrowserSecurityTests` (E9): los encabezados en toda respuesta y las cookies seguras.
 - `FormsContractExamplesCoverageTests` (E12): un ejemplo real por cada respuesta y cada error de negocio del módulo.
 

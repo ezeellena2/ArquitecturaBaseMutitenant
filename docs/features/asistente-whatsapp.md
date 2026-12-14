@@ -1,0 +1,38 @@
+# WhatsApp
+
+**Revisado:** 2026-12-13
+
+El asistente que contesta los chats de WhatsApp en modo Asistente: el puerto de canal, los casos, cómo arma cada respuesta y los asistentes por equipo. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
+
+## Canal de WhatsApp
+
+El mismo módulo contesta los chats de WhatsApp en modo Asistente; la atención, los equipos y los envíos son de [WhatsApp](whatsapp.md), y las sugerencias de formularios, de [Formularios](formularios.md).
+
+- **Los resultados del puerto de canal** que WhatsApp traduce a sus motivos públicos son `Conversation.Agent.Unavailable` (el asistente no puede contestar), `Conversation.Agent.MonthlyLimitReached` (se llegó al tope del mes), `Conversation.Agent.Retryable` (el turno sigue en curso), `Conversation.Agent.Uncertain` (el pedido pudo llegar al proveedor sin respuesta usable) y `Conversation.Agent.ProviderFailed` (no se pudo preparar la respuesta), en `ConversationAgentErrors`.
+
+## Casos de WhatsApp
+
+- Con `whatsapp.manage`, la organización configura el perfil, el conocimiento confirmado, los casos y los límites por bandeja. Los rangos y valores de entrada están en `AssistantAgentLimits` y `ConversationAgentContractLimits`; Plataforma fija el máximo de cada límite (`AssistantModuleLimitContributor`, [módulos habilitados](../rules/modulos-habilitados.md)) y el valor de la organización se valida contra él.
+- El conocimiento y el horario los valida `AssistantAgentPolicy.ValidateKnowledge` y `AssistantAgentHoursPolicy`.
+- «Probar» usa lo guardado, acepta pocos mensajes y gasta el cupo diario y el presupuesto de la persona en la organización. Con `formrecords.read` muestra además el porqué y los datos propuestos.
+- El turno automático usa el modelo calificado de `Assistant:Channel:ProviderModelId` y el presupuesto de la organización, en un alcance de lectura de su organización, sin cuenta de persona. «Armar desde un texto» prepara un borrador de regla con el mismo modelo, que la persona revisa y guarda.
+- Errores: 400 `Assistant.Agent.Invalid` y `Assistant.Knowledge.Invalid` (en su campo); 503 `Assistant.Agent.Unavailable` (tope de IA del mes agotado o sin modelo habilitado); 409 `WhatsApp.Chat.NotAssistantMode`.
+
+## Cómo responde
+
+Un turno de WhatsApp sigue los pasos de la [ADR 0070](../decisions/0070-motor-que-contesta-whatsapp.md); el pedido lo arma `AssistantChannelTurnBuilder`.
+
+- **La ráfaga:** los textos y audios transcriptos de un chat en modo Asistente, con la ventana de 24 horas abierta, esperan 4 s sin mensajes nuevos, con un tope de 15 s desde el primero, y se procesan juntos. Un audio espera su transcripción.
+- **La historia** (`WhatsAppAssistantTurnReader`): hasta 10 mensajes de las últimas 24 horas que entraron o salieron de verdad, y hasta 10 acciones ya aplicadas.
+- **Los candidatos:** hasta `StructuredFormOfferCandidate.MaxPerTurn` formularios, ordenados por nombre antes de cortar; los rechazados no vuelven hasta que pasa «Volver a ofrecer».
+- **Las acciones** (`AssistantChannelProposalPolicy`): de 1 a 3, en el orden en que se pidieron, y un formulario va solo. Cada una se valida contra un caso activo de la bandeja; un texto fijo sale con el texto actual del caso.
+- **Los topes** se cuentan por chat y día civil de la organización (`WhatsAppAssistantCounterGuard`), con los del asistente que contesta.
+- **Nunca queda sin respuesta:** lo que no se puede contestar deriva con un mensaje fijo, atención manual y «Necesita una persona» con su motivo (`WhatsAppNeedsPersonReason`): la IA falló o una acción no validó, el tope de respuestas o de ofrecimientos del día, el tope de IA del mes, un caso que deriva o un audio que no se pudo transcribir. No deriva lo que todavía se puede reintentar ni un chat que ya tomó una persona.
+
+## Asistentes por equipo
+
+- En **WhatsApp › Asistentes**, con `whatsapp.manage`, se dan de alta, prueban, editan, dan de baja y reactivan asistentes secundarios. El alta copia el perfil, los casos y los límites del principal; el conocimiento es de la organización.
+- El principal siempre existe y siempre está activo: si falta, abrir la lista lo crea con el nombre de la organización. El nombre de un asistente es único en la organización, sin distinguir mayúsculas, acentos ni espacios.
+- El equipo guarda su asistente (`WhatsAppTeams.AssistantId`) como un id opaco: el asistente no conoce a los equipos. Los límites son los del asistente que contesta; el contador y los rechazos, del chat.
+- Errores: 404 `Assistant.Agent.NotFound`; 400 `Assistant.Agent.NameDuplicate` (en `profile.name`); 409 `Assistant.Agent.PrimaryRequired` (dar de baja el principal); 400 `WhatsApp.Team.AssistantUnavailable`.
+- Las acciones las declara `WhatsAppAgentActionSource`; reactivar no es una acción.

@@ -4,7 +4,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -155,8 +154,8 @@ public sealed class AssistantQuotaReturnTests
         }
         using var reading = factory.Services.CreateScope();
         var ready = await reading.ServiceProvider.GetRequiredService<IAssistantTurnRepository>()
-            .ListRescuableIdsAsync(nowUtc, nowUtc, AssistantTechnicalLimits.TurnsPerCopy, Ct);
-        Assert.Equal(ids.Take(AssistantTechnicalLimits.TurnsPerCopy), ready);
+            .ListRescuableIdsAsync(nowUtc, nowUtc, 4, Ct);
+        Assert.Equal(ids.Take(4), ready);
     }
 
     private static async Task<(Guid TurnId, AssistantSseTestReader Stream)> OpenTurnAsync(AssistantTurnTestSession session)

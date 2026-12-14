@@ -1,0 +1,55 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using Microsoft.Extensions.Time.Testing;
+
+namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
+
+/// <summary>
+/// KAN-676 (revisión del #76): el webhook trae <c>entry.time</c> en segundos enteros y la sincronización guarda la hora de la
+/// lista con milisegundos. Las dos se comparan al segundo, y la limpieza de la sincronización usa la hora exacta.
+/// </summary>
+public sealed class WhatsAppTemplateStateWriterTests
+{
+    private const string WabaId = "waba-second";
+    private static readonly DateTime SecondUtc = new(2026, 12, 13, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task A_webhook_of_the_same_second_as_the_synced_list_still_applies()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(SecondUtc.AddMilliseconds(300)));
+        var stale = WhatsAppTemplateState.Create(WabaId, "vieja", "es_AR", WhatsAppTemplateCategory.Utility, clock.GetUtcNow().UtcDateTime);
+        var rows = new List<WhatsAppTemplateState> { stale };
+        var writer = new WhatsAppTemplateStateWriter(States(rows), ActiveAccount(), clock);
+        var listedAtUtc = SecondUtc.AddMilliseconds(700);
+        clock.SetUtcNow(new DateTimeOffset(listedAtUtc.AddMilliseconds(100)));
+
+        await writer.ApplyAsync(WabaId,
+            [new WhatsAppMetaTemplate("1", "aviso", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)],
+            listedAtUtc, CancellationToken.None);
+
+        // La limpieza usa la hora exacta: lo escrito a los 300 ms y ausente de la lista pedida a los 700 ms se quita.
+        Assert.DoesNotContain(stale, rows);
+        var state = Assert.Single(rows);
+
+        await writer.ApplyAsync(WabaId,
+            [new WhatsAppMetaTemplate("1", "aviso", "es_AR", WhatsAppTemplateStatus.Paused, null, null) { OccurredAtUtc = SecondUtc }],
+            null, CancellationToken.None);
+
+        Assert.Equal(WhatsAppTemplateStatus.Paused, state.Status);
+    }
+
+    private static IWhatsAppTemplateStateRepository States(List<WhatsAppTemplateState> rows) =>
+        InterfaceStub.Of<IWhatsAppTemplateStateRepository>(new()
+        {
+            ["LockAsync"] = _ => Task.CompletedTask,
+            ["ListAsync"] = _ => Task.FromResult<IReadOnlyList<WhatsAppTemplateState>>(rows.ToList()),
+            ["Add"] = args => { rows.Add((WhatsAppTemplateState)args[0]!); return null; },
+            ["Remove"] = args => { rows.Remove((WhatsAppTemplateState)args[0]!); return null; },
+        });
+
+    private static IWhatsAppChannelReader ActiveAccount() =>
+        InterfaceStub.Of<IWhatsAppChannelReader>(new() { ["HasActiveAccountAsync"] = _ => Task.FromResult(true) });
+}

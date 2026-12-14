@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -38,14 +39,23 @@ internal sealed partial class WhatsAppMessageRetentionJob(
 
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
-        IReadOnlyList<Guid> dueOrganizations;
+        IReadOnlyList<Guid> dueOrganizations = [];
+        ExceptionDispatchInfo? discoveryFailure = null;
         TimeProvider clock;
         await using (var discovery = scopes.CreateAsyncScope())
         {
             clock = discovery.ServiceProvider.GetRequiredService<TimeProvider>();
-            dueOrganizations = await discovery.ServiceProvider
-                .GetRequiredService<IWhatsAppChatRetentionRepository>()
-                .ListOrganizationIdsWithExpiredChatsAsync(clock.GetUtcNow().UtcDateTime, ct);
+            try
+            {
+                dueOrganizations = await discovery.ServiceProvider
+                    .GetRequiredService<IWhatsAppChatRetentionRepository>()
+                    .ListOrganizationIdsWithExpiredChatsAsync(clock.GetUtcNow().UtcDateTime, ct);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                // Los mensajes y los datos auxiliares no dependen de este descubrimiento: se limpian igual y la corrida falla al final.
+                discoveryFailure = ExceptionDispatchInfo.Capture(exception);
+            }
         }
 
         var total = 0;
@@ -64,6 +74,7 @@ internal sealed partial class WhatsAppMessageRetentionJob(
         ];
         await CleanupDrain.RunAsync(clock, lanes, ct);
         if (total != 0) LogCleared(logger, total);
+        discoveryFailure?.Throw();
         return total;
     }
 

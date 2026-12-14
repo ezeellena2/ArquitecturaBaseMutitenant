@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -23,15 +24,20 @@ internal sealed class WhatsAppTemplateSyncTriggerService(
         OperationLog.RunAsync(logger, clock, "SyncWhatsAppTemplates", async () =>
         {
             ArgumentNullException.ThrowIfNull(message);
-            if (message.TenantId != tenant.TenantId) throw new InvalidOperationException("The active scope does not own these templates.");
+            if (message.TenantId != tenant.TenantId) throw Invariant.Broken("The active scope does not own these templates.");
             var platform = message.TenantId is null;
-            foreach (var account in await channels.ListTemplateAccountsAsync(platform, cancellationToken))
+            var accounts = await channels.ListTemplateAccountsAsync(platform, cancellationToken);
+            Error? passing = null;
+            foreach (var account in accounts.Where(account => message.ChannelIds.Contains(account.ChannelId)))
             {
                 var synced = await sync.SyncAccountAsync(account, cancellationToken);
+                // El token rechazado ya pidió reconectar el número: repetirlo no cambia nada.
+                if (synced.IsFailure && !WhatsAppMetaErrors.IsTokenInvalid(synced.Error)) passing ??= synced.Error;
                 if (!platform && synced is { IsSuccess: true, Value: true })
                     await sync.SyncOrganizationMissingAsync(account, cancellationToken);
             }
 
-            return Result.Success();
+            // Las demás cuentas ya corrieron. El mensaje declara que un fallo se reintenta (RetriesFailures).
+            return passing is null ? Result.Success() : passing;
         });
 }

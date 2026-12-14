@@ -129,7 +129,7 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
             },
         };
         var events = new JsonArray();
-        foreach (var (eventName, payload) in new[] { ("start", "AssistantStartEventResponse"), ("delta", "AssistantDeltaEventResponse"), ("tool", "AssistantToolEventResponse"), ("title", "AssistantTitleEventResponse"), ("done", "AssistantTurnResultResponse"), ("error", "AssistantErrorEventResponse") })
+        foreach (var (eventName, payload) in new[] { ("start", "AssistantStartEventResponse"), ("queue", "AssistantQueueEventResponse"), ("delta", "AssistantDeltaEventResponse"), ("tool", "AssistantToolEventResponse"), ("title", "AssistantTitleEventResponse"), ("done", "AssistantTurnResultResponse"), ("error", "AssistantErrorEventResponse") })
             events.Add(new JsonObject { ["event"] = eventName, ["schema"] = new JsonObject { ["$ref"] = "#/components/schemas/" + payload }, ["example"] = Example(document.Components!.Schemas![payload], document, 0) });
         operation.Extensions!["x-sse-events"] = new JsonNodeExtension(events);
         operation.Extensions["x-sse-wire"] = new JsonNodeExtension(new JsonObject { ["encoding"] = "UTF-8", ["id"] = "<turnId>:<sequence>", ["heartbeatSeconds"] = 15, ["data"] = "payload JSON only; {event,data} is the typed transport/OpenAPI envelope", ["cacheControl"] = "no-store", ["flush"] = "per fragment", ["terminal"] = "done|error" });

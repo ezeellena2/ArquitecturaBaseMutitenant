@@ -4,29 +4,99 @@ sidebarTitle: "Qué ve un operador"
 description: "Guía para el equipo que administra el servicio y para quienes prueban con una cuenta operadora."
 ordenArea: 6
 orden: 0
+icon: "compass"
+iconoArea: "shield"
 ---
 
-El operador entra por **Plataforma** con una cuenta exclusiva. Sus permisos se asignan individualmente. Ser Dueño de una organización no habilita este acceso.
+**Plataforma** es la administración del servicio entero: aprobás organizaciones, atendés a las personas que perdieron el acceso, invitás a otros operadores, publicás los términos y mirás la auditoría. Entrás con una **cuenta de operador**, que es exclusiva: no tiene perfil personal y no entra a ninguna organización. Ser Dueño de una organización no da acceso a Plataforma.
 
 <Frame caption="Buscá la organización y comprobá su estado antes de abrir la ficha.">
   <img src="/manual/plataforma/img/index.jpg" alt="Buscá la organización y comprobá su estado antes de abrir la ficha." />
 </Frame>
 
+## Dónde está cada cosa
+
+En la compu, el menú tiene dos grupos. **Gestión**: **Organizaciones**, **Cuentas** y **Recuperaciones**. **Administración**: **Auditoría**, **Documentos legales** y **Configuración**. Cada operador ve solo las secciones de sus permisos. En el celular, abajo van **Organizaciones**, **Cuentas** y **Recuperaciones**, y lo demás está en **Más**.
+
+Si el Asistente está prendido y tenés permiso para usarlo, Plataforma abre en **Inicio**, con **Para resolver**: las **Organizaciones por aprobar** y las **Recuperaciones pendientes**. En ese caso, en el celular **Recuperaciones** pasa a **Más**.
+
+## Circuito recomendado
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#FFFBEB','primaryBorderColor':'#D97706','primaryTextColor':'#78350F','lineColor':'#D97706','fontSize':'15px'}}}%%
+flowchart TD
+  A["Entrá con dos pasos"] --> B["Sumá a tu equipo de operadores"]
+  B --> C["Atendé las organizaciones"]
+  B --> D["Atendé a las personas"]
+  C --> E["Administrá el servicio"]
+  D --> E
+```
+
+<Steps>
+  <Step title="Entrá con dos pasos">
+    El código o Google, y después tu app de autenticación. [Entrar a Plataforma](/manual/plataforma/entrar).
+  </Step>
+  <Step title="Sumá a tu equipo">
+    Invitá operadores con los permisos justos. [Operadores](/manual/plataforma/operadores).
+  </Step>
+  <Step title="Atendé las organizaciones">
+    Creá, aprobá, suspendé o cerrá organizaciones. [Organizaciones](/manual/plataforma/organizaciones). Prendé sus funciones en [Módulos](/manual/plataforma/modulos) y moderá su página o su dominio en [Página pública y dominios](/manual/plataforma/moderacion-y-dominios).
+  </Step>
+  <Step title="Atendé a las personas">
+    Suspendé, cerrá sesiones o borrá una cuenta en [Cuentas](/manual/plataforma/cuentas), y resolvé los pedidos de [Recuperaciones](/manual/plataforma/recuperaciones).
+  </Step>
+  <Step title="Administrá el servicio">
+    [Documentos legales](/manual/plataforma/documentos-legales), [Configuración](/manual/plataforma/configuracion) y [Auditoría](/manual/plataforma/auditoria).
+  </Step>
+</Steps>
+
 ## Ubicá el pedido
 
 | Pedido | Dónde revisarlo | Qué distinguir |
 |---|---|---|
-| Una organización no puede entrar | [Organizaciones](/manual/plataforma/organizaciones) | Estado de la organización, historial y Dueños. |
-| Falta una funcionalidad | [Módulos](/manual/plataforma/organizaciones) | Disponibilidad para la organización y permiso de la persona. |
-| Una persona perdió el acceso | [Recuperaciones](/manual/plataforma/recuperaciones) | Solicitud pendiente y método verificado. |
-| Una cuenta tiene restringido el ingreso | **Cuentas** | El estado global de la cuenta es independiente de su pertenencia a una empresa. |
-| Una página dejó de verse | **Organizaciones → Página pública** | Si Plataforma la despublicó, permitir publicar devuelve la opción a la organización. |
-| Hay que saber quién hizo un cambio | **Auditoría** | Filtrá por fecha y evento. Revisá el detalle y el destino. |
+| Una organización no puede entrar | [Organizaciones](/manual/plataforma/organizaciones) | Su estado, su **Historial** y sus **Dueños**. |
+| Falta una funcionalidad | [Módulos](/manual/plataforma/modulos) | Si el módulo está prendido para esa organización y si la persona tiene el permiso. |
+| Una persona perdió el acceso | [Recuperaciones](/manual/plataforma/recuperaciones) | Si hay un pedido pendiente y con qué método entraba. |
+| Una cuenta no puede entrar | [Cuentas](/manual/plataforma/cuentas) | El estado de la cuenta es distinto del de sus organizaciones. |
+| Una página dejó de verse | [Página pública y dominios](/manual/plataforma/moderacion-y-dominios) | Si Plataforma la despublicó, **Permitir publicar** le devuelve la opción. |
+| Hay que saber quién hizo un cambio | [Auditoría](/manual/plataforma/auditoria) | Filtrá por período y tipo; mirá el detalle. |
+
+## Todas las tareas
+
+<Columns cols={3}>
+  <Card title="Organizaciones" icon="building" color="#D97706" href="/manual/plataforma/organizaciones">Revisá una organización y aprobala, rechazala, suspendela, reactivala o cerrala; o creala desde Plataforma.</Card>
+  <Card title="Recuperaciones" icon="life-buoy" color="#D97706" href="/manual/plataforma/recuperaciones">Comprobá el método anterior y el nuevo antes de aprobar o rechazar un pedido de «Recuperar mi cuenta».</Card>
+  <Card title="Entrar" icon="log-in" color="#D97706" href="/manual/plataforma/entrar">El primer ingreso de un operador, la verificación en dos pasos de cada día y la confirmación antes de un cambio.</Card>
+  <Card title="Operadores" icon="user-cog" color="#D97706" href="/manual/plataforma/operadores">Invitá a un operador, reenviá o revocá su invitación, cambiá sus permisos, quitalo o restablecé su autenticador.</Card>
+  <Card title="Cuentas" icon="users" color="#D97706" href="/manual/plataforma/cuentas">Revisá el estado de una cuenta y suspendela, reactivala, cerrá sus sesiones o pedí borrarla.</Card>
+  <Card title="Módulos" icon="blocks" color="#D97706" href="/manual/plataforma/modulos">Revisá qué funciones tiene una organización y prendé, extendé o apagá un módulo.</Card>
+  <Card title="Página pública y dominios" icon="globe" color="#D97706" href="/manual/plataforma/moderacion-y-dominios">Despublicá la página de una organización o permití que vuelva a publicarla, y verificá o quitá su dominio de correo.</Card>
+  <Card title="Documentos legales" icon="scale" color="#D97706" href="/manual/plataforma/documentos-legales">Publicá una versión nueva de los Términos y condiciones o de la Política de privacidad, con su fecha de vigencia.</Card>
+  <Card title="Auditoría" icon="history" color="#D97706" href="/manual/plataforma/auditoria">Buscá los cambios de Plataforma y los ingresos de todo el servicio, con quién, sobre qué y por qué.</Card>
+  <Card title="Configuración" icon="settings" color="#D97706" href="/manual/plataforma/configuracion">Cómo se registran personas y organizaciones, los correos de contacto, el nombre de la app, los plazos de retención, la cola de salida y los límites de uso.</Card>
+</Columns>
+
+## Lo que conviene saber
+
+<AccordionGroup>
+  <Accordion title="¿Un operador puede ser persona o entrar a una organización?">
+    No. Si un operador prueba entrar como persona o como empresa, ve **Esta cuenta es de un operador: solo entra a Plataforma** y el botón **Ir a Plataforma**. Para probar lo que ve una persona, usá otra cuenta.
+  </Accordion>
+  <Accordion title="¿Por qué me pide el código de la app antes de un cambio?">
+    Cada cambio de gestión pide una confirmación reciente: si pasaron más de 10 minutos desde la última, aparece **Confirmá que sos vos**. Las consultas no la piden. Ver [Entrar a Plataforma](/manual/plataforma/entrar).
+  </Accordion>
+  <Accordion title="¿Por qué casi todo pide un motivo?">
+    Cada cambio queda en la [Auditoría](/manual/plataforma/auditoria) con quién lo hizo y por qué. El motivo es interno: nunca llega a la persona ni a la organización.
+  </Accordion>
+  <Accordion title="Puedo tener Plataforma y otra cuenta abiertas a la vez">
+    La sesión de Plataforma es aparte. En el mismo navegador podés tener abierto Plataforma y, en otra pestaña, a una persona con otra cuenta. Salir de una no cierra la otra.
+  </Accordion>
+</AccordionGroup>
 
 ## Antes de intervenir
 
-Confirmá el nombre de la organización, la cuenta y el alcance del pedido. Usá una sesión de operador separada de la sesión con la que vas a comprobar el resultado. Para probar, trabajá con cuentas y organizaciones descartables.
+Confirmá el nombre de la organización, la cuenta y el alcance del pedido. Para comprobar el resultado, usá otra cuenta en otra pestaña. Para probar, trabajá con cuentas y organizaciones descartables.
 
 ## Para probar
 
-Compará un operador con permiso de consulta con otro que pueda administrar el mismo recurso. El primero debe poder leer sin cambiar su estado. En otra sesión, verificá que un Dueño de organización no tenga acceso a estas herramientas por ser Dueño.
+Compará un operador que solo puede consultar organizaciones con otro que también puede administrarlas. El primero ve el listado y la ficha, pero no los botones para cambiar el estado. En otra pestaña, comprobá que un Dueño de organización no entra a Plataforma por ser Dueño.

@@ -1,71 +1,88 @@
 # Roles y permisos
 
-**Revisado:** 2026-12-12
+**Revisado:** 2026-12-13
 
-Área de referencia para administrar autorización dentro de una organización. El catálogo es global y estable; los roles y sus asignaciones son privados del tenant, con RLS. Una cuenta puede usar sus permisos del acceso Business sin mezclar su acceso Consumer. Las reglas generales y la clasificación de datos están en [AGENTS.md](../../AGENTS.md), [backend.md](../architecture/backend.md) y [multitenancy.md](../architecture/multitenancy.md).
+Autorización dentro de una organización: el catálogo de permisos es global y estable; los roles y sus asignaciones son privados de cada organización, con RLS. La usan quienes administran una organización o una empresa, y es el área de referencia para copiar código. Manual: [Roles y permisos](../manual/organizacion/roles.mdx).
 
-## Conducta
+## Catálogo y roles de sistema
 
-- `Permissions.All` define las claves disponibles y su orden. Cada clave tiene nombre y descripción en español e inglés; `GET /api/permissions` entrega los grupos en ese orden.
-- `Role` es un recurso de organización, no un rol de Identity. `TenantAdmin` (Dueño) y `CompanyAdmin` son roles de sistema inmutables. Solo un `RoleAssignment` de `TenantAdmin` representa a un Dueño; `Member` no duplica ese dato.
-- El Dueño nace con la organización y es asignado por el provisionador. Roles de sistema se preparan dentro del tenant; la seed global conserva solo al operador y no crea organizaciones ni cuentas de ejemplo.
-- El contrato de E21 agrega `formrules.manage`, `formapprovals.decide` y `formrecords.correct` al catálogo y al rol Dueño de organizaciones existentes. `formrecords.correct` incluye `formrecords.read`. La aprobación usa su propio permiso y conserva la comprobación del rol asignado a cada tarea.
-- Las rutas Business piden `[HasPermission]`. La sesión determina el tenant mediante `tenant_id`; un recurso de otro tenant responde 404. La autorización de empresa y plataforma usa atributos propios, sin reutilizar permisos de organización.
-- `GetAssignedOrganizationPermissionsAsync` lee únicamente los roles organizacionales asignados; Inicio elige su modo con esos mismos permisos, que `GetBusinessPermissionsAsync` trae como `Assigned` en la misma lectura. `GetOrganizationPermissionsAsync`, `[HasPermission]` y `/api/me` conservan los permisos efectivos, incluida la proyección explícita desde empresas activas de `Permissions.OrganizationProjectedFromCompany`. Esta separación no cambia el alcance de un permiso ni autoriza por nombres de rol.
-- La baja de una cuenta no puede dejar sin Dueño activo a una organización no cerrada, incluidas las suspendidas: al reactivarla, nadie podría administrarla (ADR 0035, D5). Bloquea la organización donde la cuenta es Dueña y no queda otra Dueña con cuenta y membresía activas. Es una sola regla, `LastTenantAdminGuard`, para la baja que pide la persona, la que inicia Plataforma, quitar a una Dueña y los avisos previos de Mi cuenta y de la ficha de Cuentas. La verificación se serializa con cambios de asignación mediante el lock compartido `ITenantAdminLock`. La baja de la cuenta responde 409 `Legal.AccountDeletion.LastAdmin`. Quitarle a una Dueña el rol, la membresía o el acceso en Usuarios mira solo esa organización (`CheckAnotherOwnerAsync`, que toma el lock de esa organización) y responde 409 `Tenancy.Member.LastTenantAdmin`: que la cuenta sea la única Dueña de otra organización no lo impide.
-- `GET /api/roles/paged` filtra por `scope` (`Organization` o `Company`) y por `companyId`: los roles de esa empresa y los que valen en cada empresa, como el filtro «Vale en» del tablero Roles. La pantalla ofrece «Toda la organización» o una empresa por nombre; «Cada empresa» queda solo en la API y en los roles de sistema.
-- `GET /api/roles/filter-counts?search=…` devuelve los conteos de la búsqueda por alcance y empresa (`matching`, `anyCompany`, `companies`) y el resumen sin búsqueda (`total`) en una sola respuesta. Los roles de cada empresa cuentan también los que valen en cualquiera; una empresa sin clave en `companies` usa `anyCompany`. El tenant sigue saliendo del acceso y la ruta pide `roles.read`.
-- `GET /api/companies/{companyId}/roles/paged` lista los roles que se pueden asignar en esa empresa: los que valen en cada empresa y los propios de esa empresa, con búsqueda y paginado. Pide `company.members.read` de esa empresa, no `roles.read` de la organización: así un Administrador de empresa sin roles de la organización elige roles al sumar un miembro o cambiar los suyos (B4 de la consolidación). Una empresa inexistente da 404. Ambas rutas paginadas aceptan `onlyOwn=true` para los roles `SpecificCompany` de esa empresa; en `/api/roles/paged` exige `companyId`. El valor predeterminado conserva los roles propios y los de cada empresa. La pestaña Roles de la ficha usa ese filtro y el paginado del servidor.
-- **El orden** (decisión 264): `GET /api/roles/paged` y `GET /api/companies/{companyId}/roles/paged` ordenan por `name`, `type`, `scope` (por su circuito), `userCount`, `permissions` (los permisos que valen en el alcance del rol, los que muestra la fila) y `createdAtUtc`; con el mismo valor sigue el nombre y después el Id ([paginado](../rules/paginado-y-busqueda.md)).
-- `/api/me` trae en `effectivePermissions.companies` los permisos de cada empresa activa donde la persona es miembro activo y tiene alguno, con los de la organización incluidos, como los calcula `[HasCompanyPermission]` (`IPermissionService.GetPermissionsByCompanyAsync`). Son las mismas empresas que «Tus empresas» del inicio.
-- Las escrituras de roles validan antes de la transacción, usan una única `IUnitOfWork`, preservan `Version` y devuelven 409 ante concurrencia. Cada escritura de roles avanza, en el mismo commit, la generación de la caché de permisos: nadie invalida a mano ([cache](../rules/cache.md), E9).
-- El nombre de un rol se repite entre empresas, como en el tablero Roles («Solo lectura» en cada empresa), pero no dentro de una misma empresa. Los roles sin empresa, los de toda la organización y los que valen en cada empresa, son únicos entre sí. Repetirlo da 409 `Roles.Role.AlreadyExists`. Lo hace cumplir el índice único organización + empresa + nombre normalizado, con `NULLS NOT DISTINCT` (`UniqueKeys.RoleName`), decisión D3 del 2026-10-03. Dos altas o dos cambios de nombre simultáneos con el mismo nombre pasan juntos el control previo: `RoleService` traduce el choque del índice al mismo 409, en lugar de un 500 (B10).
-- Dónde vale un rol al asignarlo: el de la organización, sin empresa; el de cada empresa, en cualquiera; el de una empresa, solo en la suya. Es una sola regla, `RoleAssignment.Check` (Domain), que Usuarios y Empresas usan por `RoleAssignmentGuard`, y responde lo mismo desde las dos áreas: 400 `Roles.RoleAssignment.CompanyNotAllowed` (un rol de la organización en una empresa), `Roles.RoleAssignment.CompanyRequired` (un rol de empresa sin empresa) o `Roles.RoleAssignment.CompanyMismatch` (el rol de otra empresa). `RoleAssignment.Assign` recibe el id, el alcance y la empresa del rol, sin cargar la entidad. Los permisos efectivos (`ListRoleIdsForUserAsync`) cuentan cada asignación solo donde la regla dice que vale.
-- Un rol con personas asignadas no cambia dónde vale (su alcance o su empresa), porque esas asignaciones dejarían de valer en silencio. Es el mismo criterio que para borrarlo (`Roles.Role.HasUsers`): al guardar, la respuesta es 409 `Roles.Role.ScopeChangeHasUsers` con `userCount`. Sin personas asignadas, el alcance cambia; el nombre, la descripción y los permisos se editan siempre (decisión D2 de la [revisión de calidad](../decisions/README.md)). Cambiar el alcance y asignar el rol a la vez se hacen en serie (KAN-300): el cambio de alcance toma la fila del rol (`FOR NO KEY UPDATE`) antes de contar, y las asignaciones de Usuarios y Empresas la leen compartida (`FOR SHARE`, `RoleAssignmentGuard.LockAndCheckAsync`) dentro de su transacción, después de los locks de la persona. Así una asignación en curso se cuenta, y una nueva espera y se rechaza por el alcance nuevo. Dos asignaciones del mismo rol no se esperan.
-- Cuando un rol de organización pierde permisos, quien lo tiene puede perder lo que necesita un módulo: en la misma transacción, `MemberAccessNotifier` avisa a los `IMemberAccessObserver` lo efectivo que le queda a cada persona activa con ese rol, en una sola llamada y en un número fijo de consultas (`IRoleReader.ListActiveHoldersAsync`). Lo efectivo sale de `Permissions.OrganizationEffective`, lo mismo que lee `PermissionService`; WhatsApp libera los chats que ya no puede atender (B12 de los arreglos de la revisión, [WhatsApp](whatsapp.md)). Suspender, quitar o cambiarle los roles a alguien avisa igual, desde Usuarios.
-- **Un permiso incluye a otro** (decisión 260). El que no sirve sin el «Ver» de su misma área lo incluye, dentro de cada catálogo y nunca entre áreas ni entre catálogos: «Invitar usuarios» y «Administrar usuarios» incluyen «Ver usuarios»; «Administrar roles» y «Asignar roles», «Ver roles»; «Administrar empresas», «Ver empresas»; «Cambiar la configuración», «Ver la configuración»; «Administrar miembros», «Ver miembros»; con Formularios instalado, «Diseñar formularios» y «Publicar formularios» incluyen «Ver formularios», «Administrar catálogos», «Ver catálogos», y «Exportar respuestas», «Ver respuestas», mientras que «Administrar los datos de las personas» (`formpersondata.manage`, E16, en su área «Datos de las personas») no incluye nada, porque cargar valores pide además `users.read` o `users.manage`, de otra área; y en Plataforma «Administrar organizaciones», «Administrar cuentas» y «Configurar el asistente de Plataforma», su «Ver». Lo que tiene una cuenta son los permisos de sus roles (o, en un operador, los suyos) más lo que esos incluyen (`PermissionInclusions.Effective`, que cada versión calcula al leer la caché), y guardar un rol o un operador guarda lo pedido más lo incluido. `GET /api/permissions` y `GET /api/platform/permissions` traen `includes` en cada permiso. Los roles de sistema ya tenían todo su catálogo; los demás y los operadores se completaron una vez con la migración `CompleteIncludedPermissions`, con la historia sin autor. La regla está en [permisos](../rules/permisos.md).
-- **Nadie da lo que no tiene** ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md)). Al crear o editar un rol, cada permiso que se agrega o se quita, con lo que incluye, tiene que tenerlo quien pide en la organización: si no, 403 `Roles.Role.PermissionsNotHeld`. El nombre y la descripción no cuentan, y borrar no pide nada, porque solo se borra un rol sin personas. Lo decide `OrganizationDelegationGuard`, que relee lo de quien pide adentro de la transacción, y su `OrganizationDelegationPolicy` calcula también `grantable` (decisión 269): en `GET /api/permissions`, si quien pide tiene el permiso; en un rol, si lo puede dar ahí (uno de organización, en la organización; uno de una empresa, en la suya; uno de cualquier empresa, en la del listado, o en todas).
-- **Un módulo que vuelve a prenderse** en una organización (por plan, a mano o de prueba) vuelve a dar los permisos suyos que los roles conservaron: apagarlo no los quita. Al prenderlo de nuevo hay que revisar los roles (N23 de ArquitecturaBase).
-- Una pantalla pide solo los conteos que muestra (N30 de ArquitecturaBase): Roles pide `GET /api/roles/filter-counts` solo para el resumen de la banda, una vez y sin la búsqueda ni los filtros (`filter-counts.test.tsx` del front).
-- Una persona asignada a un rol es toda la que tiene una asignación de ese rol: activa, invitada o desactivada (decisión 42 de la consolidación). Desactivar a alguien conserva sus roles para cuando se lo reactive. `userCount` cuenta a esas personas en la lista, la ficha y los roles de una empresa. El borrado usa el mismo lock que el cambio de alcance. Si la asignación llega primero, borrar responde 409 `Roles.Role.HasUsers` con `userCount`. Si se borra primero, asignar responde 404 `Roles.Role.NotFound` (decisión 49).
-- **Lo que prepara el Asistente** ([ADR 0068](../decisions/0068-acciones-del-asistente.md)): `RoleActionSource` declara `roles.create@1` y `roles.edit@1`, que abren el editor del rol con lo propuesto, y `roles.remove@1`, que abre la confirmación de borrar en la lista. Las tres piden `roles.manage` y guardan por `POST api/roles`, `PUT api/roles/{id}` y `DELETE api/roles/{id}`, con las mismas reglas de esta ficha. Cómo escribe el modelo el alcance, la empresa y los permisos está en el [Asistente](asistente.md#acciones-crear-editar-y-eliminar-etapa-acciones-del-asistente).
-- Una credencial de [Integraciones](mcp.md) que todavía puede usar el rol también impide borrarlo o cambiar dónde vale. Incluye las credenciales vencidas, porque pueden rotar. La respuesta es 409 `Roles.Role.HasModuleAssignments`; `userCount` sigue contando personas. Quitá el rol de la credencial o dala de baja para poder hacer el cambio.
+- `Permissions.All` define las claves de organización y de empresa y su orden; cada una tiene nombre y descripción en `Permissions.resx` y `.en.resx`. `GET /api/permissions` (pide `roles.read`) las entrega por grupo, con `includes` y `grantable`. El catálogo completo y sus inclusiones están en [permisos](../rules/permisos.md); no se copian acá.
+- `Role` es un recurso de la organización, no un rol de Identity. `TenantAdmin` (Dueño, con `Permissions.All`) y `CompanyAdmin` (Administrador de cada empresa, con los permisos de empresa) son roles de sistema: no se renombran, no se borran ni cambian permisos (403 `Roles.Role.SystemRoleCannotChange`), y su nombre está reservado (409 `Roles.Role.SystemRoleNameReserved`). Los crea `TenantSpaceProvisioner` dentro de cada organización; la seed global no crea organizaciones ni cuentas.
+- Solo un `RoleAssignment` de `TenantAdmin` hace Dueño a alguien; `Member` no duplica ese dato. La regla de la última Dueña está en [organizaciones](organizaciones.md#usuarios-e-invitaciones).
+- **Un permiso incluye a otro** (`PermissionInclusions`): lo que tiene una cuenta son los permisos de sus roles más lo que incluyen, y guardar un rol guarda lo pedido más lo incluido. Una propuesta del asistente que quita un permiso que otro del rol incluye vuelve al modelo con `Roles.Role.PermissionIncluded`.
+- **`roles.assign` («Asignar roles») no habilita ninguna ruta hoy.** Está en el catálogo, en el Dueño y en el editor de roles, e incluye `roles.read`, así que un rol con solo ese permiso permite ver roles y nada más. Dar o quitar roles pide `users.manage` (Usuarios), `users.invite` (al invitar) o `company.members.manage` (en una empresa).
 
-## Carpetas
+## Alcance: dónde vale un rol
 
-| Carpeta | Responsabilidad |
-|---|---|
-| `src/ArquitecturaBaseMultitenant.Domain/Authorization` | catálogo, roles, asignaciones y errores de dominio |
-| `src/ArquitecturaBaseMultitenant.Application/Models/Roles` | pedidos y respuestas de casos de uso |
-| `src/ArquitecturaBaseMultitenant.Application/Services/Roles` | consultas, escrituras y cálculo de permisos |
-| `src/ArquitecturaBaseMultitenant.Application/Validation/Roles` | validación de pedidos |
-| `src/ArquitecturaBaseMultitenant.Api/Authorization` | políticas y handlers HTTP |
-| `src/ArquitecturaBaseMultitenant.Api/Contracts/Organization` | entradas HTTP |
-| `src/ArquitecturaBaseMultitenant.Api/Controllers/Organization` | rutas HTTP finas |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Tenant` | esquema privado y RLS |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers` | lecturas EF de roles y accesos globales permitidos |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories` | escrituras EF y lock de Dueño |
-| `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authorization` | reglas puras |
-| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Roles` | casos de uso y autorización |
-| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization` | HTTP, aislamiento, versión y flujo real |
+| Alcance (`RoleScope`) | En pantalla | Se asigna |
+|---|---|---|
+| `Organization` | «Toda la organización» | en la organización, sin empresa |
+| `AnyCompany` | «Cada empresa» | en cualquier empresa; el editor no lo ofrece: lo usan los roles de sistema y la API |
+| `SpecificCompany` | el nombre de la empresa | solo en esa empresa |
 
-Las pantallas de Roles y Editar rol ya están en el front, según los tableros aprobados de Organización.
+- `RoleAssignment.Check` (Domain) es la única regla, y Usuarios y Empresas la usan por `RoleAssignmentGuard`. Responde 400 `Roles.RoleAssignment.CompanyNotAllowed` (rol de organización en una empresa), `Roles.RoleAssignment.CompanyRequired` (rol de empresa sin empresa) o `Roles.RoleAssignment.CompanyMismatch` (rol de otra empresa).
+- Los permisos efectivos cuentan cada asignación solo donde vale (`IRoleReader.ListOrganizationRoleIdsAsync` y `ListCompanyRoleIdsAsync`). Las rutas, `[HasPermission]` y `/api/me` usan los efectivos, con lo que `Permissions.OrganizationProjectedFromCompany` proyecta desde empresas activas; Inicio elige su modo solo con los roles de organización asignados.
+- `/api/me` trae en `effectivePermissions.companies` los permisos de cada empresa activa donde la persona es miembro activo, con los de la organización incluidos, igual que los calcula `[HasCompanyPermission]`.
+
+## Rutas
+
+| Ruta | Permiso | Qué hace |
+|---|---|---|
+| `GET /api/roles/paged` | `roles.read` | lista con `search`, `scope` (`RoleScopeFilter`: `Organization` o `Company`), `companyId` y `onlyOwn` (este exige `companyId`) |
+| `GET /api/roles/filter-counts` | `roles.read` | conteos por alcance y empresa (`matching`, `anyCompany`, `companies`) y `total` sin búsqueda |
+| `GET /api/roles/{id}` | `roles.read` | ficha del rol |
+| `POST /api/roles` · `PUT /api/roles/{id}` · `DELETE /api/roles/{id}` | `roles.manage` | crear (`[Idempotent]`), editar con versión y borrar |
+| `GET /api/companies/{companyId}/roles/paged` | `company.members.read` de esa empresa | los roles que se pueden asignar ahí: los de cada empresa y los de esa empresa |
+
+- Filtrar por una empresa trae sus roles y los que valen en cada empresa; una empresa sin clave en `companies` usa `anyCompany`. Una empresa inexistente da 404.
+- Los dos listados ordenan por `name`, `type`, `scope`, `userCount`, `permissions` (los que valen en el alcance del rol) y `createdAtUtc`, con desempate por nombre e Id ([paginado](../rules/paginado-y-busqueda.md)).
+
+## Escrituras
+
+- Validan afuera y guardan en una sola `IUnitOfWork` con `Version`; una versión vieja responde 409. Cada escritura avanza en el mismo commit la generación de la caché de permisos ([cache](../rules/cache.md)).
+- **Nombre único** por organización + empresa + nombre normalizado, con `NULLS NOT DISTINCT` (`UniqueKeys.RoleName`): se repite entre empresas, no dentro de una ni entre los roles sin empresa. Repetirlo da 409 `Roles.Role.AlreadyExists`, también cuando dos altas chocan en el índice.
+- **Nadie da lo que no tiene** ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md)): cada permiso que se agrega o se quita, con lo que incluye, lo tiene que tener quien pide donde vale el rol; si no, 403 `Roles.Role.PermissionsNotHeld`. Lo decide `OrganizationDelegationGuard`, que relee lo de quien pide adentro de la transacción; `OrganizationDelegationPolicy` calcula también `grantable`.
+- **Con personas asignadas** (activas, invitadas o dadas de baja: `userCount`), un rol no se borra (409 `Roles.Role.HasUsers`) ni cambia dónde vale (409 `Roles.Role.ScopeChangeHasUsers`); el nombre, la descripción y los permisos se editan siempre. Cambiar el alcance o borrar toma la fila del rol, y las asignaciones la leen compartida: van en serie, y si se borra primero, asignar responde 404 `Roles.Role.NotFound`.
+- **Con una credencial de [Integraciones](mcp.md)** que todavía puede usar el rol, aunque esté vencida, tampoco se borra ni cambia dónde vale: 409 `Roles.Role.HasModuleAssignments`.
+- Cuando un rol de organización pierde permisos, `MemberAccessNotifier` avisa en la misma transacción a los `IMemberAccessObserver` lo que le queda a cada persona activa con ese rol (`IRoleReader.ListActiveHoldersAsync`); WhatsApp libera los chats que ya no puede atender ([WhatsApp](whatsapp.md)).
+- Un módulo que vuelve a prenderse, por cualquiera de sus orígenes ([ADR 0069](../decisions/0069-modulos-y-suscripciones.md)), vuelve a dar los permisos suyos que los roles conservaron: apagarlo no los quita.
+
+## Auditoría
+
+- `Role` es auditable: guarda los permisos antes y después de cada cambio, y todos los que tenía al borrarlo ([auditoría](../rules/auditoria.md)).
+- Los roles de una persona en un lugar (la organización o una empresa) dejan una sola entrada con «Roles de la organización» o «Roles en la empresa», antes y después, por nombre. La arma `RoleAssignmentTrail` desde el ChangeTracker, así que quien los cambia carga primero los que ya tiene ahí.
+
+## Lo que propone y lee el asistente
+
+- `RoleActionSource` declara `roles.create@1` y `roles.edit@1`, que abren el editor con lo propuesto, y `roles.remove@1`, que abre la confirmación de borrar. Piden `roles.manage` y guardan por las rutas de arriba ([ADR 0068](../decisions/0068-acciones-del-asistente.md), [Asistente](asistente.md)).
+- `RoleReadSource` declara las lecturas `org_roles` (`roles.read`) y `org_role_members` (`roles.read` y `users.read`), que usan el asistente y el servidor [MCP](mcp.md).
 
 ## Recetas
 
 - Para agregar otra área de negocio, seguí [`docs/guides/agregar-un-area.md`](../guides/agregar-un-area.md) y usá Roles como ejemplo concreto.
 - Para sumar una clave al catálogo, seguí [`docs/guides/permiso-nuevo.md`](../guides/permiso-nuevo.md).
-- La definición del dominio y la protección de la baja están detalladas en esta ficha.
-- Las membresías, los roles de empresa y la protección del último Administrador están detallados en [organizaciones.md](organizaciones.md).
+
+## Carpetas
+
+| Carpeta | Responsabilidad |
+|---|---|
+| `src/ArquitecturaBaseMultitenant.Domain/Authorization` | catálogo, inclusiones, roles, asignaciones y errores |
+| `src/ArquitecturaBaseMultitenant.Application/Models/Roles` | pedidos y respuestas |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Roles` | consultas, escrituras, delegación, acciones y lecturas del asistente |
+| `src/ArquitecturaBaseMultitenant.Application/Validation/Roles` | validación de pedidos |
+| `src/ArquitecturaBaseMultitenant.Api/Authorization` | atributos, políticas y handlers HTTP |
+| `src/ArquitecturaBaseMultitenant.Api/Contracts/Organization` | entradas y salidas HTTP |
+| `src/ArquitecturaBaseMultitenant.Api/Controllers/Organization` | rutas HTTP finas |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Tenant` | esquema privado y RLS |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers` | lecturas EF de roles y permisos efectivos |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories` | escrituras EF y lock de Dueño |
+| `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authorization` | reglas puras |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Roles` | casos de uso y delegación |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization` | HTTP, aislamiento, versión y flujo real |
 
 ## Lo verifica
 
-- Domain: `RoleTests` (el Dueño tiene todo el catálogo) y `RoleAssignmentTests` (la matriz de dónde vale un rol). Que cada clave del catálogo tenga su texto en es y en lo controla `PermissionTextsTests`.
-- Application: `RoleServiceTests`, `RoleServiceWriteTests`, `PermissionTextsTests` y los tests de políticas de baja.
-- API: `RolesTests`, `PermissionInclusionTests` (lo incluido: guardar, un rol viejo y la migración en dos organizaciones), `PermissionAuthorizationTests`, `RolePersistenceTests` (la matriz de permisos efectivos), `ListSortTests` (los roles por sus personas y sus permisos), `UserTenantAccessReaderTests`, `AccountDeletionTests`, `OrganizationUsersTests` (la última Dueña de cada organización) y `CompaniesTests` (el mismo código de alcance desde Usuarios y Empresas) (Docker/Testcontainers).
-- Contrato cruzado: `ArquitecturaBaseMutitenantFront/src/test/roles-contract.test.ts` lee controller, contratos y OpenAPI del back, además de los tipos generados del front.
-
-### Rastro de asignaciones
-
-- **Roles de una persona:** las asignaciones de rol no dejan una entrada cada una. Los roles de una persona en un lugar, la organización o una empresa, dejan una sola entrada `RoleAssignment` con el cambio «Roles de la organización» o «Roles en la empresa»: los nombres antes y después, guardados al escribir (`AuditChangeKeys`), como el tablero Auditoria-Org. Lo arma `RoleAssignmentTrail` desde el ChangeTracker, así que quien cambia los roles de una persona en un lugar carga primero los que ya tiene ahí.
-- **La historia administrativa de ArquitecturaBase (N13) ya está cubierta acá** (verificado contra el código el 2026-11-18): `Role` es `IAuditable` y `AuditTrailInterceptor` guarda los permisos antes y después de cada cambio, y todos los que tenía al borrarlo; las asignaciones, con `RoleAssignmentTrail`. El cambio de un método de ingreso deja `SecurityEventType.LoginMethodChanged` sin el dato, y los modos de registro son de `PlatformSettings`, también auditable. Acá un administrador no cambia el correo ni el número de una persona. No hace falta la tabla `AdministrativeChanges`.
+- Domain: `RoleTests` (el Dueño tiene todo el catálogo), `RoleAssignmentTests` (dónde vale cada alcance) y `PermissionInclusionsTests` (qué incluye cada permiso).
+- Application: `RoleServiceTests` y `RoleServiceWriteTests` (reglas de escritura), `OrganizationDelegationPolicyTests` (qué se puede dar y `grantable`) y `PermissionTextsTests` (texto es/en de cada clave).
+- API (Docker): `RolesTests` (rutas, 404 ajeno, versión, nombre único), `PermissionInclusionTests` (guardar lo incluido), `PermissionAuthorizationTests`, `RolePersistenceTests` (matriz de permisos efectivos), `DelegatedAdministrationTests` (403 por permisos que no se tienen), `ListSortTests` (orden por personas y permisos), `UserTenantAccessReaderTests`, `OrganizationUsersTests` y `CompaniesTests` (el mismo código de alcance desde Usuarios y Empresas), y `RoleActionSourceTests` (acciones del asistente).
+- Contrato cruzado: `ArquitecturaBaseMutitenantFront/src/test/roles-contract.test.ts` lee controller, contratos y OpenAPI del back.

@@ -59,7 +59,8 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
         QueuedMessageDefinition.For<SyncWhatsAppTemplates>(
             "whatsapp.sync-templates", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
             executionTimeout: TimeSpan.FromMinutes(3),
-            fairness: QueuedMessageFairness.Bounded("Una por número conectado y, al abrir la pantalla, como mucho una cada diez minutos por cuenta.")),
+            fairness: QueuedMessageFairness.Bounded("Una por número conectado y, al abrir la pantalla, como mucho una cada diez minutos por cuenta."))
+            with { RetriesFailures = true },
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             DefaultRetries,

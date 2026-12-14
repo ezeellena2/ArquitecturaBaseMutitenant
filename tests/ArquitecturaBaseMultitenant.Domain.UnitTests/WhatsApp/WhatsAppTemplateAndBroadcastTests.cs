@@ -250,4 +250,80 @@ public sealed class WhatsAppTemplateAndBroadcastTests
 
     private static WhatsAppBroadcast Broadcast(DateTime? scheduledAtUtc) => WhatsAppBroadcast.Create("Promo", Guid.CreateVersion7(), "Promo", ["20%"],
         WhatsAppAudienceKind.AllAccepting, null, scheduledAtUtc, 2, new Money(0.12m, CurrencyCode.Create("USD").Value));
+
+    [Fact]
+    public void A_template_status_older_than_the_last_applied_one_changes_nothing()
+    {
+        var state = WhatsAppTemplateState.Create("waba-order", "promo", "es_AR", WhatsAppTemplateCategory.Marketing, Now);
+
+        // KAN-676: Meta avisa «aprobada» y después «pendiente», pero el segundo es anterior: llegó tarde y no se aplica.
+        Assert.True(state.Apply(null, WhatsAppTemplateStatus.Approved, null, null, Now, Now.AddMinutes(2)));
+        Assert.False(state.Apply(null, WhatsAppTemplateStatus.Pending, null, null, Now, Now.AddMinutes(1)));
+        Assert.Equal((WhatsAppTemplateStatus.Approved, Now.AddMinutes(2)), (state.Status, state.StatusEventAtUtc));
+
+        // Uno de la misma hora o posterior sí aplica; sin hora (la sincronización) se aplica como llega, sin mover la hora.
+        Assert.True(state.Apply(null, WhatsAppTemplateStatus.Paused, null, null, Now, Now.AddMinutes(2)));
+        Assert.True(state.Apply(null, WhatsAppTemplateStatus.Approved, null, null, Now));
+        Assert.Equal((WhatsAppTemplateStatus.Approved, Now.AddMinutes(2)), (state.Status, state.StatusEventAtUtc));
+    }
+
+    [Fact]
+    public void A_newer_category_does_not_make_an_older_status_stale()
+    {
+        var state = WhatsAppTemplateState.Create("waba-order", "promo", "es_AR", WhatsAppTemplateCategory.Marketing, Now);
+
+        // KAN-676: llega primero el cambio de categoría (minuto 2) y después la aprobación, que es del minuto 1: la aprobación
+        // vale igual, porque el estado y la categoría llevan cada uno su hora.
+        Assert.True(state.Apply(null, null, WhatsAppTemplateCategory.Utility, null, Now, Now.AddMinutes(2)));
+        Assert.True(state.Apply(null, WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null, Now, Now.AddMinutes(1)));
+        Assert.Equal((WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, Now.AddMinutes(1), Now.AddMinutes(2)),
+            (state.Status, state.Category, state.StatusEventAtUtc, state.CategoryEventAtUtc));
+
+        // Una categoría más vieja que la aplicada no la pisa, y un borrado más viejo que el estado tampoco aplica.
+        Assert.False(state.Apply(null, null, WhatsAppTemplateCategory.Marketing, null, Now, Now.AddMinutes(1)));
+        Assert.Equal(WhatsAppTemplateCategory.Utility, state.Category);
+        Assert.True(state.IsStatusOlderThanApplied(Now));
+        Assert.False(state.IsStatusOlderThanApplied(Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void A_quality_notice_older_than_the_last_applied_one_changes_nothing()
+    {
+        var channel = WhatsAppChannel.Connect(Guid.CreateVersion7(), null, "pn-quality", "waba-quality",
+            PhoneNumber.Create("+5491155550097").Value, "Calidad", false, true, WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires", Now, WhatsAppQualityRating.Green);
+
+        Assert.True(channel.ApplyQuality(WhatsAppQualityRating.Red, true, Now.AddMinutes(2)));
+        Assert.False(channel.ApplyQuality(WhatsAppQualityRating.Green, false, Now.AddMinutes(1)));
+        Assert.Equal((WhatsAppQualityRating.Red, true, Now.AddMinutes(2), Now.AddMinutes(2)),
+            (channel.QualityRating, channel.QualityFlagged, channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc));
+
+        Assert.True(channel.ApplyQuality(WhatsAppQualityRating.Yellow, false, Now.AddMinutes(3)));
+        Assert.Equal(WhatsAppQualityRating.Yellow, channel.QualityRating);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_rating_and_the_flag_are_ordered_each_by_its_own_time(bool flagArrivesFirst)
+    {
+        var channel = WhatsAppChannel.Connect(Guid.CreateVersion7(), null, "pn-quality-split", "waba-quality",
+            PhoneNumber.Create("+5491155550096").Value, "Calidad", false, true, WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires", Now, WhatsAppQualityRating.Yellow);
+
+        // KAN-676: Meta manda la bandera (minuto 1) y la calificación (minuto 2) en avisos separados, en cualquier orden.
+        // Un FLAGGED solo y más viejo no se descarta por un GREEN solo y más nuevo, ni al revés.
+        var flag = () => channel.ApplyQuality(null, true, Now.AddMinutes(1));
+        var rating = () => channel.ApplyQuality(WhatsAppQualityRating.Green, null, Now.AddMinutes(2));
+        if (flagArrivesFirst) { Assert.True(flag()); Assert.True(rating()); }
+        else { Assert.True(rating()); Assert.True(flag()); }
+
+        Assert.Equal((WhatsAppQualityRating.Green, true, Now.AddMinutes(2), Now.AddMinutes(1)),
+            (channel.QualityRating, channel.QualityFlagged, channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc));
+
+        // Cada campo sigue rechazando su propio aviso viejo.
+        Assert.False(channel.ApplyQuality(WhatsAppQualityRating.Red, null, Now.AddMinutes(1).AddSeconds(30)));
+        Assert.False(channel.ApplyQuality(null, false, Now.AddSeconds(30)));
+        Assert.Equal((WhatsAppQualityRating.Green, true), (channel.QualityRating, channel.QualityFlagged));
+    }
 }

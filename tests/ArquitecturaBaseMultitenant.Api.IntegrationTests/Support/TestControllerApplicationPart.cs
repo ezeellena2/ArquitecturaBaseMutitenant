@@ -24,6 +24,8 @@ internal sealed partial class TestControllerApplicationPart : ApplicationPart, I
         List<TypeInfo> types =
     [
         typeof(TestController).GetTypeInfo(),
+        typeof(TestSlowQueryController).GetTypeInfo(),
+        typeof(TestFeatures.Tracing.TraceProbeController).GetTypeInfo(),
         typeof(BusinessOnlyController).GetTypeInfo(),
         typeof(PublicSiteProbeController).GetTypeInfo(),
         typeof(WidgetsController).GetTypeInfo(),

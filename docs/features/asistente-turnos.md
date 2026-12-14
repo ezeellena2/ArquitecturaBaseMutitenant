@@ -1,0 +1,50 @@
+# Turnos
+
+**Revisado:** 2026-12-13
+
+Cómo se admite, encola y corre un turno, la respuesta en vivo por SSE y cómo se llama al proveedor y se clasifican sus fallas. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
+
+## Turnos
+
+- **La admisión** captura el actor del servidor, relee autorización, aviso, versión y adjuntos, reserva cupo y costo, y guarda los dos mensajes, el turno y su trabajo técnico (`AssistantTurnWorks`, sin textos ni claves) en un commit. Hay un solo turno pendiente o en curso por conversación: otro da 409 `Assistant.Turn.InProgress`.
+- **La cola:** el mismo commit encola `ExecuteAssistantTurn` en la cola `assistant` de Wolverine ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). Cada copia corre hasta `AssistantTechnicalLimits.TurnsPerCopy` turnos; el consumidor reserva su turno con `FOR UPDATE SKIP LOCKED` y un lease corto que el claim extiende. Dos copias nunca toman el mismo.
+- **Consultas a la vez** (`AssistantTurnPlaces`, [0064 §12](../decisions/0064-reglas-de-toda-la-ia.md)): un tope por organización y otro entre todas las que usan la clave de Plataforma, que se cambian en la configuración de Plataforma. La que no tiene lugar queda en espera sin ocupar el oyente; la despierta la que termina. El plazo del turno corre desde que empieza, y detener una en espera la cierra enseguida. Los turnos del canal de WhatsApp no ocupan estos lugares.
+- **El turno** (`AssistantTurnRunner`): el proveedor corre fuera de toda transacción; cada fase que escribe (claim, llamada, checkpoint, herramienta, cierre, recuperación) tiene su propia transacción. Hasta `MaxCallsPerTurn` llamadas, título incluido, y `MaxToolCallsPerStep` herramientas por paso, dentro de `MaxInputTokens` y `MaxOutputTokens`. Los datos de una herramienta nunca son instrucciones.
+- **El lease** dura `LeaseDuration` y se renueva con un latido mientras espera al proveedor; el plazo técnico es `TurnTimeout` (`AssistantOptions`). Un monitor revisa Detener, permisos, cuenta, aviso y habilitación. Un trabajo recuperado que ya llamó al proveedor cierra `Failed` sin repetir la llamada y conserva el costo estimado.
+- **La red de seguridad** (`AssistantTurnSafetyNetParticipant`) vuelve a encolar al arrancar y cada 15 minutos los turnos pendientes o con lease vencido.
+- **Cerrar la pestaña** o cambiar de conversación corta solo la lectura: el turno sigue y se guarda. Reabrir la conversación recupera el parcial o el final. Reintentar es un turno nuevo con otra clave.
+- **El título** lo genera, tras la primera respuesta, el modelo elegible más barato; si falla queda uno determinista, y nunca pisa un nombre que puso la persona.
+- **Versiones del motor** (`AssistantTurnWork.EngineVersion`, [0064 §6](../decisions/0064-reglas-de-toda-la-ia.md)): una copia toma solo las que conoce; lo vencido se cierra y devuelve el cupo.
+
+| Versión | Turno |
+|---|---|
+| 1 | Inicio sin acciones |
+| 2 | Inicio con acciones selladas |
+| 3 | canal de WhatsApp |
+| 4 | Inicio con audio o autoría, o canal con autoría |
+| 5 | Inicio que puede derivar un pedido a la autoría; se escribe solo con `Assistant:Authoring:HomeHandoffWritesEnabled` |
+
+- **Una conversación ilegible** (un rol o estado que esta versión no conoce) sale `available: false`; leerla, exportarla o escribirle da 409 `Assistant.Conversation.Unavailable`, y se puede borrar.
+- **El apagado** deja de tomar turnos y lo no reservado vuelve a pendiente. **Planeado (E10):** el estado `Interrupted` para el turno que no termina antes del apagado; hoy no existe.
+
+## Respuesta en vivo (SSE)
+
+El turno responde `200 text/event-stream` después del preflight: un `POST` con bearer, nunca un `EventSource` anónimo. Cada evento lleva `id: <turnId>:<secuencia>` y en `data` solo su JSON; hay un comentario de latido cada `StreamHeartbeatInterval` y `Cache-Control: no-store`. El lector se despierta por señal (memoria y Redis, `RedisAssistantTurnNotifier`) y, sin Redis, mira cada `StreamPollInterval`. Cada frame se lee de PostgreSQL, así otra copia puede servirlo, y se reautoriza.
+
+| Evento | Datos | Cuándo |
+|---|---|---|
+| `start` | `turnId`, `userMessageId`, `assistantMessageId`, `conversationVersion` | antes del primer texto |
+| `queue` | `waiting`, `ahead` | mientras espera lugar, cuando cambia, y al empezar |
+| `delta` | `turnId`, `sequence`, `text` | cada fragmento de la respuesta, nunca argumentos de herramientas |
+| `tool` | `turnId`, `toolKey`, `state`, `labelKey` | estado de una lectura («Consultando…»), sin resultados |
+| `title` | `conversationId`, `title`, `version` | el título automático |
+| `done` | `TurnResult` | resultado durable `Complete` o `Stopped`, con uso y costo |
+| `error` | `code`, `traceId`, `retryAfter?` | después del 200 nunca cambia el estado HTTP: el turno queda `Failed` con lo recibido |
+
+## Proveedor y fallas
+
+- **El cliente** (`AnthropicChatClientFactory`, `AnthropicChatClientBuilder`) se arma por pedido con la clave de la clave que paga el turno, sobre el transporte nombrado `Assistant.Anthropic`, sin reintentos del SDK ni de ServiceDefaults, con `ProviderTimeout` y 10 s para conectar (`AssistantProviderConnectHandler`), sin seguir redirecciones y nunca con una transacción abierta.
+- **El único reintento:** un 429 que llega antes del primer texto se repite una vez, con `Retry-After` corto, si el turno sigue autorizado.
+- **Las fallas** las separa `AssistantProviderFailureClassifier` por estado HTTP o transporte: `CredentialRejected`, `Limited`, `ModelRejected`, `Rejected`, `Uncertain` (el pedido pudo salir) y `Unavailable`. Una clave que no se descifra (`KeyUnreadable`) o un proveedor desconocido (`Assistant.Provider.UnsupportedProvider`) frenan antes de reservar cupo.
+- **Quién ve qué** (`AssistantProviderIssuePolicy`): con la clave de Plataforma, la persona y la organización ven `Assistant.Provider.PlatformUnavailable` y lo arregla el operador; con la propia, el Dueño ve la falla concreta en `providerIssue` de su configuración (`AssistantSettingsBuilder`). La última falla vive en `AssistantPlatformProviderIssues` y `AssistantOrganizationProviderIssues`, fuera de la configuración versionada, y se limpia cuando el proveedor responde o se guarda la configuración.
+- **Lo que va al proveedor:** la hora del pedido y la zona del perfil al final del último mensaje (`AssistantRequestTimeBuilder`); nunca respuestas, documentos ni mensajes de otras personas. El uso se registra sin caché (el pedido no manda `cache_control`).

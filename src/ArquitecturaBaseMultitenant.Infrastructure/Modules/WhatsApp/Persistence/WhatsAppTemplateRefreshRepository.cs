@@ -7,17 +7,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 internal sealed class WhatsAppTemplateRefreshRepository(ApplicationDbContext context) : IWhatsAppTemplateRefreshRepository
 {
-    public async Task<bool> TryClaimAsync(IReadOnlyCollection<string> wabaIds, DateTime nowUtc, DateTime staleBeforeUtc,
+    public async Task<IReadOnlyList<string>> TryClaimAsync(IReadOnlyCollection<string> wabaIds, DateTime nowUtc, DateTime staleBeforeUtc,
         CancellationToken ct)
     {
         context.RequireTransaction();
-        if (wabaIds.Count == 0) return false;
+        if (wabaIds.Count == 0) return [];
         var ids = wabaIds.Order(StringComparer.Ordinal).ToArray();
-        return await context.Database.ExecuteSqlAsync($"""
+        return await context.Database.SqlQuery<string>($"""
             INSERT INTO identity."WhatsAppTemplateRefreshes" AS refresh ("Id", "WabaId", "RequestedAtUtc")
             SELECT gen_random_uuid(), waba, {nowUtc} FROM unnest({ids}) AS waba
             ON CONFLICT ("WabaId") DO UPDATE SET "RequestedAtUtc" = excluded."RequestedAtUtc"
             WHERE refresh."RequestedAtUtc" <= {staleBeforeUtc}
-            """, ct) > 0;
+            RETURNING refresh."WabaId" AS "Value"
+            """).ToArrayAsync(ct);
     }
 }

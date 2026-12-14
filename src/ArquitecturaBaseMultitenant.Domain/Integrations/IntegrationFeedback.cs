@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 namespace ArquitecturaBaseMultitenant.Domain.Integrations;
 
 /// <summary>Comentario sujeto a retención, sin copia en la auditoría.</summary>
-public sealed class IntegrationFeedback : Entity, ITenantOwned
+public sealed class IntegrationFeedback : Entity, ITenantOwned, IGrowsWithoutBound
 {
     public const int ToolMaxLength = 80;
     public const int TraceMaxLength = 100;

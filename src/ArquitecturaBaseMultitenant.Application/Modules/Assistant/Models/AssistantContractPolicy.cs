@@ -13,5 +13,5 @@ public static class AssistantContractPolicy
         ?? throw new InvalidOperationException("The billing currency contract is missing.");
     public static bool IsValidBudget(Money? value) => value is not null && value.Currency.Value == BillingCurrency
         && value.Amount >= 0 && value.Amount < MaxAmountExclusive;
-    public static bool IsValidTariff(Money? value) => IsValidBudget(value) && decimal.Round(value!.Amount, 6) == value.Amount;
+    public static bool IsValidTariff(Money? value) => IsValidBudget(value) && decimal.Round(value!.Amount, 6, MidpointRounding.AwayFromZero) == value.Amount;
 }

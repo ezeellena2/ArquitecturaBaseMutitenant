@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.AspNetCore.TestHost;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -113,6 +116,35 @@ public sealed class WhatsAppChatRetentionCeilingTests
             Assert.Null(await db.Set<PlatformWhatsAppChatMessage>().Where(message => message.ChatId == platformExpired.ChatId)
                 .Select(message => message.Text).SingleAsync(Ct));
         }
+    }
+
+    [Fact]
+    public async Task A_failed_discovery_of_expired_chats_does_not_stop_the_rest_of_the_cleanup_and_the_run_fails()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph()).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(new BrokenChatDiscovery()))));
+        var organization = await OrganizationAsync(isolated, host, 60, "A");
+        var (_, platformExpired) = await PlatformChatsAsync(host.Services, organization.PhoneNumberId);
+        var worker = new WhatsAppMessageRetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<TenantJobRunner>(), NullLogger<WhatsAppMessageRetentionJob>.Instance);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => worker.RunOnceAsync(Ct));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<PlatformWhatsAppChatMessage>()
+            .Where(message => message.ChatId == platformExpired.ChatId).Select(message => message.Text).SingleAsync(Ct));
+    }
+
+    private sealed class BrokenChatDiscovery : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) =>
+            command.CommandText.Contains("list_whatsapp_organizations_with_expired_chats", StringComparison.Ordinal)
+                ? throw new InvalidOperationException("Discovery is down.")
+                : ValueTask.FromResult(result);
     }
 
     private static async Task<HttpClient> OperatorAsync(WebApplicationFactory<Program> host)

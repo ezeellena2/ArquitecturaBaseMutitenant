@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -16,6 +17,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 /// con ellas y la versión del esquema arma la clave física. Un miss carga desde un scope propio y vuelve a leer las
 /// generaciones directo de PostgreSQL: si cambiaron en el medio, el sobre lleva las nuevas y quien lo pidió lo descarta.
 /// Un <see cref="JsonException"/> al deserializar el sobre entre versiones se trata como miss borrando la clave física.
+/// Contra la estampida (KAN-679): dentro de una copia, HybridCache junta en una sola carga los pedidos que encuentran vacía la
+/// misma clave (entre copias, a lo sumo una carga por copia), y cada entrada vence con un poco de azar, así las que se
+/// llenaron juntas no vencen todas en el mismo instante.
 /// </summary>
 internal sealed class SharedCache(
     HybridCache cache,
@@ -39,7 +43,7 @@ internal sealed class SharedCache(
         ArgumentNullException.ThrowIfNull(load);
         var options = new HybridCacheEntryOptions
         {
-            Expiration = entry.Expiration,
+            Expiration = Spread(entry.Expiration),
             // Redis es la única caché: ninguna instancia guarda una copia propia que otra no pueda invalidar.
             Flags = HybridCacheEntryFlags.DisableLocalCache,
         };
@@ -94,6 +98,16 @@ internal sealed class SharedCache(
         await using var direct = scopes.CreateAsyncScope();
         return await load(direct.ServiceProvider, state, cancellationToken);
     }
+
+    /// <summary>Lo que se acorta al azar, como mucho, el vencimiento de cada entrada (KAN-679).</summary>
+    internal const double ExpirationSpread = 0.1;
+
+    /// <summary>
+    /// El vencimiento acortado al azar hasta <see cref="ExpirationSpread"/>: nunca dura más que lo declarado, y las entradas
+    /// que se llenaron juntas no vencen juntas.
+    /// </summary>
+    internal static TimeSpan Spread(TimeSpan expiration) =>
+        expiration * (1 - (RandomNumberGenerator.GetInt32(0, 1001) / 1000d * ExpirationSpread));
 
     /// <summary>La clave física, sin el prefijo de la aplicación y el ambiente que agrega Redis.</summary>
     internal static string Key(CacheEntry entry, string generations) =>

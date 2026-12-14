@@ -1107,6 +1107,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<int>("MaxConcurrentPlatformKeyTurns")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(50);
+
+                    b.Property<int>("MaxConcurrentTurnsPerOrganization")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10);
+
                     b.Property<int>("MaxFormOffersPerDay")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -1431,6 +1441,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<DateTime?>("QueuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("ScopeTenantId")
                         .HasColumnType("uuid");
 
@@ -1464,7 +1477,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_AssistantTurnWorks_Open")
                         .HasFilter("\"Status\" = 'Pending' OR \"Status\" = 'Running'");
 
+                    b.HasIndex("Funding", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_AssistantTurnWorks_OpenByFunding")
+                        .HasFilter("\"ChannelId\" IS NULL AND (\"Status\" = 'Pending' OR \"Status\" = 'Running')");
+
                     b.HasIndex("OwnerUserId", "ScopeTenantId", "Id");
+
+                    b.HasIndex("ScopeTenantId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_AssistantTurnWorks_OpenByScope")
+                        .HasFilter("\"ChannelId\" IS NULL AND (\"Status\" = 'Pending' OR \"Status\" = 'Running')");
 
                     b.HasIndex("ScopeTenantId", "OwnerUserId", "ChannelId", "ChannelConversationId")
                         .IsUnique()
@@ -2676,7 +2697,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"ThumbnailKey\" IS NOT NULL");
 
                     b.HasIndex("ReleasedAtUtc", "Id")
-                        .HasFilter("\"ReleasedAtUtc\" IS NOT NULL");
+                        .HasDatabaseName("IX_PlatformStoredFiles_ReleasedRetryable")
+                        .HasFilter("\"ReleasedAtUtc\" IS NOT NULL AND \"CleanupAttempts\" < 10");
 
                     b.ToTable("PlatformStoredFiles", "platform");
                 });
@@ -2753,7 +2775,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"ThumbnailKey\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "ReleasedAtUtc", "Id")
-                        .HasFilter("\"ReleasedAtUtc\" IS NOT NULL");
+                        .HasDatabaseName("IX_StoredFiles_ReleasedRetryable")
+                        .HasFilter("\"ReleasedAtUtc\" IS NOT NULL AND \"CleanupAttempts\" < 10");
 
                     b.ToTable("StoredFiles", "tenant");
                 });
@@ -7676,6 +7699,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<DateTime?>("QualityFlagEventAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("QualityFlagged")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -7687,6 +7713,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasDefaultValue("Unknown");
+
+                    b.Property<DateTime?>("QualityRatingEventAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("RestrictedUntilUtc")
                         .HasColumnType("timestamp with time zone");
@@ -9252,6 +9281,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<DateTime?>("CategoryEventAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("HeaderFormat")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -9288,6 +9320,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("StatusEventAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");

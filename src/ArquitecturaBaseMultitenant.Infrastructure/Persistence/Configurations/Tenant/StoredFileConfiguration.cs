@@ -14,7 +14,7 @@ internal sealed class StoredFileConfiguration : IEntityTypeConfiguration<StoredF
         builder.HasKey(file => new { file.TenantId, file.Id });
         builder.HasOne<Domain.Tenancy.Tenant>().WithMany().HasForeignKey(file => file.TenantId).OnDelete(DeleteBehavior.Restrict);
         StoredFileMapping.Configure(builder, ProtectedTextScope.Organization);
-        builder.HasIndex(file => new { file.TenantId, file.ReleasedAtUtc, file.Id }).HasFilter("\"ReleasedAtUtc\" IS NOT NULL");
+        builder.HasIndex(file => new { file.TenantId, file.ReleasedAtUtc, file.Id }).HasDatabaseName("IX_StoredFiles_ReleasedRetryable").HasFilter("\"ReleasedAtUtc\" IS NOT NULL AND \"CleanupAttempts\" < 10");
         builder.HasIndex(file => new { file.TenantId, file.StorageKey }).IsUnique();
         builder.HasIndex(file => new { file.TenantId, file.ThumbnailKey }).IsUnique().HasFilter("\"ThumbnailKey\" IS NOT NULL");
     }

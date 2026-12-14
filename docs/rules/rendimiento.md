@@ -7,31 +7,33 @@
 2. **Una cantidad fija de consultas por pedido,** que no crece con `pageSize`: sin `N+1` ni subconsultas que abran `jsonb_array_elements` o `jsonb_each_text` sobre tablas vivas.
 3. **Lo que vive dentro de un JSON se proyecta al escribir:** una tabla hija indexada con `FORCE ROW LEVEL SECURITY`, o columnas de conteo. Las de catálogos (`tenant."FormCatalogReferences"`, `tenant."FormCatalogFieldReferences"` y los contadores de opciones de `FormCatalogs`) las mantienen triggers de PostgreSQL en la misma transacción, así valen también cuando escribe la versión anterior del binario.
 4. **Todo por lotes acotados:** cada consulta lleva `ToPagedResultAsync`, `ToCursorResultAsync` o un `Take`; las exportaciones e importaciones avanzan de a 1.000 filas (`BatchSize` de `FormRecordExportService`), sin traer colecciones enteras a memoria.
-5. **Asíncrono de punta a punta y un camino caliente liviano:** nada bloquea sobre un `Task`; lo que corre por cada pedido o evento de un stream usa `OperationLog.RunQuietAsync` y lee `CacheTagVersions` una sola vez por pedido ([cache](cache.md)).
-6. **El front no baja todas las páginas ni precarga a ciegas:** un selector remoto pasa `open` a `useResourceOptions` para no pedir con el diálogo cerrado.
-7. **Tiempo real por señal, nunca por reloj** ([ADR 0078](../decisions/0078-avisos-en-vivo-por-sse.md)): los cambios llegan por SSE (`GET /api/live-notices` y `GET /api/platform/live-notices`); sin Redis, un `event: resync` cada 30 segundos hace de respaldo.
-8. **La escala se diseña antes de programar:** el plan de la etapa (`/plan-etapa`) y el revisor «Volumen y escala» de `.agents/workflows/etapa.js` pasan cada flujo nuevo por las preguntas de abajo. Un diseño que falla una se cambia en el plan, no en el código.
+5. **Un tiempo máximo por sentencia dentro de un pedido HTTP** (KAN-725): la conexión de la app fija `statement_timeout` en `Database:Timeouts:RequestStatementSeconds` (5 s) al abrirse durante un pedido, y la sentencia que lo pasa responde `General.QueryTimeout` (503) con un log de la ruta. Los trabajos de fondo conservan el valor del rol aunque reciban la misma conexión del pool. Una ruta que exporta o importa una planilla entera lo amplía a `LongRequestStatementSeconds` (30 s) con `[LongRunningStatements]`, y el alcance de reportes fija el suyo con `SET LOCAL statement_timeout` (`CapabilityReadOnlyScope`); un listado nunca lo amplía; `ShortQueryTimeout` (3 s) sigue como el tope más corto de dos listas.
+6. **Asíncrono de punta a punta y un camino caliente liviano:** nada bloquea sobre un `Task`; lo que corre por cada pedido o evento de un stream usa `OperationLog.RunQuietAsync` y lee `CacheTagVersions` una sola vez por pedido ([cache](cache.md)).
+7. **El front no baja todas las páginas ni precarga a ciegas:** un selector remoto pasa `open` a `useResourceOptions` para no pedir con el diálogo cerrado.
+8. **Tiempo real por señal, nunca por reloj** ([ADR 0078](../decisions/0078-avisos-en-vivo-por-sse.md)): los cambios llegan por SSE (`GET /api/live-notices` y `GET /api/platform/live-notices`); sin Redis, un `event: resync` cada 30 segundos hace de respaldo.
+9. **La escala se diseña antes de programar:** el plan de la etapa (`/plan-etapa`) y el revisor «Volumen y escala» de `.agents/workflows/etapa.js` pasan cada flujo nuevo por las preguntas de abajo. Un diseño que falla una se cambia en el plan, no en el código.
 
 ### Las preguntas de escala
-- **¿Qué ocupa un lugar compartido mientras espera a un tercero?** Lo que espera a un proveedor (Meta, correo, IA, archivos) va en la cola de su módulo, con su `ExecutionTimeout`, nunca en `work` ([trabajos-de-fondo](trabajos-de-fondo.md)).
-  - Nunca dentro de `ExecuteInTransactionAsync`: se guarda la intención y el efecto sale después del commit ([guardado](guardado.md)).
+- **¿Qué ocupa un lugar compartido mientras espera a un tercero?** Lo que espera a un proveedor (Meta, correo, IA, archivos) va en la cola de su módulo, con su `ExecutionTimeout`, nunca en `work` ([trabajos-de-fondo](trabajos-de-fondo.md)), y nunca dentro de `ExecuteInTransactionAsync`: se guarda la intención y el efecto sale después del commit ([guardado](guardado.md)).
   - Un pedido HTTP espera a un proveedor solo su plazo corto; lo lento va a la cola y la pantalla muestra el estado.
 - **¿Una organización puede frenar a las demás?** Lo que llega en ráfaga se reparte por turnos ([ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md)); un trabajo grande se parte en tramos retomables.
   - Nada atiende de a uno para todas: ni un lock global, ni un worker en serie, ni una fila que todos actualizan. Los topes de gasto son por persona y por organización ([cuotas](cuotas.md)).
 - **¿Qué pasa si llega 1.000 veces?** Un doble clic, un reintento o un webhook repetido no duplican el efecto ([idempotencia](idempotencia.md)).
-  - Si muchos piden a la vez un dato vencido de la caché, uno lo recalcula y los demás esperan. El front espera a que la persona termine de escribir y no pide una vez por fila.
-  - Los reintentos esperan cada vez más, con azar y con tope.
+  - Si muchos piden a la vez un dato vencido de la caché, uno lo recalcula y los demás esperan. El front espera a que la persona termine de escribir y no pide una vez por fila. Los reintentos esperan cada vez más, con azar y con tope.
 - **¿Qué pasa con muchas personas a la vez?** «Hay cupo, entonces reservo» va en un solo paso atómico: un índice único o un `UPDATE … WHERE … RETURNING` ([concurrencia](concurrencia.md)).
   - Una fila que todos actualizan (contador, saldo) se reemplaza por registros que se suman después. Los bloqueos se toman siempre en el mismo orden.
 - **¿Qué crece con el total y no con lo que cambió?** Un trabajo recurrente descubre primero qué organizaciones tienen algo vencido y procesa solo eso.
-  - Un conteo sobre una tabla enorme se estima o dice «más de 1.000»; un salto de página profundo usa cursor. Una tabla que solo crece nace con su retención.
+  - Un conteo sobre una tabla enorme se estima o dice «más de 1.000»; un salto de página profundo usa cursor. Una tabla que solo crece nace con su retención y su entidad lleva `IGrowsWithoutBound` (`Domain/Common`), la lista única de las tablas que crecen sin fin (KAN-726).
   - Una migración sobre una tabla grande no la bloquea ([migracion](../guides/migracion.md)); un archivo se lee y se escribe por partes.
 
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
+| Una consulta de un pedido HTTP que ocupa la conexión más que su tope | con muchas personas a la vez llena el pool de todas las organizaciones | `RequestStatementTimeoutTests` |
 | `.Result`, `.Wait()` o `.GetAwaiter().GetResult()` en `src/` | bloquea un hilo por pedido | `NoSyncOverAsyncTests` |
 | Una ruta paginada cuyas consultas crecen con la página | `N+1` con volumen | `ConstantQueryCountTests` y su inventario `ConstantQueryRouteInventoryTests` |
+| Un listado que cuenta todas las filas o salta las anteriores (`ToPagedResultAsync`) sobre una tabla `IGrowsWithoutBound` | cada página recorre millones de filas | `GrowingTablePaging`, dentro de `ConstantQueryCount`, con su línea base que solo baja |
+| Un listado que lee entera una tabla `IGrowsWithoutBound`: un `Seq Scan`, un índice sin condición, o todas las filas de la organización buscando por igualdad columnas sin índice | que el índice exista no garantiza que PostgreSQL lo use | `GrowingTableIndexPlan`, dentro de `ConstantQueryCount`, sobre el plan de cada `SELECT` de la página grande, con su línea base que solo baja |
 | Una lista sin paginar en el contrato | crece sin tope | `GrowingCollectionContractTests` |
 | `jsonb_array_elements`, `jsonb_each_text` o regex sobre JSON de varias filas en un listado o conteo | recorre todo en cada pedido | la revisión; `FormCatalogVolumeTests` lo mira solo en los catálogos |
 | Un consumidor que espera a un proveedor en la cola `work` | frena a todas las organizaciones | `ExternalWaitQueueTests` |
@@ -47,9 +49,11 @@
 ## Lo verifica
 - `SortIndexTests` (E2) y `GrowingCollectionContractTests` (E0): cada orden tiene su índice y ninguna lista del contrato crece sin tope.
 - `ConstantQueryCountTests` (E18), con `ConstantQueryRouteInventoryTests` (E18): cada ruta paginada mide sus consultas o está en su línea base, que solo baja.
+- `GrowingTablePaging` (E18, KAN-726), en cada ruta de `ConstantQueryCount`: un `count(*)` sobre una tabla `IGrowsWithoutBound`, salvo el conteo con tope (`Take(n).CountAsync()`, un `count` sobre una entrada con `LIMIT`), o un `OFFSET` con parámetro sobre ella rompe, salvo las rutas de su línea base, que solo baja. Mira solo la tabla principal del `FROM` (también dentro de una tabla derivada): no ve un conteo correlacionado sobre otra tabla ni un `OFFSET 50` literal. `GrowingTablePagingTests` (E18, KAN-726) prueba el detector y fija las rutas que la línea base puede tener.
+- `GrowingTableIndexPlan` (E18, KAN-724), en cada ruta de `ConstantQueryCount`: pide el plan de cada `SELECT` de la página grande en la misma conexión (rol de la app, organización y RLS) con `enable_seqscan = off`, y rompe si lee entera una tabla `IGrowsWithoutBound`. Como RLS siempre filtra por `TenantId`, también cuenta el recorrido de toda la organización que busca por igualdad solo columnas que ningún índice del catálogo sirve. Las rutas de su línea base, que solo baja, quedan afuera; `GrowingTableIndexPlanTests` (E18, KAN-724) prueba el detector con un plan real de PostgreSQL.
 - `QueryIndexPlanTests` (E18): los listados de catálogos, formularios y respuestas usan un índice con volumen y con el rol de ejecución.
-- `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`.
-- `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
+- `RequestStatementTimeoutTests` (E18, KAN-725): una sentencia de un pedido se corta en su tope con `General.QueryTimeout`, y un trabajo de fondo que recibe la misma conexión no hereda el tope.
+- `NoSyncOverAsyncTests` (E18) y `ExternalWaitQueueTests` (E18): nada bloquea sobre un `Task` y nada espera a un proveedor en `work`; `datos-y-api-guard.test.ts` (E18): el front no sondea por reloj ni baja todas las páginas.
 - `LiveNoticesMultiCopyTests` (E18): un aviso confirmado cruza de copia, un rollback no publica y sin Redis llega un `resync` a los 30 segundos.
 
 ## Detalle

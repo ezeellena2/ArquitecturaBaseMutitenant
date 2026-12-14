@@ -44,7 +44,7 @@ internal sealed class WhatsAppTemplateSyncJob(
         var cycle = new ExclusiveCycle(slots, "whatsapp-template-sync", 0x5741_544D_5359_4E43UL, TimeSpan.FromHours(1), clock);
         try
         {
-            return await cycle.TryRunAsync(RunOnceAsync, ct);
+            return await cycle.TryRunAsync(held => RunOnceAsync(held, ct), ct);
         }
         finally
         {
@@ -52,7 +52,14 @@ internal sealed class WhatsAppTemplateSyncJob(
         }
     }
 
-    internal async Task RunOnceAsync(CancellationToken ct)
+    internal Task RunOnceAsync(CancellationToken ct) => RunOnceAsync(ct, ct);
+
+    /// <summary>
+    /// Una vuelta. <paramref name="ct"/> se corta si el ciclo pierde su lugar (KAN-678) y frena entre una cuenta y la siguiente;
+    /// <paramref name="creating"/> es el de la copia y es el único que reciben las plantillas que faltan: lo que Meta ya creó se
+    /// guarda como propio, porque si se corta antes de guardarlo la vuelta siguiente lo importa como ajeno y nada lo recupera.
+    /// </summary>
+    internal async Task RunOnceAsync(CancellationToken ct, CancellationToken creating)
     {
         IReadOnlyList<WhatsAppTemplateAccountRow> accounts;
         IReadOnlyList<Guid> organizations;
@@ -80,7 +87,12 @@ internal sealed class WhatsAppTemplateSyncJob(
             }
         }
 
-        if (synced.Count == 0 || organizations.Count == 0) return;
+        if (synced.Count == 0) return;
+        // Se vuelve a preguntar: confirmar un borrado pendiente puede haber destrabado una creación.
+        await using (var listing = scopes.CreateAsyncScope())
+            organizations = await listing.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>()
+                .ListOrganizationsWithMissingTemplatesAsync(ct);
+        if (organizations.Count == 0) return;
         await tenants.RunAsync(organizations, async (provider, token) =>
         {
             var orgAccounts = await provider.GetRequiredService<IWhatsAppChannelReader>()
@@ -91,7 +103,7 @@ internal sealed class WhatsAppTemplateSyncJob(
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    await sync.SyncOrganizationMissingAsync(account, token);
+                    await sync.SyncOrganizationMissingAsync(account, creating);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
                 {

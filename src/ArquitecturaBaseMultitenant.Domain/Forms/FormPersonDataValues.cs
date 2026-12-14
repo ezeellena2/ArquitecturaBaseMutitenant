@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// esté activo y que el valor sea un texto de hasta 300 o una opción activa de su fuente lo comprueba el servicio; una opción que
 /// después se da de baja se conserva y sigue filtrando.
 /// </summary>
-public sealed class FormPersonDataValues : Entity, ITenantOwned, IAuditable, IVersioned
+public sealed class FormPersonDataValues : Entity, ITenantOwned, IAuditable, IVersioned, IGrowsWithoutBound
 {
     private const string EmptyValues = "{}";
 
