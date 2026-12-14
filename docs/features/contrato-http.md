@@ -11,6 +11,7 @@ Los errores generales del contrato HTTP, que no son de ningún área. Lo usan qu
 | `General.Contract.NotImplemented` | 501 de una ruta publicada en el contrato antes de programarse (`ContractErrors`) |
 | `General.Unexpected` | 500: una falla técnica no prevista |
 | `General.ConcurrencyConflict` | 409: una escritura sobre una versión vieja ([concurrencia](../rules/concurrencia.md)) |
+| `General.QueryTimeout` | 503: una sentencia del pedido pasó su tiempo máximo (KAN-725, [rendimiento](../rules/rendimiento.md)) |
 
 - Hoy el 501 lo declaran los contribuidores del contrato de los módulos (Asistente, Formularios y WhatsApp) solo para las rutas que todavía no responden. Al programar una ruta se retira su 501 y su descripción temporal del exportado.
 - Las fuentes de acciones del asistente devuelven `ContractErrors.NotImplemented` como `Result` cuando una acción no arma sus campos desde su destino; no llega a HTTP.

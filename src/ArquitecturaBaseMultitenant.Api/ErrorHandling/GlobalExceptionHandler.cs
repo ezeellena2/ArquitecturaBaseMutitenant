@@ -4,13 +4,17 @@ using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using System.Data.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.ErrorHandling;
 
-/// <summary>Convierte errores HTTP y conflictos de versión; reserva 500 sin detalles para fallos inesperados.</summary>
-internal sealed class GlobalExceptionHandler(
+/// <summary>
+/// Convierte errores HTTP, conflictos de versión y consultas cortadas por el tiempo máximo del pedido (KAN-725); reserva 500 sin
+/// detalles para fallos inesperados.
+/// </summary>
+internal sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger)
     : IExceptionHandler
@@ -36,6 +40,13 @@ internal sealed class GlobalExceptionHandler(
             // E9: la prueba reciente venció entre la guarda y la escritura; el filtro de idempotencia ya liberó la clave.
             problem = ProblemDetailsMapper.Create(ErrorType.Forbidden, PlatformReauthenticationErrors.RequiredCode,
                 ErrorTexts.Get(PlatformReauthenticationErrors.RequiredCode));
+        }
+        else if (IsStatementTimeout(httpContext, exception))
+        {
+            // La sentencia ya la registra EF con su texto y sin parámetros; acá va la ruta, para encontrar qué pantalla la pidió.
+            LogStatementTimeout(logger, RouteOf(httpContext));
+            problem = ProblemDetailsMapper.Create(
+                ErrorType.ServiceUnavailable, ApiErrorCodes.QueryTimeout, ErrorTexts.Get(ApiErrorCodes.QueryTimeout));
         }
         else if (exception is ConcurrencyConflictException)
         {
@@ -71,4 +82,23 @@ internal sealed class GlobalExceptionHandler(
         return true;
     }
 
+    // 57014 (query_canceled) es también la cancelación por token: si el pedido se abortó, no fue el tope.
+    private static bool IsStatementTimeout(HttpContext httpContext, Exception exception)
+    {
+        if (exception is OperationCanceledException || httpContext.RequestAborted.IsCancellationRequested) return false;
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is DbException { SqlState: QueryCanceledSqlState }) return true;
+        }
+
+        return false;
+    }
+
+    private static string RouteOf(HttpContext httpContext) =>
+        (httpContext.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(sin ruta)";
+
+    private const string QueryCanceledSqlState = "57014";
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A statement exceeded the request timeout on route {Route}")]
+    private static partial void LogStatementTimeout(ILogger logger, string route);
 }

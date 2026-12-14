@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Api.Files;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Api.RequestContext;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
@@ -179,6 +180,7 @@ public sealed class BusinessFormCatalogsController(
         }, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/imports/previews")]
+    [LongRunningStatements]
     [FormCatalogFileSlot(FormWorkLeaseKind.Preview)]
     [RequestTimeout(FormCatalogFileSlotAttribute.TimeoutPolicy)]
     [RequestSizeLimit(MaxImportRequestBytes)]
@@ -211,6 +213,7 @@ public sealed class BusinessFormCatalogsController(
         }, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/imports")]
+    [LongRunningStatements]
     [Idempotent]
     [FormCatalogFileSlot(FormWorkLeaseKind.Apply)]
     [RequestTimeout(FormCatalogFileSlotAttribute.TimeoutPolicy)]
@@ -237,6 +240,7 @@ public sealed class BusinessFormCatalogsController(
             cancellationToken)).ToActionResult(this);
 
     [HttpGet("{id:guid}/export")]
+    [LongRunningStatements]
     [RequestTimeout(FormCatalogFileSlotAttribute.TimeoutPolicy)]
     [HasPermission(Permissions.Forms.CatalogsRead)]
     [ProducesResponseType<byte[]>(200, Spreadsheet)]
