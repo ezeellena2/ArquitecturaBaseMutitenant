@@ -243,7 +243,7 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var reader = services.GetRequiredService<IStoredFileCleanupReader>();
-        Assert.Equal([suspended.Id], await reader.ListOrganizationsWithReleasedFilesAsync(time.AddHours(-1), Ct));
+        Assert.Equal([suspended.Id], await reader.ListOrganizationsWithReleasedFilesAsync(time.AddHours(-1), time, Ct));
         await services.GetRequiredService<StoredFileSafetyNetJob>().RunAsync(Ct);
 
         Assert.Equal(time.AddHours(-24), store.CutoffUtc);
@@ -269,6 +269,73 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         var db = services.GetRequiredService<ApplicationDbContext>();
         Assert.False(await db.Set<PlatformStoredFile>().AnyAsync(file => file.Id == platformId, Ct));
     }
+
+    [Fact]
+    public async Task Safety_net_backs_off_a_file_already_requeued_and_gives_up_after_the_last_attempt()
+    {
+        var store = new TestStore();
+        var queue = new TestQueue();
+        await using var host = CreateHost(store, queue);
+        var organization = NewOrganization("KAN-707 backoff");
+        var files = CreateFiles(store, organization.Id, 1);
+        var fileId = Assert.Single(await AddAsync(host.Services, organization, files));
+        var time = (FakeTimeProvider)host.Services.GetRequiredService<TimeProvider>();
+        await MarkAsync(host.Services, organization.Id, [fileId], time.GetUtcNow().UtcDateTime.AddHours(-2));
+
+        await RunSafetyNetAsync(host.Services);
+        await RunSafetyNetAsync(host.Services);
+        Assert.Equal(1, Requeued(queue, organization.Id));
+
+        // La espera se duplica: a la hora vuelve, y la siguiente recién dos horas después.
+        time.Advance(TimeSpan.FromHours(1));
+        await RunSafetyNetAsync(host.Services);
+        time.Advance(TimeSpan.FromHours(1));
+        await RunSafetyNetAsync(host.Services);
+        Assert.Equal(2, Requeued(queue, organization.Id));
+
+        for (var day = 0; day < StoredFileCleanupPolicy.MaxRescueAttempts + 5; day++)
+        {
+            time.Advance(StoredFileCleanupPolicy.MaxRescueDelay);
+            await RunSafetyNetAsync(host.Services);
+        }
+
+        Assert.Equal(StoredFileCleanupPolicy.MaxRescueAttempts, Requeued(queue, organization.Id));
+    }
+
+    [Fact]
+    public async Task A_file_that_always_fails_does_not_keep_the_rest_of_its_batch()
+    {
+        var store = new TestStore();
+        var queue = new TestQueue();
+        await using var host = CreateHost(store, queue);
+        var organization = NewOrganization("KAN-707 poisoned batch");
+        var files = CreateFiles(store, organization.Id, 3);
+        var ids = await AddAsync(host.Services, organization, files);
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await MarkAsync(host.Services, organization.Id, ids, nowUtc.AddHours(-2));
+        store.FailOnDelete = files[0].StorageKey;
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var access = services.GetRequiredService<ITenantScope>().Enter(organization.Id);
+        var consumer = services.GetRequiredService<IQueuedMessageConsumer<DeleteStoredFiles>>();
+        await Assert.ThrowsAsync<IOException>(() => consumer.ConsumeAsync(new(organization.Id, ids), Ct));
+
+        var left = await services.GetRequiredService<ApplicationDbContext>().Set<StoredFile>().AsNoTracking()
+            .Where(file => ids.Contains(file.Id)).Select(file => file.StorageKey).ToArrayAsync(Ct);
+        Assert.Equal([files[0].StorageKey], left);
+
+        store.FailOnDelete = null;
+        Assert.True((await consumer.ConsumeAsync(new(organization.Id, ids), Ct)).IsSuccess);
+    }
+
+    private static async Task RunSafetyNetAsync(IServiceProvider root)
+    {
+        await using var scope = root.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<StoredFileSafetyNetJob>().RunAsync(Ct);
+    }
+
+    private static int Requeued(TestQueue queue, Guid tenantId) => queue.Messages.Count(message => message.TenantId == tenantId);
 
     private WebApplicationFactory<Program> CreateHost(TestStore store, TestQueue queue) =>
         fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>

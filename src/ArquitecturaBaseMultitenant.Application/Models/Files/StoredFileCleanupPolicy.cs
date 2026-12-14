@@ -4,6 +4,18 @@ public static class StoredFileCleanupPolicy
 {
     public const int BatchSize = 100;
 
+    /// <summary>Cuántas páginas vuelve a encolar el rescate por dueño en una vuelta; el resto queda para la siguiente.</summary>
+    public const int MaxPagesPerRun = 20;
+
+    /// <summary>
+    /// Cuántas veces vuelve el rescate sobre un archivo antes de dejarlo para revisar (unos cinco días con la espera).
+    /// La consulta del reclamo repite el número como literal.
+    /// </summary>
+    public const int MaxRescueAttempts = 10;
+
+    /// <summary>La espera entre dos rescates se duplica desde una hora hasta este tope.</summary>
+    public static readonly TimeSpan MaxRescueDelay = TimeSpan.FromHours(24);
+
     public static readonly TimeSpan JournalGrace = TimeSpan.FromHours(24);
     public static readonly TimeSpan ReleasedGrace = TimeSpan.FromHours(1);
 }

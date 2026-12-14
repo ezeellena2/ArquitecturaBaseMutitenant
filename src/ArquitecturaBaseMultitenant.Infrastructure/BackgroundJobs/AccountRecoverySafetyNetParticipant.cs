@@ -16,6 +16,7 @@ internal sealed partial class AccountRecoverySafetyNetParticipant(
     public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
         _ = startedAtUtc;
+        TimeProvider clock;
         await using (var checkScope = scopes.CreateAsyncScope())
         {
             if (!await checkScope.ServiceProvider.GetRequiredService<IAccountRecoveryRepository>()
@@ -23,24 +24,20 @@ internal sealed partial class AccountRecoverySafetyNetParticipant(
             {
                 return;
             }
+
+            clock = checkScope.ServiceProvider.GetRequiredService<TimeProvider>();
         }
 
-        while (!cancellationToken.IsCancellationRequested)
+        CleanupLane batch = async token =>
         {
             await using var scope = scopes.CreateAsyncScope();
             var notified = await scope.ServiceProvider.GetRequiredService<IAccountRecoveryNoticeService>()
-                .NotifyAccountsAsync(cancellationToken);
-            if (notified.IsFailure)
-            {
-                LogFailed(logger, notified.Error.Code);
-                break;
-            }
-
-            if (notified.Value == 0)
-            {
-                break;
-            }
-        }
+                .NotifyAccountsAsync(token);
+            if (notified.IsSuccess) return notified.Value != 0;
+            LogFailed(logger, notified.Error.Code);
+            return false;
+        };
+        await CleanupDrain.RunAsync(clock, [batch], cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Account recovery safety net failed: {Failure}")]

@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReader templates, IWhatsAppTemplateClient client,
     IWhatsAppTokenProtector protector, WhatsAppTemplateStateWriter states, WhatsAppModulePolicy module,
     WhatsAppChannelUsageWriter usage, IWhatsAppChannelCache cache, IUnitOfWork unitOfWork,
-    TimeProvider clock, ILogger<WhatsAppTemplateSyncService> logger) : IWhatsAppTemplateSyncService
+    IWhatsAppChannelReader channels, TimeProvider clock, ILogger<WhatsAppTemplateSyncService> logger) : IWhatsAppTemplateSyncService
 {
     public Task<Result<bool>> SyncAccountAsync(WhatsAppTemplateAccountRow account, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<bool>(logger, clock, "WhatsAppTemplateSyncAccount", async () =>
@@ -73,6 +73,9 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
             var tokenInvalid = false;
             foreach (var template in missing)
             {
+                // El número pudo desconectarse mientras se esperaba a Meta: solo se crea con uno que sigue conectado acá.
+                var connected = await channels.ListTemplateAccountsAsync(platform: false, cancellationToken);
+                if (!connected.Any(row => row.ChannelId == account.ChannelId && row.WabaId == account.WabaId)) break;
                 var created = await client.CreateAsync(account.WabaId, token, WhatsAppTemplateIssuer.Submission(template), cancellationToken);
                 if (created.IsSuccess) issued.Add(created.Value);
                 // Se vuelve a intentar en la vuelta siguiente; sin rastro no se sabría por qué la cuenta sigue sin la plantilla.

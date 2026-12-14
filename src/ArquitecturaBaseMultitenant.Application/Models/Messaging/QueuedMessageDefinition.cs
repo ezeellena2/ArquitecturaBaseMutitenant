@@ -36,6 +36,12 @@ public sealed partial record QueuedMessageDefinition(
     /// <summary>Resuelve la clase del tenant antes de consumir un trabajo que la necesita para acceder a datos privados.</summary>
     public bool ResolvesTenantKind { get; init; }
 
+    /// <summary>
+    /// Un <c>Result</c> fallido del consumidor cuenta como intento fallido y se reintenta con <see cref="RetryDelays"/>, en vez de
+    /// dar el mensaje por hecho. Solo para lo que se puede repetir sin duplicar y falla por algo pasajero.
+    /// </summary>
+    public bool RetriesFailures { get; init; }
+
     /// <summary>El plazo más largo que admite <see cref="ExecutionTimeout"/>: un día, muy por debajo del tope de los timers.</summary>
     public static readonly TimeSpan MaxExecutionTimeout = TimeSpan.FromDays(1);
 

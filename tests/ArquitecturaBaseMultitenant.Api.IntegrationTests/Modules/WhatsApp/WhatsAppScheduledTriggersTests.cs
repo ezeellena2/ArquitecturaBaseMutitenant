@@ -54,6 +54,10 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         }
 
         var wabaId = "waba-" + phoneNumberId;
+        // Conectar encola la sincronización de plantillas, que puede correr en cualquier momento: el Meta falso tiene que listar la
+        // plantilla como el real, o la pasada que llegue después de crearla la borra y el «resume» da 409.
+        templates.Accounts[wabaId] = [new WhatsAppMetaTemplate(
+            "1", "promo_puntual", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, RejectionReason: null)];
         var promo = await CreateTemplateAsync(owner, "Promo puntual", "Marketing", "Hola, tenés {{1}} de descuento.");
         await WhatsAppTemplateManagementTests.TemplateWebhookAsync(
             owner,
@@ -67,6 +71,9 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
                 message_template_language = "es_AR",
                 reason = "NONE",
             });
+
+        // El peor orden, forzado: una sincronización con la plantilla ya creada y aprobada.
+        await WhatsAppTemplateSyncTests.SyncOrganizationAsync(host, tenantId);
 
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         var (ana, beto) = (WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());

@@ -23,6 +23,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Query.Internal;
+using OpenIddict.EntityFrameworkCore.Models;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
@@ -139,6 +140,10 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
         builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly,
             type => type.Namespace?.StartsWith("ArquitecturaBaseMultitenant.Infrastructure.Modules.", StringComparison.Ordinal) != true);
         foreach (var contributor in contributors) contributor.Configure(builder);
+        // La poda de sesiones (IdentityRetentionJob) busca el token más viejo y poda por fecha de creación; sin este índice
+        // recorre la tabla entera por cada tramo de un día.
+        builder.Entity<OpenIddictEntityFrameworkCoreToken<Guid>>().HasIndex(token => token.CreationDate);
+        builder.Entity<OpenIddictEntityFrameworkCoreAuthorization<Guid>>().HasIndex(authorization => authorization.CreationDate);
         VersionedConvention.Apply(builder);
         builder.ApplyIsolationQueryFilters(this);
         TenantIsolationModelValidator.Validate(builder.Model, PersistenceModelContributors.GlobalEntities(contributors));

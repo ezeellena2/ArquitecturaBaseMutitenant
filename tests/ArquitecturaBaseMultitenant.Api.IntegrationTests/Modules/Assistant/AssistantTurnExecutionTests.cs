@@ -280,10 +280,13 @@ public sealed class AssistantTurnExecutionTests
                 .ClaimAsync(turnId, discovery.Value.LeaseId!.Value, Ct);
             Assert.True(claimed.IsSuccess, claimed.IsFailure ? claimed.Error.Code : string.Empty);
 
+            // Vencida, la guardia pasa de los programados a la cola, donde nadie la consume todavía: se cuentan los dos lugares, porque
+            // con la máquina cargada reclamar el turno tarda más que los 2 s del lease.
             const string scheduledStatus = "Scheduled";
             Task<long> CountGuardsAsync() => db.Database
                 .SqlQuery<long>($"""
                     SELECT (SELECT count(*) FROM messaging.wolverine_queue_assistant_scheduled WHERE message_type = {messageType})
+                         + (SELECT count(*) FROM messaging.wolverine_queue_assistant WHERE message_type = {messageType})
                          + (SELECT count(*) FROM messaging.wolverine_incoming_envelopes
                             WHERE message_type = {messageType} AND status = {scheduledStatus}) AS "Value"
                     """)
@@ -298,7 +301,8 @@ public sealed class AssistantTurnExecutionTests
         }
 
         // Levanta una réplica consumidora: sin señal inicial ni cron de rescate, la guardia agendada a los 2 s retoma y completa el turno.
-        await using var consumerReplica = session.Replica(ConfigureShortLease);
+        // Con el lease normal: con el de 2 s, en una máquina cargada vence mientras la réplica todavía está respondiendo.
+        await using var consumerReplica = session.Replica(builder => builder.UseSetting("Queues:ScheduledPollSeconds", "1"));
         using var _ = consumerReplica.CreateClient();
 
         await WaitForTurnCompleteAsync(consumerReplica.Services, turnId);

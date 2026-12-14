@@ -161,7 +161,8 @@ public sealed class WhatsAppB7AdversarialTests
             return Task.FromResult<WhatsAppSendingChannelRow?>(new(id, phoneNumberId, "waba", null, WhatsAppNumberStatus.Connected, foreign));
         }
         public Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAllTemplateAccountsAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListPendingTemplateAccountsAsync(IReadOnlyCollection<Guid> organizationsWithMissing, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Guid>> ListOrganizationsWithMissingTemplatesAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasActiveAccountAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppWabaOwnerRow?> FindWabaOwnerAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
         public Task<ArquitecturaBaseMultitenant.Application.Common.Pagination.PagedResult<WhatsAppNumberResponse>> ListOrganizationAsync(WhatsAppNumberListRequest request, DateTime nowUtc, CancellationToken ct) => throw new NotSupportedException();

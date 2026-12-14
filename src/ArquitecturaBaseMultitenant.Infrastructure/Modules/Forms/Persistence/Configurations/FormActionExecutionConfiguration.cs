@@ -33,6 +33,9 @@ internal sealed class FormActionExecutionConfiguration : IEntityTypeConfiguratio
         // rescate; CONCURRENTLY en migración. La base pone NextAttemptAtUtc en now() si la fila la escribe la versión anterior,
         // pero el default queda fuera del modelo: esta versión siempre escribe la columna.
         builder.HasIndex(row => new { row.TenantId, row.NextAttemptAtUtc }, DueWorkIndex).HasFilter(DueWorkFilter);
+        // El rescate busca las detenidas sin avisar sin pasar por las terminadas (KAN-702).
+        builder.HasIndex(row => new { row.TenantId, row.CreatedAtUtc, row.Id }, "IX_FormActionExecutions_StallPending")
+            .HasFilter($"\"StallNoticedAtUtc\" IS NULL AND \"State\" IN ('{nameof(FormActionExecutionState.Failed)}', '{nameof(FormActionExecutionState.Uncertain)}')");
     }
 
     internal const string DueWorkIndex = "IX_FormActionExecutions_DueWork";

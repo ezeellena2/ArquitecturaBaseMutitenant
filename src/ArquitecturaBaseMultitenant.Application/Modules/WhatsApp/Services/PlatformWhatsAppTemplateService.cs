@@ -22,12 +22,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class PlatformWhatsAppTemplateService(IWhatsAppTemplateReader reader, IPlatformWhatsAppTemplateRepository templates,
     WhatsAppTemplateIssuer issuer, WhatsAppTemplateStateWriter states, WhatsAppTemplateResponseBuilder responses, PlatformWhatsAppAuditWriter audit,
-    IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock, ILogger<PlatformWhatsAppTemplateService> logger) : IPlatformWhatsAppTemplateService
+    WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock, ILogger<PlatformWhatsAppTemplateService> logger) : IPlatformWhatsAppTemplateService
 {
     public Task<Result<WhatsAppTemplateListResponse>> ListAsync(WhatsAppTemplateListRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<WhatsAppTemplateListResponse>(logger, clock, "PlatformWhatsAppTemplateList", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            var requested = await unitOfWork.ExecuteInTransactionAsync(ct => refresh.RequestAsync(true, ct),
+                CommitPolicy.OnSuccess, cancellationToken);
+            if (requested.IsFailure) return requested.Error;
             var system = await responses.SystemAsync(cancellationToken);
             var consultations = await reader.CountAsync(true, null, cancellationToken);
             if (request.Group == WhatsAppTemplateGroup.System)

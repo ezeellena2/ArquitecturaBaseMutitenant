@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -38,35 +39,50 @@ internal sealed partial class WhatsAppMessageRetentionJob(
 
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
-        var (total, _) = await PurgeMessagesAsync(ct);
-        foreach (var drain in Drains)
-        {
-            var (cleared, _) = await DrainAsync(drain, ct);
-            total += cleared;
-        }
-
-        IReadOnlyList<Guid> dueOrganizations;
+        IReadOnlyList<Guid> dueOrganizations = [];
+        ExceptionDispatchInfo? discoveryFailure = null;
+        TimeProvider clock;
         await using (var discovery = scopes.CreateAsyncScope())
         {
-            var nowUtc = discovery.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-            dueOrganizations = await discovery.ServiceProvider
-                .GetRequiredService<IWhatsAppChatRetentionRepository>()
-                .ListOrganizationIdsWithExpiredChatsAsync(nowUtc, ct);
+            clock = discovery.ServiceProvider.GetRequiredService<TimeProvider>();
+            try
+            {
+                dueOrganizations = await discovery.ServiceProvider
+                    .GetRequiredService<IWhatsAppChatRetentionRepository>()
+                    .ListOrganizationIdsWithExpiredChatsAsync(clock.GetUtcNow().UtcDateTime, ct);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                // Los mensajes y los datos auxiliares no dependen de este descubrimiento: se limpian igual y la corrida falla al final.
+                discoveryFailure = ExceptionDispatchInfo.Capture(exception);
+            }
         }
 
-        var organizations = 0;
-        await runner.RunAsync(dueOrganizations, async (services, token) => organizations += await PurgeOrganizationAsync(services, token), ct);
-        total += organizations;
+        var total = 0;
+        // Un carril por clase de dato y por organización: ninguno gasta solo el presupuesto de la vuelta (KAN-711).
+        CleanupLane[] lanes =
+        [
+            MessagesLane(count => total += count),
+            .. Drains.Select(drain => DrainLane(drain, count => total += count)),
+            .. dueOrganizations.Select(id => runner.Lane(id, async (services, token) =>
+            {
+                var cleared = await BatchAsync(services.GetRequiredService<IWhatsAppMessageRetentionService>()
+                    .ClearExpiredOrganizationChatsAsync(token));
+                total += cleared ?? 0;
+                return cleared is > 0;
+            })),
+        ];
+        await CleanupDrain.RunAsync(clock, lanes, ct);
         if (total != 0) LogCleared(logger, total);
+        discoveryFailure?.Throw();
         return total;
     }
 
-    private async Task<(int Total, bool Completed)> PurgeMessagesAsync(CancellationToken ct)
+    private CleanupLane MessagesLane(Action<int> count)
     {
-        var total = 0;
         var failedOrganizations = new HashSet<Guid>();
         var retained = new HashSet<Guid>();
-        while (!ct.IsCancellationRequested)
+        return async ct =>
         {
             WhatsAppExpiredMessagesPlan plan;
             await using (var planScope = scopes.CreateAsyncScope())
@@ -76,13 +92,13 @@ internal sealed partial class WhatsAppMessageRetentionJob(
                 if (result.IsFailure)
                 {
                     LogFailed(logger, result.Error.Code);
-                    return (total, false);
+                    return false;
                 }
 
                 plan = result.Value;
             }
 
-            if (plan.MessageIds.Count == 0) break;
+            if (plan.MessageIds.Count == 0) return false;
             foreach (var organization in plan.Organizations)
             {
                 if (!failedOrganizations.Contains(organization.OrganizationId) && await TryConsolidateAsync(organization, ct)) continue;
@@ -91,39 +107,32 @@ internal sealed partial class WhatsAppMessageRetentionJob(
             }
 
             Guid[] purgeable = [.. plan.MessageIds.Where(id => !retained.Contains(id))];
-            if (purgeable.Length == 0) continue;
+            if (purgeable.Length == 0) return true;
             await using var purgeScope = scopes.CreateAsyncScope();
             var purged = await purgeScope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>()
                 .PurgeExpiredMessagesAsync(purgeable, ct);
             if (purged.IsFailure)
             {
                 LogFailed(logger, purged.Error.Code);
-                return (total, false);
+                return false;
             }
 
-            total += purged.Value.Count;
+            count(purged.Value.Count);
             retained.UnionWith(purgeable.Except(purged.Value));
-        }
-
-        return (total, true);
+            return true;
+        };
     }
 
-    private async Task<(int Total, bool Completed)> DrainAsync(
+    private CleanupLane DrainLane(
         Func<IWhatsAppMessageRetentionService, CancellationToken, Task<Result<int>>> batch,
-        CancellationToken ct)
-    {
-        var total = 0;
-        while (!ct.IsCancellationRequested)
+        Action<int> count) =>
+        async ct =>
         {
             await using var scope = scopes.CreateAsyncScope();
-            if (await BatchAsync(batch(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>(), ct)) is not { } cleared)
-                return (total, false);
-            if (cleared == 0) break;
-            total += cleared;
-        }
-
-        return (total, true);
-    }
+            var cleared = await BatchAsync(batch(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>(), ct));
+            count(cleared ?? 0);
+            return cleared is > 0;
+        };
 
     private async Task<bool> TryConsolidateAsync(WhatsAppExpiredOrganizationMessages organization, CancellationToken ct)
     {
@@ -144,18 +153,18 @@ internal sealed partial class WhatsAppMessageRetentionJob(
         }
     }
 
-    /// <summary>Los chats de la organización del scope, lote por lote hasta que no queda nada vencido.</summary>
+    /// <summary>Los chats de la organización del scope, lote por lote hasta que no queda nada vencido o se gasta el presupuesto.</summary>
     internal async Task<int> PurgeOrganizationAsync(IServiceProvider services, CancellationToken ct)
     {
         var total = 0;
-        try
+        CleanupLane lane = async token =>
         {
-            var retention = services.GetRequiredService<IWhatsAppMessageRetentionService>();
-            while (!ct.IsCancellationRequested && await BatchAsync(retention.ClearExpiredOrganizationChatsAsync(ct)) is > 0 and var cleared)
-                total += cleared;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception exception) { ExceptionLog.Write(logger, nameof(WhatsAppMessageRetentionJob), exception); }
+            var cleared = await BatchAsync(services.GetRequiredService<IWhatsAppMessageRetentionService>()
+                .ClearExpiredOrganizationChatsAsync(token));
+            total += cleared ?? 0;
+            return cleared is > 0;
+        };
+        await CleanupDrain.RunAsync(services.GetRequiredService<TimeProvider>(), [lane], ct, exception => ExceptionLog.Write(logger, nameof(WhatsAppMessageRetentionJob), exception));
         return total;
     }
 

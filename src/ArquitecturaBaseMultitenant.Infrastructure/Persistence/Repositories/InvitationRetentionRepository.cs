@@ -28,8 +28,8 @@ internal sealed class InvitationRetentionRepository(ApplicationDbContext context
             .ToArrayAsync(cancellationToken);
     /// <summary>
     /// Recorre las cerradas por la fecha en que se mandaron, que nunca es posterior a la de cierre, con el índice parcial
-    /// sobre las cerradas, y toma la página con <c>FOR UPDATE SKIP LOCKED</c>: dos copias se la reparten. Borra la que se
-    /// cerró antes del plazo y tiene otra más nueva de la misma persona al mismo destino: así queda la última de cada
+    /// sobre las cerradas, y toma la página con <c>FOR UPDATE SKIP LOCKED</c>: dos copias se la reparten. La página trae solo
+    /// lo que se puede borrar, para que las que se conservan no frenen a las de atrás. Borra la que se cerró antes del plazo y tiene otra más nueva de la misma persona al mismo destino: así queda la última de cada
     /// destino y la última de cada persona, que nombra a quien no tiene nombre en la auditoría. Una revocada que ya estaba
     /// vencida espera a que su vencimiento quede en la auditoría (<c>InvitationExpiryJob</c>).
     /// </summary>
@@ -41,10 +41,19 @@ internal sealed class InvitationRetentionRepository(ApplicationDbContext context
         var tenantId = tenantContext.RequiredTenantId;
         var (afterAtUtc, afterId) = IdentityRetentionRepository.Start(after);
         var page = await context.Database.SqlQuery<RetentionKeyRow>($"""
-            SELECT "Id", "IssuedAtUtc" AS "AtUtc" FROM tenant."Invitations"
-            WHERE "TenantId" = {tenantId} AND "Status" <> 'Pending' AND "IssuedAtUtc" < {closedBeforeUtc}
-              AND ("IssuedAtUtc", "Id") > ({afterAtUtc}, {afterId})
-            ORDER BY "IssuedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
+            SELECT closed."Id", closed."IssuedAtUtc" AS "AtUtc" FROM tenant."Invitations" closed
+            WHERE closed."TenantId" = {tenantId} AND closed."Status" <> 'Pending' AND closed."IssuedAtUtc" < {closedBeforeUtc}
+              AND (closed."IssuedAtUtc", closed."Id") > ({afterAtUtc}, {afterId})
+              AND LEAST(COALESCE(closed."AcceptedAtUtc", closed."RevokedAtUtc", closed."ExpiresAtUtc"),
+                  closed."ExpiresAtUtc") < {closedBeforeUtc}
+              AND NOT (closed."Status" = 'Revoked' AND closed."ExpiryRecordedAtUtc" IS NULL
+                  AND closed."RevokedAtUtc" IS NOT NULL AND closed."RevokedAtUtc" >= closed."ExpiresAtUtc")
+              AND EXISTS (
+                  SELECT 1 FROM tenant."Invitations" newer
+                  WHERE newer."TenantId" = closed."TenantId" AND newer."MemberId" = closed."MemberId"
+                    AND newer."Destination" = closed."Destination"
+                    AND (newer."IssuedAtUtc", newer."Id") > (closed."IssuedAtUtc", closed."Id"))
+            ORDER BY closed."IssuedAtUtc", closed."Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(cancellationToken);
         if (page.Length == 0) return new RetentionBatch(0, null);
 

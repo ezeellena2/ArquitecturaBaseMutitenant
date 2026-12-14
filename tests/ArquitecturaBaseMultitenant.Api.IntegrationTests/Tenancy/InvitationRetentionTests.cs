@@ -130,6 +130,36 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
         Assert.All(afterPurge, name => Assert.False(string.IsNullOrWhiteSpace(name)));
     }
 
+    [Fact]
+    public async Task A_batch_of_invitations_is_filled_with_removable_rows_so_kept_ones_do_not_hold_back_the_rest()
+    {
+        using var client = factory.CreateClient();
+        var nowUtc = Now();
+        var (tenantId, ownerId) = await OrganizationAsync();
+        // Tres cerradas más viejas que son la única de su destino: se conservan y quedan primeras en el recorrido.
+        for (var index = 0; index < 3; index++)
+        {
+            var (_, only) = await InviteAsync(tenantId, ownerId, null, Mail("unica"));
+            await RevokeAsync(tenantId, only);
+            await MoveAsync(tenantId, only, issuedAtUtc: nowUtc.AddDays(-90 + index), revokedAtUtc: nowUtc.AddDays(-80));
+        }
+
+        var removable = await ClosedThenPendingAsync(tenantId, ownerId, Mail("repetida"), nowUtc);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var removed = 0;
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            removed = (await scope.ServiceProvider.GetRequiredService<IInvitationRetentionRepository>()
+                .DeleteClosedAsync(nowUtc.AddDays(-30), after: null, limit: 2, ct)).Removed;
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+
+        Assert.Equal(1, removed);
+        Assert.Empty(await RemainingAsync(tenantId, [removable]));
+    }
+
     private async Task<Guid> ClosedThenPendingAsync(Guid tenantId, Guid ownerId, Email destination, DateTime nowUtc)
     {
         var (member, closed) = await InviteAsync(tenantId, ownerId, null, destination);

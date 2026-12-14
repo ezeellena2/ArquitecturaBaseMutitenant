@@ -11,8 +11,9 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
-/// Cada hora trae de Meta el estado de las plantillas de cada cuenta vigente en su propia transacción y, dentro del alcance de
-/// cada organización con números vigentes, crea en Meta las plantillas propias que falten en sus cuentas activas. Conserva
+/// Pasada diaria de respaldo (KAN-703): descubre primero lo pendiente y le pregunta a Meta solo por esas cuentas, una
+/// plantilla en revisión, un borrado sin confirmar o una plantilla que falta; dentro del alcance de cada organización a la que
+/// le falta alguna, la crea. Lo demás se sincroniza al cambiar (<c>SyncWhatsAppTemplates</c>). Conserva
 /// <see cref="ExclusiveCycle"/> con la ranura <c>whatsapp-template-sync</c> tomada y liberada en cada corrida para no crear dos
 /// veces en Meta mientras convive con una copia de la versión anterior (KAN-418, ADR 0060 y 0076 §5).
 /// </summary>
@@ -27,7 +28,7 @@ internal sealed class WhatsAppTemplateSyncJob(
 {
     public static string Id => "whatsapp.template-sync";
 
-    public static string Cron => "55 * * * *";
+    public static string Cron => "55 4 * * *";
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -65,8 +66,8 @@ internal sealed class WhatsAppTemplateSyncJob(
         await using (var listing = scopes.CreateAsyncScope())
         {
             var channels = listing.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>();
-            accounts = await channels.ListAllTemplateAccountsAsync(ct);
-            organizations = await channels.ListOrganizationIdsAsync(ct);
+            organizations = await channels.ListOrganizationsWithMissingTemplatesAsync(ct);
+            accounts = await channels.ListPendingTemplateAccountsAsync(organizations, ct);
         }
 
         var synced = new HashSet<string>(StringComparer.Ordinal);
@@ -86,7 +87,12 @@ internal sealed class WhatsAppTemplateSyncJob(
             }
         }
 
-        if (synced.Count == 0 || organizations.Count == 0) return;
+        if (synced.Count == 0) return;
+        // Se vuelve a preguntar: confirmar un borrado pendiente puede haber destrabado una creación.
+        await using (var listing = scopes.CreateAsyncScope())
+            organizations = await listing.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>()
+                .ListOrganizationsWithMissingTemplatesAsync(ct);
+        if (organizations.Count == 0) return;
         await tenants.RunAsync(organizations, async (provider, token) =>
         {
             var orgAccounts = await provider.GetRequiredService<IWhatsAppChannelReader>()

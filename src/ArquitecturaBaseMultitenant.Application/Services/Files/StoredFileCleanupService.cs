@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -5,14 +6,13 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
-using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Files;
 
-internal sealed class StoredFileCleanupService(IStoredFileCleanupReader reader, IStoredFileRepository repository, IFileStore files,
+internal sealed partial class StoredFileCleanupService(IStoredFileCleanupReader reader, IStoredFileRepository repository, IFileStore files,
     IUnitOfWork unitOfWork, IMessageQueue queue, ITenantContext tenant, TimeProvider clock, ILogger<StoredFileCleanupService> logger)
     : IStoredFileCleanupService
 {
@@ -25,31 +25,56 @@ internal sealed class StoredFileCleanupService(IStoredFileCleanupReader reader, 
             var candidates = await reader.ListReleasedFilesAsync(message.FileIds, ct);
             if (candidates.Count == 0) return Result.Success();
 
-            // El borrado es repetible. La fila queda liberada hasta que terminen ambos efectos.
+            // El borrado es repetible. La fila queda liberada hasta que terminen ambos efectos, y un archivo que falla no
+            // retiene a los demás del lote: se borran sus filas y después sale la primera falla.
+            var deleted = new List<Guid>(candidates.Count);
+            ExceptionDispatchInfo? failure = null;
             foreach (var candidate in candidates)
             {
-                await files.DeleteAsync(candidate.StorageKey, ct);
-                if (candidate.ThumbnailKey is { } thumbnail) await files.DeleteAsync(thumbnail, ct);
+                try
+                {
+                    await files.DeleteAsync(candidate.StorageKey, ct);
+                    if (candidate.ThumbnailKey is { } thumbnail) await files.DeleteAsync(thumbnail, ct);
+                    deleted.Add(candidate.Id);
+                }
+                catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    failure ??= ExceptionDispatchInfo.Capture(error);
+                }
             }
 
-            return await unitOfWork.ExecuteInTransactionAsync(async token =>
+            var result = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
-                await repository.DeleteReleasedAsync(candidates.Select(candidate => candidate.Id).ToArray(), token);
+                await repository.DeleteReleasedAsync(deleted, token);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
+            failure?.Throw();
+            return result;
         });
 
-    public Task<Result<RetentionCursor?>> RequeueReleasedPageAsync(DateTime cutoffUtc, RetentionCursor? after, CancellationToken ct) =>
-        OperationLog.RunQuietAsync<RetentionCursor?>(logger, clock, "StoredFileRequeueReleasedPage", () =>
-            unitOfWork.ExecuteInTransactionAsync<Result<RetentionCursor?>>(async token =>
+    public async Task<Result<int>> RequeueReleasedPageAsync(DateTime cutoffUtc, CancellationToken ct)
+    {
+        IReadOnlyList<RescuedFileRow> page = [];
+        var result = await OperationLog.RunQuietAsync<int>(logger, clock, "StoredFileRequeueReleasedPage", () =>
+            unitOfWork.ExecuteInTransactionAsync<Result<int>>(async token =>
             {
-                var page = await reader.ListReleasedPageAsync(cutoffUtc, after, token);
+                page = await repository.ClaimReleasedPageAsync(cutoffUtc, clock.GetUtcNow().UtcDateTime, token);
                 if (page.Count > 0)
                     await queue.SendAsync(new DeleteStoredFiles(tenant.TenantId, page.Select(file => file.Id).ToArray()), token);
-
-                var next = page.Count == StoredFileCleanupPolicy.BatchSize
-                    ? new RetentionCursor(page[^1].AtUtc, page[^1].Id)
-                    : null;
-                return Result.Success<RetentionCursor?>(next);
+                return Result.Success(page.Count);
             }, CommitPolicy.OnSuccess, ct));
+
+        // El último intento ya salió: si tampoco borra, la fila queda para revisar.
+        if (result.IsSuccess)
+        {
+            foreach (var file in page.Where(file => file.Attempts >= StoredFileCleanupPolicy.MaxRescueAttempts))
+                LogLastAttempt(logger, file.Id);
+        }
+
+        return result;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Released file {FileId} reached its last cleanup attempt; if it stays, it needs a manual review")]
+    private static partial void LogLastAttempt(ILogger logger, Guid fileId);
 }

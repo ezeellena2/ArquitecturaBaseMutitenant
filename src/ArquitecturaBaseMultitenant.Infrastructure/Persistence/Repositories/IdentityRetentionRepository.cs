@@ -28,7 +28,9 @@ internal sealed class IdentityRetentionRepository(ApplicationDbContext context) 
     }
 
     /// <summary>
-    /// Mira la página por fecha y la borra salvo el último ingreso exitoso de cada cuenta, que muestra «Último ingreso». Sin
+    /// Borra por fecha todo menos el último ingreso exitoso de cada cuenta, que muestra «Último ingreso». La página trae solo
+    /// lo que se puede borrar: si trajera las filas que se conservan, cada corrida gastaría su presupuesto en el mismo
+    /// prefijo. El borrado vuelve a comprobarlo. Sin
     /// <c>FOR UPDATE</c>: mt_app no edita los ingresos, solo los suma y los borra. El último se decide sobre la tabla entera,
     /// así que un ingreso nuevo de la cuenta deja borrar el anterior en la corrida siguiente, y el último nunca se borra.
     /// </summary>
@@ -39,9 +41,13 @@ internal sealed class IdentityRetentionRepository(ApplicationDbContext context) 
         context.RequireTransaction();
         var (afterAtUtc, afterId) = Start(after);
         var page = await context.Database.SqlQuery<RetentionKeyRow>($"""
-            SELECT "Id", "OccurredAtUtc" AS "AtUtc" FROM identity."LoginAudits"
-            WHERE "OccurredAtUtc" < {occurredBeforeUtc} AND ("OccurredAtUtc", "Id") > ({afterAtUtc}, {afterId})
-            ORDER BY "OccurredAtUtc", "Id" LIMIT {limit}
+            SELECT audit."Id", audit."OccurredAtUtc" AS "AtUtc" FROM identity."LoginAudits" audit
+            WHERE audit."OccurredAtUtc" < {occurredBeforeUtc} AND (audit."OccurredAtUtc", audit."Id") > ({afterAtUtc}, {afterId})
+              AND NOT (audit."Succeeded" AND audit."UserId" IS NOT NULL AND NOT EXISTS (
+                  SELECT 1 FROM identity."LoginAudits" newer
+                  WHERE newer."UserId" = audit."UserId" AND newer."Succeeded"
+                    AND (newer."OccurredAtUtc", newer."Id") > (audit."OccurredAtUtc", audit."Id")))
+            ORDER BY audit."OccurredAtUtc", audit."Id" LIMIT {limit}
             """).ToArrayAsync(cancellationToken);
         if (page.Length == 0) return new RetentionBatch(0, null);
 

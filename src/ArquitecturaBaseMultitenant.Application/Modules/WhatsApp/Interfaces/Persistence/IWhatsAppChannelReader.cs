@@ -49,8 +49,13 @@ public interface IWhatsAppChannelReader
     /// con qué tokens se le puede pedir algo a Meta por esa cuenta, en orden (E17, deprecar un Flow).
     /// </summary>
     Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct);
-    /// <summary>Las cuentas de WhatsApp de todos los números vigentes, para sincronizar sus plantillas.</summary>
-    Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAllTemplateAccountsAsync(CancellationToken ct);
+    /// <summary>
+    /// La cuenta de Plataforma y las cuentas vigentes con algo pendiente de sus plantillas: una en revisión, un borrado que Meta no confirmó o una
+    /// organización de <paramref name="organizationsWithMissing"/> a la que le falta alguna (KAN-703).
+    /// </summary>
+    Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListPendingTemplateAccountsAsync(
+        IReadOnlyCollection<Guid> organizationsWithMissing, CancellationToken ct);
+    Task<IReadOnlyList<Guid>> ListOrganizationsWithMissingTemplatesAsync(CancellationToken ct);
     /// <summary>Si la cuenta de WhatsApp es la de algún número vigente.</summary>
     Task<bool> HasActiveAccountAsync(string wabaId, CancellationToken ct);
     /// <summary>El dueño actual de una cuenta de WhatsApp vigente (organización o Plataforma).</summary>

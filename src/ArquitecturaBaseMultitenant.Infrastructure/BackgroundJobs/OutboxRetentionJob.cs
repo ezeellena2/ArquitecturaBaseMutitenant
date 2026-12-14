@@ -28,39 +28,46 @@ internal sealed partial class OutboxRetentionJob(
         var removed = 0;
         var failedOrganizations = new HashSet<Guid>();
         var retained = new HashSet<Guid>();
-        while (!ct.IsCancellationRequested)
+        TimeProvider clock;
+        await using (var clockScope = scopeFactory.CreateAsyncScope())
+            clock = clockScope.ServiceProvider.GetRequiredService<TimeProvider>();
+
+        // Un lote por vuelta del carril: lo que no entra en el presupuesto queda para la corrida siguiente.
+        CleanupLane batch = async token =>
         {
             OutboxRetentionPlan plan;
             await using (var planScope = scopeFactory.CreateAsyncScope())
             {
                 var result = await planScope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
-                    .PlanExpiredBatchAsync(retained, ct);
+                    .PlanExpiredBatchAsync(retained, token);
                 if (result.IsFailure)
                 {
                     LogFailed(logger, result.Error.Code);
-                    break;
+                    return false;
                 }
                 plan = result.Value;
             }
-            if (plan.Items.Count == 0) break;
+            if (plan.Items.Count == 0) return false;
 
-            await ConsolidateOrganizationsAsync(plan, failedOrganizations, retained, ct);
+            await ConsolidateOrganizationsAsync(plan, failedOrganizations, retained, token);
             Guid[] eligibleIds = [.. plan.Items.Select(item => item.Id).Where(id => !retained.Contains(id))];
             // Todo el lote quedó retenido: el plan siguiente ya no lo trae.
-            if (eligibleIds.Length == 0) continue;
+            if (eligibleIds.Length == 0) return true;
 
             await using var purgeScope = scopeFactory.CreateAsyncScope();
             var purged = await purgeScope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
-                .PurgeBatchAsync(eligibleIds, ct);
+                .PurgeBatchAsync(eligibleIds, token);
             if (purged.IsFailure)
             {
                 LogFailed(logger, purged.Error.Code);
-                break;
+                return false;
             }
             removed += purged.Value.Count;
             // Las que otra transacción tiene tomadas quedan para la vuelta siguiente; el plan sigue sin ellas.
             retained.UnionWith(eligibleIds.Except(purged.Value));
-        }
+            return true;
+        };
+        await CleanupDrain.RunAsync(clock, [batch], ct);
         if (removed > 0) LogRemoved(logger, removed);
         return removed;
     }

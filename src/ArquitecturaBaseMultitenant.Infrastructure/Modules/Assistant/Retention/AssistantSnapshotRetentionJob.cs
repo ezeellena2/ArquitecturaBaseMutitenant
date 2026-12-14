@@ -28,37 +28,39 @@ internal sealed partial class AssistantSnapshotRetentionJob(
         var cutoffUtc = clock.GetUtcNow().UtcDateTime;
         AssistantSnapshotRetentionCandidate? after = null;
         var total = 0;
-        while (true)
+        CleanupLane page = async token =>
         {
-            ct.ThrowIfCancellationRequested();
             IReadOnlyList<AssistantSnapshotRetentionCandidate> candidates;
             await using (var readScope = scopes.CreateAsyncScope())
             {
                 candidates = await readScope.ServiceProvider.GetRequiredService<IAssistantSnapshotRetentionRepository>()
-                    .ListExpiredAsync(cutoffUtc, ct, after);
+                    .ListExpiredAsync(cutoffUtc, token, after);
             }
 
             foreach (var candidate in candidates)
             {
-                ct.ThrowIfCancellationRequested();
-                if (candidate.ScopeTenantId is { } tenantId) await jobs.RunAsync([tenantId], PurgeAsync, ct);
+                token.ThrowIfCancellationRequested();
+                if (candidate.ScopeTenantId is { } tenantId) await jobs.RunAsync([tenantId], PurgeAsync, token);
                 else
                 {
                     await using var scope = scopes.CreateAsyncScope();
-                    await PurgeAsync(scope.ServiceProvider, ct);
+                    await PurgeAsync(scope.ServiceProvider, token);
                 }
 
-                async Task PurgeAsync(IServiceProvider services, CancellationToken token)
+                async Task PurgeAsync(IServiceProvider services, CancellationToken purgeToken)
                 {
-                    var result = await services.GetRequiredService<IAssistantSnapshotRetentionService>().PurgeExpiredAsync(candidate, token);
+                    var result = await services.GetRequiredService<IAssistantSnapshotRetentionService>()
+                        .PurgeExpiredAsync(candidate, purgeToken);
                     if (result.IsFailure) LogFailed(logger, result.Error.Code);
                     else total += result.Value;
                 }
             }
 
-            if (candidates.Count < 100) break;
+            if (candidates.Count < 100) return false;
             after = candidates[^1];
-        }
+            return true;
+        };
+        await CleanupDrain.RunAsync(clock, [page], ct);
 
         if (total != 0) LogCleared(logger, total);
         return total;

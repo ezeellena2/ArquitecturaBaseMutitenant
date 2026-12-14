@@ -70,7 +70,7 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
 
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
             ConfigureModuleFakes(services);
-            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
+            Probe(services, probe);
         }));
 
         using var _ = host.CreateClient();
@@ -126,6 +126,83 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         foreach (var check in moduleChecks)
         {
             await check();
+        }
+    }
+
+    /// <summary>
+    /// KAN-682: la misma regla para todo el catálogo, también para el trabajo que se agregue mañana (su red de seguridad corre
+    /// como uno más): con organizaciones sin nada pendiente, ninguno entra a ninguna.
+    /// </summary>
+    [Fact]
+    public async Task With_nothing_pending_no_scheduled_job_enters_an_organization()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var probe = new TenantEntrySqlProbe();
+        await using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            foreach (var hosted in services.Where(descriptor =>
+                descriptor.ServiceType == typeof(IHostedService)
+                && descriptor.ImplementationType?.FullName?.StartsWith("Hangfire.", StringComparison.Ordinal) == true).ToArray())
+            {
+                services.Remove(hosted);
+            }
+
+            ConfigureModuleFakes(services);
+            Probe(services, probe);
+        }));
+        using var _ = host.CreateClient();
+        var (_, businesses, _) = await SeedFiftyBusinessAndFifteenPersonalScopesAsync(host.Services);
+        // Control positivo: la sonda ve una entrada a una organización vacía aunque no abra ninguna transacción.
+        probe.Arm();
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(businesses[0]);
+            Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Members.AnyAsync(Ct));
+        }
+
+        Assert.Equal([businesses[0]], probe.Disarm().EnteredTenants);
+        var jobs = host.Services.GetRequiredService<ScheduledJobCatalog>().All;
+        Assert.NotEmpty(jobs);
+
+        var entered = new List<string>();
+        foreach (var job in jobs.OrderBy(job => job.Id, StringComparer.Ordinal))
+        {
+            probe.Arm();
+            await using (var scope = host.Services.CreateAsyncScope())
+                await ((IScheduledJob)scope.ServiceProvider.GetRequiredService(job.JobType)).RunAsync(Ct);
+            var snapshot = probe.Disarm();
+            if (snapshot.EnteredTenants.Length > 0) entered.Add($"{job.Id}: {snapshot.EnteredTenants.Length}");
+        }
+
+        Assert.Empty(entered);
+    }
+
+    /// <summary>
+    /// Un trabajo entra a una organización pidiendo el alcance, y la base lo ve recién al fijar el tenant en una transacción:
+    /// la sonda mira las dos cosas, así una entrada que solo lee no le pasa por al lado.
+    /// </summary>
+    private static void Probe(IServiceCollection services, TenantEntrySqlProbe probe)
+    {
+        services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
+        var real = services.Last(descriptor => descriptor.ServiceType == typeof(ITenantScope));
+        services.Remove(real);
+        services.Add(new ServiceDescriptor(typeof(ITenantScope),
+            provider => new RecordingTenantScope((ITenantScope)real.ImplementationFactory!(provider), probe), real.Lifetime));
+    }
+
+    private sealed class RecordingTenantScope(ITenantScope inner, TenantEntrySqlProbe probe) : ITenantScope
+    {
+        public IDisposable Enter(Guid tenantId)
+        {
+            probe.Entered(tenantId);
+            return inner.Enter(tenantId);
+        }
+
+        public IDisposable Enter(Guid tenantId, TenantKind kind)
+        {
+            probe.Entered(tenantId);
+            return inner.Enter(tenantId, kind);
         }
     }
 
@@ -301,6 +378,11 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
             while (commands.TryDequeue(out _)) { }
             while (enteredTenants.TryDequeue(out _)) { }
             armed = true;
+        }
+
+        public void Entered(Guid tenantId)
+        {
+            if (armed) enteredTenants.Enqueue(tenantId);
         }
 
         public ProbeSnapshot Disarm()

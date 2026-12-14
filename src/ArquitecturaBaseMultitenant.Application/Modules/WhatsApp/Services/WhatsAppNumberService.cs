@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Números de la organización del claim: alta embebida, medio de pago, a quién atienden y desconexión (D7).</summary>
 internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhatsAppChannelRepository channels,
     WhatsAppChannelCreator creator, WhatsAppChannelAuditWriter audit, ICompanyReader companies,
-    IWhatsAppChannelSettings settings, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
+    IWhatsAppChannelSettings settings, WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
     ILogger<WhatsAppNumberService> logger) : IWhatsAppNumberService
 {
     public Task<Result<WhatsAppNumberListResponse>> ListAsync(WhatsAppNumberListRequest request, CancellationToken cancellationToken) =>
@@ -69,7 +69,8 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
             try
             {
                 saved = await unitOfWork.ExecuteInTransactionAsync(
-                    ct => creator.ConnectOrganizationAsync(request.CompanyId, step.Value.Input, step.Value.Connected!, ct, step.Value.FromSelection),
+                    async ct => await refresh.ConnectedAsync(await creator.ConnectOrganizationAsync(
+                        request.CompanyId, step.Value.Input, step.Value.Connected!, ct, step.Value.FromSelection), platform: false, ct),
                     CommitPolicy.OnSuccess, cancellationToken);
             }
             catch (UniqueConstraintViolationException exception) when (WhatsAppChannelCreator.ConflictFor(exception) is { } conflict)

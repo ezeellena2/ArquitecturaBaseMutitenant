@@ -46,7 +46,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
         services.AddScheduledJob<WhatsAppWaitingNoticeJob>();
-        services.AddScheduledJob<WhatsAppTemplateSyncJob>();
+        AddTemplateSync(services);
         services.AddScheduledJob<WhatsAppBroadcastJob>();
         services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
         services.AddScheduledJob<WhatsAppChatMediaRescueJob>();
@@ -213,10 +213,17 @@ public static class WhatsAppInfrastructureModule
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.TriggerWhatsAppBroadcast>(ProcessesInbound);
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppFlowDeprecation>(ProcessesInbound);
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppWaitingNotices>(ProcessesInbound);
+        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.SyncWhatsAppTemplates>(ProcessesInbound);
     }
 
     private static bool ProcessesInbound(IServiceProvider provider) =>
         provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground;
+
+    private static void AddTemplateSync(IServiceCollection services)
+    {
+        services.AddScheduledJob<WhatsAppTemplateSyncJob>();
+        services.AddScoped<IWhatsAppTemplateRefreshRepository, WhatsAppTemplateRefreshRepository>();
+    }
 }
 internal sealed partial class WhatsAppWebhookOffNotice(ILogger<WhatsAppWebhookOffNotice> logger) : IHostedService
 {

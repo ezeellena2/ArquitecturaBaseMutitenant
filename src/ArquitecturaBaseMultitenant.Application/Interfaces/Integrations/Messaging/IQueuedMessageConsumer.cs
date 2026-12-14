@@ -17,7 +17,8 @@ public interface IQueuedMessageConsumer<in TMessage>
     /// Un efecto con un proveedor (Meta, correo, IA) cuyo resultado no se sabe, como un plazo vencido después de mandar, no se
     /// relanza para que se reintente: antes de llamar al proveedor se deja anotado el envío en curso y, ante respuesta incierta,
     /// se registra como «no se sabe si salió» (ADR 0066) y se devuelve un <see cref="Result"/> fallido, que no se reintenta.
-    /// Solo se lanza lo que se puede repetir sin duplicar.
+    /// Solo se lanza lo que se puede repetir sin duplicar. Un fallo pasajero que no es un bug se devuelve como <see cref="Result"/> y
+    /// el mensaje lo declara con <c>RetriesFailures</c>.
     /// </summary>
     Task<Result> ConsumeAsync(TMessage message, CancellationToken ct);
 

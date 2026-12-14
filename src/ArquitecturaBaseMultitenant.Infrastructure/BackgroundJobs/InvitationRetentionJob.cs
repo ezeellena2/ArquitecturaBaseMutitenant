@@ -38,34 +38,47 @@ internal sealed partial class InvitationRetentionJob(
             tenantIds = discovered.Value;
         }
 
-        await runner.RunAsync(tenantIds, PurgeOrganizationAsync, ct);
+        TimeProvider clock;
+        await using (var clockScope = scopes.CreateAsyncScope())
+            clock = clockScope.ServiceProvider.GetRequiredService<TimeProvider>();
+        var removed = new Dictionary<Guid, int>();
+        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(tenantId =>
+        {
+            RetentionCursor? after = null;
+            return runner.Lane(tenantId, async (services, token) =>
+            {
+                var (count, next) = await PurgeBatchAsync(services, after, token);
+                after = next;
+                if (count > 0) removed[tenantId] = removed.GetValueOrDefault(tenantId) + count;
+                return next is not null;
+            });
+        })], ct);
+        foreach (var total in removed.Values) LogRemoved(logger, total);
     }
 
-    /// <summary>Las de la organización del scope, lote por lote hasta recorrerlas todas.</summary>
+    /// <summary>Las de la organización del scope, lote por lote hasta recorrerlas todas o gastar el presupuesto.</summary>
     internal async Task PurgeOrganizationAsync(IServiceProvider services, CancellationToken ct)
     {
-        try
+        var total = 0;
+        RetentionCursor? after = null;
+        CleanupLane lane = async token =>
         {
-            var retention = services.GetRequiredService<IInvitationRetentionService>();
-            var total = 0;
-            RetentionCursor? after = null;
-            do
-            {
-                var batch = await retention.PurgeClosedAsync(after, ct);
-                if (batch.IsFailure)
-                {
-                    LogFailed(logger, batch.Error.Code);
-                    break;
-                }
+            var (count, next) = await PurgeBatchAsync(services, after, token);
+            after = next;
+            total += count;
+            return next is not null;
+        };
+        await CleanupDrain.RunAsync(services.GetRequiredService<TimeProvider>(), [lane], ct, exception => ExceptionLog.Write(logger, nameof(InvitationRetentionJob), exception));
+        if (total > 0) LogRemoved(logger, total);
+    }
 
-                total += batch.Value.Removed;
-                after = batch.Value.Next;
-            }
-            while (after is not null && !ct.IsCancellationRequested);
-            if (total > 0) LogRemoved(logger, total);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception exception) { ExceptionLog.Write(logger, nameof(InvitationRetentionJob), exception); }
+    private async Task<(int Removed, RetentionCursor? Next)> PurgeBatchAsync(IServiceProvider services, RetentionCursor? after,
+        CancellationToken ct)
+    {
+        var batch = await services.GetRequiredService<IInvitationRetentionService>().PurgeClosedAsync(after, ct);
+        if (batch.IsSuccess) return (batch.Value.Removed, batch.Value.Next);
+        LogFailed(logger, batch.Error.Code);
+        return (0, null);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Invitation retention removed {Count} closed invitations")]

@@ -1,10 +1,14 @@
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using System.Collections.Concurrent;
 using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -136,7 +140,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         }));
 
         using var owner = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var numberA = WhatsAppAttentionJourney.NewNumberId();
         var numberB = WhatsAppAttentionJourney.NewNumberId();
         var numberC = WhatsAppAttentionJourney.NewNumberId();
@@ -151,6 +155,11 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         clientCalls.Accounts[wabaA] = [new("901", "bienvenida_a", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)];
         clientCalls.Accounts[wabaB] = [new("902", "bienvenida_b", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)];
         clientCalls.Accounts[wabaC] = [new("903", "bienvenida_c", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)];
+
+        // Con las tres plantillas en revisión, las tres cuentas tienen algo pendiente y entran en la pasada.
+        foreach (var waba in new[] { wabaA, wabaB, wabaC })
+            clientCalls.Accounts[waba] = [clientCalls.Accounts[waba][0] with { Status = WhatsAppTemplateStatus.Pending }];
+        await SyncOrganizationAsync(host, tenantId);
 
         // Dos corridas superpuestas en el mismo ciclo horario (p. ej. convivencia con una réplica anterior): solo una consulta a Meta.
         var replica1 = CreateJob(host.Services, clock);
@@ -176,9 +185,9 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
 
         Assert.True(firstResult);
         Assert.False(secondResult);
-        Assert.Equal(1, clientCalls.ListCount(wabaA));
-        Assert.Equal(1, clientCalls.ListCount(wabaB));
-        Assert.Equal(1, clientCalls.ListCount(wabaC));
+        Assert.Equal(2, clientCalls.ListCount(wabaA));
+        Assert.Equal(2, clientCalls.ListCount(wabaB));
+        Assert.Equal(2, clientCalls.ListCount(wabaC));
 
         // Mientras una copia vieja retiene la ranura de ese ciclo horario en IExclusiveSlots, el job nuevo no repite llamadas a Meta.
         clock.Advance(TimeSpan.FromMinutes(20));
@@ -192,7 +201,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         {
             Assert.True(await legacyReplicaCycle.TryRunAsync(_ => Task.CompletedTask, Ct));
             Assert.False(await replica1.RunCycleAsync(Ct));
-            Assert.Equal(1, clientCalls.ListCount(wabaA));
+            Assert.Equal(2, clientCalls.ListCount(wabaA));
         }
         finally
         {
@@ -213,7 +222,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
             .Where(state => state.WabaId == wabaA || state.WabaId == wabaB || state.WabaId == wabaC)
             .ToDictionaryAsync(state => state.WabaId, state => state.Status, Ct);
         Assert.Equal(WhatsAppTemplateStatus.Paused, states[wabaA]);
-        Assert.Equal(WhatsAppTemplateStatus.Approved, states[wabaB]);
+        Assert.Equal(WhatsAppTemplateStatus.Pending, states[wabaB]);
         Assert.Equal(WhatsAppTemplateStatus.Rejected, states[wabaC]);
     }
 
@@ -291,7 +300,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
                 services.AddSingleton<IWhatsAppTemplateClient>(client);
             }));
         using var owner = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var rejected = WhatsAppAttentionJourney.NewNumberId();
         var ids = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (var number in new[] { rejected, WhatsAppAttentionJourney.NewNumberId() })
@@ -302,7 +311,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         }
         client.RejectedTokens["waba-" + rejected] = true;
 
-        await SyncOnceAsync(host);
+        await SyncOrganizationAsync(host, tenantId);
 
         var numbers = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync("/api/organization/whatsapp/numbers", Ct), Ct);
         var statuses = numbers.GetProperty("numbers").GetProperty("items").EnumerateArray()
@@ -322,7 +331,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
                 services.AddSingleton<IWhatsAppTemplateClient>(client);
             }));
         using var owner = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var number = WhatsAppAttentionJourney.NewNumberId();
         Guid id;
         using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct))
@@ -341,7 +350,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.Created, reconnected.StatusCode);
         };
 
-        await SyncOnceAsync(host);
+        await SyncOrganizationAsync(host, tenantId);
 
         var row = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/numbers/{id}", Ct), Ct);
         Assert.Equal("Connected", row.GetProperty("status").GetString());
@@ -358,7 +367,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
                 services.AddSingleton<IWhatsAppTemplateClient>(client);
             }));
         using var owner = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var number = WhatsAppAttentionJourney.NewNumberId();
         using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct))
             Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
@@ -366,7 +375,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
 
         // Una plantilla ajena que Meta tenía en la cuenta y ya no lista.
         client.Accounts[waba] = [new("951", "vieja_ajena", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)];
-        await SyncAccountAsync(host, waba);
+        await SyncAccountAsync(host, tenantId, waba);
         client.Accounts[waba] = [];
 
         // Meta arma la lista antes de que exista la plantilla; mientras responde, la persona la crea y su estado se guarda.
@@ -384,7 +393,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
             }, Ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         };
-        await SyncAccountAsync(host, waba);
+        await SyncAccountAsync(host, tenantId, waba);
 
         await using var check = host.Services.CreateAsyncScope();
         var states = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppTemplateState>()
@@ -401,7 +410,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), logs, templates: templates);
         using var owner = WhatsAppAttentionJourney.Client(host);
         using var anonymous = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
 
         var numberA = WhatsAppAttentionJourney.NewNumberId();
         var numberB = WhatsAppAttentionJourney.NewNumberId();
@@ -416,7 +425,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
             new("9901", "promo_segura", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
         ];
         templates.Accounts[wabaB] = [];
-        await SyncOnceAsync(host);
+        await SyncOrganizationAsync(host, tenantId);
 
         // Al crear «Promo Segura» en la Organización, wabaA rechaza por nombre ocupado y wabaB la crea y aprueba.
         templates.CreateFailures[wabaA] = WhatsAppErrors.TemplateNameTaken;
@@ -436,7 +445,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         [
             new("9902", "promo_segura", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
         ];
-        await SyncOnceAsync(host);
+        await SyncOrganizationAsync(host, tenantId);
 
         // El huérfano aprobado en wabaA no cuenta como propio: la plantilla sigue Pending y no puede enviarse desde el chat de numberA.
         var firstDetail = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/templates/{firstId}", Ct), Ct);
@@ -480,7 +489,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
 
         // Mientras Meta sigue fallando el DELETE en wabaA, la sincronización deja Warning y conserva PendingDeletion.
         while (templates.Deleted.TryDequeue(out _)) { }
-        await SyncOnceAsync(host);
+        await SyncOrganizationAsync(host, tenantId);
         Assert.Contains(templates.Deleted, item => item.WabaId == wabaA && item.MetaName == "promo_segura");
         Assert.Contains(logs.Records, record => record.Level == LogLevel.Warning
             && record.Text.Contains("could not be deleted in Meta", StringComparison.Ordinal)
@@ -488,7 +497,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         var stillPending = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/templates/{secondId}", Ct), Ct);
         Assert.Equal("Pending", stillPending.GetProperty("status").GetString());
 
-        // Cuando Meta responde al DELETE, la vuelta siguiente borra el huérfano en wabaA y crea ahí la plantilla nueva.
+        // Cuando Meta responde al DELETE, la misma pasada diaria borra el huérfano en wabaA y crea ahí la plantilla nueva.
         templates.DeleteFailures.Clear();
         templates.CreateFailures.Clear();
         await SyncOnceAsync(host);
@@ -500,7 +509,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         [
             new("9904", "promo_segura", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
         ];
-        await SyncOnceAsync(host);
+        await SyncOrganizationAsync(host, tenantId);
 
         var finallyApproved = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/templates/{secondId}", Ct), Ct);
         Assert.Equal("Approved", finallyApproved.GetProperty("status").GetString());
@@ -508,6 +517,200 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
             $"/api/organization/whatsapp/customers/conversations/{chatId}/templates",
             new { templateId = secondId, variables = new[] { "Ana" } }, Ct))
             Assert.Equal(HttpStatusCode.Created, allowedSend.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_daily_pass_skips_accounts_with_nothing_pending_and_opening_the_screen_syncs_once()
+    {
+        var client = new CountingTemplateClient();
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph(), settings: new Dictionary<string, string>
+        {
+            // La cola de WhatsApp la atiende solo una copia que procesa en segundo plano.
+            ["WhatsApp:ProcessInboundInBackground"] = "true",
+        }).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppTemplateClient>();
+                services.AddSingleton<IWhatsAppTemplateClient>(client);
+            }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(isolated, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var waba = "waba-" + number;
+
+        // Conectar la cuenta pide su sincronización sin esperar la pasada diaria.
+        await ListedAsync(client, waba, 1);
+
+        await SyncOnceAsync(host);
+        Assert.Equal(1, client.ListCount(waba));
+
+        for (var visit = 0; visit < 3; visit++)
+        {
+            using var list = await owner.GetAsync("/api/organization/whatsapp/templates", Ct);
+            Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        }
+
+        await ListedAsync(client, waba, 2);
+        await Task.Delay(500, Ct);
+        Assert.Equal(2, client.ListCount(waba));
+    }
+
+    [Fact]
+    public async Task A_number_disconnected_while_meta_lists_its_account_receives_no_new_template()
+    {
+        var client = new CountingTemplateClient();
+        await using var host = HostWith(factory, client);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (tenantId, _, wabaB) = await TemplateMissingInSecondAccountAsync(factory, host, owner);
+        client.DuringList = async waba =>
+        {
+            if (waba != wabaB) return;
+            await using var scope = host.Services.CreateAsyncScope();
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>()
+                .Where(channel => channel.WabaId == wabaB)
+                .ExecuteUpdateAsync(set => set.SetProperty(channel => channel.Status, WhatsAppNumberStatus.Disconnected), Ct));
+        };
+
+        await SyncOrganizationAsync(host, tenantId);
+
+        Assert.Empty(client.Created);
+    }
+
+    [Fact]
+    public async Task A_passing_error_of_meta_fails_the_message_and_a_rejected_token_does_not()
+    {
+        var client = new CountingTemplateClient();
+        await using var host = HostWith(factory, client);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (tenantId, wabaA, wabaB) = await TemplateMissingInSecondAccountAsync(factory, host, owner);
+
+        client.Unavailable[wabaA] = true;
+        Assert.True((await ConsumeOrganizationAsync(host, tenantId)).IsFailure);
+        // La otra cuenta no espera al reintento.
+        Assert.Contains(wabaB, client.Created);
+
+        client.Unavailable.Clear();
+        client.RejectedTokens[wabaA] = true;
+        await SyncOrganizationAsync(host, tenantId);
+    }
+
+    [Fact]
+    public async Task The_request_claims_only_stale_accounts_and_the_consumer_syncs_only_the_ones_it_carries()
+    {
+        var client = new CountingTemplateClient();
+        await using var host = HostWith(factory, client);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (tenantId, wabaA, wabaB) = await TemplateMissingInSecondAccountAsync(factory, host, owner);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var channel = (await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListTemplateAccountsAsync(false, Ct))
+            .Single(account => account.WabaId == wabaA).ChannelId;
+        Assert.True((await scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<SyncWhatsAppTemplates>>()
+            .ConsumeAsync(new SyncWhatsAppTemplates(tenantId, [channel]), Ct)).IsSuccess);
+        Assert.Equal((1, 0), (client.ListCount(wabaA), client.ListCount(wabaB)));
+
+        var refreshes = scope.ServiceProvider.GetRequiredService<IWhatsAppTemplateRefreshRepository>();
+        var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var fresh = ("waba-fresh-" + Guid.NewGuid().ToString("N"))[..32];
+        var later = ("waba-later-" + Guid.NewGuid().ToString("N"))[..32];
+        IReadOnlyList<string> first = [], second = [];
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            first = await refreshes.TryClaimAsync([fresh], nowUtc, nowUtc.AddMinutes(-10), ct);
+            second = await refreshes.TryClaimAsync([fresh, later], nowUtc, nowUtc.AddMinutes(-10), ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.Equal([fresh], first);
+        Assert.Equal([later], second);
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public async Task A_copy_with_the_inbound_switch_off_does_not_consume_the_template_sync(string processes, bool consumes)
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), settings: new Dictionary<string, string>
+        {
+            ["WhatsApp:ProcessInboundInBackground"] = processes,
+        });
+        using var _ = host.CreateClient();
+
+        var declared = Assert.Single(host.Services.GetServices<QueuedMessageCopySwitch>(),
+            value => value.MessageType == typeof(SyncWhatsAppTemplates));
+        Assert.Equal(consumes, declared.ConsumesHere);
+    }
+
+    private static WebApplicationFactory<Program> HostWith(ApiFactory factory, CountingTemplateClient client,
+        bool processesInBackground = false) =>
+        WhatsAppAttentionJourney.Host(factory, new FakeGraph(), settings: new Dictionary<string, string>
+        {
+            ["WhatsApp:ProcessInboundInBackground"] = processesInBackground ? "true" : "false",
+        }).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppTemplateClient>();
+                services.AddSingleton<IWhatsAppTemplateClient>(client);
+            }));
+
+    /// <summary>Una plantilla que ya está en la cuenta A y falta en la B, con las dos conectadas.</summary>
+    private static async Task<(Guid TenantId, string WabaA, string WabaB)> TemplateMissingInSecondAccountAsync(
+        ApiFactory factory, WebApplicationFactory<Program> host, HttpClient owner)
+    {
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var numberA = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, numberA, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        using (var created = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/templates", new
+        {
+            name = "Aviso Retiro",
+            category = "Utility",
+            language = "es-AR",
+            body = "Hola {{1}}, tu pedido está listo.",
+            variables = new[] { new { label = "nombre", example = "Ana" } },
+        }, Ct))
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var numberB = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, numberB, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var (wabaA, wabaB) = ("waba-" + numberA, "waba-" + numberB);
+        var client = (CountingTemplateClient)host.Services.GetRequiredService<IWhatsAppTemplateClient>();
+        client.Accounts[wabaA] = [new("999", "aviso_retiro", "es_AR", WhatsAppTemplateStatus.Pending, WhatsAppTemplateCategory.Utility, null)];
+        client.Created.Clear();
+        return (tenantId, wabaA, wabaB);
+    }
+
+    [Fact]
+    public async Task The_queue_retries_the_sync_that_meta_did_not_answer()
+    {
+        var client = new CountingTemplateClient();
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var host = HostWith(isolated, client, processesInBackground: true);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(isolated, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        client.Unavailable["waba-" + number] = true;
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        // La segunda llamada a Meta es el reintento de la cola, unos segundos después.
+        await ListedAsync(client, "waba-" + number, 2);
+    }
+
+    private static async Task ListedAsync(CountingTemplateClient client, string wabaId, int times)
+    {
+        var deadline = TimeProvider.System.GetUtcNow().AddSeconds(30);
+        while (client.ListCount(wabaId) < times)
+        {
+            Assert.True(TimeProvider.System.GetUtcNow() < deadline, $"Meta was asked {client.ListCount(wabaId)} times, not {times}.");
+            await Task.Delay(100, Ct);
+        }
     }
 
     /// <summary>
@@ -546,13 +749,27 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
     /// Solo la vuelta de la cuenta, sin la que crea las faltantes: el Meta de prueba acepta crear de nuevo un nombre que ya tiene,
     /// y eso taparía una plantilla propia borrada por la vuelta (el real lo rechaza y la plantilla queda ajena).
     /// </summary>
-    private static async Task SyncAccountAsync(WebApplicationFactory<Program> host, string wabaId)
+    private static async Task SyncAccountAsync(WebApplicationFactory<Program> host, Guid tenantId, string wabaId)
     {
         await using var scope = host.Services.CreateAsyncScope();
-        var account = (await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListAllTemplateAccountsAsync(Ct))
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var account = (await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListTemplateAccountsAsync(false, Ct))
             .First(row => row.WabaId == wabaId);
         var synced = await scope.ServiceProvider.GetRequiredService<IWhatsAppTemplateSyncService>().SyncAccountAsync(account, Ct);
         Assert.True(synced is { IsSuccess: true, Value: true });
+    }
+
+    /// <summary>Lo que pide la pantalla de plantillas: sincronizar las cuentas de la organización aunque no tengan nada pendiente.</summary>
+    internal static async Task SyncOrganizationAsync(WebApplicationFactory<Program> host, Guid tenantId) =>
+        Assert.True((await ConsumeOrganizationAsync(host, tenantId)).IsSuccess);
+
+    private static async Task<Result> ConsumeOrganizationAsync(WebApplicationFactory<Program> host, Guid tenantId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var accounts = await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListTemplateAccountsAsync(false, Ct);
+        return await scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<SyncWhatsAppTemplates>>()
+            .ConsumeAsync(new SyncWhatsAppTemplates(tenantId, [.. accounts.Select(account => account.ChannelId)]), Ct);
     }
 
     private static WhatsAppTemplateSyncJob CreateJob(IServiceProvider services, TimeProvider clock) =>
@@ -597,9 +814,17 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct) =>
             Task.FromResult(Result.Success<int?>(null));
 
-        public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct) =>
-            Task.FromResult(Result.Success(new WhatsAppMetaTemplate("999", submission.MetaName, submission.MetaLanguage,
+        /// <summary>Las cuentas en las que se pidió crear una plantilla.</summary>
+        public ConcurrentQueue<string> Created { get; } = new();
+        /// <summary>Las cuentas cuyo listado falla con un error pasajero de Meta.</summary>
+        public ConcurrentDictionary<string, bool> Unavailable { get; } = new(StringComparer.Ordinal);
+
+        public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct)
+        {
+            Created.Enqueue(wabaId);
+            return Task.FromResult(Result.Success(new WhatsAppMetaTemplate("999", submission.MetaName, submission.MetaLanguage,
                 WhatsAppTemplateStatus.Pending, submission.Category, null)));
+        }
 
         public Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct) =>
             Task.FromResult(Result.Success());
@@ -608,6 +833,8 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         {
             _listCounts.AddOrUpdate(wabaId, 1, static (_, current) => current + 1);
             if (DuringList is { } during) await during(wabaId);
+            if (Unavailable.ContainsKey(wabaId))
+                return Result.Failure<IReadOnlyList<WhatsAppMetaTemplate>>(WhatsAppErrors.NumberMetaRejected("131000"));
             if (RejectedTokens.ContainsKey(wabaId))
                 return Result.Failure<IReadOnlyList<WhatsAppMetaTemplate>>(WhatsAppErrors.NumberMetaRejected("190"));
             return Result.Success(Accounts.TryGetValue(wabaId, out var rows) ? rows : (IReadOnlyList<WhatsAppMetaTemplate>)[]);

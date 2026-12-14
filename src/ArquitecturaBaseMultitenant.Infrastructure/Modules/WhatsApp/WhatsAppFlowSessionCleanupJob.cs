@@ -25,6 +25,7 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
         IReadOnlyList<Guid> tenantIds;
+        TimeProvider clock;
         await using (var discovery = scopes.CreateAsyncScope())
         {
             var discovered = await discovery.ServiceProvider
@@ -37,25 +38,22 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
             }
 
             tenantIds = discovered.Value;
+            clock = discovery.ServiceProvider.GetRequiredService<TimeProvider>();
         }
 
         var cleared = 0;
-        await tenants.RunAsync(tenantIds, async (provider, token) =>
+        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(tenantId => tenants.Lane(tenantId, async (provider, token) =>
         {
-            var service = provider.GetRequiredService<IWhatsAppFlowReplyService>();
-            while (!token.IsCancellationRequested)
+            var batch = await provider.GetRequiredService<IWhatsAppFlowReplyService>().ClearExpiredOffersAsync(token);
+            if (batch.IsFailure)
             {
-                var batch = await service.ClearExpiredOffersAsync(token);
-                if (batch.IsFailure)
-                {
-                    LogFailed(logger, batch.Error.Code);
-                    break;
-                }
-
-                if (batch.Value == 0) break;
-                cleared += batch.Value;
+                LogFailed(logger, batch.Error.Code);
+                return false;
             }
-        }, ct);
+
+            cleared += batch.Value;
+            return batch.Value != 0;
+        }))], ct);
         if (cleared > 0) LogCleared(logger, cleared);
         return cleared;
     }

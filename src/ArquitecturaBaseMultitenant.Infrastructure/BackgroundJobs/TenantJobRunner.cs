@@ -89,6 +89,28 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
         return await job(scope.ServiceProvider, cancellationToken);
     }
 
+    /// <summary>
+    /// El carril de una organización para <see cref="CleanupDrain"/>: cada lote en su scope propio. Una falla se registra con la
+    /// organización y cierra solo su carril.
+    /// </summary>
+    internal CleanupLane Lane(Guid tenantId, Func<IServiceProvider, CancellationToken, Task<bool>> batch)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        return async ct =>
+        {
+            try
+            {
+                return await RunInScopeAsync(tenantId, batch, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                using var _ = BeginTenantScope(logger, tenantId);
+                ExceptionLog.Write(logger, nameof(TenantJobRunner), ex);
+                return false;
+            }
+        };
+    }
+
     /// <summary>Consulta el registro global antes de entrar a un ámbito que exige conocer la clase del tenant.</summary>
     internal async Task<Result> RunInResolvedScopeAsync(Guid? tenantId, Func<IServiceProvider, CancellationToken, Task<Result>> job,
         CancellationToken cancellationToken)

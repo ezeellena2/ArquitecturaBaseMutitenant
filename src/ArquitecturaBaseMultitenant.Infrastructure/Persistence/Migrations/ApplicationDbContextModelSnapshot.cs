@@ -2639,6 +2639,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<long>("ByteLength")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("CleanupAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("CleanupDueAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2689,7 +2697,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"ThumbnailKey\" IS NOT NULL");
 
                     b.HasIndex("ReleasedAtUtc", "Id")
-                        .HasFilter("\"ReleasedAtUtc\" IS NOT NULL");
+                        .HasDatabaseName("IX_PlatformStoredFiles_ReleasedRetryable")
+                        .HasFilter("\"ReleasedAtUtc\" IS NOT NULL AND \"CleanupAttempts\" < 10");
 
                     b.ToTable("PlatformStoredFiles", "platform");
                 });
@@ -2704,6 +2713,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("ByteLength")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("CleanupAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("CleanupDueAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -2758,7 +2775,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"ThumbnailKey\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "ReleasedAtUtc", "Id")
-                        .HasFilter("\"ReleasedAtUtc\" IS NOT NULL");
+                        .HasDatabaseName("IX_StoredFiles_ReleasedRetryable")
+                        .HasFilter("\"ReleasedAtUtc\" IS NOT NULL AND \"CleanupAttempts\" < 10");
 
                     b.ToTable("StoredFiles", "tenant");
                 });
@@ -2919,6 +2937,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "TenantId", "NextAttemptAtUtc" }, "IX_FormActionExecutions_DueWork")
                         .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL");
 
+                    b.HasIndex(new[] { "TenantId", "CreatedAtUtc", "Id" }, "IX_FormActionExecutions_StallPending")
+                        .HasFilter("\"StallNoticedAtUtc\" IS NULL AND \"State\" IN ('Failed', 'Uncertain')");
+
                     b.ToTable("FormActionExecutions", "tenant");
                 });
 
@@ -2994,6 +3015,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ExecutionId", "UserId")
                         .IsUnique()
                         .HasFilter("\"UserId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "TenantId", "ExecutionId" }, "IX_FormActionRecipients_Unresolved")
+                        .HasFilter("\"State\" = 'Failed' OR (\"State\" = 'Unconfirmed' AND \"FailureCode\" IS DISTINCT FROM 'Reviewed')");
 
                     b.ToTable("FormActionRecipients", "tenant");
                 });
@@ -9245,6 +9269,28 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("WhatsAppTemplates", "tenant");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppTemplateRefresh", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WabaId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WabaId")
+                        .IsUnique();
+
+                    b.ToTable("WhatsAppTemplateRefreshes", "identity");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppTemplateState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10031,6 +10077,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreationDate");
+
                     b.HasIndex("ApplicationId", "Status", "Subject", "Type");
 
                     b.ToTable("OpenIddictAuthorizations", "platform");
@@ -10128,6 +10176,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AuthorizationId");
+
+                    b.HasIndex("CreationDate");
 
                     b.HasIndex("ReferenceId")
                         .IsUnique();

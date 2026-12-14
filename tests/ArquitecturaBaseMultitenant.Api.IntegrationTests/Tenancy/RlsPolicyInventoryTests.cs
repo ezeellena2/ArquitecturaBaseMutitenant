@@ -357,6 +357,7 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
             case ("tenant.WhatsAppBroadcasts", "whatsapp_broadcast_discovery"):
             case ("tenant.WhatsAppBroadcastRecipients", "whatsapp_broadcast_discovery"):
             case ("tenant.WhatsAppFlowBindings", "whatsapp_flow_deprecation_discovery"):
+            case ("tenant.WhatsAppTemplates", "whatsapp_missing_template_discovery"):
             case ("tenant.AssistantConversations", "assistant_retention_discovery"):
             case ("tenant.AssistantConversationActivities", "assistant_retention_discovery"):
             case ("tenant.AssistantAttachments", "assistant_retention_discovery"):
