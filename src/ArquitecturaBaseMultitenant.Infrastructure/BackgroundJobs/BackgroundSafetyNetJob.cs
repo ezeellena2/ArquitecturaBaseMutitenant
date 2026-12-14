@@ -18,16 +18,16 @@ internal sealed class BackgroundSafetyNetJob(
     public static string Cron => "*/15 * * * *";
 
     public Task RunAsync(CancellationToken cancellationToken) =>
-        ExecuteAsync(isStartup: false, cancellationToken);
+        ExecuteAsync(startedAtUtc: null, cancellationToken);
 
-    internal async Task ExecuteAsync(bool isStartup, CancellationToken cancellationToken)
+    internal async Task ExecuteAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
         foreach (var participant in participants)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                await participant.RunAsync(isStartup, cancellationToken);
+                await participant.RunAsync(startedAtUtc, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {

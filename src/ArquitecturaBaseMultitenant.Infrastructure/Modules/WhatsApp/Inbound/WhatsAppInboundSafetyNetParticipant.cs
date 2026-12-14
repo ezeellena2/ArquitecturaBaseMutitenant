@@ -21,9 +21,9 @@ internal sealed partial class WhatsAppInboundSafetyNetParticipant(
     TimeProvider clock,
     ILogger<WhatsAppInboundSafetyNetParticipant> logger) : IBackgroundSafetyNetParticipant
 {
-    public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
+    public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
-        _ = isStartup;
+        _ = startedAtUtc;
         if (!options.Value.ProcessInboundInBackground || !await keyRings.AllMatchAsync(cancellationToken))
         {
             return;

@@ -21,11 +21,11 @@ internal sealed partial class AssistantTurnSafetyNetParticipant(
     private static readonly TimeSpan MinimumAge = TimeSpan.FromMinutes(1);
     private const int BatchSize = AssistantTechnicalLimits.TurnsPerCopy * 10;
 
-    public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
+    public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var createdBeforeUtc = isStartup ? nowUtc : nowUtc - MinimumAge;
+        var createdBeforeUtc = startedAtUtc ?? nowUtc - MinimumAge;
         var repository = scope.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
         var rescuableIds = await repository.ListRescuableIdsAsync(nowUtc, createdBeforeUtc, BatchSize, cancellationToken);
         if (rescuableIds.Count == 0

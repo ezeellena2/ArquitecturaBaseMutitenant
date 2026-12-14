@@ -115,9 +115,9 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
 
         internal void Release() => released.TrySetResult();
 
-        public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
+        public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
         {
-            if (!isStartup) return;
+            if (startedAtUtc is null) return;
             Interlocked.Increment(ref runs);
             entered.TrySetResult();
             await released.Task.WaitAsync(cancellationToken);

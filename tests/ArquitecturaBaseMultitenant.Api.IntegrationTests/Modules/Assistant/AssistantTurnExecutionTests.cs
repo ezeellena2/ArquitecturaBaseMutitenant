@@ -180,6 +180,22 @@ public sealed class AssistantTurnExecutionTests
             Assert.True(updated.IsSuccess, updated.Error.Code);
         }
 
+        // El despertador de una copia que arrancó antes de que se crearan los dos turnos no los toca: los atiende la copia
+        // viva que ya recibía pedidos mientras el despertador corría (KAN-712). Solo rescata lo anterior a su arranque.
+        // Ninguna copia consume todavía, así que lo que encolara quedaría en la cola.
+        await using (var startupScope = session.Host.Services.CreateAsyncScope())
+        {
+            var startedAtUtc = startupScope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddMinutes(-5);
+            await ActivatorUtilities.CreateInstance<AssistantTurnSafetyNetParticipant>(startupScope.ServiceProvider)
+                .RunAsync(startedAtUtc, Ct);
+            var queued = await startupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
+                .SqlQuery<int>($"""
+                    SELECT ((SELECT count(*) FROM messaging.wolverine_queue_assistant)
+                        + (SELECT count(*) FROM messaging.wolverine_outgoing_envelopes))::int AS "Value"
+                    """).SingleAsync(Ct);
+            Assert.Equal(0, queued);
+        }
+
         await using var consumerReplica = session.Replica();
         using var _ = consumerReplica.CreateClient();
 
@@ -191,7 +207,7 @@ public sealed class AssistantTurnExecutionTests
         await using (var rescueScope = session.Host.Services.CreateAsyncScope())
         {
             await ActivatorUtilities.CreateInstance<AssistantTurnSafetyNetParticipant>(rescueScope.ServiceProvider)
-                .RunAsync(isStartup: false, Ct);
+                .RunAsync(startedAtUtc: null, Ct);
         }
 
         await WaitForTurnCompleteAsync(consumerReplica.Services, pendingTurnId);
