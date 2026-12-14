@@ -61,7 +61,7 @@ En local todo lo levanta Aspire: un solo comando arranca PostgreSQL y Redis en c
 - **Sin Docker abierto**, PostgreSQL y Redis no arrancan y la Api queda esperándolos.
 - **Sin los tres parámetros de la base**, Aspire no puede armar las cadenas de conexión. No está comprobado si el panel los pide o si el recurso queda sin arrancar: cargalos antes.
 - **Sin un secreto obligatorio de la Api**, la Api no arranca y el log nombra la clave. La lista completa está en [Qué frena el arranque](arranque.md).
-- **El certificado de .NET no cubre `localtest.me`.** El navegador puede advertir que el sitio no es seguro. Para evitarlo hace falta un certificado de desarrollo propio que cubra `localtest.me` y `*.localtest.me`.
+- **El certificado de .NET no cubre `localtest.me`.** En Windows, al levantar el front con Aspire en desarrollo, Vite busca `%LOCALAPPDATA%\ArquitecturaBaseMultitenant\https\localtest.me.pfx`. Usá un certificado de servidor de confianza para `localtest.me` y `*.localtest.me` (un nivel de subdominios). El PFX incluye la clave privada, con contraseña vacía. Guardalo fuera del repo, con acceso solo para tu usuario. Confiá únicamente en la parte pública del certificado local que generaste. Para renovarlo, reemplazá el PFX, actualizá la confianza y reiniciá Aspire. Sin ese archivo o en el recorrido aislado, se conserva el certificado de Aspire.
 - **Si entrás por `localhost`** en lugar de `localtest.me`, el front muestra «Esta página no está disponible»: solo reconoce el host del issuer.
 
 ## Dónde está en el código
