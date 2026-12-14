@@ -43,6 +43,7 @@
 - `BannedSymbols.txt` (E12): las cachés en memoria rompen el build.
 - `DistributedCacheTests` (E9): un commit se lee en la otra copia sin esperar, un rollback no avanza nada, una carga que cruza un commit no guarda lo viejo y sin Redis se responde con `/health` en Degraded.
 - `CacheKeyScopeTests` (E2): cada clave lleva su alcance.
+- `NetworkFaultTests` (E18, KAN-729): con Redis vivo pero 5 s tarde, el pedido responde desde PostgreSQL dentro de sus timeouts de operación.
 - `PermissionInclusionAdversarialTests` (E12): la caché de permisos conserva un código que solo conoce la versión siguiente.
 
 ## Detalle
