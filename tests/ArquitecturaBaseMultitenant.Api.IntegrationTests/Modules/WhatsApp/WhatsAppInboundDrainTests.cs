@@ -90,12 +90,23 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
             stopwatch.Elapsed < SignalBound,
             $"La entrada del webhook tardó {stopwatch.Elapsed.TotalMilliseconds:F0} ms; por la señal debía procesarse en menos de {SignalBound.TotalSeconds:F0} s.");
 
-        await using var verify = host.Services.CreateAsyncScope();
-        var row = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
-            .Set<WhatsAppMessage>()
-            .AsNoTracking()
-            .SingleAsync(message => message.PhoneNumberId == phoneNumberId && message.Wamid == measuredWamid, Ct);
-        Assert.NotNull(row.ProcessedAtUtc);
+        // El consumidor avisa antes de que el drenaje confirme la marca de procesado: se espera la marca, con el mismo tope.
+        var processedBy = Stopwatch.StartNew();
+        DateTime? processedAtUtc;
+        do
+        {
+            await using var verify = host.Services.CreateAsyncScope();
+            processedAtUtc = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .Set<WhatsAppMessage>()
+                .AsNoTracking()
+                .Where(message => message.PhoneNumberId == phoneNumberId && message.Wamid == measuredWamid)
+                .Select(message => message.ProcessedAtUtc)
+                .SingleAsync(Ct);
+            if (processedAtUtc is null) await Task.Delay(50, Ct);
+        }
+        while (processedAtUtc is null && processedBy.Elapsed < SignalBound);
+
+        Assert.NotNull(processedAtUtc);
     }
 
     [Fact]
