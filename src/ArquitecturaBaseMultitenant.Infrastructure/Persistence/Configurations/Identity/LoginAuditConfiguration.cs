@@ -15,7 +15,9 @@ internal sealed class LoginAuditConfiguration : IEntityTypeConfiguration<LoginAu
         builder.HasKey(audit => audit.Id);
         builder.Property(audit => audit.Method).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(audit => audit.FailureCode).HasMaxLength(TextLimits.ShortName);
-        builder.HasIndex(audit => new { audit.UserId, audit.OccurredAtUtc });
+        // El último ingreso de una cuenta ordena por fecha y Id: con el Id en la clave, la búsqueda por cuenta no ordena nada y
+        // PostgreSQL nunca prefiere recorrer todo IX_LoginAudits_OccurredAtUtc_Id hacia atrás (KAN-852).
+        builder.HasIndex(audit => new { audit.UserId, audit.OccurredAtUtc, audit.Id });
         builder.HasIndex(audit => new { audit.OccurredAtUtc, audit.Id });
         builder.HasOne<Infrastructure.Identity.ApplicationUser>().WithMany()
             .HasForeignKey(audit => audit.UserId).OnDelete(DeleteBehavior.Restrict);

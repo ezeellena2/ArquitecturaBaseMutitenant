@@ -65,6 +65,64 @@ public sealed class GrowingTableIndexPlanTests(ApiFactory factory)
             """), Growing, Indexed));
     }
 
+    // KAN-852: el mismo EXISTS correlacionado sale fila por fila (la igualdad con la fila de afuera queda en el filtro) o con una
+    // tabla hash (la columna pasa a ser la salida de la subconsulta), según las estadísticas. Las dos dan el mismo veredicto.
+    [Theory]
+    [InlineData("EntityId", false)]
+    [InlineData("ActorId", true)]
+    public void A_correlated_exists_gets_the_same_verdict_hashed_or_row_by_row(string key, bool fullRead)
+    {
+        const string tenant = "(a.\\\"TenantId\\\" = '00000000-0000-0000-0000-000000000001'::uuid)";
+        var rowByRow = Plan($$"""
+            {"Node Type": "Index Scan", "Relation Name": "Roles", "Schema": "tenant", "Alias": "r",
+             "Filter": "(EXISTS(SubPlan 1))", "Plans": [
+              {"Node Type": "Index Scan", "Parent Relationship": "SubPlan", "Subplan Name": "SubPlan 1",
+               "Relation Name": "AuditEntries", "Schema": "tenant", "Alias": "a", "Index Cond": "{{tenant}}",
+               "Filter": "(((a.\"ActorKind\")::text = 'User'::text) AND (a.\"{{key}}\" = r.\"Id\"))"}]}
+            """);
+        var hashed = Plan($$"""
+            {"Node Type": "Index Scan", "Relation Name": "Roles", "Schema": "tenant", "Alias": "r",
+             "Filter": "(ANY (r.\"Id\" = (hashed SubPlan 2).col1))", "Plans": [
+              {"Node Type": "Result", "Parent Relationship": "SubPlan", "Subplan Name": "SubPlan 2", "Output": ["a.\"{{key}}\""],
+               "Plans": [
+                {"Node Type": "Index Scan", "Parent Relationship": "Outer", "Relation Name": "AuditEntries", "Schema": "tenant",
+                 "Alias": "a", "Output": ["a.\"Id\"", "a.\"{{key}}\""], "Index Cond": "{{tenant}}",
+                 "Filter": "((a.\"ActorKind\")::text = 'User'::text)"}]}]}
+            """);
+
+        string[] expected = fullRead ? [Audit] : [];
+        Assert.Equal(expected, GrowingTableIndexPlan.FullReads(rowByRow, Growing, Indexed));
+        Assert.Equal(expected, GrowingTableIndexPlan.FullReads(hashed, Growing, Indexed));
+    }
+
+    [Fact]
+    public void Comparing_with_a_hash_table_is_not_an_index_lookup()
+    {
+        Assert.Equal([Audit], GrowingTableIndexPlan.FullReads(Plan("""
+            {"Node Type": "Index Scan", "Relation Name": "AuditEntries", "Schema": "tenant", "Alias": "a",
+             "Index Cond": "(a.\"TenantId\" = '00000000-0000-0000-0000-000000000001'::uuid)",
+             "Filter": "(((a.\"ActorKind\")::text = 'User'::text) OR (ANY (a.\"EntityId\" = (hashed SubPlan 3).col1)))"}
+            """), Growing, Indexed));
+    }
+
+    // Un único «cuando hay valor» (TenantId, ExecutionId, UserId) WHERE UserId IS NOT NULL no sirve a buscar por ExecutionId sola.
+    [Fact]
+    public async Task A_partial_index_that_needs_a_later_key_column_does_not_serve_the_earlier_one()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, Guid.NewGuid(), ct);
+        await using (var create = new NpgsqlCommand("""
+            CREATE TEMP TABLE "Kan852Recipients" ("TenantId" uuid, "ExecutionId" uuid, "UserId" uuid, "OutboxMessageId" uuid);
+            CREATE UNIQUE INDEX ON "Kan852Recipients" ("TenantId", "ExecutionId", "UserId") WHERE "UserId" IS NOT NULL;
+            CREATE INDEX ON "Kan852Recipients" ("TenantId", "OutboxMessageId") WHERE "OutboxMessageId" IS NOT NULL;
+            """, connection)) await create.ExecuteNonQueryAsync(ct);
+
+        var indexed = await RequestSqlRecorder.IndexedColumnsAsync(connection, null, ct);
+
+        var columns = Assert.Single(indexed, entry => entry.Key.EndsWith(".\"Kan852Recipients\"", StringComparison.Ordinal)).Value;
+        Assert.Equal(["OutboxMessageId"], columns);
+    }
+
     /// <summary>Las lecturas enteras del 2026-12-13. La línea base solo puede sacar entradas de acá.</summary>
     private static readonly Dictionary<string, string[]> Frozen = new(StringComparer.Ordinal)
     {
