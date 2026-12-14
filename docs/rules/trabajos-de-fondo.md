@@ -38,6 +38,7 @@
 - `DrainGateTests` (E17, KAN-422), `OutboxDrainSignalTests` (E17, KAN-401), `OutboxRescueTests` (E17, KAN-401), `FormPublicationExecutionTests` (E17, KAN-427)
 - `ScheduledJobDiscoveryArchitectureTests` (E18), `ScheduledJobFrequencyArchitectureTests` (E18), `ExternalWaitQueueTests` (KAN-469), `QueueDurationMixTests` (KAN-699) y `BannedSymbols.txt` (E18)
 - `QueuedMessageFairnessArchitectureTests` (E17, KAN-669) y `WhatsAppChatMediaFairnessTests` (E17, KAN-669)
+- `NetworkFaultTests` (E18, KAN-729): un mensaje cuyo commit llegó y cuya respuesta se perdió se reintenta sin repetir el efecto; `OutboxDispatcherTests` (E18, KAN-729): un proveedor que no contesta se corta a su plazo sin tener la fila y el siguiente sale.
 
 ## Detalle
 [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) · [concurrencia](concurrencia.md) · [guardado](guardado.md) · [multitenancy](multitenancy.md)

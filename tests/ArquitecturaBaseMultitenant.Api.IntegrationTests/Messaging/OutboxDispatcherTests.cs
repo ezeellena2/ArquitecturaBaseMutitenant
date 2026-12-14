@@ -16,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
@@ -222,6 +223,78 @@ public sealed class OutboxDispatcherTests(ApiFactory factory)
 
         var saved = await context.OutboxMessages.AsNoTracking().SingleAsync(message => message.Id == id, Ct);
         Assert.Equal(clock.GetUtcNow().UtcDateTime.AddSeconds(30), saved.NextAttemptAtUtc);
+    }
+
+    /// <summary>
+    /// KAN-729: un proveedor (Meta, correo) que no contesta nunca. Mientras espera, la reserva ya está confirmada y nadie tiene
+    /// la fila tomada; a los <see cref="OutboxOptions.DeliveryTimeoutSeconds"/> del canal se corta, queda «Sin confirmar»
+    /// (ADR 0066) y el mensaje siguiente del mismo canal sale.
+    /// </summary>
+    [Fact]
+    public async Task A_provider_that_never_answers_is_cut_at_its_delivery_timeout_without_holding_the_row_and_the_next_goes_out()
+    {
+        using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var context = services.GetRequiredService<ApplicationDbContext>();
+        var unitOfWork = services.GetRequiredService<IUnitOfWork>();
+        var protector = CreateProtector();
+        var clock = CreateClock();
+        var channel = "hung-" + Guid.NewGuid().ToString("N");
+        var hung = await SeedAsync(context, unitOfWork, protector, "hung", clock, Ct, channel);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var next = await SeedAsync(context, unitOfWork, protector, "next", clock, Ct, channel);
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var sender = new TestSender
+        {
+            Key = channel,
+            DuringSend = async ct =>
+            {
+                if (Interlocked.Increment(ref calls) > 1) return;
+                waiting.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            },
+        };
+        var dispatcher = CreateDispatcher(services, protector, clock);
+
+        var first = dispatcher.DispatchOnceAsync([sender], Ct);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.True(await RowIsFreeAsync(hung), "The row stays locked while the provider does not answer.");
+        clock.Advance(TimeSpan.FromSeconds(new OutboxOptions().DeliveryTimeoutSeconds));
+
+        Assert.Equal(1, (await first.WaitAsync(TimeSpan.FromSeconds(10), Ct)).Value);
+        var saved = await context.OutboxMessages.AsNoTracking().SingleAsync(message => message.Id == hung, Ct);
+        Assert.Equal(OutboxStatus.Uncertain, saved.Status);
+        Assert.Equal(OutboxDeliveryProcessor.TransportFailedCode, saved.LastErrorCode);
+        Assert.Equal(1, (await dispatcher.DispatchOnceAsync([sender], Ct)).Value);
+        Assert.Equal(OutboxStatus.Sent, (await context.OutboxMessages.AsNoTracking()
+            .SingleAsync(message => message.Id == next, Ct)).Status);
+    }
+
+    /// <summary>Si otra sesión puede tomar la fila sin esperar: ninguna transacción del despacho la tiene.</summary>
+    private async Task<bool> RowIsFreeAsync(Guid id)
+    {
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(factory.BootstrapConnectionString)
+        {
+            Database = factory.DatabaseName,
+            Pooling = false,
+        }.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using var command = new NpgsqlCommand(
+            """SELECT "Id" FROM platform."OutboxMessages" WHERE "Id" = @id AND "LeaseId" IS NOT NULL FOR UPDATE NOWAIT""",
+            connection, transaction);
+        command.Parameters.AddWithValue("id", id);
+        try
+        {
+            // La fila reservada aparece (la reserva se confirmó) y se toma sin esperar.
+            return await command.ExecuteScalarAsync(Ct) is Guid;
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.LockNotAvailable)
+        {
+            return false;
+        }
     }
 
     [Fact]

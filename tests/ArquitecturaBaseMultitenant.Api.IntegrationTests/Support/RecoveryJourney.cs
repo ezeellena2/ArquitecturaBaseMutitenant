@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Npgsql;
 
@@ -8,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// <summary>Registra un pedido de «Recuperar mi cuenta» por la API pública, como lo haría la pantalla.</summary>
 internal static class RecoveryJourney
 {
-    internal static async Task SubmitAsync(ApiFactory factory, HttpClient client, string newEmail,
+    internal static async Task SubmitAsync(WebApplicationFactory<Program> factory, HttpClient client, string newEmail,
         string previousEmail, CancellationToken ct)
     {
         var nonce = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));

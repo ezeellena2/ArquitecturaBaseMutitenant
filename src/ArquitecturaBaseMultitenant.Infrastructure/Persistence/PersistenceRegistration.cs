@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
 using ArquitecturaBaseMultitenant.Infrastructure.RequestContext;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -57,6 +58,23 @@ internal static class PersistenceRegistration
         return services.BuildServiceProvider();
     }
 
+    /// <summary>Los interceptores del contexto, en el orden en que corren.</summary>
+    private static IInterceptor[] Interceptors(IServiceProvider provider) =>
+    [
+        provider.GetRequiredService<TenantConnectionInterceptor>(),
+        // Una conexión rota vacía los pools: las quietas no le fallan al pedido siguiente (KAN-729).
+        provider.GetRequiredService<BrokenConnectionPoolInterceptor>(),
+        provider.GetRequiredService<TenantStampInterceptor>(),
+        provider.GetRequiredService<SoftDeleteInterceptor>(),
+        provider.GetRequiredService<AuditableEntityInterceptor>(),
+        provider.GetRequiredService<AuditTrailInterceptor>(),
+        // Últimos: ven las filas ya selladas y avanzan sus generaciones en la transacción (ADR 0052).
+        provider.GetRequiredService<CacheTagCollector>(),
+        provider.GetRequiredService<CacheGenerationInterceptor>(),
+        // Lo que un helper dejó para después del commit (AGENTS.md, regla 2).
+        provider.GetRequiredService<AfterCommitInterceptor>(),
+    ];
+
     public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddHttpContextAccessor();
@@ -78,6 +96,7 @@ internal static class PersistenceRegistration
         services.TryAddScoped<ICurrentUser, SystemCurrentUser>();
         services.TryAddScoped<IRequestInfo, SystemCurrentUser>();
         services.AddScoped<TenantConnectionInterceptor>();
+        services.AddSingleton<BrokenConnectionPoolInterceptor>();
         services.AddScoped<TenantStampInterceptor>();
         services.AddScoped<SoftDeleteInterceptor>();
         services.AddScoped<AuditableEntityInterceptor>();
@@ -99,17 +118,7 @@ internal static class PersistenceRegistration
             var connections = provider.GetRequiredService<DatabaseConnections>();
             options.UseNpgsql(CacheReadScope.IsActive ? connections.Cache : connections.App)
                 .UseOpenIddict<Guid>()
-                .AddInterceptors(
-                    provider.GetRequiredService<TenantConnectionInterceptor>(),
-                    provider.GetRequiredService<TenantStampInterceptor>(),
-                    provider.GetRequiredService<SoftDeleteInterceptor>(),
-                    provider.GetRequiredService<AuditableEntityInterceptor>(),
-                    provider.GetRequiredService<AuditTrailInterceptor>(),
-                    // Últimos: ven las filas ya selladas y avanzan sus generaciones en la transacción (ADR 0052).
-                    provider.GetRequiredService<CacheTagCollector>(),
-                    provider.GetRequiredService<CacheGenerationInterceptor>(),
-                    // Lo que un helper dejó para después del commit (AGENTS.md, regla 2).
-                    provider.GetRequiredService<AfterCommitInterceptor>());
+                .AddInterceptors(Interceptors(provider));
         });
         services.AddScoped<RecentPlatformProofContext>();
         services.AddScoped<IRecentPlatformProofContext>(provider => provider.GetRequiredService<RecentPlatformProofContext>());
