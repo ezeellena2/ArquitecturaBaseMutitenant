@@ -6,7 +6,8 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Declara el trabajo durable de WhatsApp y reserva su propia cola para las descargas de adjuntos (ADR 0076 §4).
+/// Declara el trabajo durable de WhatsApp y sus colas (ADR 0076 §4): las descargas y los avisos en <c>whatsapp</c>, el bot en
+/// <c>whatsappassistant</c> y las transcripciones en la suya (KAN-706), con turno por organización lo que llega en ráfaga (ADR 0080).
 /// </summary>
 internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContributor
 {
@@ -21,6 +22,41 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
     internal const int ChatMediaFilesPerTurn = 5;
 
     internal static readonly TimeSpan ChatMediaTurnDuration = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// El tramo del turno del asistente: 5 ráfagas o 30 s. El plazo del turno (5 min) deja terminar la ráfaga que empezó a
+    /// tiempo, que espera a la IA hasta 2 minutos.
+    /// </summary>
+    internal const int AssistantBurstsPerTurn = 5;
+
+    /// <summary>
+    /// Los turnos del bot de una misma organización a la vez (KAN-706): una persona espera la respuesta, así que 50 chats a la
+    /// vez no se contestan en serie. Queda por debajo del paralelismo de <c>whatsappassistant</c>
+    /// (<see cref="WhatsAppModule.AssistantParallelMessages"/>), para que una organización nunca ocupe todos los lugares de la copia.
+    /// </summary>
+    internal const int AssistantLanesPerOrganization = 4;
+
+    internal static readonly TimeSpan AssistantTurnDuration = TimeSpan.FromSeconds(30);
+
+    internal static readonly TimeSpan AssistantTurnTimeout = TimeSpan.FromMinutes(5);
+
+    /// <summary>El tramo de las transcripciones: 3 audios o 30 s; cada una puede tardar hasta 2 minutos.</summary>
+    internal const int AudiosPerTurn = 3;
+
+    internal static readonly TimeSpan TranscriptionTurnDuration = TimeSpan.FromSeconds(30);
+
+    internal static readonly TimeSpan TranscriptionTurnTimeout = TimeSpan.FromMinutes(5);
+
+    /// <summary>El tramo de las copias de avisos: 20 avisos o 10 s; cada copia es una escritura en la base.</summary>
+    internal const int NoticesPerTurn = 20;
+
+    internal static readonly TimeSpan NoticeTurnDuration = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Los sobres por ítem que publica la versión anterior durante un despliegue (ADR 0060): esta versión los atiende de a uno
+    /// y ya no los publica; se borran en el despliegue siguiente.
+    /// </summary>
+    private const string LegacyEnvelope = "Sobre por ítem de la versión anterior durante el despliegue (ADR 0060): esta versión ya no lo publica, publica el turno de la organización (ADR 0080, KAN-705 y KAN-706).";
 
     public IEnumerable<QueuedMessageDefinition> Messages { get; } =
     [
@@ -44,14 +80,24 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             queue: WhatsAppModule.InboundQueueName,
             executionTimeout: TimeSpan.FromMinutes(3),
             fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; la entrada se drena por lotes acotados.")),
+        QueuedMessageDefinition.For<RunWhatsAppAssistantTurns>(
+            "whatsapp.run-assistant-turns", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
+            executionTimeout: AssistantTurnTimeout,
+            fairness: QueuedMessageFairness.PerOrganizationTurn(AssistantBurstsPerTurn, AssistantTurnDuration, DefaultRetries,
+                typeof(WhatsAppChat)).WithLanesPerOrganization(AssistantLanesPerOrganization)) with { ResolvesTenantKind = true },
         QueuedMessageDefinition.For<RunWhatsAppAssistantTurn>(
             "whatsapp.run-assistant-turn", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: TimeSpan.FromMinutes(2),
-            fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por ráfaga de cada chat: con muchos chats a la vez, una organización lo manda en ráfaga aunque tenga tope diario; pasa a turno en KAN-705 (ADR 0080).")),
+            fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)),
+        QueuedMessageDefinition.For<TranscribeWhatsAppChatAudios>(
+            "whatsapp.transcribe-chat-audios", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.TranscriptionQueueName,
+            executionTimeout: TranscriptionTurnTimeout,
+            fairness: QueuedMessageFairness.PerOrganizationTurn(AudiosPerTurn, TranscriptionTurnDuration, DefaultRetries,
+                typeof(WhatsAppChatMessage))) with { ResolvesTenantKind = true },
         QueuedMessageDefinition.For<TranscribeWhatsAppChatAudio>(
             "whatsapp.transcribe-chat-audio", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: TimeSpan.FromMinutes(2),
-            fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por audio entrante: una organización lo recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")),
+            fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)),
         QueuedMessageDefinition.For<PrepareWhatsAppFormDocument>("whatsapp.prepare-form-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
@@ -74,14 +120,18 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             DefaultRetries,
             requiresKeyRing: true,
             allowsSystemRouting: true,
-            fairness: QueuedMessageFairness.PerItemUntilTurn("Una por respuesta de Flow que Meta perdió: una falla del proveedor la trae en ráfaga para una organización; pasa a turno en KAN-705 (ADR 0080).")),
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Una por respuesta de Flow que Meta perdió: una falla del proveedor la trae en ráfaga para una organización. Su recibo es un WhatsAppMessage global, cuyos Attempts y NextAttemptAtUtc son del envío: pasa a turno cuando tenga una fila propia de la organización (KAN-705, ADR 0080).")),
         QueuedMessageDefinition.For<CheckWhatsAppWaitingNotices>(
             "whatsapp.check-waiting-notices",
             DefaultRetries,
             requiresKeyRing: true,
             fairness: QueuedMessageFairness.Bounded("Una señal por organización, agendada una vez por vencimiento; los avisos salen por el outbox.")),
+        QueuedMessageDefinition.For<CopyWhatsAppFormActionNotices>(
+            "whatsapp.copy-form-action-notices", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
+            fairness: QueuedMessageFairness.PerOrganizationTurn(NoticesPerTurn, NoticeTurnDuration, DefaultRetries,
+                typeof(WhatsAppChatMessage))) with { ResolvesTenantKind = true },
         QueuedMessageDefinition.For<CopyWhatsAppFormActionNotice>(
             "whatsapp.copy-form-action-notice", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
-            fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por aviso de cada acción de una respuesta: una organización lo manda en ráfaga; pasa a turno en KAN-705 (ADR 0080).")),
+            fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)),
     ];
 }

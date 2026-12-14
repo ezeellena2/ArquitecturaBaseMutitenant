@@ -153,7 +153,9 @@ public sealed partial class OutboxExpirationTests
             []);
         await drain.DrainAsync(Ct);
 
-        Assert.Equal(1, meta.Calls);
+        // The drain also sends what other tests of the shared host left pending: count only this test's numbers.
+        Assert.Equal(1, meta.CallsTo("50000299"));
+        Assert.Equal(0, meta.CallsTo("50000201") + meta.CallsTo("50000202") + meta.CallsTo("50000203"));
 
         await using (var verifyPlatform = host.Services.CreateAsyncScope())
         {
@@ -194,17 +196,19 @@ public sealed partial class OutboxExpirationTests
 
     private sealed class OkMetaHandler : HttpMessageHandler
     {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _bodies = new();
         private int _calls;
 
-        public int Calls => _calls;
+        public int CallsTo(string numberPart) => _bodies.Count(body => body.Contains(numberPart, StringComparison.Ordinal));
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            _bodies.Enqueue(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
             var index = Interlocked.Increment(ref _calls);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent($"{{\"messages\":[{{\"id\":\"wamid.exp.valid.{index}\"}}]}}"),
-            });
+            };
         }
     }
 }

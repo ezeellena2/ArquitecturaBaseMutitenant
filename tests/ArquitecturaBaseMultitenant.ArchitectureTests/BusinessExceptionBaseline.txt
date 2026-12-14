@@ -68,7 +68,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormsMembersh
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialAuditWriter.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialWriter.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAssistantActionWriter.cs | 1
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAssistantTurnService.cs | 2
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAssistantTurnService.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAttentionService.cs | 2
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAuthoringButtonWriter.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppBotResolver.cs | 2

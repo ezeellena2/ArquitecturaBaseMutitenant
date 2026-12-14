@@ -41,6 +41,10 @@ internal sealed class WhatsAppChatConfiguration : IEntityTypeConfiguration<Whats
         builder.HasIndex(value => new { value.TenantId, value.LastMessageAtUtc, value.Id })
             .HasDatabaseName("IX_WhatsAppChats_RetainedPreview")
             .HasFilter("\"LastMessagePreview\" IS NOT NULL");
+        // ADR 0080 (KAN-705): las ráfagas que esperan el turno del asistente de su organización y el rescate; CONCURRENTLY en
+        // migración (WhatsAppTurnIndexes).
+        builder.HasIndex(value => new { value.TenantId, value.NextAttemptAtUtc }, "IX_WhatsAppChats_DueAssistantBursts")
+            .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL AND \"AssistantBurstMessageId\" IS NOT NULL");
         builder.HasOne<WhatsAppCustomer>().WithMany().HasForeignKey(value => new { value.TenantId, value.CustomerId }).OnDelete(DeleteBehavior.Cascade);
     }
 }

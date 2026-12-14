@@ -29,6 +29,9 @@ public sealed partial class TenantScopeUsageTests
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowDeprecationJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowSessionCleanupJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppTemplateSyncJob");
+        // KAN-705 y KAN-706 (ADR 0080 §4): reencola los turnos perdidos del asistente, de las transcripciones y de las copias
+        // de avisos, solo en las organizaciones que descubre con vencidos.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppTurnRescueJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppWaitingNoticeJob");
     }
 }

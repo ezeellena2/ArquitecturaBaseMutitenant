@@ -11,7 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppFormActionNoticeIssuer(IWhatsAppFormActionReader reader, IWhatsAppChatRepository chats,
-    WhatsAppFormActionTargetResolver targets, WhatsAppFormActionPayloadBuilder payloads, IOutbox outbox, IMessageQueue queue,
+    WhatsAppFormActionTargetResolver targets, WhatsAppFormActionPayloadBuilder payloads, IOutbox outbox, IOrganizationTurnQueue turns,
     WhatsAppLiveNoticeIssuer notices, TimeProvider clock)
 {
     internal async Task<Result<StructuredActionReceipt>> IssueAsync(StructuredActionMessage message, Guid organization, CancellationToken ct)
@@ -34,8 +34,9 @@ internal sealed class WhatsAppFormActionNoticeIssuer(IWhatsAppFormActionReader r
             message.Document is not null, route.Location?.AccountId, nowUtc, message.Notice?.FormName, message.Notice?.Stalled == true);
         chats.Add(saved);
         chat.RecordNotice(nowUtc, route.Location is null ? text : null);
-        if (chat.Inbox == WhatsAppInbox.Customers && route.Location is null)
-            await queue.SendAsync(new CopyWhatsAppFormActionNotice(organization, saved.Id), ct);
+        // La copia a la conversación vinculada espera en el aviso; en la cola va un solo turno por organización (ADR 0080).
+        if (chat.Inbox == WhatsAppInbox.Customers && route.Location is null && saved.AwaitNoticeCopy(nowUtc))
+            await turns.TrySendAsync(id => new CopyWhatsAppFormActionNotices(organization, id), TimeSpan.Zero, ct);
         await notices.ChatAsync(chat, ct);
         return new StructuredActionReceipt(message.Key, outboxId, route.Location?.AccountId ?? message.Document?.LocationAccountId);
     }

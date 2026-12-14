@@ -31,7 +31,8 @@ flowchart LR
 | Cola `files` | 2 | el borrado de archivos liberados (`KAN-698`) | 60 s |
 | Cola `whatsapp` | 2 | descargas de adjuntos del chat, copia de avisos de formularios, disparo de difusiones y retiro de Flows | 60 s |
 | Cola `whatsappinbound` | 1 (`WhatsApp:ProcessInboundInBackground` la apaga) | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 60 s |
-| Cola `whatsappassistant` | 2 | IA y audios del chat de WhatsApp, y documentos que llegan por el chat | 60 s |
+| Cola `whatsappassistant` | 8 | el bot del chat de WhatsApp, con turno por organización en 4 carriles (`KAN-705`), y documentos que llegan por el chat | 60 s |
+| Cola `whatsapptranscription` | 2 | los audios del chat de WhatsApp, con turno por organización (`KAN-706`) | 60 s |
 | Cola `formpublications` | 1, en serie (`Forms:PublicationWorkerEnabled` la apaga) | las publicaciones de Formularios (`KAN-699`) | 60 s |
 | Cola `forms` | 2 (`Forms:ActionWorkerEnabled` la apaga) | acciones y documentos de Formularios | 60 s |
 | Cola `assistant` | 25 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente, con lugares por organización y por clave de Plataforma (`KAN-708`) | 60 s |
@@ -54,10 +55,10 @@ flowchart LR
 | `whatsapp.check-flow-deprecation` | `whatsapp` | 2 min | retirar una versión de formulario publicada como Flow |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
 | `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar |
-| `whatsapp.download-chat-media` | `whatsapp` | 2 min | un turno para descargar los adjuntos pendientes del chat |
-| `whatsapp.copy-form-action-notice` | `whatsapp` | 60 s | el aviso de una acción de formulario |
-| `whatsapp.run-assistant-turn` | `whatsappassistant` | 2 min | cada mensaje del chat (agrupa la ráfaga) |
-| `whatsapp.transcribe-chat-audio` | `whatsappassistant` | 2 min | cada audio del chat |
+| `whatsapp.download-chat-media` | `whatsapp` | 2 min | cada adjunto que llega al chat |
+| `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
+| `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
+| `whatsapp.transcribe-chat-audios` | `whatsapptranscription`, turno por organización | 5 min | los audios pendientes de una organización, de a 3 (`KAN-706`) |
 | `whatsapp.prepare-form-document` | `whatsappassistant` | 60 s | un documento que llega por el chat para un formulario |
 | `forms.execute-publication` | `formpublications` | 30 min | publicar una versión de formulario |
 | `forms.execute-action` | `forms`, turno por organización | 5 min (`KAN-701`) | las acciones pendientes de una organización, de a 10 o 30 s, con su consulta en duda y su aviso de trabada (`KAN-700`) |
@@ -87,6 +88,7 @@ flowchart LR
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales y elimina devoluciones antiguas de integraciones | `IntegrationCredentialExpiryJob` |
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | avanza las difusiones pendientes | `WhatsAppBroadcastJob` |
+| `whatsapp.turn-rescue` | `*/5 * * * *` | encola el turno de las organizaciones con un audio, una ráfaga o un aviso vencido hace más de 2 min y sin turno vigente | `WhatsAppTurnRescueJob` |
 | `whatsapp.chat-media-rescue` | `*/5 * * * *` | recupera turnos perdidos de descarga de archivos de chat | `WhatsAppChatMediaRescueJob` |
 | `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
 | `whatsapp.template-sync` | `55 * * * *` | cada hora consulta las plantillas de las cuentas no desconectadas, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |

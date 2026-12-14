@@ -18,7 +18,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/Plat
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppAssistantActionRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppBroadcastRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChatFileRepository.cs | 2
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChatRepository.cs | 3
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChatRepository.cs | 4
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppConversationLinkRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppCustomerRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppFlowBindingReader.cs | 1

@@ -8,4 +8,10 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messag
 public interface IOrganizationTurnMessage : IQueuedMessage
 {
     Guid? TurnId { get; }
+
+    /// <summary>
+    /// El carril del turno, cuando el mensaje declara más de uno por organización
+    /// (<see cref="Models.Messaging.QueuedMessageFairness.LanesPerOrganization"/>); 0 en los de un solo carril.
+    /// </summary>
+    int Lane => 0;
 }

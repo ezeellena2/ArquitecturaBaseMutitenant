@@ -31,6 +31,11 @@ public sealed class CustomWorkTableTests
         "ArquitecturaBaseMultitenant.Domain.WhatsApp.PlatformWhatsAppChatFile",
         // KAN-700: las acciones de las respuestas de Formularios, ítems del turno forms.execute-action.
         "ArquitecturaBaseMultitenant.Domain.Forms.FormActionExecution",
+        // KAN-705 y KAN-706: la ráfaga pendiente del chat, ítem del turno whatsapp.run-assistant-turns.
+        "ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChat",
+        // KAN-705 y KAN-706: el audio que espera su transcripción y el aviso que espera su copia, ítems de los turnos
+        // whatsapp.transcribe-chat-audios y whatsapp.copy-form-action-notices.
+        "ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppChatMessage",
     };
 
     [Fact]

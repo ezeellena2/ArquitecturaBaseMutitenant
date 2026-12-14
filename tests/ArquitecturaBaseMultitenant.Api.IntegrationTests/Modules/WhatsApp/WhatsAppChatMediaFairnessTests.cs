@@ -75,7 +75,7 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
         // El turno vigente, con el lugar de Acme tomado por otra copia, termina sin trabajar ni volver a encolar, y suelta su
         // marca: la cadena la sigue quien tiene el lugar, o el rescate.
         var requests = transport.Requests;
-        await using (var slot = await host.Services.GetRequiredService<IExclusiveSlots>().TryTakeAsync("turn:whatsapp", acme, Ct))
+        await using (var slot = await host.Services.GetRequiredService<IExclusiveSlots>().TryTakeAsync("turn:whatsapp:whatsapp.download-chat-media", acme, Ct))
         {
             Assert.NotNull(slot);
             Assert.True((await ChatMediaTurns.RunQueuedAsync(host, acme, Ct)).IsSuccess);

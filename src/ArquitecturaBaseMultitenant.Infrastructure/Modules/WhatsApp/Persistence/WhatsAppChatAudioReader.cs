@@ -34,4 +34,11 @@ internal sealed class WhatsAppChatAudioReader(ApplicationDbContext db, ITenantCo
             .Select(message => (Guid?)message.Id).FirstOrDefaultAsync(ct);
         return latest == messageId;
     }
+
+    public Task<Guid?> FindChatIdAsync(Guid messageId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return db.Set<WhatsAppChatMessage>().AsNoTracking().Where(message => message.TenantId == tenantId && message.Id == messageId)
+            .Select(message => (Guid?)message.ChatId).SingleOrDefaultAsync(ct);
+    }
 }

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -349,6 +350,14 @@ public sealed class WhatsAppAttentionParityUnitTests
 
     private sealed class RecordingChatRepository(FakeUnitOfWork unitOfWork) : IWhatsAppChatRepository
     {
+        public Task<WhatsAppChatMessage?> GetMessageForUpdateAsync(Guid messageId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<OrganizationTurnItem?> ClaimNextDueAsync(WhatsAppTurnItemKind kind, DateTime nowUtc, DateTime claimedUntilUtc,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<DateTime?> FindNextDueAtUtcAsync(WhatsAppTurnItemKind kind, CancellationToken ct) => throw new NotSupportedException();
+
         public int LockCalls { get; private set; }
         public Action? DeactivateAfterLock { get; init; }
 

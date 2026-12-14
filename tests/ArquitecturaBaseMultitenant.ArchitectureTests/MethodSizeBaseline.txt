@@ -92,7 +92,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFo
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFormSendService.cs | WhatsAppFormSendService.ListFormsAsync(WhatsAppInbox, Guid, WhatsAppSendableFormListRequest, CancellationToken) | - | 73
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppOrganizationInboundWriter.cs | WhatsAppOrganizationInboundWriter.ConsumeAsync(WhatsAppInboundContext, CancellationToken) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppStructuredFormChannel.cs | WhatsAppStructuredFormChannel.ExecuteBindingAsync(WhatsAppFlowBindingRow, string, WhatsAppBuiltFlow, CancellationToken) | 30 | 123
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/WhatsAppModule.cs | WhatsAppModule.AddWhatsAppModule(IServiceCollection) | - | 240
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/WhatsAppModule.cs | WhatsAppModule.AddWhatsAppModule(IServiceCollection) | - | 233
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/AuthRegistration.cs | AuthRegistration.AddAuth(IServiceCollection) | - | 62
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/GoogleAccountResolver.cs | GoogleAccountResolver.ResolveAsync(ExternalSignInRequest, ExternalLogin?, PersonalSpaceDraft?, CancellationToken) | - | 77
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/LoginVerifier.cs | LoginVerifier.VerifyAsync(VerifyLoginCodeRequest, LoginCodeDestination, AccessSelectionRequest?, LoginInvitationsContext?, CancellationToken) | 28 | -
@@ -143,7 +143,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Webhook/WhatsApp
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppCloudClient.FormNotices.cs | WhatsAppCloudClient.CheckFormNoticeAsync(IServiceProvider, Guid, WhatsAppOutboundMessage, WhatsAppOutboundFormNotice, WhatsAppSendingChannelRow, CancellationToken) | 33 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppFlowClient.cs | WhatsAppFlowClient.DownloadAndHashFlowAssetAsync(string, string, CancellationToken) | - | 71
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppGraphClient.cs | WhatsAppGraphClient.StartSignupAsync(WhatsAppSignupInput, Func<IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlySet<string>>>, CancellationToken) | - | 65
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs | WhatsAppInfrastructureModule.AddWhatsAppModule(IServiceCollection, IConfiguration) | - | 156
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs | WhatsAppInfrastructureModule.AddWhatsAppModule(IServiceCollection, IConfiguration) | - | 154
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptionsValidator.cs | WhatsAppOptionsValidator.Validate(string?, WhatsAppOptions) | 38 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Interceptors/AuditTrailInterceptor.cs | AuditTrailInterceptor.PrepareAuditEntries(DbContext, IReadOnlyCollection<RoleAssignmentTrail.RoleSetChange>, IReadOnlyDictionary<Guid, string>) | - | 63
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/PersistenceRegistration.cs | PersistenceRegistration.AddPersistence(IServiceCollection, IConfiguration) | - | 148
