@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Rls;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,27 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 public sealed partial class ConnectionBudgetTests(ApiFactory factory)
 {
     static partial void VerifyFormsPool(IServiceProvider scopedProvider);
+
+    [Fact]
+    public async Task Startup_role_validation_does_not_leave_an_extra_pool_per_replica()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var runtime = new NpgsqlConnectionStringBuilder(factory.RuntimeConnectionString)
+        {
+            Pooling = true,
+            ApplicationName = $"role-check-{Guid.NewGuid():N}"
+        };
+        await RuntimeRoleValidator.ValidateAsync(runtime.ConnectionString, ct);
+        await using var admin = new NpgsqlConnection(factory.AdminConnectionString);
+        await admin.OpenAsync(ct);
+        await using var sessions = new NpgsqlCommand("""
+            SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND application_name=$1
+            """, admin);
+        sessions.Parameters.AddWithValue(runtime.ApplicationName);
+        // El servidor puede tardar en retirar el backend que acaba de cerrar.
+        for (var i = 0; i < 20 && await sessions.ExecuteScalarAsync(ct) is not 0L; i++) await Task.Delay(50, ct);
+        Assert.Equal(0L, await sessions.ExecuteScalarAsync(ct));
+    }
 
     [Fact]
     public async Task Effective_connection_pools_follow_adr_0076_budget_across_all_usages()

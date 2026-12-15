@@ -281,37 +281,15 @@ public sealed class FileTransportCutoverTests
         var (publisherDb, receiverDb) = await CreateRolesAsync(app, ct);
 
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        await using var broker = new ContainerBuilder("rabbitmq:4.4")
-            .WithEnvironment("RABBITMQ_DEFAULT_USER", "files")
-            .WithEnvironment("RABBITMQ_DEFAULT_PASS", password)
-            .WithPortBinding(5672, true)
-            .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Server startup complete")).Build();
-        await broker.StartAsync(ct);
-        var factory = new ConnectionFactory
-        {
-            AutomaticRecoveryEnabled = false,
-            UserName = "files",
-            Password = password,
-            HostName = broker.Hostname,
-            Port = broker.GetMappedPublicPort(5672)
-        };
+        await using var broker = BuildBroker(password);
+        var factory = await StartBrokerAsync(broker, password, ct);
         await using var connection = await factory.CreateConnectionAsync(ct);
-        await using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
-        await channel.QueueDeclareAsync("failed.files", true, false, false,
-            new Dictionary<string, object?> { ["x-queue-type"] = "quorum" }, cancellationToken: ct);
-        await channel.QueueDeclareAsync("dispatch.files", true, false, false, new Dictionary<string, object?>
-        {
-            ["x-queue-type"] = "quorum",
-            ["x-overflow"] = "reject-publish",
-            ["x-dead-letter-exchange"] = "",
-            ["x-dead-letter-routing-key"] = "failed.files",
-            ["x-dead-letter-strategy"] = "at-least-once"
-        }, cancellationToken: ct);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
 
         stop.CancelAfter(TimeSpan.FromSeconds(90));
         var metrics = new DispatchMetrics(services.GetRequiredService<IMeterFactory>());
         var clock = TimeProvider.System;
-        await using var database = NpgsqlDataSource.Create(receiverDb);
+        await using var database = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(receiverDb));
         var receiver = new DispatchReceiver(database,
             new DispatchMessageReader(services.GetRequiredService<QueuedMessageCatalog>()),
             services.GetRequiredService<QueuedMessageRunner>(), clock, services.GetRequiredService<IOptions<QueueOptions>>());
@@ -498,6 +476,151 @@ public sealed class FileTransportCutoverTests
     {
         await using var command = admin.CreateCommand("INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local')");
         await command.ExecuteNonQueryAsync(ct);
+    }
+
+    [Fact]
+    public async Task Empty_replacement_broker_recovers_only_selected_open_file_events_after_reversal()
+    {
+        var test = TestContext.Current.CancellationToken;
+        await using var app = ApiFactory.WithOwnServer();
+        await app.InitializeAsync();
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices));
+        var services = host.Services;
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, test);
+        var (publisherDb, receiverDb) = await CreateRolesAsync(app, test);
+        var metrics = new DispatchMetrics(services.GetRequiredService<IMeterFactory>());
+        await using var db = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(receiverDb));
+        var receiver = new DispatchReceiver(db, new DispatchMessageReader(services.GetRequiredService<QueuedMessageCatalog>()),
+            services.GetRequiredService<QueuedMessageRunner>(), TimeProvider.System, services.GetRequiredService<IOptions<QueueOptions>>());
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(test);
+        stop.CancelAfter(TimeSpan.FromSeconds(120));
+        var ct = stop.Token;
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        var samples = new List<Sample>();
+        for (var i = 0; i < 6; i++) samples.Add(await ReleaseAsync(services, TimeSpan.Zero, ct));
+        var ids = new List<Guid>();
+        foreach (var sample in samples)
+        {
+            await using var member = admin.CreateCommand("SELECT event_id FROM dispatch.file_members WHERE file_id=$1");
+            member.Parameters.AddWithValue(sample.Id);
+            ids.Add(Assert.IsType<Guid>(await member.ExecuteScalarAsync(ct)));
+        }
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        await using (var lost = BuildBroker(password))
+        {
+            var old = await StartBrokerAsync(lost, password, ct);
+            using var first = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var sending = new DispatchPublisher(publisherDb, "local", old, TimeProvider.System, metrics).RunAsync(first.Token);
+            try
+            {
+                await WaitForAsync(admin, "SELECT count(*)=6 FROM dispatch.dispatch_events WHERE published_at IS NOT NULL", sending, ct);
+                Assert.Equal(1, await SwitchAsync(admin, 2, ct));
+                await Assert.ThrowsAsync<PostgresException>(() => RecoverAsync([ids[0]]));
+            }
+            finally
+            {
+                await first.CancelAsync();
+                await sending;
+            }
+        }
+
+        // PostgreSQL conserva seis confirmaciones, pero ya no existe el contenedor que las emitió.
+        await using var seed = admin.CreateCommand("""
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,status,not_before,resolved_at,attempt_token,lease_expires_at)
+            SELECT e.origin,e.effect_key,e.revision,s.status,
+                CASE WHEN s.status='ready' THEN clock_timestamp()+interval '4 seconds' END,
+                CASE WHEN s.status IN ('done','failed') THEN clock_timestamp() END,
+                CASE WHEN s.status='sending' THEN gen_random_uuid() END,
+                CASE WHEN s.status='sending' THEN clock_timestamp()+interval '1 hour' END
+            FROM unnest($1::uuid[],ARRAY['ready','review','failed','done','sending']) s(id,status)
+            JOIN dispatch.dispatch_events e ON e.event_id=s.id
+            """);
+        seed.Parameters.AddWithValue(ids.Skip(1).ToArray());
+        Assert.Equal(5, await seed.ExecuteNonQueryAsync(ct));
+
+        await using var replacement = BuildBroker(password);
+        var fresh = await StartBrokerAsync(replacement, password, ct);
+        await using var connection = await fresh.CreateConnectionAsync(ct);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
+        Assert.Null(await channel.BasicGetAsync("dispatch.files", true, ct));
+        foreach (var blocked in ids.Skip(2))
+            await Assert.ThrowsAsync<PostgresException>(() => RecoverAsync([ids[0], blocked]));
+        await Assert.ThrowsAsync<PostgresException>(() => RecoverAsync([ids[0]], 1));
+        await using var pending = admin.CreateCommand("SELECT count(*) FROM dispatch.dispatch_events WHERE published_at IS NULL");
+        Assert.Equal(0L, await pending.ExecuteScalarAsync(ct));
+        await RecoverAsync([ids[0], ids[1]]);
+        Assert.Equal(2L, await pending.ExecuteScalarAsync(ct));
+        await Assert.ThrowsAsync<PostgresException>(() => RecoverAsync([ids[0]]));
+        var publishing = new DispatchPublisher(publisherDb, "local", fresh, TimeProvider.System, metrics).RunAsync(ct);
+        var consuming = new DispatchSubscription(fresh, metrics, TimeProvider.System)
+            .RunAsync("local", "files", 2, receiver.ReceiveAsync, ct);
+        try
+        {
+            await WaitForAsync(admin, """
+                SELECT count(*)=2 FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
+                WHERE e.published_by=2 AND e.attempts=2 AND f.status='done' AND f.attempts=1
+                """, consuming, ct);
+            for (var i = 0; i < samples.Count; i++) await AssertFileAsync(services, samples[i], i >= 2, ct);
+            Assert.Equal(0u, await channel.MessageCountAsync("failed.files", ct));
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await Task.WhenAll(publishing, consuming);
+        }
+
+        async Task RecoverAsync(Guid[] selected, int offset = 0)
+        {
+            await using var session = await admin.OpenConnectionAsync(ct);
+            await using var tx = await session.BeginTransactionAsync(ct);
+            await using var manifest = new NpgsqlCommand("""
+                CREATE TEMP TABLE files_to_recover ON COMMIT DROP AS
+                SELECT origin,lineage_id,generation+$2 AS generation,unnest($1::uuid[]) AS event_id
+                FROM dispatch.dispatch_owner WHERE origin='local'
+                """, session);
+            manifest.Parameters.AddWithValue(selected);
+            manifest.Parameters.AddWithValue(offset);
+            await manifest.ExecuteNonQueryAsync(ct);
+            var script = Path.Combine(AppContext.BaseDirectory, "despliegue", "recuperar-archivos.sql");
+            await using var recovery = new NpgsqlCommand(await File.ReadAllTextAsync(script, ct), session);
+            await recovery.ExecuteNonQueryAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+    }
+
+    private static DotNet.Testcontainers.Containers.IContainer BuildBroker(string password) =>
+        new ContainerBuilder("rabbitmq:4.4")
+            .WithEnvironment("RABBITMQ_DEFAULT_USER", "files")
+            .WithEnvironment("RABBITMQ_DEFAULT_PASS", password)
+            .WithPortBinding(5672, true)
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Server startup complete")).Build();
+
+    private static async Task<ConnectionFactory> StartBrokerAsync(
+        DotNet.Testcontainers.Containers.IContainer broker, string password, CancellationToken ct)
+    {
+        await broker.StartAsync(ct);
+        var factory = new ConnectionFactory
+        {
+            AutomaticRecoveryEnabled = false,
+            UserName = "files",
+            Password = password,
+            HostName = broker.Hostname,
+            Port = broker.GetMappedPublicPort(5672)
+        };
+        await using var connection = await factory.CreateConnectionAsync(ct);
+        await using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
+        await channel.QueueDeclareAsync("failed.files", true, false, false,
+            new Dictionary<string, object?> { ["x-queue-type"] = "quorum" }, cancellationToken: ct);
+        await channel.QueueDeclareAsync("dispatch.files", true, false, false, new Dictionary<string, object?>
+        {
+            ["x-queue-type"] = "quorum",
+            ["x-overflow"] = "reject-publish",
+            ["x-dead-letter-exchange"] = "",
+            ["x-dead-letter-routing-key"] = "failed.files",
+            ["x-dead-letter-strategy"] = "at-least-once"
+        }, cancellationToken: ct);
+        return factory;
     }
 
     private sealed record Sample(Guid Id, string Key);

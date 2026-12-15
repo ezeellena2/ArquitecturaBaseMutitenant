@@ -1,6 +1,6 @@
 # E10 · Mensajería por eventos
 
-**Estado:** M2 en curso. Lotes de archivos implementados y probados en dos versiones locales. Faltan resolver B7 y verificar la operación en destino antes del corte. Wolverine conserva todo el tráfico. Se retira al completar el traspaso, llevando las reglas a las fichas vivas. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [ADR 0083](../decisions/0083-transporte-rabbitmq.md) · [Arranque y copias](2026-10-16-etapa-10-arranque-y-copias.md) · [Almacenamiento híbrido](2026-12-12-etapa-10-almacenamiento-hibrido.md).
+**Estado:** M2 en curso. Lotes de archivos implementados y probados en dos versiones locales. El perfil B7 y la recuperación con broker vacío se probaron en local. Falta verificar la operación en destino antes del corte. Wolverine conserva todo el tráfico. Se retira al completar el traspaso, llevando las reglas a las fichas vivas. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [ADR 0083](../decisions/0083-transporte-rabbitmq.md) · [Arranque y copias](2026-10-16-etapa-10-arranque-y-copias.md) · [Almacenamiento híbrido](2026-12-12-etapa-10-almacenamiento-hibrido.md).
 
 ## Forma de trabajo y contrato
 
@@ -33,7 +33,7 @@ En el esquema privado `dispatch` de cada base operativa, el titular se identific
 | M2.4 | Investigación local completa. Corregida la reserva del receptor. Prototipo de agrupación medido en laboratorio. | `DispatchReceiverTests` fuerza el cruce con la confirmación y los cambios de datos. De 20 reentregas en 20 envíos a cero. Lote de 100 con vínculo por ID en 110 ms frente a 1.674 ms en serie. Se probó fallo de uno, rescate tras reversión, orden repetida y pérdida del ACK tras el cierre. |
 | M2.5 | Implementada. `FileDispatchBatches` conserva el contrato v1 y los encargos históricos. | Cruces N y N+1 en ambos sentidos, arranque de N tras revertir, 101 archivos concurrentes de organización, varios fallos, reentrega tras perder el ACK y conciliación explícita ante interrupción. El Down rechaza perder vínculos. |
 | M2.5.1 | Implementada y probada en local. Recuperación de borrados y guardado parcial de confirmaciones. | Interrupción, vencimiento, agotamiento y cierre con entregas activas. Tras cortar el broker o detener el publicador con cinco confirmaciones, el relevo completó diez entregas para diez IDs. |
-| M2.6 | Pendiente. Preparación operativa de archivos. | Resolver B7 con los pools efectivos, verificar permisos y topología en destino, ensayar mezcla de organizaciones con volumen y restauración. Definir conciliación de reservas inciertas y fallidos. Retirar lectores antiguos antes de habilitar el tráfico. |
+| M2.6 | Parcial. [Perfil B1ms y recuperación por manifiesto](../despliegue/base-de-datos.md#perfil-opcional-de-b1ms-durante-la-convivencia) probados localmente. | Dos procesos con 35 plazas, caída con pérdida del broker, rechazo de manifiestos obsoletos y relevo con los IDs originales. Faltan permisos y topología en destino, carga entre organizaciones con almacenamiento remoto, prueba de restauración y conciliación de fallidos. Retirar lectores antiguos antes de habilitar tráfico. |
 | M2–M4 | Traspasar archivos, Formularios y las familias restantes por dependencia. | Antes de cada corte, comprobar 101 acciones, continuidad de turnos Redis, productor sin drenaje local, reactivación de WhatsApp, recuperación de respuesta pagada y pausa de difusiones vencidas según corresponda. |
 | J1–J3, I1–I2 y R1–R3 | Sustituir despertares por eventos, medir en despliegue, retirar estructuras anteriores al final. | Mantener limpiezas, medir reposo, latencia, recuperación y costo. B7 ya asigna 35 conexiones durante convivencia. Presupuestar toda sesión y pool adicional antes de activarlos. |
 
@@ -56,6 +56,6 @@ Completar una vuelta de organizaciones antes de repetir. Evitar que la última p
 
 **Contrato.** Verificá la paridad contra los contribuidores y el aislamiento antes de implementar. No cambies OpenAPI ni el front.
 
-**Back.** Prepará M2.6 con prueba dirigida primero y build de solución. Conservá Wolverine como único productor activo en la aplicación hasta verificar el corte y la vuelta atrás en destino. Usá solo bases descartables y proveedores simulados. Ante un fallo mantené el dueño anterior.
+**Back.** Completá la validación operativa pendiente de M2.6. Medí las esperas de App y Cache, las demoras con un worker de Hangfire y el total de conexiones durante la convivencia. Conservá Wolverine como único productor activo en la aplicación hasta verificar el corte y la vuelta atrás en destino. Usá solo bases descartables y proveedores simulados. Ante un fallo mantené el dueño anterior.
 
 **Revisión.** Contrastá el diff con ADR 0083, la matriz anterior y las reglas de migración, RLS, concurrencia y trabajos de fondo. Diferenciá lo ejecutado de lo pendiente. No declarar el traspaso hasta verificar convivencia y recuperación por efecto.

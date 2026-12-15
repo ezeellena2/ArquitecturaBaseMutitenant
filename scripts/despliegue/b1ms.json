@@ -1,0 +1,8 @@
+{
+  "Database:Pools:App": 4,
+  "Database:Pools:Cache": 1,
+  "Database:Pools:Messaging": 4,
+  "Database:Pools:Jobs": 2,
+  "Database:Pools:Health": 1,
+  "ScheduledJobs:WorkerCount": 1
+}

@@ -15,7 +15,7 @@ public static class RuntimeRoleValidator
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        await using var connection = new NpgsqlConnection(connectionString);
+        await using var connection = DatabaseConnections.ForRoleValidation(connectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand("""
             SELECT r.rolname, r.rolsuper, r.rolbypassrls, r.rolcreatedb, r.rolcreaterole,

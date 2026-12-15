@@ -23,6 +23,62 @@ La Api recibe solo la cadena de `mt_app` (`ConnectionStrings:appdb`). En Develop
 
 Cada copia de la Api arma cinco pools sobre la misma cadena, con un nombre de aplicación propio para verlos en `pg_stat_activity`: `App` 10, `Cache` 4, `Messaging` 4, `Jobs` 2 y `Health` 1, o sea 21 conexiones con pool. Además abre una conexión sin pool por cada trabajo programado que corre, para su lock. Los topes se cambian con `Database:Pools:*` (ver [Referencia](referencia.md)). Al calcular cuántas copias entran en un servidor, sumá las conexiones de todas las copias y de las dos versiones que conviven durante un despliegue.
 
+## Perfil opcional de B1ms durante la convivencia
+
+[El perfil de B7](../../scripts/despliegue/b1ms.json) contiene sobreescrituras de configuración para una base y una copia de la API por versión. La aplicación no lo carga automáticamente. En el despliegue, convertir cada par en una variable de entorno, reemplazando cada `:` de la clave por `__`. Aplicarlo a **ambas revisiones** antes de habilitar el transporte. Si la anterior usa los valores generales, recalcular la suma y detener el corte si excede la capacidad.
+
+| Concepto por proceso | Sesiones |
+|---|---:|
+| Aplicación 4, caché 1, Wolverine 4, Hangfire 2 y salud 1 | 12 |
+| Un worker de Hangfire con su lock | 1 |
+| Validación de rol al arrancar, sin pool antes de iniciar los servicios | 0 permanentes |
+| Publicador activo o en espera y un pool de recepción de archivos compartido por la copia | 2 |
+
+El límite proyectado es **2 × 15 + 3 = 33**, incluidas tres plazas para migración, administración y diagnóstico. Quedan dos plazas de margen sobre las 35 de usuario. El validador de rol cierra su sesión al terminar. Una versión antigua que conserve esa conexión ocupa una plaza adicional. Contar también monitores y herramientas de operación. Para la cadena original usar un solo servidor con mínimo de pool cero. Evitar procesos adicionales, otra versión simultánea u otros destinos en el mismo servidor sin rehacer el cálculo. El perfil reduce concurrencia. Vigilar esperas de entrada a transacciones y caché, ejecución de jobs, tiempos de respuesta y errores de conexión. `DeploymentConfigurationTests` controla el perfil declarado. Comprobar también las variables efectivas y las [reservas del servidor](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-limits) antes de cada corte.
+
+```sql
+SELECT current_setting('max_connections')::int
+     - current_setting('reserved_connections')::int
+     - current_setting('superuser_reserved_connections')::int AS disponibles_para_usuarios;
+```
+
+## Recuperación manual de archivos si se pierde RabbitMQ
+
+Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un reinicio con disco conservado usa el relevo normal. Volver la ruta de altas a Wolverine mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.
+
+1. Aislar el broker perdido y revocar el acceso de los procesos anteriores. Detener todas las suscripciones y publicadores del origen, incluidos suplentes. Comprobar que la ruta `files` esté en Wolverine y que el origen siga asignado. Si queda alguna copia antigua activa, frenar.
+2. Preparar el broker vacío con sus permisos, las colas quorum `dispatch.files` y `failed.files`, rechazo al llenarse y transferencia a fallidos al menos una vez. Verificar publicación, consumo y diferidos en un entorno aislado. Inventariar también los fallidos en el respaldo o registro operativo. El outbox no reconstruye el contenido perdido de una cola de fallidos.
+3. Contrastar cada ID con su última revisión, miembros, organización, archivos liberados y efectos antes de autorizarlo. Guardar el manifiesto y la generación observada fuera del repositorio. Ejemplo de inventario de **solo lectura** para el origen elegido.
+
+```sql
+SELECT o.origin, o.lineage_id, o.generation, e.event_id, e.revision, e.tenant_id,
+       coalesce(m.file_id,e.effect_key) AS file_id, e.published_at, e.quarantined,
+       f.status, f.lease_expires_at, e.delivery_at, f.not_before
+FROM dispatch.dispatch_owner o
+JOIN dispatch.dispatch_events e USING (origin)
+LEFT JOIN dispatch.dispatch_effects f USING (origin,effect_key,revision)
+LEFT JOIN dispatch.file_members m ON m.event_id=e.event_id
+WHERE o.origin = '<origen>' AND e.contract='files.delete-stored-files'
+ORDER BY e.event_id, file_id;
+```
+
+4. Como dueño de la base, en una sola sesión de psql desde la raíz del back, reemplazar los marcadores por los valores **ya revisados**. Autorizar entre 1 y 100 eventos por transacción. Ante un error, ejecutar `ROLLBACK` y rehacer el inventario. La API nunca recibe este privilegio.
+
+```sql
+\set ON_ERROR_STOP on
+BEGIN;
+CREATE TEMP TABLE files_to_recover ON COMMIT DROP AS
+SELECT '<origen>'::text AS origin, '<linaje>'::uuid AS lineage_id,
+       <generacion>::bigint AS generation, unnest(ARRAY['<evento>']::uuid[]) AS event_id;
+\i scripts/despliegue/recuperar-archivos.sql
+SELECT e.event_id, e.published_at, e.published_by
+FROM dispatch.dispatch_events e JOIN pg_temp.files_to_recover i USING (origin,event_id);
+-- Si coinciden los IDs autorizados y ambas marcas son nulas, ejecutar COMMIT. Si hay dudas, ROLLBACK.
+```
+
+5. El [script](../../scripts/despliegue/recuperar-archivos.sql) exige el origen, linaje y generación correctos. Solo reabre publicaciones confirmadas del contrato v1 sin efecto, en estado `ready` o con reserva de borrado vencida. Conserva los IDs, las fechas, los intentos, las revisiones y la ruta. Un ID repetido, inválido o inelegible aborta todo el grupo. Los eventos sin publicar siguen en el outbox. Esperar las reservas vigentes y conciliar por separado la cuarentena, los fallidos y los casos en revisión.
+6. Arrancar publicador y receptor compatibles contra el broker nuevo. El publicador lee al adquirir la titularidad. Verificar por ID la publicación, el estado de negocio y los archivos restantes antes de volver a habilitar altas. Mantener aislado el broker anterior. Este procedimiento no autoriza repetir envíos de WhatsApp, correo o IA.
+
 ## Cómo se aplican las migraciones hoy
 
 **En Development** lo hace la Api al arrancar, antes de atender (`DatabaseBootstrapExtensions.BootstrapAsync`):

@@ -67,15 +67,11 @@ Lo que la base dejó para el apagado y las dos versiones está en el [backlog](.
 
 ### 3.3 La cuenta de conexiones (B7)
 
-Cada copia abre hasta 21 conexiones con pool (App 10, Cache 4, Messaging 4, Jobs 2, Health 1) y hasta 2 sin pool de los locks de Hangfire (`ScheduledJobs:WorkerCount`): 23. La B1ms admite 50, con unas 35 para usuarios ([límites](https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-limits)). En un despliegue conviven dos versiones, y el migrador y el administrador también conectan.
+Los valores generales permiten 21 conexiones de pool por proceso y dos locks de Hangfire. Con publicador y una sesión de recepción por copia proyectan 2 × (21 + 2 + 2) + 3 = 53. Antes de M2.6 el validador de rol podía dejar otra conexión abierta por proceso, elevando la proyección a 55. La B1ms ofrece por defecto [35 plazas de usuario](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-limits).
 
-- **La regla:** `(copias máximas × 2 versiones) × conexiones por copia + 3 ≤ conexiones de usuario de la base`.
-- **Con B1ms y 2 copias como máximo:** 4 × 8 + 3 = 35, o sea **8 conexiones por copia**. No alcanza con Wolverine Balanced (que usa el pool de Messaging para LISTEN, el liderazgo y los listeners) y Hangfire. **Decisión:**
-  - **una sola copia** (`maxReplicas: 1`) mientras la base sea B1ms: 2 × 23 + 3 = 49 no entra, así que además se bajan los pools a App 6, Cache 2, Messaging 4, Jobs 2, Health 1 = 15, más 2 sin pool = 17; 2 × 17 + 3 = 37, apenas arriba: Cache baja a 1 y da 35;
-  - **pasar a B2s** (más conexiones) antes de habilitar una segunda copia; el costo se suma en la cotización y lo decide el usuario.
-- Antes de activar `files`, sumar a B7 las conexiones del transporte durante la convivencia. Con los límites del [ensayo M2.3](2026-12-15-etapa-10-mensajeria.md) hay una sesión dedicada y hasta dos de recepción adicionales por copia. Dos versiones dan 2 × (16 + 3) + 3 = 41 frente al presupuesto de 35. Ajustar y probar el máximo efectivo antes del corte, incluidos los recursos sin pool.
-- Pendiente implementar `DeploymentConfigurationTests` para calcular la regla con los valores reales de `appsettings.Production.json` y fallar si se pasa.
-- La I1 lo mide con carga y un despliegue en curso.
+- Aplicar el [perfil opcional B1ms](../despliegue/base-de-datos.md#perfil-opcional-de-b1ms-durante-la-convivencia) a ambas revisiones. Una sola réplica por revisión y como máximo dos simultáneas en el servidor. App 4, Cache 1, Messaging 4, Jobs 2, Health 1 y un lock de Hangfire. El validador libera la sesión al terminar. Con publicador y receptor de archivos da 2 × (12 + 1 + 2) + 3 = 33. Los tres lugares compartidos cubren operación, migrador y diagnóstico.
+- `DeploymentConfigurationTests` valida la configuración propuesta con las cadenas de `DatabaseConnections`. Antes del corte, comprobar los límites reales, todos los procesos y consumidores del servidor y las variables del despliegue. Si el perfil anterior no cabe durante la transición, preparar primero el cambio de límites en una ventana controlada. No activar otra réplica permanente ni sumar destinos sin recalcular.
+- La I1 valida en destino tiempos de espera, salud, cola de trabajos y rendimiento de HTTP y caché durante el despliegue. Un perfil que entra en las conexiones puede saturar CPU o demorar los trabajos. Evaluar capacidad adicional solo a partir de esa medición.
 
 ### 3.4 Archivos en el disco de una copia (B3)
 

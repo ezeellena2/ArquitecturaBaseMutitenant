@@ -75,6 +75,13 @@ public sealed class DatabaseConnections
         return new DatabaseConnections(configuration.GetConnectionString("appdb"), pools);
     }
 
+    // La cadena original se usa solo al arrancar. Devolverla a un pool propio dejaría una sesión ociosa por copia.
+    internal static NpgsqlConnection ForRoleValidation(string connectionString) =>
+        new(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false, MinPoolSize = 0 }.ConnectionString);
+
+    // El receptor de archivos usa su propio rol. Libera la sesión antes de tocar el almacenamiento.
+    internal static string FileReceiver(string connectionString) => BuildPoolConnection(connectionString, "files", 1);
+
     private static string BuildPoolConnection(string rawConnectionString, string poolKey, int maxPoolSize)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxPoolSize, 1);
