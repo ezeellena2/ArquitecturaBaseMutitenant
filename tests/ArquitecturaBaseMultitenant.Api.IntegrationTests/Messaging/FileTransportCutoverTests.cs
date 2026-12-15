@@ -3,10 +3,14 @@ using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Services.Files;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using DotNet.Testcontainers.Builders;
 using Microsoft.AspNetCore.TestHost;
@@ -26,17 +30,19 @@ public sealed class FileTransportCutoverTests
         await using var app = new ApiFactory { BackgroundJobs = false };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
-        await using var create = admin.CreateCommand(FileCutoverProbe.Install);
-        await create.ExecuteNonQueryAsync(ct);
+        await InstallOriginAsync(admin, ct);
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var queue = ActivatorUtilities.CreateInstance<FileCutoverProbe>(services);
+        var writer = services.GetRequiredService<StoredFileWriter>();
         var uow = services.GetRequiredService<IUnitOfWork>();
+        var file = await uow.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success(writer.Add(
+            new VerifiedFile("probe", Guid.NewGuid().ToString("N"), null, "probe.bin", "application/octet-stream",
+                1, new string('a', 64), null, null, null)).Id)), CommitPolicy.OnSuccess, ct);
         foreach (var generation in new[] { 1, 2 })
         {
             await Assert.ThrowsAsync<OperationCanceledException>(() => uow.ExecuteInTransactionAsync<Result>(async token =>
             {
-                await queue.SendAsync(new DeleteStoredFiles(null, [Guid.NewGuid()]), TimeSpan.Zero, token);
+                await writer.ReleaseAsync([file.Value], token);
                 await using var other = admin.CreateCommand("SELECT FROM dispatch.routes WHERE family='files' FOR UPDATE NOWAIT");
                 var error = await Assert.ThrowsAsync<PostgresException>(() => other.ExecuteNonQueryAsync(token));
                 Assert.Equal(PostgresErrorCodes.LockNotAvailable, error.SqlState);
@@ -47,7 +53,7 @@ public sealed class FileTransportCutoverTests
         }
 
         await using var count = admin.CreateCommand("""
-            SELECT (SELECT count(*) FROM dispatch.observed) + (SELECT count(*) FROM dispatch.dispatch_events)
+            SELECT (SELECT count(*) FROM platform."PlatformStoredFiles" WHERE "ReleasedAtUtc" IS NOT NULL) + (SELECT count(*) FROM dispatch.dispatch_events)
                 + (SELECT count(*) FROM messaging.wolverine_outgoing_envelopes)
                 + (SELECT count(*) FROM messaging.wolverine_incoming_envelopes WHERE message_type='files.delete-stored-files')
             """);
@@ -62,10 +68,11 @@ public sealed class FileTransportCutoverTests
         await using var app = ApiFactory.WithOwnServer();
         await app.InitializeAsync();
         await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices));
+        await using var replica = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices));
         var services = host.Services;
+        var peer = replica.Services;
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
-        await using var install = admin.CreateCommand(FileCutoverProbe.Install);
-        await install.ExecuteNonQueryAsync(ct);
+        await InstallOriginAsync(admin, ct);
         var (publisherDb, receiverDb) = await CreateRolesAsync(app, ct);
 
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
@@ -112,7 +119,7 @@ public sealed class FileTransportCutoverTests
             var initial = await ReleaseAsync(services, TimeSpan.FromSeconds(8), ct);
             Assert.Equal(1, await SwitchAsync(admin, 1, ct));
             await AssertFileAsync(services, initial, true, ct);
-            var rabbit = await ReleaseAsync(services, TimeSpan.FromSeconds(4), ct);
+            var rabbit = await ReleaseAsync(peer, TimeSpan.FromSeconds(4), ct);
             await WaitForAsync(admin, "SELECT published_at IS NOT NULL FROM dispatch.dispatch_events", publishing, ct);
             // Revertir con una entrega confirmada por el broker y otra todavía en PostgreSQL.
             await firstPublisher.CancelAsync();
@@ -120,7 +127,7 @@ public sealed class FileTransportCutoverTests
             var pending = await ReleaseAsync(services, TimeSpan.Zero, ct);
             await AssertReadOnlyAsync(database, publisherDb, ct);
             Assert.Equal(1, await SwitchAsync(admin, 2, ct));
-            var restored = await ReleaseAsync(services, TimeSpan.Zero, ct);
+            var restored = await ReleaseAsync(peer, TimeSpan.Zero, ct);
             await WaitForAsync(admin, """
                 SELECT count(*)=2 AND bool_and(status='Handled') FROM messaging.wolverine_incoming_envelopes
                 WHERE message_type='files.delete-stored-files'
@@ -149,6 +156,145 @@ public sealed class FileTransportCutoverTests
         }
     }
 
+    [Fact]
+    public async Task Two_replicas_route_batches_in_one_scope_and_rescue_only_the_failed_revision_after_reversal()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false };
+        await app.InitializeAsync();
+        await using var peer = app.WithWebHostBuilder(_ => { });
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+
+        var tenant = Tenant.CreateBusiness("File routing", requiresApproval: false);
+        Assert.True(tenant.Activate().IsSuccess);
+        await using var first = app.Services.CreateAsyncScope();
+        var services = first.ServiceProvider;
+        using var access = services.GetRequiredService<ITenantScope>().Enter(tenant.Id);
+        var writer = services.GetRequiredService<StoredFileWriter>();
+        var uow = services.GetRequiredService<IUnitOfWork>();
+        var created = await uow.ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().Tenants.Add(tenant);
+            return Task.FromResult(Result.Success(Enumerable.Range(0, StoredFileCleanupPolicy.BatchSize + 1)
+                .Select(_ => writer.Add(new VerifiedFile("forms:record", Guid.NewGuid().ToString("N"), null,
+                    "file.pdf", "application/pdf", 1, new string('a', 64), null, null, tenant.Id)).Id).ToArray()));
+        }, CommitPolicy.OnSuccess, ct);
+        var ids = created.Value;
+        await using var second = peer.Services.CreateAsyncScope();
+        var other = second.ServiceProvider;
+        var otherQueue = other.GetRequiredService<IMessageQueue>();
+        var message = new DeleteStoredFiles(tenant.Id, [ids[0]]);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => otherQueue.SendAsync(message, ct));
+        using var otherAccess = other.GetRequiredService<ITenantScope>().Enter(tenant.Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => otherQueue.SendAsync(message, ct));
+        var otherUow = other.GetRequiredService<IUnitOfWork>();
+
+        // Ambas copias compiten por los mismos archivos. Solo la que los libera debe producir.
+        async Task ReleaseAsync(IServiceProvider provider)
+        {
+            var result = await provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+            {
+                await provider.GetRequiredService<StoredFileWriter>().ReleaseAsync(ids, token);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct);
+            Assert.True(result.IsSuccess);
+        }
+        await Task.WhenAll(ReleaseAsync(services), ReleaseAsync(other));
+        Assert.True((await otherUow.ExecuteInTransactionAsync(async token =>
+        {
+            await otherQueue.SendAsync(message, token);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+        await using var batch = admin.CreateCommand("""
+            SELECT count(*)=cardinality($1) AND count(DISTINCT effect_key)=cardinality($1)
+              AND bool_and(effect_key=ANY($1) AND tenant_id=$2 AND revision=1 AND route_generation=2
+                  AND convert_from(payload,'UTF8')::jsonb=jsonb_build_object('TenantId',$2,'FileIds',ARRAY[effect_key]))
+            FROM dispatch.dispatch_events
+            """);
+        batch.Parameters.AddWithValue(ids);
+        batch.Parameters.AddWithValue(tenant.Id);
+        Assert.Equal(true, await batch.ExecuteScalarAsync(ct));
+
+        // Simular el agotamiento de una sola entrega. El resto sigue pendiente al volver a Wolverine.
+        Assert.Equal(1, await SwitchAsync(admin, 2, ct));
+        await using var fail = admin.CreateCommand("""
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,resolved_at)
+            SELECT origin,effect_key,revision,tenant_id,'failed',clock_timestamp()
+            FROM dispatch.dispatch_events WHERE effect_key=$1
+            """);
+        fail.Parameters.AddWithValue(ids[0]);
+        Assert.Equal(1, await fail.ExecuteNonQueryAsync(ct));
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddHours(2);
+        Assert.True((await otherUow.ExecuteInTransactionAsync(async token =>
+        {
+            var repo = other.GetRequiredService<IStoredFileRepository>();
+            var page = await repo.ClaimReleasedPageAsync(nowUtc.AddHours(-1), nowUtc, token);
+            Assert.Equal(ids[0], Assert.Single(page).Id);
+            await otherQueue.SendAsync(message, token);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+        await using var retry = admin.CreateCommand("""
+            SELECT count(*)=1 AND bool_and(effect_key=$1 AND revision=2 AND route_generation=2)
+            FROM dispatch.dispatch_events WHERE revision>1
+            """);
+        retry.Parameters.AddWithValue(ids[0]);
+        Assert.Equal(true, await retry.ExecuteScalarAsync(ct));
+    }
+
+    [Fact]
+    public async Task Rescue_and_route_do_not_disclose_another_organizations_pending_file()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false };
+        await app.InitializeAsync();
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        var owner = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var file = Guid.NewGuid();
+        await using var seed = admin.CreateCommand("""
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,
+                queue,payload,tenant_id,route_generation)
+            VALUES(gen_random_uuid(),'local',$1,1,'files.delete-stored-files',1,'files',
+                convert_to(jsonb_build_object('TenantId',$2,'FileIds',ARRAY[$1])::text,'UTF8'),$2,2)
+            """);
+        seed.Parameters.AddWithValue(file);
+        seed.Parameters.AddWithValue(owner);
+        await seed.ExecuteNonQueryAsync(ct);
+
+        await using var own = await RuntimeRoleConnection.OpenAsync(app.RuntimeConnectionString, owner, ct);
+        await using var check = new NpgsqlCommand("SELECT messaging.can_rescue_file($1,$2)", own);
+        check.Parameters.AddWithValue(file);
+        check.Parameters.AddWithValue(owner);
+        Assert.Equal(false, await check.ExecuteScalarAsync(ct));
+        await using var runtime = await RuntimeRoleConnection.OpenAsync(app.RuntimeConnectionString, other, ct);
+        await using var compare = new NpgsqlCommand("""
+            SELECT messaging.can_rescue_file($1,$2) = messaging.can_rescue_file(gen_random_uuid(),$2)
+                AND NOT messaging.can_rescue_file($1,$3)
+            """, runtime);
+        compare.Parameters.AddWithValue(file);
+        compare.Parameters.AddWithValue(other);
+        compare.Parameters.AddWithValue(owner);
+        Assert.Equal(true, await compare.ExecuteScalarAsync(ct));
+        foreach (var scope in new[] { owner, other })
+        {
+            await using var send = new NpgsqlCommand("SELECT messaging.route_files(ARRAY[$1],$2,interval '0')", runtime);
+            send.Parameters.AddWithValue(file);
+            send.Parameters.AddWithValue(scope);
+            var denied = await Assert.ThrowsAsync<PostgresException>(() => send.ExecuteScalarAsync(ct));
+            Assert.Equal(PostgresErrorCodes.RaiseException, denied.SqlState);
+        }
+    }
+
+    private static async Task InstallOriginAsync(NpgsqlDataSource admin, CancellationToken ct)
+    {
+        await using var command = admin.CreateCommand("INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local')");
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
     private sealed record Sample(Guid Id, string Key);
 
     private static async Task<Sample> ReleaseAsync(IServiceProvider services, TimeSpan delay, CancellationToken ct)
@@ -159,7 +305,7 @@ public sealed class FileTransportCutoverTests
         var repo = provider.GetRequiredService<IStoredFileRepository>();
         var clock = provider.GetRequiredService<TimeProvider>();
         var store = provider.GetRequiredService<IFileStore>();
-        var queue = ActivatorUtilities.CreateInstance<FileCutoverProbe>(provider);
+        var queue = provider.GetRequiredService<IMessageQueue>();
         var data = RandomNumberGenerator.GetBytes(32);
         using var stream = new MemoryStream(data);
         var blob = await store.PutAsync(new FileObject(Guid.NewGuid(), "application/octet-stream", data.Length), stream, ct);
@@ -227,9 +373,8 @@ public sealed class FileTransportCutoverTests
         Sample restored, CancellationToken ct)
     {
         await using var state = db.CreateCommand("""
-            SELECT (SELECT count(*)=4 AND bool_and((generation=1 AND file_id=$3)
-                      OR (generation=2 AND file_id=ANY($2)) OR (generation=3 AND file_id=$4)) FROM dispatch.observed)
-              AND (SELECT count(*)=2 AND bool_and(effect_key=ANY($2) AND attempts=1 AND published_at IS NOT NULL)
+            SELECT (SELECT generation=3 AND NOT rabbit FROM dispatch.routes WHERE family='files')
+              AND (SELECT count(*)=2 AND bool_and(effect_key=ANY($2) AND attempts=1 AND published_at IS NOT NULL AND route_generation=2)
                    FROM dispatch.dispatch_events)
               AND (SELECT count(*)=2 AND bool_and(effect_key=ANY($2) AND status='done' AND attempts=1)
                    FROM dispatch.dispatch_effects)
@@ -240,8 +385,6 @@ public sealed class FileTransportCutoverTests
             """);
         state.Parameters.AddWithValue(new[] { initial.Id, rabbit.Id, pending.Id, restored.Id });
         state.Parameters.AddWithValue(new[] { rabbit.Id, pending.Id });
-        state.Parameters.AddWithValue(initial.Id);
-        state.Parameters.AddWithValue(restored.Id);
         Assert.Equal(true, await state.ExecuteScalarAsync(ct));
     }
 
@@ -286,7 +429,7 @@ public sealed class FileTransportCutoverTests
     private static async Task<int> SwitchAsync(NpgsqlDataSource admin, int generation, CancellationToken ct)
     {
         await using var change = admin.CreateCommand("""
-            UPDATE dispatch.routes SET generation = generation + 1, rabbit = NOT rabbit
+            UPDATE dispatch.routes SET generation = generation + 1, rabbit = NOT rabbit, origin = 'local'
             WHERE family='files' AND generation=$1
             """);
         change.Parameters.AddWithValue(generation);

@@ -15,6 +15,41 @@ public sealed class DispatchOutboxMigrationTests
     private const string Previous = "20261214105731_GrowingTableLookupIndexes";
 
     [Fact]
+    public async Task File_route_defaults_to_Wolverine_and_refuses_to_lose_a_cutover_even_after_reversal()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory();
+        await app.InitializeAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(app.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new NoTenant());
+        Assert.False(db.Database.HasPendingModelChanges());
+        var migrator = db.GetService<IMigrator>();
+        const string before = "20261215150945_DispatchOutbox";
+        await migrator.MigrateAsync(before, ct);
+        Assert.True(await db.Database.SqlQuery<bool>($"""
+            SELECT to_regclass('dispatch.routes') IS NULL AND to_regprocedure('messaging.route_files(uuid[],uuid,interval)') IS NULL AS "Value"
+            """).SingleAsync(ct));
+        await migrator.MigrateAsync(null, ct);
+        Assert.True(await db.Database.SqlQuery<bool>($"""
+            SELECT NOT rabbit AND generation=1 AND origin IS NULL
+                AND NOT has_table_privilege('mt_app','dispatch.routes','SELECT,UPDATE')
+                AND has_function_privilege('mt_app','messaging.route_files(uuid[],uuid,interval)','EXECUTE') AS "Value"
+            FROM dispatch.routes WHERE family='files'
+            """).SingleAsync(ct));
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local');
+            UPDATE dispatch.routes SET generation=2,rabbit=true,origin='local' WHERE family='files';
+            UPDATE dispatch.routes SET generation=3,rabbit=false WHERE family='files'
+            """, ct);
+        var denied = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(before, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, denied.SqlState);
+        Assert.Equal(3L, await db.Database.SqlQuery<long>($"""
+            SELECT generation AS "Value" FROM dispatch.routes WHERE family='files'
+            """).SingleAsync(ct));
+    }
+
+    [Fact]
     public async Task Private_dispatch_is_additive_transactional_and_refuses_to_drop_work()
     {
         var ct = TestContext.Current.CancellationToken;

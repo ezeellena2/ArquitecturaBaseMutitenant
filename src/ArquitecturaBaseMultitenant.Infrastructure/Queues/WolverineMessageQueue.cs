@@ -2,7 +2,10 @@ using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
@@ -33,16 +36,9 @@ internal sealed class WolverineMessageQueue(
 
     internal bool SuppressPostCommitFlushForTesting { get; set; }
 
-    public async Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
-        where TMessage : class, IQueuedMessage
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        cancellationToken.ThrowIfCancellationRequested();
-        EnsureSameOrganization(message);
-
-        var outbox = EnsureEnrolled();
-        await outbox.SendAsync(message);
-    }
+    public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
+        where TMessage : class, IQueuedMessage =>
+        SendAsync(message, TimeSpan.Zero, cancellationToken);
 
     public async Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
         where TMessage : class, IQueuedMessage
@@ -52,6 +48,27 @@ internal sealed class WolverineMessageQueue(
         cancellationToken.ThrowIfCancellationRequested();
         EnsureSameOrganization(message);
 
+        if (message is DeleteStoredFiles files)
+        {
+            // El mismo commit libera el lote, fija la ruta y guarda cada encargo en un solo transporte.
+            // Al revertir puede quedar un lote mixto con rescates que aún pertenecen a RabbitMQ.
+            dbContext.RequireTransaction();
+            var ids = files.FileIds.Distinct().ToArray();
+            if (ids.Length == 0) return;
+            var legacy = await dbContext.Database.SqlQuery<Guid>($"""
+                SELECT unnest(messaging.route_files({ids}, {files.TenantId}::uuid, {delay})) AS "Value"
+                """).ToArrayAsync(cancellationToken);
+            if (legacy.Length != 0)
+                await SendToWolverineAsync(files with { FileIds = legacy }, delay);
+            return;
+        }
+
+        await SendToWolverineAsync(message, delay);
+    }
+
+    private async Task SendToWolverineAsync<TMessage>(TMessage message, TimeSpan delay)
+        where TMessage : class, IQueuedMessage
+    {
         var outbox = EnsureEnrolled();
         if (delay == TimeSpan.Zero)
         {

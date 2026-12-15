@@ -47,6 +47,7 @@ internal sealed partial class StoredFileRepository(ApplicationDbContext context,
                     SELECT "Id" FROM tenant."StoredFiles"
                     WHERE "TenantId" = {tenantId} AND "ReleasedAtUtc" < {cutoffUtc} AND "CleanupAttempts" < 10
                       AND ("CleanupDueAtUtc" IS NULL OR "CleanupDueAtUtc" <= {nowUtc})
+                      AND messaging.can_rescue_file("Id", "TenantId")
                     ORDER BY "ReleasedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED)
                 UPDATE tenant."StoredFiles" AS file SET "CleanupAttempts" = file."CleanupAttempts" + 1,
                     "CleanupDueAtUtc" = {nowUtc} + LEAST(power(2, file."CleanupAttempts"), {maxHours}) * interval '1 hour'
@@ -58,6 +59,7 @@ internal sealed partial class StoredFileRepository(ApplicationDbContext context,
                     SELECT "Id" FROM platform."PlatformStoredFiles"
                     WHERE "ReleasedAtUtc" < {cutoffUtc} AND "CleanupAttempts" < 10
                       AND ("CleanupDueAtUtc" IS NULL OR "CleanupDueAtUtc" <= {nowUtc})
+                      AND messaging.can_rescue_file("Id", NULL)
                     ORDER BY "ReleasedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED)
                 UPDATE platform."PlatformStoredFiles" AS file SET "CleanupAttempts" = file."CleanupAttempts" + 1,
                     "CleanupDueAtUtc" = {nowUtc} + LEAST(power(2, file."CleanupAttempts"), {maxHours}) * interval '1 hour'
