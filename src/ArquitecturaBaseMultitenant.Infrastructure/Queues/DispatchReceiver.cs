@@ -76,7 +76,10 @@ internal sealed class DispatchReceiver(
 
     // La lectura no reclama nada. La escritura vuelve a validar el origen y la revisión y solo
     // reserva si siguen vigentes las dos versiones leídas, incluso al competir por la primera entrega.
+    // Guardar la confirmación del broker cambia el xmin del evento. Comparar solo los datos
+    // que autorizan la ejecución. El efecto conserva su propio xmin para excluir otras reservas.
     private const string Source = """
+        sha256(record_send(ROW(e.effect_key,e.revision,e.contract_version,e.tenant_id,e.payload,e.delivery_at))) AS event_version,
         EXISTS (SELECT 1 FROM dispatch.dispatch_events newer WHERE newer.origin=e.origin
                 AND newer.effect_key=e.effect_key AND newer.revision>e.revision) AS superseded
         FROM dispatch.dispatch_events e JOIN dispatch.dispatch_owner o USING (origin)
@@ -118,7 +121,7 @@ internal sealed class DispatchReceiver(
     private async Task<Snapshot?> ReadAsync(Delivery delivery, CancellationToken ct)
     {
         await using var open = database.CreateCommand($"""
-            WITH source AS (SELECT e.*, e.xmin AS event_version, {Source})
+            WITH source AS (SELECT e.*, {Source})
             SELECT e.event_version,f.xmin,e.contract_version,e.tenant_id,e.payload,e.delivery_at,
                    coalesce(f.status,'ready'),coalesce(f.attempts,0),f.lease_expires_at,
                    f.not_before,f.first_unknown_at,e.superseded
@@ -129,7 +132,7 @@ internal sealed class DispatchReceiver(
         if (!await row.ReadAsync(ct)) return null;
         var body = reader.Read(delivery.Contract, row.GetInt32(2), delivery.Queue,
             row.IsDBNull(3) ? null : row.GetGuid(3), row.GetFieldValue<byte[]>(4));
-        return new(row.GetFieldValue<uint>(0), row.IsDBNull(1) ? null : row.GetFieldValue<uint>(1),
+        return new(row.GetFieldValue<byte[]>(0), row.IsDBNull(1) ? null : row.GetFieldValue<uint>(1),
             body, At(row, 5), row.GetString(6), row.GetInt32(7), At(row, 8), At(row, 9), At(row, 10), row.GetBoolean(11));
     }
 
@@ -156,7 +159,7 @@ internal sealed class DispatchReceiver(
     {
         await using var update = database.CreateCommand($"""
             WITH source AS MATERIALIZED (
-                SELECT e.*, e.xmin AS event_version, {Source}
+                SELECT e.*, {Source}
                 ORDER BY o.origin,e.event_id FOR SHARE OF o,e
             )
             INSERT INTO dispatch.dispatch_effects AS f
@@ -179,13 +182,13 @@ internal sealed class DispatchReceiver(
         update.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)next.Wake ?? DBNull.Value);
         update.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)next.FirstUnknown ?? DBNull.Value);
         update.Parameters.AddWithValue(now);
-        update.Parameters.AddWithValue(NpgsqlDbType.Xid, snapshot.EventVersion);
+        update.Parameters.AddWithValue(snapshot.EventVersion);
         update.Parameters.AddWithValue(snapshot.Superseded);
         update.Parameters.AddWithValue(NpgsqlDbType.Xid, (object?)snapshot.EffectVersion ?? DBNull.Value);
         return await update.ExecuteNonQueryAsync(ct) == 1;
     }
 
-    private sealed record Snapshot(uint EventVersion, uint? EffectVersion, DispatchReadResult Body, DateTimeOffset? Planned,
+    private sealed record Snapshot(byte[] EventVersion, uint? EffectVersion, DispatchReadResult Body, DateTimeOffset? Planned,
         string Status, int Attempts, DateTimeOffset? Until, DateTimeOffset? NotBefore, DateTimeOffset? FirstUnknown, bool Superseded);
 
     private sealed record Reservation(string Status, DateTimeOffset? FirstUnknown, Claim? Claim = null,

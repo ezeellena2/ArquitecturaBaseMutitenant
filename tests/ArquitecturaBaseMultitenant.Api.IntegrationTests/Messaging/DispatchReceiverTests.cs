@@ -140,6 +140,46 @@ public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<Ap
         Assert.Equal("done:1", await StateAsync(raced));
         Assert.Equal(11, probe.Calls);
 
+        // El publicador ya escribió, pero todavía no confirmó su transacción. La lectura ve
+        // la versión anterior y FOR SHARE espera al publicador al intentar reservar.
+        await RaceAsync("published_at=clock_timestamp(), published_by=1, attempts=1", DispatchAction.Ack);
+        await RaceAsync("payload=convert_to('{}','UTF8')", DispatchAction.Defer);
+        await RaceAsync("effect_key=gen_random_uuid()", DispatchAction.Defer);
+        await RaceAsync("contract_version=2", DispatchAction.Defer);
+        await RaceAsync("delivery_at=clock_timestamp()+interval '1 hour'", DispatchAction.Defer);
+        await RaceAsync("quarantined=true", DispatchAction.Defer);
+
+        async Task RaceAsync(string change, DispatchAction expected)
+        {
+            var key = await InsertAsync();
+            var calls = probe.Calls;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            var token = timeout.Token;
+            await using var writer = new NpgsqlConnection(factory.AdminConnectionString);
+            await writer.OpenAsync(token);
+            await using var tx = await writer.BeginTransactionAsync(token);
+            await using var update = writer.CreateCommand();
+            update.CommandText = $"UPDATE dispatch.dispatch_events SET {change} WHERE event_id=$1";
+            update.Parameters.AddWithValue(key);
+            Assert.Equal(1, await update.ExecuteNonQueryAsync(token));
+            var delivery = receiver.ReceiveAsync(origin, lineage, "work", key, Contract, token);
+            await using var waiting = writer.CreateCommand();
+            waiting.CommandText = """
+                SELECT EXISTS (SELECT FROM pg_stat_activity
+                WHERE datname=current_database() AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))
+                """;
+            while (await waiting.ExecuteScalarAsync(token) is not true)
+            {
+                Assert.False(delivery.IsCompleted);
+                await Task.Delay(10, token);
+            }
+            await tx.CommitAsync(token);
+            Assert.Equal(expected, (await delivery).Action);
+            Assert.Equal(calls + (expected == DispatchAction.Ack ? 1 : 0), probe.Calls);
+            Assert.Equal(expected == DispatchAction.Ack ? "done:1" : null, await StateAsync(key));
+        }
+
         Task<DispatchDecision> DeliverAsync(Guid eventId) =>
             receiver.ReceiveAsync(origin, lineage, "work", eventId, Contract, ct);
 
