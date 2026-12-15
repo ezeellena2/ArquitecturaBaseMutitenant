@@ -209,8 +209,89 @@ public sealed class FileTransportCutoverTests
         Assert.Equal(exhaust ? 1L : 0L, await remaining.ExecuteScalarAsync(ct));
     }
 
+    [Fact]
+    public async Task A_slow_file_store_does_not_block_another_organization_with_one_receiver_connection()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false };
+        await app.InitializeAsync();
+        var store = new FailingStore();
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
+        await using var db = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(app.AdminConnectionString));
+        await InstallOriginAsync(db, ct);
+        Assert.Equal(1, await SwitchAsync(db, 1, ct));
+        await using var owner = db.CreateCommand("SELECT lineage_id FROM dispatch.dispatch_owner WHERE origin='local'");
+        var lineage = Assert.IsType<Guid>(await owner.ExecuteScalarAsync(ct));
+        var services = host.Services;
+        var receiver = new DispatchReceiver(db, new DispatchMessageReader(services.GetRequiredService<QueuedMessageCatalog>()),
+            services.GetRequiredService<QueuedMessageRunner>(), TimeProvider.System, services.GetRequiredService<IOptions<QueueOptions>>());
+        var slow = await PrepareAsync("Slow");
+        var fast = await PrepareAsync("Fast");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.WaitForStorage = (key, token) =>
+        {
+            if (key != slow.Key) return Task.CompletedTask;
+            entered.TrySetResult();
+            return release.Task.WaitAsync(token);
+        };
+
+        var blocked = DeliverAsync(slow.Id);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            var completed = await DeliverAsync(fast.Id).WaitAsync(TimeSpan.FromSeconds(10), ct);
+            Assert.Equal(DispatchAction.Ack, completed.Action);
+            Assert.False(blocked.IsCompleted);
+            Assert.Equal(DispatchAction.Ack, (await DeliverAsync(fast.Id)).Action);
+            Assert.Equal(DispatchAction.Defer, (await DeliverAsync(slow.Id)).Action);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        Assert.Equal(DispatchAction.Ack, (await blocked).Action);
+        Assert.Equal(2, store.Calls.Count);
+        Assert.Equal(1, store.Calls[fast.Key]);
+        Assert.Equal(1, store.Calls[slow.Key]);
+
+        Task<DispatchDecision> DeliverAsync(Guid id) =>
+            receiver.ReceiveAsync("local", lineage, "files", id, "files.delete-stored-files", ct);
+
+        async Task<(Guid Id, string Key)> PrepareAsync(string name)
+        {
+            var tenant = Tenant.CreateBusiness(name, requiresApproval: false);
+            Assert.True(tenant.Activate().IsSuccess);
+            await using var scope = services.CreateAsyncScope();
+            var sp = scope.ServiceProvider;
+            using var access = sp.GetRequiredService<ITenantScope>().Enter(tenant.Id);
+            var writer = sp.GetRequiredService<StoredFileWriter>();
+            var work = sp.GetRequiredService<IUnitOfWork>();
+            var key = Guid.NewGuid().ToString("N");
+            var file = await work.ExecuteInTransactionAsync(_ =>
+            {
+                sp.GetRequiredService<ApplicationDbContext>().Tenants.Add(tenant);
+                return Task.FromResult(Result.Success(writer.Add(new VerifiedFile("forms:record", key, null,
+                    "file.pdf", "application/pdf", 1, new string('a', 64), null, null, tenant.Id)).Id));
+            }, CommitPolicy.OnSuccess, ct);
+            Assert.True((await work.ExecuteInTransactionAsync(async token =>
+            {
+                await writer.ReleaseAsync([file.Value], token);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+            await using var message = db.CreateCommand("""
+                SELECT e.event_id FROM dispatch.dispatch_events e JOIN dispatch.file_members m USING(origin,event_id,revision)
+                WHERE m.file_id=$1 AND e.tenant_id=$2
+                """);
+            message.Parameters.AddWithValue(file.Value);
+            message.Parameters.AddWithValue(tenant.Id);
+            return (Assert.IsType<Guid>(await message.ExecuteScalarAsync(ct)), key);
+        }
+    }
+
     private sealed class FailingStore : IFileStore
     {
+        internal Func<string, CancellationToken, Task>? WaitForStorage { get; set; }
         internal Action<string, CancellationToken>? BeforeDelete { get; set; }
         internal HashSet<string> Blocked { get; } = [];
         internal Dictionary<string, int> Calls { get; } = [];
@@ -224,7 +305,7 @@ public sealed class FileTransportCutoverTests
             Calls[storageKey] = Calls.GetValueOrDefault(storageKey) + 1;
             BeforeDelete?.Invoke(storageKey, cancellationToken);
             if (Blocked.Contains(storageKey)) throw new IOException("Simulated storage failure.");
-            return Task.CompletedTask;
+            return WaitForStorage?.Invoke(storageKey, cancellationToken) ?? Task.CompletedTask;
         }
     }
 
