@@ -41,9 +41,7 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
     private async Task ConsumeAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, CancellationToken ct)
     {
         using var lifetime = new CancellationTokenSource();
-        var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var active = 0;
-        var stopping = false;
+        var inFlight = new InFlight();
         using var serial = new SemaphoreSlim(1);
         await using var conn = await factory.CreateConnectionAsync(ct);
         var options = new CreateChannelOptions(false, false, consumerDispatchConcurrency: concurrency);
@@ -57,12 +55,8 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         consumer.UnregisteredAsync += (_, _) => { ended.TrySetResult(); return Task.CompletedTask; };
         consumer.ReceivedAsync += async (_, delivery) =>
         {
-            lock (drained)
-            {
-                // El cierre del canal devuelve al broker las entregas que ya no se admiten.
-                if (stopping || ct.IsCancellationRequested || ended.Task.IsCompleted) return;
-                active++;
-            }
+            // El cierre del canal devuelve al broker las entregas que ya no se admiten.
+            if (!inFlight.TryEnter(ended.Task, ct)) return;
             try
             {
                 var valid = DispatchWire.TryRead(queue, delivery, out var pointer);
@@ -85,8 +79,7 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             }
             finally
             {
-                lock (drained)
-                    if (--active == 0 && stopping) drained.TrySetResult();
+                inFlight.Exit();
             }
         };
         try
@@ -97,13 +90,41 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         finally
         {
             // Un fallo vecino o el apagado no deben interrumpir un cierre durable que ya empezó.
-            lock (drained)
-            {
-                stopping = true;
-                if (active == 0) drained.TrySetResult();
-            }
-            try { await drained.Task.WaitAsync(TimeSpan.FromSeconds(10), clock, CancellationToken.None); }
+            try { await inFlight.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), clock, CancellationToken.None); }
             catch (TimeoutException) { await lifetime.CancelAsync(); }
+        }
+    }
+
+    private sealed class InFlight
+    {
+        private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _active;
+        private bool _stopping;
+
+        internal bool TryEnter(Task ended, CancellationToken ct)
+        {
+            lock (_drained)
+            {
+                if (_stopping || ct.IsCancellationRequested || ended.IsCompleted) return false;
+                _active++;
+                return true;
+            }
+        }
+
+        internal void Exit()
+        {
+            lock (_drained)
+                if (--_active == 0 && _stopping) _drained.TrySetResult();
+        }
+
+        internal Task StopAsync()
+        {
+            lock (_drained)
+            {
+                _stopping = true;
+                if (_active == 0) _drained.TrySetResult();
+                return _drained.Task;
+            }
         }
     }
 
