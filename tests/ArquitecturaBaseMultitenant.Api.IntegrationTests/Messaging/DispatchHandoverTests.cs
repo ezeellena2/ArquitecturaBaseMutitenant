@@ -51,6 +51,109 @@ public sealed class DispatchHandoverTests(ApiFactory app) : IClassFixture<ApiFac
         Assert.Equal(id, await check.ExecuteScalarAsync(ct));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task After_five_confirms_a_cut_or_shutdown_persists_the_prefix_before_handover(bool disconnect)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(90));
+        var ct = limit.Token;
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        await using var broker = new ContainerBuilder("rabbitmq:4.4")
+            .WithEnvironment("RABBITMQ_DEFAULT_USER", "sender")
+            .WithEnvironment("RABBITMQ_DEFAULT_PASS", password)
+            .WithPortBinding(5672, true)
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Server startup complete")).Build();
+        await broker.StartAsync(ct);
+        ConnectionFactory Client(string host, int port) => new()
+        {
+            AutomaticRecoveryEnabled = false,
+            UserName = "sender",
+            Password = password,
+            HostName = host,
+            Port = port
+        };
+        var direct = Client(broker.Hostname, broker.GetMappedPublicPort(5672));
+        await using var link = new DispatchSignalProxy(direct.HostName, direct.Port);
+        await using var connection = await direct.CreateConnectionAsync(ct);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
+        await channel.QueueDeclareAsync("dispatch.work", true, false, false,
+            new Dictionary<string, object?> { ["x-queue-type"] = "quorum" }, cancellationToken: ct);
+        await using var db = NpgsqlDataSource.Create(app.AdminConnectionString);
+        var origin = disconnect ? "cut" : "shutdown";
+        await using var setup = db.CreateCommand("""
+            WITH created AS (INSERT INTO dispatch.dispatch_owner(origin) VALUES ($1) RETURNING origin)
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload)
+            SELECT gen_random_uuid(),origin,gen_random_uuid(),1,'example.signal',1,'work',decode('01','hex')
+            FROM created CROSS JOIN generate_series(1,10)
+            """);
+        setup.Parameters.AddWithValue(origin);
+        await setup.ExecuteNonQueryAsync(ct);
+        await using var services = new ServiceCollection().AddMetrics().BuildServiceProvider();
+        var metrics = new DispatchMetrics(services.GetRequiredService<IMeterFactory>());
+        var confirms = 0;
+        using var first = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var offline = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var meter = new MeterListener();
+        meter.InstrumentPublished = (instrument, listener) =>
+        {
+            if (instrument == metrics.Confirmed || instrument == metrics.Offline) listener.EnableMeasurementEvents(instrument);
+        };
+        meter.SetMeasurementEventCallback<long>((instrument, _, _, _) =>
+        {
+            if (instrument == metrics.Confirmed && Interlocked.Increment(ref confirms) == 5)
+            {
+                if (disconnect) link.Disconnect();
+                else first.Cancel();
+            }
+            if (instrument == metrics.Offline) offline.TrySetResult();
+        });
+        meter.Start();
+        var publisher = new DispatchPublisher(app.AdminConnectionString, origin, Client("127.0.0.1", link.Port),
+            TimeProvider.System, metrics).RunAsync(first.Token);
+        try
+        {
+            if (disconnect) await offline.Task.WaitAsync(ct);
+            else await publisher.WaitAsync(ct);
+            await using var count = db.CreateCommand("""
+                SELECT count(*) FROM dispatch.dispatch_events WHERE origin=$1 AND published_by=1 AND published_at IS NOT NULL
+                """);
+            count.Parameters.AddWithValue(origin);
+            Assert.Equal(5L, await count.ExecuteScalarAsync(ct));
+            await using var untouched = db.CreateCommand("""
+                SELECT count(*) FROM dispatch.dispatch_events WHERE origin=$1 AND published_at IS NULL AND attempts=0
+                """);
+            untouched.Parameters.AddWithValue(origin);
+            Assert.InRange(Assert.IsType<long>(await untouched.ExecuteScalarAsync(ct)), 4L, 5L);
+        }
+        finally
+        {
+            await first.CancelAsync();
+            await publisher;
+        }
+        using var next = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var takeover = new DispatchPublisher(app.AdminConnectionString, origin, direct, TimeProvider.System, metrics)
+            .RunAsync(next.Token);
+        try
+        {
+            await WaitForAsync(db, """
+                SELECT count(*)=10 AND count(*) FILTER (WHERE published_by=2)=5
+                FROM dispatch.dispatch_events WHERE origin=$1 AND published_at IS NOT NULL
+                """, ct, origin);
+        }
+        finally
+        {
+            await next.CancelAsync();
+            await takeover;
+        }
+        var ids = new HashSet<Guid>();
+        while (await channel.BasicGetAsync("dispatch.work", true, ct) is { } message)
+            Assert.True(ids.Add(new Guid(message.Body.Span)));
+        Assert.Equal(10, ids.Count);
+        Assert.Equal(10, confirms);
+    }
+
     private async Task<Guid> TransferAsync(NpgsqlDataSource db, ConnectionFactory broker, CancellationToken ct)
     {
         using var lifespan = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -115,9 +218,10 @@ public sealed class DispatchHandoverTests(ApiFactory app) : IClassFixture<ApiFac
         Assert.Equal(since, await observed.ExecuteScalarAsync(ct));
     }
 
-    private static async Task WaitForAsync(NpgsqlDataSource db, string sql, CancellationToken ct)
+    private static async Task WaitForAsync(NpgsqlDataSource db, string sql, CancellationToken ct, string? origin = null)
     {
         await using var check = db.CreateCommand(sql);
+        if (origin is not null) check.Parameters.AddWithValue(origin);
         while (await check.ExecuteScalarAsync(ct) is not true) await Task.Delay(50, ct);
     }
 }

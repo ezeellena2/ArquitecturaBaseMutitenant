@@ -87,9 +87,12 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
                     await db.WaitAsync((int)Math.Clamp(Math.Ceiling(delay.Value.TotalMilliseconds), 1, int.MaxValue), ct);
                 continue;
             }
-            cursor = batch[^1].FairnessKey;
             var states = await sender.SendAsync(batch, ct);
-            if (!await SaveAsync(db, lease, batch, states, ct)) return;
+            if (states.Length == 0) return;
+            cursor = batch[states.Length - 1].FairnessKey;
+            // El cierre voluntario también puede interrumpir una página con confirmaciones en memoria.
+            using var drain = ct.IsCancellationRequested ? new CancellationTokenSource(TimeSpan.FromSeconds(5), clock) : null;
+            if (!await SaveAsync(db, lease, batch, states, drain?.Token ?? ct)) return;
         }
     }
 
@@ -132,7 +135,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         save.Parameters.AddWithValue(origin);
         save.Parameters.AddWithValue(lease.Lineage);
         save.Parameters.AddWithValue(lease.Generation);
-        var ids = batch.Select(item => item.Wire.Id).ToArray();
+        var ids = batch.Take(states.Length).Select(item => item.Wire.Id).ToArray();
         save.Parameters.AddWithValue(ids);
         save.Parameters.AddWithValue(states);
         var updated = new HashSet<Guid>();
@@ -154,13 +157,14 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
     {
         private IConnection? _connection;
         private IChannel? _channel;
+        private bool _reset;
 
         internal async Task<string[]> SendAsync(List<Pending> batch, CancellationToken ct)
         {
             var states = new string[batch.Count];
             for (var index = 0; index < batch.Count; index++)
             {
-                ct.ThrowIfCancellationRequested();
+                if (ct.IsCancellationRequested) return states[..index];
                 var item = batch[index];
                 if (!item.Wire.IsValid)
                 {
@@ -169,7 +173,13 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
                     continue;
                 }
 
-                var channel = await ConnectAsync(ct);
+                // Nunca esperar una reconexión con resultados sin guardar. El resto sigue intacto en el outbox.
+                var channel = _channel;
+                if (_reset || channel is not { IsOpen: true })
+                {
+                    if (index > 0) return states[..index];
+                    channel = await ConnectAsync(ct);
+                }
                 try
                 {
                     // delivery_at es el mínimo de entrega. El consumidor controla la vigencia de negocio.
@@ -177,13 +187,17 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
                     metrics.Confirmed.Add(1);
                     states[index] = "ok";
                 }
-                catch (Exception failure) when (!ct.IsCancellationRequested &&
-                    (failure is PublishException or OperationCanceledException || IsDisconnect(failure)))
+                catch (Exception failure) when (failure is PublishException or OperationCanceledException || IsDisconnect(failure))
                 {
+                    if (ct.IsCancellationRequested) return states[..index];
                     // Un retorno obligatorio, rechazo o corte no demuestran un contrato roto.
                     states[index] = "retry";
                     metrics.Retry.Add(1);
-                    if (failure is not PublishException) await DisposeAsync();
+                    if (failure is not PublishException)
+                    {
+                        _reset = true;
+                        return states[..(index + 1)];
+                    }
                 }
             }
 
@@ -193,10 +207,11 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         private async Task<IChannel> ConnectAsync(CancellationToken ct)
         {
             var retries = 0;
-            while (_channel is not { IsOpen: true })
+            while (_reset || _channel is not { IsOpen: true })
             {
                 ct.ThrowIfCancellationRequested();
                 await DisposeAsync();
+                _reset = false;
                 try
                 {
                     _connection = await broker.CreateConnectionAsync(ct);

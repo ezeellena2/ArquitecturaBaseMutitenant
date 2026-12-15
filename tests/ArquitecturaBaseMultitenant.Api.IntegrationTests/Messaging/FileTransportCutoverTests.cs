@@ -113,8 +113,105 @@ public sealed class FileTransportCutoverTests
         Assert.Equal(0L, await left.ExecuteScalarAsync(ct));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Interrupted_file_deletion_reclaims_only_after_expiry_and_never_exceeds_four_attempts(
+        bool timeout, bool exhaust)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false };
+        await app.InitializeAsync();
+        var store = new FailingStore();
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
+        await using var db = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(db, ct);
+        Assert.Equal(1, await SwitchAsync(db, 1, ct));
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var writer = services.GetRequiredService<StoredFileWriter>();
+        var work = services.GetRequiredService<IUnitOfWork>();
+        var key = Guid.NewGuid().ToString("N");
+        var thumbnail = Guid.NewGuid().ToString("N");
+        var file = await work.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success(writer.Add(
+            new VerifiedFile("probe", key, thumbnail, "probe.png", "image/png", 1, new string('a', 64), 1, 1, null)).Id)),
+            CommitPolicy.OnSuccess, ct);
+        Assert.True((await work.ExecuteInTransactionAsync(async token =>
+        {
+            await writer.ReleaseAsync([file.Value], token);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        await using var owner = db.CreateCommand("SELECT lineage_id FROM dispatch.dispatch_owner WHERE origin='local'");
+        var lineage = Assert.IsType<Guid>(await owner.ExecuteScalarAsync(ct));
+        await using var original = db.CreateCommand("SELECT event_id FROM dispatch.dispatch_events WHERE file_count=1");
+        var batch = Assert.IsType<Guid>(await original.ExecuteScalarAsync(ct));
+        Task<DispatchDecision> DeliverAsync(CancellationToken token) =>
+            new DispatchReceiver(db, new DispatchMessageReader(services.GetRequiredService<QueuedMessageCatalog>()),
+                services.GetRequiredService<QueuedMessageRunner>(), clock, services.GetRequiredService<IOptions<QueueOptions>>())
+                .ReceiveAsync("local", lineage, "files", batch, "files.delete-stored-files", token);
+
+        for (var attempt = 1; attempt <= (exhaust ? 4 : 1); attempt++)
+        {
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            store.BeforeDelete = (name, token) =>
+            {
+                if (name != thumbnail) return;
+                if (timeout) clock.Advance(TimeSpan.FromSeconds(61));
+                else stop.Cancel();
+                token.ThrowIfCancellationRequested();
+            };
+            DispatchDecision pending;
+            if (timeout)
+            {
+                pending = await DeliverAsync(ct);
+            }
+            else
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DeliverAsync(stop.Token));
+                store.BeforeDelete = null;
+                pending = await DeliverAsync(ct);
+            }
+            Assert.Equal(attempt, store.Calls[key]);
+            if (timeout && attempt == 4)
+            {
+                Assert.Equal(DispatchAction.Reject, pending.Action);
+                break;
+            }
+            Assert.Equal(DispatchAction.Defer, pending.Action);
+            var due = Assert.IsType<DateTimeOffset>(pending.RetryAt);
+            var early = await DeliverAsync(ct);
+            Assert.Equal(DispatchAction.Defer, early.Action);
+            // PostgreSQL conserva microsegundos, el reloj de .NET también cuenta décimas de microsegundo.
+            Assert.InRange(due - Assert.IsType<DateTimeOffset>(early.RetryAt), TimeSpan.Zero, TimeSpan.FromTicks(9));
+            clock.SetUtcNow(due.AddMilliseconds(1));
+        }
+
+        store.BeforeDelete = null;
+        if (!exhaust || !timeout)
+            Assert.Equal(exhaust ? DispatchAction.Reject : DispatchAction.Ack, (await DeliverAsync(ct)).Action);
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(ct)).Action);
+        await using var state = db.CreateCommand("""
+            SELECT f.status || ':' || f.attempts || ':' || messaging.can_rescue_file($1,NULL)::text
+            FROM dispatch.dispatch_effects f JOIN dispatch.dispatch_events e USING(origin,effect_key,revision)
+            WHERE e.event_id=$2
+            """);
+        state.Parameters.AddWithValue(file.Value);
+        state.Parameters.AddWithValue(batch);
+        Assert.Equal(exhaust ? "failed:4:true" : "done:2:false", await state.ExecuteScalarAsync(ct));
+        Assert.Equal(exhaust ? 4 : 2, store.Calls[key]);
+        Assert.Equal(store.Calls[key], store.Calls[thumbnail]);
+        await using var remaining = db.CreateCommand("""SELECT count(*) FROM platform."PlatformStoredFiles" WHERE "Id"=$1""");
+        remaining.Parameters.AddWithValue(file.Value);
+        Assert.Equal(exhaust ? 1L : 0L, await remaining.ExecuteScalarAsync(ct));
+    }
+
     private sealed class FailingStore : IFileStore
     {
+        internal Action<string, CancellationToken>? BeforeDelete { get; set; }
         internal HashSet<string> Blocked { get; } = [];
         internal Dictionary<string, int> Calls { get; } = [];
 
@@ -125,6 +222,7 @@ public sealed class FileTransportCutoverTests
         public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
         {
             Calls[storageKey] = Calls.GetValueOrDefault(storageKey) + 1;
+            BeforeDelete?.Invoke(storageKey, cancellationToken);
             if (Blocked.Contains(storageKey)) throw new IOException("Simulated storage failure.");
             return Task.CompletedTask;
         }

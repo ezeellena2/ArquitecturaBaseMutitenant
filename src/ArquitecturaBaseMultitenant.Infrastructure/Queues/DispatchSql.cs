@@ -2,7 +2,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
 /// Contrato SQL privado del publicador (ADR 0083). El titular conserva el lock de sesión del origen
-/// y avanza el cursor a la última clave devuelta, incluso si la página quedó incompleta.
+/// y avanza el cursor a la última clave procesada, incluso si la página quedó incompleta.
 /// </summary>
 internal static class DispatchSql
 {

@@ -40,7 +40,10 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
 
     private async Task ConsumeAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, CancellationToken ct)
     {
-        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var lifetime = new CancellationTokenSource();
+        var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var active = 0;
+        var stopping = false;
         using var serial = new SemaphoreSlim(1);
         await using var conn = await factory.CreateConnectionAsync(ct);
         var options = new CreateChannelOptions(false, false, consumerDispatchConcurrency: concurrency);
@@ -54,6 +57,12 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         consumer.UnregisteredAsync += (_, _) => { ended.TrySetResult(); return Task.CompletedTask; };
         consumer.ReceivedAsync += async (_, delivery) =>
         {
+            lock (drained)
+            {
+                // El cierre del canal devuelve al broker las entregas que ya no se admiten.
+                if (stopping || ct.IsCancellationRequested || ended.Task.IsCompleted) return;
+                active++;
+            }
             try
             {
                 var valid = DispatchWire.TryRead(queue, delivery, out var pointer);
@@ -67,11 +76,17 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
                 try { await CompleteAsync(pointer, decision, intake, outbound, delivery.DeliveryTag, lifetime.Token); }
                 finally { serial.Release(); }
             }
-            catch (Exception) when (!ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            catch (Exception)
             {
                 // Cerrar ambos canales devuelve los mensajes sin ACK, incluido un diferido sin confirmación.
                 metrics.Failed.Add(1);
                 ended.TrySetResult();
+            }
+            finally
+            {
+                lock (drained)
+                    if (--active == 0 && stopping) drained.TrySetResult();
             }
         };
         try
@@ -81,7 +96,14 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         }
         finally
         {
-            await lifetime.CancelAsync();
+            // Un fallo vecino o el apagado no deben interrumpir un cierre durable que ya empezó.
+            lock (drained)
+            {
+                stopping = true;
+                if (active == 0) drained.TrySetResult();
+            }
+            try { await drained.Task.WaitAsync(TimeSpan.FromSeconds(10), clock, CancellationToken.None); }
+            catch (TimeoutException) { await lifetime.CancelAsync(); }
         }
     }
 

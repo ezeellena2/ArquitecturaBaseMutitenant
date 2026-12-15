@@ -161,6 +161,8 @@ public sealed class DispatchTransportTests
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var allStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completed = 0;
         var entered = 0;
         var consumer = new DispatchSubscription(factory, metrics, TimeProvider.System);
         await channel.QueueDeclareAsync("dispatch.parallel", true, false, false,
@@ -168,7 +170,9 @@ public sealed class DispatchTransportTests
         var consuming = consumer.RunAsync("local", "parallel", 4, async (_, _, _, _, _, token) =>
         {
             if (Interlocked.Increment(ref entered) == 4) allStarted.TrySetResult();
-            await allStarted.Task.WaitAsync(token);
+            await finish.Task.WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+            Interlocked.Increment(ref completed);
             return new DispatchDecision(DispatchAction.Ack);
         }, stop.Token);
         try
@@ -179,8 +183,11 @@ public sealed class DispatchTransportTests
         finally
         {
             await stop.CancelAsync();
+            finish.TrySetResult();
             await consuming;
         }
+        Assert.Equal(4, completed);
+        Assert.Null(await channel.BasicGetAsync("dispatch.parallel", true, ct));
     }
 
     private static async Task VerifyConsumerAsync(NpgsqlConnection db, ConnectionFactory factory, Guid lineage, DispatchMetrics metrics, CancellationToken ct)

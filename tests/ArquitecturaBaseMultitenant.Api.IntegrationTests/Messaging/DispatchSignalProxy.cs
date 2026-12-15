@@ -20,6 +20,11 @@ internal sealed class DispatchSignalProxy : IAsyncDisposable
 
     internal int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
     internal void Freeze() => _silent = true;
+    internal void Disconnect()
+    {
+        _stop.Cancel();
+        _listener.Stop();
+    }
 
     private async Task AcceptAsync(string host, int port)
     {

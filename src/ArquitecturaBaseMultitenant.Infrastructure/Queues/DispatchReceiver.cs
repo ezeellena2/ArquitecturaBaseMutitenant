@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -9,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
 /// Receptor pasivo de M1. Del broker solo se acepta la referencia al evento de la base asignada.
-/// Una entrega nunca autoriza a repetir el efecto de una reserva vencida (ADR 0083).
+/// Solo se repite el borrado idempotente de archivos ante una reserva vencida (ADR 0083).
 /// </summary>
 internal sealed class DispatchReceiver(
     NpgsqlDataSource database, DispatchMessageReader reader, QueuedMessageRunner runner,
@@ -62,16 +63,16 @@ internal sealed class DispatchReceiver(
             var failure = await adapter.RunAsync(runner, claim, linked.Token);
             if (failure is null) return new("done", true, Ack);
             if (failure.GiveUpFailed) return new("review", true, Reject);
-            if (claim.Attempt > definition.RetryDelays.Count) return new("failed", true, Reject);
-
-            var delay = definition.RetryDelays[claim.Attempt - 1];
-            var jitter = TimeSpan.FromMilliseconds(Math.Floor(delay.TotalMilliseconds * QueuedMessageRetryPolicy.RetryJitter * Random.Shared.NextDouble()));
-            return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow() + delay + jitter));
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            return new("review", true, Reject);
+            if (claim.Message is not DeleteStoredFiles) return new("review", true, Reject);
         }
+
+        if (claim.Attempt > definition.RetryDelays.Count) return new("failed", true, Reject);
+        var delay = definition.RetryDelays[claim.Attempt - 1];
+        var jitter = TimeSpan.FromMilliseconds(Math.Floor(delay.TotalMilliseconds * QueuedMessageRetryPolicy.RetryJitter * Random.Shared.NextDouble()));
+        return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow() + delay + jitter));
     }
 
     // La lectura no reclama nada. La escritura vuelve a validar el origen y la revisión y solo
@@ -145,12 +146,18 @@ internal sealed class DispatchReceiver(
 
     private Reservation Decide(Snapshot snapshot, DateTimeOffset now)
     {
-        if (snapshot.Status == "sending") return new("review", snapshot.FirstUnknown);
+        var abandoned = snapshot.Status == "sending";
+        if (abandoned && snapshot.Body.Message is not DeleteStoredFiles) return new("review", snapshot.FirstUnknown);
         if (snapshot.Superseded) return new("done", snapshot.FirstUnknown);
         if (snapshot.Body is { Status: DispatchReadStatus.Ready, Definition: { } definition, Message: { } message })
         {
-            var claim = new Claim(Guid.NewGuid(), message, definition, checked(snapshot.Attempts + 1));
-            return new("sending", snapshot.FirstUnknown, claim, now + definition.EffectiveExecutionTimeout);
+            // La copia anterior no llegó al cierre. Contar ese intento al cambiar el token bajo el mismo xmin.
+            var interrupted = abandoned ? 1 : 0;
+            var attempts = checked(snapshot.Attempts + interrupted);
+            if (abandoned && attempts > definition.RetryDelays.Count)
+                return new("failed", snapshot.FirstUnknown, Interrupted: interrupted);
+            var claim = new Claim(Guid.NewGuid(), message, definition, checked(attempts + 1));
+            return new("sending", snapshot.FirstUnknown, claim, now + definition.EffectiveExecutionTimeout, Interrupted: interrupted);
         }
         if (snapshot.Body.Status != DispatchReadStatus.Unknown) return new("review", snapshot.FirstUnknown);
 
@@ -178,7 +185,7 @@ internal sealed class DispatchReceiver(
                   SELECT 1 FROM dispatch.dispatch_effects prior WHERE prior.origin=e.origin
                     AND prior.effect_key=e.effect_key AND prior.revision=e.revision AND prior.xmin=$14))
             ON CONFLICT (origin,effect_key,revision) DO UPDATE
-            SET status=excluded.status, attempt_token=excluded.attempt_token, lease_expires_at=excluded.lease_expires_at,
+            SET status=excluded.status, attempts=f.attempts+$15, attempt_token=excluded.attempt_token, lease_expires_at=excluded.lease_expires_at,
                 not_before=excluded.not_before, first_unknown_at=excluded.first_unknown_at, resolved_at=excluded.resolved_at
             WHERE f.xmin=$14 AND f.tenant_id IS NOT DISTINCT FROM excluded.tenant_id
             """);
@@ -192,6 +199,7 @@ internal sealed class DispatchReceiver(
         update.Parameters.AddWithValue(snapshot.EventVersion);
         update.Parameters.AddWithValue(snapshot.Superseded);
         update.Parameters.AddWithValue(NpgsqlDbType.Xid, (object?)snapshot.EffectVersion ?? DBNull.Value);
+        update.Parameters.AddWithValue(next.Interrupted);
         return await update.ExecuteNonQueryAsync(ct) == 1;
     }
 
@@ -199,7 +207,7 @@ internal sealed class DispatchReceiver(
         string Status, int Attempts, DateTimeOffset? Until, DateTimeOffset? NotBefore, DateTimeOffset? FirstUnknown, bool Superseded);
 
     private sealed record Reservation(string Status, DateTimeOffset? FirstUnknown, Claim? Claim = null,
-        DateTimeOffset? Expires = null, DateTimeOffset? Wake = null);
+        DateTimeOffset? Expires = null, DateTimeOffset? Wake = null, int Interrupted = 0);
 
     private static DateTimeOffset? At(NpgsqlDataReader row, int index) =>
         row.IsDBNull(index) ? null : row.GetFieldValue<DateTimeOffset>(index);
