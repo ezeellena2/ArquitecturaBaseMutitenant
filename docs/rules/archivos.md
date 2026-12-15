@@ -42,7 +42,8 @@
 
 ## Lo verifica
 
-- `FileTransportCutoverTests` y `DispatchOutboxMigrationTests` comprueban la elección de transporte, la reversión, la competencia entre copias y la protección del historial.
+- `FileTransportCutoverTests` (E10) comprueba la elección de transporte, la reversión y la competencia entre copias.
+- `DispatchOutboxMigrationTests` (E10) comprueba la protección del historial de rutas.
 - `StoredFileArchitectureTests` (E18): ninguna entidad fuera de `Domain/Files/` tiene `StorageKey` ni `ThumbnailKey`, salvo las excepciones declaradas.
 - `FileContentInspectorTests` (E18): el tipo por el contenido, las medidas antes de decodificar, lo dañado o cifrado y el nombre sin U+202E.
 - `StoredFileLifecycleTests` (E18): la entrada corta en el tope sin tocar la base, otra organización da 404, el borrado es idempotente y la red de seguridad recorre por página.

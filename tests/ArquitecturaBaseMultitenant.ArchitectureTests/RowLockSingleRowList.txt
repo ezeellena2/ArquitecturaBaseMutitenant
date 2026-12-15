@@ -25,6 +25,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/What
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppFlowBindingRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppFlowSessionRepository.cs | 3
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppMessageRepository.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261215181726_FileDispatchRoute.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountDeletionRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountRecoveryRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/ConsumerDataRetentionRepository.cs | 1
