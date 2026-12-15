@@ -1,0 +1,231 @@
+using Npgsql;
+using NpgsqlTypes;
+using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
+
+/// <summary>
+/// Publica un origen. La sesión directa conserva la titularidad y los avisos, sin abrir una transacción
+/// mientras espera a RabbitMQ. No se registra como servicio durante la convivencia de M1.
+/// </summary>
+internal sealed class DispatchPublisher(string database, string origin, ConnectionFactory factory, TimeProvider clock,
+    DispatchMetrics metrics)
+{
+    private readonly record struct Lease(Guid Lineage, long Generation);
+    private readonly record struct Pending(DispatchWire Wire, DateTimeOffset? Due, Guid FairnessKey);
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        if (factory.AutomaticRecoveryEnabled) throw new InvalidOperationException("Use explicit channel recovery.");
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    await OwnAsync(ct);
+                    metrics.Superseded.Add(1);
+                }
+                catch (Exception failure) when (IsDisconnect(failure))
+                {
+                    metrics.Offline.Add(1);
+                }
+                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(250, 750)), clock, ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
+    internal static bool IsDisconnect(Exception failure) => failure is NpgsqlException { IsTransient: true }
+        or PostgresException { SqlState: "57P01" }
+        or BrokerUnreachableException or OperationInterruptedException or IOException or TimeoutException;
+
+    private async Task OwnAsync(CancellationToken ct)
+    {
+        var settings = new NpgsqlConnectionStringBuilder(database)
+        {
+            Pooling = false,
+            TcpKeepAlive = true,
+            TcpKeepAliveTime = 30,
+            TcpKeepAliveInterval = 10,
+            ApplicationName = "dispatch-listener"
+        };
+        // Durante WaitAsync Npgsql envía Sync (protocolo), sin ejecutar SELECT para detectar trabajo.
+        if (settings.KeepAlive == 0) settings.KeepAlive = 30;
+        await using var db = new NpgsqlConnection(settings.ConnectionString);
+        await db.OpenAsync(ct);
+        await using (var acquire = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended('dispatch:' || $1::text,0))", db)
+        {
+            CommandTimeout = 0
+        })
+        {
+            acquire.Parameters.AddWithValue(origin);
+            await acquire.ExecuteNonQueryAsync(ct);
+        }
+
+        var notified = false;
+        db.Notification += (_, _) => { notified = true; metrics.Signals.Add(1); };
+        await using (var listen = new NpgsqlCommand("LISTEN dispatch_ready", db))
+            await listen.ExecuteNonQueryAsync(ct);
+        var lease = await TakeAsync(db, ct);
+        metrics.Owners.Add(1);
+        await using var sender = new Sender(factory, clock, metrics);
+        Guid? cursor = null;
+        while (!ct.IsCancellationRequested)
+        {
+            // Npgsql también procesa los avisos dentro de cualquier consulta. Recordarlos evita perder
+            // una inserción posterior al snapshot de selección mientras se calcula la próxima espera.
+            notified = false;
+            var batch = await SelectAsync(db, lease, cursor, ct);
+            if (batch.Count == 0)
+            {
+                var delay = await NextRetryAsync(db, ct);
+                if (notified) continue;
+                if (delay is null) await db.WaitAsync(ct);
+                else if (delay > TimeSpan.Zero)
+                    await db.WaitAsync((int)Math.Clamp(Math.Ceiling(delay.Value.TotalMilliseconds), 1, int.MaxValue), ct);
+                continue;
+            }
+            cursor = batch[^1].FairnessKey;
+            var states = await sender.SendAsync(batch, ct);
+            if (!await SaveAsync(db, lease, batch, states, ct)) return;
+        }
+    }
+
+    private async Task<Lease> TakeAsync(NpgsqlConnection db, CancellationToken ct)
+    {
+        await using var claim = new NpgsqlCommand(DispatchSql.TakeOwnership, db);
+        claim.Parameters.AddWithValue(origin);
+        await using var row = await claim.ExecuteReaderAsync(ct);
+        if (!await row.ReadAsync(ct)) throw new InvalidOperationException("Missing dispatch origin.");
+        return new Lease(row.GetGuid(0), row.GetInt64(1));
+    }
+
+    private async Task<List<Pending>> SelectAsync(NpgsqlConnection db, Lease lease, Guid? cursor, CancellationToken ct)
+    {
+        await using var select = new NpgsqlCommand(DispatchSql.SelectPage, db);
+        select.Parameters.AddWithValue(origin);
+        select.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)cursor ?? DBNull.Value);
+        select.Parameters.AddWithValue(64);
+        metrics.Selected.Add(1);
+        await using var reader = await select.ExecuteReaderAsync(ct);
+        var batch = new List<Pending>();
+        while (await reader.ReadAsync(ct))
+        {
+            var wire = new DispatchWire(reader.GetGuid(0), lease.Lineage, reader.GetString(1), reader.GetString(2));
+            batch.Add(new Pending(wire, reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3), reader.GetGuid(4)));
+        }
+        return batch;
+    }
+
+    private async Task<TimeSpan?> NextRetryAsync(NpgsqlConnection db, CancellationToken ct)
+    {
+        await using var alarm = new NpgsqlCommand(DispatchSql.NextRetry, db);
+        alarm.Parameters.AddWithValue(origin);
+        return await alarm.ExecuteScalarAsync(ct) as TimeSpan?;
+    }
+
+    private async Task<bool> SaveAsync(NpgsqlConnection db, Lease lease, List<Pending> batch, string[] states, CancellationToken ct)
+    {
+        await using var save = new NpgsqlCommand(DispatchSql.Save, db);
+        save.Parameters.AddWithValue(origin);
+        save.Parameters.AddWithValue(lease.Lineage);
+        save.Parameters.AddWithValue(lease.Generation);
+        var ids = batch.Select(item => item.Wire.Id).ToArray();
+        save.Parameters.AddWithValue(ids);
+        save.Parameters.AddWithValue(states);
+        var updated = new HashSet<Guid>();
+        await using (var rows = await save.ExecuteReaderAsync(ct))
+            while (await rows.ReadAsync(ct)) updated.Add(rows.GetGuid(0));
+        if (updated.SetEquals(ids)) return true;
+
+        // Un cierre concurrente deja menos filas actualizadas sin invalidar al dueño del resto.
+        await using var check = new NpgsqlCommand("""
+            SELECT EXISTS(SELECT FROM dispatch.dispatch_owner WHERE origin=$1 AND lineage_id=$2 AND generation=$3)
+            """, db);
+        check.Parameters.AddWithValue(origin);
+        check.Parameters.AddWithValue(lease.Lineage);
+        check.Parameters.AddWithValue(lease.Generation);
+        return await check.ExecuteScalarAsync(ct) is true;
+    }
+
+    private sealed class Sender(ConnectionFactory broker, TimeProvider clock, DispatchMetrics metrics) : IAsyncDisposable
+    {
+        private IConnection? _connection;
+        private IChannel? _channel;
+
+        internal async Task<string[]> SendAsync(List<Pending> batch, CancellationToken ct)
+        {
+            var states = new string[batch.Count];
+            for (var index = 0; index < batch.Count; index++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var item = batch[index];
+                if (!item.Wire.IsValid)
+                {
+                    states[index] = "invalid";
+                    metrics.Invalid.Add(1);
+                    continue;
+                }
+
+                var channel = await ConnectAsync(ct);
+                try
+                {
+                    // delivery_at es el mínimo de entrega. El consumidor controla la vigencia de negocio.
+                    await item.Wire.PublishAsync(channel, item.Due > clock.GetUtcNow() ? item.Due : null, ct);
+                    metrics.Confirmed.Add(1);
+                    states[index] = "ok";
+                }
+                catch (Exception failure) when (!ct.IsCancellationRequested &&
+                    (failure is PublishException or OperationCanceledException || IsDisconnect(failure)))
+                {
+                    // Un retorno obligatorio, rechazo o corte no demuestran un contrato roto.
+                    states[index] = "retry";
+                    metrics.Retry.Add(1);
+                    if (failure is not PublishException) await DisposeAsync();
+                }
+            }
+
+            return states;
+        }
+
+        private async Task<IChannel> ConnectAsync(CancellationToken ct)
+        {
+            var retries = 0;
+            while (_channel is not { IsOpen: true })
+            {
+                ct.ThrowIfCancellationRequested();
+                await DisposeAsync();
+                try
+                {
+                    _connection = await broker.CreateConnectionAsync(ct);
+                    _channel = await _connection.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
+                }
+                catch (Exception failure) when (IsDisconnect(failure))
+                {
+                    metrics.Offline.Add(1);
+                    var limit = 500 << Math.Min(retries++, 5);
+                    await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(limit / 2, limit)), clock, ct);
+                }
+            }
+            return _channel;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            var channel = _channel;
+            var connection = _connection;
+            _channel = null;
+            _connection = null;
+            try
+            {
+                if (channel is not null) await channel.DisposeAsync();
+            }
+            finally
+            {
+                if (connection is not null) await connection.DisposeAsync();
+            }
+        }
+    }
+}

@@ -1,0 +1,231 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
+
+public sealed class DispatchOutboxMigrationTests
+{
+    private const string Previous = "20261214105731_GrowingTableLookupIndexes";
+
+    [Fact]
+    public async Task Private_dispatch_is_additive_transactional_and_refuses_to_drop_work()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrator = db.GetService<IMigrator>();
+        await db.Database.ExecuteSqlAsync($"CREATE TABLE dispatch.other_object (dummy int)", ct);
+        var foreign = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(Previous, ct));
+        Assert.Equal(PostgresErrorCodes.DependentObjectsStillExist, foreign.SqlState);
+        Assert.True(await ExistsAsync());
+        await db.Database.ExecuteSqlAsync($"DROP TABLE dispatch.other_object", ct);
+        await migrator.MigrateAsync(Previous, ct);
+        Assert.False(await ExistsAsync());
+        await migrator.MigrateAsync(null, ct);
+        Assert.True(await ExistsAsync());
+        Assert.False(await db.Database.SqlQuery<bool>($"""
+            SELECT has_schema_privilege('mt_app', 'dispatch', 'USAGE, CREATE') AS "Value"
+            """).SingleAsync(ct));
+        Assert.False(await db.Database.SqlQuery<bool>($"""
+            SELECT bool_or(has_table_privilege('mt_app', 'dispatch.' || name, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')) AS "Value"
+            FROM unnest(ARRAY['dispatch_owner','dispatch_events','dispatch_effects']) AS name
+            """).SingleAsync(ct));
+
+        await using var listener = new NpgsqlConnection(isolated.AdminConnectionString);
+        await listener.OpenAsync(ct);
+        await using var listen = new NpgsqlCommand("LISTEN dispatch_ready", listener);
+        await listen.ExecuteNonQueryAsync(ct);
+        var notifications = 0;
+        listener.Notification += (_, notice) =>
+        {
+            Assert.Empty(notice.Payload);
+            notifications++;
+        };
+        await db.Database.ExecuteSqlAsync($"INSERT INTO dispatch.dispatch_owner(origin) VALUES ('test')", ct);
+        FormattableString emit = $"""
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload)
+            VALUES(gen_random_uuid(),'test',gen_random_uuid(),1,'example.signal',1,'work',decode('01','hex'))
+            """;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await db.Database.ExecuteSqlAsync(emit, ct);
+            await tx.RollbackAsync(ct);
+        }
+        Assert.False(await listener.WaitAsync(150, ct));
+        await db.Database.ExecuteSqlAsync(emit, ct);
+        Assert.True(await listener.WaitAsync(3000, ct));
+        Assert.Equal(1, notifications);
+        var duplicate = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_events(event_id, origin, effect_key, revision, contract, contract_version, queue, payload)
+            SELECT gen_random_uuid(), origin, effect_key, revision, contract, contract_version, queue, payload FROM dispatch.dispatch_events
+            """, ct));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, duplicate.SqlState);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(Previous, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, error.SqlState);
+        Assert.True(await ExistsAsync());
+
+        await AssertDispatchAsync(isolated.AdminConnectionString, ct);
+
+        Task<bool> ExistsAsync() => db.Database.SqlQuery<bool>($"""
+            SELECT to_regclass('dispatch.dispatch_events') IS NOT NULL AS "Value"
+            """).SingleAsync(ct);
+    }
+
+    private static async Task AssertDispatchAsync(string connectionString, CancellationToken ct)
+    {
+        await using var db = new NpgsqlConnection(connectionString);
+        await db.OpenAsync(ct);
+        await using var owner = new NpgsqlCommand(DispatchSql.TakeOwnership, db);
+        owner.Parameters.AddWithValue("test");
+        await using var ownership = await owner.ExecuteReaderAsync(ct);
+        Assert.True(await ownership.ReadAsync(ct));
+        var lineage = ownership.GetGuid(0);
+        var generation = ownership.GetInt64(1);
+        await ownership.CloseAsync();
+        var platform = Assert.Single(await PageAsync(null));
+        Assert.Equal(Guid.Empty, platform.Key);
+        Assert.Single(await SaveAsync([platform.Id], generation));
+
+        // Una entrega vencida y cuatro altas por clave. El sobrante de cada página rota entre los tres ámbitos.
+        Guid[] keys = [Guid.Empty, Guid.Parse("00000000-0000-0000-0000-000000000001"), Guid.Parse("00000000-0000-0000-0000-000000000002")];
+        await using var shared = new NpgsqlCommand("""
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,tenant_id,retry_at)
+            SELECT gen_random_uuid(),'test',gen_random_uuid(),1,'example.signal',1,'work',decode('01','hex'),
+                nullif(k, '00000000-0000-0000-0000-000000000000'::uuid), CASE WHEN i=1 THEN now()-interval '1 second' END
+            FROM unnest($1::uuid[]) k,generate_series(1,5) i
+            """, db);
+        shared.Parameters.AddWithValue(keys);
+        await shared.ExecuteNonQueryAsync(ct);
+        Guid? last = null;
+        for (var offset = 0; offset < 15; offset += 5)
+        {
+            var batch = await PageAsync(last, 5);
+            Assert.Equal(Enumerable.Range(offset, 5).Select(i => keys[i % keys.Length]), batch.Select(x => x.Key));
+            Assert.Equal(5, (await SaveAsync(batch.Select(x => x.Id).ToArray(), generation)).Count);
+            last = batch[^1].Key;
+        }
+        Assert.Empty(await PageAsync(last, 5));
+
+        foreach (var orgs in new[] { 33, 64, 65, 129 })
+        {
+            await using var seed = new NpgsqlCommand("""
+                INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,tenant_id)
+                SELECT gen_random_uuid(),'test',gen_random_uuid(),1,'example.signal',1,'work',decode('01','hex'),lpad(to_hex(i),32,'0')::uuid
+                FROM generate_series(1,$1) i,generate_series(1,16) j
+                """, db);
+            seed.Parameters.AddWithValue(orgs);
+            await seed.ExecuteNonQueryAsync(ct);
+            Guid? cursor = null;
+            var served = new List<Guid>();
+            for (var round = 0; round < 6; round++)
+            {
+                var page = await PageAsync(cursor);
+                Assert.Equal(64, page.Count);
+                cursor = page[^1].Key;
+                served.AddRange(page.Select(x => x.Key));
+                var ids = page.Select(x => x.Id).ToArray();
+                if (round == 0)
+                {
+                    Assert.Empty(await SaveAsync(ids, generation - 1));
+                    Assert.Single(await SaveAsync([ids[0]], generation));
+                    Assert.Equal(63, (await SaveAsync(ids, generation)).Count);
+                }
+                else
+                {
+                    Assert.Equal(64, (await SaveAsync(ids, generation)).Count);
+                }
+            }
+            var counts = served.GroupBy(x => x).Select(group => group.Count()).ToArray();
+            Assert.Equal(orgs, counts.Length);
+            Assert.InRange(counts.Max() - counts.Min(), 0, 1);
+            await using var clear = new NpgsqlCommand("TRUNCATE dispatch.dispatch_events", db);
+            await clear.ExecuteNonQueryAsync(ct);
+        }
+
+        await using var load = new NpgsqlCommand("""
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,tenant_id,retry_at)
+            SELECT gen_random_uuid(),'test',gen_random_uuid(),1,'example.signal',1,'work',decode('01','hex'),lpad(to_hex(i),32,'0')::uuid,
+                CASE WHEN i<=500 THEN now()+interval '5 minutes' END
+            FROM generate_series(1,501) i,generate_series(1,100) j WHERE i<=500 OR j=1;
+            ANALYZE dispatch.dispatch_events
+            """, db);
+        await load.ExecuteNonQueryAsync(ct);
+        var fresh = Assert.Single(await PageAsync(null));
+        await using var alarm = new NpgsqlCommand(DispatchSql.NextRetry, db);
+        alarm.Parameters.AddWithValue("test");
+        Assert.True((TimeSpan)(await alarm.ExecuteScalarAsync(ct))! > TimeSpan.Zero);
+        await using var expire = new NpgsqlCommand("""
+            UPDATE dispatch.dispatch_events SET retry_at=now()-interval '1 second'
+            WHERE event_id IN (SELECT event_id FROM dispatch.dispatch_events WHERE retry_at IS NOT NULL LIMIT 1)
+            """, db);
+        await expire.ExecuteNonQueryAsync(ct);
+        var mixed = await PageAsync(null);
+        Assert.Equal(2, mixed.Count);
+        Assert.Contains(fresh, mixed);
+
+        await using var burst = new NpgsqlCommand("""
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,tenant_id)
+            SELECT gen_random_uuid(),'test',gen_random_uuid(),1,'example.signal',1,'work',decode('01','hex'),lpad(to_hex(i),32,'0')::uuid
+            FROM generate_series(502,601) i,generate_series(1,500) j;
+            ANALYZE dispatch.dispatch_events
+            """, db);
+        await burst.ExecuteNonQueryAsync(ct);
+        var active = await PageAsync(null);
+        Assert.Equal(64, active.Count);
+        Assert.Contains(fresh, active);
+        Assert.Equal(64, active.Select(entry => entry.Key).Distinct().Count());
+        await using var explain = new NpgsqlCommand("EXPLAIN (ANALYZE, BUFFERS) " + DispatchSql.SelectPage, db);
+        explain.Parameters.AddWithValue("test");
+        explain.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, DBNull.Value);
+        explain.Parameters.AddWithValue(64);
+        await using var plan = await explain.ExecuteReaderAsync(ct);
+        var lines = new List<string>();
+        while (await plan.ReadAsync(ct)) lines.Add(plan.GetString(0));
+        Assert.Contains(lines, line => line.Contains("ix_dispatch_fresh", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Contains("ix_dispatch_retry", StringComparison.Ordinal));
+
+        async Task<List<(Guid Id, Guid Key)>> PageAsync(Guid? after, int capacity = 64)
+        {
+            await using var query = new NpgsqlCommand(DispatchSql.SelectPage, db);
+            query.Parameters.AddWithValue("test");
+            query.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)after ?? DBNull.Value);
+            query.Parameters.AddWithValue(capacity);
+            await using var rows = await query.ExecuteReaderAsync(ct);
+            var page = new List<(Guid, Guid)>();
+            Assert.Equal(5, rows.FieldCount);
+            while (await rows.ReadAsync(ct)) page.Add((rows.GetGuid(0), rows.GetGuid(4)));
+            return page;
+        }
+
+        async Task<List<Guid>> SaveAsync(Guid[] ids, long epoch)
+        {
+            await using var save = new NpgsqlCommand(DispatchSql.Save, db);
+            save.Parameters.AddWithValue("test");
+            save.Parameters.AddWithValue(lineage);
+            save.Parameters.AddWithValue(epoch);
+            save.Parameters.AddWithValue(ids);
+            save.Parameters.AddWithValue(Enumerable.Repeat("ok", ids.Length).ToArray());
+            await using var rows = await save.ExecuteReaderAsync(ct);
+            var saved = new List<Guid>();
+            while (await rows.ReadAsync(ct)) saved.Add(rows.GetGuid(0));
+            return saved;
+        }
+    }
+
+    private sealed class NoTenant : ITenantContext
+    {
+        public Guid? TenantId => null;
+        public TenantKind? TenantKind => null;
+        public Guid RequiredTenantId => throw new InvalidOperationException("No tenant.");
+    }
+}

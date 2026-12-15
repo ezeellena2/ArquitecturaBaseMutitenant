@@ -60,18 +60,50 @@ public sealed partial class QueuedMessageRunner(
             throw new QueuedMessageFailedException(definition.Identity, "InvalidPlatformScope", isPermanentFailure: true);
         }
 
-        if (_notConsumedHere.Contains(typeof(TMessage)))
+        if (!ConsumesHere(definition))
         {
             await HandBackAsync(message, definition.Identity, context);
             return;
         }
 
-        if (definition.RequiresKeyRing && !await _keyRingChecks.AllMatchAsync(cancellationToken))
+        if (!await IsReadyAsync(definition, cancellationToken))
         {
             await DeferForKeyRingAsync(message, definition.Identity, context);
             return;
         }
 
+        var failure = await RunAttemptAsync(message, definition, attempt, cancellationToken);
+        if (failure is not null)
+        {
+            throw new QueuedMessageFailedException(definition.Identity, failure.ExceptionType);
+        }
+    }
+
+    internal async Task<bool> CanDispatchAsync(QueuedMessageDefinition definition, CancellationToken ct)
+    {
+        try
+        {
+            return ConsumesHere(definition) && await IsReadyAsync(definition, ct);
+        }
+        catch (Exception error) when (!ct.IsCancellationRequested)
+        {
+            ExceptionLog.Write(logger, definition.Identity, error);
+            return false;
+        }
+    }
+
+    private bool ConsumesHere(QueuedMessageDefinition definition) => !_notConsumedHere.Contains(definition.MessageType);
+
+    private async Task<bool> IsReadyAsync(QueuedMessageDefinition definition, CancellationToken ct) =>
+        !definition.RequiresKeyRing || await _keyRingChecks.AllMatchAsync(ct);
+
+    internal sealed record AttemptFailure(string ExceptionType, bool GiveUpFailed);
+
+    // El transporte decide cómo reprogramar. Los dos adaptadores comparten el scope, el consumo y el cierre de negocio.
+    internal async Task<AttemptFailure?> RunAttemptAsync<TMessage>(
+        TMessage message, QueuedMessageDefinition definition, int attempt, CancellationToken cancellationToken)
+        where TMessage : class, IQueuedMessage
+    {
         try
         {
             var result = await RunInScopeAsync(message.TenantId, definition,
@@ -83,6 +115,8 @@ public sealed partial class QueuedMessageRunner(
                 LogBusinessFailure(logger, definition.Identity, attempt, message.TenantId, result.Error.Code);
                 if (definition.RetriesFailures) throw new InvalidOperationException(result.Error.Code);
             }
+
+            return null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -97,12 +131,8 @@ public sealed partial class QueuedMessageRunner(
             }
 
             var maxAttempts = 1 + definition.RetryDelays.Count;
-            if (attempt >= maxAttempts)
-            {
-                await RunGiveUpAsync(message, definition, cancellationToken);
-            }
-
-            throw new QueuedMessageFailedException(definition.Identity, exception.GetType().Name);
+            var giveUpFailed = attempt >= maxAttempts && !await RunGiveUpAsync(message, definition, cancellationToken);
+            return new AttemptFailure(exception.GetType().Name, giveUpFailed);
         }
     }
 
@@ -145,7 +175,7 @@ public sealed partial class QueuedMessageRunner(
         await context.SendAsync(message, new DeliveryOptions().WithHeader(HandBackHeaderKey, VersionWireFormatter.Format(handBacks + 1L)));
     }
 
-    private async Task RunGiveUpAsync<TMessage>(
+    private async Task<bool> RunGiveUpAsync<TMessage>(
         TMessage message,
         QueuedMessageDefinition definition,
         CancellationToken cancellationToken)
@@ -153,12 +183,13 @@ public sealed partial class QueuedMessageRunner(
     {
         try
         {
-            await RunInScopeAsync(message.TenantId, definition, async (services, ct) =>
+            var result = await RunInScopeAsync(message.TenantId, definition, async (services, ct) =>
                 {
                     await services.GetRequiredService<IQueuedMessageConsumer<TMessage>>().GiveUpAsync(message, ct);
                     return Result.Success();
                 },
                 cancellationToken);
+            return result.IsSuccess;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -171,6 +202,8 @@ public sealed partial class QueuedMessageRunner(
                 LogGiveUpFailed(logger, definition.Identity, message.TenantId, giveUpException.GetType().Name);
                 ExceptionLog.Write(logger, definition.Identity + ".GiveUp", giveUpException);
             }
+
+            return false;
         }
     }
 

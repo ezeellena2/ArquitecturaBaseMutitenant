@@ -1,0 +1,203 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Configuration.Background;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
+
+public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    [Fact]
+    public async Task Redeliveries_keep_their_scope_lease_and_retry_budget_until_durable_closure()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new FakeTimeProvider();
+        var probe = new Probe();
+        var catalog = new QueuedMessageCatalog([probe]);
+        var options = Options.Create(new QueueOptions());
+        await using var services = new ServiceCollection().AddSingleton<IQueuedMessageConsumer<Signal>>(probe).BuildServiceProvider();
+        var jobs = new TenantJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TenantJobRunner>.Instance);
+        var runner = new QueuedMessageRunner(jobs, catalog, [probe], [], clock, options, NullLogger<QueuedMessageRunner>.Instance);
+        var connection = new NpgsqlConnectionStringBuilder(factory.AdminConnectionString) { Pooling = true, MaxPoolSize = 1, MinPoolSize = 0 };
+        await using var db = NpgsqlDataSource.Create(connection.ConnectionString);
+        var receiver = new DispatchReceiver(db, new DispatchMessageReader(catalog), runner, clock, options);
+        const string origin = "receiver";
+        var lineage = Guid.NewGuid();
+        await using var setup = db.CreateCommand("INSERT INTO dispatch.dispatch_owner(origin,lineage_id) VALUES ('receiver',$1)");
+        setup.Parameters.AddWithValue(lineage);
+        await setup.ExecuteNonQueryAsync(ct);
+
+        var id = await InsertAsync();
+        Assert.Equal(DispatchAction.Reject, (await receiver.ReceiveAsync(origin, Guid.NewGuid(), "work", id, Contract, ct)).Action);
+        Assert.Equal(DispatchAction.Reject, (await receiver.ReceiveAsync(origin, lineage, "files", id, Contract, ct)).Action);
+        Assert.Equal(DispatchAction.Reject, (await receiver.ReceiveAsync(origin, lineage, "work", id, "probe.other", ct)).Action);
+        Assert.Equal(DispatchAction.Defer, (await DeliverAsync(id)).Action);
+        Assert.Equal("ready:0", await StateAsync(id));
+        probe.Ready = true;
+        clock.Advance(TimeSpan.FromSeconds(options.Value.KeyRingRetrySeconds + 1));
+        probe.Throw = true;
+        for (var i = 0; i < 3; i++)
+        {
+            var retry = await DeliverAsync(id);
+            Assert.Equal(DispatchAction.Defer, retry.Action);
+            var due = Assert.IsType<DateTimeOffset>(retry.RetryAt);
+            Assert.InRange(due - clock.GetUtcNow(), TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(10));
+            var early = await DeliverAsync(id);
+            Assert.Equal(DispatchAction.Defer, early.Action);
+            Assert.Equal(due, early.RetryAt);
+            clock.SetUtcNow(due.AddMilliseconds(1));
+        }
+        Assert.Equal(DispatchAction.Reject, (await DeliverAsync(id)).Action);
+        Assert.Equal("failed:4", await StateAsync(id));
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(id)).Action);
+        Assert.Equal(4, probe.Calls);
+        Assert.Equal(1, probe.GiveUps);
+
+        var future = await InsertAsync(version: 2);
+        clock.Advance(TimeSpan.FromDays(2));
+        Assert.Equal(DispatchAction.Defer, (await DeliverAsync(future)).Action);
+        clock.Advance(TimeSpan.FromSeconds(options.Value.UnknownMessageMaxAgeSeconds + 1));
+        Assert.Equal(DispatchAction.Reject, (await DeliverAsync(future)).Action);
+        Assert.Equal("failed:0", await StateAsync(future));
+
+        probe.Throw = false;
+        var good = await InsertAsync();
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(good)).Action);
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(good)).Action);
+        Assert.Equal("done:1", await StateAsync(good));
+        Assert.Equal(5, probe.Calls);
+
+        var forged = await InsertAsync();
+        await using var mismatch = db.CreateCommand("""
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id)
+            VALUES ('receiver',$1,1,gen_random_uuid())
+            """);
+        mismatch.Parameters.AddWithValue(forged);
+        await mismatch.ExecuteNonQueryAsync(ct);
+        Assert.Equal(DispatchAction.Reject, (await DeliverAsync(forged)).Action);
+        Assert.Equal("ready:0", await StateAsync(forged));
+
+        // Todavía no existe historial de consumo cuando llegan dos revisiones del mismo efecto.
+        var previous = await InsertAsync();
+        var current = await InsertAsync(effect: previous, revision: 2);
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(previous)).Action);
+        Assert.Equal("done:0", await StateAsync(previous));
+        Assert.Equal(5, probe.Calls);
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(current)).Action);
+        Assert.Equal(6, probe.Calls);
+
+        var stale = await InsertAsync();
+        var crossScope = await InsertAsync(effect: stale, revision: 2, otherTenant: true);
+        Assert.Equal(DispatchAction.Reject, (await DeliverAsync(stale)).Action);
+        Assert.Equal(DispatchAction.Reject, (await DeliverAsync(crossScope)).Action);
+        Assert.Null(await StateAsync(stale));
+
+        var abandoned = await InsertAsync();
+        await using var claim = db.CreateCommand("""
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,status,attempt_token,lease_expires_at)
+            VALUES ('receiver',$1,1,'sending',gen_random_uuid(),$2)
+            """);
+        claim.Parameters.AddWithValue(abandoned);
+        claim.Parameters.AddWithValue(clock.GetUtcNow().AddMinutes(1));
+        await claim.ExecuteNonQueryAsync(ct);
+        Assert.Equal(DispatchAction.Defer, (await DeliverAsync(abandoned)).Action);
+        Assert.Equal("sending:0", await StateAsync(abandoned));
+        clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(DispatchAction.Reject, (await DeliverAsync(abandoned)).Action);
+        Assert.Equal("review:0", await StateAsync(abandoned));
+        Assert.Equal(6, probe.Calls);
+
+        // Los cuatro consumidores llegan al proveedor incluso con una sola conexión disponible.
+        probe.Hold = true;
+        var concurrent = new Guid[4];
+        for (var i = 0; i < concurrent.Length; i++) concurrent[i] = await InsertAsync();
+        var tasks = concurrent.Select(DeliverAsync).ToArray();
+        try
+        {
+            await probe.AllStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            Assert.Equal(DispatchAction.Defer, (await DeliverAsync(concurrent[0])).Action);
+        }
+        finally
+        {
+            probe.Release.TrySetResult();
+        }
+        Assert.All(await Task.WhenAll(tasks), result => Assert.Equal(DispatchAction.Ack, result.Action));
+        Assert.Equal(10, probe.Calls);
+
+        Task<DispatchDecision> DeliverAsync(Guid eventId) =>
+            receiver.ReceiveAsync(origin, lineage, "work", eventId, Contract, ct);
+
+        async Task<Guid> InsertAsync(int version = 1, Guid? effect = null, int revision = 1, bool otherTenant = false)
+        {
+            var eventId = Guid.NewGuid();
+            await using var cmd = db.CreateCommand("""
+                INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,tenant_id)
+                VALUES ($1,'receiver',$4,$5,$2,$3,'work',convert_to('{"TenantId":null}', 'UTF8'),CASE WHEN $6 THEN gen_random_uuid() END)
+                """);
+            cmd.Parameters.AddWithValue(eventId);
+            cmd.Parameters.AddWithValue(Contract);
+            cmd.Parameters.AddWithValue(version);
+            cmd.Parameters.AddWithValue(effect ?? eventId);
+            cmd.Parameters.AddWithValue(revision);
+            cmd.Parameters.AddWithValue(otherTenant);
+            await cmd.ExecuteNonQueryAsync(ct);
+            return eventId;
+        }
+
+        async Task<string?> StateAsync(Guid eventId)
+        {
+            await using var cmd = db.CreateCommand("""
+                SELECT status || ':' || attempts FROM dispatch.dispatch_effects WHERE origin='receiver' AND effect_key=$1 AND revision=1
+                """);
+            cmd.Parameters.AddWithValue(eventId);
+            return (string?)await cmd.ExecuteScalarAsync(ct);
+        }
+    }
+
+    private const string Contract = "probe.receive";
+    private sealed record Signal(Guid? TenantId) : IQueuedMessage;
+
+    private sealed class Probe : IQueuedMessageContributor, IQueuedMessageConsumer<Signal>, IKeyRingReadiness
+    {
+        public bool Ready { get; set; }
+        public bool Throw { get; set; }
+        private int _calls;
+        private int _held;
+        public int Calls => _calls;
+        public bool Hold { get; set; }
+        public TaskCompletionSource AllStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int GiveUps { get; private set; }
+        public IEnumerable<QueuedMessageDefinition> Messages =>
+            [QueuedMessageDefinition.For<Signal>(Contract, Enumerable.Repeat(TimeSpan.FromSeconds(8), 3).ToArray(), requiresKeyRing: true, runsAsPlatform: true)];
+
+        public Task<bool> MatchesAsync(CancellationToken cancellationToken) => Task.FromResult(Ready);
+
+        public async Task<Result> ConsumeAsync(Signal message, CancellationToken ct)
+        {
+            Interlocked.Increment(ref _calls);
+            if (Throw) throw new InvalidOperationException();
+            if (Hold)
+            {
+                if (Interlocked.Increment(ref _held) == 4) AllStarted.TrySetResult();
+                await Release.Task.WaitAsync(ct);
+            }
+            return Result.Success();
+        }
+
+        public Task GiveUpAsync(Signal message, CancellationToken ct)
+        {
+            GiveUps++;
+            return Task.CompletedTask;
+        }
+    }
+}
