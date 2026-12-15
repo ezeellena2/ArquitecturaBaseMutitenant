@@ -181,3 +181,5 @@
 **2026-12-08.** Los trabajos de fondo propios pasan a 22 recurrentes de Hangfire y a mensajes de Wolverine, y el tope de `Messaging` sube a 4 conexiones (§6). El outbox de correo y WhatsApp y la entrada de WhatsApp conservan sus tablas, sus estados y su reclamo por fila, y se drenan con una señal en `work`; los turnos del Asistente y las publicaciones de Formularios van en sus colas dedicadas. Cada mensaje puede declarar su plazo de ejecución (`ExecutionTimeout`, hasta un día). Con los despertadores puntuales en su lugar, se retiran los rescates de cada minuto y queda una sola red de seguridad cada 15 minutos (`ScheduledJobFrequencyArchitectureTests`), y `/health` se degrada si hay mensajes recientes en la cola de muertos, leídos cada 60 s.
 
 **2026-12-12.** La [0080](0080-turno-por-organizacion-en-las-colas.md) precisa el §4: lo que una organización puede mandar en ráfaga se encola como un turno por organización, no como un mensaje por ítem.
+
+**2026-12-15.** La [0083](0083-transporte-rabbitmq.md) define el traspaso por familia a RabbitMQ. En M1 siguen vigentes todas las rutas anteriores y Hangfire conserva los trabajos recurrentes.
