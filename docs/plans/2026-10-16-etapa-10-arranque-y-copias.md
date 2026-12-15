@@ -73,7 +73,8 @@ Cada copia abre hasta 21 conexiones con pool (App 10, Cache 4, Messaging 4, Jobs
 - **Con B1ms y 2 copias como máximo:** 4 × 8 + 3 = 35, o sea **8 conexiones por copia**. No alcanza con Wolverine Balanced (que usa el pool de Messaging para LISTEN, el liderazgo y los listeners) y Hangfire. **Decisión:**
   - **una sola copia** (`maxReplicas: 1`) mientras la base sea B1ms: 2 × 23 + 3 = 49 no entra, así que además se bajan los pools a App 6, Cache 2, Messaging 4, Jobs 2, Health 1 = 15, más 2 sin pool = 17; 2 × 17 + 3 = 37, apenas arriba: Cache baja a 1 y da 35;
   - **pasar a B2s** (más conexiones) antes de habilitar una segunda copia; el costo se suma en la cotización y lo decide el usuario.
-- `DeploymentConfigurationTests` calcula la regla con los valores reales de `appsettings.Production.json` y falla si se pasa.
+- Antes de activar `files`, sumar a B7 las conexiones del transporte durante la convivencia. Con los límites del [ensayo M2.3](2026-12-15-etapa-10-mensajeria.md) hay una sesión dedicada y hasta dos de recepción adicionales por copia. Dos versiones dan 2 × (16 + 3) + 3 = 41 frente al presupuesto de 35. Ajustar y probar el máximo efectivo antes del corte, incluidos los recursos sin pool.
+- Pendiente implementar `DeploymentConfigurationTests` para calcular la regla con los valores reales de `appsettings.Production.json` y fallar si se pasa.
 - La I1 lo mide con carga y un despliegue en curso.
 
 ### 3.4 Archivos en el disco de una copia (B3)
