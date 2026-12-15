@@ -15,6 +15,56 @@ public sealed class DispatchOutboxMigrationTests
     private const string Previous = "20261214105731_GrowingTableLookupIndexes";
 
     [Fact]
+    public async Task File_batches_keep_individual_history_and_refuse_to_drop_members()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false };
+        await app.InitializeAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(app.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrator = db.GetService<IMigrator>();
+        const string before = "20261215181726_FileDispatchRoute";
+        await migrator.MigrateAsync(before, ct);
+        var id = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local');
+            UPDATE dispatch.routes SET generation=2,rabbit=true,origin='local' WHERE family='files';
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,route_generation)
+            VALUES(gen_random_uuid(),'local',{id},1,'files.delete-stored-files',1,'files',
+                   convert_to(jsonb_build_object('TenantId',null,'FileIds',ARRAY[{id}])::text,'UTF8'),2)
+            """, ct);
+        Assert.False(await CanRescueAsync());
+        await migrator.MigrateAsync(null, ct);
+        Assert.False(await CanRescueAsync());
+        Assert.False(await db.Database.SqlQuery<bool>($"""
+            SELECT has_table_privilege('mt_app','dispatch.file_members','SELECT,INSERT,UPDATE,DELETE')
+                OR has_table_privilege('mt_app','dispatch.file_history','SELECT')
+                OR has_function_privilege('mt_app','dispatch.route_files(uuid[],uuid,interval)','EXECUTE') AS "Value"
+            """).SingleAsync(ct));
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,status,resolved_at)
+            VALUES ('local',{id},1,'failed',clock_timestamp());
+            """, ct);
+        Assert.True(await CanRescueAsync());
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,route_generation,file_count)
+            VALUES(gen_random_uuid(),'local',{id},2,'files.delete-stored-files',1,'files',
+                   convert_to(jsonb_build_object('TenantId',null,'FileIds',ARRAY[{id}])::text,'UTF8'),2,1);
+            INSERT INTO dispatch.file_members(origin,file_id,revision,event_id)
+            SELECT origin,effect_key,revision,event_id FROM dispatch.dispatch_events WHERE revision=2
+            """, ct);
+        Assert.False(await CanRescueAsync());
+        var denied = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(before, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, denied.SqlState);
+        Assert.False(await CanRescueAsync());
+
+        Task<bool> CanRescueAsync() => db.Database.SqlQuery<bool>($"""
+            SELECT messaging.can_rescue_file({id},NULL) AS "Value"
+            """).SingleAsync(ct);
+    }
+
+    [Fact]
     public async Task File_route_defaults_to_Wolverine_and_refuses_to_lose_a_cutover_even_after_reversal()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -183,7 +233,8 @@ public sealed class DispatchOutboxMigrationTests
             var counts = served.GroupBy(x => x).Select(group => group.Count()).ToArray();
             Assert.Equal(orgs, counts.Length);
             Assert.InRange(counts.Max() - counts.Min(), 0, 1);
-            await using var clear = new NpgsqlCommand("TRUNCATE dispatch.dispatch_events", db);
+            // El Down se detuvo al llegar al outbox. Las migraciones posteriores pueden haberse retirado.
+            await using var clear = new NpgsqlCommand("DELETE FROM dispatch.dispatch_events WHERE origin='test'", db);
             await clear.ExecuteNonQueryAsync(ct);
         }
 

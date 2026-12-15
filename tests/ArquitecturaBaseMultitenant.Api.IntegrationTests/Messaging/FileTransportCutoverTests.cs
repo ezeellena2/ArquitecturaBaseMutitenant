@@ -16,6 +16,7 @@ using DotNet.Testcontainers.Builders;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using RabbitMQ.Client;
 
@@ -23,6 +24,112 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 public sealed class FileTransportCutoverTests
 {
+    [Fact]
+    public async Task A_partial_batch_retries_only_live_files_and_rescues_the_survivors_on_the_original_route()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false };
+        await app.InitializeAsync();
+        var store = new FailingStore();
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var writer = services.GetRequiredService<StoredFileWriter>();
+        var work = services.GetRequiredService<IUnitOfWork>();
+        var keys = Enumerable.Range(0, 100).Select(_ => Guid.NewGuid().ToString("N")).ToArray();
+        var created = await work.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success(keys.Select(key =>
+            writer.Add(new VerifiedFile("probe", key, null, "file.bin", "application/octet-stream",
+                1, new string('a', 64), null, null, null)).Id).ToArray())), CommitPolicy.OnSuccess, ct);
+        var ids = created.Value;
+        Assert.True((await work.ExecuteInTransactionAsync(async token =>
+        {
+            await writer.ReleaseAsync(ids, token);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var receiver = new DispatchReceiver(admin, new DispatchMessageReader(services.GetRequiredService<QueuedMessageCatalog>()),
+            services.GetRequiredService<QueuedMessageRunner>(), clock, services.GetRequiredService<IOptions<QueueOptions>>());
+        await using var owner = admin.CreateCommand("SELECT lineage_id FROM dispatch.dispatch_owner WHERE origin='local'");
+        var lineage = Assert.IsType<Guid>(await owner.ExecuteScalarAsync(ct));
+        await using var original = admin.CreateCommand("SELECT event_id FROM dispatch.dispatch_events WHERE file_count=100");
+        var batch = Assert.IsType<Guid>(await original.ExecuteScalarAsync(ct));
+        Task<DispatchDecision> DeliverAsync(Guid id) =>
+            receiver.ReceiveAsync("local", lineage, "files", id, "files.delete-stored-files", ct);
+
+        // Ni una discrepancia del índice ni un cuerpo trucado autorizan borrar un subconjunto.
+        await using var corrupt = admin.CreateCommand("UPDATE dispatch.file_members SET file_id=$1 WHERE file_id=$2");
+        var different = Guid.NewGuid();
+        corrupt.Parameters.AddWithValue(different);
+        corrupt.Parameters.AddWithValue(ids[0]);
+        Assert.Equal(1, await corrupt.ExecuteNonQueryAsync(ct));
+        Assert.Equal(DispatchAction.Reject, (await DeliverAsync(batch)).Action);
+        Assert.Empty(store.Calls);
+        corrupt.Parameters[0].Value = ids[0];
+        corrupt.Parameters[1].Value = different;
+        Assert.Equal(1, await corrupt.ExecuteNonQueryAsync(ct));
+
+        store.Blocked.UnionWith(keys[..3]);
+        var now = clock.GetUtcNow().UtcDateTime.AddHours(2);
+        var cleanup = services.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IStoredFileCleanupService>();
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            var decision = await DeliverAsync(batch);
+            if (attempt == 4)
+            {
+                Assert.Equal(DispatchAction.Reject, decision.Action);
+                break;
+            }
+            Assert.Equal(DispatchAction.Defer, decision.Action);
+            if (attempt == 1)
+            {
+                Assert.Equal(1, await SwitchAsync(admin, 2, ct));
+                Assert.Equal(0, (await cleanup.RequeueReleasedPageAsync(now, ct)).Value);
+                store.Blocked.Remove(keys[2]);
+            }
+            clock.SetUtcNow(decision.RetryAt!.Value.AddMilliseconds(1));
+        }
+        Assert.All(keys[3..], key => Assert.Equal(1, store.Calls[key]));
+        Assert.Equal(2, store.Calls[keys[2]]);
+        Assert.Equal(2, (await cleanup.RequeueReleasedPageAsync(now, ct)).Value);
+        await using var rescue = admin.CreateCommand("""
+            SELECT e.event_id FROM dispatch.dispatch_events e JOIN dispatch.file_members m USING(event_id,origin,revision)
+            WHERE e.revision=2 AND e.route_generation=2 AND e.file_count=2
+            GROUP BY e.event_id HAVING count(*)=2 AND bool_and(m.file_id=ANY($1))
+            """);
+        rescue.Parameters.AddWithValue(ids[..2]);
+        var next = Assert.IsType<Guid>(await rescue.ExecuteScalarAsync(ct));
+        store.Blocked.Clear();
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(batch)).Action);
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(next)).Action);
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(next)).Action);
+        Assert.All(keys[..2], key => Assert.Equal(5, store.Calls[key]));
+        Assert.Equal(0, (await cleanup.RequeueReleasedPageAsync(now, ct)).Value);
+        await using var left = admin.CreateCommand("""SELECT count(*) FROM platform."PlatformStoredFiles" WHERE "Id"=ANY($1)""");
+        left.Parameters.AddWithValue(ids);
+        Assert.Equal(0L, await left.ExecuteScalarAsync(ct));
+    }
+
+    private sealed class FailingStore : IFileStore
+    {
+        internal HashSet<string> Blocked { get; } = [];
+        internal Dictionary<string, int> Calls { get; } = [];
+
+        public Task<StoredObject> PutAsync(FileObject file, Stream content, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<Stream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
+        {
+            Calls[storageKey] = Calls.GetValueOrDefault(storageKey) + 1;
+            if (Blocked.Contains(storageKey)) throw new IOException("Simulated storage failure.");
+            return Task.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task Cutover_cannot_overtake_an_uncommitted_writer_and_rollback_discards_its_choice()
     {
@@ -208,10 +315,11 @@ public sealed class FileTransportCutoverTests
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct)).IsSuccess);
         await using var batch = admin.CreateCommand("""
-            SELECT count(*)=cardinality($1) AND count(DISTINCT effect_key)=cardinality($1)
-              AND bool_and(effect_key=ANY($1) AND tenant_id=$2 AND revision=1 AND route_generation=2
-                  AND convert_from(payload,'UTF8')::jsonb=jsonb_build_object('TenantId',$2,'FileIds',ARRAY[effect_key]))
-            FROM dispatch.dispatch_events
+            SELECT count(DISTINCT e.event_id)=2 AND count(*)=cardinality($1)
+              AND count(DISTINCT m.file_id)=cardinality($1) AND max(e.file_count)=100 AND min(e.file_count)=1
+              AND bool_and(m.file_id=ANY($1) AND e.tenant_id=$2 AND e.revision=1 AND e.route_generation=2
+                  AND (convert_from(e.payload,'UTF8')::jsonb->'FileIds') ? m.file_id::text)
+            FROM dispatch.dispatch_events e JOIN dispatch.file_members m USING(origin,revision,event_id)
             """);
         batch.Parameters.AddWithValue(ids);
         batch.Parameters.AddWithValue(tenant.Id);
@@ -222,24 +330,23 @@ public sealed class FileTransportCutoverTests
         await using var fail = admin.CreateCommand("""
             INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,resolved_at)
             SELECT origin,effect_key,revision,tenant_id,'failed',clock_timestamp()
-            FROM dispatch.dispatch_events WHERE effect_key=$1
+            FROM dispatch.dispatch_events WHERE file_count=1 RETURNING effect_key
             """);
-        fail.Parameters.AddWithValue(ids[0]);
-        Assert.Equal(1, await fail.ExecuteNonQueryAsync(ct));
+        var failedId = Assert.IsType<Guid>(await fail.ExecuteScalarAsync(ct));
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddHours(2);
         Assert.True((await otherUow.ExecuteInTransactionAsync(async token =>
         {
             var repo = other.GetRequiredService<IStoredFileRepository>();
             var page = await repo.ClaimReleasedPageAsync(nowUtc.AddHours(-1), nowUtc, token);
-            Assert.Equal(ids[0], Assert.Single(page).Id);
-            await otherQueue.SendAsync(message, token);
+            Assert.Equal(failedId, Assert.Single(page).Id);
+            await otherQueue.SendAsync(new DeleteStoredFiles(tenant.Id, [failedId]), token);
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct)).IsSuccess);
         await using var retry = admin.CreateCommand("""
             SELECT count(*)=1 AND bool_and(effect_key=$1 AND revision=2 AND route_generation=2)
             FROM dispatch.dispatch_events WHERE revision>1
             """);
-        retry.Parameters.AddWithValue(ids[0]);
+        retry.Parameters.AddWithValue(failedId);
         Assert.Equal(true, await retry.ExecuteScalarAsync(ct));
     }
 
@@ -402,6 +509,7 @@ public sealed class FileTransportCutoverTests
             GRANT USAGE ON SCHEMA dispatch TO file_publisher, file_receiver;
             GRANT SELECT ON dispatch.dispatch_owner TO file_publisher, file_receiver;
             GRANT SELECT ON dispatch.dispatch_events TO file_receiver;
+            GRANT SELECT ON dispatch.file_members TO file_receiver;
             GRANT SELECT(origin,event_id,contract,queue,delivery_at,inserted_at,fairness_key,attempts,published_at,quarantined,retry_at)
                 ON dispatch.dispatch_events TO file_publisher;
             GRANT UPDATE(generation) ON dispatch.dispatch_owner TO file_publisher;

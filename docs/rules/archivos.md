@@ -12,7 +12,7 @@
 
 ### Detalles que importan
 
-- Al encolar `DeleteStoredFiles`, usar siempre `IMessageQueue` dentro de la liberación. La base selecciona el transporte por lote y arranca en Wolverine. Tras un cambio de ruta, un archivo ya asignado se recupera por su transporte original. Una reserva pendiente, en revisión o diferida no gasta rescates. Conservar la asignación mientras exista el archivo liberado ([ADR 0083](../decisions/0083-transporte-rabbitmq.md)).
+- Al encolar `DeleteStoredFiles`, usar siempre `IMessageQueue` dentro de la liberación. La base selecciona el transporte por lote y arranca en Wolverine. Tras un cambio de ruta, un archivo ya asignado se recupera por su transporte original. Una reserva pendiente, en revisión o diferida no gasta rescates. En la ruta RabbitMQ, conservar el vínculo entre cada ID, revisión y lote en la transacción de negocio. Cada reintento consulta los archivos que siguen liberados. Una vez agotado el lote, rescatar solo los pendientes por su ruta original. Conservar la asignación mientras exista el archivo liberado ([ADR 0083](../decisions/0083-transporte-rabbitmq.md)).
 - **Medidas de una foto:** se leen del encabezado antes de decodificar; hasta 16.384 px de lado y 32 Mi px de área (`FileContentInspector`).
 - **Quién lee:** lo decide la política del uso. En Formularios (`FormsFileUseContributor`), quien entra como empresa con el módulo prendido y `formrecords.read`, o quien cargó la respuesta, con `formrecords.create`, solo sobre la suya; y siempre que el archivo sea de ese vínculo.
 - **La red de seguridad:** un trabajo recurrente, cada hora y una vez entre copias, confirma o borra lo subido sin confirmar (el diario, con una sola categoría y el dueño anotado) y vuelve a encolar lo liberado sin borrar. Cada archivo cuenta sus rescates (`CleanupAttempts`) y espera el doble entre uno y otro, hasta un día; después de `MaxRescueAttempts` (unos cinco días) no vuelve a la cola, queda la fila y sale un Warning con su id. Es una excepción acotada a la regla de no sumar columnas de reintento: sin ella, un borrado que falla siempre vuelve a la cola cada hora (KAN-707). Para reintentarlo, poné `CleanupAttempts` en 0 y `CleanupDueAtUtc` en null. Un archivo que falla no retiene a los demás de su lote. Recorre por página y entra solo a las organizaciones que tienen algo ([concurrencia](concurrencia.md)).
@@ -42,7 +42,7 @@
 
 ## Lo verifica
 
-- `FileTransportCutoverTests` (E10) comprueba la elección de transporte, la reversión y la competencia entre copias.
+- `FileTransportCutoverTests` (E10) comprueba elección de transporte, reversión, competencia entre copias, validación de miembros y rescate con varios fallos.
 - `DispatchOutboxMigrationTests` (E10) comprueba la protección del historial de rutas.
 - `StoredFileArchitectureTests` (E18): ninguna entidad fuera de `Domain/Files/` tiene `StorageKey` ni `ThumbnailKey`, salvo las excepciones declaradas.
 - `FileContentInspectorTests` (E18): el tipo por el contenido, las medidas antes de decodificar, lo dañado o cifrado y el nombre sin U+202E.

@@ -84,6 +84,13 @@ internal sealed class DispatchReceiver(
                 AND newer.effect_key=e.effect_key AND newer.revision>e.revision) AS superseded
         FROM dispatch.dispatch_events e JOIN dispatch.dispatch_owner o USING (origin)
         WHERE e.origin=$1 AND o.lineage_id=$2 AND e.event_id=$3 AND e.queue=$4 AND e.contract=$5
+          AND CASE WHEN e.file_count IS NOT NULL THEN
+            e.contract='files.delete-stored-files' AND e.file_count BETWEEN 1 AND 100 AND e.route_generation IS NOT NULL
+            AND (SELECT count(*)=e.file_count AND bool_and(m.origin=e.origin AND m.revision=e.revision)
+                        AND e.payload=convert_to(jsonb_build_object('TenantId',e.tenant_id,
+                            'FileIds',array_agg(m.file_id ORDER BY m.file_id))::text,'UTF8')
+                 FROM dispatch.file_members m WHERE m.event_id=e.event_id)
+          ELSE true END
           AND NOT e.quarantined AND NOT EXISTS (
             SELECT 1 FROM dispatch.dispatch_effects prior
             WHERE prior.origin=e.origin AND prior.effect_key=e.effect_key
