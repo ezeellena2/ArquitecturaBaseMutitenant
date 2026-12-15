@@ -1,6 +1,6 @@
 # E10 · Mensajería por eventos
 
-**Estado:** M2 en curso. Pasó la convivencia y la reversión local entre la versión previa y M1. Wolverine conserva todo el tráfico. Se retira al completar el traspaso, llevando las reglas a las fichas vivas. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [ADR 0083](../decisions/0083-transporte-rabbitmq.md) · [Arranque y copias](2026-10-16-etapa-10-arranque-y-copias.md) · [Almacenamiento híbrido](2026-12-12-etapa-10-almacenamiento-hibrido.md).
+**Estado:** M2 en curso. Convivencia de versiones y reversión de transporte ensayadas en laboratorio con archivos de Plataforma. Wolverine conserva todo el tráfico. Se retira al completar el traspaso, llevando las reglas a las fichas vivas. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [ADR 0083](../decisions/0083-transporte-rabbitmq.md) · [Arranque y copias](2026-10-16-etapa-10-arranque-y-copias.md) · [Almacenamiento híbrido](2026-12-12-etapa-10-almacenamiento-hibrido.md).
 
 ## Forma de trabajo y contrato
 
@@ -27,7 +27,8 @@ En el esquema privado `dispatch` de cada base operativa, el titular se identific
 | M1.5 | Implementada en local. Transporte y consumidor desactivados por defecto. | Aviso al tomar propiedad, inactividad sin sondeo, corte TCP silencioso sin cierre forzado, reconexión, saturación, confirmaciones parciales y caídas. Entrega repetida con reserva viva, caída de su dueño y recuperación durable. Cuatro rechazos seguidos deben cerrar el negocio o dejar revisión recuperable. |
 | M1.6 | Verificación local de paridad, telemetría y convivencia. | Pruebas dirigidas de `BackgroundCatalogTests`, `MessageQueueOutboxTests`, `QueuedMessageRunnerTests`, `MessagingSchemaDriftTests` y `QueuedMessageRetryJitterTests`. Llavero, interruptores, terminales, cuatro trabajos simultáneos con límite cuatro, contrato futuro y reversión de esquema. Convivencia local comprobada en M2.0. |
 | M2.0 | Hecha en local. API anterior y M1 con Wolverine sobre la misma base. | Ambas arrancan con el esquema ampliado. Borrados programados en ambos sentidos, también tras caída abrupta sin otra réplica. La reversión conserva el esquema y los eventos privados pendientes. |
-| M2.1 | Pendiente. Preparar el cambio de productor de `files` por base y familia dentro de la transacción. | Retirar copias que ignoran la barrera. Ensayar ida y vuelta con generaciones nuevas y un solo productor por efecto. Conciliar por ID y dejar que cada transporte termine lo que ya aceptó. |
+| M2.1 | Ensayo local completado con el productor de prueba de `files`. | `FileTransportCutoverTests` cubre exclusión durante la escritura, rollback y orden repetida. Wolverine → RabbitMQ → Wolverine, con un encargo diferido anterior, uno confirmado por el broker, otro en el outbox con el publicador detenido y un cuarto tras volver. |
+| M2.2 | Pendiente. Incorporar la selección transaccional al productor real con esquema aditivo y ruta inicial Wolverine. | Lotes, reintentos del mismo archivo, aislamiento entre organizaciones, privilegios, inventario por ID y reversión con dos réplicas compatibles. Retirar las copias que ignoren la barrera antes de cambiar de ruta. |
 | M2–M4 | Traspasar archivos, Formularios y las familias restantes por dependencia. | Antes de cada corte, comprobar 101 acciones, continuidad de turnos Redis, productor sin drenaje local, reactivación de WhatsApp, recuperación de respuesta pagada y pausa de difusiones vencidas según corresponda. |
 | J1–J3, I1–I2 y R1–R3 | Sustituir despertares por eventos, medir en despliegue, retirar estructuras anteriores al final. | Mantener limpiezas, medir reposo, latencia, recuperación y costo. B7 ya asigna 35 conexiones durante convivencia. Presupuestar toda sesión y pool adicional antes de activarlos. |
 
@@ -37,7 +38,9 @@ En el esquema privado `dispatch` de cada base operativa, el titular se identific
 - La inactividad se observó en la sesión del publicador local, con keepalive acortado en la prueba. No extrapolar a todo el producto. La señal perdida después del commit sin fallo detectable sigue requiriendo un nuevo aviso, reconexión o recuperación explícita.
 - El publicador confirma de a una entrega dentro de cada lote de hasta 64. Medir caudal y costo de esta implementación antes del corte. Las cifras de los prototipos que publicaban varias a la vez no sirven para dimensionarla.
 - En el inventario puntual de `files`, revisar también `messaging.wolverine_incoming_envelopes` por identidad, estado y fecha. Un borrado diferido puede figurar como `Scheduled` con las dos tablas de la cola vacías. Separar los `Handled` de los pendientes y conciliar salida, entrada, cola, fallidos y efectos antes del corte.
-- Antes de habilitar una ruta faltan la reversión entre transportes, las pruebas operativas en destino, la conciliación de efectos externos y la restauración. El retiro de Wolverine y de los rescates de Hangfire sigue pendiente.
+- En M2.1 la selección y los permisos existen solo en la base de prueba. Cada escritor toma `FOR SHARE` sobre la fila de la familia hasta el commit y cada cambio exige la generación vigente. El cambio afecta solo a encargos nuevos. Conservar publicador y receptor para lo pendiente en RabbitMQ y en el outbox. La generación de la ruta es independiente de la de `dispatch_owner`.
+- El receptor necesita bloquear eventos y titular para reservar. La prueba combina permisos de actualización por columna y políticas de fila que impiden escribir esas filas. El publicador carece de acceso al cuerpo. Comprobar ambos límites en destino y alertar ante rechazos de permisos repetidos.
+- Antes de habilitar una ruta faltan el productor real y su reversión en destino, la conciliación de efectos externos y la restauración. El retiro de Wolverine y de los rescates de Hangfire sigue pendiente.
 
 ## Escala, revisión y verificación
 
@@ -45,6 +48,6 @@ Completar una vuelta de organizaciones antes de repetir. Evitar que la última p
 
 **Contrato.** Verificá la paridad contra los contribuidores y el aislamiento antes de implementar. No cambies OpenAPI ni el front.
 
-**Back.** Prepará M2.1 con prueba dirigida primero y build de solución. Mantené Wolverine como único productor activo hasta verificar el corte y la vuelta atrás en laboratorio. Usá solo bases descartables y proveedores simulados. Ante un fallo mantené el dueño anterior.
+**Back.** Prepará M2.2 con prueba dirigida primero y build de solución. Conservá Wolverine como único productor activo hasta verificar el corte y la vuelta atrás con la implementación real. Usá solo bases descartables y proveedores simulados. Ante un fallo mantené el dueño anterior.
 
 **Revisión.** Contrastá el diff con ADR 0083, la matriz anterior y las reglas de migración, RLS, concurrencia y trabajos de fondo. Diferenciá lo ejecutado de lo pendiente. No declarar el traspaso hasta verificar convivencia y recuperación por efecto.
