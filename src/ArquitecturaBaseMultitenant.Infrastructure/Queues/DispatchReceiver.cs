@@ -74,117 +74,122 @@ internal sealed class DispatchReceiver(
         }
     }
 
+    // La lectura no reclama nada. La escritura vuelve a validar el origen y la revisión y solo
+    // reserva si siguen vigentes las dos versiones leídas, incluso al competir por la primera entrega.
+    private const string Source = """
+        EXISTS (SELECT 1 FROM dispatch.dispatch_events newer WHERE newer.origin=e.origin
+                AND newer.effect_key=e.effect_key AND newer.revision>e.revision) AS superseded
+        FROM dispatch.dispatch_events e JOIN dispatch.dispatch_owner o USING (origin)
+        WHERE e.origin=$1 AND o.lineage_id=$2 AND e.event_id=$3 AND e.queue=$4 AND e.contract=$5
+          AND NOT e.quarantined AND NOT EXISTS (
+            SELECT 1 FROM dispatch.dispatch_effects prior
+            WHERE prior.origin=e.origin AND prior.effect_key=e.effect_key
+              AND prior.tenant_id IS DISTINCT FROM e.tenant_id)
+          AND NOT EXISTS (
+            SELECT 1 FROM dispatch.dispatch_events other
+            WHERE other.origin=e.origin AND other.effect_key=e.effect_key
+              AND other.tenant_id IS DISTINCT FROM e.tenant_id)
+        """;
+
     private async Task<(DispatchDecision Decision, Claim? Claim)> ClaimAsync(Delivery delivery, CancellationToken ct)
     {
-        await using var connection = await database.OpenConnectionAsync(ct);
-        await using var tx = await connection.BeginTransactionAsync(ct);
-        var result = await ReserveAsync(connection, tx, delivery, ct);
-        await tx.CommitAsync(ct);
-        return result;
+        var snapshot = await ReadAsync(delivery, ct);
+        if (snapshot is null) return (Reject, null);
+        if (snapshot.Status is "done" or "failed" or "review") return (Ack, null);
+        var now = clock.GetUtcNow();
+        if (snapshot.Until is { } until && until > now) return (new(DispatchAction.Defer, until), null);
+        var expired = snapshot.Status == "sending";
+        if (!expired && !snapshot.Superseded)
+        {
+            if (snapshot.Planned is { } planned && planned > now) return (new(DispatchAction.Defer, planned), null);
+            if (snapshot.NotBefore is { } due && due > now) return (new(DispatchAction.Defer, due), null);
+        }
+
+        var reservation = Decide(snapshot, now);
+        if (!await ReserveAsync(delivery, snapshot, reservation, now, ct))
+        {
+            // Otra entrega o una revisión cambió la fila. Reentregar antes del ACK, sin ejecutar el efecto.
+            return (new(DispatchAction.Defer, now), null);
+        }
+        if (reservation.Status == "done") return (Ack, null);
+        return (reservation.Wake is { } wake ? new(DispatchAction.Defer, wake) : Reject, reservation.Claim);
     }
 
-    private async Task<(DispatchDecision, Claim?)> ReserveAsync(
-        NpgsqlConnection connection, NpgsqlTransaction tx, Delivery delivery, CancellationToken ct)
+    private async Task<Snapshot?> ReadAsync(Delivery delivery, CancellationToken ct)
     {
-        await using var open = new NpgsqlCommand("""
-            WITH source AS MATERIALIZED (
-                SELECT e.* FROM dispatch.dispatch_events e JOIN dispatch.dispatch_owner o USING (origin)
-                WHERE e.origin=$1 AND o.lineage_id=$2 AND e.event_id=$3 AND e.queue=$4 AND e.contract=$5
-                  AND NOT e.quarantined AND NOT EXISTS (
-                    SELECT 1 FROM dispatch.dispatch_effects prior
-                    WHERE prior.origin=e.origin AND prior.effect_key=e.effect_key
-                      AND prior.tenant_id IS DISTINCT FROM e.tenant_id)
-                  AND NOT EXISTS (
-                    SELECT 1 FROM dispatch.dispatch_events other
-                    WHERE other.origin=e.origin AND other.effect_key=e.effect_key
-                      AND other.tenant_id IS DISTINCT FROM e.tenant_id)
-                FOR SHARE OF o,e
-            ), locked AS (
-                INSERT INTO dispatch.dispatch_effects AS f(origin,effect_key,revision,tenant_id)
-                SELECT origin,effect_key,revision,tenant_id FROM source
-                ON CONFLICT (origin,effect_key,revision) DO UPDATE SET status=f.status
-                WHERE f.tenant_id IS NOT DISTINCT FROM excluded.tenant_id
-                RETURNING status,attempts,lease_expires_at,not_before,first_unknown_at
-            )
-            SELECT e.effect_key,e.revision,e.contract_version,e.tenant_id,e.payload,e.delivery_at,
-                   f.status,f.attempts,f.lease_expires_at,f.not_before,f.first_unknown_at,
-                   EXISTS (SELECT 1 FROM dispatch.dispatch_events newer WHERE newer.origin=e.origin
-                           AND newer.effect_key=e.effect_key AND newer.revision>e.revision)
-            FROM source e CROSS JOIN locked f
-            """, connection, tx);
+        await using var open = database.CreateCommand($"""
+            WITH source AS (SELECT e.*, e.xmin AS event_version, {Source})
+            SELECT e.event_version,f.xmin,e.contract_version,e.tenant_id,e.payload,e.delivery_at,
+                   coalesce(f.status,'ready'),coalesce(f.attempts,0),f.lease_expires_at,
+                   f.not_before,f.first_unknown_at,e.superseded
+            FROM source e LEFT JOIN dispatch.dispatch_effects f USING (origin,effect_key,revision)
+            """);
         delivery.Bind(open);
-        Guid key;
-        int revision;
-        int attempts;
-        DispatchReadResult body;
-        DateTimeOffset? firstUnknown;
-        bool expired;
-        bool superseded;
-        await using (var row = await open.ExecuteReaderAsync(ct))
-        {
-            if (!await row.ReadAsync(ct)) return (Reject, null);
-            if (row.GetString(6) is "done" or "failed" or "review") return (Ack, null);
-            var now = clock.GetUtcNow();
-            if (At(row, 8) is { } until && until > now) return (new(DispatchAction.Defer, until), null);
-            expired = row.GetString(6) == "sending";
-            superseded = !expired && row.GetBoolean(11);
-            if (!expired && !superseded && At(row, 5) is { } planned && planned > now)
-                return (new(DispatchAction.Defer, planned), null);
-            if (!expired && !superseded && At(row, 9) is { } due && due > now)
-                return (new(DispatchAction.Defer, due), null);
-
-            key = row.GetGuid(0);
-            revision = row.GetInt32(1);
-            attempts = row.GetInt32(7);
-            firstUnknown = At(row, 10);
-            body = reader.Read(delivery.Contract, row.GetInt32(2), delivery.Queue,
-                row.IsDBNull(3) ? null : row.GetGuid(3), row.GetFieldValue<byte[]>(4));
-        }
-
-        await using var update = new NpgsqlCommand("""
-            UPDATE dispatch.dispatch_effects
-            SET status=$4, attempt_token=$5, lease_expires_at=$6, not_before=$7, first_unknown_at=$8,
-                resolved_at=CASE WHEN $4 IN ('done','failed') THEN $9 END
-            WHERE origin=$1 AND effect_key=$2 AND revision=$3
-            """, connection, tx);
-        var current = clock.GetUtcNow();
-        var status = "review";
-        Claim? claim = null;
-        DateTimeOffset? wake = null;
-        DateTimeOffset? expires = null;
-        if (superseded) status = "done";
-        else if (!expired && body is { Status: DispatchReadStatus.Ready, Definition: { } definition, Message: { } message })
-        {
-            status = "sending";
-            claim = new(Guid.NewGuid(), message, definition, checked(attempts + 1));
-            expires = current + definition.EffectiveExecutionTimeout;
-        }
-        else if (!expired && body.Status == DispatchReadStatus.Unknown)
-        {
-            firstUnknown ??= current;
-            var deadline = firstUnknown.Value.AddSeconds(options.Value.UnknownMessageMaxAgeSeconds);
-            status = "failed";
-            if (current < deadline)
-            {
-                status = "ready";
-                var retry = current.AddSeconds(options.Value.UnknownMessageRetrySeconds);
-                wake = retry < deadline ? retry : deadline;
-            }
-        }
-
-        update.Parameters.AddWithValue(delivery.Origin);
-        update.Parameters.AddWithValue(key);
-        update.Parameters.AddWithValue(revision);
-        update.Parameters.AddWithValue(status);
-        update.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)claim?.Token ?? DBNull.Value);
-        update.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)expires ?? DBNull.Value);
-        update.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)wake ?? DBNull.Value);
-        update.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)firstUnknown ?? DBNull.Value);
-        update.Parameters.AddWithValue(current);
-        if (await update.ExecuteNonQueryAsync(ct) != 1) throw new InvalidOperationException("Dispatch claim lost.");
-        if (superseded) return (Ack, null);
-        return (wake.HasValue ? new(DispatchAction.Defer, wake) : Reject, claim);
+        await using var row = await open.ExecuteReaderAsync(ct);
+        if (!await row.ReadAsync(ct)) return null;
+        var body = reader.Read(delivery.Contract, row.GetInt32(2), delivery.Queue,
+            row.IsDBNull(3) ? null : row.GetGuid(3), row.GetFieldValue<byte[]>(4));
+        return new(row.GetFieldValue<uint>(0), row.IsDBNull(1) ? null : row.GetFieldValue<uint>(1),
+            body, At(row, 5), row.GetString(6), row.GetInt32(7), At(row, 8), At(row, 9), At(row, 10), row.GetBoolean(11));
     }
+
+    private Reservation Decide(Snapshot snapshot, DateTimeOffset now)
+    {
+        if (snapshot.Status == "sending") return new("review", snapshot.FirstUnknown);
+        if (snapshot.Superseded) return new("done", snapshot.FirstUnknown);
+        if (snapshot.Body is { Status: DispatchReadStatus.Ready, Definition: { } definition, Message: { } message })
+        {
+            var claim = new Claim(Guid.NewGuid(), message, definition, checked(snapshot.Attempts + 1));
+            return new("sending", snapshot.FirstUnknown, claim, now + definition.EffectiveExecutionTimeout);
+        }
+        if (snapshot.Body.Status != DispatchReadStatus.Unknown) return new("review", snapshot.FirstUnknown);
+
+        var first = snapshot.FirstUnknown ?? now;
+        var deadline = first.AddSeconds(options.Value.UnknownMessageMaxAgeSeconds);
+        if (now >= deadline) return new("failed", first);
+        var retry = now.AddSeconds(options.Value.UnknownMessageRetrySeconds);
+        return new("ready", first, Wake: retry < deadline ? retry : deadline);
+    }
+
+    private async Task<bool> ReserveAsync(
+        Delivery delivery, Snapshot snapshot, Reservation next, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var update = database.CreateCommand($"""
+            WITH source AS MATERIALIZED (
+                SELECT e.*, e.xmin AS event_version, {Source}
+                ORDER BY o.origin,e.event_id FOR SHARE OF o,e
+            )
+            INSERT INTO dispatch.dispatch_effects AS f
+                (origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at,not_before,first_unknown_at,resolved_at)
+            SELECT e.origin,e.effect_key,e.revision,e.tenant_id,$6,$7,$8,$9,$10,CASE WHEN $6 IN ('done','failed') THEN $11 END
+            FROM source e
+            WHERE e.event_version=$12 AND e.superseded=$13
+              AND ($14 IS NULL OR EXISTS (
+                  SELECT 1 FROM dispatch.dispatch_effects prior WHERE prior.origin=e.origin
+                    AND prior.effect_key=e.effect_key AND prior.revision=e.revision AND prior.xmin=$14))
+            ON CONFLICT (origin,effect_key,revision) DO UPDATE
+            SET status=excluded.status, attempt_token=excluded.attempt_token, lease_expires_at=excluded.lease_expires_at,
+                not_before=excluded.not_before, first_unknown_at=excluded.first_unknown_at, resolved_at=excluded.resolved_at
+            WHERE f.xmin=$14 AND f.tenant_id IS NOT DISTINCT FROM excluded.tenant_id
+            """);
+        delivery.Bind(update);
+        update.Parameters.AddWithValue(next.Status);
+        update.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)next.Claim?.Token ?? DBNull.Value);
+        update.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)next.Expires ?? DBNull.Value);
+        update.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)next.Wake ?? DBNull.Value);
+        update.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)next.FirstUnknown ?? DBNull.Value);
+        update.Parameters.AddWithValue(now);
+        update.Parameters.AddWithValue(NpgsqlDbType.Xid, snapshot.EventVersion);
+        update.Parameters.AddWithValue(snapshot.Superseded);
+        update.Parameters.AddWithValue(NpgsqlDbType.Xid, (object?)snapshot.EffectVersion ?? DBNull.Value);
+        return await update.ExecuteNonQueryAsync(ct) == 1;
+    }
+
+    private sealed record Snapshot(uint EventVersion, uint? EffectVersion, DispatchReadResult Body, DateTimeOffset? Planned,
+        string Status, int Attempts, DateTimeOffset? Until, DateTimeOffset? NotBefore, DateTimeOffset? FirstUnknown, bool Superseded);
+
+    private sealed record Reservation(string Status, DateTimeOffset? FirstUnknown, Claim? Claim = null,
+        DateTimeOffset? Expires = null, DateTimeOffset? Wake = null);
 
     private static DateTimeOffset? At(NpgsqlDataReader row, int index) =>
         row.IsDBNull(index) ? null : row.GetFieldValue<DateTimeOffset>(index);

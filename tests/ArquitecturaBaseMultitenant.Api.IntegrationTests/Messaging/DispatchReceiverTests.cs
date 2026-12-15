@@ -133,6 +133,13 @@ public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<Ap
         Assert.All(await Task.WhenAll(tasks), result => Assert.Equal(DispatchAction.Ack, result.Action));
         Assert.Equal(10, probe.Calls);
 
+        // Dos lecturas pueden ver el mismo efecto nuevo antes de la escritura condicional.
+        var raced = await InsertAsync();
+        var copies = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => DeliverAsync(raced)));
+        Assert.All(copies, copy => Assert.True(copy.Action is DispatchAction.Ack or DispatchAction.Defer));
+        Assert.Equal("done:1", await StateAsync(raced));
+        Assert.Equal(11, probe.Calls);
+
         Task<DispatchDecision> DeliverAsync(Guid eventId) =>
             receiver.ReceiveAsync(origin, lineage, "work", eventId, Contract, ct);
 

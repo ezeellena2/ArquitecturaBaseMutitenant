@@ -93,15 +93,16 @@ public sealed class DispatchTransportTests
 
     private static async Task VerifyIdleAndReconnectAsync(NpgsqlConnection db, DispatchSignalProxy proxy, IChannel channel, CancellationToken ct)
     {
-        const string activity = """
+        await using var activity = new NpgsqlCommand("""
             SELECT query_start FROM pg_stat_activity
-            WHERE datname = current_database() AND usename = current_user AND application_name = 'dispatch-listener'
-            """;
+            WHERE datname = @database AND usename = current_user AND application_name = 'dispatch-listener'
+            """, db);
+        activity.Parameters.AddWithValue("database", db.Database);
         await Task.Delay(100, ct);
-        var lastQuery = await ScalarAsync(db, activity, ct);
+        var lastQuery = await activity.ExecuteScalarAsync(ct);
         Assert.NotNull(lastQuery);
         await Task.Delay(1400, ct);
-        Assert.Equal(lastQuery, await ScalarAsync(db, activity, ct));
+        Assert.Equal(lastQuery, await activity.ExecuteScalarAsync(ct));
 
         proxy.Freeze();
         var silent = await EmitAsync(db, "work", ct);

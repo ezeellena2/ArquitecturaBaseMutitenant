@@ -69,7 +69,8 @@ internal static class DispatchSql
     internal const string Save = """
         WITH owned AS MATERIALIZED (
             SELECT generation FROM dispatch.dispatch_owner
-            WHERE origin = $1 AND lineage_id = $2 AND generation = $3 FOR SHARE
+            WHERE origin = $1 AND lineage_id = $2 AND generation = $3
+            ORDER BY origin FOR SHARE
         )
         UPDATE dispatch.dispatch_events e SET
             published_at = CASE WHEN r.state = 'ok' THEN clock_timestamp() END,
