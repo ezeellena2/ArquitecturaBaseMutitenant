@@ -38,7 +38,7 @@ Antes de enviar, mostrar al autor audiencia interna y datos que salen al proveed
 
 ## Pantallas ✓
 
-[Propuesta multitenant](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/db2f36d000929cd35b4c63b7137e35ee7997d3d2/docs/design/estudio/SO-Pedidos) · 18 parejas y 14 recorridos S1–S7 pendientes de aprobación por vista y marca. La tabla conserva las [referencias de origen](../2026-12-16-revision-soporte.md#evidencia-y-próximos-pasos).
+[Propuesta multitenant](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/121682cdb7b1fdda5b6868a5a9b186767abcf8a8/docs/design/estudio/SO-Pedidos) · 18 parejas revisadas en cuatro marcas y 14 recorridos S1–S7 por idioma (es/en). Pendiente de aprobación por vista, idioma y marca. [Referencias de origen](../2026-12-16-revision-soporte.md#evidencia-y-próximos-pasos).
 
 | Recorrido | Tableros de origen | Adaptación y estados obligatorios |
 |---|---|---|
