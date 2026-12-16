@@ -156,8 +156,11 @@ export function describir(h) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const ultimo = process.argv[2] === '--ultimo';
-  const hallazgos = await controlar(process.cwd(), ultimo ? ['HEAD^','HEAD'] : undefined);
+  const desde = process.argv[2] === '--desde';
+  const base = desde ? process.argv[3] : 'HEAD^';
+  if (!base || base.startsWith('-')) throw new Error('Indicá la revisión de base después de --desde.');
+  const ultimo = desde || process.argv[2] === '--ultimo';
+  const hallazgos = await controlar(process.cwd(), ultimo ? [base,'HEAD'] : undefined);
   const mensajes = hallazgos.map(describir);
   for (const mensaje of mensajes) console.error(mensaje);
   if (ultimo && process.env.GITHUB_STEP_SUMMARY) {

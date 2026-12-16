@@ -142,7 +142,7 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion, previa) 
 }
 
 async function inspeccionarCambios(roots, cambios, individuales) {
-  const errores = [], textos = [], avisos = [], recursos = [];
+  const errores = [], textos = [], fuentesBack = [], avisos = [], recursos = [];
   const modulo = join(roots.front,'scripts/reglas/cambio.mjs');
   const fuentes = [];
   const conReglas = existsSync(modulo);
@@ -185,7 +185,9 @@ async function inspeccionarCambios(roots, cambios, individuales) {
       for (const h of salida) (h.aviso ? avisos : errores).push(describir(h));
       errores.push(...revisarEnlaces(roots,nombre,bytes.toString(),nuevos));
     } else if (ruta.endsWith('.md') && existe) errores.push(...revisarEnlaces(roots,nombre,bytes.toString()));
-    textos.push(agregado, ...lineas.filter(l=>l.startsWith('-')));
+    const fragmento = [agregado, ...lineas.filter(l=>l.startsWith('-') && !l.startsWith('--- '))].join('\n');
+    textos.push(fragmento);
+    if (repo === 'back' && /^src\/.*\.cs$/.test(rel)) fuentesBack.push(fragmento);
   }
   if (fuentes.length) {
     const reglas = await import(pathToFileURL(modulo).href);
@@ -194,15 +196,15 @@ async function inspeccionarCambios(roots, cambios, individuales) {
   }
   for (const h of await revisarRecursos(roots.back,recursos)) errores.push(describir(h));
   if (errores.length) throw new Error(errores.join('\n'));
-  return {texto:textos.join('\n'), huella:hash.digest('hex'), avisos};
+  return {texto:textos.join('\n'), textoBack:fuentesBack.join('\n'), huella:hash.digest('hex'), avisos};
 }
 
 async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, estado, interno) {
   if (reserva.bases) await comprobarBases(roots,reserva.bases,local.bases,reserva.rutas,true);
   const cambios = delimitar(local,reserva);
   const individuales = accion==='rojo' && reserva.devolucion ? {} : null;
-  const {texto,huella,avisos} = await inspeccionarCambios(roots,cambios,individuales);
-  const riesgos = analizar(cambios, texto);
+  const {texto,textoBack,huella,avisos} = await inspeccionarCambios(roots,cambios,individuales);
+  const riesgos = analizar(cambios, texto, textoBack);
   riesgos.revisar.push(...avisos);
   const excluidas = local.rutas.filter(r=>!reserva.rutas.includes(r) && !reserva.previas.includes(r));
   const informe = ficha(t,reserva.rutas,indice,riesgos,local)

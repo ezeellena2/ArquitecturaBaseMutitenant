@@ -22,6 +22,24 @@ test('el cierre suma solo métodos de las fuentes cambiadas y respeta la clase q
   assert.equal(plan.flatMap(p => p.cmd).filter(arg => arg.includes('EmailTests.')).length,0);
 });
 
+test('en un ticket mixto solo el código productivo del back elige controles de arquitectura', async t => {
+  const { ejecutar, poner, roots } = await entorno(t);
+  const reservada = 'back/scripts/demo.test.mjs';
+  await poner(reservada,'// prueba para otro cambio');
+  await confirmar(roots,reservada);
+  await poner(uiTest,'// UI');
+  await confirmar(roots,uiTest);
+  const pantalla = 'front/src/CachePage.tsx';
+  await ejecutar(['iniciar',key,service,prueba,pantalla,uiTest,reservada]);
+  await poner(service,'class ReadingService { /* Queue */ }');
+  await poner(pantalla,'const example = "Tenant Controller";');
+  await poner(prueba,'namespace App.UnitTests;\npublic class ReadingTests { /* SaveChanges */ }');
+  const informe = await ejecutar(['revisar',key]);
+  assert.match(informe,/BackgroundExecutionArchitectureTests/);
+  assert.doesNotMatch(informe,/CacheArchitectureTests|TenantScopeUsageTests|AccessDeclarationTests|TransactionBoundaryTests/);
+  assert.doesNotMatch(informe,/--test .*demo\.test\.mjs/);
+});
+
 const key = 'KAN-90001';
 const service = 'back/src/App.Application/Services/Forms/ReadingService.cs';
 const prueba = 'back/tests/App.UnitTests/ReadingTests.cs';

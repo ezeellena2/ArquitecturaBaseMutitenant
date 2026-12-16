@@ -30,7 +30,44 @@ test('con cambios de otra sesión se prueba el índice y se retira solo la copia
   assert.equal(readFileSync(archivo,'utf8'),'sin preparar');
 });
 
+test('el formato recibe solo C# preparado y su configuración del índice', async t => {
+  const { conFuentesPreparadas } = await import('./indice.mjs');
+  const raiz = mkdtempSync(join(tmpdir(),'formato-'));
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}));
+  const git = (...args) => execFileSync('git',args,{cwd:raiz});
+  git('init','-q');
+  mkdirSync(join(raiz,'src'));
+  writeFileSync(join(raiz,'Otro.cs'),'ajeno');
+  git('add','Otro.cs');
+  git('-c','user.name=Test','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','-qm','base');
+  await conFuentesPreparadas(raiz,()=>assert.fail('sin cambios'));
+  const ruta = 'src/Año en curso.cs';
+  for (const nombre of [ruta,'.editorconfig','src/.editorconfig']) {
+    writeFileSync(join(raiz,nombre),'índice');
+    git('add',nombre);
+    writeFileSync(join(raiz,nombre),'disco');
+  }
+  let copia;
+  await assert.rejects(conFuentesPreparadas(raiz,dir=>{
+    copia = dir;
+    for (const nombre of [ruta,'.editorconfig','src/.editorconfig'])
+      assert.equal(readFileSync(join(dir,nombre),'utf8'),'índice');
+    assert.equal(existsSync(join(dir,'Otro.cs')),false);
+    throw new Error('mal formato');
+  }),/mal formato/);
+  assert.equal(existsSync(copia),false);
+  assert.equal(readFileSync(join(raiz,ruta),'utf8'),'disco');
+});
+
 const fuente = ruta => 'src/ArquitecturaBaseMultitenant.' + ruta + '.cs';
+
+test('la invalidación y la lectura de permisos eligen su propia prueba de caché', () => {
+  const metodos = ruta => seleccionar([fuente(ruta)]).map(p=>p.metodo);
+  assert.deepEqual(metodos('Infrastructure/Caching/CacheTagInvalidator'),
+    ['Persistence.DistributedCacheTests.Warm_common_entries_need_no_SQL_and_a_commit_evicts_the_other_replica']);
+  assert.deepEqual(metodos('Application/Services/Roles/PermissionService'),
+    ['Persistence.DistributedCacheTests.Worker_permissions_read_generations_once_per_decision_and_refresh_the_next_one']);
+});
 
 test('sin fuente vinculada no arranca ningún proyecto, ni con una migración o un test', () => {
   assert.deepEqual(comandos(seleccionar(['docs/rules/cache.md', 'tests/EmailTests.cs',

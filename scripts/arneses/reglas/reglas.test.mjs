@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -9,6 +9,50 @@ import { git } from '../comun/git.mjs';
 import { borrar, persistencia, repo, whatsapp } from './fixtures/casos.mjs';
 import { controlar, revisarArchivo } from './cambio.mjs';
 import { detectar } from './detectores/cambio.mjs';
+
+test('cada ficha del back produce un hallazgo real al revisar el índice', async t => {
+  const dir = await mkdtemp(join(tmpdir(),'cobertura-reglas-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  await git(dir,['init','-q']);
+  const bloque = 'items.Add(orden.Total);\n'.repeat(18);
+  const casos = {
+    [repo]: [
+      'db.AuditEntries.Add(e);', 'rows.IgnoreQueryFilters();', 'db.SaveChanges();',
+      'db.Orders.FromSqlRaw(sql);', 'context.Users.Remove(user);',
+      'rows.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize);',
+    ],
+    'src/App.Application/Services/Orders/OrderService.cs': [
+      'using AutoMapper;', 'using ArquitecturaBaseMultitenant.Domain.Forms;',
+      'item.Version++;', 'return task.Result;', 'IDistributedCache cache;',
+      'logger.LogInformation("dato sensible");', 'DateTime.Now;', 'decimal.Round(amount);',
+      'var type = "AR-CUIT";', 'return "USD";', 'request.FirstName!.Trim();',
+      'IStringLocalizer<People> localizer;',
+    ],
+    'src/App.Domain/Orders/Order.cs': [
+      'class Order : Entity { public string StorageKey => key; }',
+      'public record Person(string Email, string Phone);',
+    ],
+    'src/App.Api/Controllers/OrdersController.cs': [
+      '[Route("api/tenant")]', '[Authorize(Roles = "Admin")]', '[EnableRateLimiting("login")]',
+      '[HttpPost]', 'public IActionResult Add() => StatusCode(201, item);',
+      'await validator.ValidateAsync(request, ct);', 'var response = new { Detail = error.Description };',
+    ],
+    'src/App.Api/Modules/Forms/Controllers/FormsController.cs': ['public sealed class FormsController : ControllerBase {}'],
+    'src/App.Infrastructure/Scheduling/CleanupJob.cs': ['class NewHost : IHostedService {}'],
+    [persistencia+'Seed/ReferenceData/currencies.json']: ['[{"Code":"USD"}]'],
+    'src/Uno.cs': [bloque], 'src/Dos.cs': [bloque],
+    'tests/App.UnitTests/OrderTests.cs': ['using Moq;'],
+    'logs/resultado.log': ['salida'],
+  };
+  for (const [ruta,lineas] of Object.entries(casos)) {
+    await mkdir(dirname(join(dir,ruta)),{recursive:true});
+    await writeFile(join(dir,ruta),lineas.join('\n')+'\n');
+  }
+  await git(dir,['add','-f','.']);
+  const fichas = (await readdir(new URL('../../../docs/rules/',import.meta.url)))
+    .filter(f=>f.endsWith('.md') && f!=='README.md').map(f=>f.slice(0,-3));
+  assert.deepEqual(new Set((await controlar(dir)).map(h=>h.tipo)),new Set(fichas));
+});
 
 function revisar(texto, archivo = repo) {
   return revisarArchivo(archivo, texto, '');
@@ -105,6 +149,11 @@ test('el índice manda aun con cambios parciales, renombres, archivos ajenos y l
   assert.equal(cli().status, 0);
   assert.deepEqual(await controlar(dir), []);
   assert.deepEqual(await controlar(dir,['HEAD^','HEAD']), hallazgos);
+  await poner('nota.txt','otro commit');
+  await ejecutar('add','nota.txt');
+  await commit();
+  assert.equal(cli('--ultimo').status, 0);
+  assert.equal(cli('--desde','HEAD~2').status, 1);
   await ejecutar('mv',repo,'src/Renombrado.cs');
   assert.deepEqual(await controlar(dir), []);
   await poner('src/Con espacio.cs', 'rows.ExecuteUpdateAsync();');

@@ -21,16 +21,19 @@ const matriz = [
   [/resx|localiz|translation/i, 'textos-y-traducciones', '', 'Verificar paridad es/en.'],
 ];
 
-export function analizar(rutas, texto = '') {
+export function analizar(rutas, texto = '', textoBack = texto) {
   const lecturas = new Set(['back/AGENTS.md','front/AGENTS.md','back/.agents/skills/ticket/SKILL.md']);
   const controles = new Set(), revisar = new Set();
   const agregar = (repo, fichas) => {
     for (const f of fichas.split(' ')) lecturas.add(repo + '/docs/rules/' + f + '.md');
   };
-  const senales = (rutas.join('\n') + '\n' + texto).replaceAll('ArquitecturaBaseMultitenant', '');
+  const senalesDe = (archivos, contenido) => [...archivos, contenido].join('\n').replaceAll('ArquitecturaBaseMultitenant', '');
+  const senales = senalesDe(rutas, texto);
+  const fuentesBack = rutas.filter(r => /^back\/src\/.*\.cs$/.test(r));
+  const produccion = senalesDe(fuentesBack, textoBack);
   if (rutas.some(r => r.startsWith('back/'))) {
     agregar('back','tests');
-    if (rutas.some(r => /^back\/src\/.*\.cs$/.test(r))) {
+    if (fuentesBack.length) {
       agregar('back','capas-y-flujo duplicacion multitenancy rendimiento');
       controles.add('LayerDependencyTests');
       lecturas.add('back/docs/decisions/0060-dos-versiones-conviven.md');
@@ -39,7 +42,7 @@ export function analizar(rutas, texto = '') {
     for (const [re,fichas,tests,pregunta,adr] of matriz) {
       if (!re.test(senales)) continue;
       agregar('back', fichas);
-      if (tests) for (const clase of tests.split(' ')) controles.add(clase);
+      if (tests && fuentesBack.length && re.test(produccion)) for (const clase of tests.split(' ')) controles.add(clase);
       revisar.add(pregunta);
       if (adr) lecturas.add('back/docs/decisions/' + adr + '.md');
     }
@@ -116,6 +119,7 @@ export function comandos(roots, rutas, cambios, riesgos) {
   if (hay(/^back\/src\/.*\.cs$/) && !clases.length) throw new Error('Indicá la ruta de la prueba dirigida del back.');
   if (web && !webTests.length) throw new Error('Indicá la ruta de la prueba dirigida del front.');
   for (const repo of ['back','front']) {
+    if (!cambios.some(r=>r.startsWith(repo+'/scripts/') || (r.startsWith(repo+'/') && r.endsWith('.test.mjs')))) continue;
     const pruebas = nodos.filter(r => r.startsWith(repo+'/')).map(r=>r.slice(repo.length+1));
     if (hay(new RegExp('^'+repo+'/scripts/.*\\.mjs$')) && !pruebas.length)
       throw new Error('Falta prueba de Node para ' + repo);

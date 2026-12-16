@@ -58,7 +58,15 @@ jobs:
 
       # En un PR el primer padre del merge es la base. También cubre commits hechos sin hooks.
       - name: Revisar reglas del cambio
-        run: node scripts/arneses/reglas/cambio.mjs --ultimo
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+            git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE"
+            node scripts/arneses/reglas/cambio.mjs --desde "$BASE"
+          else
+            node scripts/arneses/reglas/cambio.mjs --ultimo
+          fi
 
       - name: Probar generador de datos de referencia
         working-directory: scripts/datos-de-referencia

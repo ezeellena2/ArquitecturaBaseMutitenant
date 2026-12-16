@@ -4,6 +4,19 @@ Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio 
 
 [Ver los 18 casos de revisión manual del front](#los-18-casos-de-revisión-manual-del-front) · [Ver los 12 casos de comportamiento del front](#los-12-casos-de-comportamiento-del-front) · [Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
 
+## Cobertura y alcance
+
+| Repositorio | Fichas con algún control | Fuentes con prueba asociada | Selección máxima del catálogo |
+|---|---|---|---|
+| Back | 32 de 32 | 89 rutas | 37 métodos de xUnit |
+| Front | 15 de 15 | 22 rutas | 20 archivos de Vitest |
+
+Los tests del arnés comparan las fichas con ejemplos que producen hallazgos. También verifican que existan las fuentes y las pruebas del [catálogo](#cómo-ver-la-selección). Por ejemplo, al preparar solo `requestUuid.ts` se ejecuta `useIdempotentMutation.test.ts`. Al preparar solo `CacheTagInvalidator.cs` se comprueba que el cambio llegue a la otra réplica.
+
+**Cuándo corre.** Git lo hace al intentar el commit. Guardar un archivo en el editor no dispara pruebas. Para activar ambos clones juntos en Windows, ejecutá `pwsh scripts/hooks/instalar.ps1 -SoloHooks` desde el back. En cada repo, `git config --get core.hooksPath` debe mostrar `scripts/hooks`.
+
+**Qué queda afuera.** Si una fuente no figura en el catálogo, se aplican los controles estáticos que correspondan y el selector no agrega pruebas por semejanza de nombres. Las suites completas siguen en CI. De las dos revisiones manuales quedaron [4 decisiones del back](#los-9-casos-de-revisión-manual) y [8 del front](#ocho-decisiones-que-siguen-siendo-manuales) que requieren criterio. Los avisos también requieren leer el contexto.
+
 ## Qué falta comprobar
 
 Cada ficha tiene al menos un control automático. Una sola ficha puede reunir varias obligaciones. Por ejemplo, el arnés reconoce una escritura directa en `AuditEntries`. Para comprobar si el historial ocultó el correo de la persona hay que mirar qué quedó guardado después de la operación.
@@ -137,9 +150,9 @@ flowchart TD
 | Caso | Cambio de ejemplo | Resultado que se exige |
 |---|---|---|
 | 1 · [Archivos privados](../rules/archivos.md) | Descarga en Formularios o WhatsApp | Sin sesión se recibe 401. Otra organización no puede abrir el adjunto. La descarga exige el vínculo correcto. |
-| 2 · [Permisos en caché](../rules/cache.md) | Etiquetas o permisos de roles | Dos miembros que ya consultaron el rol ven los permisos nuevos después del commit. |
+| 2 · [Permisos en caché](../rules/cache.md) | Etiquetas o permisos de roles | Dos miembros ven los permisos nuevos después del commit. Un worker comparte la lectura de permisos dentro de una decisión y la renueva en la siguiente. |
 | 3 · [Carga fallida](../rules/cache.md) | Carga de caché compartida | Tras una excepción se vuelve a consultar. La siguiente lectura reutiliza la respuesta exitosa. |
-| 4 · [Generaciones](../rules/cache.md) | Lectura de versiones de caché | Una escritura sin confirmar queda fuera de la lectura. Una carga que cruza un commit descarta el valor anterior. |
+| 4 · [Generaciones](../rules/cache.md) | Lectura de versiones de caché | Una escritura sin confirmar queda fuera de la lectura. Una carga que cruza un commit descarta el valor anterior. Los datos comunes se reutilizan sin SQL y se invalidan en la otra réplica. |
 | 5 · [Dos versiones](../rules/cache.md) | Etiquetas y claves de roles | Una escritura que omite la etiqueta deja el valor anterior. Avanzarla permite leer el nuevo. Revisá el orden del despliegue. |
 | 6 · [Estado de cuenta](../rules/concurrencia.md) | Acciones de Plataforma | Suspender, reactivar, cerrar sesiones o pedir la baja funciona sin enviar la versión de una ficha de edición. |
 | 7 · [Edición en el front](../rules/concurrencia.md) | Formulario de edición o editor de Roles | Una relectura en segundo plano conserva la versión del borrador. Un cambio ajeno produce 409. |
@@ -289,7 +302,7 @@ flowchart TD
   class C sigue
 ```
 
-**Ejemplo de un commit parcial.** Cambiaste dos métodos del mismo archivo y preparaste solo el primero. El arnés lee el archivo preparado para entender el contexto, por ejemplo qué atributos tiene el método. Informa las líneas tocadas, las llamadas atravesadas por el cambio y el retiro de protecciones reconocidas. El segundo método queda para cuando lo prepares.
+**Ejemplo de un commit parcial.** Cambiaste dos métodos del mismo archivo y preparaste solo el primero. El arnés lee el archivo preparado para entender el contexto, por ejemplo qué atributos tiene el método. Informa las líneas tocadas, las llamadas atravesadas por el cambio y el retiro de protecciones reconocidas. El segundo método queda para cuando lo prepares. El formato de C# se verifica sobre los archivos completos preparados y los `.editorconfig` correspondientes del índice.
 
 **Si solo cambiaste una traducción**, también se ejecuta el control. Compara las claves que agregaste, editaste o quitaste con su pareja en el otro idioma. Una traducción que todavía no preparaste en Git queda fuera del commit.
 
@@ -299,8 +312,10 @@ flowchart TD
 |---|---|---|
 | Antes del commit, con el [hook instalado](../../scripts/hooks/README.md) | Lo preparado en Git | Terminal del commit |
 | Ticket individual, al revisar, verificar o entregar | Cambios de la reserva respecto de HEAD, incluidos archivos nuevos sin agregar | Salida del coordinador |
-| GitHub Actions del back | Diferencia del commit con su primer padre | **Compilar y probar → Summary → Reglas del cambio** |
-| GitHub Actions del front | Diferencia del commit con su primer padre | **CI → Summary → Reglas del cambio del front** |
+| GitHub Actions del back | Cambio acumulado del push o del PR | **Compilar y probar → Summary → Reglas del cambio** |
+| GitHub Actions del front | Cambio acumulado del push o del PR | **CI → Summary → Reglas del cambio del front** |
+
+Al crear una rama sin una punta anterior, se usa el primer padre del último commit. En un PR se usa el primer padre del merge. En tickets mixtos, solo las rutas y los fragmentos modificados de C# en `src/` del back seleccionan los controles adicionales de arquitectura.
 
 En GitHub también podés abrir **Compilar y tests rápidos → Revisar reglas del cambio**. Si el error frenó el commit localmente, todavía no hay una corrida de ese cambio en GitHub.
 

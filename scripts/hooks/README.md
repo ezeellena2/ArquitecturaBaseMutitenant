@@ -5,7 +5,7 @@ las sesiones commitean en main, desde entonces lo cuidan cuatro piezas:
 
 | Pieza | Qué hace |
 |---|---|
-| `pre-commit` | Comprueba las [reglas del cambio](../arneses/README.md#reglas-del-cambio) sobre el índice. Ejecuta las pruebas de comportamiento asociadas a las fuentes preparadas y comprueba el formato de los `.cs` que entran (`dotnet format whitespace --folder`). |
+| `pre-commit` | Comprueba las [reglas del cambio](../arneses/README.md#reglas-del-cambio) sobre el índice. Ejecuta las pruebas de comportamiento asociadas a las fuentes preparadas y comprueba el formato de los `.cs` que entran (`dotnet format whitespace --folder` sobre una copia de esos archivos y sus `.editorconfig` del índice). |
 | `post-commit` | Después de cada commit en main corre `sincronizar-main.sh` en segundo plano: integra lo nuevo de GitHub y sube main, así el CI corre sobre cada commit. |
 | `sincronizar-main.sh` | Deja main local igual a GitHub sin tocar el trabajo sin commitear: adelanta main si GitHub tiene commits nuevos, mezcla si los dos tienen commits propios y no hay conflictos ni archivos traídos con cambios sin commitear, y sube lo que falta. Si no puede, no toca nada y lo anota. |
 | `aviso-main` (en `ci.yml`) | Si el CI de un push a main falla, abre el issue «main en rojo» en GitHub (o le suma la corrida); cuando main vuelve a verde, lo cierra. |
@@ -21,11 +21,11 @@ Una vez por clon, en PowerShell:
 pwsh scripts/hooks/instalar.ps1
 ```
 
-Activa los hooks (`git config core.hooksPath scripts/hooks`) y registra la tarea programada
+Activa los hooks en el back y en el front si está al lado. Con `pwsh scripts/hooks/instalar.ps1 -SoloHooks` solo activa los hooks. Sin ese parámetro registra además la tarea programada
 «ArquitecturaBase · sincronizar main», que corre `sincronizar-main.sh` cada 15 minutos en el back y en el front.
 
 ## Lo que no cubre
 
 - Un commit armado con un índice propio (`git commit-tree` y `git update-ref`) no pasa por los hooks: lo sube la tarea
   programada en los 15 minutos siguientes, y quien lo armó corre `dotnet format` antes.
-- Los tests completos corren en CI. El piloto de reglas revisa en CI el último commit contra su primer padre. En un push de varios commits, los anteriores dependen de los controles locales.
+- Las suites completas corren en CI. El control de reglas compara la punta anterior del push con la nueva. En un PR usa el primer padre del merge.

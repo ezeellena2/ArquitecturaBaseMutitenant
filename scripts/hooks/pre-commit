@@ -1,37 +1,13 @@
 #!/usr/bin/env bash
 # Antes de cada commit se revisan las reglas del índice y el formato de los .cs que entran.
-# Usa `whitespace --folder` por proyecto, que no carga la solución y tarda unos segundos. Ver scripts/hooks/README.md.
 set -euo pipefail
 
-mapfile -t archivos < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')
-if [ "${#archivos[@]}" -eq 0 ] && git diff --cached --quiet -- 'src/*.cs' 'src/*.resx' 'docs/*.md' 'docs/*.mdx' \
+if git diff --cached --quiet -- '*.cs' 'src/*.resx' 'docs/*.md' 'docs/*.mdx' \
   ':(icase,glob)**/appsettings*.json' ':(icase)*.log' ':(icase)*.binlog' ':(icase)*.trx' \
   ':(icase,glob)**/TestResults/**' ':(icase,glob)**/evidencia/**' ':(icase,glob)**/evidencias/**' \
   ':(icase,glob)**/recibos/**' ':(icase,glob)**/logs/**'; then exit 0; fi
 node scripts/arneses/reglas/cambio.mjs
 node scripts/arneses/reglas/comportamiento.mjs
-[ "${#archivos[@]}" -eq 0 ] && exit 0
-command -v dotnet >/dev/null 2>&1 || { echo "pre-commit: no hay dotnet; no controlo el formato." >&2; exit 0; }
-
-# Por proyecto (src/<P> o tests/<P>): con la raíz como carpeta, dotnet format recorre también .local/ y sus copias, y
-# tardaba minutos (13/12). El .editorconfig de la raíz vale igual, porque se busca hacia arriba.
-mal=()
-declare -A proyectos
-for archivo in "${archivos[@]}"; do
-    case "$archivo" in
-        */*/*) proyectos["${archivo%%/*}/$(printf '%s' "${archivo#*/}" | cut -d/ -f1)"]+="${archivo#*/*/}"$'\n' ;;
-        *) proyectos["."]+="$archivo"$'\n' ;;
-    esac
-done
-for proyecto in "${!proyectos[@]}"; do
-    mapfile -t relativos < <(printf '%s' "${proyectos[$proyecto]}")
-    if ! dotnet format whitespace "$proyecto" --folder --verify-no-changes --include "${relativos[@]}" >/dev/null 2>&1; then
-        for relativo in "${relativos[@]}"; do mal+=("$proyecto/$relativo"); done
-    fi
-done
-if [ "${#mal[@]}" -gt 0 ]; then
-    echo "pre-commit: el formato de estos archivos no es el del CI:" >&2
-    printf '  %s\n' "${mal[@]}" >&2
-    echo "Arreglalo con: dotnet format whitespace <carpeta del proyecto> --folder --include <archivos>, sumalos y volvé a commitear." >&2
-    exit 1
+if ! git diff --cached --quiet --diff-filter=ACMR -- '*.cs'; then
+  node scripts/arneses/reglas/indice.mjs
 fi
