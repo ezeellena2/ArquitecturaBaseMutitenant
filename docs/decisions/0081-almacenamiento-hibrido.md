@@ -1,6 +1,8 @@
 # ADR 0081 · Almacenamiento híbrido por organización
 
-**Estado:** aceptada el 2026-12-12 por el usuario. Amplía la topología de la 0008. Implementación pendiente en [E10-H](../plans/2026-12-12-etapa-10-almacenamiento-hibrido.md).
+**Estado:** vigente · **Programada:** no (E10-H) · **Aceptada:** 2026-12-12
+
+Amplía la topología de la 0008. Implementación pendiente en [E10-H](../plans/2026-12-12-etapa-10-almacenamiento-hibrido.md).
 
 ## Contexto
 

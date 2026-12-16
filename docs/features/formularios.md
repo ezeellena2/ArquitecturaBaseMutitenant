@@ -1,6 +1,6 @@
 # Formularios
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-16
 
 Módulo quitable `Forms`: una organización arma catálogos de opciones y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y les aplica reglas, aprobaciones y comprobantes. Lo usan quien diseña, quien responde y quien revisa; Plataforma administra la biblioteca de plantillas. Para quien usa el producto: [el manual](../manual/formularios/index.mdx).
 
@@ -86,6 +86,8 @@ Está en [Diseño y publicación](formularios-diseno.md#ciclo-de-vida-y-copiar).
 El front vive en `ArquitecturaBaseMutitenantFront/src/modules/forms`.
 
 ## Lo verifica
+
+- Al reactivar Formularios, `FormActivationWriter` reanuda por páginas las publicaciones y las acciones pendientes de la organización. `FormActionFairnessTests` comprueba la continuación de 101 acciones y la paginación de publicaciones entre réplicas.
 
 - Domain: `FormCatalogTests`, `FormCatalogFieldTests`, `FormDefinitionStateTests`, `FormDraftLogicTests`, `FormFormulaTests` y `FormApprovalDocumentTests` frenan las reglas puras; `PermissionInclusionsTests`, las inclusiones de `Permissions.Forms`.
 - Application: `FormCatalogFiltersPolicyTests` (qué ve cada permiso), `FormCatalogImportPolicyTests`, `FormRecipientFilterPolicyTests`, `FormLogicPolicyTests`, `FormRecordSheetBuilderTests` y `FormSuggestionPolicyTests`.

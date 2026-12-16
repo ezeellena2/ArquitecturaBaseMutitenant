@@ -71,6 +71,10 @@ Habilitar `GRANT mt_owner TO <admin>` y las extensiones `unaccent`, `pg_trgm` y 
 
 ### B4 · Publicar la imagen y automatizar el despliegue
 
+**Aceptación de B4 con B11 y F3.** Adaptar la [publicación por huella](https://github.com/ezeellena2/ArquitecturaBase/commit/c3b1e07be), las [credenciales separadas](https://github.com/ezeellena2/ArquitecturaBase/commit/7885c8231) y el [control de nombres](https://github.com/ezeellena2/ArquitecturaBase/commit/66500c841). Asociar al artefacto los dos commits y el contrato. Resolver y verificar el digest del manifiesto publicado. Promover la misma imagen por digest al migrador y a las réplicas. Probar que mover una etiqueta no cambia el despliegue ni la vuelta atrás. Solo el publicador escribe en el registro. La identidad de ejecución solo lee.
+
+Simular dos aplicaciones del provisionador. Con los mismos identificadores debe conservar recursos y reaplicar los parámetros de Redis aunque no cambie la imagen. Ante entorno, identidad o nombres incompatibles detenerse antes de modificar recursos. Verificar permisos mínimos y ausencia de secretos en paquete y logs. Separar credenciales de ambientes, Plataforma y conexiones de organización. Evitar una instalación o un registro por cliente.
+
 Imagen con `PublishContainer` (sin Dockerfile, como ArquitecturaBase) y el código generado de Wolverine, `.github/workflows/deploy.yml`, `scripts/deploy/{proveer,desplegar}` y configuración de P1 ([arranque §4](2026-10-16-etapa-10-arranque-y-copias.md#4-nube-portable-b3-y-b4)); el migrador es B11 y release de dos repos; Previous en IdentityRegistration/OpenIddictRegistration. Ajustes mínimos en `.github/workflows/ci.yml` y scripts/secretos para verificar nombres productivos, incluidos los de WhatsApp (P8), y la CSP del SDK de Facebook en el dominio principal. Compresión (nunca `text/event-stream`), caché de `/assets`, los tres probes exigidos y `terminationGracePeriodSeconds: 45`. Ya están `index.html` con `no-cache`, `/alive`, `/health` y la CSP de Meta
 
 - **Referencia.** `Api/Program.cs`, `Api/DependencyInjection.cs`, `Api/Hosting/SpaExtensions.cs`, `Api/Hosting/ForwardedHeadersExtensions.cs`; `Infrastructure/Persistence/DatabaseBootstrapExtensions.cs` para SQL ICU/roles (no invocar su recreación Development en Production) y `Infrastructure/Persistence/DesignTimeApplicationDbContextFactory.cs`; `Infrastructure/Identity/OpenIddict/CertificateLoader.cs`; `.github/workflows/ci.yml` para acciones fijadas
@@ -193,6 +197,10 @@ El [plan de borde y bots](2026-10-16-etapa-10-borde-y-bots.md) describe el proxy
 El panel, la distribución automática y las mudanzas sin interrupción quedan para después.
 
 ## Operación y pruebas reales
+
+**Antes de promover.** Cruzar [reposo y recuperación](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación) con [Auditoría](2026-12-16-auditoria-tecnica.md) y KAN-850, 853–857. Medir consultas por rol, memoria, consumo de Redis, conexiones, logs y trazas sin usuario, con SSE abierto y con carga. Separar costos por réplica y por destino de los costos por operación. Probar registro de recurrentes con bloqueo abandonado y arranque sin servidor de trabajos. El estado de preparación exige registro correcto donde corresponde. El panel técnico sigue de solo lectura. La [gestión funcional](2026-12-16-traspaso-22.md#tareas-automáticas) requiere decisión de producto.
+
+En I1 conservar KAN-654. Sumar al piloto autorizado los estados de KAN-810 y la recuperación del mismo envío de KAN-667. Solo si se aprueban e implementan, validar plantilla exacta de Flow y carga conversacional. Ningún doble equivale a entrega real.
 
 Completar el manual y preparar la verificación mientras avanzan los demás temas. Usar recursos aprobados y un entorno aislado.
 

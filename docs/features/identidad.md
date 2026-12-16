@@ -1,6 +1,6 @@
 # Identidad e ingreso
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-16
 
 Una persona tiene una sola cuenta global, sin contraseña: entra con un código por correo o por WhatsApp, o con Google. Con ella usa dos accesos que no se mezclan, como persona (`consumer`, su espacio Personal) y como empresa (`business`, cada organización), más `platform` para los operadores. Esta ficha cuenta el ingreso, el registro, la cuenta, las invitaciones, la recuperación y la baja. Cómo se usa: [manual de Identidad](../manual/identidad/index.mdx). El modelo de accesos está en [multitenancy.md §2–§3](../architecture/multitenancy.md#2-quiénes-entran).
 
@@ -164,6 +164,8 @@ Los únicos lectores de la cuenta global fuera de RLS, fijados por `IdentityAcce
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Legal` | términos y baja |
 
 ## Lo verifica
+
+- `IdentityRetentionTests` comprueba que conservar el último ingreso de cada cuenta no frena el lote de ingresos que se pueden borrar. `CleanupDrainTests` cubre el reparto del tiempo entre tareas y la continuidad si falla una de ellas. `ScheduledJobRetentionDiscoveryTests` verifica qué organizaciones reciben trabajo.
 
 - Domain: `LoginCodeTests`, `LoginMethodTests` y `LoginAuditTests` (código, método y auditoría sin datos personales); `AccountLifecycleTests` (estados y fechas de la cuenta); `InvitationTests` e `InvitationIdentityTests`; `AccountDeletionCancelTicketTests` (la prueba de cancelar vence y se usa una vez).
 - Application: `LoginCodeFlowTests`, `LoginCodeAttemptVerifierTests` y `GoogleAccountGuardTests` (el bloqueo solo frena a quien prueba códigos); `AccessSwitchPolicyTests` y `ConnectServiceTests` (qué organización se abre y qué acceso se permite); `ReturnUrlsTests` y `LoginCodeValidationTests` (los retornos fijos); `AccountRegistrarTests`, `LoginMethodLinkerTests`, `InvitationServiceTests`, `ProfileServiceTests` y `AccountDeletionPolicyTests`.

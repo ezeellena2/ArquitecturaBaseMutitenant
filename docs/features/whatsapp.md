@@ -1,6 +1,6 @@
 # WhatsApp
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-16
 
 Módulo quitable que conecta los números de WhatsApp de Plataforma y de cada organización con la API Cloud de Meta. Lo usan quienes atienden chats y difusiones en una organización, los operadores de Plataforma con sus consultas y las personas en «Mensajes»; el núcleo lo usa además como canal de códigos, invitaciones y avisos.
 
@@ -91,6 +91,8 @@ Sin el módulo, cada puerto tiene su versión vacía o apagada y el ingreso ofre
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp` | guardas del módulo |
 
 ## Lo verifica
+
+- `WhatsAppOrganizationInboundTests` comprueba que, al reactivar, las [entradas aplazadas](whatsapp-entrega.md#webhook-y-entrada-durable) se retoman en sus vencimientos y el drenaje termina. `WhatsAppBroadcastPacingTests` cubre el ritmo de salida de las [difusiones](whatsapp-plantillas-y-difusiones.md#difusiones). `DispatchInteractiveTrafficTests` comprueba que el tráfico interactivo avanza durante una difusión.
 
 - **Contrato y accesos:** `AccessDeclarationTests`, `ModuleControllersTests` y `LoginMethodsCapabilitiesTests` frenan una ruta sin acceso declarado, un controller del módulo fuera de lugar o un canal publicado sin estar disponible.
 - **Webhook y entrada:** `WhatsAppWebhookTests` (firma, tamaño, commit, deduplicación y propietario original), `WhatsAppWebhookReaderTests` (campos que se leen y se ignoran) y `WhatsAppInboundProcessorTests` (cola, leases, orden y backoff en PostgreSQL real).

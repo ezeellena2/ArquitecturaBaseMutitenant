@@ -47,6 +47,15 @@ B2–B5 y F2 requieren revisión de límites entre organizaciones, privacidad y 
 
 > **Texto para front e informe.** Implementá F1–F3 y V1 contra K1 y K3. Usá el front como fuente de evidencia de solo lectura. Mostrá cada porcentaje junto a su fracción y dejá llegar del gráfico al caso y a la mejora. Verificá el HTML sin servicios activos.
 
+### Casos comparables del traspaso 22
+
+Aplicar a las [rutas y pantallas seleccionadas](2026-12-16-traspaso-22.md#rendimiento-y-pantallas) con el mismo perfil, versión y volumen. Reutilizar resultados del corte. La auditoría detecta y asigna, las correcciones van al dueño.
+
+- **B2–B3.** Adaptar [controles de índices y conteo](https://github.com/ezeellena2/ArquitecturaBase/commit/3863c3d47) y [lecturas acotadas, persistencia asíncrona y bloqueos](https://github.com/ezeellena2/ArquitecturaBase/commit/af5a536b7). Usar ConstantQueryCountTests, RlsQueryPlanTests y los casos por área. Verificar filtro, orden, prefijo del índice, filas examinadas y concurrencia por recurso. Una consulta constante puede leer una tabla completa (KAN-603/852).
+- **B4–B5.** Con proveedor simulado, distinguir caché fría, llenado lento, espera vencida, error y recuperación. Contar intentos reales y medir memoria máxima de descarga y Excel. Contrastar reposo, primera solicitud y carga sostenida. Medir también costo de trazas y logs, pérdida de correlación y espera de pools (KAN-836/837/848/850/854).
+- **F2–F3.** Contar solicitudes por ruta y acción como en el [control de origen](https://github.com/ezeellena2/ArquitecturaBaseFront/commit/20cbe465). Comparar abrir, cambiar de fila, enfocar, reconectar y guardar. Incluir medios, sesión y pestañas ocultas. Un total estable de pedidos no compensa una respuesta de tamaño creciente.
+- **B1 y F1.** Registrar fase, clase y último progreso al cortar un cuelgue. Aislar pruebas con estado global y cerrar host antes de borrar bases descartables. Comparar inventario de clases con ejecución por grupos, incluyendo saltos. Validar ejemplos HTTP de una misma revisión y capturas sin datos de clientes. Antes de proponer retirar código, revisar registros DI, rutas dinámicas, versiones anteriores y módulos ausentes.
+
 ## Primera corrida y entregables
 
 Cada fase actualiza el resumen y emite un apartado de hallazgos, descartes justificados y controles faltantes. La [guía de herramientas](../operations/auditoria-tecnica.md) asigna formatos y gráficos. Si falta una fuente, continuar las fases independientes. Suspender la prueba afectada si falla el aislamiento, hay un destino real o no alcanza el espacio.

@@ -1,6 +1,6 @@
 # Asistente
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-16
 
 Módulo quitable `assistant`: un chat con IA en el Inicio de cada acceso (persona, organización y Plataforma) que lee con los permisos de quien pregunta, prepara cambios que la persona confirma en la pantalla de siempre y arma reportes. También contesta los chats de WhatsApp en modo Asistente. Cómo lo usa una persona: [manual del Asistente](../manual/asistente/index.mdx).
 
@@ -120,6 +120,8 @@ Antes del stream son ProblemDetails con `code` y `traceId`; después, el evento 
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant` | guardas del módulo |
 
 ## Lo verifica
+
+- `AssistantConversationAgentTests` y `AssistantChannelProposalTests` cubren la [recuperación de la propuesta del canal](asistente-whatsapp.md#cómo-responde) y el aislamiento del recibo. `AssistantModelCatalogTests` verifica la selección de modelos y `AssistantProviderAdapterTests` comprueba que la clave de una organización no se puede abrir en otra.
 
 - Domain: `AssistantStateTests`, `AssistantConversationActivityTests`, `AssistantSnapshotRetentionTests`, `AssistantSystemRoleTests` y `AssistantTurnOfferedActionsTests`: estados, actividad, plazo de repetición, permisos de los roles de sistema y el sello de acciones.
 - Application: `ReadCapabilityCatalogTests` (una herramienta por lectura), `AssistantActionCatalogTests` (el registro y las tres herramientas), `AssistantCostTests`, `AssistantSnapshotPrivacyTests`, `AssistantSettingsTests` y `AssistantBudgetEmailRendererTests` (los seis correos del tope).

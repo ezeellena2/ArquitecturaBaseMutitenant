@@ -1,6 +1,6 @@
 # ARCA: la primera integración
 
-**Estado:** pendiente · después del bloque de formularios (decisión 76). Las siete etapas están anotadas con lo que ArquitecturaBase decidió y programó hasta el 2026-11-23 (traspasos 16 a 18), sin armar. Cada una se planifica con `/plan-etapa` cuando le toque, con el traspaso que siga. Allá nada pasó todavía la prueba integral, la homologación con CUIT reales ni la corrida real del robot: lo que diga ARCA de verdad puede cambiar un detalle.
+**Estado:** pendiente · después del bloque de formularios (decisión 76). Las siete etapas están anotadas con lo que ArquitecturaBase decidió y programó en los traspasos 16 a 18 y los controles técnicos del 22, sin planes ejecutables. Cada una se planifica con `/plan-etapa` cuando le toque, con el traspaso que siga. Allá nada pasó todavía la prueba integral, la homologación con CUIT reales ni la corrida real del robot: lo que diga ARCA de verdad puede cambiar un detalle.
 
 ARCA es la primera de las integraciones que la decisión 76 pone después del bloque. Esta hoja sale del traspaso 6 (`git show 022f3686:docs/plans/2026-11-06-traspaso-multitenant-arca-conexion.md` en ArquitecturaBase) de ArquitecturaBase, del 2026-11-06. El 2026-11-18 sumó lo de sus traspasos 13 y 14, que llegaron con el 15 (`04-arca.md` de 2026-11-14 (`git show 022f3686:docs/plans/2026-11-14-traspaso-multitenant/04-arca.md` en ArquitecturaBase) y de 2026-11-16 (`git show 022f3686:docs/plans/2026-11-16-traspaso-multitenant/04-arca.md` en ArquitecturaBase)). Allá las seis etapas tienen back y front programados, y la regla vigente es la ficha [ARCA](../../../ArquitecturaBase/docs/features/arca.md). Como los traspasos anteriores, no es código para copiar (18) ni hace falta para dibujar (108): de allá se toman las pantallas y las reglas de producto.
 
@@ -104,6 +104,12 @@ Lo de los traspasos 13 y 14 que está en §1 también se adopta así, salvo lo q
 | Pantalla | Una pestaña «ARCA» en la ficha de la empresa, con los botones de la decisión 43, y «Desconectar» en el ⋮, en rojo (209). En Plataforma, la cuenta ARCA de la plataforma (243) |
 | Delegación (etapas 6 y 7) | Con la cuenta de la 243: el bloqueo «ya posee un TA válido» afectaría a todas a la vez, y por eso la reserva del ticket es compartida. «Desconectar la clave de la plataforma», que allá borra el certificado al desconectar, no vale acá: es de todas (250). El robot pide su ADR antes de programarse, con la 247 a la 249 |
 
+### Controles por etapa del traspaso 22
+
+- **1 y 5 · KAN-795 y 799.** Del [lector WSAA](https://github.com/ezeellena2/ArquitecturaBase/commit/9baf7b157) tomar la lectura del ticket válido antes de reservar renovación. Mantener PostgreSQL cifrado según §3. Probar concurrencia por identidad fiscal, ambiente, servicio y certificado, con separación de credencial propia y delegada de Plataforma. Tras confirmar el retiro del certificado, impedir reutilización aun con otra réplica o caché anterior. Un rollback conserva el ticket vigente.
+- **1 y 3 · KAN-795 y 797.** Consultar [padrón protegido](https://github.com/ezeellena2/ArquitecturaBase/commit/06caaba48) antes de pedir ticket. Proteger también la clave de búsqueda. Separar presupuesto interactivo y de fondo entre copias. Al agotar cuota, [diferir](https://github.com/ezeellena2/ArquitecturaBase/commit/c439a61ee) con vencimiento conocido y mantener la secuencia. Un corte tras enviar obliga a consultar autorización antes de repetir o avanzar numeración.
+- **3 y 4 · KAN-797 y 798.** Reutilizar [tablas WSFE por fecha](https://github.com/ezeellena2/ArquitecturaBase/commit/e2589b1b8) y puntos de venta por conexión fiscal, empresa, ambiente y revisión. Contrastar ArcaRegistryQuotaTests, ArcaRegistryCacheTests y ArcaInvoicingCacheTests con dos empresas, certificado rotado, Redis lento o caído y traslado. Una espera vencida no dispara otra petición. KAN-802 conserva el bloqueo de cobro real hasta la facturación de Plataforma.
+
 ## 4. No repetir
 
 Lo que allá se encontró al programar la conexión (§4 del traspaso 6):
@@ -141,6 +147,6 @@ Solo anotadas, sin etapas. Se evalúan con su traspaso, como dice la 151.
 ## 7. Pendiente
 
 - La prueba integral, la homologación real con una CUIT del usuario y la corrida real del robot, con la medición de memoria y CPU. Allá también faltan.
-- Los traspasos 16 a 18 ya están incorporados (2026-11-23); el que siga, antes de armar cualquier etapa.
+- Revisar novedades posteriores al [traspaso 22](2026-12-16-traspaso-22.md) al preparar cada etapa.
 - El plan de la etapa 1, con `/plan-etapa`, cuando le toque.
 - Lo que pedía código fuera de ARCA y ya se podía hacer, como que la CUIT rechace once ceros, entró en la segunda parte de la base (B11).

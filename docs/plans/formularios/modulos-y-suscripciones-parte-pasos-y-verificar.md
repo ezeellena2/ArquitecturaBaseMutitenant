@@ -42,6 +42,14 @@
 | F8 | La pestaña «Módulos» de la organización, redibujada, con la zona «Topes» | `OrganizationModulesTab.tsx` | `useEditForm.ts` | las filas por origen, el tope con motivo y vencimiento, y el 409 |
 | F9 | Las zonas «Módulos y cobros» y «Mercado Pago» de `Config-Plat` | `src/areas/platform/settings/components/ModulesBillingSection.tsx`, `MercadoPagoSection.tsx` | `RateLimitsSection.tsx` y `PlatformAssistantSettingsPage.tsx` | mínimos y máximos, «Reemplazar» y «Quitar», solo los últimos cuatro, y «Real» apagado con su motivo |
 
+### Aceptación transversal de B4, B10, B11 y F2
+
+Aplicar [derechos y permisos](../../rules/modulos-habilitados.md) y el [contraste del traspaso 22](../2026-12-16-traspaso-22.md#módulos-y-permisos) cuando vence el último origen, durante la gracia, en la suspensión global y al reactivar.
+
+- **B4 y F2.** En A dejar Manual vigente y vencer Subscription. En B vencer el último origen. Probar menú, URL directa, API, catálogo de capacidades, adjuntos, SSE, exportación autorizada de baja y consumidor. Confirmar 404 si el módulo no está disponible y 403 si está disponible pero falta permiso. Repetir con la misma cuenta al pasar a Personal y con otra empresa.
+- **Roles.** Guardar el nombre de un rol sin perder concesiones persistidas que una vista oculte. Comprobar delegación sobre el conjunto real, incluidas implicaciones y alcance de empresa, también al asignar el rol, copiarlo o cambiar integrantes. Un administrador limitado no puede regalar permisos latentes al reactivar. Probar revisión concurrente y conservación con RoleEditorPage, OrganizationDelegationPolicyTests y FeatureGateTests.
+- **B10 y B11.** No consumir intentos por suspensión. Al reactivar, revalidar titular, vigencia, finalidad, baja y permisos de cada pendiente por tipo. Recuperar trabajo elegible por clave estable y conciliar inciertos. Una entrega externa aceptada no vuelve a salir aunque caiga la primera copia. No revivir alertas vencidas ni suponer aprobada una política de reenvío de WhatsApp (KAN-825/826). Ensayar dos réplicas, apagado global y retiro físico según la guía del módulo.
+
 ## Qué verificar al arrancar ✓
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |

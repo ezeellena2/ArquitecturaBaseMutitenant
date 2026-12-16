@@ -41,6 +41,14 @@ La carga siguiente es sintética. Los límites de negocio se leen del panel de P
 6. **Traslado.** Base compartida y dedicada, 3A interrumpido, versión anterior escribiendo al destino viejo, restauración y reanudación. Un destino en mantenimiento no consume intentos. Comprobar barrera, linaje, bajas, posiciones, efectos, SSO, SSE y claves de caché antes de abrir.
 7. **Despliegue.** Expandir esquema por destino, desplegar lectores tolerantes y recién en el siguiente despliegue emitir tipos nuevos. Probar lectura antigua, desactivación del productor y drenaje antes de contraer. Si el presupuesto de emergencia se excede, detener admisión y conciliar. Nunca borrar una obligación pendiente para hacer pasar la prueba.
 
+### Variantes de los casos existentes del traspaso 22
+
+Sin cambiar los 27 casos ni los tableros, aplicar estas variantes en las tareas dueñas. La [comparación de SSE](2026-12-16-traspaso-22.md#redis-y-sse) aporta antecedentes. C8 de origen no es una dependencia.
+
+- **N0–N2.** Dos pestañas y dos réplicas. Perder una publicación, caer Redis, recibir 429 y cambiar de acceso durante la reconexión. Contar relecturas por tema. Al volver, solo datos vigentes y autorizados. Una lectura no confirma una tarea. Una credencial técnica no consume novedades de una persona.
+- **N3–N8.** Combinar correo aceptado, WhatsApp incierto y bandeja disponible. Reentregar el turno durante un traslado y revocar una plantilla o el consentimiento antes de la salida. Recuperar por destino sin repetir correo ni sustituir plantilla por texto libre. Separar emisor de Plataforma, organización, empresa y destinatario B2C. Reservar para Soporte sus episodios y reingreso [D1–D5](formularios/soporte.md).
+- **N9–N12.** Una lectura externa no encadena otra llamada ni autoriza enviar. Verificar N9 entrante por separado de KAN-476 y las fuentes N10 sin exigir disponibilidad de KAN-477. Correlacionar por origen y efecto, con costo de canal, baja, conciliación y retención por separado.
+
 ### Criterio de salida
 
 Cero fugas entre accesos, dobles efectos admitidos por la misma identidad, salidas nuevas tras revocación comprobada, avances de cursor sobre páginas incompletas y reintentos ciegos de inciertos. Cada intención queda explicada por estado vigente, cancelación, supresión, vencimiento, resultado o revisión pendiente. Un proveedor sin prueba real autorizada figura pendiente de certificación.

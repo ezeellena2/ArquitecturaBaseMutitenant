@@ -1,6 +1,6 @@
 # Plataforma
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-16
 
 Administración global del servicio con `access=platform`: organizaciones, módulos, cuentas, recuperaciones, documentos legales, auditoría de seguridad, moderación y configuración. La usan solo los [operadores exclusivos](../decisions/0042-operadores-de-plataforma.md), con permisos individuales y sin roles; un operador nunca entra como persona ni a una organización.
 Manual para quien opera: [Operar Plataforma](../manual/plataforma/index.mdx).
@@ -64,6 +64,8 @@ Los plazos de entrada y los rangos de cada categoría están en [Configuración]
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform` | HTTP, permisos y flujo real |
 
 ## Lo verifica
+
+- En [recuperaciones](plataforma-recuperaciones.md), `AccountRecoverySafetyNetParticipant` comprueba si quedan avisos pendientes antes de procesar lotes. `CleanupDrainTests` verifica el presupuesto de ejecución del procesamiento por lotes.
 
 - Domain: `PlatformPermissionAssignmentTests` (catálogo, orden y repetidos), `PlatformTenantTests` (estados de la organización), `AccountRecoveryRequestTests` y `PlatformSettingsTests` (rangos sin mutar).
 - Application: `PlatformScopeTests` (sin permiso ni motivo no entra; el evento va antes), `PlatformDelegationPolicyTests` (nadie da lo que no tiene), `PlatformSettingsServiceTests` y `PlatformTenantSlugTests`.

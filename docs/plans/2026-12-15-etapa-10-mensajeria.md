@@ -65,6 +65,10 @@ En el esquema privado `dispatch` de cada base operativa, el titular se identific
 
 ## Escala, revisión y verificación
 
+**J1–J3 e I1–I2 · KAN-828 y 853–856.** Medir por familia y destino con una copia, dos, dos revisiones y varias bases sin trabajo. Separar arranque y elección de titular del intervalo estable. Exigir cero consultas periódicas de descubrimiento en las familias migradas. Registrar aparte las comprobaciones de salud, tráfico de protocolo, calendario, reservas y reintentos con vencimiento conocido. Identificar el costo residual de Wolverine y Hangfire y el de abrir una pantalla con SSE. El resultado del publicador aislado no acredita reposo integral.
+
+Inyectar un mensaje después del silencio, perder la señal, cortar al confirmar, relevar al titular, desconectar el broker y restaurar con otro linaje. Verificar por efecto el tiempo de recuperación y las obligaciones pendientes, incluida la respuesta fallida de Flow y la difusión que convive con un chat interactivo. Tras restaurar, un inventario explícito recupera pendientes sin repetir aceptados ni liberar inciertos. Probar el camino inverso con un único productor activo. Cruzar DispatchHandoverTests, QueueRecoveryTests y FileTransportCutoverTests con el presupuesto de B7.
+
 Completar una vuelta de organizaciones antes de repetir. Evitar que la última página concentre el caudal. Medir planes con altas y reintentos vencidos mezclados y limitar el lote. No retener una transacción SQL durante AMQP o HTTP. La concurrencia efectiva se mide aparte del prefetch. Mantener los contadores operativos sin búsquedas periódicas. Separar los estados encolado, aceptado y entregado. El vencimiento efectivo de difusión es el menor entre el plazo de campaña si existe y el máximo de Plataforma. Pausar lo pendiente para decisión del operador.
 
 **Contrato.** Verificá la paridad contra los contribuidores y el aislamiento antes de implementar. No cambies OpenAPI ni el front.

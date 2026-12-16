@@ -144,6 +144,17 @@ Antes de la ADR definitiva, un spike de un día. Lo ideal es correrlo con una VM
 
 Si algo no pasa, se frena y se vuelve a decidir con el usuario, antes de escribir código de la etapa.
 
+### Aceptación adicional de K0 en KAN-477
+
+Ampliar los cinco puntos anteriores con el [contraste de origen](2026-12-16-traspaso-22.md#kan-477--sql-server). Ninguna de estas pruebas sustituye la medición del túnel ni la validación de cierre de la organización.
+
+| Parte del estudio | Resultado exigido antes de cerrar K0 |
+|---|---|
+| Identidad del servidor y salida | Separar inspección del certificado, aprobación explícita de su huella y prueba de credenciales. En el túnel, un certificado distinto debe impedir autenticar. El nombre de la pasarela no identifica al SQL Server. Cambiar destino, puerto, instancia o certificado invalida la verificación y requiere reconfirmar identidad antes de usar secretos. Sin redirección, reconexión ni confianza ciega. |
+| Sonda de lectura | Probar permisos efectivos en servidor, bases accesibles, esquemas, objetos y servidores vinculados. Incluir permisos heredados y escrituras fuera de la base elegida. Con visibilidad insuficiente, incluso sin VIEW ANY DATABASE, mostrar «Sin verificar» y no habilitar lecturas. No pedir permisos de escritura para completar el diagnóstico. La sonda no reemplaza la validación de cada consulta. |
+| Tiempo, aislamiento y operación | Simular destino lento, bloqueo SQL, cancelación y pérdida del túnel mientras otra organización lee. Medir presupuesto total, sesiones PostgreSQL liberadas, conexiones remotas y costo en reposo en ambos modos. Probar rotación y baja durante una lectura, sin reutilizar una sesión de otra revisión o destino tras traslado. |
+| Configuración | En lista y detalle, lectura sin secretos. Separar editar, validar identidad y probar. Mantener borrador ante 409. El resultado pertenece a la revisión probada, se descarta si llega tarde. La restricción por empresa sigue en KAN-784. Catálogo local y fuente aprobada se verifican en KAN-803 y KAN-804. |
+
 ## 10. Trabajo de fondo (0076)
 
 - No hay workers que pregunten a la base.
@@ -169,7 +180,9 @@ Si algo no pasa, se frena y se vuelve a decidir con el usuario, antes de escribi
 
 Las tareas de datos, permisos, efectos fuera del sistema y aislamiento (B1 a B5) llevan revisión adversarial.
 
-## 12. Tableros para «Multitenant · Diseño»
+## 12. Tableros aprobados
+
+El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e3da0f55/docs/design/lienzo/canvas-bx.json#L186) resolvió la elección del modo. La organización elige en BX-Conexion y el túnel de Plataforma se muestra deshabilitado con el motivo si no está habilitado para esa organización. Mantener los pares de escritorio y teléfono. Tras K0, contrastar BX-Probar con los nuevos resultados de identidad y visibilidad y completar únicamente estados que falten.
 
 - `/org/configuracion` › Bases externas:
   - lista vacía y con datos;
@@ -190,10 +203,7 @@ Las tareas de datos, permisos, efectos fuera del sistema y aislamiento (B1 a B5)
 
 ## Para decidir (producto, para después del estudio)
 
-1. **Quién elige el modo.**
-   - **(Recomendada)** La organización, al dar de alta la conexión. El túnel de la plataforma aparece solo si Plataforma lo habilitó para esa organización, por el cupo de 50 por cuenta.
-   - Siempre lo elige Plataforma.
-2. **Una conexión por empresa.**
+**KAN-784 · Alcance opcional por empresa.** Resolver antes del contrato final sin frenar K0. Si se limita, exigir la misma empresa al listar, probar, sincronizar y consultar desde Inicio. Al retirar la empresa, suspender la conexión sin ampliar el acceso.
    - **(Recomendada)** Una conexión puede quedar atada a una empresa de la organización, y entonces solo la usan los permisos de esa empresa.
    - Todas las conexiones son de la organización entera.
 
