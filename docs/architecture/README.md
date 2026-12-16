@@ -2,6 +2,8 @@
 
 Cómo está armado el sistema por dentro, para quien lo programa. Lo que se **hace** al programar (cómo guardar, validar o exponer una ruta) está en las [reglas](../rules/README.md); por qué se eligió cada cosa, en las [decisiones](../decisions/README.md); cómo levantarlo y desplegarlo, en [Despliegue](../despliegue/README.md).
 
+¿Vas a hacer un commit? [Mirá qué revisan los arneses y cómo resolver los avisos](../guides/reglas-del-cambio.md).
+
 ## Un pedido de punta a punta
 
 1. **Entra** con un token de OpenIddict que dice el acceso (persona, empresa o Plataforma) y la organización activa.

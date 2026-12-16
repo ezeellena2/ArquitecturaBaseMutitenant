@@ -1,13 +1,14 @@
 import { revisarHttp } from './http.mjs';
 import { revisarOperaciones } from './operaciones.mjs';
+import { revisarReplicas, revisarLiteral } from './replicas.mjs';
 
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const persistencia = infra + 'Persistence/';
 const escritores = new Set([persistencia+'Repositories/AuditLog.cs', persistencia+'Interceptors/AuditTrailInterceptor.cs']);
 const vinculos = infra+'Modules/WhatsApp/Persistence/WhatsAppConversationLinkRepository.cs';
 
-// Conserva posiciones y saltos para ubicar llamadas partidas. Los literales solo interesan
-// como argumentos de filtros o como SQL de auditoría o de expansión de JSON.
+// Conserva posiciones y saltos para ubicar llamadas partidas. Solo se inspeccionan
+// literales concretos de filtros, SQL, claves y horarios.
 const literal = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^\n'\\]|\\.)*'|"{3}[\s\S]*?"{3}|@"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"/g;
 const ocultar = valor => valor.replace(/[^\n]/g, ' ');
 
@@ -33,9 +34,11 @@ export function inspeccionar(archivo, texto, tocada) {
     for (const m of codigo.matchAll(patron)) marcar(m.index, m[0].length, tipo, mensaje, aviso);
   }
 
-  const sql = [];
+  const produccion = /\.(?:Domain|Application|Infrastructure|Api)\//.test(archivo);
+  const sql = [], clavesYHorarios = [];
   const codigo = texto.replace(literal, (valor, posicion) => {
     if (valor.startsWith('/') || valor.startsWith("'")) return ocultar(valor);
+    if (produccion && /^@?"(?:[tsup]:|\s*\*)/.test(valor)) clavesYHorarios.push({valor,posicion});
     if (/^"(?:SoftDelete|Tenant|Public|Parties)"$/.test(valor)) return valor;
     if (/AuditEntries|jsonb_array_elements|jsonb_each_text/i.test(valor)) sql.push({valor, posicion});
     return '"' + ocultar(valor.slice(1,-1)) + '"';
@@ -46,6 +49,10 @@ export function inspeccionar(archivo, texto, tocada) {
   if (/SaveChanges|ExecuteUpdate|ExecuteDelete|BeginTransaction/.test(codigo)) guardado(archivo, codigo, marcar, buscar);
   revisarHttp(archivo, codigo, buscar, marcar);
   revisarOperaciones(archivo, codigo, sql, buscar, marcar);
+  if (produccion) {
+    for (const {valor,posicion} of clavesYHorarios) revisarLiteral(archivo,valor,posicion,codigo,marcar);
+    revisarReplicas(archivo,codigo,buscar);
+  }
   return hallazgos;
 }
 

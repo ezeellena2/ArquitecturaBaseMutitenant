@@ -9,6 +9,7 @@ function esFuente(archivo) {
 }
 
 const protecciones = [
+  [/^[+-]\s*\[(?:[^\n]*[,\[])?\s*RateLimit(?:Attribute)?\s*\(/, 'cuotas', 'Verificá qué perfil de cuota protege la ruta tras retirar RateLimit.'],
   [/\buint\s*\??\s+Version\b|\[\s*ResponseVersion(?:Attribute)?\s*\(/, 'concurrencia', 'Verificá la versión de entrada y de salida con VersionedContractTests.'],
   [/\[\s*Has(?:Company|Platform)?Permission(?:Attribute)?\s*\(/, 'permisos', 'Confirmá qué permiso protege ahora la ruta y probá el rechazo sin permiso.'],
   [/\[\s*NotAudited\s*\]/, 'auditoria', 'Al quitar NotAudited, comprobá que el historial no exponga datos sensibles.'],
@@ -43,6 +44,7 @@ export function revisarArchivo(archivo, texto, diff) {
       }
     }
     for (const [patron,tipo,real] of protecciones) {
+      if (tipo === 'cuotas' && !/\.Api\//.test(archivo)) continue;
       if (tipo === 'concurrencia' && !esControlador(archivo) && !/\.Api\/.*Contracts\//.test(archivo)) continue;
       const cantidad = retiradas(patron);
       if (cantidad <= 0) continue;
@@ -50,8 +52,8 @@ export function revisarArchivo(archivo, texto, diff) {
         const contrato = /\brecord\s+(\w+)\s*\(.*\buint\s*\??\s+Version\b.*\)\s*;/.exec(l);
         return contrato && !bloque.suma.some(n => n.includes(contrato[1]));
       })) continue;
-      // Una acción retirada completa también pierde su atributo de permiso.
-      if ((tipo === 'permisos' || tipo === 'concurrencia') && accionesQuitadas >= cantidad) continue;
+      // Una acción retirada completa también pierde sus atributos.
+      if (['permisos','concurrencia','cuotas'].includes(tipo) && accionesQuitadas >= cantidad) continue;
       avisos.push({archivo, linea:bloque.linea, tipo, real, aviso:true});
     }
     bloque = null;

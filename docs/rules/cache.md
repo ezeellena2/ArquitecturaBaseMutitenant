@@ -1,6 +1,6 @@
 # Caché: Redis compartido con generaciones
 
-**Regla:** Redis es la **única** caché ([ADR 0052](../decisions/0052-cache-compartida-redis.md)). Toda lectura cacheada pasa por `SharedCache` desde una caché del inventario cerrado, y su clave lleva las **generaciones** de sus etiquetas, que avanza el mismo commit que cambia los datos. Nadie invalida a mano.
+**Regla:** Redis es la caché compartida de datos de la aplicación ([ADR 0052](../decisions/0052-cache-compartida-redis.md)). Las lecturas cacheadas pasan por `SharedCache` desde el inventario cerrado. La clave incluye las **generaciones** de sus etiquetas. El mismo commit que cambia los datos avanza esas generaciones, incluso cuando una migración debe hacerlo por SQL.
 
 ## Cómo se hace
 1. **La entrada:** `new CacheEntry(CacheKeys.Platform("settings"), [CacheTags.PlatformConfiguration], TimeSpan.FromMinutes(5))`. La clave lógica sale de `CacheKeys` (`t:`, `s:`, `u:`, `p:`) y las etiquetas, de `CacheTags`. Las de membresías, roles, asignaciones y empresas son por organización, nunca por persona.
@@ -23,11 +23,11 @@
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `HybridCache`, `IDistributedCache` o Redis fuera de `Infrastructure/Caching` | saltea las generaciones | `CacheArchitectureTests` |
+| Acceder a `HybridCache`, `IDistributedCache` o Redis desde las capas de la aplicación fuera de `Infrastructure/Caching` | saltea los adaptadores compartidos | [arnés de reglas](../guides/reglas-del-cambio.md) y `CacheArchitectureTests` |
 | Una caché fuera del inventario, o que guarda una entidad | nadie la invalida o se filtra un dato | `CacheArchitectureTests` |
 | Una clave armada a mano con `t:`, `s:`, `u:` o `p:` fuera de `CacheKeys` (y de `AdvisoryLockKeys`, que arma las de los locks) | se pierde el alcance de la organización | `CacheArchitectureTests` |
 | `IMemoryCache`, `MemoryCache`, `MemoryDistributedCache` o `AddMemoryCache` | una copia local que otra copia no invalida | `BannedSymbols.txt` (rompe el build) |
-| Invalidar a mano después del commit | un rollback dejaría la caché adelantada | la revisión (ningún test) |
+| Invalidar a mano desde el servicio | depender de un borrado posterior al commit deja una ventana de lecturas viejas. Al confirmar la generación con los datos, las claves anteriores dejan de usarse aunque falle la limpieza de Redis | el arnés avisa por `RemoveByTagAsync` fuera del adaptador y la revisión confirma el alcance |
 | Una etiqueta por persona para datos que cambian por organización | un cambio del rol no llega a todos | la revisión (ningún test) |
 | Guardar la falla de un proveedor externo (un padrón caído) | el próximo pedido no vuelve a probar | la revisión (ningún test) |
 | Leer las generaciones con el contexto de quien llama | vería lo que todavía no se confirmó | la revisión (ningún test) |

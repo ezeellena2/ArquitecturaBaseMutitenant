@@ -2,6 +2,8 @@
 
 > **Objetivo:** que nadie invente. Un agente que abre un archivo tiene que encontrar, en la misma carpeta o a un enlace de distancia, **la regla, el archivo modelo para copiar y el test que lo va a frenar si se equivoca**. El arnés del front es espejo de este: `../ArquitecturaBaseMutitenantFront/docs/architecture/arnes.md`.
 
+Para ver qué pasa al preparar un commit, consultá [Arneses del cambio](../guides/reglas-del-cambio.md). Incluye el circuito, ejemplos de errores y avisos, y los comandos para probar el cambio.
+
 ## 1. Los cuatro niveles
 
 | Nivel | Qué es | Dónde | Tamaño |

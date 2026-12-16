@@ -1,0 +1,144 @@
+# Arneses del cambio
+
+Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 12 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+
+## Qué pasa cuando hacés un commit
+
+```mermaid
+flowchart TD
+  A["Preparás un cambio"] --> B{"¿Incluye C# de src fuera de migraciones?"}
+  B -->|No| C["Sigue el resto del commit"]
+  B -->|Sí| D["El arnés lee el cambio preparado"]
+  D --> E{"¿Hay errores?"}
+  E -->|Sí| F["Se frena el commit"]
+  F --> G["Corregí y volvé a preparar"]
+  G --> A
+  E -->|No| H["Muestra los avisos si los hay"]
+  H --> C
+  classDef freno fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  classDef aviso fill:#fef3c7,stroke:#b45309,color:#78350f
+  classDef sigue fill:#dcfce7,stroke:#15803d,color:#14532d
+  class F freno
+  class H aviso
+  class C sigue
+```
+
+**Ejemplo de un commit parcial.** Cambiaste dos métodos del mismo archivo y preparaste solo el primero. El arnés lee el archivo preparado para entender el contexto, por ejemplo qué atributos tiene el método. Informa las líneas tocadas, las llamadas atravesadas por el cambio y el retiro de protecciones reconocidas. El segundo método queda para cuando lo prepares.
+
+| Momento | Qué entra | Dónde lo ves |
+|---|---|---|
+| Antes del commit, con el [hook instalado](../../scripts/hooks/README.md) | Lo preparado en Git | Terminal del commit |
+| Ticket individual, al revisar, verificar o entregar | Cambios de la reserva respecto de HEAD, incluidos archivos nuevos sin agregar | Salida del coordinador |
+| GitHub Actions | Diferencia del commit con su primer padre | **Compilar y probar → Summary → Reglas del cambio** |
+
+En GitHub también podés abrir **Compilar y tests rápidos → Revisar reglas del cambio**. Si el error frenó el commit localmente, todavía no hay una corrida de ese cambio en GitHub.
+
+## Cómo leer el resultado
+
+Supongamos que agregás una caché para consultar precios. La terminal puede mostrar algo así, con los mensajes abreviados.
+
+```text
+Error · src/App.Application/Services/PriceService.cs:18 · cache · Usá SharedCache…
+Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el alcance de la clave…
+```
+
+- **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
+- **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
+
+## Los 12 temas
+
+Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
+
+### Datos y aislamiento
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Auditoría](../rules/auditoria.md) | Escribir en `AuditEntries` fuera de los caminos admitidos | Crear un `AuditEntry`, encontrar SQL sin ejecución visible o quitar `NotAudited` |
+| [Multitenancy](../rules/multitenancy.md) | Llamar a `IgnoreQueryFilters` sin argumentos o con filtros literales no permitidos | La lista de filtros viene de una variable |
+| [Guardado](../rules/guardado.md) | Llamar directamente a `SaveChanges` o `SaveChangesAsync` fuera del límite permitido | Abrir una transacción, hacer una operación masiva o quitar `RequireTransaction` |
+
+### Acceso y respuestas
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Permisos](../rules/permisos.md) | Autorizar por rol o política manual, o usar `IsInRole` | Quitar un permiso o escribir su clave a mano |
+| [Validación](../rules/validacion.md) | Validar la entrada en el controller, construir el validador en el servicio o escribir un mensaje literal | Mensaje interpolado o uso directo de `IValidator<T>` en servicios fuera de las fuentes de acciones |
+| [Result y errores](../rules/result-y-errores.md) | Construir a mano una respuesta de error reconocible en el controller | Lanzar una excepción en un servicio que podría representar una regla de negocio |
+
+### Ediciones, reintentos y rendimiento
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Concurrencia](../rules/concurrencia.md) | Incrementar la versión propia de una entidad `IVersioned` | Retirar una versión del contrato, capturar un conflicto o incrementar una versión de tipo incierto |
+| [Idempotencia](../rules/idempotencia.md) | Devolver 201 o 202 en un `POST` sin `[Idempotent]`, o usar modo durable sin verificador | Posible alta o envío con otra respuesta, retiro de la protección o contrato 501 temporal |
+| [Rendimiento](../rules/rendimiento.md) | Bloquear el hilo esperando una tarea, por ejemplo con `GetAwaiter().GetResult()`, fuera de las excepciones técnicas | Posible espera sobre una variable, paginar en memoria o expandir JSON en un listado |
+
+### Varias copias de la aplicación
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Caché](../rules/cache.md) | Usar una caché local o acceder directamente a Redis desde las capas de la aplicación fuera de los adaptadores | Armar una clave con prefijo de alcance o invalidar una etiqueta a mano |
+| [Cuotas](../rules/cuotas.md) | Registrar un limitador HTTP local con `AddRateLimiter`, `UseRateLimiter` o `[EnableRateLimiting]` | Retirar un perfil, repetir uno general o crear un contador local de ventana |
+| [Trabajos de fondo](../rules/trabajos-de-fondo.md) | Crear un sondeo con `PeriodicTimer`, usar las API estáticas de Hangfire, delegar la transacción a Wolverine o programar intervalos simples menores a cinco minutos | Incorporar un `IHostedService` o crear un `Timer` de tipo incierto |
+
+## Un ejemplo con dos copias
+
+Imaginá que una persona puede enviar **dos solicitudes por ventana**. La siguiente secuencia usa un cupo ficticio. Las dos copias consultan el mismo contador, aunque el tráfico se reparta entre ellas.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant P as Persona
+  participant A as Copia A
+  participant B as Copia B
+  participant C as Cuota compartida
+  P->>A: Primer pedido
+  A->>C: Pedir un lugar
+  C-->>A: Admitido · queda uno
+  P->>B: Segundo pedido
+  B->>C: Pedir un lugar
+  C-->>B: Admitido · quedan cero
+  P->>A: Tercer pedido
+  A->>C: Pedir un lugar
+  C-->>A: Cupo agotado
+  A-->>P: 429 y plazo para reintentar
+```
+
+Con un contador por copia, A habría visto un solo pedido anterior y habría dejado pasar el tercero. Por eso el arnés frena `app.UseRateLimiter()`. En cambio, limitar cuántos archivos procesa una copia a la vez protege su memoria y es válido.
+
+## De un error a un cambio aceptado
+
+Un equipo necesita rescatar archivos que quedaron pendientes. Agrega un trabajo recurrente con un intervalo de dos minutos y el commit se frena. Para una revisión periódica, este cambio cumple el mínimo.
+
+```diff
+- public static string Cron => "*/2 * * * *";
++ public static string Cron => "*/5 * * * *";
+```
+
+¿Y si la persona necesita que el procesamiento empiece apenas sube el archivo? Encolá una señal al guardar. El trabajo por reloj queda como respaldo para recuperar pendientes.
+
+```mermaid
+flowchart TD
+  A["Se guarda el archivo"] --> B["Se encola la señal en la misma transacción"]
+  B --> C["El consumidor reclama el pendiente"]
+  C --> D["Archivo procesado"]
+  E["Rescate periódico"] --> F{"¿Quedó un pendiente vencido?"}
+  F -->|Sí| C
+  F -->|No| G["Termina el rescate"]
+```
+
+El arnés detecta expresiones simples como `*/2` en el horario de un `IScheduledJob`. La [prueba de frecuencia](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/ScheduledJobFrequencyArchitectureTests.cs) comprueba también las combinaciones de minutos y horas.
+
+## Cómo probar antes de confirmar
+
+Desde la raíz del backend, prepará en Git las líneas que querés incluir. Elegí el comando según lo que quieras ver.
+
+| Para qué | Comando |
+|---|---|
+| Ver los mensajes del cambio preparado | `node scripts/arneses/reglas/cambio.mjs` |
+| Revisar el último commit | `node scripts/arneses/reglas/cambio.mjs --ultimo` |
+| Generar un informe local del cambio preparado | `node scripts/arneses/arnes.mjs reglas --detectar` |
+
+El control usa Git y Node. Puede reconocer una llamada escrita en el código sin compilar, levantar servicios ni consultar un modelo. Para comprobar que dos organizaciones sigan aisladas, que un reintento no duplique un envío o que un listado no consulte una vez por fila, hacen falta pruebas de comportamiento y revisión.
+
+[Cómo se organizan las reglas](../architecture/arnes.md) · [Agregar un arnés](agregar-un-arnes.md) · [Guía de tickets](../../scripts/arneses/README.md#flujo-de-un-ticket)

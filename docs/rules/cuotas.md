@@ -1,13 +1,13 @@
 # Cuotas: límites de pedidos compartidos entre réplicas
 
-**Regla:** toda petición a `/api` y toda ruta que declara un perfil cuentan en las **cuotas compartidas** antes de llegar al negocio. Los perfiles son los de `RateLimitProfile`, una lista cerrada; sus valores viven en la configuración de Plataforma, que un operador edita con versión y motivo. Un rechazo es 429 `Security.RateLimit.Exceeded`, con `retryAfter` y el header `Retry-After`.
+**Regla:** las rutas de `/api` cuentan en las **cuotas generales compartidas** que les corresponden. El perfil específico se suma en `/api` y también puede aplicarse fuera, por ejemplo en `/mcp`. Los perfiles de `RateLimitProfile` se configuran en Plataforma con versión y motivo. Un rechazo devuelve 429 con `retryAfter` y `Retry-After`. El código por defecto es `Security.RateLimit.Exceeded` y una ruta puede conservar el suyo.
 
 ## Cómo se hace
 1. **Perfiles generales.** `RateLimitMiddleware` corre después de autenticar, en dos tramos: la IP y la identidad firmada antes de resolver la organización o el sitio público, y la organización después de validar la membresía, así un ex-miembro no gasta la cuota de su ex-organización. Cuenta:
    - la IP real (`ip`, o `publicIp` en una ruta `[PublicSite]`);
    - la identidad firmada (`identity`), si hay sesión;
    - la organización del claim (`tenant`), nunca la del subdominio.
-2. **Perfil de una ruta:** va en la acción, con `[RateLimit(RateLimitProfile.LoginCode)]`. Las rutas de ingreso, invitaciones y webhook cuentan por IP; las del Asistente, por persona; `integrationCall` (`POST /mcp`), por la credencial de integración. Un pedido sin sesión no cuenta en una cuota de persona: lo cuenta la IP y el acceso responde 401.
+2. **Perfil de una ruta.** Usá `[RateLimit(RateLimitProfile.LoginCode)]` en la acción o en el controller si todas sus acciones lo comparten. Ingreso, invitaciones y webhook cuentan por IP, el Asistente por persona e `integrationCall` (`POST /mcp`) por credencial de integración. En `/api` sin sesión cuenta la IP y se omite la cuota de persona.
 3. **Un módulo** declara los perfiles en sus rutas, y se van con ellas. El `GET` del webhook de WhatsApp, que compara el token de verificación, cuenta en `loginVerify`.
 4. **Un error propio:** una ruta que conserva su código implementa `IRateLimitRejection` en su metadata, como el webhook de un módulo.
 5. **La admisión:** `IRateLimitService.AdmitAsync` lee las cuotas guardadas desde la caché compartida y `RedisWindowQuotaCounter` suma de forma atómica, solo si hay lugar en todas las claves del lote.
@@ -33,7 +33,7 @@
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `UseRateLimiter`, `[EnableRateLimiting]` o un limitador por proceso | no se comparte entre réplicas | `BannedSymbols.txt` |
+| Contar pedidos con `UseRateLimiter`, `[EnableRateLimiting]` o un limitador por proceso | cada réplica admitiría su propio cupo | el [arnés](../guides/reglas-del-cambio.md) reconoce los atajos y avisa si se retira un perfil. `BannedSymbols.txt` prohíbe los dos primeros |
 | Un perfil fuera de `RateLimitProfile` | el contrato y la pantalla de Plataforma son cerrados | `PlatformRateLimitsTests` |
 | Partir por algo que elige el cliente (un header, el subdominio) o guardar la IP completa | se esquiva o expone datos | `DistributedRateLimitTests` |
 | Un tope de correo por proceso, o uno por organización sin el global | el cupo es de la cuenta que manda | la revisión (ningún test) |
@@ -41,7 +41,7 @@
 
 | Excepción | Dónde | Motivo |
 |---|---|---|
-| Limitador por proceso | `AssistantUploadLimiter` | no cuenta pedidos: cuida la memoria de la copia durante una subida; el lugar de cada persona sí se comparte, en Redis |
+| Límite local de concurrencia | `UploadQueue` en las subidas del Asistente, Formularios y WhatsApp | protege la memoria de cada copia mientras procesa archivos. La cuota HTTP sigue compartida |
 
 ## Copiá de
 - `Api/RateLimiting/RateLimitAttribute.cs` para declarar el perfil de una ruta.

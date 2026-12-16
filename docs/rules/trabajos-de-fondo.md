@@ -1,6 +1,6 @@
 # Trabajos de fondo: Wolverine y Hangfire
 
-**Regla:** lo que dispara un hecho se encola como `IQueuedMessage` mediante `IMessageQueue` dentro de la misma unidad de trabajo que guarda el cambio, y lo que corre por reloj es un trabajo recurrente `IScheduledJob` de Hangfire que corre una vez entre copias sin superponerse ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). No se cruzan y no queda ningún `PeriodicWorker`.
+**Regla:** lo que dispara un hecho se encola como `IQueuedMessage` mediante `IMessageQueue` en la unidad de trabajo que guarda el cambio. Para mantenimiento o rescate por reloj usá `IScheduledJob` de Hangfire. Se saltea la ejecución si otra copia sigue trabajando con el mismo id. El trabajo debe tolerar que se repita después de una interrupción ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)).
 
 Wolverine conserva el tráfico por defecto. `FileDispatchHost` coordina la sesión LISTEN y la suscripción a RabbitMQ solo si la copia tiene habilitado `FileDispatch:Enabled`. No busca trabajo periódicamente. El [arranque](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) y el apagado del host no modifican la ruta. En [archivos](archivos.md) se elige la ruta por lote y se conserva el historial individual. Para las [demás familias](../despliegue/base-de-datos.md#rutas-adicionales-en-laboratorio), `messaging.route_message` fija la ruta por sobre bajo bloqueo compartido hasta el commit. El disparo de difusiones sigue en Wolverine. El cambio de productor es por base y familia, nunca un interruptor de cada copia. Respetar los pendientes al revertir y evitar publicar por ambos caminos ([ADR 0083](../decisions/0083-transporte-rabbitmq.md), `FileTransportCutoverTests`).
 
@@ -17,12 +17,13 @@ Wolverine conserva el tráfico por defecto. `FileDispatchHost` coordina la sesi�
 - **Esquemas, paquetes y tablero (0076 §2, §6, §7 y §9):** `messaging` y `hangfire` son de `mt_owner` con `GRANT` DML explícitos a `mt_app`, fuera del modelo de EF y de `Schemas.All`, con pools separados. Los paquetes viven solo en Infrastructure y Api. `/ops/hangfire` es de solo lectura en el host exacto de `IPublicOrigin`, con sesión vigente de Plataforma, `platform.audit.read` leído en vivo y `Origin` exacto más antifalsificación en `POST`.
 
 ## Prohibido
-- Un `BackgroundService` o un `IHostedService` fuera de `BackgroundExecutionArchitectureTests`, o columnas nuevas de turno, lease o reintento (salvo `Attempts` y `NextAttemptAtUtc` en la tabla de un mensaje `PerOrganizationTurn`, 0080 §3, y las tablas técnicas privadas de despacho de 0083).
+- Crear un `BackgroundService` en Infrastructure o Api. Los `IHostedService` propios se limitan a la lista de `BackgroundExecutionArchitectureTests`. El [arnés](../guides/reglas-del-cambio.md) bloquea la herencia directa y avisa por un servicio hospedado para revisar su finalidad.
+- Agregar columnas de turno, lease o reintento (salvo `Attempts` y `NextAttemptAtUtc` en la tabla de un mensaje `PerOrganizationTurn`, 0080 §3, y las tablas técnicas privadas de despacho de 0083).
 - Encolar un sobre por ítem de algo que una organización puede mandar en ráfaga (0080).
 - Un texto, nombre, correo o teléfono en un `IQueuedMessage`, o guardar mensajes crudos de excepciones de proveedores en `messaging` o `hangfire`.
 - `BackgroundJob.Enqueue`, `[DisableConcurrentExecution]`, trabajos con argumentos propios, `PrepareSchemaIfNecessary = true` o las APIs estáticas de Hangfire (`RecurringJob`, `BackgroundJob`, `JobStorage.Current`, `GlobalJobFilters`).
 - `SaveChangesAndFlushMessagesAsync`, `[Transactional]`, `AutoApplyTransactions`, `AddDbContextWithWolverineIntegration`, el descubrimiento por convención, el `TenantId` del sobre de Wolverine o `AutoCreate` distinto de `None`.
-- Encolar fuera de `ExecuteInTransactionAsync`, un `IScheduledJob` que entre a organizaciones sin consulta previa de descubrimiento (`KAN-456`, E18) o con cron de cada minuto (`KAN-472`, E18), o `PeriodicTimer` / `System.Threading.Timer` propios (`KAN-459`, E18).
+- Encolar fuera de `ExecuteInTransactionAsync`, entrar a organizaciones sin descubrir cuáles tienen trabajo (`KAN-456`, E18), programar un `IScheduledJob` con menos de cinco minutos entre ejecuciones (`KAN-472`, E18) o usar `PeriodicTimer` / `System.Threading.Timer` propios (`KAN-459`, E18).
 
 ## Copiá de
 - `Application/Interfaces/Integrations/Messaging/IMessageQueue.cs` y `Application/Models/Messaging/QueuedMessageDefinition.cs` (E17).
