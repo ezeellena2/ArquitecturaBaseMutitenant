@@ -61,3 +61,10 @@ regexes = [
   '''^ArquitecturaBaseMultitenant\.RecorridoE2E\.OtherPurpose\.v1$''',
   '''^89a04808-4809-47ee-a651-b2dc84a151dd$''',
 ]
+
+[[allowlists]]
+description = "Ruta de la clase de cuotas en el catálogo de pruebas, después de AssistantNewKeyRateLimitFilter"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^(?:b/)?scripts/arneses/reglas/comportamiento\.mjs$''']
+regexes = ['''^Api/RateLimiting/RateLimitMiddleware$''']
