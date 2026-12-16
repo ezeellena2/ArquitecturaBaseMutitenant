@@ -25,6 +25,7 @@ Cómo se arma y se publica un formulario: el borrador, el circuito de la publica
 | `Failed` | un rechazo de Meta, con sus `issues` |
 
 - Las consultas esperan de `FormPublicationWork.InitialRetryDelay` al doble hasta `MaxRetryDelay` y nunca repiten un POST. Descartar y resolver no llevan `version`: los protege el estado.
+- Al reactivar Formularios se recorren las acciones y publicaciones en páginas de hasta 100. La página siguiente se guarda como `forms.resume-activation` en el mismo commit. Cada página verifica que el módulo siga habilitado. Una publicación ya reservada conserva su plazo y una futura conserva su fecha. Si se perdió la reserva de un paso externo, la copia anterior no puede confirmar ni repetir el envío.
 - `FormPublicationSafetyNetParticipant` reencola las publicaciones listas desde la red de seguridad ([trabajos-de-fondo](../rules/trabajos-de-fondo.md)); una falla avisa en la campana (`FormPublicationNotificationSource`).
 
 ## Condiciones, cálculos e ítems

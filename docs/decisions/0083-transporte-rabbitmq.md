@@ -17,6 +17,14 @@ El transporte actual consulta PostgreSQL periódicamente aunque las colas estén
 5. El ámbito de seguridad y la clave de reparto son independientes. Plataforma conserva organización nula. El ámbito autorizado se valida contra el catálogo y el cuerpo antes de entrar al scope. Ningún nombre CLR recibido decide qué instanciar. Mantener los límites de concurrencia, orden por turno, reintentos por contrato, llavero, versiones desconocidas y cierre de fallidos. Un ACK requiere conclusión durable o continuación recuperable. El vencimiento de una reserva no comprueba que el proveedor no actuó. Conciliar los intentos externos inciertos antes de repetirlos.
 6. Separar la observación del despacho. Contadores de señales, confirmaciones, reentregas, fallidos y cambios de propietario sin datos personales. Diagnóstico SQL explícito a pedido. Sin sondeo de pendientes por cron, salud o métricas. Mantener limpiezas con retención definida. No borrar obligaciones abiertas.
 
+### Turnos y señales durante el cambio de ruta
+
+Enmienda de [0080](0080-turno-por-organizacion-en-las-colas.md) para las familias con origen asignado. La marca que decide si crear un turno vive en `dispatch.turn_reservations`, una fila por contrato, organización y carril. Antes del primer corte se conserva Redis para convivir con lectores anteriores. Después del corte Redis sigue limitando ejecuciones simultáneas. El cambio inverso de ruta conserva la marca de PostgreSQL para todos los productores y consumidores compatibles.
+
+La razón es la concurrencia entre dos productores. Una marca externa a la transacción permite que el primero aborte después de que el segundo haya omitido su aviso. El conflicto de inserción en PostgreSQL espera al primero y bloquea la fila hasta el commit del segundo incluso si este omite su aviso. El consumidor libera por identificador antes de consultar el siguiente vencimiento. Un turno nuevo puede adelantar uno futuro. Un id anterior no puede borrar al sucesor.
+
+Se puede recuperar una reserva abandonada del transporte para un borrado idempotente, un turno o una señal de drenaje. Cada ítem conserva su propia reserva y sus reglas de incertidumbre. En los demás casos, el intento de resultado desconocido pasa a revisión. La clave técnica de los sobres generales identifica una entrega. Los efectos externos aún dependen de la deduplicación del módulo.
+
 ## Consecuencias
 
 La garantía es al menos una vez con idempotencia por efecto. Una caída entre confirmación y registro puede duplicar una entrega. Se conserva el catálogo de Application y se limita el código específico a Infrastructure. RabbitMQ agrega operación, conexiones y almacenamiento que se miden antes del despliegue. M1 no autoriza contratar recursos, cambiar el tráfico, retirar rescates existentes ni modificar los plazos que ve el usuario.

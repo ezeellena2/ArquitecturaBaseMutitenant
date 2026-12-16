@@ -1,6 +1,6 @@
 # Workers y consumo de recursos
 
-Aunque nadie abra la aplicación, la API revisa vencimientos, busca mensajes y comprueba que las demás copias sigan disponibles. Con todos los módulos y los valores predeterminados hay **22 trabajos por reloj para toda la instalación**. Cada copia puede ejecutar **2 trabajos por reloj y atender hasta 40 mensajes a la vez**.
+Aunque nadie abra la aplicación, la API revisa vencimientos, busca mensajes y comprueba que las demás copias sigan disponibles. Con todos los módulos y los valores predeterminados hay **23 trabajos por reloj para toda la instalación**. Cada copia puede ejecutar **2 trabajos por reloj y atender hasta 48 mensajes a la vez con Wolverine**.
 
 ## 1. Qué estamos contando
 
@@ -9,30 +9,34 @@ Un **job** es una tarea, como buscar fotos que quedaron pendientes de descarga. 
 | Motor | Qué lo pone a trabajar | Qué pasa al sumar copias |
 |---|---|---|
 | [Hangfire](hangfire.md) | El calendario compartido dispara limpiezas, avisos y rescates. | Cada copia aporta dos workers. Un bloqueo evita que el mismo trabajo corra simultáneamente en dos copias. |
-| [Wolverine](wolverine.md) | Hay 23 tipos de mensaje, incluidos dos que se aceptan de la versión anterior. Las nueve colas separan tareas como enviar correos, descargar archivos y responder con IA. | Cada copia escucha las colas habilitadas. Una entrega la toma una copia. Las demás siguen buscando trabajo. |
+| [Wolverine](wolverine.md) | Hay 28 tipos de mensaje, incluidos cinco de versiones anteriores. Las diez colas separan tareas como enviar correos, descargar archivos y responder con IA. | Cada copia escucha las colas habilitadas. Una entrega la toma una copia. Las demás siguen buscando trabajo. |
 
-Los 40 lugares de las colas se reparten entre 25 del Asistente y 15 de las otras ocho colas. Un lugar ocupado puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
+Los 48 lugares de las colas se reparten entre 25 del Asistente y 23 de las otras nueve colas. Un lugar ocupado puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
+
+El [perfil optativo de RabbitMQ](../despliegue/base-de-datos.md#rutas-adicionales-en-laboratorio) mantiene los listeners de Wolverine durante la transición. Su costo se suma. Cada suscripción activa abre una conexión AMQP y comparte el pool PostgreSQL de recepción de la copia. El publicador tiene su propia sesión de escucha. Con la misma cola activa en los dos transportes, los límites de cada uno se aplican por separado. Medí la concurrencia conjunta antes del corte.
+
+El productor consulta la ruta al escribir, una vez por sobre o lote de archivos. Al solicitar, renovar o soltar un turno también consulta la marca por carril probado. Una reserva o un reintento pueden generar un aviso programado. Si la operación ya terminó cuando llega el aviso, el drenaje puede encontrar cero pendientes. Es un costo por trabajo concreto. El ensayo en reposo de archivos cubre solo los roles de transporte nuevos.
 
 ## 2. Un día sin usuarios
 
-Supongamos 24 horas sin pestañas abiertas, reinicios ni mensajes pendientes, con todos los módulos instalados y las nueve escuchas activas en cada copia. Los números siguientes son **estimaciones del código**, sujetas a la configuración y a la duración de cada operación.
+Supongamos 24 horas sin pestañas abiertas, reinicios ni mensajes pendientes, con todos los módulos instalados y las diez escuchas activas en cada copia. Los números siguientes son **estimaciones del código**, sujetas a la configuración y a la duración de cada operación.
 
 | Actividad en 24 horas | Una copia | Tres copias |
 |---|---:|---:|
-| Horarios previstos entre todas las copias | 1.493 | 1.493 |
+| Horarios previstos entre todas las copias | 1.758 | 1.758 |
 | Revisiones de fotos pendientes incluidas en esos horarios | 288 | 288 |
 | Fotos descargadas si no hay pendientes | 0 | 0 |
-| Sentencias SQL estimadas solo para escuchar las colas vacías | 518.400 | 1.555.200 |
+| Sentencias SQL estimadas solo para escuchar las colas vacías | 576.000 | 1.728.000 |
 | Comprobaciones de mensajes recientes en la cola de errores | 1.440 | 4.320 |
 
-**Cómo sale la cuenta del reloj.** En el [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) hay dos trabajos cada cinco minutos, uno cada diez, seis cada quince, ocho por hora y cinco diarios. Suman 1.493 horarios por día o 44.790 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
+**Cómo sale la cuenta del reloj.** En el [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) hay tres trabajos cada cinco minutos, uno cada diez, seis cada quince, siete por hora y seis diarios. Suman 1.758 horarios por día o 52.740 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
 
 Por ejemplo, `whatsapp.chat-media-rescue` revisa cada cinco minutos si hay descargas con más de dos minutos de atraso. Una consulta busca las organizaciones afectadas y comprueba también Plataforma. Si no hay pendientes, termina ahí. Con cien organizaciones vacías sigue haciendo una búsqueda por vuelta. Si encuentra una foto, intenta reponer el turno. La descarga la hace otro proceso en la cola.
 
 **Cómo sale la cuenta de las colas.** Con Wolverine 6.65.1, cada escucha de PostgreSQL intenta pasar mensajes diferidos a la cola lista y limpia vencimientos en las dos tablas. Son tres sentencias cada cinco segundos. La búsqueda de mensajes listos usa otras dos sentencias cada 30 segundos en reposo. Un aviso puede despertarla antes.
 
 - Por cola y día, 17.280 vueltas de tres sentencias y 2.880 de dos dan unas 57.600 sentencias.
-- Para nueve colas, unas 518.400 por copia y día, equivalentes a seis por segundo en promedio. Varias se envían juntas y muchas afectan cero filas.
+- Para diez colas, unas 576.000 por copia y día, equivalentes a 6,67 por segundo en promedio. Varias se envían juntas y muchas afectan cero filas.
 - Aparte quedan la recuperación de mensajes, los latidos, los bloqueos, el mantenimiento de Hangfire, las [pruebas de salud](../despliegue/salud-y-ops.md) y la lógica de los trabajos. Cada arranque también revisa pendientes.
 
 La estimación usa `Queues:ScheduledPollSeconds` y `Queues:FallbackPollSeconds` de [appsettings.json](../../src/ArquitecturaBaseMultitenant.Api/appsettings.json) y los métodos de promoción, expiración y recepción durable de [PostgresqlQueueListener](https://github.com/JasperFx/wolverine/tree/1a8fde0675c9e334aea64fd8d83de3968b700ee7). Revisá la cuenta al cambiar de versión o de intervalos.
@@ -41,7 +45,7 @@ La estimación usa `Queues:ScheduledPollSeconds` y `Queues:FallbackPollSeconds` 
 
 | Caso | Cómo cambia el consumo |
 |---|---|
-| Más cuentas de WhatsApp | Si el procesamiento está activo y las claves funcionan, la sincronización horaria consulta a Meta por cada cuenta distinta con credenciales utilizables. Con 100 cuentas y una página por listado son 2.400 consultas por día aunque nadie cambie plantillas. Cada página adicional agrega otra solicitud. |
+| Más cuentas de WhatsApp | Si el procesamiento está activo y las claves funcionan, los cambios disparan la sincronización de plantillas. La pasada de las 04:55 UTC busca pendientes y consulta a Meta solo por esas cuentas. Con 100 cuentas y 3 con pendientes se consultan esas 3. Cada página adicional agrega otra solicitud. |
 | Una pestaña privada abierta | El canal de avisos mantiene un pedido HTTP abierto y revalida el acceso cada 30 segundos. En ocho horas son unas 960 revalidaciones por pestaña, además de los eventos. |
 | Más consultas al Asistente | Durante una respuesta se comprueba si debe continuar, se renueva su reserva y se guarda el texto que va llegando. Aumentan las escrituras, las lecturas del usuario conectado y el uso del proveedor de IA. |
 | Un proveedor caído | Se acumulan pendientes y reintentos. Al volver, el trabajo atrasado compite con el nuevo. Compará la edad del pendiente más viejo con la cantidad que termina por minuto. |
@@ -56,4 +60,4 @@ El [despliegue previsto para E10](../despliegue/azure.md) usa Container Apps por
 - **Base.** Las consultas consumen capacidad de [PostgreSQL](https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/). Para decidir si hace falta subir de plan, mirá CPU, créditos, disco, esperas y conexiones durante el despliegue. Los cinco pools permiten en conjunto 21 conexiones por copia y los dos workers pueden sumar dos sesiones de bloqueo. Dos versiones con una copia cada una ya permiten 46 frente a las [35 conexiones de usuario de referencia de B1ms](https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-limits). Es un techo de diseño. Verificá el uso real y reservá margen para administrar y migrar.
 - **Archivos, copias y registros.** Medí espacio ocupado, operaciones sobre archivos, transferencia, copias de seguridad y volumen de logs y trazas ingeridos. Separá los cargos de Meta, correo e IA. Consultar plantillas y entregar mensajes son operaciones diferentes.
 
-Para comparar un cambio, medí una ventana tranquila con una copia y otra con tres, con los mismos datos y controles de salud. Separá el arranque y cubrí también una sincronización horaria. Compará sentencias, filas modificadas, CPU, tráfico recibido, segundos de tarifa activa y demora de entrega. Si bajaron las consultas pero los mensajes llegan tarde, revisá el intervalo que cambiaste.
+Para comparar un cambio, medí una ventana tranquila con una copia y otra con tres, con los mismos datos y controles de salud. Separá el arranque y cubrí también la sincronización diaria de plantillas. Compará sentencias, filas modificadas, CPU, tráfico recibido, segundos de tarifa activa y demora de entrega. Si bajaron las consultas pero los mensajes llegan tarde, revisá el intervalo que cambiaste.

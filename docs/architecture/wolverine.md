@@ -2,6 +2,8 @@
 
 **¿Qué pasó después de guardar?** Publicar un formulario o recibir un adjunto puede dejar trabajo pendiente. Wolverine conserva el mensaje y lo entrega al consumidor correspondiente. La pantalla puede haber aceptado la solicitud mientras el resultado todavía está en preparación.
 
+Este recorrido corresponde al transporte predeterminado. En los [ensayos locales con RabbitMQ](../despliegue/base-de-datos.md#rutas-adicionales-en-laboratorio) se debe comprobar también `dispatch.routes` y el historial de ambos transportes. La ruta actual solo indica dónde se guardan las altas nuevas. Una reversión puede dejar avisos anteriores por procesar en RabbitMQ.
+
 ## 1. Desde el cambio hasta el resultado
 
 1. El servicio guarda el cambio y encola con `IMessageQueue` dentro de la misma transacción. El sobre lleva identificadores y datos de control. El contenido del archivo queda fuera del mensaje.

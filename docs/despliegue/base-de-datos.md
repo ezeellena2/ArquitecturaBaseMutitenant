@@ -103,6 +103,29 @@ COMMIT;
 
 **Cierre del ensayo.** Conciliar los IDs con las bajas físicas, los efectos y las confirmaciones. Una lectura inmediata de los contadores puede mostrar datos anteriores. Tras cerrar los adaptadores de prueba, verificar que no queden entregas listas, diferidas ni sin confirmar y revisar la cola de fallidos. Si falta un efecto o los estados no coinciden, investigar antes de reabrir encargos. Hacer estas lecturas solo durante la intervención.
 
+## Rutas adicionales en laboratorio
+
+Usar una base descartable con `QueueDispatchRoutes` y `DispatchTurnReservations`. Ninguna ruta cambia al aplicar las migraciones. El script para archivos sigue siendo independiente. Mantener dos copias compatibles con los modelos de mensaje y el esquema durante la prueba de relevo.
+
+1. Inventariar ambos transportes y las reservas de negocio, incluidos los programados. Drenar o conciliar los turnos de Redis antes del primer cambio. Retirar los escritores que no respeten la ruta y actualizar los lectores antes de emitir `forms.resume-activation`.
+2. Configurar `FileDispatch__Enabled=true` y `FileDispatch__AdditionalQueues` con las colas requeridas separadas por comas. Para M2 se agregan `formpublications,forms`. M3 comprende `whatsapptranscription,whatsapp,work,whatsappassistant,assistant`. M4 agrega `outbox,whatsappinbound`. La suscripción a `files` es implícita. Respetar también los interruptores del módulo. Los recursos locales se preparan en Development. En otro ambiente revisar permisos, topología quorum y colas de fallidos antes de conectar.
+3. Verificar consumidores conectados y un publicador titular para ese origen. Verificar el linaje contra la base esperada. Con cada familia por separado y los valores leídos de `dispatch.routes` y `dispatch.dispatch_owner`, reemplazar los marcadores del ejemplo. Los destinos permitidos son `rabbitmq` y `wolverine`.
+
+```sql
+\set ON_ERROR_STOP on
+BEGIN;
+CREATE TEMP TABLE queue_cutover ON COMMIT DROP AS
+SELECT '<base>'::text AS db, '<origen>'::text AS origin, '<linaje>'::uuid AS lineage_id,
+       '<cola>'::text AS family, '<generacion_de_ruta>'::bigint AS generation, '<destino>'::text AS target;
+\i scripts/despliegue/cambiar-ruta-cola.sql
+COMMIT;
+```
+
+4. Confirmar generación y transporte por familia. Producir un caso identificable, observar su efecto final y conciliar las dos colas. Si falla la orden, revertir la transacción. Si se pierde la conexión, leer el estado antes de repetir.
+5. Volver con la generación nueva y destino `wolverine`. Mantener el receptor y el publicador hasta agotar los compromisos pendientes de RabbitMQ. La marca de los turnos sigue en PostgreSQL después de revertir. No volver a un binario que solo consulta Redis. Eliminar el esquema o borrar marcas rompe esta garantía.
+
+El disparo `whatsapp.trigger-broadcast` queda en Wolverine aunque se cambie la ruta de `whatsapp`. El drenaje de salida puede alcanzar difusiones ya encoladas. Usar solo datos de prueba y canales simulados. Antes de un corte real faltan el control de vencimiento, la conciliación de aceptaciones de Meta y el ensayo de pérdida del broker por familia. El manifiesto de archivos solo sirve para archivos.
+
 ## Recuperación manual de archivos si se pierde RabbitMQ
 
 Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un reinicio con disco conservado usa el relevo normal. Volver la ruta de altas a Wolverine mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.

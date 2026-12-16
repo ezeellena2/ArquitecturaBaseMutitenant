@@ -47,10 +47,14 @@ flowchart LR
 
 | Mensaje | Cola | Plazo | Lo dispara |
 |---|---|---|---|
-| `messaging.drain-outbox` | `outbox` | 60 s | cada guardado que deja un correo o un WhatsApp en `OutboxMessages` |
+| `messaging.drain-outbox` | `outbox` | 60 s | altas, vencimientos de reservas y próximos intentos de `OutboxMessages` |
 | `identity.notify-account-recovery` | `work` | 60 s | un pedido de «Recuperar mi cuenta» |
 | `files.delete-stored-files` | `files` | 60 s | liberar archivos guardados |
-| `whatsapp.drain-inbound` | `whatsappinbound` | 3 min | cada webhook de Meta |
+| `whatsapp.drain-inbound` | `whatsappinbound` | 3 min | webhook de Meta, reactivación del módulo y reintento confirmado |
+| `whatsapp.sync-templates` | `whatsapp` | 3 min | cambios de plantillas |
+| `whatsapp.copy-form-action-notice` | `whatsapp` | 60 s | sobre individual anterior al turno de avisos |
+| `whatsapp.run-assistant-turn` | `whatsappassistant` | 2 min | sobre anterior al turno por organización |
+| `whatsapp.transcribe-chat-audio` | `whatsappassistant` | 2 min | sobre anterior al turno de transcripción |
 | `whatsapp.trigger-broadcast` | `whatsapp` | 60 s | crear o reanudar una difusión |
 | `whatsapp.check-flow-deprecation` | `whatsapp` | 2 min | retirar una versión de formulario publicada como Flow |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
@@ -60,6 +64,7 @@ flowchart LR
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
 | `whatsapp.transcribe-chat-audios` | `whatsapptranscription`, turno por organización | 5 min | los audios pendientes de una organización, de a 3 (`KAN-706`) |
 | `whatsapp.prepare-form-document` | `whatsappassistant` | 60 s | un documento que llega por el chat para un formulario |
+| `forms.resume-activation` | `forms` | 60 s | siguiente página al reactivar Formularios |
 | `forms.execute-publication` | `formpublications` | 30 min | publicar una versión de formulario |
 | `forms.execute-action` | `forms`, turno por organización | 5 min (`KAN-701`) | las acciones pendientes de una organización, de a 10 o 30 s, con su consulta en duda y su aviso de trabada (`KAN-700`) |
 | `forms.reconcile-action` | `forms` | 60 s | solo el sobre de la versión anterior: la consulta en duda va en el turno |
@@ -91,7 +96,7 @@ flowchart LR
 | `whatsapp.turn-rescue` | `*/5 * * * *` | encola el turno de las organizaciones con un audio, una ráfaga o un aviso vencido hace más de 2 min y sin turno vigente | `WhatsAppTurnRescueJob` |
 | `whatsapp.chat-media-rescue` | `*/5 * * * *` | recupera turnos perdidos de descarga de archivos de chat | `WhatsAppChatMediaRescueJob` |
 | `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
-| `whatsapp.template-sync` | `55 * * * *` | cada hora consulta las plantillas de las cuentas no desconectadas, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
+| `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | limpia ofertas y ubicaciones protegidas de sesiones de Flow cuando corresponde | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
 | `forms.document-retention` | `11,26,41,56 * * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
