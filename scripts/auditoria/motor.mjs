@@ -1,5 +1,6 @@
 import { auditCatalog } from '../docs-site/build.mjs';
 import { createHash } from 'node:crypto';
+import { aplicarLimites, contrastar, controlesConLimites, perfilLimites } from './limites.mjs';
 
 const prioridad = ['falla','pendiente','reserva','cumple','excluido'];
 const areas = auditCatalog().map(([titulo,...items]) => ({
@@ -41,6 +42,7 @@ function resumenControles(grupo) {
 
 export function evaluar(corte, casos, tickets = {}) {
   casos.forEach(validar);
+  casos = aplicarLimites(casos);
   if (!tickets || typeof tickets !== 'object' || Array.isArray(tickets)
     || Object.entries(tickets).some(([id,claves]) => !ids.has(id) || !Array.isArray(claves)
       || claves.some(k => typeof k !== 'string' || !/^KAN-[1-9]\d*$/.test(k))))
@@ -49,7 +51,9 @@ export function evaluar(corte, casos, tickets = {}) {
     const pruebas = casos.filter(c => c.id === control.id);
     const estado = prioridad.find(e => pruebas.some(p => p.estado === e)) ?? 'pendiente';
     const revisado = estado !== 'excluido' && (estado !== 'pendiente' || pruebas.some(p => p.siguiente));
-    return { ...control, estado, pruebas, revisado, tickets:[...new Set(tickets[control.id])] };
+    const criterios=controlesConLimites.includes(control.id) && estado!=='excluido'
+      ? pruebas.find(p=>p.valores)?.criterios ?? contrastar(control.id,{}).criterios : undefined;
+    return { ...control, estado, pruebas, revisado, criterios, tickets:[...new Set(tickets[control.id])] };
   });
   const lista = areas.map(({id,nombre}) => {
     const grupo = controles.filter(c => c.id.startsWith(id+'.'));
@@ -69,7 +73,7 @@ export function evaluar(corte, casos, tickets = {}) {
     }
   }
   const hallazgos = [...unicos.values()].sort((a,b)=>orden.indexOf(a.gravedad)-orden.indexOf(b.gravedad));
-  return {corte, areas:lista, controles, hallazgos, bloqueado:lista.some(a => a.bloqueado),
+  return {corte, perfilLimites, areas:lista, controles, hallazgos, bloqueado:lista.some(a => a.bloqueado),
     total:resumenControles(controles)};
 }
 
@@ -79,7 +83,8 @@ function base(informe,id) {
 }
 
 export function comparar(actual, anterior) {
-  const compatible = anterior && ['horizonte','perfil','catalogo'].every(k => anterior.corte[k] === actual.corte[k]);
+  const compatible = anterior && anterior.perfilLimites===actual.perfilLimites &&
+    ['horizonte','perfil','catalogo'].every(k => anterior.corte[k] === actual.corte[k]);
   return actual.areas.map(a => {
     const previa = compatible && anterior.areas.find(p => p.id === a.id);
     if (!previa || previa.cumplimiento === null || a.cumplimiento === null ||

@@ -4,8 +4,9 @@ import { join, resolve } from 'node:path';
 import { catalogo, comparar, evaluar, validarRevision } from './motor.mjs';
 import { medir } from './github.mjs';
 import { sumarEnsayos } from './fuentes.mjs';
+import { incorporarSeries } from './ensayos.mjs';
 import { carga, navegador, comprobarActualizacion } from './mediciones.mjs';
-import { html, markdown, csv } from './informe.mjs';
+import { html, markdown, csv, pendientesCsv } from './informe.mjs';
 
 const repo = resolve(import.meta.dirname,'../..');
 const raiz = join(repo,'.local','auditoria');
@@ -62,7 +63,7 @@ try {
   let tickets;
   if (existsSync(revision)) {
     const revisado = cargar(revision);
-    const manual = validarRevision(corte,revisado);
+    const manual = incorporarSeries(corte,validarRevision(corte,revisado),nombre=>cargar(join(carpeta,nombre)));
     tickets = revisado.tickets;
     if (revisado.medidas) medidas.push(...revisado.medidas);
     if (manual.some(c=>c.id==='A03.1' && c.estado==='falla' && c.detalle==='rapidas'))
@@ -75,7 +76,7 @@ try {
   const historico = join(raiz,'historial.json');
   const previos = (existsSync(historico)?cargar(historico):[]).filter(h=>h.id!==id);
   const anterior = previos.filter(p=>p.fecha<evidencia.fecha).at(-1);
-  const historial = [...previos,{id,corte,fecha:evidencia.fecha,areas:informe.areas,
+  const historial = [...previos,{id,corte,perfilLimites:informe.perfilLimites,fecha:evidencia.fecha,areas:informe.areas,
     controles:informe.controles.map(({id,estado})=>({id,estado}))}].sort((a,b)=>a.fecha.localeCompare(b.fecha));
   const datos = {...evidencia,...informe,id,medidas,historial,actualizado:new Date().toISOString(),
     variaciones:comparar(informe,anterior)};
@@ -95,6 +96,7 @@ try {
   for (const dir of [carpeta,raiz]) {
     guardar(dir,'resumen.md',markdown(datos));
     guardar(dir,'mejoras.csv',csv(informe));
+    guardar(dir,'pendientes.csv',pendientesCsv(informe));
     guardar(dir,'resumen.json',json(datos));
     guardar(dir,'index.html',pagina);
   }

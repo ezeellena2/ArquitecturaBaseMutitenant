@@ -41,8 +41,9 @@ export function navegador({chrome,axe,muestras},recorridos) {
   const casos = [
     ['A12.2','Portada con datos simulados. Se verificó el primer foco y se ejecutó axe. Falta el recorrido completo de teclado y etiquetas.'],
     ['A12.3','Se midió la portada. Faltan los recorridos completos de los perfiles en ambos anchos e idiomas.'],
-    ['A12.4','Memoria del heap de JavaScript y tiempos de carga en laboratorio. Falta acordar límites para memoria y latencia.'],
+    ['A12.4','La portada sola no acredita los ciclos de navegación, memoria y latencia.'],
   ].map(([id,motivo])=>({id,motivo,fuente,estado:'pendiente'}));
+  casos.find(c=>c.id==='A12.4').esperaPerfil=true;
   if (recorridosCompletos(muestras,recorridos)) {
     const caso=casos.find(c=>c.id==='A12.3');
     caso.estado='cumple';
@@ -92,6 +93,6 @@ export function carga(texto) {
         detalle('Sin verificar',faltantes)+(!rojas.length?detalle('Cumplidas',verdes):''),
       ...(rojas.length?{gravedad:'Alta',propuesta:'Revisar tiempos y errores por operación en las metas rojas y repetir el escenario afectado.'}:{})};
   });
-  casos.push({id:'A11.4',estado:'pendiente',fuente,motivo:'Falta contrastar planes SQL, esperas y uso de conexiones con el presupuesto del perfil.'});
+  casos.push({id:'A11.4',estado:'pendiente',esperaPerfil:true,fuente,motivo:'Falta contrastar planes SQL, esperas y uso de conexiones con el presupuesto del perfil.'});
   return {casos,medidas};
 }

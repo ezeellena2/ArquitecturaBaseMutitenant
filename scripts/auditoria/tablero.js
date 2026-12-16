@@ -40,7 +40,8 @@ function barra(padre,valor,etiqueta,clase='') {
 }
 
 el('commits').textContent='Back '+corte.back.slice(0,9)+'   /   Front '+corte.front.slice(0,9);
-el('fecha').textContent=corte.horizonte+' · '+corte.perfil+' · CI '+fecha(datos.fecha)+' · Tablero '+fecha(datos.actualizado);
+el('fecha').textContent=corte.horizonte+' · '+corte.perfil+' · CI '+fecha(datos.fecha)+' · Tablero '+fecha(datos.actualizado)+
+  ' · Límites '+datos.perfilLimites;
 for (const [nombre,valor,cantidad,unidad] of [
   ['Revisión',total.revision,total.revisados,'revisados'],
   ['Avance',total.avance,total.evaluados,'evaluados'],
@@ -75,6 +76,17 @@ function detalle(a,mover=false) {
     crear(fila,'span',estado,c.estado==='cumple'?'ok':c.estado==='pendiente'?'muted':'error');
     crear(div,'div',c.nombre);
     seguimiento(div,c);
+    if(c.criterios) {
+      const tabla=crear(div,'table',null,'criterios');
+      const cabecera=crear(tabla,'tr');
+      for(const texto of ['Indicador','Medido','Objetivo']) crear(cabecera,'th',texto);
+      for(const k of c.criterios) {
+        const linea=crear(tabla,'tr');
+        crear(linea,'td',k.nombre);
+        crear(linea,'td',k.valor,k.estado==='falla'?'error':k.estado==='cumple'?'ok':'muted');
+        crear(linea,'td',k.meta);
+      }
+    }
     for (const prueba of c.pruebas) {
       const d=crear(div,'details');
       crear(d,'summary','Ver evidencia');

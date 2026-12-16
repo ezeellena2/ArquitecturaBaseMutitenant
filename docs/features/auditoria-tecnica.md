@@ -10,6 +10,8 @@ Es una herramienta de desarrollo. La auditoría de acciones de operadores se con
 
 ## Qué significa cada porcentaje
 
+En los ocho controles con [límites aprobados](../operations/auditoria-tecnica.md#límites-aprobados), abrí un área y compará **Medido** y **Objetivo**. El detalle conserva el alcance, el ensayo y sus fuentes. Si un indicador falla, el control ya tiene dictamen aunque falten otras mediciones. Si ninguno falla, todos deben estar acreditados para aprobar. Una prueba de laboratorio solo califica el perfil ensayado. El histórico compara resultados con la misma versión de límites.
+
 Elegí un corte del back y del front, un alcance y un horizonte. Antes de mirar los resultados, fijá los controles aplicables por área. Cada control pesa una vez, aun cuando lo prueben varias herramientas o tenga cien casos. Para aprobarlo tienen que cumplirse todos sus casos obligatorios.
 
 | Resultado | Qué se sabe | Revisión | Avance | Cumplimiento |

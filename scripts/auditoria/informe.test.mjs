@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { html, csv, markdown } from './informe.mjs';
+import { html, csv, markdown, pendientesCsv } from './informe.mjs';
+import { evaluar } from './motor.mjs';
+
+test('exporta las metas del perfil aunque falten mediciones y protege la lista de pendientes',()=>{
+  const r=evaluar({},[{id:'A12.4',estado:'pendiente',motivo:'Datos parciales',fuente:'muestra',
+    siguiente:'=prueba',valores:{filtroMs:610}}]);
+  const pendientes=pendientesCsv(r);
+  assert.match(pendientes,/"'=prueba"/);
+  assert.match(pendientes,/A12.4/);
+  assert.match(markdown(r),/Operadores simultáneos/);
+  assert.match(markdown(r),/Filtrar p95 · 610 · meta ≤ 750 ms/);
+});
 
 test('el informe local escapa texto activo y neutraliza fórmulas en CSV', () => {
   const datos={hallazgos:[{id:'A01.1',motivo:'=2+2',propuesta:'</script><img onerror=x>'}]};

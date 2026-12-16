@@ -32,12 +32,17 @@ Recorré las preguntas de la guía y la tabla «Si vas a…» de cada repo. Leé
 
 Para cada operación completá la [matriz de la guía](../../../docs/guides/nuevo-desarrollo.md#matriz-por-operación). Asigná a cada control una tarea y una prueba. Si un control no aplica, explicá por qué.
 
+- **Límites de auditoría.** Cruzá cada operación con los [límites aprobados](../../../docs/operations/auditoria-tecnica.md#límites-aprobados) de A04.2–4, A11.4, A12.4, A15.4 y A16.3–4. La fuente ejecutable es [limites.mjs](../../../scripts/auditoria/limites.mjs). En la spec indicá el perfil, la muestra reproducible, la unidad, el riesgo y quién verifica cada resultado. Considerá plazos de avisos y licencias al incorporar componentes, carga de 50 operadores, ciclos de navegación, recuperación, alertas, margen de capacidad y costo por volumen. Usá los límites vigentes sin volver a decidirlos en cada desarrollo.
+- **Licencias.** Comprobá el alcance del dictamen para las versiones y el uso previstos. La autorización de pruebas internas no habilita redistribución ni contratación comercial. Antes de distribuir, exigí una nueva revisión del responsable con los avisos y los términos de los componentes incluidos.
+
 - **Aislamiento y permisos.** Definí acceso, dueño, alcance, RLS, módulo y permiso efectivo. Cubrí dos organizaciones, dos empresas, el mismo usuario cambiando de acceso y una revocación con trabajo en vuelo. Revalidá también en colas, archivos, avisos, reportes y MCP.
 - **Workers.** Para trabajo nuevo por evento usá RabbitMQ mediante el puerto común, outbox transaccional y señal. Cero consultas periódicas a la base para buscar pendientes. Distinguí calendario y familias en transición según [ADR 0083](../../../docs/decisions/0083-transporte-rabbitmq.md). Probá reposo, caída, reconexión y reentrega.
 - **Escalado horizontal.** Diseñá para varias API y consumidores sin afinidad. Identificá qué garantiza PostgreSQL y qué comparte Redis. Probá competencia, caída parcial, cambio de primario y recuperación según [caché](../../../docs/rules/cache.md). No des por probado un conjunto de nodos con una prueba de un solo Redis.
 - **Asistente, reportes y MCP.** Aplicá [arquitectura-ia](../../../.agents/skills/arquitectura-ia/SKILL.md) en todo módulo, al planificar y al cerrar. Inventariá acciones, lecturas internas, datasets y exposición externa. Implementá las capacidades admitidas junto al desarrollo, con pruebas de autorización y exclusiones explícitas.
 
 ## 4. Ejecutá y comprobá
+
+- Contrastá las mediciones aplicables contra el mismo corte y perfil con el [motor de auditoría](../../../docs/operations/auditoria-tecnica.md). Entregá valores y límites, separando laboratorio de producción. Conservá lo desconocido como pendiente y el fallo como hallazgo. Un ticket o una prueba del evaluador no demuestra cumplimiento del producto. Antes de registrar hallazgos en KAN, verificá autorización y duplicados.
 
 - Definí el contrato antes de separar back y front. Para tableros seguí [Diseño](../../../.agents/skills/diseno-multitenant/SKILL.md). Si usás una copia local, mandan las skills versionadas del back.
 - Seguí la guía para desarrollar con prueba dirigida, verificar las dependencias opcionales, revisar el diff y documentar. Ante una falla comprobá la causa y los caminos hermanos. Corregí lo propio sin aflojar guardas ni aumentar líneas base.

@@ -2,6 +2,49 @@
 
 Usá esta referencia junto con el [catálogo de controles](../guides/auditoria-tecnica.md). El [simulador](../manual/pruebas/auditoria-tecnica.mdx) permite ensayar la lectura de un área. El [plan de integración](../plans/2026-12-16-auditoria-tecnica.md) detalla los conectores pendientes. Esta página no publica resultados del sistema.
 
+## Límites aprobados
+
+El perfil **Hoy 2026-12-16 v1** rige desde la planificación de un [desarrollo](../guides/nuevo-desarrollo.md). El motor en `scripts/auditoria/limites.mjs` compara los valores sin redondearlos. Los porcentajes de su entrada se expresan de 0 a 100. La ausencia de un dato no equivale a cero. Las metas califican la evidencia del entorno y el volumen declarados.
+
+| Control | Criterio de aprobación |
+|---|---|
+| A04.2 · Código | Análisis estático del 100 % del alcance de cada repositorio en los commits del corte, 100 % de alertas revisadas y cero defectos de seguridad confirmados abiertos |
+| A04.3 · Dependencias e imágenes | Inventario y clasificación completos, sin avisos aplicables sin tratamiento ni plazos vencidos. Desde la detección hasta el tratamiento, máximo 24 horas para gravedad crítica, 7 días para alta, 30 para media y 90 para baja |
+| A04.4 · Licencias | 100 % identificadas, cero desconocidas y cero excepciones sin autorización. El responsable revisa las restricciones de uso y distribución del alcance previsto |
+| A11.4 · Base | Planes SQL aprobados, ocupación media por grupo hasta 70 % y en 60 s hasta 85 %. P95 de obtención de conexión hasta 50 ms y de SQL interactivo hasta 100 ms. Cero errores por agotamiento y al menos 2 conexiones libres en la configuración B1ms |
+| A12.4 · Navegación | P95 de filtro hasta 750 ms y de regreso hasta 1.000 ms. Mediana desde la última tecla hasta 250 ms. Tras recolección, incremento hasta 5 MiB en 20 ciclos y máximo de 25 MiB. Sin crecimiento continuo de memoria, elementos ni escuchas |
+| A15.4 · Recuperación | Ante desastre, recuperar el servicio y verificar los datos y adjuntos en hasta 60 minutos (RTO). Pérdida admisible de hasta 5 minutos (RPO). Al perder una réplica, cero operaciones confirmadas perdidas |
+| A16.3 · Alertas | Verificar los niveles de la tabla, detectar la recuperación, comprobar el procedimiento y entregar cada aviso crítico al receptor en hasta 120 segundos desde la activación |
+| A16.4 · Capacidad y gasto | Infraestructura mensual ideal de USD 100 y máximo de USD 150. Al menos 30 % de capacidad libre ante carga habitual, 50 operadores simultáneos o más y menos del 1 % de errores. Documentar el costo por 1.000 solicitudes y presupuestos separados de IA, WhatsApp y otros proveedores por organización |
+
+Un dictamen de licencias para pruebas internas solo vale para ese uso y las versiones inventariadas. Conservá las referencias y los avisos, incluidas las herramientas, fuentes y datos. Antes de distribuir el producto, el responsable debe revisar el conjunto que se entrega. Una autorización interna tampoco aprueba una licencia comercial.
+
+### Alertas y atención
+
+| Indicador | Advertencia | Crítico | Condición |
+|---|---|---|---|
+| CPU | 70 % | 90 % | 5 minutos continuos |
+| Memoria | 75 % | 90 % | 5 minutos continuos |
+| Conexiones ocupadas | 70 % | 85 % | 1 minuto continuo |
+| Errores HTTP 5xx | 1 % | 5 % | 5 minutos continuos |
+| Memoria de Redis | 75 % | 90 % | Al alcanzar el nivel |
+| Antigüedad del mensaje inmediato pendiente | 30 s | 120 s | Al alcanzar la edad |
+| Mensajes fallidos | 1 | 5 | Conteo de los últimos 5 minutos |
+| API indisponible | — | 1 minuto | Caída total sostenida |
+| Gasto mensual | USD 120 | USD 150 | Acumulado del mes |
+
+Confirmá la recepción y el nivel. Revisá la [salud del servicio](../despliegue/salud-y-ops.md), la dependencia o la cola señalada y las trazas del intervalo. Para gasto revisá los consumos por servicio y la proyección. Escalá al responsable si persiste y cerrá al comprobar la recuperación. En el ensayo local se inyectan incidentes con tiempo simulado y se cronometra la entrega real al buzón de prueba. Para acreditar producción, repetí el procedimiento con telemetría y canal de destino.
+
+### Cargar mediciones
+
+Registrá en el caso de `revision.json` el estado de entrada `pendiente`, motivo, fuente, próximo paso y el objeto `valores`. Cada clave toma un valor numérico, un booleano comprobado o `null` para lo desconocido. Los [ejemplos del motor](../../scripts/auditoria/limites.test.mjs) muestran las claves de cada control. Los milisegundos se indican con el sufijo `Ms`. En A04.3, `avisos` incluye solo los aplicables con gravedad, horas y tratamiento. Una lista vacía exige un dictamen que lo justifique. El motor conserva los fallos independientes.
+
+Para navegación se mide Mensajes, Catálogos y Organizaciones a 390 y 1440 px en español e inglés. Se descarta un ciclo de calentamiento. Se toma el peor resultado de las 12 series de 20 ciclos y el percentil por rango más cercano. Crecimiento continuo significa que aumenta después de cada repetición. Esa señal exige investigación y por sí sola no prueba una fuga. Para la base, usá la mayor media por grupo y la peor ventana móvil de un minuto. Conservá la serie, las condiciones de carga y el perfil de conexiones.
+
+Para recalcular desde las muestras, agregá `"serie": true` al caso de A11.4 o A12.4. Copiá los campos de `corte.json` en `conexiones.json` con `muestreo`, o en `ciclos20.json` con `muestras`. Usá el [formato del ensayo](../../scripts/auditoria/ensayos.test.mjs). Las series tienen prioridad sobre las cifras transcritas y se rechazan si pertenecen a otro corte. En A11.4 adjuntá también en `valores` el dictamen de planes y la cantidad de conexiones libres de configuración. Conservá solo duraciones y conteos, sin consultas, parámetros ni identificadores de personas.
+
+Para A16.4, fijá región, horas, topología y volumen antes de consultar las tarifas de [Container Apps](https://azure.microsoft.com/en-us/pricing/details/container-apps/) y [PostgreSQL](https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/). Sumá base, cómputo, caché, almacenamiento, mensajería, red y observabilidad del mismo período. Dividí por las solicitudes del período y multiplicá por mil. Separá los cargos de proveedores. Una cotización parcial se muestra en Mediciones y no sustituye el total. Indicá si el margen de capacidad corresponde al componente observado o a todo el despliegue.
+
 ## Abrir el tablero privado
 
 Desde la raíz del back, con ambos repositorios hermanos, Node, Git y GitHub CLI autenticada con lectura de Actions, instalá el motor una vez y generá el informe.

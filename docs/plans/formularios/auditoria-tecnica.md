@@ -45,6 +45,16 @@ Contrato de archivos locales v1, sin rutas HTTP del producto, permisos adicional
 
 Usá identificadores `A01.1` a `A16.4`. Clave de caso por control, módulo y escenario estable. Clave de hallazgo por regla normalizada, módulo, símbolo o recorrido y causa. La línea y el commit son evidencia variable. Cuando la identidad sea ambigua, pedí clasificación humana antes de fusionar hallazgos.
 
+### Límites del perfil Hoy
+
+El equipo que inicia o revisa un desarrollo usa los [límites aprobados](../../operations/auditoria-tecnica.md#límites-aprobados) en los ocho controles de seguridad, conexiones, navegación, recuperación y operación. El motor importa mediciones locales de la misma pareja de commits, aplica el perfil versionado y muestra por criterio el valor, la meta y la evidencia faltante. Las alertas se comprueban contra un receptor de ensayo. Las pruebas locales no acreditan el despliegue en Azure. No se envían avisos externos, se compran recursos ni se cambian dependencias desde el tablero.
+
+| Acción | Evidencia | Si falta o falla | Prueba |
+|---|---|---|---|
+| Evaluar informes y decisiones de A04 | Informe del corte, inventario, dictamen y excepciones | Sin dictamen queda pendiente. Un incumplimiento confirmado prevalece | Verificar cobertura, plazos por gravedad y excepciones |
+| Contrastar A11, A12 y A15 | Perfil, muestras y tiempos de ensayos aislados | Una muestra incompleta no acredita la meta | Probar igualdad, excesos y unidades |
+| Contrastar A16 | Eventos, entrega y respuesta, consumo y presupuesto | No extrapolar consumo parcial a una factura | Probar ventanas, avisos, márgenes y tope de gasto |
+
 ### Reglas de consolidación
 
 1. Validá versión, inventario, commits, unidades e integridad de referencias antes de importar. Separá `ok`, `sin-datos`, `error`, `cancelada` y `omitida` por fuente. Rechazá duplicados incompatibles. Marcá el corte parcial si falta una fuente necesaria.

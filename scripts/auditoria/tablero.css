@@ -22,6 +22,9 @@ aside,main>section:not(#areas){padding:22px;overflow-wrap:anywhere}aside{positio
 #resumen strong{font-size:26px}#resumen span,.tickets{font-size:14px;font-weight:600}
 .tickets{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.nota .paso{color:var(--ink)}
 .revision .bar i{background:var(--muted)}
+.criterios{border-collapse:collapse;font-size:13px;width:100%;margin-top:10px}
+.criterios th,.criterios td{text-align:right;border-bottom:1px solid var(--line);padding:6px 2px}
+.criterios :is(th,td):first-child{text-align:left;width:46%}
 .leyenda{font-size:13px;color:var(--muted);padding-block:8px}
 .fila[aria-pressed=true]{box-shadow:inset 4px 0 var(--ok);background:var(--sel)}.fila:last-child{border-radius:0 0 14px 14px}
 .area{display:flex;gap:10px;align-items:baseline;font-weight:560}.area small{font-size:12px;font-weight:500}
