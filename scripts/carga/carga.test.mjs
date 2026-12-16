@@ -16,6 +16,18 @@ import {
 
 const tenant = '0f0e0d0c-0b0a-4909-8807-060504030201';
 
+test('los pedidos de detalle de conversación respetan los tamaños admitidos por OpenAPI',()=>{
+  const api = JSON.parse(readFileSync(new URL('../../docs/contracts/openapi.json',import.meta.url),'utf8'));
+  const ruta = api.paths['/api/organization/whatsapp/customers/conversations/{id}'].get;
+  const permitidos = ruta.parameters.find(p=>p.name==='PageSize').schema.enum;
+  for (const escenario of ['bandeja','vecino-ruidoso']) {
+    const fuente = readFileSync(new URL('./escenarios/'+escenario+'.js',import.meta.url),'utf8');
+    const pedido = fuente.split('\n').find(linea=>linea.includes('/${id}?'));
+    const tamano = Number(pedido?.match(/pageSize=(\d+)/)?.[1]);
+    assert.ok(permitidos.includes(tamano),escenario+' usa '+tamano);
+  }
+});
+
 test('el temporal de carga pertenece al espacio privado que acepta RecorridoPaths', () => {
   assert.match(prefijoTemporal, /^mt-e2e-[a-z]+-$/);
 });

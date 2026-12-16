@@ -21,7 +21,7 @@ export default function () {
   const conversaciones = elementos(lista, 'conversations.items');
   if (conversaciones.length > 0) {
     const { id } = elegir(conversaciones, Math.random());
-    obtener(`${base}/${id}?page=1&pageSize=30`, accessToken, etiquetas('conversacion'));
+    obtener(`${base}/${id}?page=1&pageSize=20`, accessToken, etiquetas('conversacion'));
   }
   sleep(perfil.pensar[0] + Math.random() * (perfil.pensar[1] - perfil.pensar[0]));
 }

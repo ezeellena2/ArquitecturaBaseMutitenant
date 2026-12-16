@@ -32,7 +32,7 @@ export function tranquila() {
   const conversaciones = elementos(lista, 'conversations.items');
   if (conversaciones.length > 0) {
     const { id } = elegir(conversaciones, Math.random());
-    obtener(`/api/organization/whatsapp/customers/conversations/${id}?page=1&pageSize=30`, accessToken,
+    obtener(`/api/organization/whatsapp/customers/conversations/${id}?page=1&pageSize=20`, accessToken,
       { paso: 'conversacion', org: 'chica' });
   }
 }
