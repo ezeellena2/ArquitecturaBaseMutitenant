@@ -15,5 +15,7 @@ internal sealed class CreateWhatsAppBroadcastRequestValidator : AbstractValidato
         RuleFor(request => request.Variables).Must(WhatsAppRequestRules.AreValidVariables).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.VariablesInvalid"));
         RuleFor(request => request.Audience).Must(audience => audience is not null && WhatsAppRequestRules.IsValidAudience(audience.Kind, audience.Tag)).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
         RuleFor(request => request.ScheduledAtUtc).Must(value => value is null || value.Value.Kind == DateTimeKind.Utc).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.ScheduleInPast"));
+        RuleFor(request => request.SendUntilUtc).Must(value => value is null || value.Value.Kind == DateTimeKind.Utc)
+            .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Broadcast.InvalidWindow"));
     }
 }

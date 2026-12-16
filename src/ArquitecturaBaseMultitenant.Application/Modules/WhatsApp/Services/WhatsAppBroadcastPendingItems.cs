@@ -19,14 +19,14 @@ internal sealed class WhatsAppBroadcastPendingItems(IWhatsAppBroadcastReader bro
     {
         ArgumentNullException.ThrowIfNull(context);
         if (!await CanAccessAsync(context, cancellationToken)) return [];
-        var total = await broadcasts.CountPausedAsync(cancellationToken);
-        if (total == 0) return [];
         var page = await broadcasts.ListAsync(new WhatsAppBroadcastListRequest
         {
             Status = WhatsAppBroadcastStatus.Paused,
             Page = 1,
             PageSize = PendingGroup.PreviewLimit,
         }, cancellationToken);
+        var total = page.TotalCount;
+        if (total == 0) return [];
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         return [new PendingGroup(Area, BroadcastPaused, total, [.. page.Items.Select(item => Item(item, nowUtc))])];
     }

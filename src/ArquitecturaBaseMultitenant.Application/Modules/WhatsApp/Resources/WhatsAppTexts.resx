@@ -333,6 +333,15 @@
   <data name="WhatsApp.Broadcast.NotCancellable" xml:space="preserve">
     <value>Esa difusión ya no se puede cancelar.</value>
   </data>
+  <data name="WhatsApp.Broadcast.WindowExpired" xml:space="preserve">
+    <value>Terminó el plazo de envío. Reprogramá los destinatarios pendientes.</value>
+  </data>
+  <data name="WhatsApp.Broadcast.InvalidWindow" xml:space="preserve">
+    <value>La fecha límite debe ser posterior al inicio y respetar la vigencia máxima de Plataforma.</value>
+  </data>
+  <data name="WhatsApp.Broadcast.NoEligibleRecipients" xml:space="preserve">
+    <value>No hay destinatarios pendientes que se puedan reprogramar en este momento.</value>
+  </data>
   <data name="WhatsApp.Broadcast.NotPaused" xml:space="preserve">
     <value>Solo podés reanudar una difusión que está en pausa.</value>
   </data>

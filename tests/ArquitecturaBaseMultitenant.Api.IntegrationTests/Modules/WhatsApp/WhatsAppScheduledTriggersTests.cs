@@ -113,7 +113,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         await WaitUntilAsync(async () =>
         {
             var detail = await GetDetailAsync(owner, pausedBroadcast);
-            return detail.GetProperty("broadcast").GetProperty("status").GetString() == "Sent";
+            return detail.GetProperty("broadcast").GetProperty("status").GetString() == "Sending" && detail.GetProperty("broadcast").GetProperty("queued").GetInt32() > 0;
         }, TimeSpan.FromSeconds(10));
 
         await Task.Delay(TimeSpan.FromMilliseconds(300), Ct);
@@ -138,7 +138,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         await WaitUntilAsync(async () =>
         {
             var detail = await GetDetailAsync(owner, scheduledId);
-            return detail.GetProperty("broadcast").GetProperty("status").GetString() == "Sent";
+            return detail.GetProperty("broadcast").GetProperty("status").GetString() == "Sending" && detail.GetProperty("broadcast").GetProperty("queued").GetInt32() > 0;
         }, TimeSpan.FromSeconds(10));
         // Medí el inicio registrado en la misma transacción que encola, con la precisión de los timestamps de PostgreSQL.
         await using var scope = host.Services.CreateAsyncScope();

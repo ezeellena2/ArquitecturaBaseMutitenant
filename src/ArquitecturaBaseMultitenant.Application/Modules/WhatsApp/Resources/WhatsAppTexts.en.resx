@@ -333,6 +333,15 @@
   <data name="WhatsApp.Broadcast.NotCancellable" xml:space="preserve">
     <value>That broadcast can no longer be cancelled.</value>
   </data>
+  <data name="WhatsApp.Broadcast.WindowExpired" xml:space="preserve">
+    <value>The sending window has closed. Reschedule pending recipients.</value>
+  </data>
+  <data name="WhatsApp.Broadcast.InvalidWindow" xml:space="preserve">
+    <value>The deadline must follow the start time and stay within the platform’s maximum validity period.</value>
+  </data>
+  <data name="WhatsApp.Broadcast.NoEligibleRecipients" xml:space="preserve">
+    <value>There are no pending recipients eligible for rescheduling right now.</value>
+  </data>
   <data name="WhatsApp.Broadcast.NotPaused" xml:space="preserve">
     <value>Only paused broadcasts can be resumed.</value>
   </data>

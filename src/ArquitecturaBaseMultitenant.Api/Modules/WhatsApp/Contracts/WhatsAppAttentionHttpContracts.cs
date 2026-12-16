@@ -116,11 +116,13 @@ public sealed record WhatsAppBroadcastDetailHttpQuery(int? Page, int? PageSize, 
 public sealed record WhatsAppBroadcastEstimateHttpQuery(Guid? TemplateId, WhatsAppAudienceKind? Kind, string? Tag);
 
 public sealed record CreateWhatsAppBroadcastHttpRequest(string? Name, Guid? TemplateId, IReadOnlyList<string>? Variables,
-    WhatsAppAudienceInput? Audience, DateTime? ScheduledAtUtc);
+    WhatsAppAudienceInput? Audience, DateTime? ScheduledAtUtc, DateTime? SendUntilUtc = null);
 
 public sealed record CancelWhatsAppBroadcastHttpRequest(uint? Version);
 
 public sealed record ResumeWhatsAppBroadcastHttpRequest(uint? Version);
+
+public sealed record RescheduleWhatsAppBroadcastHttpRequest(uint? Version, DateTime? ScheduledAtUtc, DateTime? SendUntilUtc);
 
 /// <summary>
 /// «Vincular y mandar»: cada teléfono con el país elegido, y la casilla «La persona aceptó recibir mensajes por WhatsApp»

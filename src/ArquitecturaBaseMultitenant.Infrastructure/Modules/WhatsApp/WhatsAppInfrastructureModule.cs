@@ -50,12 +50,11 @@ public static class WhatsAppInfrastructureModule
         services.AddScheduledJob<WhatsAppBroadcastJob>();
         services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
         services.AddScheduledJob<WhatsAppChatMediaRescueJob>();
-        services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
+        AddBroadcasts(services);
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
         services.AddScoped<IWhatsAppSettingsReader, WhatsAppSettingsReader>();
         services.AddReportDataset<WhatsAppChatDatasetSource>();
         services.AddScoped<IWhatsAppChatRetentionRepository, WhatsAppChatRetentionRepository>();
-        services.AddScoped<IWhatsAppBroadcastReader, WhatsAppBroadcastReader>();
         services.AddSingleton<IWhatsAppSystemTemplates>(provider => provider.GetRequiredService<WhatsAppTemplateCatalog>());
         services.AddScoped<IWhatsAppTemplateRepository, WhatsAppTemplateRepository>();
         services.AddScoped<IPlatformWhatsAppTemplateRepository, PlatformWhatsAppTemplateRepository>();
@@ -112,7 +111,6 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<Application.Modules.WhatsApp.Interfaces.Integrations.IWhatsAppWaitingEmailRenderer, Email.WhatsAppWaitingEmailRenderer>();
         services.AddSingleton<IWhatsAppTokenProtector, WhatsAppTokenProtector>();
         services.AddScoped<WhatsAppChannelCredentials>();
-        services.AddScoped<WhatsAppBroadcastPacer>();
         services.AddSingleton<WhatsAppPlatformChannelState>();
         services.AddSingleton<IWhatsAppChannelCache>(provider => provider.GetRequiredService<WhatsAppPlatformChannelState>());
         services.AddHostedService<WhatsAppPlatformChannelBootstrap>();
@@ -192,6 +190,14 @@ public static class WhatsAppInfrastructureModule
     }
 
     // Las colas y los turnos por organización del bot, las descargas, las transcripciones y los avisos copiados (KAN-706).
+    private static void AddBroadcasts(IServiceCollection services)
+    {
+        services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
+        services.AddScoped<IWhatsAppBroadcastDeliveryReader, WhatsAppBroadcastDeliveryReader>();
+        services.AddScoped<IWhatsAppBroadcastReader, WhatsAppBroadcastReader>();
+        services.AddScoped<WhatsAppBroadcastPacer>();
+    }
+
     private static void AddTurnQueues(IServiceCollection services)
     {
         // El bot primero (KAN-706): las transcripciones, que tardan minutos y llegan en ráfaga, van en su cola con un turno por

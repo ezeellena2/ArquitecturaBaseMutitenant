@@ -7511,6 +7511,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("EffectiveSendUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal>("EstimatedCostAmount")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
@@ -7536,6 +7539,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PausedChannelId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PausedChannelReason")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<string>("PausedReason")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -7543,7 +7550,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<int>("Recipients")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ScheduleRevision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime?>("ScheduledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SendUntilUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("SentAtUtc")
@@ -7570,6 +7585,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<bool>("WindowFull")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime?>("WindowStartUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("_variables")
                         .IsRequired()
@@ -7616,6 +7639,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("OutboxMessageId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("QueuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ScheduleRevision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<DateTime?>("SentAtUtc")
                         .HasColumnType("timestamp with time zone");

@@ -15,4 +15,5 @@ public interface IWhatsAppBroadcastService
     Task<Result<WhatsAppBroadcastResponse>> CreateAsync(CreateWhatsAppBroadcastRequest request, CancellationToken cancellationToken);
     Task<Result<WhatsAppBroadcastResponse>> CancelAsync(Guid id, CancelWhatsAppBroadcastRequest request, CancellationToken cancellationToken);
     Task<Result<WhatsAppBroadcastResponse>> ResumeAsync(Guid id, ResumeWhatsAppBroadcastRequest request, CancellationToken cancellationToken);
+    Task<Result<WhatsAppBroadcastResponse>> RescheduleAsync(Guid id, RescheduleWhatsAppBroadcastRequest request, CancellationToken cancellationToken);
 }

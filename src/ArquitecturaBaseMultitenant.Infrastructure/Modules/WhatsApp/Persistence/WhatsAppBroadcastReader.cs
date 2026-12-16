@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -15,7 +16,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 /// pudo mandar; si no, lo último que informó Meta en la fila «accepted» (enviado, entregado, leído o fallido). Mientras Meta no
 /// avise nada, lo que la cola dejó «Sin confirmar» se lee así (decisión 255): no cuenta como enviado ni como «No llegó».
 /// </summary>
-internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppBroadcastReader
+internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITenantContext tenant,
+    IOutboxValidityPolicy validity, TimeProvider clock) : IWhatsAppBroadcastReader
 {
     // Las columnas con un dato de la tabla de difusiones (264). Entregados y leídos se cuentan como en la fila y, antes de salir,
     // están vacíos (la raya), al final; la fecha es la de la fila (cuándo salió, si no para cuándo está), y la de alta mientras
@@ -25,7 +27,7 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         ["name"] = row => row.Broadcast.Name,
         ["template"] = row => row.Broadcast.TemplateName,
         ["recipients"] = row => row.Broadcast.Recipients,
-        ["status"] = row => row.Broadcast.Status,
+        ["status"] = row => row.Status,
         ["delivered"] = row => row.Delivered,
         ["read"] = row => row.Read,
         ["date"] = row => row.Broadcast.SentAtUtc ?? row.Broadcast.ScheduledAtUtc ?? row.Broadcast.CreatedAtUtc,
@@ -55,40 +57,74 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
 
     private static readonly SortDescriptor DefaultContactBroadcastSort = new("sentAtUtc", Descending: true);
 
+    public async Task<WhatsAppBroadcastListResponse> ListWithCountsAsync(WhatsAppBroadcastListRequest request, CancellationToken ct)
+    {
+        var period = await validity.ForAsync(OutboxValidityCategory.Broadcasts, ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var rows = BroadcastRows(nowUtc, period);
+        var totals = await rows
+            .Where(row => row.Broadcast.Status == WhatsAppBroadcastStatus.Scheduled || row.Broadcast.Status == WhatsAppBroadcastStatus.Sending
+                || row.Broadcast.Status == WhatsAppBroadcastStatus.Paused)
+            .GroupBy(row => row.Status)
+            .Select(group => new { Status = group.Key, Total = group.Count() })
+            .ToDictionaryAsync(row => row.Status, row => row.Total, ct);
+        var page = await PageAsync(rows, request, nowUtc, period, ct);
+        return new WhatsAppBroadcastListResponse(page, totals.GetValueOrDefault(WhatsAppBroadcastStatus.Scheduled),
+            totals.GetValueOrDefault(WhatsAppBroadcastStatus.Paused));
+    }
+
     public async Task<PagedResult<WhatsAppBroadcastResponse>> ListAsync(WhatsAppBroadcastListRequest request, CancellationToken ct)
     {
-        var broadcasts = Broadcasts();
-        if (request.Status is { } status) broadcasts = broadcasts.Where(broadcast => broadcast.Status == status);
+        var period = await validity.ForAsync(OutboxValidityCategory.Broadcasts, ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        return await PageAsync(BroadcastRows(nowUtc, period), request, nowUtc, period, ct);
+    }
+
+    // La señal de cierre puede demorarse. El filtro, el orden y los totales siguen la misma ventana que el detalle.
+    private IQueryable<BroadcastSortRow> BroadcastRows(DateTime nowUtc, TimeSpan period)
+    {
+        var cutoffUtc = nowUtc - period;
         var recipients = Recipients();
-        var page = await broadcasts.ApplySearch(request.Search, broadcast => broadcast.Name)
-            .Select(broadcast => new BroadcastSortRow
-            {
-                Broadcast = broadcast,
-                Delivered = broadcast.Status == WhatsAppBroadcastStatus.Sent || broadcast.Status == WhatsAppBroadcastStatus.Sending
-                        || broadcast.Status == WhatsAppBroadcastStatus.Paused
-                        || (broadcast.Status == WhatsAppBroadcastStatus.Cancelled && broadcast.StartedAtUtc != null)
-                    ? recipients.Count(recipient => recipient.BroadcastId == broadcast.Id && (recipient.Status == WhatsAppRecipientStatus.Delivered
-                        || recipient.Status == WhatsAppRecipientStatus.Read || recipient.Status == WhatsAppRecipientStatus.Replied)) : null,
-                Read = broadcast.Status == WhatsAppBroadcastStatus.Sent || broadcast.Status == WhatsAppBroadcastStatus.Sending
-                        || broadcast.Status == WhatsAppBroadcastStatus.Paused
-                        || (broadcast.Status == WhatsAppBroadcastStatus.Cancelled && broadcast.StartedAtUtc != null)
-                    ? recipients.Count(recipient => recipient.BroadcastId == broadcast.Id
-                        && (recipient.Status == WhatsAppRecipientStatus.Read || recipient.Status == WhatsAppRecipientStatus.Replied)) : null,
-            })
+        return from broadcast in Broadcasts()
+               let hasResults = broadcast.Status == WhatsAppBroadcastStatus.Sent || broadcast.Status == WhatsAppBroadcastStatus.Sending
+                   || broadcast.Status == WhatsAppBroadcastStatus.Paused
+                   || broadcast.Status == WhatsAppBroadcastStatus.Cancelled && broadcast.StartedAtUtc != null
+               select new BroadcastSortRow
+               {
+                   Broadcast = broadcast,
+                   Status = (broadcast.Status == WhatsAppBroadcastStatus.Scheduled || broadcast.Status == WhatsAppBroadcastStatus.Sending)
+                       && (broadcast.EffectiveSendUntilUtc <= nowUtc || broadcast.SendUntilUtc <= nowUtc
+                           || (broadcast.WindowStartUtc ?? broadcast.ScheduledAtUtc ?? broadcast.CreatedAtUtc) <= cutoffUtc)
+                       && context.Set<WhatsAppBroadcastRecipient>().Any(recipient => recipient.TenantId == broadcast.TenantId
+                           && recipient.BroadcastId == broadcast.Id && (recipient.Status == WhatsAppRecipientStatus.Pending
+                               || recipient.Status == WhatsAppRecipientStatus.Queued))
+                       ? WhatsAppBroadcastStatus.Paused : broadcast.Status,
+                   Delivered = hasResults
+                       ? recipients.Count(recipient => recipient.BroadcastId == broadcast.Id && (recipient.Status == WhatsAppRecipientStatus.Delivered
+                           || recipient.Status == WhatsAppRecipientStatus.Read || recipient.Status == WhatsAppRecipientStatus.Replied)) : null,
+                   Read = hasResults
+                       ? recipients.Count(recipient => recipient.BroadcastId == broadcast.Id
+                           && (recipient.Status == WhatsAppRecipientStatus.Read || recipient.Status == WhatsAppRecipientStatus.Replied)) : null,
+               };
+    }
+
+    private async Task<PagedResult<WhatsAppBroadcastResponse>> PageAsync(IQueryable<BroadcastSortRow> rows,
+        WhatsAppBroadcastListRequest request, DateTime nowUtc, TimeSpan period, CancellationToken ct)
+    {
+        if (request.Status is { } status) rows = rows.Where(row => row.Status == status);
+        var page = await rows.ApplySearch(request.Search, row => row.Broadcast.Name)
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, row => row.Broadcast.Id)
             .Select(row => row.Broadcast)
             .ToPagedResultAsync(request, ct);
-        return page.WithItems(await ResponsesAsync(page.Items, ct));
+        return page.WithItems(await ResponsesAsync(page.Items, nowUtc, period, ct));
     }
 
-    public Task<int> CountScheduledAsync(CancellationToken ct) =>
-        Broadcasts().CountAsync(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Scheduled, ct);
-
-    public Task<int> CountPausedAsync(CancellationToken ct) =>
-        Broadcasts().CountAsync(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Paused, ct);
-
-    public async Task<WhatsAppBroadcastResponse?> FindAsync(Guid id, CancellationToken ct) =>
-        await Broadcasts().SingleOrDefaultAsync(broadcast => broadcast.Id == id, ct) is { } broadcast ? (await ResponsesAsync([broadcast], ct))[0] : null;
+    public async Task<WhatsAppBroadcastResponse?> FindAsync(Guid id, CancellationToken ct)
+    {
+        if (await Broadcasts().SingleOrDefaultAsync(broadcast => broadcast.Id == id, ct) is not { } broadcast) return null;
+        var period = await validity.ForAsync(OutboxValidityCategory.Broadcasts, ct);
+        return (await ResponsesAsync([broadcast], clock.GetUtcNow().UtcDateTime, period, ct))[0];
+    }
 
     public async Task<PagedResult<WhatsAppRecipientResponse>> ListRecipientsAsync(Guid broadcastId, WhatsAppBroadcastDetailRequest request, CancellationToken ct)
     {
@@ -129,10 +165,15 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         Broadcasts().AnyAsync(broadcast => broadcast.Id == id
             && (broadcast.Status == WhatsAppBroadcastStatus.Paused || broadcast.Status == WhatsAppBroadcastStatus.Cancelled), ct);
 
-    public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct)
+    public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct,
+        Guid? broadcastId = null)
     {
         Guid[] skippedIds = [.. skipped];
-        return Broadcasts().Where(broadcast => (broadcast.Status == WhatsAppBroadcastStatus.Sending || broadcast.Status == WhatsAppBroadcastStatus.Scheduled
+        return Broadcasts().Where(broadcast => (broadcastId == null || broadcast.Id == broadcastId)
+                && (!broadcast.WindowFull || broadcast.EffectiveSendUntilUtc <= nowUtc)
+                && context.Set<WhatsAppBroadcastRecipient>().Any(recipient => recipient.TenantId == broadcast.TenantId
+                    && recipient.BroadcastId == broadcast.Id && recipient.Status == WhatsAppRecipientStatus.Pending)
+                && (broadcast.Status == WhatsAppBroadcastStatus.Sending || broadcast.Status == WhatsAppBroadcastStatus.Scheduled
                 && (broadcast.ScheduledAtUtc == null || broadcast.ScheduledAtUtc <= nowUtc)) && !skippedIds.Contains(broadcast.Id))
             .OrderBy(broadcast => broadcast.StartedAtUtc ?? broadcast.ScheduledAtUtc ?? broadcast.CreatedAtUtc).ThenBy(broadcast => broadcast.Id)
             .Select(broadcast => new WhatsAppDueBroadcast(broadcast.Id, broadcast.TemplateId, EF.Property<List<string>>(broadcast, "_variables")))
@@ -187,13 +228,16 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
     private IQueryable<WhatsAppBroadcastRecipient> SentRecipients(Guid tenantId) =>
         context.Set<WhatsAppBroadcastRecipient>().AsNoTracking()
             .Where(recipient => recipient.TenantId == tenantId
-                && (recipient.Status == WhatsAppRecipientStatus.Sent || recipient.Status == WhatsAppRecipientStatus.Replied));
+                && (recipient.Status == WhatsAppRecipientStatus.Queued || recipient.QueuedAtUtc == null
+                    && (recipient.Status == WhatsAppRecipientStatus.Sent || recipient.Status == WhatsAppRecipientStatus.Replied)));
 
     public Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppBroadcastRecipient>().AsNoTracking()
-            .Where(recipient => recipient.TenantId == tenantId && recipient.SentAtUtc >= sinceUtc).Select(recipient => recipient.CustomerId).Distinct().CountAsync(ct);
+            .Where(recipient => recipient.TenantId == tenantId
+                && (recipient.SentAtUtc >= sinceUtc || recipient.QueuedAtUtc >= sinceUtc))
+            .Select(recipient => recipient.CustomerId).Distinct().CountAsync(ct);
     }
 
     public async Task<WhatsAppBroadcastQueueRow> FindQueueWindowAsync(Guid channelId, DateTime fromSecondUtc, CancellationToken ct)
@@ -233,13 +277,15 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
                 && message.Channel == "whatsapp"
                 && (message.Status == OutboxStatus.Pending || message.Status == OutboxStatus.Failed));
 
-    private async Task<IReadOnlyList<WhatsAppBroadcastResponse>> ResponsesAsync(IReadOnlyList<WhatsAppBroadcast> broadcasts, CancellationToken ct)
+    private async Task<IReadOnlyList<WhatsAppBroadcastResponse>> ResponsesAsync(IReadOnlyList<WhatsAppBroadcast> broadcasts,
+        DateTime nowUtc, TimeSpan period, CancellationToken ct)
     {
         if (broadcasts.Count == 0) return [];
         var ids = broadcasts.Select(broadcast => broadcast.Id).ToArray();
         var counts = (await Recipients().Where(recipient => ids.Contains(recipient.BroadcastId))
                 .GroupBy(recipient => new { recipient.BroadcastId, recipient.Status })
-                .Select(group => new { group.Key.BroadcastId, group.Key.Status, Count = group.Count() }).ToArrayAsync(ct))
+                .Select(group => new { group.Key.BroadcastId, group.Key.Status, Count = group.Count(), Eligible = group.Count(row => row.Eligible) })
+                .ToArrayAsync(ct))
             .ToLookup(row => row.BroadcastId);
 
         // Lo guardado de la pausa: el motivo, el número que la frenó y desde cuándo. Si se puede reanudar, y qué número y plazo
@@ -260,6 +306,14 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
             // destinatario cuenta una vez y los que faltan son los que quedan sin contar.
             var sent = Count(WhatsAppRecipientStatus.Sent, WhatsAppRecipientStatus.Delivered, WhatsAppRecipientStatus.Read,
                 WhatsAppRecipientStatus.Replied);
+            var pending = Count(WhatsAppRecipientStatus.Pending);
+            var queued = Count(WhatsAppRecipientStatus.Queued);
+            // La vista anticipa el cierre aunque la señal de vencimiento llegue tarde. Las filas no se rastrean.
+            if ((broadcast.Status == WhatsAppBroadcastStatus.Paused || pending > 0 || queued > 0) && broadcast.IsWindowExpired(nowUtc, period))
+            {
+                broadcast.TightenWindow(period);
+                broadcast.ExpireWindow(nowUtc);
+            }
             return new WhatsAppBroadcastResponse(broadcast.Id, broadcast.Name, new WhatsAppReferenceResponse(broadcast.TemplateId, broadcast.TemplateName),
                 [.. broadcast.Variables], new WhatsAppAudienceResponse(broadcast.AudienceKind, broadcast.AudienceTag), broadcast.Recipients, broadcast.Status,
                 broadcast.ScheduledAtUtc, broadcast.SentAtUtc,
@@ -270,7 +324,9 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
                     ? new WhatsAppBroadcastPauseResponse(broadcast.PausedReason ?? WhatsAppBroadcastPauseReason.ChannelUnavailable,
                         broadcast.PausedChannelId is { } channelId ? pausedNumbers.GetValueOrDefault(channelId) : null, CanResume: false,
                         PausedAtUtc: broadcast.PausedAtUtc)
-                    : null);
+                    : null, broadcast.SendUntilUtc, broadcast.EffectiveDeadlineUtc(period), (int)period.TotalHours,
+                broadcast.ScheduleRevision, CanReschedule: broadcast.PausedReason == WhatsAppBroadcastPauseReason.WindowExpired
+                    && queued == 0 && counts[broadcast.Id].Any(row => row.Eligible > 0), Pending: pending, Queued: queued);
         })];
     }
 
@@ -280,7 +336,14 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         return context.Set<WhatsAppBroadcast>().AsNoTracking().Where(broadcast => broadcast.TenantId == tenantId);
     }
 
-    private IQueryable<RecipientProjection> Recipients()
+    // En estos estados la fecha procede del destinatario. Un webhook tardío no debe desplazarla.
+    private static readonly WhatsAppRecipientStatus[] PreserveRecipientTime =
+    [
+        WhatsAppRecipientStatus.Replied, WhatsAppRecipientStatus.Unsubscribed, WhatsAppRecipientStatus.Failed,
+        WhatsAppRecipientStatus.Pending, WhatsAppRecipientStatus.Read,
+    ];
+
+    private IQueryable<RecipientDelivery> RecipientDeliveries()
     {
         var tenantId = tenant.RequiredTenantId;
         return from recipient in context.Set<WhatsAppBroadcastRecipient>().AsNoTracking().Where(recipient => recipient.TenantId == tenantId)
@@ -289,43 +352,85 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
                    .Where(accepted => accepted.EventType == "accepted" && accepted.OutboxMessageId == recipient.OutboxMessageId).DefaultIfEmpty()
                from customer in context.Set<WhatsAppCustomer>().AsNoTracking()
                    .Where(customer => customer.TenantId == tenantId && customer.Id == recipient.CustomerId).DefaultIfEmpty()
-               select new RecipientProjection
+                   // Hasta que el observador devuelva el vencido a pendiente, sigue reservado en la revisión anterior.
+                   // Permitir reprogramar en ese intervalo impediría recuperar a ese destinatario.
+               let settlingExpiry = outbox != null && outbox.Status == OutboxStatus.Failed && outbox.LastErrorCode == OutboxMessage.ExpiredCode
+                   && (recipient.Status == WhatsAppRecipientStatus.Queued || recipient.Status == WhatsAppRecipientStatus.Sent && recipient.QueuedAtUtc == null)
+               let waiting = settlingExpiry || outbox != null && (outbox.Status == OutboxStatus.Pending
+                   || outbox.Status == OutboxStatus.Failed && outbox.NextAttemptAtUtc != null)
+               let failed = !settlingExpiry && outbox != null && (outbox.Status == OutboxStatus.Cancelled
+                   || outbox.Status == OutboxStatus.Failed && outbox.NextAttemptAtUtc == null)
+               select new RecipientDelivery
                {
-                   Id = recipient.Id,
-                   BroadcastId = recipient.BroadcastId,
-                   ContactId = recipient.CustomerId,
+                   Recipient = recipient,
+                   Accepted = accepted,
                    ContactName = customer == null ? null : customer.Name,
-                   WaId = recipient.WaId,
-                   Status = recipient.Status == WhatsAppRecipientStatus.Replied
-                       || recipient.Status == WhatsAppRecipientStatus.Unsubscribed
-                       || recipient.Status == WhatsAppRecipientStatus.Failed
-                       || recipient.Status == WhatsAppRecipientStatus.Pending ? recipient.Status
-                       : recipient.Status == WhatsAppRecipientStatus.Read
-                           || (accepted != null && accepted.Status == WhatsAppMessageStatus.Read) ? WhatsAppRecipientStatus.Read
-                       : recipient.Status == WhatsAppRecipientStatus.Delivered
-                           || (accepted != null && accepted.Status == WhatsAppMessageStatus.Delivered) ? WhatsAppRecipientStatus.Delivered
-                       : (accepted != null && accepted.Status == WhatsAppMessageStatus.Failed)
-                           || (outbox != null && (outbox.Status == OutboxStatus.Failed || outbox.Status == OutboxStatus.Cancelled))
-                           ? WhatsAppRecipientStatus.Failed
-                       : (outbox != null && outbox.Status == OutboxStatus.Uncertain)
-                           || (accepted == null && recipient.Status == WhatsAppRecipientStatus.Uncertain) ? WhatsAppRecipientStatus.Uncertain
-                       : WhatsAppRecipientStatus.Sent,
-                   FailureReason = recipient.FailureReason
-                       ?? (outbox != null && (outbox.Status == OutboxStatus.Failed || outbox.Status == OutboxStatus.Cancelled) ? outbox.LastErrorCode : null),
-                   ChangedAtUtc = recipient.Status != WhatsAppRecipientStatus.Replied
-                       && recipient.Status != WhatsAppRecipientStatus.Unsubscribed
-                       && recipient.Status != WhatsAppRecipientStatus.Failed
-                       && recipient.Status != WhatsAppRecipientStatus.Pending
-                       && recipient.Status != WhatsAppRecipientStatus.Read
-                       && accepted != null && accepted.OccurredAtUtc > recipient.ChangedAtUtc
-                       ? accepted.OccurredAtUtc : recipient.ChangedAtUtc,
-                   SentAtUtc = recipient.SentAtUtc,
+                   Eligible = recipient.Status == WhatsAppRecipientStatus.Pending && customer != null && customer.Consent == WhatsAppConsent.Accepted,
+                   HasOutbox = outbox != null,
+                   Waiting = waiting,
+                   Failed = failed,
+                   Uncertain = outbox != null && outbox.Status == OutboxStatus.Uncertain,
+                   FailureReason = recipient.FailureReason ?? (failed ? outbox!.LastErrorCode : null),
+                   SentAtUtc = accepted == null && outbox != null && outbox.Status != OutboxStatus.Sent
+                       ? null : recipient.SentAtUtc,
                };
+    }
+
+    private static readonly WhatsAppRecipientStatus[] Unsent =
+        [WhatsAppRecipientStatus.Unsubscribed, WhatsAppRecipientStatus.Failed, WhatsAppRecipientStatus.Pending];
+
+    private IQueryable<RecipientProjection> Recipients() =>
+        from delivery in RecipientDeliveries()
+        let recipient = delivery.Recipient
+        let accepted = delivery.Accepted
+        select new RecipientProjection
+        {
+            Id = recipient.Id,
+            BroadcastId = recipient.BroadcastId,
+            ContactId = recipient.CustomerId,
+            ContactName = delivery.ContactName,
+            WaId = recipient.WaId,
+            Eligible = delivery.Eligible,
+            Status = Unsent.Contains(recipient.Status) ? recipient.Status
+                : accepted == null && delivery.Waiting
+                    ? WhatsAppRecipientStatus.Queued
+                : accepted == null && delivery.Uncertain
+                    ? WhatsAppRecipientStatus.Uncertain
+                : recipient.Status == WhatsAppRecipientStatus.Replied ? WhatsAppRecipientStatus.Replied
+                : recipient.Status == WhatsAppRecipientStatus.Read
+                    || (accepted != null && accepted.Status == WhatsAppMessageStatus.Read) ? WhatsAppRecipientStatus.Read
+                : recipient.Status == WhatsAppRecipientStatus.Delivered
+                    || (accepted != null && accepted.Status == WhatsAppMessageStatus.Delivered) ? WhatsAppRecipientStatus.Delivered
+                : (accepted != null && accepted.Status == WhatsAppMessageStatus.Failed) || delivery.Failed
+                    ? WhatsAppRecipientStatus.Failed
+                : accepted == null && (recipient.Status == WhatsAppRecipientStatus.Uncertain
+                    || recipient.Status == WhatsAppRecipientStatus.Queued && !delivery.HasOutbox) ? WhatsAppRecipientStatus.Uncertain
+                : WhatsAppRecipientStatus.Sent,
+            FailureReason = delivery.FailureReason,
+            ChangedAtUtc = !PreserveRecipientTime.Contains(recipient.Status)
+                && accepted != null && accepted.OccurredAtUtc > recipient.ChangedAtUtc
+                ? accepted.OccurredAtUtc : recipient.ChangedAtUtc,
+            SentAtUtc = delivery.SentAtUtc,
+        };
+
+    private sealed class RecipientDelivery
+    {
+        public WhatsAppBroadcastRecipient Recipient { get; init; } = null!;
+        public WhatsAppMessage? Accepted { get; init; }
+        public string? ContactName { get; init; }
+        public bool Eligible { get; init; }
+        public bool HasOutbox { get; init; }
+        public bool Waiting { get; init; }
+        public bool Failed { get; init; }
+        public bool Uncertain { get; init; }
+        public string? FailureReason { get; init; }
+        public DateTime? SentAtUtc { get; init; }
     }
 
     private sealed class BroadcastSortRow
     {
         public WhatsAppBroadcast Broadcast { get; init; } = null!;
+        public WhatsAppBroadcastStatus Status { get; init; }
         public int? Delivered { get; init; }
         public int? Read { get; init; }
     }
@@ -346,6 +451,7 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         public Guid ContactId { get; init; }
         public string? ContactName { get; init; }
         public string WaId { get; init; } = string.Empty;
+        public bool Eligible { get; init; }
         public WhatsAppRecipientStatus Status { get; init; }
         public string? FailureReason { get; init; }
         public DateTime ChangedAtUtc { get; init; }

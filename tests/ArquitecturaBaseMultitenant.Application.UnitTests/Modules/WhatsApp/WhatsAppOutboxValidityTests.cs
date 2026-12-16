@@ -297,7 +297,7 @@ public sealed class WhatsAppOutboxValidityTests
     }
 
     [Fact]
-    public async Task Chat_replies_templates_flows_and_scheduled_broadcasts_assign_their_deadlines()
+    public async Task Chat_replies_templates_and_flows_assign_their_deadlines()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));
         var zones = new TimeZoneService(clock);
@@ -510,10 +510,22 @@ public sealed class WhatsAppOutboxValidityTests
             Ct);
         Assert.True(committedClosing.IsSuccess);
         Assert.Equal(NowUtc.AddHours(1), Assert.Single(outbox.Options).DiscardAfterUtc);
-        outbox.Options.Clear();
+    }
 
-        // 4. Difusión programada / espaciada 48 h a futuro: vence a NotBeforeUtc + 24 h (= +72 h), nunca antes de salir.
-        var futureSlotUtc = WhatsAppFeature.TruncateToSecond(NowUtc.AddHours(48));
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(24, false)]
+    [InlineData(48, false)]
+    public async Task A_queue_slot_cannot_extend_the_original_broadcast_window(int hours, bool fits)
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));
+        var zones = new TimeZoneService(clock);
+        var outbox = new RecordingOutbox();
+        var tenantId = Guid.CreateVersion7();
+        var tenantContext = new FakeTenantContext { TenantId = tenantId };
+        var connectedChannel = WhatsAppChannel.Connect(tenantId, null, "pn-chat", "waba-chat",
+            PhoneNumber.Create("+5491130000001").Value, "Atención", false, true, WhatsAppChannelSource.Signup, "UTC", NowUtc);
+        var futureSlotUtc = NowUtc.AddHours(hours);
         var customerId = Guid.CreateVersion7();
         var broadcastTemplateId = Guid.CreateVersion7();
         var broadcast = WhatsAppBroadcast.Create(
@@ -527,6 +539,7 @@ public sealed class WhatsAppOutboxValidityTests
             recipients: 1,
             estimatedCost: new Money(0.1m, CurrencyCode.Create("USD").Value));
         typeof(WhatsAppBroadcast).GetProperty(nameof(WhatsAppBroadcast.TenantId))!.SetValue(broadcast, tenantId);
+        Assert.True(broadcast.ConfigureWindow(NowUtc, null, TimeSpan.FromHours(24)).IsSuccess);
         var broadcastRecipient = WhatsAppBroadcastRecipient.Create(
             broadcast.Id,
             customerId,
@@ -579,16 +592,16 @@ public sealed class WhatsAppOutboxValidityTests
             InterfaceStub.Of<ISecurityEventRepository>([]),
             clock,
             InterfaceStub.Of<IRequestInfo>([]));
+        var repository = InterfaceStub.Of<IWhatsAppBroadcastRepository>(new()
+        {
+            [nameof(IWhatsAppBroadcastRepository.LockDailyLimitAsync)] = _ => Task.CompletedTask,
+            [nameof(IWhatsAppBroadcastRepository.GetForUpdateAsync)] = _ => Task.FromResult<WhatsAppBroadcast?>(broadcast),
+            [nameof(IWhatsAppBroadcastRepository.ListPendingAsync)] = _ =>
+                Task.FromResult<IReadOnlyList<WhatsAppBroadcastRecipient>>([broadcastRecipient]),
+        });
+        var resolver = new WhatsAppBroadcastChannelResolver(broadcastReader, broadcastTemplateReader, OutboxValidityPolicy.Default, clock);
         var broadcastDispatch = new WhatsAppBroadcastDispatchService(
-            broadcastReader,
-            InterfaceStub.Of<IWhatsAppBroadcastRepository>(new()
-            {
-                [nameof(IWhatsAppBroadcastRepository.LockDailyLimitAsync)] = _ => Task.CompletedTask,
-                [nameof(IWhatsAppBroadcastRepository.GetForUpdateAsync)] = _ => Task.FromResult<WhatsAppBroadcast?>(broadcast),
-                [nameof(IWhatsAppBroadcastRepository.ListPendingAsync)] = _ =>
-                    Task.FromResult<IReadOnlyList<WhatsAppBroadcastRecipient>>([broadcastRecipient]),
-            }),
-            new WhatsAppBroadcastChannelResolver(broadcastReader, broadcastTemplateReader, OutboxValidityPolicy.Default, clock),
+            broadcastReader, repository, resolver,
             new WhatsAppBroadcastBudgetResolver(
                 InterfaceStub.Of<IWhatsAppTemplateClient>(new()
                 {
@@ -601,13 +614,14 @@ public sealed class WhatsAppOutboxValidityTests
                 broadcastReader,
                 new WhatsAppBroadcastLimitGuard()),
             new WhatsAppChannelUsageWriter(InterfaceStub.Of<IWhatsAppChannelRepository>([]), channelAudit, zones, clock),
-            InterfaceStub.Of<IWhatsAppContactReader>(new()
+            new WhatsAppBroadcastQueueWriter(broadcastReader, InterfaceStub.Of<IWhatsAppContactReader>(new()
             {
                 [nameof(IWhatsAppContactReader.ListConsentsAsync)] = _ =>
                     Task.FromResult<IReadOnlyDictionary<Guid, WhatsAppConsent>>(
                         new Dictionary<Guid, WhatsAppConsent> { [customerId] = WhatsAppConsent.Accepted }),
             }),
-            outbox,
+            outbox, new WhatsAppBroadcastSettlementWriter(repository, InterfaceStub.Of<IWhatsAppBroadcastDeliveryReader>([]),
+                resolver, tenantContext, clock), new WhatsAppBroadcastTriggerIssuer(tenantContext, InterfaceStub.Of<IMessageQueue>([]), clock)),
             EnabledModulePolicy(clock, tenantId),
             new FakeUnitOfWork(),
             clock,
@@ -617,9 +631,17 @@ public sealed class WhatsAppOutboxValidityTests
         Assert.True(dispatched.IsSuccess);
         Assert.True(dispatched.Value);
 
+        Assert.Equal(!fits, broadcast.WindowFull);
+        if (!fits)
+        {
+            Assert.Empty(outbox.Options);
+            Assert.Equal(WhatsAppRecipientStatus.Pending, broadcastRecipient.Status);
+            Assert.False(broadcast.IsDue(NowUtc));
+            return;
+        }
         var broadcastOption = Assert.Single(outbox.Options);
         Assert.Equal(futureSlotUtc, broadcastOption.NotBeforeUtc);
-        Assert.Equal(futureSlotUtc.AddHours(24), broadcastOption.DiscardAfterUtc);
+        Assert.Equal(NowUtc.AddHours(24), broadcastOption.DiscardAfterUtc);
     }
 
     private static WhatsAppModulePolicy EnabledModulePolicy(TimeProvider clock, Guid tenantId) =>

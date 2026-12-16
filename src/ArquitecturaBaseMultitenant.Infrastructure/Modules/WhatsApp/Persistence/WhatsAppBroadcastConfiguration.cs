@@ -29,6 +29,9 @@ internal sealed class WhatsAppBroadcastConfiguration : IEntityTypeConfiguration<
         builder.Property(value => value.AudienceTag).HasMaxLength(WhatsAppTextLimits.Tag);
         builder.Property(value => value.Status).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.PausedReason).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.PausedChannelReason).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.ScheduleRevision).HasDefaultValue(0);
+        builder.Property(value => value.WindowFull).HasDefaultValue(false);
         builder.Property(value => value.EstimatedCostAmount).HasPrecision(18, 6);
         builder.Property(value => value.EstimatedCostCurrency).HasColumnType("character(3)").IsRequired();
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.ReferenceData.Currency>().WithMany().HasForeignKey(value => value.EstimatedCostCurrency)
@@ -55,6 +58,7 @@ internal sealed class WhatsAppBroadcastRecipientConfiguration : IEntityTypeConfi
         builder.Property(value => value.WaId).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.Status).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.FailureReason).HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.ScheduleRevision).HasDefaultValue(0);
         builder.HasIndex(value => new { value.TenantId, value.BroadcastId, value.Status });
         builder.HasIndex(value => new { value.TenantId, value.CustomerId, value.SentAtUtc });
         builder.HasIndex(value => value.OutboxMessageId);

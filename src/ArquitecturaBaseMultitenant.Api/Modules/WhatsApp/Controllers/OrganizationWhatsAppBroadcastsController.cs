@@ -109,7 +109,8 @@ public sealed class OrganizationWhatsAppBroadcastsController(IWhatsAppBroadcastS
     [ProducesProblem(422)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Create([FromBody] CreateWhatsAppBroadcastHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.CreateAsync(new CreateWhatsAppBroadcastRequest(request.Name, request.TemplateId, request.Variables, request.Audience, request.ScheduledAtUtc), cancellationToken))
+        (await service.CreateAsync(new CreateWhatsAppBroadcastRequest(request.Name, request.TemplateId, request.Variables, request.Audience,
+            request.ScheduledAtUtc, request.SendUntilUtc), cancellationToken))
         .ToCreatedResult(this, nameof(Get), broadcast => new { id = broadcast.Id });
 
     [HttpPost("{id:guid}/cancel")]
@@ -137,4 +138,20 @@ public sealed class OrganizationWhatsAppBroadcastsController(IWhatsAppBroadcastS
     [ProducesProblem(500)]
     public async Task<IActionResult> Resume([FromRoute] Guid id, [FromBody] ResumeWhatsAppBroadcastHttpRequest request, CancellationToken cancellationToken) =>
         (await service.ResumeAsync(id, new ResumeWhatsAppBroadcastRequest(request.Version), cancellationToken)).ToActionResult(this);
+
+    [HttpPost("{id:guid}/reschedule")]
+    [Idempotent]
+    [ResponseVersion("Version")]
+    [ProducesResponseType<WhatsAppBroadcastResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(422)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> Reschedule([FromRoute] Guid id, [FromBody] RescheduleWhatsAppBroadcastHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await service.RescheduleAsync(id, new RescheduleWhatsAppBroadcastRequest(request.Version, request.ScheduledAtUtc,
+            request.SendUntilUtc), cancellationToken)).ToActionResult(this);
 }

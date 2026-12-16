@@ -350,6 +350,7 @@ public sealed class WhatsAppBroadcastPacingTests
 
             var broadcast = WhatsAppBroadcast.Create("Difusión", template.Id, template.Name, [],
                 WhatsAppAudienceKind.AllAccepting, null, null, customerCount + unsubscribedCount, new Money(1m, usd));
+            Assert.True(broadcast.ConfigureWindow(nowUtc, null, TimeSpan.FromHours(24)).IsSuccess);
             context.Set<WhatsAppBroadcast>().Add(broadcast);
 
             // Cada llamada usa su propio rango: dos difusiones de la misma organización no repiten números ((TenantId, WaId) es único).

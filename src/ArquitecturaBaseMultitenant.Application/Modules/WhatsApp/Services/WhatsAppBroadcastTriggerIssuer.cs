@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
@@ -13,14 +14,16 @@ internal sealed class WhatsAppBroadcastTriggerIssuer(
     IMessageQueue messageQueue,
     TimeProvider clock)
 {
-    public Task ScheduleAsync(Guid broadcastId, DateTime? scheduledAtUtc, CancellationToken ct)
+    public async Task ScheduleAsync(WhatsAppBroadcast broadcast, CancellationToken ct, bool immediate = false)
     {
-        if (tenantContext.TenantId is not { } tenantId || tenantId == Guid.Empty)
-        {
-            return Task.CompletedTask;
-        }
+        var message = new TriggerWhatsAppBroadcast(tenantContext.RequiredTenantId, broadcast.Id, broadcast.ScheduleRevision);
+        await ScheduleAtAsync(message, immediate ? null : broadcast.ScheduledAtUtc, ct);
+        if (broadcast.EffectiveSendUntilUtc is { } close)
+            await ScheduleAtAsync(message with { Closing = true }, close, ct);
+    }
 
-        var message = new TriggerWhatsAppBroadcast(tenantId, broadcastId);
+    public Task ScheduleAtAsync(TriggerWhatsAppBroadcast message, DateTime? scheduledAtUtc, CancellationToken ct)
+    {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         return scheduledAtUtc is { } dueAtUtc && dueAtUtc > nowUtc
             ? messageQueue.SendAsync(message, dueAtUtc - nowUtc, ct)

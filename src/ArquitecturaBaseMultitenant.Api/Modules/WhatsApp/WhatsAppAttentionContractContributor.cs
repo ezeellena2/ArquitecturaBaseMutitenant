@@ -276,7 +276,12 @@ internal sealed partial class WhatsAppAttentionContractContributor(IEnumerable<I
             // Sin ninguna tarifa vigente no hay costo que mostrar ni confirmar: la estimación lo informa como null y crear responde 409.
             if (path.EndsWith("/broadcasts", StringComparison.Ordinal) && method == HttpMethod.Post) add(409, WhatsAppErrors.RatesUnavailableCode, null);
             if (path.EndsWith("/cancel", StringComparison.Ordinal)) add(409, WhatsAppErrors.BroadcastNotCancellableCode, null);
-            if (path.EndsWith("/resume", StringComparison.Ordinal))
+            var rescheduling = path.EndsWith("/reschedule", StringComparison.Ordinal);
+            if (rescheduling || path.EndsWith("/broadcasts", StringComparison.Ordinal) && method == HttpMethod.Post)
+                add(400, WhatsAppErrors.BroadcastInvalidWindowCode, "sendUntilUtc");
+            if (rescheduling) add(409, WhatsAppErrors.BroadcastNoEligibleRecipientsCode, null);
+            if (path.EndsWith("/resume", StringComparison.Ordinal)) add(409, WhatsAppErrors.BroadcastWindowExpiredCode, null);
+            if (rescheduling || path.EndsWith("/resume", StringComparison.Ordinal))
             {
                 add(409, WhatsAppErrors.BroadcastNotPausedCode, null);
                 add(409, WhatsAppErrors.TemplateNotApprovedCode, null);

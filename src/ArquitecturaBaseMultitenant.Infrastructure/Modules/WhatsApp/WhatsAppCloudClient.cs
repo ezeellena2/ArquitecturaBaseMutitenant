@@ -50,7 +50,7 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
     internal const string UncertainCode = "WhatsApp.Send.Uncertain";
 
     /// <summary>El código técnico de la difusión que espera en la cola porque el módulo de su organización está apagado.</summary>
-    internal const string ModuleOffCode = "WhatsApp.Broadcast.ModuleOff";
+    internal const string ModuleOffCode = WhatsAppBroadcastPermit.ModuleOff;
 
     /// <summary>El adjunto del chat y su epígrafe esperan si se apaga el módulo de su organización.</summary>
     internal const string ChatModuleOffCode = "WhatsApp.Chat.ModuleOff";
@@ -59,10 +59,10 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
     internal const string BroadcastRateLimitCode = "WhatsApp.Broadcast.RateLimited";
 
     /// <summary>El código técnico de la difusión que espera en la cola porque su número cayó en bloqueo (KAN-88).</summary>
-    internal const string ChannelBlockedCode = "WhatsApp.Broadcast.ChannelBlocked";
+    internal const string ChannelBlockedCode = WhatsAppBroadcastPermit.ChannelBlocked;
 
     /// <summary>El código técnico de la difusión que espera en la cola porque está en pausa o cancelada, hasta que el worker la saca.</summary>
-    internal const string BroadcastStoppedCode = "WhatsApp.Broadcast.Stopped";
+    internal const string BroadcastStoppedCode = WhatsAppBroadcastPermit.Stopped;
 
     public Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, CancellationToken ct) => SendAsync(message, null, ct);
 
@@ -77,7 +77,7 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
         catch (ArgumentException) { return Definitive(WhatsAppSendFailures.Rejected); }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (HasExpired(message, nowUtc))
-            return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.WindowClosed, retryable: false);
+            return Definitive(ExpiredBeforePost(message));
         WhatsAppChannelCredential? channel;
         WhatsAppSendingChannelRow? row = null;
         try
@@ -123,7 +123,7 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
     {
         // La preparación de medios y las comprobaciones asíncronas pueden cruzar el plazo sellado.
         if (HasExpired(message, clock.GetUtcNow().UtcDateTime))
-            return Definitive(WhatsAppSendFailures.WindowClosed, channel.PhoneNumberId);
+            return Definitive(ExpiredBeforePost(message), channel.PhoneNumberId);
 
         using var request = new HttpRequestMessage(HttpMethod.Post,
             options.Value.GraphApiVersion + "/" + Uri.EscapeDataString(channel.PhoneNumberId) + "/messages");
@@ -131,6 +131,8 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
         request.Content = JsonContent.Create(payload);
         if (message.AssistantManaged && await BeginAssistantPostAsync(organizationId, outboxMessageId, ct) is { } denied)
             return denied;
+        if (message.BroadcastId is not null && await CheckBroadcastPostAsync(message, organizationId, outboxMessageId, ct) is { } blocked)
+            return blocked;
         try
         {
             using var response = await client.SendAsync(request, ct);

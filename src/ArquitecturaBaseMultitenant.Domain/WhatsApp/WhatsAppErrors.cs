@@ -49,6 +49,9 @@ public static class WhatsAppErrors
     public const string BroadcastNoRecipientsCode = "WhatsApp.Broadcast.NoRecipients";
     public const string BroadcastNotCancellableCode = "WhatsApp.Broadcast.NotCancellable";
     public const string BroadcastNotPausedCode = "WhatsApp.Broadcast.NotPaused";
+    public const string BroadcastWindowExpiredCode = "WhatsApp.Broadcast.WindowExpired";
+    public const string BroadcastInvalidWindowCode = "WhatsApp.Broadcast.InvalidWindow";
+    public const string BroadcastNoEligibleRecipientsCode = "WhatsApp.Broadcast.NoEligibleRecipients";
     public const string BroadcastTemplateWithoutUnsubscribeCode = "WhatsApp.Broadcast.TemplateWithoutUnsubscribe";
     public const string RatesUnavailableCode = "WhatsApp.Rates.Unavailable";
     public const string ImportInvalidFileCode = "WhatsApp.Import.InvalidFile";
@@ -147,6 +150,9 @@ public static class WhatsAppErrors
     public static readonly Error BroadcastNoRecipients = Field(BroadcastNoRecipientsCode, "No contact in that audience accepts promotions.", "audience", ErrorType.Validation);
     public static readonly Error BroadcastNotCancellable = Error.Conflict(BroadcastNotCancellableCode, "The broadcast can no longer be cancelled.");
     public static readonly Error BroadcastNotPaused = Error.Conflict(BroadcastNotPausedCode, "Only paused broadcasts can be resumed.");
+    public static readonly Error BroadcastWindowExpired = Error.Conflict(BroadcastWindowExpiredCode, "The broadcast window expired.");
+    public static readonly Error BroadcastInvalidWindow = Field(BroadcastInvalidWindowCode, "Invalid broadcast window.", "sendUntilUtc", ErrorType.Validation);
+    public static readonly Error BroadcastNoEligibleRecipients = Error.Conflict(BroadcastNoEligibleRecipientsCode, "There are no eligible pending recipients.");
     /// <summary>
     /// Una difusión es Marketing y cada mensaje lleva «No recibir más» (KAN-45): una Utility que Meta pasó a Marketing se creó sin
     /// ese botón, así que sirve en una conversación pero no en una difusión.

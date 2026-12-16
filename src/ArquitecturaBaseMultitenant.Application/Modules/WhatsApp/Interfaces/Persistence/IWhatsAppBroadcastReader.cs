@@ -12,8 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 public interface IWhatsAppBroadcastReader
 {
     Task<PagedResult<WhatsAppBroadcastResponse>> ListAsync(WhatsAppBroadcastListRequest request, CancellationToken ct);
-    Task<int> CountScheduledAsync(CancellationToken ct);
-    Task<int> CountPausedAsync(CancellationToken ct);
+    Task<WhatsAppBroadcastListResponse> ListWithCountsAsync(WhatsAppBroadcastListRequest request, CancellationToken ct);
     Task<WhatsAppBroadcastResponse?> FindAsync(Guid id, CancellationToken ct);
     Task<PagedResult<WhatsAppRecipientResponse>> ListRecipientsAsync(Guid broadcastId, WhatsAppBroadcastDetailRequest request, CancellationToken ct);
     /// <summary>Las difusiones que le salieron a un contacto, la más nueva primero.</summary>
@@ -26,7 +25,8 @@ public interface IWhatsAppBroadcastReader
     /// <summary>Si la difusión está en pausa o cancelada: lo que dejó en la cola no sale (la cola lo mira al mandarlo).</summary>
     Task<bool> IsStoppedAsync(Guid id, CancellationToken ct);
     /// <summary>La difusión que más tiempo lleva esperando para salir, salvo las de <paramref name="skipped"/>, o null.</summary>
-    Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct);
+    Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct,
+        Guid? broadcastId = null);
     /// <summary>Una difusión con algún mensaje que sigue en la cola sin reservar, o null.</summary>
     Task<Guid?> FindNextQueuedAsync(CancellationToken ct);
     /// <summary>Las difusiones con algún mensaje que sigue en la cola sin reservar, por id, con lo que decide si hay que sacarlo.</summary>

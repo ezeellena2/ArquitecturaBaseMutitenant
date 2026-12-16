@@ -6,4 +6,4 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 /// Disparo puntual sin datos personales (<c>whatsapp.trigger-broadcast</c>, KAN-440) agendado en Wolverine al programar o
 /// reanudar una difusión y para encadenar sus tandas siguientes.
 /// </summary>
-public sealed record TriggerWhatsAppBroadcast(Guid? TenantId, Guid BroadcastId) : IQueuedMessage;
+public sealed record TriggerWhatsAppBroadcast(Guid? TenantId, Guid BroadcastId, int? ScheduleRevision = null, bool Closing = false) : IQueuedMessage;

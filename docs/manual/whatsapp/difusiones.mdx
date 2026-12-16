@@ -30,16 +30,26 @@ icon: "megaphone"
     En **Destinatarios**, **Todos los que aceptan** o **Una etiqueta**.
   </Step>
   <Step title="Elegí cuándo">
-    En **Cuándo**, **Ahora** o **Programar** con **Fecha y hora**.
+    En **Cuándo**, elegí **Ahora** o **Programar** con **Fecha y hora**. Si la promoción tiene un horario de cierre, completá **Enviar hasta (opcional)**. La pantalla muestra la zona horaria y el máximo que permite Plataforma. Si no indicás un cierre, rige ese máximo desde el inicio.
   </Step>
   <Step title="Revisá y confirmá">
-    La **Vista previa** muestra el mensaje con el botón **No recibir más**, cuántos contactos la reciben y el **Costo estimado, según los precios de Meta**. Tocá **Mandar** o **Programar** y confirmá.
+    La **Vista previa** muestra el mensaje con el botón **No recibir más**, la cantidad de contactos y el costo estimado. Tocá **Revisar programación**, verificá las dos horas y confirmá.
   </Step>
 </Steps>
 
 ## Qué cambia
 
-La difusión aparece en la lista como **Programada** o **Enviando**, y después **Enviada**. En su detalle, **Resultados** cuenta **Mandados**, **Entregados**, **Leídos**, **Respondieron**, **Se dieron de baja**, **No llegaron** y **Sin confirmar**, y la tabla muestra el estado de cada contacto.
+Mientras un mensaje está en cola, todavía falta que WhatsApp lo acepte. En **Resultados**, **Aceptados sin entrega** indica que WhatsApp ya aceptó esos mensajes y todavía no confirmó su entrega. La entrega puede ocurrir después del cierre.
+
+## Si vence el plazo
+
+Cuando veas **Pausada por vencimiento**, abrí el detalle y revisá cuántos contactos quedaron pendientes. La difusión no se reactiva sola. Si la promoción terminó, elegí **Cancelar difusión**.
+
+Si querés continuar, tocá **Reprogramar pendientes**, elegí un inicio futuro y, si corresponde, un nuevo cierre. Tocá **Revisar reprogramación** y después **Confirmar reprogramación**. Solo se usa la audiencia original y se vuelven a comprobar las bajas. Los mensajes ya aceptados y los que están **En revisión** quedan fuera para evitar duplicados.
+
+<Frame caption="Revisá el inicio, el cierre y el máximo permitido antes de confirmar.">
+  <img src="/manual/whatsapp/img/difusiones-reprogramar.jpg" alt="Reprogramación de 18 pendientes de una difusión vencida, con horario de Buenos Aires." />
+</Frame>
 
 ## Comportamientos no obvios
 
@@ -76,6 +86,8 @@ La difusión aparece en la lista como **Programada** o **Enviando**, y después 
 | «Sin tarifa disponible» | No hay tarifas de Meta cargadas para estimar el costo: avisale a Plataforma. |
 
 ## Para probar
+
+En el entorno de prueba, dejá vencer una difusión con mensajes pendientes. Comprobá que quede **Pausada por vencimiento** al volver a abrirla. Elegí **Reprogramar pendientes** y probá un cierre igual al inicio. La pantalla debe impedir la confirmación. Corregí la hora y comprobá que los mensajes aceptados o en revisión queden fuera de la nueva programación.
 
 Con dos contactos de prueba que aceptan promociones y uno que no, creá una difusión a **Todos los que aceptan**: la vista previa tiene que decir 2 contactos. Después de mandarla, uno de ellos toca **No recibir más**: en **Resultados** aparece en **Se dieron de baja** y su ficha dice «Se dio de baja de las promociones». Con una plantilla en revisión que Meta ya aprobó, abrí **Plantillas**, esperá unos segundos y volvé a abrirla: tiene que figurar aprobada.
 

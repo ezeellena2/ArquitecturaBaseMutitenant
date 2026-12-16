@@ -125,7 +125,8 @@ public sealed record WhatsAppBroadcastPauseResponse(WhatsAppBroadcastPauseReason
 public sealed record WhatsAppBroadcastResponse(Guid Id, string Name, WhatsAppReferenceResponse Template, IReadOnlyList<string> Variables, WhatsAppAudienceResponse Audience,
     int Recipients, WhatsAppBroadcastStatus Status, DateTime? ScheduledAtUtc, DateTime? SentAtUtc, int Delivered, int Read, int Replied,
     int Unsubscribed, int Failed, int Uncertain, Money EstimatedCost, uint Version, int Sent = 0,
-    WhatsAppBroadcastPauseResponse? Pause = null);
+    WhatsAppBroadcastPauseResponse? Pause = null, DateTime? SendUntilUtc = null, DateTime? EffectiveSendUntilUtc = null,
+    int MaxValidityHours = 0, int ScheduleRevision = 0, bool CanReschedule = false, int Pending = 0, int Queued = 0);
 
 public sealed record WhatsAppBroadcastListRequest : PagedRequest
 {
@@ -152,14 +153,16 @@ public sealed record WhatsAppBroadcastDetailRequest : PagedRequest
 public sealed record WhatsAppBroadcastEstimateRequest(Guid? TemplateId, WhatsAppAudienceKind? Kind, string? Tag);
 
 /// <summary>Cuántos reciben y cuánto cuesta, con el país (ISO 3166) de las tarifas usadas; null si no hay tarifas vigentes.</summary>
-public sealed record WhatsAppBroadcastEstimateResponse(int Recipients, Money? EstimatedCost, string? Country, bool IsApproximate);
+public sealed record WhatsAppBroadcastEstimateResponse(int Recipients, Money? EstimatedCost, string? Country, bool IsApproximate, int MaxValidityHours);
 
 public sealed record CreateWhatsAppBroadcastRequest(string? Name, Guid? TemplateId, IReadOnlyList<string>? Variables, WhatsAppAudienceInput? Audience,
-    DateTime? ScheduledAtUtc);
+    DateTime? ScheduledAtUtc, DateTime? SendUntilUtc = null);
 
 public sealed record CancelWhatsAppBroadcastRequest(uint? Version);
 
 public sealed record ResumeWhatsAppBroadcastRequest(uint? Version);
+
+public sealed record RescheduleWhatsAppBroadcastRequest(uint? Version, DateTime? ScheduledAtUtc, DateTime? SendUntilUtc);
 
 /// <summary>Teléfonos a cargar como empleados: cada uno con el país elegido, interpretado por el back.</summary>
 /// <summary>«Cargar teléfonos»; <c>ConsentConfirmed</c> es la casilla de la importación (179) y la vista previa no la pide.</summary>

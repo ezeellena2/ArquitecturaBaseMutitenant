@@ -41,7 +41,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// (Marketing solo a quien acepta) y una pendiente no se puede usar.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppBroadcastTests(ApiFactory factory)
+public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -49,7 +49,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
     public async Task A_broadcast_reaches_only_who_accepts_at_send_time_and_follows_replies_and_unsubscribes()
     {
         var templates = new FakeTemplates();
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        await using var host = MetaHost(new FakeMeta(), templates);
         using var owner = WhatsAppAttentionJourney.Client(host);
         var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
@@ -106,10 +106,10 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal((ana, "es_AR", BotButtons.Unsubscribe), (toAna.To, toAna.Language, toAna.QuickReplyPayload));
         Assert.Equal(["20%"], toAna.BodyParameters);
         var detail = await DetailAsync(owner, nowId);
-        Assert.Equal("Sent", detail.GetProperty("broadcast").GetProperty("status").GetString());
-        Assert.Equal([(anaId, "Sent"), (betoId, "Unsubscribed")], Recipients(detail).OrderBy(value => value.Item1 == betoId));
+        Assert.Equal("Sending", detail.GetProperty("broadcast").GetProperty("status").GetString());
+        Assert.Equal([(anaId, "Queued"), (betoId, "Unsubscribed")], Recipients(detail).OrderBy(value => value.Item1 == betoId));
         // Beto se salteó: no cuenta como enviado.
-        Assert.Equal((1, 1), (detail.GetProperty("broadcast").GetProperty("sent").GetInt32(),
+        Assert.Equal((0, 1), (detail.GetProperty("broadcast").GetProperty("sent").GetInt32(),
             detail.GetProperty("broadcast").GetProperty("unsubscribed").GetInt32()));
 
         // Una difusión es un aviso: sale después de lo que contesta, en el turno de su organización (KAN-113). Si la cola no
@@ -123,13 +123,15 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal((0, 0, 1, 0), (unconfirmed.GetProperty("broadcast").GetProperty("delivered").GetInt32(),
             unconfirmed.GetProperty("broadcast").GetProperty("failed").GetInt32(), unconfirmed.GetProperty("broadcast").GetProperty("uncertain").GetInt32(),
             unconfirmed.GetProperty("broadcast").GetProperty("sent").GetInt32()));
-        var listed = Assert.Single((await JsonAsync(owner.GetAsync("/api/organization/whatsapp/broadcasts?status=Sent", Ct))).GetProperty("broadcasts")
+        var listed = Assert.Single((await JsonAsync(owner.GetAsync("/api/organization/whatsapp/broadcasts?status=Sending", Ct))).GetProperty("broadcasts")
             .GetProperty("items").EnumerateArray());
         Assert.Equal((nowId, 0, 0, 1, 0), (listed.GetProperty("id").GetGuid(), listed.GetProperty("delivered").GetInt32(),
             listed.GetProperty("failed").GetInt32(), listed.GetProperty("uncertain").GetInt32(), listed.GetProperty("sent").GetInt32()));
         Assert.Equal(anaId, Assert.Single((await JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/broadcasts/{nowId}?status=Uncertain", Ct)))
             .GetProperty("recipients").GetProperty("items").EnumerateArray()).GetProperty("contactId").GetGuid());
         await OutboxRows.SetStatusAsync(host.Services, queued.Row.Id, OutboxStatus.Pending, Ct);
+        await DeliverAsync(host);
+        Assert.Equal("Sent", Status(await DetailAsync(owner, nowId)));
 
         // Ana contesta: respondió. Después toca «No recibir más»: se da de baja y el bot lo confirma.
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, ana, "¿Hasta cuándo?", Ct);
@@ -256,7 +258,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         await SetModuleEnabledAsync(host, tenantA, false);
         await DispatchAsync(host);
 
-        Assert.Equal("Sent", (await DetailAsync(ownerB, broadcastB)).GetProperty("broadcast").GetProperty("status").GetString());
+        Assert.Equal("Sending", (await DetailAsync(ownerB, broadcastB)).GetProperty("broadcast").GetProperty("status").GetString());
         Assert.Contains(await OutboxAsync(host), message => message.To == beto && message.TemplateName == "promo_activa");
         Assert.DoesNotContain(await OutboxAsync(host), message => message.To == ana && message.TemplateName == "promo_pausa");
 
@@ -264,7 +266,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         await SetModuleEnabledAsync(host, tenantA, true);
         Assert.Equal("Scheduled", (await DetailAsync(ownerA, broadcastA)).GetProperty("broadcast").GetProperty("status").GetString());
         await DispatchAsync(host);
-        Assert.Equal("Sent", (await DetailAsync(ownerA, broadcastA)).GetProperty("broadcast").GetProperty("status").GetString());
+        Assert.Equal("Sending", (await DetailAsync(ownerA, broadcastA)).GetProperty("broadcast").GetProperty("status").GetString());
         Assert.Contains(await OutboxAsync(host), message => message.To == ana && message.TemplateName == "promo_pausa");
     }
 
@@ -284,7 +286,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
 
         // Las dos difusiones quedan enteras en la cola, y Plataforma apaga WhatsApp de A antes de que salgan.
         await DispatchAsync(host);
-        Assert.Equal("Sent", Status(await DetailAsync(ownerA, broadcastA)));
+        Assert.Equal("Sending", Status(await DetailAsync(ownerA, broadcastA)));
         await SetModuleEnabledAsync(host, tenantA, false);
 
         // Corre la cola: lo de A no llega a Meta y lo de B sale.
@@ -617,8 +619,8 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         await DispatchAsync(host);
 
         var exactDetail = await DetailAsync(owner, exactId);
-        Assert.Equal("Sent", Status(exactDetail));
-        Assert.Equal(2, Recipients(exactDetail).Count(recipient => recipient.Item2 == "Sent"));
+        Assert.Equal("Sending", Status(exactDetail));
+        Assert.Equal(2, Recipients(exactDetail).Count(recipient => recipient.Item2 == "Queued"));
 
         // En otra organización con el mismo tope de 2 y una audiencia de 3, manda 2 y sigue «Sending».
         using var secondOwner = WhatsAppAttentionJourney.Client(host);
@@ -629,7 +631,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
 
         var partialDetail = await DetailAsync(secondOwner, partialId);
         Assert.Equal("Sending", Status(partialDetail));
-        Assert.Equal(2, Recipients(partialDetail).Count(recipient => recipient.Item2 == "Sent"));
+        Assert.Equal(2, Recipients(partialDetail).Count(recipient => recipient.Item2 == "Queued"));
         Assert.Equal(1, Recipients(partialDetail).Count(recipient => recipient.Item2 == "Pending"));
     }
 
@@ -706,7 +708,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         templates.NextLimitFailures.Enqueue(WhatsAppErrors.NumberMetaRejected("100"));
         await DispatchAsync(host);
         var (first, second) = (Status(await DetailAsync(owner, firstId)), Status(await DetailAsync(owner, secondId)));
-        Assert.True((first, second) is ("Scheduled", "Sent") or ("Sent", "Scheduled"), $"{first} / {second}");
+        Assert.True((first, second) is ("Scheduled", "Sending") or ("Sending", "Scheduled"), $"{first} / {second}");
         var waiting = first == "Scheduled" ? firstId : secondId;
         Assert.All(Recipients(await DetailAsync(owner, waiting)), recipient => Assert.Equal("Pending", recipient.Item2));
 
@@ -869,7 +871,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Null(hook.Next);
 
         // Bajo el lock ya no está en pausa: no le saca la cola ni la vuelve a pausar, y cada destinatario recibe uno.
-        Assert.Equal("Sent", Status(await DetailAsync(owner, broadcastId)));
+        Assert.Equal("Sending", Status(await DetailAsync(owner, broadcastId)));
         Assert.Equal(2, await QueuedCountAsync(host, tenantId, broadcastId));
         await DeliverAsync(host);
         Assert.Equal((1, 1), (meta.Count(ana, "promo_reanudada"), meta.Count(beto, "promo_reanudada")));
@@ -948,7 +950,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         var secondBroadcastId = Guid.Empty;
         var hold = new CommitHold(context => secondBroadcastId != Guid.Empty
             && context.ChangeTracker.Entries<WhatsAppBroadcastRecipient>()
-                .Any(entry => entry.Entity.BroadcastId == secondBroadcastId && entry.Entity.Status == WhatsAppRecipientStatus.Sent));
+                .Any(entry => entry.Entity.BroadcastId == secondBroadcastId && entry.Entity.Status == WhatsAppRecipientStatus.Queued));
         var templates = new FakeTemplates { MessagingLimit = 2 };
         await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
         await using var host = baseHost.WithWebHostBuilder(hold.Install);
@@ -970,7 +972,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
 
         var firstBroadcastId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
         await DispatchAsync(host);
-        Assert.Equal("Sent", Status(await DetailAsync(owner, firstBroadcastId)));
+        Assert.Equal("Sending", Status(await DetailAsync(owner, firstBroadcastId)));
 
         await ConsentAsync(owner, ana, "Declined", []);
         await ConsentAsync(owner, beto, "Accepted", []);
@@ -992,14 +994,14 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
 
         var secondDetail = await DetailAsync(owner, secondBroadcastId);
         Assert.Equal("Sending", Status(secondDetail));
-        Assert.Equal(1, Recipients(secondDetail).Count(recipient => recipient.Item2 == "Sent"));
+        Assert.Equal(1, Recipients(secondDetail).Count(recipient => recipient.Item2 == "Queued"));
         Assert.Equal(1, Recipients(secondDetail).Count(recipient => recipient.Item2 == "Pending"));
 
         await using var verifyScope = host.Services.CreateAsyncScope();
         verifyScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
         var sentCount = await verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
             .Set<WhatsAppBroadcastRecipient>().AsNoTracking()
-            .CountAsync(recipient => recipient.Status == WhatsAppRecipientStatus.Sent, Ct);
+            .CountAsync(recipient => recipient.Status == WhatsAppRecipientStatus.Queued, Ct);
         Assert.Equal(2, sentCount);
     }
 
@@ -1094,8 +1096,8 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
     }
 
     /// <summary>Un host cuya Cloud API es <paramref name="meta"/>: la cola manda de verdad, sin salir de la prueba.</summary>
-    private WebApplicationFactory<Program> MetaHost(FakeMeta meta) =>
-        WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: new FakeTemplates()).WithWebHostBuilder(builder =>
+    private WebApplicationFactory<Program> MetaHost(FakeMeta meta, FakeTemplates? templates = null) =>
+        WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates ?? new FakeTemplates()).WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => meta)));
 
     /// <summary>Corre la cola de WhatsApp como el despacho, que en las pruebas no corre solo, hasta que no queda nada que le toque.</summary>
@@ -1394,8 +1396,8 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
 
         public Task<PagedResult<WhatsAppBroadcastResponse>> ListAsync(WhatsAppBroadcastListRequest request,
             CancellationToken ct) => inner.ListAsync(request, ct);
-        public Task<int> CountScheduledAsync(CancellationToken ct) => inner.CountScheduledAsync(ct);
-        public Task<int> CountPausedAsync(CancellationToken ct) => inner.CountPausedAsync(ct);
+        public Task<WhatsAppBroadcastListResponse> ListWithCountsAsync(WhatsAppBroadcastListRequest request,
+            CancellationToken ct) => inner.ListWithCountsAsync(request, ct);
         public Task<WhatsAppBroadcastResponse?> FindAsync(Guid id, CancellationToken ct) => inner.FindAsync(id, ct);
         public Task<PagedResult<WhatsAppRecipientResponse>> ListRecipientsAsync(Guid broadcastId,
             WhatsAppBroadcastDetailRequest request, CancellationToken ct) => inner.ListRecipientsAsync(broadcastId, request, ct);
@@ -1403,8 +1405,8 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
             WhatsAppContactBroadcastListRequest request, CancellationToken ct) => inner.ListForContactAsync(contactId, request, ct);
         public Task<bool> AnyStoppedAsync(CancellationToken ct) => inner.AnyStoppedAsync(ct);
         public Task<bool> IsStoppedAsync(Guid id, CancellationToken ct) => inner.IsStoppedAsync(id, ct);
-        public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct) =>
-            inner.FindNextDueAsync(nowUtc, skipped, ct);
+        public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct,
+            Guid? broadcastId = null) => inner.FindNextDueAsync(nowUtc, skipped, ct, broadcastId);
         public Task<Guid?> FindNextQueuedAsync(CancellationToken ct) => inner.FindNextQueuedAsync(ct);
         public Task<IReadOnlyList<WhatsAppBroadcastChannelRow>> ListSendingChannelsAsync(CancellationToken ct) => inner.ListSendingChannelsAsync(ct);
         public Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct) => inner.CountContactsSentSinceAsync(sinceUtc, ct);

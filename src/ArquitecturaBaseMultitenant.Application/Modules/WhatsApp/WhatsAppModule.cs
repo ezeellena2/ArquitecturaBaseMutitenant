@@ -177,6 +177,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppChannelUsageWriter>();
         services.AddScoped<WhatsAppDeliveryStatusWriter>();
         services.AddScoped<WhatsAppOutboxRetentionWriter>();
+        AddBroadcasts(services);
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IPendingItemSource, WhatsAppNumberPendingItems>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IPendingItemSource, WhatsAppBroadcastPendingItems>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IModuleHomeCardSource, WhatsAppModuleHomeCardSource>();
@@ -250,18 +251,10 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppTemplateStateWriter>();
         services.AddScoped<WhatsAppTemplateResponseBuilder>();
         services.AddScoped<WhatsAppCostResolver>();
-        services.AddScoped<WhatsAppBroadcastChannelResolver>();
-        services.AddScoped<WhatsAppBroadcastBudgetResolver>();
         // Cuenta en memoria de la copia las vueltas en que Meta no dijo el tope de una difusión (KAN-109).
-        services.AddSingleton<WhatsAppBroadcastLimitGuard>();
-        services.AddScoped<WhatsAppBroadcastRecipientWriter>();
         services.AddScoped<WhatsAppAccountDataRemover>();
-        services.AddScoped<WhatsAppBroadcastTriggerIssuer>();
-        services.AddScoped<IWhatsAppBroadcastDispatchService, WhatsAppBroadcastDispatchService>();
-        services.AddScoped<IWhatsAppBroadcastTriggerService, WhatsAppBroadcastTriggerService>();
         services.AddScoped<IQueuedMessageConsumer<Models.TriggerWhatsAppBroadcast>>(provider =>
             provider.GetRequiredService<IWhatsAppBroadcastTriggerService>());
-        services.AddScoped<IWhatsAppBroadcastService, WhatsAppBroadcastService>();
         services.AddScoped<IWhatsAppPhoneImportService, WhatsAppPhoneImportService>();
         services.AddScoped<WhatsAppPhoneImportResolver>();
         services.AddOptions<WhatsAppQuotaOptions>()
@@ -278,6 +271,21 @@ public static class WhatsAppModule
         services.AddScoped<PersonalWhatsAppChatLinkGuard>();
         services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;
+    }
+
+    private static void AddBroadcasts(IServiceCollection services)
+    {
+        services.AddScoped<WhatsAppBroadcastSettlementWriter>();
+        services.AddScoped<WhatsAppBroadcastQueueWriter>();
+        services.AddScoped<IWhatsAppBroadcastDeliveryService, WhatsAppBroadcastDeliveryService>();
+        services.AddScoped<WhatsAppBroadcastChannelResolver>();
+        services.AddScoped<WhatsAppBroadcastBudgetResolver>();
+        services.AddSingleton<WhatsAppBroadcastLimitGuard>();
+        services.AddScoped<WhatsAppBroadcastRecipientWriter>();
+        services.AddScoped<WhatsAppBroadcastTriggerIssuer>();
+        services.AddScoped<IWhatsAppBroadcastDispatchService, WhatsAppBroadcastDispatchService>();
+        services.AddScoped<IWhatsAppBroadcastTriggerService, WhatsAppBroadcastTriggerService>();
+        services.AddScoped<IWhatsAppBroadcastService, WhatsAppBroadcastService>();
     }
 
     private static void AddInboundProcessing(IServiceCollection services)

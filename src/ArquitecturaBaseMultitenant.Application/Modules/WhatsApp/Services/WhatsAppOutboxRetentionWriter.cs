@@ -12,7 +12,16 @@ internal sealed record WhatsAppConsolidatedOutcome(
     WhatsAppRecipientStatus RecipientStatus,
     string? Wamid,
     string? FailureReason,
-    DateTime OccurredAtUtc);
+    DateTime OccurredAtUtc)
+{
+    internal static WhatsAppConsolidatedOutcome FromOutbox(OutboxStatus status, string? lastErrorCode, DateTime occurredAtUtc) =>
+        status switch
+        {
+            OutboxStatus.Sent => new(WhatsAppChatMessageStatus.Sent, WhatsAppRecipientStatus.Sent, null, null, occurredAtUtc),
+            OutboxStatus.Uncertain => new(WhatsAppChatMessageStatus.Uncertain, WhatsAppRecipientStatus.Uncertain, null, null, occurredAtUtc),
+            _ => new(WhatsAppChatMessageStatus.Failed, WhatsAppRecipientStatus.Failed, null, lastErrorCode, occurredAtUtc),
+        };
+}
 
 /// <summary>
 /// Consolida el último estado conocido de los chats y difusiones al vencer el outbox en la cola (KAN-471) o antes de purgar
@@ -22,13 +31,15 @@ internal sealed class WhatsAppOutboxRetentionWriter(
     IWhatsAppMessageRepository messages,
     IPlatformWhatsAppChatRepository platformChats,
     IWhatsAppChatRepository chats,
-    IWhatsAppBroadcastRepository broadcasts,
+    WhatsAppBroadcastSettlementWriter broadcasts,
     IWhatsAppChannelRepository channels,
     ITenantContext tenantContext,
     WhatsAppLiveNoticeIssuer liveNotices,
-    TimeProvider clock, WhatsAppFormActionSettlementWriter formNotices)
+    WhatsAppFormActionSettlementWriter formNotices)
 {
     internal const string WhatsAppOutboxChannel = "whatsapp";
+
+    internal Task RecordBroadcastSettlementAsync(Guid messageId, CancellationToken ct) => broadcasts.RecordAsync(messageId, ct);
 
     internal async Task ConsolidateExpiredAsync(Guid outboxMessageId, DateTime expiredAtUtc, CancellationToken ct)
     {
@@ -50,12 +61,7 @@ internal sealed class WhatsAppOutboxRetentionWriter(
             await liveNotices.OrganizationAsync([chatMessage.ChatId], ct);
         }
 
-        if (await broadcasts.GetByOutboxMessageForUpdateAsync(outboxMessageId, ct) is { } recipient)
-        {
-            var nowUtc = clock.GetUtcNow().UtcDateTime;
-            var changedAtUtc = expiredAtUtc > nowUtc ? nowUtc : expiredAtUtc;
-            recipient.ConsolidateOutbox(WhatsAppRecipientStatus.Failed, changedAtUtc, OutboxMessage.ExpiredCode);
-        }
+        await broadcasts.RecordAsync(outboxMessageId, ct);
     }
 
     /// <summary>
@@ -155,13 +161,7 @@ internal sealed class WhatsAppOutboxRetentionWriter(
         if (outcomes.Count == 0) return;
         var keys = outcomes.Keys.ToArray();
         ApplyToChatMessages(await chats.ListOutboundByOutboxIdsAsync(keys, ct), outcomes);
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        foreach (var recipient in await broadcasts.ListByOutboxMessagesAsync(keys, ct))
-        {
-            if (recipient.OutboxMessageId is not { } outboxId || !outcomes.TryGetValue(outboxId, out var outcome)) continue;
-            var changedAtUtc = outcome.OccurredAtUtc > nowUtc ? nowUtc : outcome.OccurredAtUtc;
-            recipient.ConsolidateOutbox(outcome.RecipientStatus, changedAtUtc, outcome.FailureReason);
-        }
+        await broadcasts.RetainAsync(outcomes, ct);
     }
 
     private async Task<Dictionary<Guid, WhatsAppConsolidatedOutcome>> BuildOutcomesAsync(
@@ -209,15 +209,8 @@ internal sealed class WhatsAppOutboxRetentionWriter(
                 _ => new(WhatsAppChatMessageStatus.Sent, WhatsAppRecipientStatus.Sent, wamid, null, bestRow.OccurredAtUtc),
             };
         }
-        if (outbox is null) return null;
-        return outbox.Status switch
-        {
-            OutboxStatus.Sent => new(WhatsAppChatMessageStatus.Sent, WhatsAppRecipientStatus.Sent, null, null, outbox.SentOrCreatedAtUtc),
-            OutboxStatus.Failed or OutboxStatus.Cancelled => new(WhatsAppChatMessageStatus.Failed, WhatsAppRecipientStatus.Failed,
-                null, outbox.LastErrorCode, outbox.SentOrCreatedAtUtc),
-            OutboxStatus.Uncertain => new(WhatsAppChatMessageStatus.Uncertain, WhatsAppRecipientStatus.Uncertain, null, null, outbox.SentOrCreatedAtUtc),
-            _ => null,
-        };
+        return outbox is null || outbox.Status == OutboxStatus.Pending ? null
+            : WhatsAppConsolidatedOutcome.FromOutbox(outbox.Status, outbox.LastErrorCode, outbox.SentOrCreatedAtUtc);
     }
 
     private static int DeliveryScore(WhatsAppMessage row)

@@ -14,8 +14,11 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
     public string Key => "whatsapp";
     public bool ObservesSettlements => true;
 
-    public Task RecordSettlementAsync(Guid messageId, CancellationToken cancellationToken) =>
-        deliveryStatuses.RecordSettlementAsync(messageId, cancellationToken);
+    public async Task RecordSettlementAsync(Guid messageId, CancellationToken cancellationToken)
+    {
+        await deliveryStatuses.RecordSettlementAsync(messageId, cancellationToken);
+        await retention.RecordBroadcastSettlementAsync(messageId, cancellationToken);
+    }
 
     public async Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc, CancellationToken cancellationToken)
     {

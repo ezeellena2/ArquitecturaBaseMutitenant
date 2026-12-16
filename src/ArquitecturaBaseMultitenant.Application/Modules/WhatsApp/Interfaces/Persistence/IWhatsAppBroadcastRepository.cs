@@ -15,6 +15,7 @@ public interface IWhatsAppBroadcastRepository
     Task<WhatsAppBroadcast?> GetForUpdateAsync(Guid id, uint? expectedVersion, CancellationToken ct);
     /// <summary>Los primeros destinatarios que todavía no salieron.</summary>
     Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListPendingAsync(Guid broadcastId, int limit, CancellationToken ct);
+    Task<bool> HasQueuedAsync(Guid broadcastId, CancellationToken ct);
     /// <summary>
     /// Los primeros destinatarios cuyo mensaje sigue en la cola sin reservar, después de <paramref name="afterRecipientId"/>: los
     /// que una difusión en pausa o cancelada le saca. Quien los saca de verdad es la cola, bajo su lock; lo que saca no se ve

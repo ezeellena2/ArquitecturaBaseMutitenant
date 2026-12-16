@@ -25,18 +25,20 @@ internal sealed class WhatsAppBroadcastTriggerService(
         {
             ArgumentNullException.ThrowIfNull(message);
 
+            var moreToWithdraw = false;
             for (var pauseBatch = 0; pauseBatch < MaxBatchesPerRun; pauseBatch++)
             {
-                if ((await dispatch.PauseNextAsync(cancellationToken)) is not { IsSuccess: true, Value: true })
-                {
-                    break;
-                }
+                var step = await dispatch.PauseNextAsync(cancellationToken, message);
+                if (step.IsFailure) return Result.Failure(step.Error);
+                moreToWithdraw = step.Value;
+                if (!moreToWithdraw) break;
             }
 
             var hasMore = false;
-            for (var sendBatch = 0; sendBatch < MaxBatchesPerRun; sendBatch++)
+            for (var sendBatch = 0; !message.Closing && sendBatch < MaxBatchesPerRun; sendBatch++)
             {
-                var step = await dispatch.DispatchNextAsync(cancellationToken);
+                var step = await dispatch.DispatchNextAsync(cancellationToken, message);
+                if (step.IsFailure) return Result.Failure(step.Error);
                 if (step is not { IsSuccess: true, Value: true })
                 {
                     hasMore = false;
@@ -46,11 +48,11 @@ internal sealed class WhatsAppBroadcastTriggerService(
                 hasMore = sendBatch == MaxBatchesPerRun - 1;
             }
 
-            if (hasMore)
+            if (hasMore || moreToWithdraw)
             {
                 return await unitOfWork.ExecuteInTransactionAsync(async ct =>
                 {
-                    await triggers.ScheduleAsync(message.BroadcastId, scheduledAtUtc: null, ct);
+                    await triggers.ScheduleAtAsync(message, scheduledAtUtc: null, ct);
                     return Result.Success();
                 }, CommitPolicy.OnSuccess, cancellationToken);
             }

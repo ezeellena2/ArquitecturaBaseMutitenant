@@ -6,7 +6,7 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 /// <summary>
 /// Una difusión de la organización (ADR 0038): una plantilla Marketing aprobada a los contactos que aceptan promociones,
-/// todos o los de una etiqueta. Se programa o sale enseguida; se puede cancelar solo mientras está programada. Guarda la
+/// todos o los de una etiqueta. Se programa o sale enseguida y se puede cancelar programada o en pausa. Guarda la
 /// plantilla, sus valores, la cantidad de destinatarios y el costo estimado con que se creó, para mostrarla y duplicarla.
 /// </summary>
 public sealed class WhatsAppBroadcast : Entity, ITenantOwned, IVersioned, IAuditable
@@ -25,10 +25,16 @@ public sealed class WhatsAppBroadcast : Entity, ITenantOwned, IVersioned, IAudit
     public string? AudienceTag { get; private set; }
     public WhatsAppBroadcastStatus Status { get; private set; }
     public DateTime? ScheduledAtUtc { get; private set; }
+    public DateTime? WindowStartUtc { get; private set; }
+    public DateTime? SendUntilUtc { get; private set; }
+    public DateTime? EffectiveSendUntilUtc { get; private set; }
+    public int ScheduleRevision { get; private set; }
+    public bool WindowFull { get; private set; }
     public DateTime? StartedAtUtc { get; private set; }
     public DateTime? SentAtUtc { get; private set; }
     public Guid? PausedChannelId { get; private set; }
     public WhatsAppBroadcastPauseReason? PausedReason { get; private set; }
+    public WhatsAppBroadcastPauseReason? PausedChannelReason { get; private set; }
     public DateTime? PausedAtUtc { get; private set; }
     public int Recipients { get; private set; }
     public decimal EstimatedCostAmount { get; private set; }
@@ -70,29 +76,128 @@ public sealed class WhatsAppBroadcast : Entity, ITenantOwned, IVersioned, IAudit
         };
     }
 
-    /// <summary>Si ya le toca salir: sin fecha, enseguida; programada, cuando llega su hora; o si ya empezó.</summary>
-    public bool IsDue(DateTime nowUtc) => Status == WhatsAppBroadcastStatus.Sending
-        || Status == WhatsAppBroadcastStatus.Scheduled && (ScheduledAtUtc is null || ScheduledAtUtc <= nowUtc);
+    /// <summary>Instala una sola vez el plazo elegido y el tope vigente al aceptar la campaña.</summary>
+    public Result ConfigureWindow(DateTime startUtc, DateTime? sendUntilUtc, TimeSpan validity)
+    {
+        if (ScheduleRevision != 0 || WindowStartUtc is not null || Status != WhatsAppBroadcastStatus.Scheduled
+            || ScheduledAtUtc is { } scheduled && scheduled != startUtc)
+            return Result.Failure(WhatsAppErrors.BroadcastInvalidWindow);
+        return SetWindow(startUtc, sendUntilUtc, validity);
+    }
+
+    /// <summary>Las filas anteriores usan la fecha original. Una referencia desconocida impide autorizar envíos.</summary>
+    private DateTime? OriginalStartUtc() =>
+        WindowStartUtc ?? ScheduledAtUtc ?? (CreatedAtUtc == default ? null : CreatedAtUtc);
+
+    public DateTime? EffectiveDeadlineUtc(TimeSpan validity)
+    {
+        if (OriginalStartUtc() is not { } start || PlatformLimitUtc(start, validity) is not { } limit) return null;
+        if (SendUntilUtc is { } chosen && chosen < limit) limit = chosen;
+        return EffectiveSendUntilUtc is { } previous && previous < limit ? previous : limit;
+    }
+
+    public bool IsWindowExpired(DateTime nowUtc, TimeSpan validity)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        return EffectiveDeadlineUtc(validity) is not { } end || nowUtc >= end;
+    }
+
+    /// <summary>Una reducción queda firme en esta revisión aunque Plataforma vuelva a ampliar su vigencia.</summary>
+    public void TightenWindow(TimeSpan validity)
+    {
+        WindowStartUtc ??= OriginalStartUtc();
+        if (EffectiveDeadlineUtc(validity) is { } deadline) EffectiveSendUntilUtc = deadline;
+    }
+
+    public bool IsDue(DateTime nowUtc)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        return Status is WhatsAppBroadcastStatus.Sending or WhatsAppBroadcastStatus.Scheduled
+            && !WindowFull && (OriginalStartUtc() is not { } start || start <= nowUtc)
+            && (EffectiveSendUntilUtc is not { } end || nowUtc < end);
+    }
+
+    public void MarkWindowFull() => WindowFull = true;
+
+    public void ClearWindowFull() => WindowFull = false;
+
+    public void ExpireWindow(DateTime nowUtc)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        if (Status is WhatsAppBroadcastStatus.Cancelled or WhatsAppBroadcastStatus.Sent
+            || PausedReason == WhatsAppBroadcastPauseReason.WindowExpired || nowUtc < EffectiveSendUntilUtc) return;
+        PausedChannelReason ??= PausedReason;
+        Status = WhatsAppBroadcastStatus.Paused;
+        PausedReason = WhatsAppBroadcastPauseReason.WindowExpired;
+        PausedAtUtc ??= nowUtc;
+    }
+
+    public Result Reschedule(DateTime scheduledAtUtc, DateTime? sendUntilUtc, TimeSpan validity)
+    {
+        if (Status != WhatsAppBroadcastStatus.Paused || PausedReason != WhatsAppBroadcastPauseReason.WindowExpired)
+            return Result.Failure(WhatsAppErrors.BroadcastNotPaused);
+        if (scheduledAtUtc <= PausedAtUtc || scheduledAtUtc < EffectiveSendUntilUtc)
+            return Result.Failure(WhatsAppErrors.BroadcastInvalidWindow);
+        var configured = SetWindow(scheduledAtUtc, sendUntilUtc, validity);
+        if (configured.IsFailure) return configured;
+        ScheduledAtUtc = scheduledAtUtc;
+        Status = WhatsAppBroadcastStatus.Scheduled;
+        StartedAtUtc = null;
+        SentAtUtc = null;
+        ClearPause();
+        ClearWindowFull();
+        return Result.Success();
+    }
+
+    private Result SetWindow(DateTime startUtc, DateTime? sendUntilUtc, TimeSpan validity)
+    {
+        if (PlatformLimitUtc(startUtc, validity) is not { } limit || ScheduleRevision == int.MaxValue
+            || sendUntilUtc is { } chosen && (chosen.Kind != DateTimeKind.Utc || chosen <= startUtc || chosen > limit))
+            return Result.Failure(WhatsAppErrors.BroadcastInvalidWindow);
+        WindowStartUtc = startUtc;
+        SendUntilUtc = sendUntilUtc;
+        EffectiveSendUntilUtc = sendUntilUtc ?? limit;
+        ScheduleRevision++;
+        return Result.Success();
+    }
+
+    private static DateTime? PlatformLimitUtc(DateTime startUtc, TimeSpan validity) =>
+        startUtc != default && startUtc.Kind == DateTimeKind.Utc && validity > TimeSpan.Zero && validity <= DateTime.MaxValue - startUtc
+            ? startUtc.Add(validity) : null;
 
     public void Start(DateTime nowUtc)
     {
-        if (Status != WhatsAppBroadcastStatus.Scheduled) return;
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        if (Status != WhatsAppBroadcastStatus.Scheduled || !IsDue(nowUtc)) return;
         Status = WhatsAppBroadcastStatus.Sending; StartedAtUtc = nowUtc;
     }
 
     public void Finish(DateTime nowUtc)
     {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
         if (Status is WhatsAppBroadcastStatus.Sent or WhatsAppBroadcastStatus.Cancelled or WhatsAppBroadcastStatus.Paused) return;
         Status = WhatsAppBroadcastStatus.Sent; StartedAtUtc ??= nowUtc; SentAtUtc = nowUtc;
     }
 
+    /// <summary>Al conciliar el último envío en vuelo, sin pendientes ni encolados, también puede cerrar una pausa por plazo.</summary>
+    public void FinishAfterSettlement(DateTime nowUtc)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        if (Status == WhatsAppBroadcastStatus.Paused && PausedReason == WhatsAppBroadcastPauseReason.WindowExpired)
+        {
+            Status = WhatsAppBroadcastStatus.Sending;
+            ClearPause();
+        }
+        if (Status == WhatsAppBroadcastStatus.Sending) Finish(nowUtc);
+    }
+
     /// <summary>
-    /// Le devolvieron destinatarios que no llegaron a salir (el módulo se apagó con sus mensajes en la cola): si figuraba
-    /// enviada, vuelve a enviándose, y los manda cuando le toque.
+    /// Solo el legado podía figurar enviado con destinatarios todavía en cola. Las revisiones nuevas cierran tras conciliar.
     /// </summary>
     public void Reopen()
     {
-        if (Status != WhatsAppBroadcastStatus.Sent) return;
+        if (Status != WhatsAppBroadcastStatus.Sent || ScheduleRevision != 0) return;
+        ClearWindowFull();
         Status = WhatsAppBroadcastStatus.Sending; SentAtUtc = null;
     }
 
@@ -101,23 +206,36 @@ public sealed class WhatsAppBroadcast : Entity, ITenantOwned, IVersioned, IAudit
         if (!Enum.IsDefined(reason)) throw new ArgumentOutOfRangeException(nameof(reason));
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
         if (channelId == Guid.Empty) throw new ArgumentException("Empty channel id.", nameof(channelId));
-        if (Status == WhatsAppBroadcastStatus.Cancelled) return;
+        if (Status == WhatsAppBroadcastStatus.Cancelled || Status == WhatsAppBroadcastStatus.Sent && ScheduleRevision != 0) return;
+        if (reason == WhatsAppBroadcastPauseReason.WindowExpired)
+        {
+            ExpireWindow(nowUtc);
+            return;
+        }
         if (Status == WhatsAppBroadcastStatus.Paused && PausedChannelId == channelId && PausedReason == reason) return;
+        PausedChannelId = channelId;
+        PausedChannelReason = reason;
+        if (PausedReason == WhatsAppBroadcastPauseReason.WindowExpired) return;
         Status = WhatsAppBroadcastStatus.Paused;
         StartedAtUtc ??= nowUtc;
         SentAtUtc = null;
-        PausedChannelId = channelId;
         PausedReason = reason;
         PausedAtUtc ??= nowUtc;
+    }
+
+    public Result Resume(DateTime nowUtc, TimeSpan validity)
+    {
+        if (IsWindowExpired(nowUtc, validity)) return Result.Failure(WhatsAppErrors.BroadcastWindowExpired);
+        TightenWindow(validity);
+        return Resume();
     }
 
     public Result Resume()
     {
         if (Status != WhatsAppBroadcastStatus.Paused) return Result.Failure(WhatsAppErrors.BroadcastNotPaused);
+        if (PausedReason == WhatsAppBroadcastPauseReason.WindowExpired) return Result.Failure(WhatsAppErrors.BroadcastWindowExpired);
         Status = WhatsAppBroadcastStatus.Sending;
-        PausedChannelId = null;
-        PausedReason = null;
-        PausedAtUtc = null;
+        ClearPause();
         return Result.Success();
     }
 
@@ -126,17 +244,22 @@ public sealed class WhatsAppBroadcast : Entity, ITenantOwned, IVersioned, IAudit
         if (Status is not (WhatsAppBroadcastStatus.Scheduled or WhatsAppBroadcastStatus.Paused))
             return Result.Failure(WhatsAppErrors.BroadcastNotCancellable);
         Status = WhatsAppBroadcastStatus.Cancelled;
+        ClearPause();
+        return Result.Success();
+    }
+
+    private void ClearPause()
+    {
         PausedChannelId = null;
+        PausedChannelReason = null;
         PausedReason = null;
         PausedAtUtc = null;
-        return Result.Success();
     }
 }
 
 /// <summary>
-/// Un destinatario de una difusión. Pending hasta que sale; Sent cuando se encoló (entregado, leído o fallido se leen del
-/// envío); Replied si escribió después; Unsubscribed si tocó «No recibir más» o si al salir ya no aceptaba promociones;
-/// Failed si no se pudo mandar.
+/// Un destinatario de una difusión. Queued vincula el encargo de una revisión. Sent requiere aceptación del proveedor.
+/// Los registros anteriores a las ventanas guardaban Sent desde el encolado y se distinguen por QueuedAtUtc nulo.
 /// </summary>
 public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
 {
@@ -149,6 +272,8 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
     public WhatsAppRecipientStatus Status { get; private set; }
     public Guid? OutboxMessageId { get; private set; }
     public string? FailureReason { get; private set; }
+    public DateTime? QueuedAtUtc { get; private set; }
+    public int ScheduleRevision { get; private set; }
     public DateTime? SentAtUtc { get; private set; }
     public DateTime ChangedAtUtc { get; private set; }
 
@@ -161,6 +286,32 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
         ChangedAtUtc = nowUtc,
     };
 
+    public void MarkQueued(Guid outboxMessageId, DateTime nowUtc, int scheduleRevision)
+    {
+        if (outboxMessageId == Guid.Empty) throw new ArgumentException("An outbox message is required.", nameof(outboxMessageId));
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        ArgumentOutOfRangeException.ThrowIfNegative(scheduleRevision);
+        if (Status != WhatsAppRecipientStatus.Pending || scheduleRevision < ScheduleRevision) return;
+        Status = WhatsAppRecipientStatus.Queued;
+        OutboxMessageId = outboxMessageId;
+        QueuedAtUtc = nowUtc;
+        ScheduleRevision = scheduleRevision;
+        ChangedAtUtc = nowUtc;
+    }
+
+    public bool MarkAccepted(DateTime nowUtc)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        if (Status is not (WhatsAppRecipientStatus.Queued or WhatsAppRecipientStatus.Uncertain)) return false;
+        QueuedAtUtc ??= SentAtUtc;
+        Status = WhatsAppRecipientStatus.Sent;
+        SentAtUtc ??= nowUtc;
+        FailureReason = null;
+        ChangedAtUtc = nowUtc > ChangedAtUtc ? nowUtc : ChangedAtUtc;
+        return true;
+    }
+
+    /// <summary>Representación anterior a las ventanas. Las altas nuevas usan MarkQueued y MarkAccepted.</summary>
     public void MarkSent(Guid outboxMessageId, DateTime nowUtc)
     {
         if (Status != WhatsAppRecipientStatus.Pending) return;
@@ -173,7 +324,11 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
     /// </summary>
     public void ReturnToPending(DateTime nowUtc)
     {
-        if (Status is not (WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Replied)) return;
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        // Solo tras confirmar el retiro sin llamada. El legado podía marcar una respuesta antes de que saliera el mensaje.
+        var legacy = QueuedAtUtc is null && Status is WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Replied;
+        if (Status != WhatsAppRecipientStatus.Queued && !legacy) return;
+        QueuedAtUtc = null;
         Status = WhatsAppRecipientStatus.Pending; OutboxMessageId = null; SentAtUtc = null; ChangedAtUtc = nowUtc;
     }
 
@@ -212,16 +367,16 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
     public bool ApplyDelivery(WhatsAppRecipientStatus status, DateTime changedAtUtc)
     {
         if (changedAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(changedAtUtc));
-        if (status == WhatsAppRecipientStatus.Delivered
-            && Status is WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Uncertain)
+        if (status is WhatsAppRecipientStatus.Delivered or WhatsAppRecipientStatus.Read)
+            MarkAccepted(changedAtUtc);
+        if (status == WhatsAppRecipientStatus.Delivered && Status == WhatsAppRecipientStatus.Sent)
         {
             Status = WhatsAppRecipientStatus.Delivered;
             FailureReason = null;
             ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;
             return true;
         }
-        if (status == WhatsAppRecipientStatus.Read
-            && Status is WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Delivered or WhatsAppRecipientStatus.Uncertain)
+        if (status == WhatsAppRecipientStatus.Read && Status is WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Delivered)
         {
             Status = WhatsAppRecipientStatus.Read;
             FailureReason = null;
@@ -235,9 +390,10 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
     public bool ConsolidateOutbox(WhatsAppRecipientStatus status, DateTime changedAtUtc, string? failureReason = null)
     {
         if (changedAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(changedAtUtc));
+        if (status == WhatsAppRecipientStatus.Sent) return MarkAccepted(changedAtUtc);
         if (status == WhatsAppRecipientStatus.Uncertain)
         {
-            if (Status != WhatsAppRecipientStatus.Sent) return false;
+            if (Status != WhatsAppRecipientStatus.Queued && (Status != WhatsAppRecipientStatus.Sent || QueuedAtUtc is not null)) return false;
             Status = WhatsAppRecipientStatus.Uncertain;
             FailureReason = null;
             ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;
@@ -248,10 +404,10 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
         return ApplyDelivery(status, changedAtUtc);
     }
 
-    /// <summary>La falla de Meta: solo sobre enviado o «Sin confirmar», lo que todavía no tiene la entrega confirmada.</summary>
+    /// <summary>La falla de Meta solo se aplica mientras no haya entrega confirmada.</summary>
     private bool TryFail(string reason, DateTime changedAtUtc)
     {
-        if (Status is not (WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Uncertain)) return false;
+        if (Status is not (WhatsAppRecipientStatus.Queued or WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Uncertain)) return false;
         Status = WhatsAppRecipientStatus.Failed;
         FailureReason = TruncateReason(reason);
         ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;

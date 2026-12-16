@@ -58,6 +58,8 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"GET {root}/broadcasts/{{id:guid}}"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}"));
         cases[$"POST {root}/broadcasts/{{id:guid}}/cancel"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}/cancel", new { version = 1 }));
         cases[$"POST {root}/broadcasts/{{id:guid}}/resume"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}/resume", new { version = 1 }));
+        cases[$"POST {root}/broadcasts/{{id:guid}}/reschedule"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}/reschedule",
+            new { version = 1, scheduledAtUtc = TimeProvider.System.GetUtcNow().UtcDateTime.AddDays(1) }));
         AddTeamCases(cases, root, Caller.Business);
         AddAssistantDirectoryCases(cases, root);
         AddTeamCases(cases, "/api/platform/whatsapp", Caller.Platform);
