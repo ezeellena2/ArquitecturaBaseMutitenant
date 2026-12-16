@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { prefijoTemporal } from './lib/entorno.mjs';
 import {
   apiLocal, codigoDeRetorno, cuerpoWebhook, elegir, escenarioDeTasa, formulario, metas, perfiles, rutaAutorizar, telefono,
   textoCorto, uuidV4,
@@ -14,6 +15,10 @@ import {
 } from './lib/orden.mjs';
 
 const tenant = '0f0e0d0c-0b0a-4909-8807-060504030201';
+
+test('el temporal de carga pertenece al espacio privado que acepta RecorridoPaths', () => {
+  assert.match(prefijoTemporal, /^mt-e2e-[a-z]+-$/);
+});
 
 function respuesta(volumen = volumenPorDefecto) {
   const operadores = (cantidad, org) => Array.from({ length: cantidad }, (_, i) => ({

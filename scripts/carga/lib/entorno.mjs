@@ -15,6 +15,7 @@ const appHostDirectory = path.join(raiz, 'src/ArquitecturaBaseMultitenant.AppHos
 const appHostProject = path.join(appHostDirectory, 'ArquitecturaBaseMultitenant.AppHost.csproj');
 const ejecutar = promisify(execFile);
 export const api = 'https://localhost:7280';
+export const prefijoTemporal = 'mt-e2e-carga-';
 
 async function aspire(args, env = process.env) {
   try {
@@ -58,7 +59,7 @@ function crearOrden(listo) {
 export async function levantarEntorno({ build = true } = {}) {
   const { stdout } = await aspire(['ps', '--format', 'Json', '--non-interactive']);
   if (JSON.parse(stdout).length !== 0) throw new Error('Hay un AppHost activo; no se puede ocupar su puerto ni detenerlo.');
-  const carpeta = await mkdtemp(path.join(os.tmpdir(), 'arquitecturabase-carga-'));
+  const carpeta = await mkdtemp(path.join(os.tmpdir(), prefijoTemporal));
   const listo = path.join(carpeta, `mt-e2e-${randomUUID()}.ready`);
   let arrancado = false;
   let apagado = false;
