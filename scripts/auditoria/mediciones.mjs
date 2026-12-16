@@ -43,6 +43,9 @@ export function navegador({chrome,axe,muestras},recorridos) {
     ['A12.3','Se midió la portada. Faltan los recorridos completos de los perfiles en ambos anchos e idiomas.'],
     ['A12.4','La portada sola no acredita los ciclos de navegación, memoria y latencia.'],
   ].map(([id,motivo])=>({id,motivo,fuente,estado:'pendiente'}));
+  const portadaCompleta = muestras.length===4 && [390,1440].every(width=>['es-AR','en-US'].every(idioma=>
+    muestras.some(m=>m.width===width && m.idioma===idioma && m.foco && m.violaciones.length===0)));
+  if (portadaCompleta) casos.find(c=>c.id==='A12.2').esperaTeclado=true;
   casos.find(c=>c.id==='A12.4').esperaPerfil=true;
   if (recorridosCompletos(muestras,recorridos)) {
     const caso=casos.find(c=>c.id==='A12.3');

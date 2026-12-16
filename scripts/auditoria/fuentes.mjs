@@ -152,10 +152,28 @@ function detalle(nombres, estados, pendiente) {
     nombres.map((n,i)=>estados[i]+' · '+n).join(' · ');
 }
 
+function tecladoCompleto(filas) {
+  return Array.isArray(filas) && filas.length===4 && [390,1440].every(width=>['es-AR','en-US'].every(idioma=>
+    filas.some(m=>m?.width===width && m.idioma===idioma && Number.isSafeInteger(m.controles) && m.controles>0 &&
+      [m.ida,m.vuelta,m.nombres,m.foco].every(n=>n===m.controles) && m.violaciones===0 &&
+      m.busqueda===true && (width!==390 || m.menu===true))));
+}
+
 // El perfil v1 conserva los resultados por método en el motivo. Exigir la fila completa
 // permite releer cortes archivados sin aceptar una omisión, un resumen parcial u otra prueba.
 export function sumarEnsayos(automaticos, manuales) {
   const filas = [...automaticos];
+  const accesibilidad = manuales.filter(c=>c.id==='A12.2');
+  if (accesibilidad.some(c=>c.ensayo==='teclado-portada' || c.ensayo==='teclado-privado') &&
+      !filas.some(c=>c.id==='A12.2')) {
+    filas.push({id:'A12.2',estado:'pendiente',fuente:'Chrome',motivo:'Falta la medición automática de portada del corte.'});
+  }
+  const portada = filas.findIndex(c=>c.id==='A12.2' && c.estado==='pendiente' && c.esperaTeclado===true);
+  if (portada>=0 && accesibilidad.some(c=>c.ensayo==='teclado-privado' && ['cumple','falla'].includes(c.estado)) &&
+      accesibilidad.some(c=>c.ensayo==='teclado-portada' && c.estado==='cumple' && tecladoCompleto(c.teclado))) {
+    filas[portada] = {...filas[portada], estado:'cumple', esperaTeclado:false,
+      motivo:'Portada sin infracciones automáticas y con primer foco visible en los dos anchos e idiomas. Recorrido de teclado verificado por separado.'};
+  }
   for (const [id,[ensayo,pendiente]] of ensayos) {
     const pruebas = manuales.filter(c=>c.id===id && c.estado==='cumple');
     if (!pruebas.length) continue;

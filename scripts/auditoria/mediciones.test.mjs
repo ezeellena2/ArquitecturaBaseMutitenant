@@ -36,6 +36,10 @@ test('A12.3 exige las cuatro combinaciones por recorrido y la relectura de la ed
       {...base,flujo:'edicion',http:200,lectura:200,persistido:true,api:true}];
   });
   const estado=(filas,portada=datos)=>navegador(portada,filas).casos.find(c=>c.id==='A12.3').estado;
+  const teclado=filas=>navegador({...datos,muestras:filas}).casos.find(c=>c.id==='A12.2').esperaTeclado;
+  assert.equal(teclado(muestras),true);
+  for (const cambio of [{foco:false},{violaciones:['label']},muestras[1]])
+    assert.ok(!teclado(muestras.with(0,{...muestras[0],...cambio})));
   assert.equal(estado(matriz),'cumple');
   assert.equal(estado(matriz.slice(1)),'pendiente');
   assert.equal(estado(matriz.with(0,matriz[1])),'pendiente');

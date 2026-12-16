@@ -3,6 +3,26 @@ import assert from 'node:assert/strict';
 import { leerPruebas, controlesCI, integracion, cobertura, extraer, sumarEnsayos } from './fuentes.mjs';
 import { zipSync, strToU8 } from 'fflate';
 
+test('el teclado de portada complementa el primer foco sin aprobar la interfaz privada', () => {
+  const id = 'A12.2';
+  const inicial = {id, estado:'pendiente', esperaTeclado:true, fuente:'navegador.json'};
+  const privado = {id, estado:'falla', ensayo:'teclado-privado', motivo:'Menú de cuenta'};
+  const filas = [390,1440].flatMap(width=>['es-AR','en-US'].map(idioma=>({
+    width,idioma,controles:8,ida:8,vuelta:8,nombres:8,foco:8,busqueda:true,menu:width===390,violaciones:0,
+  })));
+  const juntar = (teclado,otros=[privado])=>sumarEnsayos([inicial],[
+    {id,estado:'cumple',ensayo:'teclado-portada',teclado},...otros]);
+  assert.deepEqual(juntar(filas).map(c=>c.estado),['cumple','cumple','falla']);
+  assert.equal(juntar(filas,[])[0].estado,'pendiente');
+  const publica={id,estado:'cumple',ensayo:'teclado-portada',teclado:filas};
+  assert.ok(sumarEnsayos([], [publica]).some(c=>c.estado==='pendiente'));
+  assert.ok(sumarEnsayos([{...inicial,estado:'falla'}], [publica,privado]).every(c=>c.estado!=='pendiente'));
+  assert.equal(juntar(filas.with(0,filas[1]))[0].estado,'pendiente');
+  for(const cambio of [{foco:7},{vuelta:7},{nombres:7},{menu:false},{busqueda:false},{violaciones:1},{controles:0}])
+    assert.equal(juntar(filas.with(0,{...filas[0],...cambio}))[0].estado,'pendiente');
+  assert.equal(inicial.estado,'pendiente');
+});
+
 test('el ensayo de convivencia complementa solo la integración aprobada y conserva los dos orígenes', () => {
   const id = 'A07.3';
   const nombres = ['A_previous_binary_releases_the_primary_use_without_deleting_a_retained_copy',
