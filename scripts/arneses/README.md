@@ -18,6 +18,8 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 ## Reglas del cambio
 
+El front tiene su propio [hook](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/hooks/pre-commit) y [control](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/reglas/cambio.mjs). En ese repo, usá `node scripts/reglas/cambio.mjs` o agregá `--ultimo` para revisar el último commit. El coordinador usa ese mismo módulo sobre la reserva. En GitHub buscá **CI → Summary → Reglas del cambio del front**. La [guía de los dos repos](../../docs/guides/reglas-del-cambio.md) explica qué se comprueba antes del commit y qué requiere ejecutar las pruebas.
+
 El [hook de commit](../hooks/pre-commit) lee el índice de Git, incluso con un commit parcial. En los tickets, `revisar`, `verificar` y `entregar` usan los archivos modificados de la reserva contra HEAD, incluidos los nuevos sin agregar. En CI se compara HEAD con su primer padre, que en un PR es la base del merge. El análisis usa Node y Git sin compilar, invocar modelos ni iniciar servicios.
 
 **Dónde ver los hallazgos.** En la terminal del commit o del ticket aparece cada error o aviso con archivo, línea y ficha. En GitHub abrí **Actions → Compilar y probar → corrida → Summary → Reglas del cambio**. El detalle también queda en **Compilar y tests rápidos → Revisar reglas del cambio**. Cada aviso indica qué revisar. Un error impide continuar.

@@ -256,6 +256,26 @@ test('prepara sin tomar, reserva de a uno y protege cambios de otra sesión', as
   await ejecutar(['liberar',key]);
 });
 
+test('el arnés del front recibe solo la reserva y compara con HEAD, incluso con archivos nuevos', async t => {
+  const {ejecutar,poner} = await entorno(t);
+  await poner('front/scripts/reglas/cambio.mjs',`
+    export const describir = h => h.real;
+    export function revisarCambio(raiz, archivos) {
+      const a = archivos.find(a=>a.ruta.endsWith("RolePage.tsx"));
+      const b = archivos.find(a=>a.ruta.endsWith(".test.tsx"));
+      if (archivos.length !== 2 || !a.diff.includes("-export const a = 2") || b.diff || !b.texto.includes("nuevo")) throw Error("Alcance incorrecto");
+      return [{real:"Hallazgo en la reserva", aviso:!a.texto.includes("fetch")}];
+    }
+  `);
+  await poner('front/src/ajeno.ts','fetch(url)');
+  await ejecutar(['iniciar',key,ui,uiTest]);
+  await poner(ui,'fetch(url)');
+  await poner(uiTest,'// nuevo');
+  await assert.rejects(ejecutar(['revisar',key]),/Hallazgo en la reserva/);
+  await poner(ui,'export const a = 3;');
+  assert.match(await ejecutar(['revisar',key]),/Hallazgo en la reserva/);
+});
+
 test('las reglas revisan solo el cambio reservado y alcanzan archivos nuevos sin agregar al índice', async t => {
   const {ejecutar, poner} = await entorno(t);
   const nuevo = 'back/src/App.Infrastructure/Nuevo.cs';

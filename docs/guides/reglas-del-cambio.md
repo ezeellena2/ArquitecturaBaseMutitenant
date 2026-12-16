@@ -1,12 +1,25 @@
 # Arneses del cambio
 
-Antes de guardar un commit del backend, Git ejecuta un control automático sobre los archivos que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 32 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio sobre lo que preparaste. Hay controles para [32 temas del back](#los-32-temas-del-back) y [15 del front](#los-15-temas-del-front). Cada hallazgo indica el archivo, la línea, qué corregir y dónde leer la regla.
+
+## Qué falta comprobar
+
+Cada ficha tiene al menos un control automático. Una sola ficha puede reunir varias obligaciones. Por ejemplo, el arnés reconoce una escritura directa en `AuditEntries`. Para comprobar si el historial ocultó el correo de la persona hay que mirar qué quedó guardado después de la operación.
+
+| Qué querés saber | Dónde comprobarlo |
+|---|---|
+| ¿Introduje una llamada prohibida o quité una protección reconocible? | El arnés revisa el cambio preparado antes del commit. |
+| ¿Una persona puede leer datos ajenos o repetir un cobro al reintentar? | Probá la operación con dos organizaciones, permisos revocados y pedidos simultáneos. |
+| ¿La consulta sigue siendo económica al crecer los datos? | Medí consultas y planes de ejecución con volumen representativo. |
+| ¿El cambio tiene sentido para quien usa la pantalla? | Revisá el flujo real, la accesibilidad, los textos y el diseño en el navegador. |
+
+Para ubicar controles pendientes en el back, buscá `ningún test` en las tablas de las [fichas](../rules/README.md). Es una marca de revisión manual. Una misma fila puede reunir más de un caso y tener cobertura parcial en otro control. Para decidir qué automatizar primero, priorizá el aislamiento, los permisos, los reintentos y el tratamiento de datos personales.
 
 ## Qué pasa cuando hacés un commit
 
 ```mermaid
 flowchart TD
-  A["Preparás un cambio"] --> B{"¿Tocaste código, recursos, tests o documentación del back?"}
+  A["Preparás un cambio"] --> B{"¿Tocaste un archivo que revisa el arnés de ese repo?"}
   B -->|No| C["Sigue el resto del commit"]
   B -->|Sí| D["El arnés lee el cambio preparado"]
   D --> E{"¿Hay errores?"}
@@ -27,13 +40,14 @@ flowchart TD
 
 **Si solo cambiaste una traducción**, también se ejecuta el control. Compara las claves que agregaste, editaste o quitaste con su pareja en el otro idioma. Una traducción que todavía no preparaste en Git queda fuera del commit.
 
-**Si preparaste solo documentación**, el hook también corre. Compara las versiones de los archivos `.md` y `.mdx` de `docs/`. No compila la solución ni genera el sitio. Las pruebas en `tests/` tienen controles propios y quedan fuera de la búsqueda de copias de producción.
+**Si preparaste solo documentación del back**, el hook también corre. Compara las versiones de los archivos `.md` y `.mdx` de `docs/`. Las pruebas en `tests/` tienen controles propios y quedan fuera de la búsqueda de copias de producción. En el front, un cambio exclusivo de documentación salta el control rápido.
 
 | Momento | Qué entra | Dónde lo ves |
 |---|---|---|
 | Antes del commit, con el [hook instalado](../../scripts/hooks/README.md) | Lo preparado en Git | Terminal del commit |
 | Ticket individual, al revisar, verificar o entregar | Cambios de la reserva respecto de HEAD, incluidos archivos nuevos sin agregar | Salida del coordinador |
-| GitHub Actions | Diferencia del commit con su primer padre | **Compilar y probar → Summary → Reglas del cambio** |
+| GitHub Actions del back | Diferencia del commit con su primer padre | **Compilar y probar → Summary → Reglas del cambio** |
+| GitHub Actions del front | Diferencia del commit con su primer padre | **CI → Summary → Reglas del cambio del front** |
 
 En GitHub también podés abrir **Compilar y tests rápidos → Revisar reglas del cambio**. Si el error frenó el commit localmente, todavía no hay una corrida de ese cambio en GitHub.
 
@@ -49,7 +63,48 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
-## Los 32 temas
+## Los 15 temas del front
+
+El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/hooks/pre-commit) usa el TypeScript instalado en el proyecto para leer los archivos `.ts` y `.tsx` modificados dentro de `src/`. Excluye los contratos generados. Para cada JSON de traducciones del núcleo o de un módulo, compara las claves tocadas con el otro idioma del mismo índice o commit. La prueba global de paridad revisa el conjunto completo.
+
+| Ficha del front | Qué frena el commit | Qué queda por comprobar |
+|---|---|---|
+| [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature o cruzar módulos por alias o ruta relativa | Que la dependencia compartida tenga un dueño claro |
+| [Personal](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/personal.md) | Importar una feature de Empresa desde Personal o al revés | Que cambiar de acceso separe datos, caché y acciones |
+| [Accesos y permisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesos-y-permisos.md) | Decidir con `user.roles.includes(...)` | Revocar permisos y comprobar ruta, menú y respuesta de la API |
+| [Datos y API](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/datos-y-api.md) | Usar `fetch` directo fuera de la capa de API, acceder a `localStorage` fuera de los adaptadores o configurar sondeo periódico con un intervalo numérico | Cancelación, reintentos, contrato y cambio de organización |
+| [Errores](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/errores.md) | Buscar palabras en `error.detail` con `includes` o construir `new ApiError` fuera de la capa de API | Mensaje y recuperación según el código devuelto |
+| [Formatos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formatos.md) | Usar `toFixed` o `new Date` fuera de los formatos y el tiempo compartidos | Zona, moneda y valores vacíos en pantalla |
+| [Teléfonos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/telefonos.md) | Usar un input de tipo `tel` fuera de `PhoneField` | Número enmascarado, cambio de país y error del servidor |
+| [Formularios](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formularios.md) | Fijar un `maxLength` numérico en un área o módulo o usar una fecha HTML cruda | Que un error o un conflicto conserve lo escrito |
+| [Paginado y listados](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/paginado-y-listados.md) | Llamar a `useInfiniteQuery` fuera de `useCursorList` | Cambio de filtro, última página y respuestas fuera de orden |
+| [Textos y traducciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/textos-y-traducciones.md) | Escribir texto visible directamente en JSX o cambiar una clave sin su pareja en español e inglés | Plurales, contexto y vocabulario en ambos idiomas |
+| [Pantallas y UI](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/pantallas-y-ui.md) | Importar las pestañas fuera de `Page`, `SidePanel` e `ImportReview` | Comparación con el tablero aprobado |
+| [Accesibilidad](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesibilidad.md) | Usar `onClick` en `div` o `span`, crear un archivo `pages/*Page.test.tsx` sin axe o retirar su comprobación | Foco, teclado y contraste reales. El control reconoce las llamadas, el test las ejecuta |
+| [Responsive](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/responsive.md) | Declarar las columnas de `DataTable` en el JSX con valores literales y sin exactamente una columna `primary` | Las columnas calculadas se validan al renderizar. Probar los anchos 320, 390, 768 y 1440 px |
+| [Tests](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/tests.md) | Dejar `.only` o `.skip` en un caso o grupo. Un `setTimeout` con plazo numérico solo avisa | Que la prueba falle cuando se rompe la conducta |
+| [Duplicación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/duplicacion.md) | Repetir 100 tokens de producción dentro de los archivos modificados | La prueba global busca también copias contra archivos intactos |
+
+### Ejemplo de una pantalla de roles
+
+Agregaste una acción y preparaste la pantalla, el test y el texto en español. La traducción inglesa quedó sin preparar. Si hacés el commit, el arnés te muestra la clave que falta. El aviso de la prueba permite continuar.
+
+```mermaid
+flowchart TD
+  A["Preparás el cambio en Roles"] --> B["El arnés lee el índice de Git"]
+  B --> C["Falta la clave en inglés"]
+  B --> D["El test espera 140 ms"]
+  C --> E["Error · prepará los dos idiomas"]
+  D --> F["Aviso · revisá si podés esperar una señal"]
+  E --> G["Volvé a intentar el commit"]
+  G --> H["Probá guardar con y sin permiso"]
+  style E fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style F fill:#fef3c7,stroke:#b45309,color:#78350f
+```
+
+Desde la raíz del front podés repetir el control con `node scripts/reglas/cambio.mjs` o comprobar el último commit con `node scripts/reglas/cambio.mjs --ultimo`. En otro clon, activá los hooks con `git config core.hooksPath scripts/hooks` después de instalar las dependencias. En tickets se revisan los cambios de la reserva contra HEAD. Una traducción ajena a la reserva se toma de HEAD.
+
+## Los 32 temas del back
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 

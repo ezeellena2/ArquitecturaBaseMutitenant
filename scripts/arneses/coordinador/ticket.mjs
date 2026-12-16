@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile, unlink, copyFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { STATUS } from '../../../.github/bot/config.mjs';
 import { git } from '../comun/git.mjs';
@@ -138,6 +138,9 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion) {
 
 async function inspeccionarCambios(roots, cambios) {
   const errores = [], textos = [], avisos = [], recursos = [];
+  const modulo = join(roots.front,'scripts/reglas/cambio.mjs');
+  const fuentes = [];
+  const conReglas = existsSync(modulo);
   const codigos = lectorDeCodigos(roots.back,'HEAD');
   const copias = detectorDeCopias();
   const hash = createHash('sha256');
@@ -150,12 +153,15 @@ async function inspeccionarCambios(roots, cambios) {
     hash.update(JSON.stringify([ruta,bytes?.length ?? -1]));
     if (bytes) hash.update(bytes);
     const documento = repo === 'back' && esDocumento(rel);
-    const diff = await git(roots[repo],['--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color',documento ? '-U9999999' : '-U0','HEAD','--',rel]);
+    const front = conReglas && /^front\/src\/(?:.*\.tsx?|(?:modules\/[^/]+\/)?locales\/[^/]+\/[^/]+\.json)$/.test(ruta);
+    const contexto = documento || front;
+    const diff = await git(roots[repo],['--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color',contexto ? '-U9999999' : '-U0','HEAD','--',rel]);
     const lineas = diff.split('\n');
     const agregado = diff ? lineas.filter(l=>l.startsWith('+') && !l.startsWith('+++ ')).map(l=>l.slice(1)).join('\n')
       : bytes && !bytes.includes(0) ? bytes.toString() : '';
     if (/^(?:<<<<<<< |=======\r?$|>>>>>>> )/m.test(agregado)) errores.push('Conflicto sin resolver en '+ruta);
-    errores.push(...revisarLineas(ruta,agregado));
+    if (front) fuentes.push({ruta:rel,texto:bytes?.toString() ?? null,diff});
+    else errores.push(...revisarLineas(ruta,agregado));
     if (repo === 'back' && esRecurso(rel)) recursos.push({archivo:rel,despues:bytes?.toString() ?? ''});
     if (repo === 'back' && bytes && rel.endsWith('.cs')) {
       const catalogo = rel.startsWith('src/') ? await codigos(agregado) : undefined;
@@ -170,6 +176,11 @@ async function inspeccionarCambios(roots, cambios) {
       errores.push(...revisarEnlaces(roots,nombre,bytes.toString(),nuevos));
     } else if (ruta.endsWith('.md') && existe) errores.push(...revisarEnlaces(roots,nombre,bytes.toString()));
     textos.push(agregado, ...lineas.filter(l=>l.startsWith('-')));
+  }
+  if (fuentes.length) {
+    const reglas = await import(pathToFileURL(modulo).href);
+    for (const h of reglas.revisarCambio(roots.front,fuentes))
+      (h.aviso ? avisos : errores).push(reglas.describir(h));
   }
   for (const h of await revisarRecursos(roots.back,recursos)) errores.push(describir(h));
   if (errores.length) throw new Error(errores.join('\n'));
