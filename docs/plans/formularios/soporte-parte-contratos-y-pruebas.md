@@ -1,0 +1,104 @@
+# Soporte · Contratos y pruebas de los nueve hallazgos
+
+**Estado:** pendiente · Parte de la [especificación de Soporte](soporte.md), con las mismas dependencias y cierre. Trabajo de diseño y contrato previo a implementar. H1–H9 son controles de S1–S7, no etapas adicionales. La [revisión](../2026-12-16-revision-soporte.md#contraste-de-los-nueve-hallazgos) identifica el código que motiva cada cambio.
+
+## Antes de cerrar Diseño y K1
+
+### H1 · Inaccesibilidad y eliminación en Jira · B2/F2, B3/F3 y B6/F6
+
+Separar en lista y detalle el estado de negocio de la disponibilidad del vínculo externo. K1 agrega `jiraAccess` con valores `available` y `unverified`, junto con las acciones permitidas por el servidor. Un 404 remoto no cambia por sí solo el estado del ticket, la fecha de cierre ni la posibilidad de purga. El 404 de la API local por falta de visibilidad mantiene su significado.
+
+| Evidencia | Resultado durable | Qué ve la persona |
+|---|---|---|
+| 404 puntual, pérdida de permisos o vínculo contradictorio | Marcar acceso sin verificar, conservar la copia y pendientes. Suspender despacho, transiciones, borrado y purga de ese caso. Una caída transitoria sigue el reintento normal. | Último estado conocido y aviso de verificación pendiente. Sin acciones que necesiten Jira ni borrado. |
+| Vuelve el acceso | Contrastar sitio, proyecto, id externo estable, organización y pedido. Recuperar historial y conciliar cada efecto de resultado desconocido antes de reanudar los faltantes en orden. | Desaparece el aviso al validar. No nace otro pedido. |
+| Eliminación acreditada | Exigir evento de eliminación autenticado y vinculado al id correcto o confirmación documentada del proveedor verificada por Plataforma. Cerrar pendientes con resultado explícito y resolver los inciertos antes de habilitar retención. | `deleted`, sin nuevas respuestas. La limpieza local respeta las obligaciones abiertas. |
+
+El consumidor de Soporte revalida por señal o reintento identificado. Si persiste la duda, el operador autorizado de Plataforma concilia con motivo, evidencia, versión y auditoría. Usar el procedimiento operativo de E10, sin inventar una facultad de administrador de organización. Registrar `SecurityEvent` antes de entrar al ámbito. Ni el paso del tiempo ni varios 404 equivalen a prueba de borrado.
+
+**Prueba.** Con dos hosts y una respuesta ya aceptada en Jira cuyo acuse se perdió, simular 404, vencer retención y recuperar permisos. Sigue la misma fila, el comentario aparece una vez y sale solo lo faltante. Repetir con un caso Sistema, eliminación confirmada y reasignación de clave. El proceso de limpieza debe volver a comprobar el estado bajo bloqueo.
+
+### H2 · Novedades después del cierre · B2/F2 y B6/F6
+
+La ventana de confirmación determina si se puede contestar «¿Se arregló?». La recepción de cambios de Jira dura mientras exista el vínculo local, incluso para una mejora cerrada, un problema confirmado o uno con plazo vencido.
+
+1. **Entrada.** Preparar en el despliegue del proveedor un [webhook administrativo firmado de Jira Cloud](https://developer.atlassian.com/cloud/jira/platform/webhooks/) para cambios de incidencia y comentarios de SOP. Acotar en origen al despliegue mediante etiqueta técnica adicional. Si el filtro no separa instalaciones para algún evento, exigir una señal mínima del proveedor antes de habilitarlo. Validar en K0 permisos de administración, alcance efectivo y eventos disponibles. No ampliar el token de servicio ni registrar un webhook por organización. Probar qué datos entrega el sitio compartido y descartar en el borde cualquier contenido interno o de otra instalación.
+2. **Contrato técnico.** `POST /webhooks/helpdesk/jira` como `WhatsAppWebhookController`, con `[InstalledModuleRoute]`, fuera de sesiones Business. Limitar bytes y tasa. Verificar firma sobre bytes originales antes de interpretar. Sin logs del cuerpo, títulos, notas ni datos personales. Firma inválida, 401. Cuerpo inválido, 400. Exceso de tamaño o tasa, 413 o 429. Aceptar con 204 solo tras admisión durable, deduplicación o descarte definitivo de evento ajeno. Si falla la persistencia devolver 503. El remitente nunca elige organización.
+3. **Destino.** Índice técnico de Plataforma por sitio, proyecto e id inmutable con referencia opaca al vínculo y generación. Alimentarlo desde el outbox del alta, conservando la autoridad del pedido en su base operativa. Si la señal llega antes del vínculo, la confirmación del alta agenda lectura de recuperación. En traslado, diferir hasta resolver titular vigente. Revalidar el vínculo bajo RLS antes de leer comentarios, publicar o enviar. No transmitir el payload a las colas.
+4. **Reconstrucción.** La señal despierta un turno acotado. Leer el [historial paginado de Jira](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-changelog-get) y los comentarios completos. Resolver categorías de los estados del historial, con sus ids y fechas. Procesar en orden y deduplicar cada transición por id de cambio y cada publicación por comentario y revisión. Una edición de un comentario ya público no cuenta como publicación nueva. La primera incorporación de `#cliente` sí lo publica. Conservar huecos recuperables si falta una página o no se puede resolver una categoría. Una foto del estado final no reconstruye un cierre y una reapertura intermedios.
+5. **Recuperación sin tráfico humano.** Conservar cursor con solapamiento y registro de fallos por ticket. Al arrancar, reactivar, recuperar permisos o detectar una interrupción, conciliar desde el último corte completo. Para una señal perdida sin indicio, incorporar a la pasada diaria de retención una conciliación incremental por despliegue, solo con vínculos conservados, antes de purgar. Consultar cambios por páginas y campos mínimos, con filtro del despliegue, sin recorrer organizaciones vacías. Repartir por turnos solo el trabajo comprobado. No buscar pendientes de la cola por reloj. Sin vínculos, cero llamadas a Jira. Medir aparte esta recuperación y comprobar el costo con cientos de organizaciones.
+6. **Avisos.** Agrupar hechos aún pendientes del mismo caso, episodio, destinatario, período y canal. Cerrar el grupo al despachar y conservar qué hechos cubrió. Una respuesta posterior tiene su propia identidad aunque pertenezca al mismo episodio. Reabrir inicia otro episodio. Una edición, retirada o nota interna no genera un WhatsApp. Aplicar D4 y preferencias vigentes antes de salir. Un hecho ya entregado no se vuelve a enviar al recuperar.
+
+**Prueba.** Sin abrir la app ni tener otros tickets abiertos, provocar respuesta tardía, resolución y reapertura entre lecturas. Repetir con webhook duplicado, desordenado y ausente, permiso perdido y traslado. Verificar ambos cambios, una entrega por grupo, otra ante una respuesta posterior y cero divulgación de notas internas. Probar también la recuperación previa a la purga. Un webhook perdido puede demorar el aviso hasta la conciliación. No prometer entrega inmediata ni reconstruir contenido retirado que el proveedor ya no devuelve.
+
+### H3 · Período de membresía · S1–S7
+
+Consumir la autoridad de [N1](n1-bandeja.md) antes de K1. Resolver `MembershipPeriodId` y generación en servidor. Incluirlos en destinatarios, entregas, preferencias, seguimiento, acuses, propuestas, autorizaciones de subida y reproducción, enlaces, cursores privados y estado del front. No usar la fecha de ingreso ni pedir el período en el formulario. Mantener estable la identidad de los efectos externos ya realizados. Un reingreso no habilita duplicarlos.
+
+Distinguir suspensión temporal, que impide operar mientras dura, de fin de pertenencia, que cierra el período. Revalidar antes de aceptar, ejecutar, mostrar y enviar. Cerrar entregas cancelables, conservar los resultados inciertos para conciliación y descartar respuestas de la sesión anterior. Las referencias viejas no se reasignan por teléfono, correo, usuario ni miembro.
+
+**Prueba.** Quitar y reinvitar a la misma cuenta en la misma organización con una propuesta, una carga y un aviso diferidos. No reactivar botones, permisos temporales, destinatarios, preferencias ni acuses anteriores, aun con el mismo rol. Probar también suspensión y vuelta sin reemplazar el período. El acceso al historial de negocio se decide aparte en [D5](#d5-historial-al-volver-a-la-organización).
+
+### H4 · Proyección de Sistema · B6/F6 y H8
+
+Generar en el ámbito de la organización solo referencia opaca, fecha, estado y resumen seguro de D2. Reservar a Plataforma cualquier diagnóstico técnico, traza, categoría, ruta y tipo de excepción. Mantener separadas las claves técnicas de agrupación. Construir la búsqueda y la ordenación desde los campos visibles antes de filtrar, paginar, calcular totales, agrupar, emitir SSE o exportar. No alimentar el título, la descripción ni el índice empresarial con diagnóstico. Aplicar el mismo criterio a comentarios de recurrencia, archivos y avisos.
+
+**Prueba.** Sembrar una palabra única solo en el diagnóstico. Como lector total, comparar búsqueda, orden, conteos, filtros, sugerencias, exportaciones, IA, reportes y MCP con el mismo escenario sin esa palabra. Ningún resultado, diferencia de totales ni error debe permitir inferirla. La inspección técnica de Plataforma exige su propio permiso.
+
+## Controles del contrato y la verificación
+
+### H5 · Acuse de novedades · B2/F2
+
+La cabecera identifica el corte de lectura y el último acuse del participante. Cada página de mensajes lleva el mismo corte y un cursor vinculado a caso, período y lector. Entregar una referencia opaca de acuse solo hasta la última revisión consecutiva cubierta por cabecera y novedades entregadas. Incluir ediciones de mensajes antiguos, aunque queden fuera de la primera página. Un cambio solo de estado puede acreditarse con la cabecera. No exigir recorrer el historial ya leído.
+
+El panel solo manda `PUT requests/{id}/seen` con `seenRevision` y `receipt` después de mostrar el tramo correspondiente. No adelantar la marca si falla la carga o hay un hueco. Validar la referencia y avanzar bajo bloqueo hasta el máximo acreditado. Un acuse anterior válido es inocuo (204), uno futuro o incoherente da 409 y una referencia ajena da 404. Una revisión posterior queda pendiente. Actualizar la lista tras confirmar el acuse. Leer la campana, hacer una precarga o pedir un reporte no marca el caso.
+
+**Prueba.** Fallar la segunda página, editar un mensaje antiguo, recibir una novedad entre consultas y cruzar dos pestañas con respuestas invertidas. Intentar adelantar la revisión y reutilizar el acuse desde otra cuenta. Conservar todo lo aún no mostrado.
+
+### H6 · Video · B3/F3
+
+- **Repetir.** `POST videos` identifica una concesión por clave HTTP, objeto, actor, acceso, período y sesión. El 200 discrimina `granted` (id, clave, URL y vencimiento) de `verified` (referencia verificada sin URL). Repetir dentro del plazo devuelve permiso equivalente sobre el mismo objeto y vencimiento sin descontar otro cupo. No persistir la URL firmada. Vencida, 409 y opción de renovar.
+- **Renovar.** Mismo endpoint con clave nueva y `previousGrantId`. Revalidar autorización, confirmar primero si el cierre anterior se aplicó y serializar la sustitución. Si ya existe un objeto íntegro, devolver 200 con referencia ya verificada y sin URL de carga. En caso contrario emitir una concesión nueva, contarla una vez, inhabilitar el vínculo de la anterior y reiniciar bloques sobre una clave de objeto distinta. Al vencer durante la carga, seguir esta misma secuencia. Un 409/412 del almacenamiento exige cotejar versión, tamaño e integridad. Nunca heredar bloques de otra clave. La limpieza de abandonos corresponde al núcleo.
+- **Reproducir.** Mantener la doble autorización y cabeceras del núcleo. Si el flujo no permite posicionarse, extender el puerto común para lectura parcial nativa del objeto inmutable. Responder 206 con rango y longitud exactos o 416 para rango inválido. No cargar primero el archivo completo en memoria o disco. Probar con un doble no posicionable que cuente bytes y posteriormente con el proveedor de desarrollo autorizado.
+
+**Prueba.** Cortar después de subir y antes de recibir confirmación. Repetir, renovar dos veces en paralelo, vencer a mitad de bloque y retirar acceso entre rangos. Comprobar un solo vínculo final, cuota por concesión efectiva, limpieza de huérfanos y rechazo del permiso anterior aunque se vuelva a la misma organización.
+
+### H7 · Entrada de Plataforma · B1/F1 y B7/F7
+
+Aplicar [0038](../../decisions/0038-whatsapp-de-atencion.md) y [0049](../../decisions/0049-precisiones-whatsapp-y-asistente.md). Con «Atiende consultas» apagado conservar el bot de ingreso. Con consultas activas y chat tomado, respetar al operador. Solo con atención automática, Soporte disponible y elección explícita, iniciar D3. Revalidar el dueño del turno al confirmar. Un mensaje entrante tiene una única resolución por número e id de mensaje, también frente a botones viejos de Formularios. La opción de consultas no gobierna los avisos salientes de D4.
+
+**Prueba.** Sin conexión configurada o módulo apagado, ocultar Soporte y conservar ingreso y demás canales. Con configuración parcial, fallar validación del arranque. Con Jira temporalmente caído y configuración válida, aceptar localmente y recuperar sin duplicados. Apagar en una organización durante una propuesta, tomar el chat con un operador y probar el mismo mensaje en dos copias. No aceptar una propuesta vieja al reactivar.
+
+### H8 · Matriz de acceso para K1
+
+Cada fila aplica a los métodos de la [tabla HTTP](soporte.md). La propuesta siempre termina en confirmación humana. Separar el acceso de una integración con roles propios del usuario que creó la credencial.
+
+| Ruta o capacidad | Sesión humana | Asistente y reportes | MCP |
+|---|---|---|---|
+| GET limits | Empresa habilitada | Datos para preparar | Sin herramienta técnica de UI |
+| GET requests, detalle y messages | Visibilidad del caso | Lectura autorizada sin acuse | Lectura de organización solo con permiso propio y proyección autorizada. Sin «Míos» ni identidad prestada |
+| GET similar | Solo compartidos admitidos | Consulta para preparar | Sin adhesión ni sugerencias personales |
+| POST requests, joins, replies y confirmation | Autor o participante según acción | Preparar la acción aplicable | Excluir escrituras que exigen identidad humana. No crear como el titular de la credencial |
+| DELETE requests/{id} | Autor o permiso de borrado | Proponer y confirmar | Inventariar borrado de ajenos por permiso propio según 0074. Nunca por autoría prestada |
+| PUT seen y POST refresh | Lector humano | Sin efectos al consultar | Excluir acuses y controles de UI |
+| POST videos, playback y GET captures | Permiso temporal o lectura del vínculo | Sin permisos temporales del usuario | Sin sesión de reproducción delegada |
+| GET/PUT settings | Plataforma | Propuesta de ajustes en ese acceso | Fuera de Business |
+| Webhook y propuesta del chat | Integración autenticada o identidad del canal | Propuesta de chat según D3 | Sin exposición como operaciones de credencial |
+| Dataset de Soporte | Alcance del lector | Agregados autorizados en solo lectura | Aplicar identidad propia, D1 y D2 antes de agregar |
+
+K1 registra ruta exacta, permisos, actor, idempotencia y cada writer habilitado o motivo de exclusión. Pasar `AssistantActionDeclarationTests`, `CapabilityCoverageTests` y `McpDocumentationTests`. Probar descubrimiento, invocación por nombre sin descubrimiento, revocación y exportación con credenciales de distinto alcance. Una credencial sin lectura total no hereda privados ni siquiera si su creador es el autor.
+
+### H9 · Descubrimiento del plan · K0
+
+Registrar la clave `soporte`, la spec y esta parte, futuro plan, manifiesto, tableros aprobados y recorridos S1–S7 en el índice común previsto por [N0](n0-cimientos.md). Confirmar qué reconoce el arnés ya instalado antes de extenderlo. S1–S7 son recorridos de una sola spec. No modificar el detector desde esta revisión.
+
+**Prueba prevista.** Con una copia válida verificar el hallazgo de una spec principal y su parte, un plan y siete recorridos. Omitir por separado una referencia, una parte, un tablero y un recorrido, y comprobar que el control falla con la ruta exacta. Probar también cero resultados y colisión de claves. Hasta entonces, revisar la cobertura manualmente y no inferirla de un informe vacío.
+
+## D5 Historial al volver a la organización
+
+**Decisión de producto pendiente.** Una persona que salió vuelve a entrar en la misma organización. ¿Recupera en «Míos» los pedidos y conversaciones anteriores por su antigua autoría o seguimiento?
+
+- **Recomendado, iniciar un período nuevo sin acceso heredado.** Conservar el historial de la organización hasta su vencimiento. La persona solo accede por sus permisos actuales, por ejemplo a un abierto compartido como compañero o con lectura total. La autoría histórica no le devuelve privados, seguimiento, respuesta o confirmación.
+- **Alternativa, recuperar los pedidos propios anteriores.** La misma cuenta vuelve a ver y gestionar sus propios casos, incluidos privados, sin restaurar seguimientos previos. Favorece la continuidad, pero puede devolver información de una función que ya no ejerce.
+
+En ambas opciones, aplicar H3. Ninguna restaura avisos, preferencias, botones o autorizaciones temporales del período anterior. Suspender y reactivar dentro de un mismo período no constituye un reingreso.
