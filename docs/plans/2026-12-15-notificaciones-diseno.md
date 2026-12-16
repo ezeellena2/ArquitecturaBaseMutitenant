@@ -11,10 +11,13 @@ La referencia local es la [guía del lienzo](https://github.com/ezeellena2/Arqui
 | Pantallas | Decisión de producto | Alcance |
 |---|---|---|
 | 01–14 · N1–N3 | Aprobadas el 16/12/2026 | [N1](formularios/n1-bandeja.md#pantallas), [N2 con la pausa corregida en la 06](formularios/n2-escalamientos.md#pantallas) y [N3](formularios/n3-correo.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
-| 15–35 · N4–N6 | En revisión | 8 parejas de políticas, 5 de comunicados y 8 de campañas. Genérico, Nexobyte, Tower Travel y Del Sud en escritorio y teléfono. |
-| 36–61 · N7–N12 | Pendientes de presentación | Tercera y cuarta tandas. |
+| 15–35 · N4–N6 | Aprobadas el 16/12/2026 | [N4 · Políticas y aprobaciones](formularios/n4-politicas.md#pantallas), [N5 · Comunicados institucionales](formularios/n5-plataforma.md#pantallas) y [N6 · Campañas y preferencias](formularios/n6-clientes.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
+| 36–47 · N7–N9 | En revisión | 3 parejas de WhatsApp, 6 de eventos y secuencias y 3 de Asistente y MCP. Genérico, Nexobyte, Tower Travel y Del Sud en escritorio y teléfono. |
+| 48–61 · N10–N12 | Pendientes de presentación | Cuarta tanda. |
 
 La decisión de producto se consulta en las specs. El contador del Estudio refleja las anotaciones del navegador. El estado de programación se consulta por separado en el [programa](2026-12-15-notificaciones.md).
+
+**Para decidir en la pantalla 41 de N8.** En «Hora repetida», `NT-Calendario` y `M-NT-Calendario` ofrecen elegir la aparición y muestran Buenos Aires. La [regla de programación](../features/notificaciones-entrega.md#tiempo-y-programación-n2-n3-y-n8) toma el primer instante válido. La variante propuesta reemplaza la elección por un resumen de una sola ejecución. En Nueva York, el domingo 07/11/2027, una apertura excepcional a las 01:30 se ejecutaría a las 05:30 UTC y no se repetiría a las 06:30 UTC. La comparación queda pendiente de aprobación.
 
 ## Personas y datos de muestra
 

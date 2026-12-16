@@ -19,7 +19,11 @@ Una empresa con una sola administradora puede confirmar dentro de su límite. Pa
 
 ## Pantallas
 
-[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). Propuesta en el [lienzo separado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json), pendiente de aprobación. Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n04-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n04-telefono.json). El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n04-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n04-telefono.json).
+
+**Aprobación de producto del 16/12/2026.** Pantallas 15–22 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
+
+Pares aprobados en orden de recorrido · `Plat-NT-Politicas` / `M-Plat-NT-Politicas` · `NT-Politicas` / `M-NT-Politicas` · `NT-Plantillas` / `M-NT-Plantillas` · `NT-Plantilla` / `M-NT-Plantilla` · `Plat-NT-Plantillas` / `M-Plat-NT-Plantillas` · `NT-Aprobaciones` / `M-NT-Aprobaciones` · `Plat-NT-Aprobaciones` / `M-Plat-NT-Aprobaciones` · `NT-Ensayo` / `M-NT-Ensayo`.
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -163,4 +167,4 @@ Intentar bajar el mínimo heredado. Aprobar desde otro rol de la misma identidad
 
 ## Requisitos previos
 
-K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

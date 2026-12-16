@@ -19,7 +19,11 @@ Un público de cien mil contactos se prepara por páginas y puede perder integra
 
 ## Pantallas
 
-[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). Propuesta en el [lienzo separado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json), pendiente de aprobación. Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n06-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n06-telefono.json). El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n06-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n06-telefono.json).
+
+**Aprobación de producto del 16/12/2026.** Pantallas 28–35 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
+
+Pares aprobados en orden de recorrido · `NT-Publicos` / `M-NT-Publicos` · `NT-Campana` / `M-NT-Campana` · `NT-Campana-Revision` / `M-NT-Campana-Revision` · `NT-Consentimientos` / `M-NT-Consentimientos` · `NT-Importacion` / `M-NT-Importacion` · `NT-Suscripciones-Organizaciones` / `M-NT-Suscripciones-Organizaciones` · `NT-Baja` / `M-NT-Baja` · `NT-Dominio` / `M-NT-Dominio`.
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -169,4 +173,4 @@ Inés pertenece también a Delta. Verificar su lado Personal y un contacto exter
 
 ## Requisitos previos
 
-K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
