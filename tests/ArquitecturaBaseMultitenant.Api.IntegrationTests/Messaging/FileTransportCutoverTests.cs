@@ -22,7 +22,7 @@ using RabbitMQ.Client;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed class FileTransportCutoverTests
+public sealed partial class FileTransportCutoverTests
 {
     [Fact]
     public async Task File_cutover_script_checks_the_inventory_and_never_toggles_on_replay()

@@ -42,6 +42,9 @@ public sealed partial record QueuedMessageDefinition(
     /// </summary>
     public bool RetriesFailures { get; init; }
 
+    /// <summary>Solo para avisos cuyo consumidor vuelve a reclamar cada efecto de negocio en su propia tabla.</summary>
+    public bool IsDrainSignal { get; init; }
+
     /// <summary>El plazo más largo que admite <see cref="ExecutionTimeout"/>: un día, muy por debajo del tope de los timers.</summary>
     public static readonly TimeSpan MaxExecutionTimeout = TimeSpan.FromDays(1);
 

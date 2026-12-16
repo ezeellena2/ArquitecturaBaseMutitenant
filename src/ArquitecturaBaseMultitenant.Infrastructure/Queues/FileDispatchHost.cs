@@ -8,12 +8,12 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
-/// <summary>Suscripción de archivos y publicador del origen. La ruta de altas se decide en PostgreSQL.</summary>
+/// <summary>Un publicador por origen. Cada copia escucha solo las colas que puede consumir.</summary>
 internal sealed partial class FileDispatchHost(
     IConfiguration configuration, IHostEnvironment environment, IHostApplicationLifetime lifetime,
     DatabaseConnections database, QueuedMessageCatalog catalog, QueuedMessageRunner runner,
     IOptions<QueueOptions> options, TimeProvider clock, DispatchMetrics metrics,
-    ILogger<FileDispatchHost> logger) : IHostedService, IDisposable
+    IServiceProvider services, ILogger<FileDispatchHost> logger) : IHostedService, IDisposable
 {
     private readonly CancellationTokenSource _stop = new();
     private Task _running = Task.CompletedTask;
@@ -21,31 +21,51 @@ internal sealed partial class FileDispatchHost(
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var settings = FileDispatchSettings.Read(configuration, database);
+        var subscriptions = Subscriptions();
         if (environment.IsDevelopment())
-            await FileDispatchDevelopment.PrepareAsync(settings, configuration, cancellationToken);
+            await FileDispatchDevelopment.PrepareAsync(settings, configuration, subscriptions.Keys, cancellationToken);
 
         await settings.VerifyOriginAsync(cancellationToken);
-        _running = RunAsync(settings);
+        _running = RunAsync(settings, subscriptions);
     }
 
-    private async Task RunAsync(FileDispatchSettings settings)
+    private Dictionary<string, ushort> Subscriptions()
+    {
+        var queues = new Dictionary<string, ushort>(StringComparer.Ordinal) { ["files"] = 2 };
+        var additional = configuration["FileDispatch:AdditionalQueues"] ?? string.Empty;
+        foreach (var name in additional.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (name == QueuesRegistration.WorkQueueName)
+            {
+                queues[name] = checked((ushort)options.Value.WorkParallelMessages);
+                continue;
+            }
+            var listener = catalog.Listeners.SingleOrDefault(entry => entry.QueueName == name)
+                ?? throw new InvalidOperationException("Queue not registered on this host.");
+            queues[name] = listener.IsEnabled?.Invoke(services) == false ? (ushort)0 : checked((ushort)listener.MaxParallelMessages);
+        }
+        return queues;
+    }
+
+    private async Task RunAsync(FileDispatchSettings settings, IReadOnlyDictionary<string, ushort> subscriptions)
     {
         var token = _stop.Token;
         await using var source = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(settings.Receiver));
         var receiver = new DispatchReceiver(source, new DispatchMessageReader(catalog), runner, clock, options);
         var consumer = new DispatchSubscription(settings.Broker, metrics, clock);
         var publisher = new DispatchPublisher(settings.Publisher, settings.Origin, settings.Broker, clock, metrics);
-        var publish = publisher.RunAsync(token);
-        var receive = consumer.RunAsync(settings.Origin, "files", 2, receiver.ReceiveAsync, token);
-        // Un fallo definitivo de una mitad no puede quedar oculto por la espera indefinida de la otra.
-        await Task.WhenAny(publish, receive);
+        var tasks = new List<Task> { publisher.RunAsync(token) };
+        foreach (var (queue, concurrency) in subscriptions)
+            if (concurrency > 0)
+                tasks.Add(consumer.RunAsync(settings.Origin, queue, concurrency, receiver.ReceiveAsync, token));
+        await Task.WhenAny(tasks);
         if (!token.IsCancellationRequested)
         {
             TransportStopped(logger);
             lifetime.StopApplication();
             await _stop.CancelAsync();
         }
-        try { await Task.WhenAll(publish, receive); }
+        try { await Task.WhenAll(tasks); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception) { TransportStopped(logger); }
     }
@@ -62,6 +82,6 @@ internal sealed partial class FileDispatchHost(
         _stop.Dispose();
     }
 
-    [LoggerMessage(Level = LogLevel.Critical, Message = "File dispatch stopped unexpectedly. Stopping host.")]
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Message dispatch stopped unexpectedly. Stopping host.")]
     private static partial void TransportStopped(ILogger logger);
 }

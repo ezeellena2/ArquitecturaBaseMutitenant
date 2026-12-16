@@ -9,8 +9,8 @@ using NpgsqlTypes;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
-/// Receptor de archivos. Del broker solo se acepta la referencia al evento de la base asignada.
-/// Solo se repite el borrado idempotente de archivos ante una reserva vencida (ADR 0083).
+/// Receptor de entregas. Del broker solo se acepta la referencia al evento de la base asignada.
+/// Se repiten el borrado idempotente y las señales cuyo consumidor reclama los efectos por separado.
 /// </summary>
 internal sealed class DispatchReceiver(
     NpgsqlDataSource database, DispatchMessageReader reader, QueuedMessageRunner runner,
@@ -66,7 +66,7 @@ internal sealed class DispatchReceiver(
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            if (claim.Message is not DeleteStoredFiles) return new("review", true, Reject);
+            if (claim.Message is not DeleteStoredFiles && !definition.IsDrainSignal) return new("review", true, Reject);
         }
 
         if (claim.Attempt > definition.RetryDelays.Count) return new("failed", true, Reject);
@@ -147,7 +147,8 @@ internal sealed class DispatchReceiver(
     private Reservation Decide(Snapshot snapshot, DateTimeOffset now)
     {
         var abandoned = snapshot.Status == "sending";
-        if (abandoned && snapshot.Body.Message is not DeleteStoredFiles) return new("review", snapshot.FirstUnknown);
+        if (abandoned && snapshot.Body.Message is not DeleteStoredFiles && snapshot.Body.Definition?.IsDrainSignal != true)
+            return new("review", snapshot.FirstUnknown);
         if (snapshot.Superseded) return new("done", snapshot.FirstUnknown);
         if (snapshot.Body is { Status: DispatchReadStatus.Ready, Definition: { } definition, Message: { } message })
         {

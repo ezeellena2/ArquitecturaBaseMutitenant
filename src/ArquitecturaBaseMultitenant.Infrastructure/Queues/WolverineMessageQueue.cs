@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -63,6 +64,18 @@ internal sealed class WolverineMessageQueue(
             return;
         }
 
+        // La ruta se decide en la misma transacción incluso en una API sin consumidores.
+        // Un error al escribir el outbox aborta el cambio de negocio. Nunca probar el otro transporte.
+        if (catalog.TryGet(message.GetType(), out var definition))
+        {
+            dbContext.RequireTransaction();
+            var body = JsonSerializer.SerializeToUtf8Bytes(message, definition.MessageType);
+            var routed = await dbContext.Database.SqlQuery<bool>($"""
+                SELECT messaging.route_message({definition.Queue}, {definition.Identity}, {message.TenantId}::uuid,
+                    {body}, {delay}) AS "Value"
+                """).SingleAsync(cancellationToken);
+            if (routed) return;
+        }
         await SendToWolverineAsync(message, delay);
     }
 

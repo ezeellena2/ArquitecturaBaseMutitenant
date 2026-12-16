@@ -20,7 +20,8 @@ internal sealed class MessagingQueuedMessageContributor : IQueuedMessageContribu
                 requiresKeyRing: true,
                 runsAsPlatform: true,
                 queue: CoreQueueNames.Outbox,
-                fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; el outbox ya elige por turnos de organización (0066 §6)."));
+                fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; el outbox ya elige por turnos de organización (0066 §6).")) with
+            { IsDrainSignal = true };
         }
     }
 }
