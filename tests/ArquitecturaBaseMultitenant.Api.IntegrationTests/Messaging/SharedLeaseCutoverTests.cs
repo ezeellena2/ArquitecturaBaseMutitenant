@@ -21,12 +21,19 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 public sealed partial class FileTransportCutoverTests
 {
     [Fact(Explicit = true)]
-    public async Task Shared_leases_survive_broker_loss_rollback_and_a_late_commit()
+    public Task Shared_leases_survive_broker_loss_rollback_and_a_late_commit() =>
+        RunLeaseScenarioAsync(exhaust: false);
+
+    [Fact(Explicit = true)]
+    public Task Shared_leases_measure_the_final_check_and_exhaust_retries_under_lock() =>
+        RunLeaseScenarioAsync(exhaust: true);
+
+    private static async Task RunLeaseScenarioAsync(bool exhaust)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(6));
+        timeout.CancelAfter(TimeSpan.FromMinutes(exhaust ? 10 : 6));
         var ct = timeout.Token;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = exhaust ? ApiFactory.WithStatementStatistics() : ApiFactory.WithOwnServer();
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);
@@ -48,21 +55,6 @@ public sealed partial class FileTransportCutoverTests
         var b = two.Services;
         await ChangeRouteAsync(admin, script, "outbox", 1, "rabbitmq", ct);
 
-        // La primera transacción se cancela después de escribir el aviso. La siguiente debe crear el suyo.
-        await SeedAsync(3);
-        first.BeforeCommit = _ => throw new OperationCanceledException();
-        await Assert.ThrowsAsync<OperationCanceledException>(() => ClaimAsync(a));
-        first.BeforeCommit = null;
-        await AssertEventsAsync(0);
-        var accepted = await ClaimAsync(a);
-        var lostA = await ClaimAsync(b);
-        var lostB = await ClaimAsync(a);
-        await CompleteAsync(a, accepted);
-        await AssertEventsAsync(1);
-        await ChangeRouteAsync(admin, script, "outbox", 2, "wolverine", ct);
-        await LoseAndRestoreAsync(admin, ["outbox"], 1, publisher, password,
-            new DispatchMetrics(a.GetRequiredService<IMeterFactory>()), ct);
-
         var checkAfterDrain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var consumer = app.WithWebHostBuilder(builder =>
         {
@@ -83,6 +75,30 @@ public sealed partial class FileTransportCutoverTests
                 services.AddSingleton<IChannelSender>(sender);
             });
         });
+        if (exhaust)
+        {
+            using var active = consumer.CreateClient();
+            await MeasureLeaseCheckAsync(app, consumer.Services, sender.Key, ct);
+            checkAfterDrain.SetResult();
+            await ExhaustAsync();
+            return;
+        }
+
+        // La primera transacción se cancela después de escribir el aviso. La siguiente debe crear el suyo.
+        await SeedAsync(3);
+        first.BeforeCommit = _ => throw new OperationCanceledException();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ClaimAsync(a));
+        first.BeforeCommit = null;
+        await AssertEventsAsync(0);
+        var accepted = await ClaimAsync(a);
+        var lostA = await ClaimAsync(b);
+        var lostB = await ClaimAsync(a);
+        await CompleteAsync(a, accepted);
+        await AssertEventsAsync(1);
+        await ChangeRouteAsync(admin, script, "outbox", 2, "wolverine", ct);
+        await LoseAndRestoreAsync(admin, ["outbox"], 1, publisher, password,
+            new DispatchMetrics(a.GetRequiredService<IMeterFactory>()), ct);
+
         using var client = consumer.CreateClient();
         await FinishedAsync(1);
         await using var restored = admin.CreateCommand("""
@@ -158,6 +174,78 @@ public sealed partial class FileTransportCutoverTests
         Assert.Equal(0, sender.Calls);
         Assert.Equal(0u, await channel.MessageCountAsync("failed.outbox", ct));
 
+        async Task ExhaustAsync()
+        {
+            await SeedAsync(4);
+            var acceptedOnce = await ClaimAsync(a);
+            var available = await ClaimAsync(b);
+            var prolonged = await ClaimAsync(a);
+            var stuck = await ClaimAsync(b);
+            await CompleteAsync(a, acceptedOnce);
+            await AssertEventsAsync(1);
+            await using var db = await admin.OpenConnectionAsync(ct);
+            await using var tx = await db.BeginTransactionAsync(ct);
+            await HoldAsync(db, tx, stuck.MessageId);
+            await using var other = await admin.OpenConnectionAsync(ct);
+            await using var transient = await other.BeginTransactionAsync(ct);
+            await HoldAsync(other, transient, prolonged.MessageId);
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                await WaitForAsync(admin, $"""
+                    SELECT count(*)=1 FROM dispatch.dispatch_effects WHERE status='ready'
+                        AND attempts={attempt} AND not_before IS NOT NULL
+                    """, null, ct);
+                TestContext.Current.TestOutputHelper?.WriteLine($"Intento {attempt} en {watch.Elapsed.TotalSeconds:F2} s");
+                await VerifyAsync(acceptedOnce, "Sent");
+                await VerifyAsync(available);
+                if (attempt == 2) await transient.RollbackAsync(ct);
+                if (attempt == 3) await VerifyAsync(prolonged);
+            }
+            await WaitForAsync(admin, """
+                SELECT count(*)=1 FROM dispatch.dispatch_effects
+                WHERE status='failed' AND attempts=4 AND not_before IS NULL AND attempt_token IS NULL
+                """, null, ct);
+            using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bound.CancelAfter(TimeSpan.FromSeconds(15));
+            while (await channel.MessageCountAsync("failed.outbox", bound.Token) == 0)
+                await Task.Delay(100, bound.Token);
+            TestContext.Current.TestOutputHelper?.WriteLine($"Agotado en {watch.Elapsed.TotalSeconds:F2} s");
+            await tx.RollbackAsync(ct);
+            await AssertEventsAsync(1);
+            await using var pending = admin.CreateCommand("""
+                SELECT "LeaseId"=$2 AND "Status"='Pending' AND "LeaseExpiresAtUtc"<=clock_timestamp()
+                FROM platform."OutboxMessages" WHERE "Id"=$1
+                """);
+            pending.Parameters.AddWithValue(stuck.MessageId);
+            pending.Parameters.AddWithValue(stuck.LeaseId);
+            Assert.True((bool)(await pending.ExecuteScalarAsync(ct))!);
+
+            // Simular la intervención puntual del operador. El evento fallido conserva su historial.
+            await using var manual = a.CreateAsyncScope();
+            Assert.True((await manual.ServiceProvider.GetRequiredService<IOutboxDrainService>()
+                .EnqueueSignalAsync(null, ct)).IsSuccess);
+            await FinishedAsync(1);
+            await CompleteAsync(b, stuck);
+            await VerifyAsync(stuck);
+            await VerifyAsync(available);
+            await VerifyAsync(prolonged);
+            await VerifyAsync(acceptedOnce, "Sent");
+            await AssertEventsAsync(2);
+            Assert.Equal(1u, await channel.MessageCountAsync("failed.outbox", ct));
+            Assert.Equal(0, sender.Calls);
+        }
+
+        async Task HoldAsync(NpgsqlConnection db, NpgsqlTransaction tx, Guid id)
+        {
+            await using var hold = new NpgsqlCommand("""
+                SELECT "Id" FROM platform."OutboxMessages" WHERE "Id"=$1 FOR UPDATE
+                """, db, tx);
+            hold.Parameters.AddWithValue(id);
+            Assert.Equal(id, await hold.ExecuteScalarAsync(ct));
+        }
+
         async Task<int> BlockedAsync(int expected, bool guard)
         {
             await SeedAsync(2);
@@ -167,11 +255,7 @@ public sealed partial class FileTransportCutoverTests
             await using (var db = await admin.OpenConnectionAsync(ct))
             await using (var tx = await db.BeginTransactionAsync(ct))
             {
-                await using var hold = new NpgsqlCommand("""
-                    SELECT "Id" FROM platform."OutboxMessages" WHERE "Id"=$1 FOR UPDATE
-                    """, db, tx);
-                hold.Parameters.AddWithValue(locked.MessageId);
-                Assert.Equal(locked.MessageId, await hold.ExecuteScalarAsync(ct));
+                await HoldAsync(db, tx, locked.MessageId);
                 if (guard)
                 {
                     using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);

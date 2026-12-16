@@ -1,0 +1,151 @@
+using System.Collections.Concurrent;
+using System.Data.Common;
+using System.Diagnostics;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
+
+// Solo en la prueba explícita. Las tres APIs comparten reloj de proceso. No se captura texto ni parámetros SQL.
+internal sealed class AssistantTrafficTimings : IDisposable
+{
+    private readonly Stopwatch _timer = Stopwatch.StartNew();
+    private readonly ConcurrentQueue<string> _events = new();
+    private readonly AsyncLocal<Phase?> _current = new();
+    private readonly ActivityListener _listener;
+    private long _start;
+    private int _legal;
+    private int _permissions;
+    private TimeSpan _paused;
+
+    internal AssistantTrafficTimings()
+    {
+        _listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Npgsql",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activity =>
+            {
+                if (_current.Value is not { } phase) return;
+                phase.Sql.Enqueue(activity.Duration.TotalMilliseconds);
+                if (activity.GetTagItem("db.statement") is not null || activity.GetTagItem("db.query.text") is not null)
+                    Interlocked.Increment(ref phase.TaggedCommands);
+            },
+        };
+        ActivitySource.AddActivityListener(_listener);
+    }
+
+    internal void Configure(IWebHostBuilder builder, string copy) =>
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<ILoggerProvider>(new TimingLogger(this, copy));
+            services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(new Connections(this)));
+            var original = services.Single(d => d.ServiceType == typeof(IAssistantTurnNotifier));
+            services.Remove(original);
+            services.AddSingleton<IAssistantTurnNotifier>(sp =>
+                new TimedNotifier((IAssistantTurnNotifier)original.ImplementationFactory!(sp), this));
+        });
+
+    internal void Start(string scenario)
+    {
+        Interlocked.Exchange(ref _legal, 0);
+        Interlocked.Exchange(ref _permissions, 0);
+        _paused = GC.GetTotalPauseDuration();
+        _start = _timer.ElapsedMilliseconds;
+        Mark(scenario);
+    }
+
+    internal void Finish(int sent) =>
+        Mark($"fin enviados={sent} legales={_legal} permisos={_permissions} gc_ms={(GC.GetTotalPauseDuration() - _paused).TotalMilliseconds:F2}");
+
+    internal void Mark(string label) => _events.Enqueue($"{_timer.ElapsedMilliseconds - _start} ms {label}");
+
+    internal void Report()
+    {
+        foreach (var entry in _events) TestContext.Current.TestOutputHelper?.WriteLine(entry);
+    }
+
+    public void Dispose() => _listener.Dispose();
+
+    private sealed class Phase(string operation, Phase? outer)
+    {
+        internal string Name => operation;
+        internal Phase? Outer => outer;
+        internal Stopwatch Clock { get; } = Stopwatch.StartNew();
+        internal ConcurrentQueue<double> Sql { get; } = new();
+        internal ConcurrentQueue<double> Opens { get; } = new();
+        internal int Legal;
+        internal int Permissions;
+        internal int TaggedCommands;
+        internal double Notify { get; set; }
+    }
+
+    private sealed class TimingLogger(AssistantTrafficTimings probe, string copy) : ILoggerProvider, ILogger
+    {
+        public ILogger CreateLogger(string categoryName) => this;
+        public void Dispose() { }
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => level == LogLevel.Information;
+
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (id.Id is not (100 or 101 or 102) || state is not IEnumerable<KeyValuePair<string, object?>> data) return;
+            if (data.FirstOrDefault(pair => pair.Key == "Operation").Value is not string operation) return;
+            if (id.Id == 101 && operation == "GetPendingLegalDocuments") Interlocked.Increment(ref probe._legal);
+            if (id.Id == 101 && operation == "GetBusinessPermissions") Interlocked.Increment(ref probe._permissions);
+            if (id.Id == 101 && probe._current.Value is { } current)
+            {
+                if (operation == "GetPendingLegalDocuments") Interlocked.Increment(ref current.Legal);
+                if (operation == "GetBusinessPermissions") Interlocked.Increment(ref current.Permissions);
+            }
+            if (operation is not ("AssistantConversationSend" or "AssistantTurnClaim" or "AssistantTurnBeginCall"
+                or "AssistantTurnCheckpoint" or "AssistantTurnComplete" or "ExecuteAssistantTurn")) return;
+            if (id.Id == 100)
+            {
+                probe._current.Value = new Phase(operation, probe._current.Value);
+                return;
+            }
+            if (probe._current.Value is not { } phase || phase.Name != operation) return;
+            probe._current.Value = phase.Outer;
+            probe.Mark($"{copy} {operation} total={phase.Clock.ElapsedMilliseconds} " +
+                $"sql={phase.Sql.Count}/{phase.Sql.Sum():F2} max={phase.Sql.DefaultIfEmpty().Max():F2} " +
+                $"comandos={phase.TaggedCommands} legales={phase.Legal} permisos={phase.Permissions} " +
+                $"open={phase.Opens.Count}/{phase.Opens.Sum():F2} notify={phase.Notify:F2}");
+        }
+    }
+
+    private sealed class Connections(AssistantTrafficTimings probe) : DbConnectionInterceptor
+    {
+        public override Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            probe._current.Value?.Opens.Enqueue(eventData.Duration.TotalMilliseconds);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class TimedNotifier(IAssistantTurnNotifier inner, AssistantTrafficTimings probe) : IAssistantTurnNotifier
+    {
+        public async Task NotifyUpdatedAsync(Guid turnId, CancellationToken ct)
+        {
+            var elapsed = Stopwatch.StartNew();
+            await inner.NotifyUpdatedAsync(turnId, ct);
+            if (probe._current.Value is { } phase) phase.Notify += elapsed.Elapsed.TotalMilliseconds;
+        }
+
+        public Task NotifyStopAsync(Guid turnId, CancellationToken ct) => inner.NotifyStopAsync(turnId, ct);
+
+        public Task<IAssistantTurnSignalSubscription> SubscribeUpdatesAsync(Guid turnId, CancellationToken ct) =>
+            inner.SubscribeUpdatesAsync(turnId, ct);
+
+        public Task<IAssistantTurnSignalSubscription> SubscribeStopAsync(Guid turnId, CancellationToken ct) =>
+            inner.SubscribeStopAsync(turnId, ct);
+    }
+}

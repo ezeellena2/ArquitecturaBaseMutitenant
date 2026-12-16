@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
@@ -39,12 +40,22 @@ public sealed partial class FileTransportCutoverTests
     public Task Two_replicas_share_wakeups_during_a_broadcast_with_interactive_traffic() =>
         RunTrafficAsync(1000, grouped: true);
 
-    private static async Task RunTrafficAsync(int audience, bool grouped)
+    [Fact(Explicit = true)]
+    public Task Trace_assistant_turns_during_and_after_a_broadcast() =>
+        RunTrafficAsync(1000, grouped: true, profile: true);
+
+    [Fact(Explicit = true)]
+    public Task Trace_assistant_turns_without_broadcast() =>
+        RunTrafficAsync(0, grouped: true, profile: true);
+
+    private static async Task RunTrafficAsync(int audience, bool grouped, bool profile = false)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromMinutes(grouped ? 16 : 6));
         var ct = limit.Token;
-        await using var session = await AssistantTurnTestSession.CreateAsync(access: "business", workerEnabled: false, ownServer: true);
+        using var timings = profile ? new AssistantTrafficTimings() : null;
+        await using var session = await AssistantTurnTestSession.CreateAsync(access: "business", workerEnabled: false,
+            configure: builder => timings?.Configure(builder, "api"), ownServer: true);
         var app = session.Factory;
         var conversation = await session.ConversationAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
@@ -70,6 +81,7 @@ public sealed partial class FileTransportCutoverTests
         if (grouped) await SharedLeaseProbe.InstallAsync(admin, ct);
         void Configure(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder, SharedLeaseProbe probe)
         {
+            timings?.Configure(builder, probe == first ? "worker-1" : "worker-2");
             builder.UseSetting("WhatsApp:PhoneNumberId", phone);
             builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
             builder.UseSetting("WhatsApp:AppSecret", WhatsAppInboundDrainTests.Secret);
@@ -97,10 +109,23 @@ public sealed partial class FileTransportCutoverTests
         await using var other = grouped ? session.Replica(builder => Configure(builder, second)) : null;
         using var client = consumer.CreateClient();
         using var otherClient = other?.CreateClient();
+        var timer = Stopwatch.StartNew();
+        var start = 0L;
+        if (audience == 0 && timings is not null)
+        {
+            session.Provider.Release();
+            for (int n = 1; n <= 3; n++)
+            {
+                if (n > 1) conversation = await session.ConversationAsync();
+                await SendTurnAsync($"sin-campaña-{n}");
+            }
+            await ReportTurnsAsync(timings, 3);
+            return;
+        }
         var (tenant, _) = await WhatsAppBroadcastPacingTests.SeedBroadcastScenarioAsync(app, true, audience, 0,
             TimeProvider.System.GetUtcNow().UtcDateTime);
         Assert.NotEqual(session.TenantId, tenant);
-        var timer = Stopwatch.StartNew();
+        timer.Restart();
         await using (var turn = consumer.Services.CreateAsyncScope())
         {
             var services = turn.ServiceProvider;
@@ -110,9 +135,9 @@ public sealed partial class FileTransportCutoverTests
             Assert.True((await services.GetRequiredService<IWhatsAppBroadcastTriggerService>().ConsumeAsync(trigger, ct)).IsSuccess);
         }
         await http.Started.Task.WaitAsync(TimeSpan.FromSeconds(45), ct);
-        var start = timer.ElapsedMilliseconds;
+        start = timer.ElapsedMilliseconds;
         session.Provider.Release();
-        var assistant = SendTurnAsync();
+        var assistant = SendTurnAsync("primero");
         await Task.WhenAll(Enumerable.Range(0, 3).Select(async i =>
         {
             using var result = await WhatsAppInboundDrainTests.PostSignedWebhookAsync(i == 1 ? otherClient ?? client : client, phone, $"+549114000000{i + 1}",
@@ -136,6 +161,15 @@ public sealed partial class FileTransportCutoverTests
         });
         Assert.InRange(whenReplied, 1, audience - 1);
         Assert.InRange(whenAnswered, 1, audience - 1);
+        if (profile)
+        {
+            for (int n = 1; n <= 2; n++)
+            {
+                conversation = await session.ConversationAsync();
+                var (_, sent) = await SendTurnAsync($"durante-{n}");
+                Assert.InRange(sent, 1, audience - 1);
+            }
+        }
         await http.Completed.Task.WaitAsync(ct);
         await WaitForAsync(admin, $"""
             SELECT count(*)={audience} FROM platform."OutboxMessages" m
@@ -154,7 +188,21 @@ public sealed partial class FileTransportCutoverTests
         foreach (var queue in queues) Assert.Equal(0u, await channel.MessageCountAsync("failed." + queue, ct));
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"Audience={audience}, total={timer.ElapsedMilliseconds} ms, replies={repliesMs} ms at {whenReplied}, assistant={assistantMs} ms at {whenAnswered}");
-        if (grouped)
+        if (timings is not null)
+        {
+            await WaitForAsync(admin, """
+                SELECT NOT EXISTS (SELECT FROM dispatch.dispatch_events e LEFT JOIN dispatch.dispatch_effects f
+                    USING(origin,effect_key,revision) WHERE e.queue='outbox' AND e.delivery_at IS NULL
+                    AND f.status IS DISTINCT FROM 'done')
+                """, null, ct);
+            for (int n = 1; n <= 2; n++)
+            {
+                conversation = await session.ConversationAsync();
+                await SendTurnAsync($"después-{n}");
+            }
+            await ReportTurnsAsync(timings, 5);
+        }
+        else if (grouped)
         {
             await WaitForAsync(admin, $"""
                 SELECT count(*)={audience + 3} FROM platform."OutboxMessages"
@@ -190,14 +238,50 @@ public sealed partial class FileTransportCutoverTests
             foreach (var queue in queues) Assert.Equal(0u, await channel.MessageCountAsync("failed." + queue, ct));
         }
 
-        async Task<(long, int)> SendTurnAsync()
+        async Task ReportTurnsAsync(AssistantTrafficTimings observations, int expected)
         {
+            observations.Report();
+            Assert.Equal(expected, session.Provider.Calls);
+            await WaitForAsync(admin, $"""
+                SELECT count(*)={expected} FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f
+                USING(origin,effect_key,revision) WHERE e.queue='assistant' AND e.delivery_at IS NULL
+                AND e.published_at IS NOT NULL AND f.status='done'
+                """, null, ct);
+            await using var events = admin.CreateCommand("""
+                SELECT extract(epoch FROM published_at-inserted_at)*1000,extract(epoch FROM resolved_at-inserted_at)*1000
+                FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
+                WHERE e.queue='assistant' AND e.delivery_at IS NULL ORDER BY inserted_at
+                """);
+            await using var rows = await events.ExecuteReaderAsync(ct);
+            var count = 0;
+            while (await rows.ReadAsync(ct))
+                TestContext.Current.TestOutputHelper?.WriteLine($"turno={++count} publicado_ms={rows[0]} cerrado_ms={rows[1]}");
+            Assert.Equal(expected, count);
+        }
+
+        async Task<(long, int)> SendTurnAsync(string scenario)
+        {
+            timings?.Start(scenario);
             using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
                 session.Path + $"/conversations/{conversation.Id:D}/messages",
                 AssistantTurnTestSession.Body(conversation, "Consulta durante la difusión"), Guid.NewGuid());
             using var response = await session.OpenStreamAsync(request, ct);
+            timings?.Mark("cabeceras");
             using var stream = await AssistantSseTestReader.OpenAsync(response, ct);
-            Assert.Equal("done", (await stream.TerminalAsync(ct)).Event);
+            var textReceived = false;
+            while (true)
+            {
+                var frame = await stream.NextAsync(ct);
+                Assert.NotEqual("error", frame.Event);
+                if (frame.Event == "delta" && !textReceived)
+                {
+                    textReceived = true;
+                    timings?.Mark("primer texto");
+                }
+                if (frame.Event == "done") break;
+            }
+            timings?.Finish(http.Sent.Count);
+            if (profile) Assert.True(textReceived);
             return (timer.ElapsedMilliseconds - start, http.Sent.Count);
         }
     }
