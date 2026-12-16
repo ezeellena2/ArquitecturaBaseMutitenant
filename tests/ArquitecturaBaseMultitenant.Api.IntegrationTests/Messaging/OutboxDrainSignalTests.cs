@@ -234,6 +234,50 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         Assert.False(sender.WaitForPayloadAsync("retry-once").IsCompleted);
     }
 
+    [Fact]
+    public async Task One_wakeup_reconciles_interrupted_reservations_across_multiple_pages()
+    {
+        var sender = new NotifyingChannelSender($"page-{Guid.NewGuid():N}"[..24]);
+        var signals = new RecordingMessageQueue();
+        var clock = new FakeTimeProvider(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Messaging:Outbox:BatchSize", "2");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IChannelSender>();
+                services.AddSingleton<IChannelSender>(sender);
+                services.AddSingleton<IMessageQueue>(signals);
+                services.AddSingleton<TimeProvider>(clock);
+            });
+        });
+        for (var index = 0; index < 5; index++)
+        {
+            await EnqueuePayloadAsync(host.Services, sender.Key, $"page-{index}", enqueueSignal: false);
+            await using var scope = host.Services.CreateAsyncScope();
+            var dispatch = scope.ServiceProvider.GetRequiredService<IOutboxDispatchService>();
+            Assert.NotNull((await dispatch.ClaimNextAsync([sender.Key], Ct)).Value);
+        }
+        Assert.Equal(5, signals.DelayedSignals.Count);
+        clock.Advance(signals.DelayedSignals.Max() + TimeSpan.FromSeconds(1));
+
+        await host.Services.GetRequiredService<IOutboxDrain>().DrainAsync(Ct);
+
+        await using var check = host.Services.CreateAsyncScope();
+        var rows = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
+            .Where(row => row.Channel == sender.Key).ToListAsync(Ct);
+        Assert.Equal(5, rows.Count);
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(OutboxStatus.Uncertain, row.Status);
+            Assert.Equal(OutboxMessage.InterruptedCode, row.LastErrorCode);
+            Assert.Null(row.LeaseId);
+            Assert.Equal(1, row.Attempts);
+        });
+        Assert.Equal(0, signals.ImmediateDrainSignals);
+        Assert.Equal(5, signals.DelayedSignals.Count);
+    }
+
     private static readonly TimeSpan SignalBound = TimeSpan.FromSeconds(5);
 
     [Fact]

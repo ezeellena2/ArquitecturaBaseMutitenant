@@ -145,6 +145,7 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var settings = options.Value;
         var skipped = new List<Guid>();
+        var settled = false;
         for (var scan = 0; scan < settings.BatchSize; scan++)
         {
             if (await LockNextIdAsync(channels.ToArray(), skipped.ToArray(), nowUtc, ct) is not { } id) return null;
@@ -160,8 +161,12 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
             }
             if (claimed is OutboxClaimResult.Interrupted or OutboxClaimResult.Exhausted)
                 settlements?.Schedule(message);
+            settled |= claimed is OutboxClaimResult.Interrupted or OutboxClaimResult.Exhausted or OutboxClaimResult.Expired;
             skipped.Add(message.Id);
         }
+        // Se agotó la página conciliando filas sin llegar a reservar otra. La misma señal debe poder
+        // terminar las páginas siguientes, solo si hubo avance confirmado y respetando el corte del drenaje.
+        if (settled && drain is not null) afterCommit.Add(drain.RequestAnotherPass);
         return null;
     }
 

@@ -202,6 +202,8 @@ internal sealed class OutboxDrain(
         return await store.FindNextDueAtUtcAsync(channels, afterUtc, ct);
     }
 
+    internal void RequestAnotherPass() => _gate.RequestAnotherPass();
+
     // UnitOfWork ya confirmó el aviso junto con el reintento. Evita agendarlo de nuevo al cerrar este pase.
     // La marca local solo optimiza el pase. No interviene al reservar ni decide si se guarda una señal durable.
     internal void NoteScheduledRetry(DateTime dueUtc)

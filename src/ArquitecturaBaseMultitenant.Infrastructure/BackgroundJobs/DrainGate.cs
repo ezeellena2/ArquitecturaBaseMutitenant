@@ -116,13 +116,17 @@ internal sealed class DrainGate
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private bool TryEnterOrSignal()
+    // Una página llena puede pedir otra vuelta al drenaje activo, sin tomar la compuerta si está libre.
+    internal void RequestAnotherPass() => TryEnterOrSignal(signalOnly: true);
+
+    private bool TryEnterOrSignal(bool signalOnly = false)
     {
         while (true)
         {
             var current = Volatile.Read(ref _state);
             if (current == Idle)
             {
+                if (signalOnly) return false;
                 if (Interlocked.CompareExchange(ref _state, Running, Idle) == Idle)
                 {
                     return true;

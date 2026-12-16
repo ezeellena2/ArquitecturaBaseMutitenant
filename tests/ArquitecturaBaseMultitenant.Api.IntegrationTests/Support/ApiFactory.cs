@@ -53,6 +53,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public static ApiFactory WithOwnServer() =>
         new(new PostgreSqlBuilder("postgres:18.3").WithDatabase("postgres").Build());
 
+    internal static ApiFactory WithStatementStatistics() =>
+        new(new PostgreSqlBuilder("postgres:18.3").WithDatabase("postgres")
+            .WithCommand("-c", "shared_preload_libraries=pg_stat_statements").Build());
+
     private ApiFactory(PostgreSqlContainer postgres)
     {
         _postgres = postgres;
