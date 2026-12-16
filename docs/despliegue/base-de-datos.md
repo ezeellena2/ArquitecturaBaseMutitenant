@@ -132,7 +132,48 @@ Un reinicio con disco íntegro conserva los diferidos. Si se reemplaza el broker
 
 1. Aislar el broker anterior y detener todas las copias del transporte del origen. Conservar PostgreSQL, linaje, generaciones y reservas. Distinguir pérdida confirmada de una desconexión temporal.
 2. Inventariar por origen, cola, contrato, revisión y organización. Cruzar `dispatch.dispatch_events` con `dispatch.dispatch_effects` por `origin`, `effect_key` y `revision`. Contrastar cada ID con los pendientes de negocio, los vencimientos y los fallidos. Mantener aparte las reservas, los resultados inciertos y las entregas en revisión.
-3. Para archivos, seguir el procedimiento siguiente. Para las otras familias todavía falta validar la recuperación operativa por contrato (E10). Conservar los mecanismos existentes. No borrar marcas de publicación en bloque ni repetir llamadas a proveedores por la sola ausencia de un efecto. El ensayo con mensajes sintéticos solo reabrió IDs inventariados que nunca habían llegado al consumidor.
+3. Para archivos, seguir el [procedimiento de archivos](#recuperación-manual-de-archivos-si-se-pierde-rabbitmq). Para las otras nueve familias usar el inventario de abajo. Conservar los mecanismos existentes hasta validar cada circuito de negocio en destino (E10). No borrar marcas de publicación en bloque ni repetir llamadas a proveedores por la sola ausencia de un efecto.
+
+### Recuperación manual de las nueve colas adicionales
+
+Usar solo ante pérdida comprobada del broker con PostgreSQL íntegro y la misma identidad de origen. Con disco íntegro, restablecer la conexión y verificar el relevo. Con una restauración de PostgreSQL o posible divergencia de linaje, detener el procedimiento. No ejecutarlo por calendario.
+
+1. Aislar el broker perdido y retirar sus credenciales. Volver a Wolverine las altas de cada familia afectada con la generación vigente. Detener receptores, publicadores, suplentes y escritores antes del inventario. Preparar las colas y permisos del broker nuevo. Mantener el mismo origen y linaje. Conservar el historial de fallidos por separado.
+2. Elegir por ID los avisos que necesitan una nueva entrega. Contrastar los resultados con las filas de negocio y, cuando corresponda, con el proveedor. Un mensaje en RabbitMQ representa una referencia al evento. La recuperación nunca crea otro evento de negocio. Conservar los vencimientos y las reservas propias de cada ítem.
+
+| Familias | Comprobación antes de autorizar |
+|---|---|
+| `outbox`, `whatsappinbound` | Conciliar la salida o el webhook por ID. Una señal puede drenar varios ítems. Conservar aceptaciones, bajas, vigencia y resultados inciertos. |
+| `forms`, `whatsapp`, `whatsappassistant`, `whatsapptranscription` | Distinguir turnos por organización y carril de mensajes individuales. Verificar vigencia del turno y sus ítems. El disparo de campaña sigue en Wolverine. |
+| `assistant`, `formpublications`, `work` | Revisar el turno de IA, publicación, aviso o respuesta específica. Ante una posible llamada ya realizada, conciliar el resultado antes de autorizar. |
+
+3. En una misma sesión administrativa de la base verificada, cargar de 1 a 100 IDs revisados. El ejemplo captura las versiones de las filas sin mostrar cuerpos. Comparar la cantidad, el origen, el linaje, la generación del titular y las rutas con el inventario de la intervención. Guardar el listado fuera del repositorio. Si falta un ID o hay un resultado dudoso, detenerse.
+
+```sql
+\set ON_ERROR_STOP on
+CREATE TEMP TABLE queue_recovery AS
+SELECT current_database() AS db,o.origin,o.lineage_id,o.generation,r.generation AS route_version,
+       e.queue,e.contract,e.tenant_id,e.event_id,e.xmin::text AS event_version,f.xmin::text AS effect_version
+FROM unnest(ARRAY['<evento>']::uuid[]) AS selected(id)
+LEFT JOIN dispatch.dispatch_events e ON e.event_id=selected.id
+LEFT JOIN dispatch.dispatch_owner o ON o.origin=e.origin
+LEFT JOIN dispatch.routes r ON r.origin=e.origin AND r.family=e.queue
+LEFT JOIN dispatch.dispatch_effects f ON f.origin=e.origin AND f.effect_key=e.effect_key AND f.revision=e.revision;
+TABLE queue_recovery;
+```
+
+4. Con las copias aún detenidas ejecutar el [script de recuperación](../../scripts/despliegue/recuperar-colas.sql) en una transacción breve. Si cambió el inventario, hay una reserva vigente, un resultado terminal, un contrato desconocido en revisión o un intento individual interrumpido, excluirlo y conciliarlo aparte. Solo para señales de drenaje y turnos con reserva vencida se permite recuperar la entrega interrumpida. El receptor decide si puede continuar según el presupuesto de intentos. Un ID inválido aborta todo el lote.
+
+```sql
+BEGIN;
+\i scripts/despliegue/recuperar-colas.sql
+SELECT e.event_id,e.published_at,e.published_by,e.delivery_at,e.attempts
+FROM dispatch.dispatch_events e JOIN pg_temp.queue_recovery i USING (origin,event_id);
+-- Confirmar con COMMIT solo si coinciden los IDs y ambas marcas de publicación son nulas.
+-- Ante dudas ejecutar ROLLBACK.
+```
+
+5. Arrancar una copia compatible y comprobar por ID la nueva confirmación, el efecto, los resultados de negocio y los diferidos. El publicador lee al tomar el control. Antes de restablecer las altas, revisar también fallidos, cuarentena y resultados inciertos. Cerrar la sesión administrativa para descartar el inventario temporal.
 
 ## Recuperación manual de archivos si se pierde RabbitMQ
 

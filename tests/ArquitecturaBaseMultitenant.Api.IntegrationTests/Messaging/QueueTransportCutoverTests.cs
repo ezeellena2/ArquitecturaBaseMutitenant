@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -18,8 +19,10 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 public sealed partial class FileTransportCutoverTests
 {
-    [Fact]
-    public async Task Other_families_share_the_publisher_and_drain_after_rollback_across_hosts()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Other_families_share_the_publisher_and_drain_after_rollback_across_hosts(bool replaceBroker)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = ApiFactory.WithOwnServer();
@@ -109,6 +112,12 @@ public sealed partial class FileTransportCutoverTests
         var drains = definitions.Count(entry => entry.Queue is "outbox" or "whatsappinbound"
             || typeof(IOrganizationTurnMessage).IsAssignableFrom(entry.MessageType));
         Assert.Equal(drains, await abandon.ExecuteNonQueryAsync(ct));
+        if (replaceBroker)
+        {
+            Assert.Equal(9, queues.Length);
+            await LoseAndRestoreAsync(admin, queues, definitions.Length, publisher, password,
+                new DispatchMetrics(services.GetRequiredService<IMeterFactory>()), ct);
+        }
         using var started = consumer.CreateClient();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
@@ -121,6 +130,12 @@ public sealed partial class FileTransportCutoverTests
             (entry.IsDrainSignal || typeof(IOrganizationTurnMessage).IsAssignableFrom(entry.MessageType) ? "2" : "1"));
         Assert.Equal(expected.Order(StringComparer.Ordinal), (string[])(await recovered.ExecuteScalarAsync(ct))!);
         Assert.Equal(definitions.Select(x => x.MessageType.Name).Order(), observed.Select(x => x.Name).Order());
+        await using var attempts = admin.CreateCommand("""
+            SELECT count(*) FROM dispatch.dispatch_events
+            WHERE attempts=$1 AND published_at IS NOT NULL AND route_generation=2 AND delivery_at IS NOT NULL
+            """);
+        attempts.Parameters.AddWithValue(replaceBroker ? 2 : 1);
+        Assert.Equal((long)definitions.Length, await attempts.ExecuteScalarAsync(ct));
         foreach (var queue in queues)
         {
             Assert.Equal(1u, await channel.ConsumerCountAsync("dispatch." + queue, ct));
