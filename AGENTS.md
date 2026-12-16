@@ -26,6 +26,7 @@ Las decisiones están en [`docs/decisions/README.md`](docs/decisions/README.md) 
 | guardar o validar un teléfono | [telefonos](docs/rules/telefonos.md) |
 | recibir un correo, un CUIT o DNI, o un texto libre | [emails](docs/rules/emails.md), [identificacion-fiscal](docs/rules/identificacion-fiscal.md), [textos-libres](docs/rules/textos-libres.md) |
 | hacer una pantalla que edita algo | [concurrencia](docs/rules/concurrencia.md) |
+| crear, adaptar o comparar lienzos, tableros y marcas del front | [skill de Diseño](.agents/skills/diseno-multitenant/SKILL.md) y Estudio local del front |
 | programar un trabajo de fondo (worker) | [trabajos-de-fondo](docs/rules/trabajos-de-fondo.md), [concurrencia](docs/rules/concurrencia.md), [multitenancy](docs/rules/multitenancy.md) |
 | hacer un `POST` que crea o envía | [idempotencia](docs/rules/idempotencia.md) |
 | agregar una funcionalidad vendible u opcional | [modulos-habilitados](docs/rules/modulos-habilitados.md) |
