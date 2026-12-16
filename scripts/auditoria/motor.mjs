@@ -25,23 +25,36 @@ export function resumir(estados) {
 
 function validar(c) {
   if (!ids.has(c.id) || !prioridad.includes(c.estado)
+    || (c.siguiente !== undefined && (c.estado !== 'pendiente' || typeof c.siguiente !== 'string'
+      || !c.siguiente.trim() || c.siguiente.length > 1000))
     || ![c.motivo,c.fuente].every(x => typeof x === 'string' && x.trim() && x.length <= 1000)
     || (c.gravedad && !['Crítica','Alta','Media','Baja'].includes(c.gravedad))) {
     throw new Error('Control, estado o evidencia inválida.');
   }
 }
 
-export function evaluar(corte, casos) {
+function resumenControles(grupo) {
+  const resultado = resumir(grupo.map(c => c.estado));
+  const revisados = grupo.filter(c => c.revisado).length;
+  return {...resultado, revisados, revision:resultado.aplicables ? 100*revisados/resultado.aplicables : null};
+}
+
+export function evaluar(corte, casos, tickets = {}) {
   casos.forEach(validar);
+  if (!tickets || typeof tickets !== 'object' || Array.isArray(tickets)
+    || Object.entries(tickets).some(([id,claves]) => !ids.has(id) || !Array.isArray(claves)
+      || claves.some(k => typeof k !== 'string' || !/^KAN-[1-9]\d*$/.test(k))))
+    throw new Error('Referencias de Jira inválidas.');
   const controles = areas.flatMap(a => a.controles).map(control => {
     const pruebas = casos.filter(c => c.id === control.id);
     const estado = prioridad.find(e => pruebas.some(p => p.estado === e)) ?? 'pendiente';
-    return { ...control, estado, pruebas };
+    const revisado = estado !== 'excluido' && (estado !== 'pendiente' || pruebas.some(p => p.siguiente));
+    return { ...control, estado, pruebas, revisado, tickets:[...new Set(tickets[control.id])] };
   });
   const lista = areas.map(({id,nombre}) => {
     const grupo = controles.filter(c => c.id.startsWith(id+'.'));
     const bloqueado = grupo.some(c => c.pruebas.some(p => p.estado === 'falla' && p.gravedad === 'Crítica'));
-    return {id,nombre,bloqueado,...resumir(grupo.map(c => c.estado))};
+    return {id,nombre,bloqueado,...resumenControles(grupo)};
   });
   const orden = ['Crítica','Alta','Media','Baja'];
   const unicos = new Map();
@@ -51,13 +64,13 @@ export function evaluar(corte, casos) {
       const gravedad = p.gravedad ?? 'Media';
       const previo = unicos.get(clave);
       if (previo && orden.indexOf(previo.gravedad) <= orden.indexOf(gravedad)) continue;
-      unicos.set(clave, { id:c.id, nombre:c.nombre, gravedad, motivo:p.motivo,
+      unicos.set(clave, { id:c.id, nombre:c.nombre, gravedad, motivo:p.motivo, tickets:c.tickets,
         propuesta:p.propuesta ?? 'Revisar la causa y repetir el caso afectado.', fuente:p.fuente });
     }
   }
   const hallazgos = [...unicos.values()].sort((a,b)=>orden.indexOf(a.gravedad)-orden.indexOf(b.gravedad));
   return {corte, areas:lista, controles, hallazgos, bloqueado:lista.some(a => a.bloqueado),
-    total:resumir(controles.map(c => c.estado))};
+    total:resumenControles(controles)};
 }
 
 function base(informe,id) {

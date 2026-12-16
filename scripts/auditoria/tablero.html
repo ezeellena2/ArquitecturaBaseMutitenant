@@ -12,19 +12,20 @@
 <main class="wrap">
 <div class="head"><div><h1>Auditoría técnica</h1><div id="fecha"></div></div>
 <div class="actions"><a href="resumen.md">Resumen</a><a href="mejoras.csv" download>Descargar mejoras</a></div></div>
+<div id="resumen"></div>
 <div id="alerta" role="status"></div>
 <nav aria-label="Informe"><button data-tab="areas">Áreas</button><button data-tab="medidas">Mediciones</button><button data-tab="mejoras">Mejoras</button><button data-tab="fuentes">Fuentes</button></nav>
 <section id="areas">
 <div class="rail"><article>
 <div class="filters"><h2>Controles por área</h2><select aria-label="Filtrar áreas" id="filtro"><option value="todas">Todas las áreas</option><option value="medidas">Con mediciones</option><option value="pendientes">Con pendientes</option><option value="fallos">Con hallazgos</option></select></div>
-<div class="fila leyenda"><span>Área</span><span>Cumplimiento</span><span>Avance</span></div>
+<div class="fila leyenda"><span>Área</span><span>Revisión</span><span>Avance</span><span>Cumplimiento</span></div>
 <div id="lista"></div>
 </article><aside><div id="detalle"></div><div id="grafico" aria-hidden="true"></div><div id="historia"></div></aside></div>
 </section>
 <section id="medidas" hidden><h2>Cobertura de líneas</h2><p>Pruebas unitarias del back y cobertura de Vitest. Cada proyecto tiene su propio denominador.</p><div id="lineas"></div><h2>Integración</h2><div id="xml"></div></section>
 <section id="mejoras" hidden><h2>Qué revisar primero</h2><div id="pendientes"></div></section>
 <section id="fuentes" hidden><h2>Evidencia del corte</h2><div id="origen"></div></section>
-<footer>El cumplimiento cuenta controles aprobados sobre los aplicables. El avance cuenta los evaluados. Los controles sin evidencia siguen pendientes. <a href="https://arquitectura-base-multitenant.mintlify.app/guides/auditoria-tecnica">Consultar el catálogo</a></footer>
+<footer>La revisión incluye los pendientes con evidencia analizada y un paso concreto para resolverlos. El avance cuenta los evaluados y el cumplimiento cuenta los aprobados. Los tres porcentajes usan el total de controles aplicables. <a href="https://arquitectura-base-multitenant.mintlify.app/guides/auditoria-tecnica">Consultar el catálogo</a></footer>
 </main>
 <script>/*GRAFICOS*/</script>
 <script type="application/json" id="datos">/*DATOS*/</script>

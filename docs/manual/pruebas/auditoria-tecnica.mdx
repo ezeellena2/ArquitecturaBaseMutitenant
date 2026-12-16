@@ -1,7 +1,7 @@
 ---
 title: "Cómo leer los porcentajes de la auditoría"
 sidebarTitle: "Simulador de auditoría"
-description: "Probá cómo cambian el cumplimiento y el avance cuando verificás un control o corregís un problema."
+description: "Compará la revisión, el avance de la evaluación y el cumplimiento cuando falta definir un límite o corregir un problema."
 orden: 8
 icon: "chart-no-axes-combined"
 ---
@@ -17,7 +17,8 @@ export const Simulador = () => {
   const [datos, guardar] = useState({})
   const valores = datos[area] || ["P","P","P","P"]
   const total = valores.filter(v => v !== "N").length
-  const hechos = valores.filter(v => v !== "N" && v !== "P").length
+  const revisados = valores.filter(v => v !== "N" && v !== "P").length
+  const hechos = valores.filter(v => ["C","R","F"].includes(v)).length
   const buenos = valores.filter(v => v === "C").length
   const porcentaje = n => total ? (Math.round(n * 1000 / total) / 10) : 0
   const texto = n => String(porcentaje(n)).replace(".", ",") + " %"
@@ -47,6 +48,7 @@ export const Simulador = () => {
             <span style={{flexGrow:1}}>{catalogo[area][i+1]}</span>
             <select style={estilo} value={v} onChange={e=>guardar({...datos,[area]:valores.map((x,j)=>i===j?e.target.value:x)})}>
               <option value="P">Sin verificar</option>
+              <option value="D">Revisado · Pendiente</option>
               <option value="C">Cumple</option>
               <option value="R">Con reservas</option>
               <option value="F">No cumple</option>
@@ -58,9 +60,10 @@ export const Simulador = () => {
       <output aria-live="polite" style={{display:"block"}}>
         {total ? (
           <div>
+            {barra("Revisión",revisados,"#64748b",texto(revisados))}
+            {barra("Avance de la evaluación",hechos,"#3b82f6",texto(hechos))}
             {barra("Cumplimiento demostrado",buenos,"#0d9488",hechos?texto(buenos):"Sin medir")}
-            {barra("Avance de la revisión",hechos,"#3b82f6",texto(hechos))}
-            <p>{hechos<total?"Parcial":"Revisión completa"} · Pendientes {total-hechos} · Fallos {valores.filter(v=>v==="F").length} · Reservas {valores.filter(v=>v==="R").length}</p>
+            <p>{hechos<total?"Evaluación parcial":"Evaluación completa"} · Pendientes {total-hechos} · Fallos {valores.filter(v=>v==="F").length} · Reservas {valores.filter(v=>v==="R").length}</p>
           </div>
         ) : <p>No aplica · Justificá las exclusiones en el informe.</p>}
       </output>
@@ -74,7 +77,7 @@ export const Simulador = () => {
 ## Para probar
 
 1. En **Concurrencia y mensajería**, marcá los controles 1 y 3 como «Cumple», el 2 como «No cumple» y dejá el 4 pendiente. Deberías ver 50 % demostrado y 75 % de avance.
-2. Marcá el 4 como «Con reservas». Terminaste de evaluar los cuatro. El avance llega al 100 % y el cumplimiento sigue en 50 %.
+2. Imaginá que analizaste la evidencia del cuarto y anotaste qué límite falta acordar. Elegí «Revisado · Pendiente». La revisión llega al 100 %, el avance queda en 75 % y el cumplimiento en 50 %. Cuando tengas un dictamen, probá «Con reservas». El avance llega al 100 % y el cumplimiento sigue en 50 %.
 3. Imaginá que ya verificaste la corrección del 2. Al cambiarlo a «Cumple», el cumplimiento sube a 75 %. Queda una reserva para revisar.
 4. Cambiá de área y volvé. La selección anterior se conserva. Reiniciá el área y comprobá «Sin medir». Si excluís los cuatro controles, debería decir «No aplica».
 

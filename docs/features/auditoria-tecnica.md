@@ -12,15 +12,19 @@ Es una herramienta de desarrollo. La auditoría de acciones de operadores se con
 
 Elegí un corte del back y del front, un alcance y un horizonte. Antes de mirar los resultados, fijá los controles aplicables por área. Cada control pesa una vez, aun cuando lo prueben varias herramientas o tenga cien casos. Para aprobarlo tienen que cumplirse todos sus casos obligatorios.
 
-| Resultado | Qué se sabe | Suma al avance | Suma al cumplimiento |
-|---|---|---|---|
-| Cumple | Toda la evidencia requerida confirma la regla | Sí | Sí |
-| Con reservas | Hay una limitación comprobada y acotada | Sí | No |
-| No cumple | Hay un incumplimiento confirmado | Sí | No |
-| Sin verificar | Falta evidencia, venció, se interrumpió la prueba o la herramienta falló | No | No |
-| No aplica | La pieza está fuera del alcance por una razón documentada | Fuera del total | Fuera del total |
+| Resultado | Qué se sabe | Revisión | Avance | Cumplimiento |
+|---|---|---|---|---|
+| Cumple | Toda la evidencia requerida confirma la regla | Sí | Sí | Sí |
+| Con reservas | Hay una limitación comprobada y acotada | Sí | Sí | No |
+| No cumple | Hay un incumplimiento confirmado | Sí | Sí | No |
+| Revisado · Pendiente | Se investigó el caso y se documentó qué falta para evaluarlo | Sí | No | No |
+| Sin verificar | Falta revisar la evidencia o conseguirla | No | No | No |
+| No aplica | La pieza está fuera del alcance por una razón documentada | Fuera del total | Fuera del total | Fuera del total |
 
 **Cumplimiento demostrado** = 100 × controles que cumplen / controles aplicables.
+
+**Revisión** = 100 × controles revisados / controles aplicables. Cuenta una vez cada evaluado y cada pendiente con evidencia analizada, motivo y próximo paso documentados. Un control sin datos o con un ticket como única referencia queda sin revisar. Podés llegar al 100 % de revisión y seguir esperando límites, dictámenes o pruebas.
+
 **Avance** = 100 × controles evaluados / controles aplicables. Evaluados incluye cumplidos, reservas comprobadas e incumplimientos. La parte pendiente es la diferencia hasta 100 % de avance.
 
 Mostrá también las fracciones. Redondeá a un decimal solo al presentar. Con controles aplicables y ninguno evaluado, mostrá «Sin medir» y avance 0 %. Con cero aplicables, mostrá «No aplica» con la justificación. Un resultado incompleto dice «Parcial». Si hay un riesgo crítico confirmado, el área y el corte dicen **Bloqueado**, aunque todos los demás controles pasen. Conservá los números para poder comparar.

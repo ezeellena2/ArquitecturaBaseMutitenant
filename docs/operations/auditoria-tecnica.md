@@ -19,6 +19,10 @@ Los XML se verifican por el SHA y el digest del artefacto. El informe agrupa por
 
 Para agregar una revisión manual, copiá `corte.json` como `revision.json` dentro de la carpeta del corte, agregá la lista `casos` y reconstruí con `--sin-red`. Cada caso requiere `id`, `estado` (cumple, pendiente, reserva, falla o excluido), `motivo` y `fuente`. Para un problema, indicá `gravedad` y `propuesta`. Usá evidencia saneada de esa misma pareja. Un fallo confirmado tiene prioridad sobre un resultado favorable.
 
+Si analizaste evidencia parcial, registrá en el caso pendiente qué se midió, por qué falta el dictamen y la acción concreta en `siguiente`. Por ejemplo, después de una restauración podés indicar «Acordar la pérdida máxima admisible y compararla con las escrituras recuperadas». Omití el campo si todavía falta revisar la evidencia. Consultá las [tres métricas](../features/auditoria-tecnica.md) para interpretar el resultado.
+
+Podés agregar al nivel de `casos` un mapa opcional `tickets` con las claves verificadas por control, por ejemplo `{"A11.1":["KAN-123","KAN-456"]}` con claves ficticias. El tablero genera enlaces locales al seguimiento en Jira. Reconstruir el informe no crea, modifica ni consulta tickets.
+
 Para completar los ensayos de integración, documentá el resultado y el alcance en el caso de la revisión. Agregá el campo `ensayo` con el valor `convivencia` en A07.3, `reversion` en A07.4 o `reconexion` en A15.2. El tablero conserva ambas fuentes y solo acepta el resultado favorable cuando también pasaron todos los métodos requeridos de CI. Si falta el ensayo o se omitió un método, el control queda pendiente.
 
 ## Agregar mediciones locales
@@ -58,7 +62,7 @@ Esta tabla especifica el objetivo de cada integración. El tablero local usa Apa
 | A09–A11 y A15 | [k6 y su informe HTML](https://grafana.com/docs/k6/latest/results-output/web-dashboard/), `pg_stat_statements` y `auto_explain` en base aislada | Series de carga, latencia, esperas y consultas por tiempo total y lecturas. Usar diferencias del intervalo observado y estadísticas sin texto sensible |
 | A12 | Playwright, axe-core, Lighthouse y mediciones de navegador | Barras por ruta y ancho, distribución de tiempos y memoria por repetición. Distinguir laboratorio de experiencia real. Verificar foco y teclado a mano |
 | A09, A10, A14–A16 | OpenTelemetry, Prometheus y Grafana locales. Métricas de API, trabajos, Redis, colas, proveedores simulados y restauración | Curvas alineadas por hora UTC y escenario. Marcar eventos de interrupción y recuperación. Acotar etiquetas y excluir identidades |
-| Todas | Apache ECharts empaquetado en el informe local, sin CDN. Entradas del contrato de [mediciones](../plans/formularios/auditoria-tecnica.md#contrato) | Barras de cumplimiento y avance, evolución por corte, matriz de arquitectura y lista priorizada. Cada gráfico tiene una tabla equivalente |
+| Todas | Apache ECharts empaquetado en el informe local, sin CDN. Entradas del contrato de [mediciones](../plans/formularios/auditoria-tecnica.md#contrato) | Barras de revisión, avance y cumplimiento, evolución por corte, matriz de arquitectura y lista priorizada. Cada gráfico tiene una tabla equivalente |
 
 ## Leer el resultado de una fase
 

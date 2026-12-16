@@ -59,9 +59,11 @@ try {
     medidas.push({titulo,filas:resultado.medidas});
   }
   const revision = join(carpeta,'revision.json');
+  let tickets;
   if (existsSync(revision)) {
     const revisado = cargar(revision);
     const manual = validarRevision(corte,revisado);
+    tickets = revisado.tickets;
     if (revisado.medidas) medidas.push(...revisado.medidas);
     if (manual.some(c=>c.id==='A03.1' && c.estado==='falla' && c.detalle==='rapidas'))
       casos = casos.filter(c=>c.motivo!=='Falló el paso de pruebas rápidas del back.');
@@ -69,7 +71,7 @@ try {
       casos = casos.filter(c=>c.motivo!=='Falló el paso de pruebas de Vitest.');
     casos = sumarEnsayos(casos,manual);
   }
-  const informe = evaluar(corte,casos);
+  const informe = evaluar(corte,casos,tickets);
   const historico = join(raiz,'historial.json');
   const previos = (existsSync(historico)?cargar(historico):[]).filter(h=>h.id!==id);
   const anterior = previos.filter(p=>p.fecha<evidencia.fecha).at(-1);
