@@ -1,6 +1,6 @@
 # Soporte de la app · Especificación de producto
 
-**Estado:** pendiente · [D1–D5 aprobadas el 16/12/2026](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). Después del Centro de avisos y antes de ARCA. Faltan tableros y plan ejecutable. Sin programación iniciada.
+**Estado:** pendiente · [D1–D5 aprobadas el 16/12/2026](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). Después del Centro de avisos y antes de ARCA. Faltan aprobación visual y plan ejecutable. Sin programación iniciada.
 
 **Parte de esta spec.** [Contratos y pruebas H1–H9](soporte-parte-contratos-y-pruebas.md). Aplicar a K0, K1, Diseño y S1–S7.
 
@@ -38,7 +38,7 @@ Antes de enviar, mostrar al autor audiencia interna y datos que salen al proveed
 
 ## Pantallas ✓
 
-Referencias SO de origen para redibujar. No son identificadores aprobados de Multitenant. La [solicitud para Diseño](../2026-12-16-revision-soporte.md#evidencia-y-próximos-pasos) cubre también D1–D5.
+[Propuesta multitenant](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/db2f36d000929cd35b4c63b7137e35ee7997d3d2/docs/design/estudio/SO-Pedidos) · 18 parejas y 14 recorridos S1–S7 pendientes de aprobación por vista y marca. La tabla conserva las [referencias de origen](../2026-12-16-revision-soporte.md#evidencia-y-próximos-pasos).
 
 | Recorrido | Tableros de origen | Adaptación y estados obligatorios |
 |---|---|---|
