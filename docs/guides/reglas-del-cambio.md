@@ -2,7 +2,7 @@
 
 Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio sobre lo que preparaste. Hay controles para [32 temas del back](#los-32-temas-del-back) y [15 del front](#los-15-temas-del-front). Cada hallazgo indica el archivo, la línea, qué corregir y dónde leer la regla.
 
-[Ver los 12 casos de comportamiento del front](#los-12-casos-de-comportamiento-del-front) · [Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
+[Ver los 18 casos de revisión manual del front](#los-18-casos-de-revisión-manual-del-front) · [Ver los 12 casos de comportamiento del front](#los-12-casos-de-comportamiento-del-front) · [Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
 
 ## Qué falta comprobar
 
@@ -16,6 +16,67 @@ Cada ficha tiene al menos un control automático. Una sola ficha puede reunir va
 | ¿El cambio tiene sentido para quien usa la pantalla? | Revisá el flujo real, la accesibilidad, los textos y el diseño en el navegador. |
 
 En las [fichas](../rules/README.md), leé la columna «Lo frena». Distingue las pruebas existentes, los avisos del cambio y las decisiones que requieren revisión manual.
+
+## Los 18 casos de revisión manual del front
+
+**Qué hacer ante un aviso.** Revisá la línea que aparece en la terminal y comprobá el caso en la pantalla o en el test. Por ejemplo, si un botón quita el contorno, llegá con Tab y volvé con Mayús+Tab. Si el foco se distingue gracias al tema compartido, podés continuar. Si se pierde, corregí el estilo.
+
+```mermaid
+flowchart TD
+  A["18 casos revisados"] --> B["2 ya tenían un control"]
+  A --> C["2 errores que Vitest ya detectaba"]
+  A --> D["6 avisos nuevos"]
+  A --> E["8 decisiones de revisión humana"]
+  B --> F["Tipado y snapshots"]
+  C --> G["Corregí antes del commit"]
+  D --> H["Revisá la línea y el contexto"]
+  E --> I["Contrastá con el diseño, el flujo o el servidor"]
+  style C fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style D fill:#fef3c7,stroke:#b45309,color:#78350f
+  style E fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+```
+
+Los números de las tablas corresponden al inventario de reglas del front. El [arnés del cambio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/scripts/reglas) usa el código TypeScript y JSX ya preparado. En un ticket revisa lo modificado dentro de la reserva. Estos controles no agregan pruebas a la [selección de Vitest](#los-12-casos-de-comportamiento-del-front).
+
+### Dos errores que se detectan antes
+
+| Caso | Qué ya se probaba | Qué frena el commit |
+|---|---|---|
+| 49 · Piezas de interfaz | `ui-usage.test.ts` revisa las primitivas y el uso de elementos propios. | Importar directamente Radix, `vaul` o `cmdk` fuera de `shared/ui`. Compará igualmente las columnas y acciones con el tablero aprobado. |
+| 85 · Ayudas agregadas | `InfoTip.test.tsx` comprueba el teclado, el foco y las propiedades usadas para agregar leyendas. | Agregar `hint` o `description` a `FormField`, `CheckboxField`, `Section` o `Page`. Si el diseño prevé una ayuda, usá `help`. |
+
+### Seis avisos que permiten continuar
+
+| Caso | Qué dispara el aviso | Cómo resolver la duda |
+|---|---|---|
+| 3 · Foco visible | Un control quita el contorno con una clase literal o un estilo directo, sin un reemplazo reconocible ahí. | `theme-tokens.test.ts` comprueba contraste. Probá el foco con teclado. El indicador puede venir de otra regla CSS. |
+| 25 · Errores silenciosos | Un `catch` vacío tras una escritura reconocible, incluso si se borró el manejo, o una captura vacía de la promesa. | Confirmá dónde se muestra el fallo. `useFileUpload.test.tsx` comprueba que cancelar una carga no muestre un error. Evitá repetir avisos globales. |
+| 30 · Componentes anidados | Un componente declara otro que devuelve JSX y lo monta dentro de sí. | Revisá si al escribir o guardar se pierde el foco o el estado. Extraé el componente. Una función para dibujar una celda puede llamarse directamente. |
+| 61 · Alcance privado | Una llamada directa de la API de Personal envía `tenant`, `tenantId` o `tenant_id` en un cuerpo o consulta reconocible. | `useAccess.test.tsx` y `AccessRoute.test.tsx` cubren el perfil y los enlaces. El destino de un cambio de perfil puede indicar una organización. El servidor decide el alcance privado desde la sesión. |
+| 76 · Selector de prueba | Una interacción directa usa `getByTestId`, por ejemplo al hacer clic. | Si el control tiene rol y nombre accesibles, usá `getByRole`. Leer el estado de prueba de la ubicación queda fuera del aviso. |
+| 86 · Frases traducidas | Dos llamadas directas a `t` o `i18n.t` se unen con suma o en una plantilla. | Probá otro idioma. Si cambia el orden, usá una clave con variables. Las etiquetas separadas por «·» quedan fuera. `parity.test.ts` verifica las variables. |
+
+Los [tests del arnés](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/reglas/cambio.test.mjs) incluyen ejemplos que deben avisar y otros que deben pasar en silencio. El análisis local no sigue valores a través de otros archivos. Para ver los hallazgos antes del commit, prepará los archivos y ejecutá `node scripts/reglas/cambio.mjs` desde el front.
+
+### Dos casos que ya tenían control
+
+| Caso | Control existente | Qué revisar |
+|---|---|---|
+| 31 · Atajos de tipado | **Error** por agregar `as any` o `@ts-ignore`. | Comprobá que otras conversiones estén justificadas por el contrato o una validación. |
+| 77 · Snapshots completos | **Aviso** al capturar `document.body`, `container` o `asFragment()` en un test. | Determiná si representa una pantalla entera. Para un flujo, verificá el resultado de la interacción. |
+
+### Ocho decisiones que siguen siendo manuales
+
+| Caso | Cobertura actual | Qué falta decidir |
+|---|---|---|
+| 21 · Lógica duplicada | `duplicate-code.test.ts` detecta copias exactas de tokens. | Si cambian nombres u orden, averiguá si ambas implementaciones deberían cambiar juntas. |
+| 39 · Paneles y grillas | `EditableTable.test.tsx` prueba anchos y columnas fijas. | Compará las excepciones con el tablero. La tabla editable puede desplazarse dentro de su caja. La página completa debe caber. |
+| 50 · Avisos y campana | `NotificationBell.test.tsx` prueba el contador, los enlaces y los reintentos. | Un aviso que permite seguir trabajando va a la campana. Identificá qué bloquea realmente la tarea. |
+| 54 · Acciones apagadas, ayuda y espera | `button.test.tsx`, `Page.test.tsx` e `InfoTip.test.tsx` prueban espera, motivos y teclado. | Comprobá que la explicación sirva para resolver el problema y que se vea el progreso de cada acción. |
+| 59 · Aprobación del tablero | `harness.test.ts` verifica que las capturas usen el lienzo vigente. | Confirmá la aprobación y los estados previstos para la pantalla. |
+| 62 · Código creado para una prueba | `structure.test.ts` controla dependencias. `ModuleRegistry.test.tsx` prueba el montaje según el acceso. | Confirmá que los permisos, rutas o módulos respondan a un requisito real. Los datos de prueba van en las pruebas. |
+| 64 · Conservación y autorización | `MessagesPage.test.tsx` cubre lectura y desvinculación en la interfaz. | Verificá en el servidor qué puede leer cada parte y qué conserva después de desvincularse. |
+| 66 · Pantalla móvil duplicada | `Page.test.tsx` y `MessagesPage.test.tsx` prueban variantes de teléfono. | Una presentación específica puede ser válida. Revisá si la variante duplicó consultas, permisos o acciones. |
 
 ## Los 9 casos de revisión manual
 
@@ -309,8 +370,8 @@ El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFron
 | [Teléfonos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/telefonos.md) | Usar un input de tipo `tel` fuera de `PhoneField` o un emoji de bandera en un campo de teléfono | Número enmascarado, cambio de país y error del servidor |
 | [Formularios](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formularios.md) | Fijar un `maxLength` o `.max()` con un número en un área o módulo o usar una fecha HTML cruda | Que un error o un conflicto conserve lo escrito |
 | [Paginado y listados](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/paginado-y-listados.md) | Llamar a `useInfiniteQuery` fuera de `useCursorList` | Cambio de filtro, última página y respuestas fuera de orden |
-| [Textos y traducciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/textos-y-traducciones.md) | Escribir texto visible directamente en JSX o dejar claves o variables desparejas en español e inglés | Plurales, contexto y vocabulario en ambos idiomas |
-| [Pantallas y UI](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/pantallas-y-ui.md) | Importar las pestañas fuera de `Page`, `SidePanel` e `ImportReview` | Comparación con el tablero aprobado |
+| [Textos y traducciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/textos-y-traducciones.md) | Escribir texto visible directamente en JSX o dejar claves o variables desparejas en español e inglés o agregar las [leyendas prohibidas](#dos-errores-que-se-detectan-antes) | Plurales, contexto y vocabulario en ambos idiomas |
+| [Pantallas y UI](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/pantallas-y-ui.md) | Importar las pestañas fuera de `Page`, `SidePanel` e `ImportReview` o primitivas de Radix, `vaul` y `cmdk` fuera de `shared/ui` | Comparación con el tablero aprobado |
 | [Accesibilidad](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesibilidad.md) | Usar `onClick` en `div` o `span`, crear una prueba `*Page.test.tsx` o `*Page.spec.tsx` de pantalla sin axe o retirar su comprobación | Foco, teclado y contraste reales. El control reconoce las llamadas, el test las ejecuta |
 | [Responsive](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/responsive.md) | Declarar las columnas de `DataTable` en el JSX o en `columns.tsx` con valores literales y sin exactamente una columna `primary` | Las columnas calculadas se validan al renderizar. Probar los anchos 320, 390, 768 y 1440 px |
 | [Tests](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/tests.md) | Dejar `.only` o `.skip` en un caso o grupo. Un `setTimeout` con plazo numérico y los snapshots de contenedores solo avisan | Que la prueba falle cuando se rompe la conducta. Revisá también las respuestas simuladas del recorrido real. |
