@@ -55,7 +55,7 @@ public sealed partial class FileTransportCutoverTests
         var ct = limit.Token;
         using var timings = profile ? new AssistantTrafficTimings() : null;
         await using var session = await AssistantTurnTestSession.CreateAsync(access: "business", workerEnabled: false,
-            configure: builder => timings?.Configure(builder, "api"), ownServer: true);
+            configure: builder => timings?.Configure(builder, "api", traceHttp: audience == 0), ownServer: true, statementStatistics: profile && audience == 0);
         var app = session.Factory;
         var conversation = await session.ConversationAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
@@ -113,13 +113,32 @@ public sealed partial class FileTransportCutoverTests
         var start = 0L;
         if (audience == 0 && timings is not null)
         {
-            session.Provider.Release();
-            for (int n = 1; n <= 3; n++)
+            await using var statements = new AssistantStatementWindow(app);
+            await statements.InstallAsync(ct);
+            await statements.ResetAsync(ct);
+            await Task.Delay(TimeSpan.FromSeconds(12), ct);
+            await statements.ReportAsync("inicio-12s", false, ct);
+            for (int n = 1; n <= 4; n++)
             {
                 if (n > 1) conversation = await session.ConversationAsync();
-                await SendTurnAsync($"sin-campaña-{n}");
+                var label = n == 1 ? "pausa-12s" : $"rapida-{n - 1}";
+                var titles = session.Provider.TitleCalls;
+                await statements.ResetAsync(ct);
+                await SendTurnAsync(label, pause: n == 1);
+                // El cliente ya recibió done. También debe haber terminado el trabajo en RabbitMQ.
+                await WaitForAsync(statements.Control, $"""
+                    SELECT count(*)={n} FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f
+                    USING(origin,effect_key,revision) WHERE e.queue='assistant' AND e.delivery_at IS NULL
+                    AND e.published_at IS NOT NULL AND f.status='done'
+                    """, null, ct);
+                await statements.ReportAsync(label, true, ct);
+                timings.Mark($"títulos={session.Provider.TitleCalls - titles}");
+                Assert.Equal(n, session.Provider.Calls);
             }
-            await ReportTurnsAsync(timings, 3);
+            await ReportTurnsAsync(timings, 4);
+            await statements.ResetAsync(ct);
+            await Task.Delay(TimeSpan.FromSeconds(12), ct);
+            await statements.ReportAsync("reposo-12s", false, ct);
             return;
         }
         var (tenant, _) = await WhatsAppBroadcastPacingTests.SeedBroadcastScenarioAsync(app, true, audience, 0,
@@ -259,9 +278,9 @@ public sealed partial class FileTransportCutoverTests
             Assert.Equal(expected, count);
         }
 
-        async Task<(long, int)> SendTurnAsync(string scenario)
+        async Task<(long, int)> SendTurnAsync(string scenario, bool pause = false)
         {
-            timings?.Start(scenario);
+            timings?.Start(scenario, complete: audience == 0);
             using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
                 session.Path + $"/conversations/{conversation.Id:D}/messages",
                 AssistantTurnTestSession.Body(conversation, "Consulta durante la difusión"), Guid.NewGuid());
@@ -277,10 +296,16 @@ public sealed partial class FileTransportCutoverTests
                 {
                     textReceived = true;
                     timings?.Mark("primer texto");
+                    if (pause)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(12), ct);
+                        session.Provider.Release();
+                    }
                 }
                 if (frame.Event == "done") break;
             }
             timings?.Finish(http.Sent.Count);
+            if (audience == 0) timings?.CheckCoverage();
             if (profile) Assert.True(textReceived);
             return (timer.ElapsedMilliseconds - start, http.Sent.Count);
         }

@@ -1,3 +1,7 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.AspNetCore.Builder;
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;
@@ -20,9 +24,13 @@ internal sealed class AssistantTrafficTimings : IDisposable
     private readonly AsyncLocal<Phase?> _current = new();
     private readonly ActivityListener _listener;
     private long _start;
+    private Window? _window;
+    private readonly AsyncLocal<bool> _http = new();
     private int _legal;
     private int _permissions;
     private TimeSpan _paused;
+    private TimeSpan _cpu;
+    private long _allocated;
 
     internal AssistantTrafficTimings()
     {
@@ -32,7 +40,13 @@ internal sealed class AssistantTrafficTimings : IDisposable
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
             ActivityStopped = activity =>
             {
-                if (_current.Value is not { } phase) return;
+                var phase = _current.Value;
+                if (Volatile.Read(ref _window) is { } window)
+                {
+                    var sql = activity.GetTagItem("db.statement") ?? activity.GetTagItem("db.query.text");
+                    window.Record(phase?.Name ?? (_http.Value ? "HTTP-stream" : "sin-fase"), sql as string);
+                }
+                if (phase is null) return;
                 phase.Sql.Enqueue(activity.Duration.TotalMilliseconds);
                 if ((activity.GetTagItem("db.statement") ?? activity.GetTagItem("db.query.text")) is string command)
                 {
@@ -53,12 +67,26 @@ internal sealed class AssistantTrafficTimings : IDisposable
         if (sql.Contains("UserTenantAccesses", StringComparison.Ordinal)) return "membresia";
         if (sql.Contains("AspNetUsers", StringComparison.Ordinal)) return "cuenta";
         if (sql.Contains("\"Tenants\"", StringComparison.Ordinal)) return "organizacion";
+        if (sql.Contains("CacheTagVersions", StringComparison.Ordinal)) return "versiones";
+        if (sql.Contains("AssistantTurnWorks", StringComparison.Ordinal)) return "trabajo";
+        if (sql.Contains("AssistantTurns", StringComparison.Ordinal)) return "turno";
+        if (sql.Contains("AssistantBinding", StringComparison.Ordinal)) return "vinculo";
+        if (sql.Contains("dispatch.", StringComparison.Ordinal)) return "transporte";
+        if (sql.Contains("wolverine", StringComparison.OrdinalIgnoreCase)) return "wolverine";
         return "otros";
     }
 
-    internal void Configure(IWebHostBuilder builder, string copy) =>
+    internal void Configure(IWebHostBuilder builder, string copy, bool traceHttp = false) =>
         builder.ConfigureTestServices(services =>
         {
+            if (traceHttp)
+            {
+                services.AddSingleton<IStartupFilter>(new HttpScope(this));
+                var queue = services.Single(d => d.ServiceType == typeof(IAssistantTurnQueueService));
+                services.Remove(queue);
+                services.AddScoped<IAssistantTurnQueueService>(sp =>
+                    new QueueReader((IAssistantTurnQueueService)ActivatorUtilities.CreateInstance(sp, queue.ImplementationType!), this));
+            }
             services.AddSingleton<ILoggerProvider>(new TimingLogger(this, copy));
             services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(new Connections(this)));
             var original = services.Single(d => d.ServiceType == typeof(IAssistantTurnNotifier));
@@ -67,13 +95,99 @@ internal sealed class AssistantTrafficTimings : IDisposable
                 new TimedNotifier((IAssistantTurnNotifier)original.ImplementationFactory!(sp), this));
         });
 
-    internal void Start(string scenario)
+    internal void Start(string scenario, bool complete = false)
     {
+        if (complete)
+        {
+            using var process = Process.GetCurrentProcess();
+            _cpu = process.TotalProcessorTime;
+            _allocated = GC.GetTotalAllocatedBytes();
+            Volatile.Write(ref _window, new Window(scenario));
+        }
         Interlocked.Exchange(ref _legal, 0);
         Interlocked.Exchange(ref _permissions, 0);
         _paused = GC.GetTotalPauseDuration();
         _start = _timer.ElapsedMilliseconds;
         Mark(scenario);
+    }
+
+    internal void CheckCoverage()
+    {
+        var window = Interlocked.Exchange(ref _window, null);
+        Assert.NotNull(window);
+        // Es el proceso del test completo con sus tres hosts, incluidos los contadores.
+        using var process = Process.GetCurrentProcess();
+        var allocated = GC.GetTotalAllocatedBytes() - _allocated;
+        Mark($"proceso cpu_ms={(process.TotalProcessorTime - _cpu).TotalMilliseconds:F0} asignados_bytes={allocated}");
+        window.Report();
+    }
+
+    private sealed class HttpScope(AssistantTrafficTimings probe) : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, invoke) =>
+            {
+                probe._http.Value = true;
+                try { await invoke(context); }
+                finally { probe._http.Value = false; }
+            });
+            next(app);
+        };
+    }
+
+    private sealed class QueueReader(IAssistantTurnQueueService inner, AssistantTrafficTimings probe) : IAssistantTurnQueueService
+    {
+        public async Task<Result<AssistantQueueEventResponse?>> ReadAsync(Guid turnId, CancellationToken ct)
+        {
+            var window = Volatile.Read(ref probe._window);
+            if (window is null) return await inner.ReadAsync(turnId, ct);
+            var previous = probe._current.Value;
+            probe._current.Value = new Phase("posicion", previous);
+            try
+            {
+                var read = await inner.ReadAsync(turnId, ct);
+                if (read.IsSuccess && read.Value is null) Interlocked.Increment(ref window.NotPending);
+                return read;
+            }
+            finally { probe._current.Value = previous; }
+        }
+    }
+
+    private sealed class Window(string scenario)
+    {
+        private readonly Dictionary<(string Phase, string Category), int> _counts = new();
+        private readonly Lock _gate = new();
+        private bool _closed;
+        internal int NotPending;
+
+        internal void Record(string phase, string? command)
+        {
+            var key = (phase, command is null ? "sin-etiqueta" : Category(command));
+            lock (_gate)
+            {
+                if (_closed) return;
+                _counts[key] = _counts.GetValueOrDefault(key) + 1;
+            }
+        }
+
+        internal void Report()
+        {
+            // Un callback del listener puede haber tomado la ventana justo antes de recibir done.
+            lock (_gate) _closed = true;
+            var entries = _counts.ToArray();
+            var output = TestContext.Current.TestOutputHelper;
+            foreach (var group in entries.GroupBy(e => e.Key.Phase).OrderBy(g => g.Key))
+                output?.WriteLine($"FASE {scenario} {group.Key} n={group.Sum(e => e.Value)} " +
+                    string.Join(" ", group.OrderBy(e => e.Key.Category).Select(e => $"{e.Key.Category}={e.Value}")));
+            var total = entries.Sum(e => e.Value);
+            var attributed = entries.Where(e => e.Key.Phase != "sin-fase").Sum(e => e.Value);
+            output?.WriteLine($"CLIENTE {scenario} n={total} con_fase={attributed} sin_pendiente={NotPending}");
+            if (scenario == "pausa-12s") Assert.Contains(entries, e => e.Key.Phase == "AssistantTurnHeartbeat");
+            Assert.Contains(entries, e => e.Key is ("HTTP-stream", "turno"));
+            Assert.Contains(entries, e => e.Key is ("posicion", "turno"));
+            Assert.Contains(entries, e => e.Key.Phase == "AssistantTurnClaim");
+        }
     }
 
     internal void Finish(int sent) =>
@@ -122,7 +236,8 @@ internal sealed class AssistantTrafficTimings : IDisposable
                 if (operation == "GetBusinessPermissions") Interlocked.Increment(ref current.Permissions);
             }
             if (operation is not ("AssistantConversationSend" or "AssistantTurnClaim" or "AssistantTurnBeginCall"
-                or "AssistantTurnCheckpoint" or "AssistantTurnComplete" or "ExecuteAssistantTurn")) return;
+                or "AssistantTurnCheckpoint" or "AssistantTurnComplete" or "ExecuteAssistantTurn"
+                or "AssistantTurnBeginTitle" or "AssistantTurnFinishTitle" or "AssistantTurnHeartbeat")) return;
             if (id.Id == 100)
             {
                 probe._current.Value = new Phase(operation, probe._current.Value);
