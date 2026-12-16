@@ -1,4 +1,5 @@
-import { readFile, writeFile, rename, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rename, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { git } from '../comun/git.mjs';
@@ -70,21 +71,38 @@ export function exigirRegresion(cambios,rojo,pruebas,esError) {
   }
 }
 
-// El contenido se compara con los blobs de Git para respetar los fines de línea del repo.
-export async function manifiesto(roots, cambios) {
+// git add consulta el índice para decidir si conserva CRLF en un archivo heredado.
+// hash-object por sí solo puede normalizarlo a LF. Reproducimos el índice del PR por repo.
+export async function manifiesto(roots, cambios, bases) {
   const archivos = {};
-  for (const ruta of cambios) {
-    const [repo,...partes] = ruta.split('/');
-    const path = partes.join('/');
-    const cwd = roots[repo];
-    let blob = null;
+  for (const [repo,cwd] of Object.entries(roots)) {
+    const rutas = cambios.filter(r=>r.startsWith(repo+'/')).map(r=>r.slice(repo.length+1));
+    if (!rutas.length) continue;
+    const dir = await mkdtemp(join(tmpdir(),'kan-indice-'));
     try {
-      await readFile(join(cwd,path));
-      blob = (await git(cwd,['hash-object','--',path])).trim();
-    } catch (e) { if (e.code !== 'ENOENT') throw e; }
-    (archivos[repo] ??= {})[path] = blob;
+      const indice = join(dir,'index');
+      const base = bases[repo];
+      await git(cwd,['read-tree',base],{indice});
+      await git(cwd,['--literal-pathspecs','add','-A','--',...rutas],{indice});
+      const diff = await git(cwd,['diff','--cached','--raw','--no-abbrev','--no-renames','-z',base,'--'],{indice});
+      archivos[repo] = Object.fromEntries(blobs(diff));
+      if (Object.keys(archivos[repo]).length!==rutas.length || rutas.some(r=>!Object.hasOwn(archivos[repo],r)))
+        throw new Error('El índice de '+repo+' no coincide con las rutas verificadas.');
+    } finally {
+      await rm(dir,{recursive:true,force:true,maxRetries:3});
+    }
   }
   return archivos;
+}
+
+function* blobs(diff) {
+  const partes = diff.split('\0');
+  for (let i=0; i<partes.length-1; i+=2) {
+    const [,modo,,id] = partes[i].split(' ');
+    const path = partes[i+1];
+    if (!['100644','100755','000000'].includes(modo)) throw new Error('Modo de archivo no permitido en '+path);
+    yield [path,modo==='000000' ? null : id];
+  }
 }
 
 export async function validarPr(roots,dir,key,repo,sha) {
@@ -99,13 +117,10 @@ export async function validarPr(roots,dir,key,repo,sha) {
   const rutas = entrega.rutas ?? Object.entries(entrega.archivos).flatMap(([r,archivos])=>Object.keys(archivos).map(p=>r+'/'+p));
   await comprobarBases(roots,entrega.verde.bases,{[repo]:padres[1]},rutas);
   const diff = await git(cwd,['diff','--raw','--no-abbrev','--no-renames','-z',padres[1],sha,'--']);
-  const partes = diff.split('\0');
   const vistos = new Set();
-  for (let i=0; i<partes.length-1; i+=2) {
-    const [,modo,,id] = partes[i].split(' ');
-    const path = partes[i+1];
-    if (!Object.hasOwn(esperados,path) || (esperados[path] ?? '0'.repeat(40))!==id ||
-        !['100644','100755','000000'].includes(modo)) throw new Error('El commit no coincide con la entrega. Revisá '+path);
+  for (const [path,id] of blobs(diff)) {
+    if (!Object.hasOwn(esperados,path) || esperados[path]!==id)
+      throw new Error('El commit no coincide con la entrega. Revisá '+path);
     vistos.add(path);
   }
   if (vistos.size !== Object.keys(esperados).length) throw new Error('El commit no coincide con el alcance verificado.');

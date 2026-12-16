@@ -233,7 +233,7 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
     await comprobarBases(roots,verde.bases,local.bases,reserva.rutas);
     const pruebas = await inspeccionarCambios(roots,cambios.filter(esPrueba));
     exigirRegresion(cambios,reserva.rojo,pruebas.huella,t.error);
-    const archivos = await manifiesto(roots,cambios);
+    const archivos = await manifiesto(roots,cambios,local.bases);
     await confirmarCorte();
     await guardar(join(dir,t.key+'.entrega.json'),{key:t.key,archivos,verde,rojo:reserva.rojo,reanudacion:reserva.reanudacion,rutas:reserva.rutas});
     if (!reserva.entregado) await registrar(dir,t.key,'entrega');

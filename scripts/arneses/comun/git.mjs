@@ -4,8 +4,9 @@ import { promisify } from 'node:util';
 const ejecutarArchivo = promisify(execFile);
 
 /** Corre git en `cwd` y devuelve la salida; lanza si falla. */
-export async function git(cwd, args, { maxBuffer = 256 * 1024 * 1024 } = {}) {
-  const { stdout } = await ejecutarArchivo('git', ['-c', 'core.quotepath=false', ...args], { cwd, maxBuffer, windowsHide: true });
+export async function git(cwd, args, { maxBuffer = 256 * 1024 * 1024, indice } = {}) {
+  const env = indice ? { ...process.env, GIT_INDEX_FILE: indice } : process.env;
+  const { stdout } = await ejecutarArchivo('git', ['-c', 'core.quotepath=false', ...args], { cwd, maxBuffer, windowsHide: true, env });
   return stdout;
 }
 

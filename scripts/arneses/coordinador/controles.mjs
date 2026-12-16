@@ -160,7 +160,7 @@ export function comandos(roots, rutas, cambios, riesgos) {
   if (cambios.every(r=>r.endsWith('.md'))) {
     for (const repo of ['back','front']) {
       const docs = cambios.filter(r=>r.startsWith(repo+'/')).map(r=>r.slice(repo.length+1));
-      if (docs.length) agregar(repo,['git','--literal-pathspecs','diff','--check','HEAD','--',...docs]);
+      if (docs.length) agregar(repo,['git','-c','core.whitespace=cr-at-eol','--literal-pathspecs','diff','--check','HEAD','--',...docs]);
     }
   }
   return pasos;

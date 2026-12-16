@@ -30,7 +30,7 @@ Para un ticket individual rige [la guía de tickets](../ticket/SKILL.md). Las op
 3. **Los tres cazadores de bugs:** las listas de `CAZADORES` en [`etapa.js`](../../workflows/etapa.js), es decir, lo que se rompe al usarlo, las entradas hostiles y el ingreso, y el volumen y la escala. Cada hallazgo, con los pasos de una persona.
 4. **Regresión.** Revisá que el test falle por la causa correcta y después pase. Para un ticket individual usá la comprobación del coordinador sobre los mismos archivos. Si falta o cambió, recuperá la prueba en la copia aislada antes de validar el arreglo. Las tandas sin esa comprobación demuestran el fallo en su copia.
 5. **La documentación que quedó vieja:** si cambió una regla, un contrato, un encabezado, una cuota o una clave de configuración, se toca la ficha (`docs/rules/`, `docs/features/`, `docs/despliegue/`). También sale del backlog la línea que el PR resuelve. En un ticket individual incluí la documentación pertinente en el mismo alcance verificado. Para una tanda va en un commit aparte del mismo PR.
-6. **Lo que encuentres lo arreglás vos, en el checkout,** sobre las rutas de la tanda, y lo copiás a la copia de prueba. Antes de editar, confirmá que el archivo siga como lo revisaste (`git hash-object` contra el blob del commit). Si no sigue igual, otra sesión lo está tocando: preguntá.
+6. **Lo que encuentres lo arreglás vos, en el checkout,** sobre las rutas de la tanda, y lo copiás a la copia de prueba. Antes de editar, confirmá que el archivo siga como lo revisaste con un índice temporal según el paso 3. Si cambió, consultá a la otra sesión.
 
 ## 3. Armar la rama sin cambiar de rama
 
@@ -45,7 +45,7 @@ Para un ticket individual rige [la guía de tickets](../ticket/SKILL.md). Las op
 2. **La base es `origin/main` después de un `git fetch`,** no `main` local, que puede tener commits ajenos sin subir.
 3. **Un archivo generado en la copia,** como el `openapi.json` que se regenera al compilar, entra sin tocar el checkout: `git hash-object -w --path docs/contracts/openapi.json <archivo>` y `git update-index --cacheinfo 100644,<blob>,docs/contracts/openapi.json`.
 4. **Si un commit local sin subir tocó una de tus rutas,** como el `backend.md` de la 9A, el archivo del disco trae también lo de ese commit. Aplicá solo tu parte: `git diff HEAD -- <ruta> > parche` y, con el índice temporal, `git apply --cached parche`.
-5. **Antes de subir,** compará cada blob del árbol con el archivo probado en la copia (`git rev-parse <árbol>:<ruta>` contra `git -C <copia> hash-object <ruta>`). Tienen que ser iguales.
+5. **Antes de subir,** compará los blobs del árbol del PR con los de la copia probada. En la copia usá otro índice temporal, cargá la misma base con `git read-tree <base>`, agregá las mismas rutas con `git add -A -- <rutas>` y compará el resultado de `git write-tree` con el árbol del PR. Tienen que ser iguales. `git hash-object` por sí solo puede convertir a LF un archivo que Git conserva con CRLF. No normalices a mano ni cambies la configuración del repo.
 6. `git rev-parse --short a b` falla («Needed a single revision»): `--short` admite una sola revisión.
 
 ## 4. Probar en una copia
@@ -97,7 +97,7 @@ El CI es `.github/workflows/ci.yml`. Corre una vez por PR (`pull_request`) y en 
    git fetch -q origin; OLD=$(git rev-parse main); THEIRS=$(git rev-parse origin/main)
    T=$(git merge-tree --write-tree $OLD $THEIRS)      # sale 0 si no hay conflictos
    git diff --name-only $OLD $T                        # tienen que ser solo las rutas del PR
-   # por cada ruta: git hash-object <ruta> == git rev-parse $T:<ruta>, si no, frená
+   # con otro índice temporal sobre $OLD, agregá solo esas rutas y exigí que git write-tree sea igual a $T
    C=$(git commit-tree $T -p $OLD -p $THEIRS -m "merge: integrar origin/main en main local (PR #n)")
    git update-ref refs/heads/main $C $OLD             # falla si otro commiteó en el medio
    git add -- <las rutas del PR>                       # el índice alcanza al disco; quedan limpias

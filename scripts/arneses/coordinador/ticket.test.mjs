@@ -11,7 +11,7 @@ import { flujo } from './ticket.mjs';
 import { afecta } from './alcance.mjs';
 import { analizar, comandos, exigirResultado } from './controles.mjs';
 import { consumo, resumir } from './metricas.mjs';
-import { exigirRojo } from './entrega.mjs';
+import { exigirRojo, manifiesto } from './entrega.mjs';
 
 test('el cierre suma solo métodos de las fuentes cambiadas y respeta la clase que ya corre', () => {
   const roots = { back:raizBackPorDefecto(), front:'' };
@@ -137,6 +137,55 @@ test('paralelo: distingue guías y herramientas de los contratos y entradas de c
   assert.equal(afecta('back/scripts/arneses/otro.mjs',['back/scripts/arneses/test.mjs']),true);
   assert.equal(afecta('back/src/App.Api/Contracts/A.cs',['front/src/Form.tsx']),true);
   assert.equal(afecta('back/docs/guides/otro.md',['back/docs/rules/nueva.md']),true);
+});
+
+test('finales de línea: la entrega admite el commit CRLF real y rechaza otro contenido', async t=>{
+  const {roots,poner,ejecutar} = await entorno(t);
+  const ruta = 'back/docs/archivo heredado.md';
+  const path = ruta.slice(5);
+  await git(roots.back,['config','core.autocrlf','false']);
+  await poner(ruta,'original\r\n');
+  await confirmar(roots,ruta);
+  await git(roots.back,['config','core.autocrlf','true']);
+  await ejecutar(['iniciar',key,ruta]);
+  await poner(ruta,'espacio real \r\n');
+  await assert.rejects(ejecutar(['verificar',key]),/trailing whitespace|espacio.*final|Falló git/);
+  await poner(ruta,'revisado\r\n');
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  const sha = await confirmar(roots,ruta);
+  assert.match(await ejecutar(['validar-pr',key,'back',sha]),/coincide/);
+  await poner(ruta,'modificado\r\n');
+  await git(roots.back,['add','--',path]);
+  const tree = (await git(roots.back,['write-tree'])).trim();
+  const otro = (await git(roots.back,['-c','user.email=test@example.invalid','-c','user.name=Test',
+    'commit-tree',tree,'-p',sha+'^','-m','Misma base y contenido distinto'])).trim();
+  await assert.rejects(ejecutar(['validar-pr',key,'back',otro]),/no coincide con la entrega.*heredado/);
+});
+
+test('finales de línea: respeta atributos, binarios y bajas sin tocar los índices compartidos',async t=>{
+  const {roots,poner} = await entorno(t);
+  const bases = {};
+  for (const [repo,cwd] of Object.entries(roots)) {
+    await git(cwd,['config','core.autocrlf','true']);
+    await poner(repo+'/.gitattributes','*.md text eol=lf\n*.bin -text\n');
+    bases[repo] = await confirmar(roots,repo+'/.gitattributes');
+    await poner(repo+'/ajeno.md','en el índice\n');
+    await git(cwd,['add','ajeno.md']);
+    await poner(repo+'/ajeno.md','solo en disco\n');
+  }
+  const antes = await Promise.all(Object.values(roots).map(cwd=>git(cwd,['ls-files','-s'])));
+  await poner('back/guía nueva.md','texto\r\n');
+  await poner('front/datos.bin',Buffer.from([0,13,10,255]));
+  await rm(join(roots.back,service.slice(5)));
+  const archivos = await manifiesto(roots,['back/guía nueva.md',service,'front/datos.bin'],bases);
+  assert.deepEqual(await Promise.all(Object.values(roots).map(cwd=>git(cwd,['ls-files','-s']))),antes);
+  await git(roots.back,['add','--','guía nueva.md',service.slice(5)]);
+  await git(roots.front,['add','datos.bin']);
+  assert.deepEqual(archivos,{
+    back:{'guía nueva.md':(await git(roots.back,['rev-parse',':guía nueva.md'])).trim(),[service.slice(5)]:null},
+    front:{'datos.bin':(await git(roots.front,['rev-parse',':datos.bin'])).trim()},
+  });
 });
 
 async function confirmar(roots, ruta, titulo='Cambio paralelo') {

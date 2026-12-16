@@ -88,7 +88,7 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `rojo` | Con solo los tests modificados, exige una aserción fallida por archivo. No acepta fallos de compilación, filtros vacíos ni excepciones de entorno. Para .NET se ejecuta la clase y para Vitest o Node, el archivo. Revisá que falle por el motivo esperado. |
 | `revisar` | Analiza rutas nuevas y cambios respecto de HEAD. Aparta archivos ya sucios al reservar. Las reglas y comprobaciones están en [controles.mjs](coordinador/controles.mjs). |
 | `verificar` | Ejecuta pruebas dirigidas y controles de arquitectura, build, TypeScript, lint o contratos según corresponda. Invalida la verificación previa. |
-| `entregar` | Exige verificación vigente, archivos idénticos y base compatible. Para lógica de C#, TS y scripts de arneses requiere pruebas permanentes en el repo correspondiente. En errores exige que sean las que fallaron antes. |
+| `entregar` | Exige verificación vigente, archivos idénticos y base compatible. Calcula lo que guardará Git con `read-tree` y `add` en un índice temporal por repo. Así respeta los finales de línea de la base y los atributos del archivo sin modificar el índice compartido. Para lógica de C#, TS y scripts de arneses requiere pruebas permanentes en el repo correspondiente. En errores exige que sean las que fallaron antes. |
 | `liberar` | Quita la reserva incluso si se abandona. No da por aprobado el trabajo. |
 | `validar-pr KAN-90001 back <sha>` | Antes de publicar, compara base, rutas y contenido del commit individual con la entrega. Usá el SHA completo y repetí con `front` si corresponde. |
 | `revision KAN-90001 1 2` | Registra dos hallazgos que requieren corrección en la primera vuelta. Cero indica aprobación. Se reemplaza el dato de la misma vuelta. |
