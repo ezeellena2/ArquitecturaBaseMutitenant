@@ -36,6 +36,49 @@ public sealed class OutboxReservationTests(ApiFactory factory)
     private readonly OutboxFairnessCursor _fairness = new();
 
     [Fact]
+    public async Task Withdraw_reads_the_locked_batch_once_and_refreshes_a_returned_lease()
+    {
+        var counter = new QueryCounter();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(counter))));
+        using var client = host.CreateClient();
+        var channel = Channel("withdraw");
+        var held = await EnqueueAsync(channel, "held", new OutboxEnqueueOptions());
+        var claim = await ClaimAsync(channel);
+        Assert.Equal(held, claim!.MessageId);
+        var released = await EnqueueAsync(channel, "released", new OutboxEnqueueOptions());
+        Assert.Equal(released, (await ClaimAsync(channel))!.MessageId);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var stale = await db.OutboxMessages.SingleAsync(m => m.Id == released, Ct);
+        Assert.NotNull(stale.LeaseId);
+        await ResetLeaseAsync(released);
+        var batch = new List<Guid> { held, released };
+        for (var i = 0; i < 15; i++)
+            batch.Add(await EnqueueAsync(channel, "notice", new OutboxEnqueueOptions()));
+
+        var outbox = CreateOutbox(services, channel);
+        var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            counter.Target = db;
+            var withdrawn = await outbox.WithdrawAsync(batch, ct);
+            counter.Target = null;
+            Assert.DoesNotContain(held, withdrawn);
+            Assert.Equal(16, withdrawn.Count);
+            Assert.Equal(OutboxStatus.Cancelled, stale.Status);
+            Assert.Null(stale.LeaseId);
+            Assert.Equal(1, counter.Count);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(claim.LeaseId, (await ReadAsync(held)).LeaseId);
+        Assert.Equal(16, await db.OutboxMessages.AsNoTracking().CountAsync(m =>
+            m.Channel == channel && m.Status == OutboxStatus.Cancelled && m.EncryptedPayload == "", Ct));
+    }
+
+    [Fact]
     public async Task A_reply_goes_before_an_earlier_notice()
     {
         using var client = factory.CreateClient();

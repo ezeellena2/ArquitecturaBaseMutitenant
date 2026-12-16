@@ -65,7 +65,8 @@ internal sealed class Outbox(
 
     /// <summary>
     /// <c>SKIP LOCKED</c> no espera a la copia que lo está reservando: esa reserva sigue, y el canal decide si sale. Bajo el lock
-    /// se relee la fila, porque el DbContext puede tener una versión anterior.
+    /// se lee la tanda sin reutilizar versiones anteriores del contexto. Si ya había una instancia,
+    /// la actualizamos con la misma lectura para conservar su identidad sin consultar por cada fila.
     /// </summary>
     public async Task<IReadOnlySet<Guid>> WithdrawAsync(IReadOnlyCollection<Guid> messageIds, CancellationToken ct)
     {
@@ -78,10 +79,22 @@ internal sealed class Outbox(
             SELECT * FROM platform."OutboxMessages"
             WHERE "Id" = ANY({ids}) AND "Status" IN ('Pending', 'Failed') AND "NextAttemptAtUtc" IS NOT NULL AND "LeaseId" IS NULL
             ORDER BY "Id" FOR UPDATE SKIP LOCKED
-            """).ToArrayAsync(ct);
-        foreach (var message in messages)
+            """).AsNoTracking().ToArrayAsync(ct);
+        var tracked = context.OutboxMessages.Local.ToDictionary(message => message.Id);
+        foreach (var row in messages)
         {
-            await context.Entry(message).ReloadAsync(ct);
+            if (tracked.TryGetValue(row.Id, out var message))
+            {
+                var entry = context.Entry(message);
+                entry.CurrentValues.SetValues(row);
+                entry.OriginalValues.SetValues(row);
+                entry.State = EntityState.Unchanged;
+            }
+            else
+            {
+                message = row;
+                context.OutboxMessages.Attach(message);
+            }
             if (message.TryWithdraw()) withdrawn.Add(message.Id);
         }
         return withdrawn;

@@ -284,6 +284,58 @@ public sealed class WhatsAppBroadcastPacingTests
         Assert.True(clock.GetUtcNow().UtcDateTime - nowUtc < TimeSpan.FromSeconds(5));
     }
 
+    [Fact]
+    public async Task A_repeated_closing_trigger_withdraws_two_thousand_queued_notices_without_stopping_another_organization()
+    {
+        await using var factory = new ApiFactory { BackgroundJobs = false };
+        await factory.InitializeAsync();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 29, 15, 0, 0, TimeSpan.Zero));
+        var now = clock.GetUtcNow().UtcDateTime;
+        var (first, _) = await SeedBroadcastScenarioAsync(factory, true, 2000, 0, now);
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+            services.Replace(ServiceDescriptor.Singleton<IWhatsAppTemplateClient>(new UnlimitedTemplateClient()));
+        }));
+        using var client = host.CreateClient();
+        var open = await RunAsync(first);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var notices = db.OutboxMessages.AsNoTracking().Where(m => m.Channel == "whatsapp" && m.Priority == OutboxPriority.Notice);
+        var slots = await notices.Where(m => m.TenantId == first).Select(m => m.NextAttemptAtUtc).ToArrayAsync(Ct);
+        Assert.Equal(2000, slots.Length);
+        Assert.Equal(100, slots.Distinct().Count());
+        Assert.All(slots.GroupBy(t => t), second => Assert.Equal(20, second.Count()));
+
+        clock.Advance(TimeSpan.FromDays(1));
+        var (second, _) = await SeedBroadcastScenarioAsync(factory, false, 1, 0, clock.GetUtcNow().UtcDateTime);
+        var close = open with { Closing = true };
+        await Task.WhenAll(RunAsync(first, close), RunAsync(second));
+        await RunAsync(first, close);
+        await RunAsync(first, open);
+
+        Assert.Equal(2000, await notices.CountAsync(m => m.TenantId == first && m.Status == OutboxStatus.Cancelled
+            && m.NextAttemptAtUtc == null && m.EncryptedPayload == "", Ct));
+        Assert.False(await notices.AnyAsync(m => m.TenantId == first && m.NextAttemptAtUtc != null, Ct));
+        Assert.Equal(1, await notices.CountAsync(m => m.TenantId == second && m.Status == OutboxStatus.Pending, Ct));
+        using var access = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(first);
+        var paused = await db.Set<WhatsAppBroadcast>().AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(WhatsAppBroadcastPauseReason.WindowExpired, paused.PausedReason);
+        Assert.Equal(2000, await db.Set<WhatsAppBroadcastRecipient>().AsNoTracking().CountAsync(r =>
+            r.Status == WhatsAppRecipientStatus.Pending && r.OutboxMessageId == null && r.SentAtUtc == null, Ct));
+
+        async Task<TriggerWhatsAppBroadcast> RunAsync(Guid tenant, TriggerWhatsAppBroadcast? trigger = null)
+        {
+            await using var turn = host.Services.CreateAsyncScope();
+            var services = turn.ServiceProvider;
+            using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
+            var broadcast = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcast>().AsNoTracking().SingleAsync(Ct);
+            var message = trigger ?? new TriggerWhatsAppBroadcast(tenant, broadcast.Id, broadcast.ScheduleRevision);
+            Assert.True((await services.GetRequiredService<IWhatsAppBroadcastTriggerService>().ConsumeAsync(message, Ct)).IsSuccess);
+            return message;
+        }
+    }
+
     private static async Task<(Guid TenantId, string PhoneNumberId)> SeedBroadcastScenarioAsync(
         ApiFactory factory, bool coexistence, int subscribedCount, int unsubscribedCount, DateTime nowUtc)
     {
