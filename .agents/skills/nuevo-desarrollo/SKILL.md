@@ -1,0 +1,38 @@
+---
+name: nuevo-desarrollo
+description: Usá esta skill al iniciar, diseñar, planificar o implementar una funcionalidad, área, integración o módulo nuevo en ArquitecturaBaseMultitenant, también al adaptar un desarrollo de ArquitecturaBase o trabajar solo en el front. Aplica las reglas vigentes a cada flujo, define pruebas y arneses y conecta la documentación con Mintlify. Para un ticket KAN individual manda la guía de ticket.
+---
+
+# Empezar un desarrollo multitenant
+
+Tomá como raíz el back donde vive esta skill. Si arrancaste en el front, está en `../ArquitecturaBaseMutitenant`. Leé el [AGENTS del back](../../../AGENTS.md) y, si hay interfaz o contrato, el de `../ArquitecturaBaseMutitenantFront`. Aplicá la [guía de desarrollo](../../../docs/guides/nuevo-desarrollo.md) durante el trabajo. Esa guía es también la que se publica en Mintlify.
+
+## 1. Elegí el alcance antes de editar
+
+- **Ticket KAN individual.** Empezá por [ticket](../ticket/SKILL.md) y su `preparar` antes de tomarlo o editar. Respetá su reserva, verificación y entrega sin commit directo. Usá la guía de desarrollo para el diseño dentro de ese alcance.
+- **Análisis, traspaso o planificación.** Si pidieron solo eso, entregá la comparación o el plan solicitado con los controles previstos. Dejá el código, las migraciones y la ejecución de la etapa para cuando se pidan. Para el plan ejecutable usá [plan-etapa](../plan-etapa/SKILL.md).
+- **Implementación.** Para una etapa seguí [la conducción de etapas](../../../docs/guides/conducir-una-etapa.md). Para una tarea acotada, aplicá los pasos pertinentes sin crear una etapa ni abrir otras sesiones.
+
+Comprobá cupo, sincronización con GitHub, CI, trabajo compartido y procesos según la forma de trabajo de cada repo. Preservá cambios ajenos. Con la app levantada no edites `src` del front.
+
+## 2. Bajá el pedido a casos verificables
+
+Leé la ficha del área, decisiones vigentes, spec y plan si existen, los punteros de las carpetas y el código real que resuelve un caso parecido. Si te dieron un chat o un traspaso, recuperá lo decidido y contrastalo con ambos lados de la implementación. Distinguí lo vigente de lo propuesto. No vuelvas a consultar decisiones tomadas. Resolvé lo técnico y consultá solo cambios de producto o contradicciones con reglas escritas.
+
+Antes de implementar, resumí en el plan existente o en el chat qué cambia, para quién, qué queda fuera y qué puede fallar. Por cada flujo usá esta fila, agrupando los que compartan controles. Para un cambio chico alcanza una frase.
+
+| Acción y acceso | Dueño del dato y dependencias | Regla y archivo real de referencia | Falla y resultado esperado | Prueba o control que lo demuestra |
+|---|---|---|---|---|
+
+Recorré las preguntas de la guía y la tabla «Si vas a…» de cada repo. Leé las fichas que se activan, incluso por efectos indirectos. Si falta cobertura, decidí qué prueba o arnés agregar. Retomá esta comprobación cuando cambie el alcance. Si el pedido incluye implementar, seguí de corrido con lo resuelto.
+
+## 3. Ejecutá y comprobá
+
+- Definí el contrato antes de separar back y front. Para tableros seguí [Diseño](../../../.agents/skills/diseno-multitenant/SKILL.md) y para acciones, reportes y MCP, [arquitectura-ia](../../../.agents/skills/arquitectura-ia/SKILL.md), cuando apliquen. Si usás una copia local, mandan las skills versionadas del back.
+- Seguí la guía para desarrollar con prueba dirigida, verificar las dependencias opcionales, revisar el diff y documentar. Ante una falla comprobá la causa y los caminos hermanos. Corregí lo propio sin aflojar guardas ni aumentar líneas base.
+- Entregá el resultado frente a los casos pedidos, las decisiones técnicas relevantes, los controles ejecutados y sus límites. Diferenciá pruebas previstas de pruebas que pasaron y documentación local de publicación verificada. Para una etapa mantené separados «Código listo» y «Verificada».
+
+**Ejemplos de alcance**
+
+- «Revisá Soporte de ArquitecturaBase y armá el traspaso, sin programar». Contrastá los flujos de origen y destino, cubrí el apagado y el retiro, identificá riesgos y decisiones abiertas, y terminá en la planificación.
+- «Agregá paginado a la bandeja». Seguí la consulta desde los permisos hasta la pantalla, probá empates y última página y verificá el contrato. Conservá los límites del módulo al que pertenece.

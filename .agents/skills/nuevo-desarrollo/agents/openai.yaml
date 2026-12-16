@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nuevo desarrollo multitenant"
+  short_description: "Iniciá un desarrollo con las reglas del back y del front"
+  default_prompt: "Usá $nuevo-desarrollo para evaluar este cambio y aplicar la arquitectura multitenant, sus pruebas y su documentación."

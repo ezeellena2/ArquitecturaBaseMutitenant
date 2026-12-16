@@ -45,7 +45,7 @@ Las decisiones están en [`docs/decisions/README.md`](docs/decisions/README.md) 
 | escribir tests | [tests](docs/rules/tests.md) |
 | crear un servicio, un helper, un puerto o un controller | [capas-y-flujo](docs/rules/capas-y-flujo.md) (la lista cerrada de sufijos de los helpers) |
 | copiar un bloque o repetir una lógica que ya existe | [duplicacion](docs/rules/duplicacion.md) (las piezas compartidas y la línea base de copias, que solo baja) |
-| agregar un área completa | [agregar-un-area](docs/guides/agregar-un-area.md) |
+| empezar una funcionalidad, integración, módulo o traspaso | usá [nuevo-desarrollo](.agents/skills/nuevo-desarrollo/SKILL.md) y, para un área, [agregar-un-area](docs/guides/agregar-un-area.md) |
 | que la IA cree, edite, elimine, arme reportes o se exponga por MCP (E14–E25) | [agregar-una-accion-al-asistente](docs/guides/agregar-una-accion-al-asistente.md) ([ADR 0068](docs/decisions/0068-acciones-del-asistente.md), [ADR 0074](docs/decisions/0074-ia-integral-reportes-y-mcp.md)), skill [`/arquitectura-ia`](.agents/skills/arquitectura-ia/SKILL.md) |
 | entender cómo funciona un área o un caso | skill [`/explicar`](.agents/skills/explicar/SKILL.md) (lee la ficha y el código en el momento) |
 | planificar o programar una etapa (back y front en paralelo, desde la E8) | [etapa-en-paralelo](docs/guides/etapa-en-paralelo.md), skill [`/plan-etapa`](.agents/skills/plan-etapa/SKILL.md) |

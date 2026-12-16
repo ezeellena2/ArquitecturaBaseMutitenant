@@ -57,6 +57,8 @@ El mapa de responsabilidades y punteros vive en [arbol.md](arbol.md#mapa-de-carp
 
 La tabla está solo en el [`AGENTS.md` raíz](../../AGENTS.md#antes-de-escribir-código-el-arnés) y no se copia en otro lado. Cada fila lleva a una ficha de `docs/rules/` o, si el tema es operativo, a una guía de `docs/guides/` o `docs/operations/`.
 
+Para [empezar un desarrollo](../guides/nuevo-desarrollo.md), aplicá las fichas a cada recorrido y elegí qué prueba o detector cubre los riesgos nuevos.
+
 ## 5. El arnés se verifica a sí mismo
 
 `HarnessTests`, en `ArchitectureTests`, falla si:
