@@ -29,6 +29,7 @@ function tarea(id, carril, extra = {}) {
 function lectura(tareas, extra = {}) {
   return {
     etapa: 'Etapa de prueba',
+    programa: 'habilitado',
     bloqueos: [],
     cupoSemanal: 50,
     tareas,
@@ -109,8 +110,9 @@ test('conductor: planificar solo lee, con un agente, y devuelve los carriles y l
   assert.equal(resultado.agentesEstimados, (1 + 4) + (1 + 1 + 2 + 3 + 1 + 1 + 2 + 1 + 1));
 });
 
-test('conductor: el cupo en 85 % o un bloqueo del plan frenan antes de programar', async () => {
-  for (const extra of [{ cupoSemanal: 85 }, { bloqueos: ['la etapa anterior no cerró'] }]) {
+test('conductor: el cupo, un requisito o la ausencia de comprobación frenan antes de programar', async () => {
+  for (const extra of [{ cupoSemanal: 85 }, { bloqueos: ['la etapa anterior no cerró'] },
+    { programa: 'S1 espera N12' }, { programa: undefined }]) {
     const { resultado, etiquetas } = await correr(respondedor(lectura([tarea('B1', 'back')], extra)), { plan: PLAN });
     assert.equal(resultado.resultado, 'no empezó');
     assert.equal(resultado.bloqueos.length, 1);

@@ -361,6 +361,7 @@ const S_LEER = {
   type: 'object',
   properties: {
     etapa: TEXTO,
+    programa: TEXTO,
     bloqueos: LISTA,
     cupoSemanal: { type: ['number', 'null'] },
     tareas: {
@@ -403,7 +404,7 @@ const S_LEER = {
     },
     notas: LISTA,
   },
-  required: ['etapa', 'bloqueos', 'cupoSemanal', 'tareas', 'textos', 'pasosDelUsuario', 'notas'],
+  required: ['etapa', 'programa', 'bloqueos', 'cupoSemanal', 'tareas', 'textos', 'pasosDelUsuario', 'notas'],
 }
 
 const S_PROGRAMA = {
@@ -510,6 +511,8 @@ function pLeer(ctx, anterior) {
   return `Sos el primer paso del conductor que programa una etapa. Solo leés y corrés comandos de lectura (git log, git status, grep, listar procesos): no cambiás nada.
 
 El plan ejecutable es ${ctx.PLAN}. La clave de sus commits es «${ctx.CLAVE}»: cada commit del conductor lleva la línea «Tarea: ${ctx.CLAVE}/<id>». Leé el plan entero y, de la spec que nombra, lo necesario para entender cada tarea y su orden. El front está en ${FRONT}.
+
+Ejecutá desde el back node scripts/arneses/coordinador/programa.mjs --plan "${ctx.PLAN}". En el campo programa devolvé exactamente "habilitado" solo si salió con código 0 e imprimió Habilitado seguido de la etapa. Si falló, copiá el motivo. Si no pudiste comprobarlo, escribí "sin verificar". La comprobación se hace por plan aun en cadena.
 
 Devolvé:
 1. etapa: el nombre de la etapa, como lo dice el título del plan.
@@ -958,6 +961,7 @@ async function programarPlan(PLAN, anterior) {
   const conRiesgo = [...contrato, ...back, ...front].filter((t) => t.riesgo.length)
 
   const bloqueos = L.bloqueos.slice()
+  if (L.programa !== 'habilitado') bloqueos.push('Programa de entregas · ' + (L.programa || 'sin verificar'))
   if (typeof L.cupoSemanal === 'number' && L.cupoSemanal >= TOPE_CUPO) bloqueos.push(`El cupo semanal va en ${L.cupoSemanal} %: con ${TOPE_CUPO} % no se empieza a programar`)
   // Si el reparto en carriles dejara a uno esperando para siempre, el back vuelve a un solo carril, en main.
   let carrilesBack = armarCarriles(back, CARRILES_BACK, CLAVE)

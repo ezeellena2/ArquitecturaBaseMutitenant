@@ -27,6 +27,7 @@ export async function detectar(ctx) {
   }
 
   for (const etapa of await leerEtapas(ctx)) {
+    if (etapa.numero === null) continue; // Esta tabla de Formularios usa el orden numérico de la decisión 78.
     for (const l of lineasDelCuerpo(ctx.markdown, etapa.texto)) {
       const enumera = l.contenido.includes('(1)'); // «(1) … (2) … (3)» son pasos, no citas.
       for (const cita of l.contenido.matchAll(CITA)) {

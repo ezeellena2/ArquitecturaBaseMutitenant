@@ -95,6 +95,10 @@ export function planificar(cola,indice,activas,fecha,claves=[],devoluciones=[]) 
   const seleccion = claves.length ? cola.todos.filter(t=>claves.includes(t.key)) : cola.pendientes;
   for (const t of seleccion) {
     if (activas.has(t.key)) continue;
+    if (t.etapas?.length) {
+      esperar.push(t.key+' · Espera etapas '+t.etapas.join(', '));
+      continue;
+    }
     const vuelta = devoluciones.find(x=>x.key===t.key);
     if (vuelta) {
       const motivos = incompatibles(cola,t,vuelta.rutas,activas);

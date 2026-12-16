@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import { faltanParaTicket } from './programa.mjs';
 import { STATUS, STATUS_IDS, ISSUE_TYPES, ISSUE_TYPE_IDS, REPOS } from '../../../.github/bot/config.mjs';
 
 const estados = new Map(Object.entries(STATUS_IDS).map(([nombre, id]) => [id, nombre]));
@@ -76,7 +77,7 @@ export function ordenar(datos, { cambios = [], historial = [], fallos = [] } = {
   for (const linea of historial) {
     for (const key of claves(linea)) if (!menciones.has(key)) menciones.set(key, linea.split(' ')[0]);
   }
-  const todos = datos.tickets.map(t => ({ ...t, prs:prs.filter(p => p.claves.includes(t.key)),
+  const todos = datos.tickets.map(t => ({ ...t, etapas:faltanParaTicket(t.key), prs:prs.filter(p => p.claves.includes(t.key)),
     fallos:fallos.filter(k => k === t.key).length,
     commit:menciones.get(t.key), cambios:t.archivos.filter(a => editados.has(a)) })).sort(comparar);
   for (const t of todos) {
@@ -85,7 +86,7 @@ export function ordenar(datos, { cambios = [], historial = [], fallos = [] } = {
     t.ocupados = vecinos.filter(v => v.estado !== STATUS.todo || v.prs.length).map(v => v.key);
   }
   const pendientes = todos.filter(t => t.estado === STATUS.todo);
-  const listos = antiguo ? [] : pendientes.filter(t => !t.decision && !t.bloqueos.length && !t.prs.length &&
+  const listos = antiguo ? [] : pendientes.filter(t => !t.decision && !t.etapas.length && !t.bloqueos.length && !t.prs.length &&
     !t.commit && !t.cambios.length && !t.ocupados.length);
   const revision = todos.filter(t => t.estado === STATUS.inReview);
   return { todos, pendientes, listos, revision, revisar:revision.filter(t => !t.prs.length), antiguo, prs };

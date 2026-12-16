@@ -1,4 +1,5 @@
 /** Lo que comparten los detectores: de qué clase es cada documento y cómo se lee su estado. Solo lee. */
+import { porSpec, porPlan } from '../coordinador/programa.mjs';
 
 export const PLAN = 'docs/plans/2026-09-27-plan-de-desarrollo.md';
 // «Unas 4.000 palabras como mucho» (AGENTS.md y la plantilla de specs).
@@ -39,10 +40,11 @@ export function lineaDeEstado(texto) {
 /** La palabra del estado: lo que va antes del primer « · ». */
 export const palabraDe = (estado) => estado.texto.split(' · ')[0].trim().replace(/\.$/, '');
 
-/** El número de etapa de un plan o una spec; null en los demás. */
+/** Las etapas históricas conservan el número. Las nuevas usan la clave del programa. */
 export function etapaDe(archivo) {
   const m = archivo.match(SPEC) ?? archivo.match(PLAN_DE_ETAPA);
-  return m ? Number(m[1]) : null;
+  if (m) return Number(m[1]);
+  return porSpec(archivo)?.id ?? (archivo.startsWith('docs/plans/') ? porPlan(archivo)?.id : null) ?? null;
 }
 
 /**

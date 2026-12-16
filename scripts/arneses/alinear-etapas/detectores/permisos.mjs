@@ -17,6 +17,7 @@ export async function detectar(ctx) {
   const tabla = await tablaDePermisos(ctx);
   const hallazgos = [];
   for (const etapa of await leerEtapas(ctx)) {
+    if (etapa.numero === null) continue; // Esta tabla de Formularios usa el orden numérico de la decisión 78.
     const vistos = new Set();
     for (const l of lineasDelCuerpo(ctx.markdown, etapa.texto)) {
       for (const [, permiso] of l.contenido.matchAll(/`(form[a-z]*\.[a-z]+)`/g)) {

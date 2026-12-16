@@ -12,6 +12,8 @@ import * as permisos from './detectores/permisos.mjs';
 import * as secciones from './detectores/secciones.mjs';
 import * as tableros from './detectores/tableros.mjs';
 import * as backlog from './detectores/backlog.mjs';
+import { leerEtapas } from './etapas.mjs';
+import { contrastar } from './detectores/programa.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const HOJA = 'docs/plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md';
@@ -51,6 +53,42 @@ function contexto({ archivos = {}, lienzo = [], sinFront = false, cerradas = [] 
 
 const spec = (numero, texto) => ({ [`docs/plans/formularios/${numero}-algo.md`]: texto });
 const tipos = (hallazgos) => hallazgos.map((h) => h.tipo);
+
+test('cada plan requiere su propia spec y la presencia de cada parte declarada',async()=>{
+  const plan='docs/plans/2026-12-15-etapa-n1-bandeja.md';
+  const principal='docs/plans/formularios/n1-bandeja.md';
+  const etapas=[{id:'N1',plan:'n1-bandeja',spec:'n1-bandeja'}];
+  const archivos={[principal]:'# N1',[plan]:'**Spec:** [otra](formularios/n10-fuentes-externas.md)'};
+  assert.deepEqual(tipos(await contrastar(contexto({archivos}),etapas)),['spec-ajena']);
+  archivos[plan]='**Spec:** [N1](formularios/n1-bandeja.md)';
+  assert.deepEqual(await contrastar(contexto({archivos}),etapas),[]);
+  const parte='docs/plans/formularios/n1-bandeja-parte-datos.md';
+  archivos[plan]+=' [Datos](formularios/n1-bandeja-parte-datos.md)';
+  assert.deepEqual(tipos(await contrastar(contexto({archivos}),etapas)),['falta-parte']);
+  archivos[parte]='# Datos';
+  assert.deepEqual(await contrastar(contexto({archivos}),etapas),[]);
+  archivos[plan]='**Spec:** [N1](formularios/n1-bandeja.md)';
+  assert.deepEqual(tipos(await contrastar(contexto({archivos}),etapas)),['parte-sin-declarar']);
+  delete archivos[principal];
+  assert.deepEqual(tipos(await contrastar(contexto({archivos}),etapas)),['falta-spec']);
+  delete archivos[plan];
+  assert.ok(tipos(await contrastar(contexto({archivos}),etapas)).includes('falta-plan'));
+});
+
+test('el cierre de E12 no oculta N12 y los anexos de soporte solo completan su propia spec',async()=>{
+  const ctx=contexto({cerradas:[12],archivos:{
+    ...spec(12,''),
+    'docs/plans/formularios/n12-operacion.md':'# N12',
+    'docs/plans/formularios/soporte.md':'# Soporte',
+    'docs/plans/formularios/soporte-parte-matriz-y-auditoria.md':'## Datos',
+    'docs/plans/formularios/modulos-y-suscripciones.md':'# MS',
+  }});
+  assert.deepEqual((await leerEtapas(ctx)).map(e=>e.id).sort(),['MS-K0','N12','S1','S1']);
+  const faltas=await secciones.detectar(ctx);
+  assert.equal(faltas.length,3);
+  assert.match(faltas.find(f=>f.clave==='N12').real,/Datos/);
+  assert.doesNotMatch(faltas.find(f=>f.clave==='S1').real,/Datos/);
+});
 const completa = ['Qué leer', 'Pantallas', 'Contrato', 'Datos', 'Pasos', 'Acciones del asistente', 'Qué verificar al arrancar', 'Cómo se cierra'].map((s) => `## ${s}`).join('\n');
 
 test('secciones: una sola fila por etapa, con lo que le falta en el orden del formato', async () => {

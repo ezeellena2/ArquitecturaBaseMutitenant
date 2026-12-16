@@ -1,4 +1,5 @@
 /** Lo que comparten los detectores: dónde viven las etapas y cómo se leen. Solo lee. */
+import { porSpec } from '../coordinador/programa.mjs';
 
 export const CARPETA = 'docs/plans/formularios';
 export const INDICE = `${CARPETA}/README.md`;
@@ -12,7 +13,7 @@ const ESPEC = new RegExp(`^${CARPETA}/(\\d\\d)-(?!texto-diseno)[^/]+\\.md$`);
 const ETIQUETAS = /(Aprobados|A revisar|Se redibujan|Por dibujar):/g;
 
 /** Una spec que no entra en 4.000 palabras sigue en `NN-parte-<tema>.md`: es la misma etapa y se controla igual. */
-export const esParte = (archivo) => new RegExp(`^${CARPETA}/\\d\\d-parte-`).test(archivo);
+export const esParte = (archivo) => archivo.startsWith(CARPETA+'/') && archivo.includes('-parte-');
 export const esTablero = (nombre) => /^(?:M-)?(?:Plat-)?(?:FRM|WA)-[A-Za-z0-9-]+$/.test(nombre);
 export const esCodigoDeAlla = (nombre) => /^[A-Z]{2,3}\d+(?:-[A-Z])?$/.test(nombre);
 
@@ -27,12 +28,12 @@ export async function leerEtapas(ctx) {
   const etapas = [];
   for (const archivo of ctx.archivos.archivos) {
     const m = archivo.match(ESPEC);
-    if (!m) continue;
-    const numero = Number(m[1]);
-    if (ctx.etapasCerradas.includes(numero)) continue;
-    etapas.push({ numero, archivo, texto: await ctx.leer(archivo) });
+    const numero = m ? Number(m[1]) : null;
+    const fase = !m && porSpec(archivo);
+    if (m ? ctx.etapasCerradas.includes(numero) : !fase || fase.estado==='verificada') continue;
+    etapas.push({ id:m?'E'+numero:fase.id, numero, archivo, texto: await ctx.leer(archivo) });
   }
-  return etapas.sort((a, b) => a.numero - b.numero);
+  return etapas.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity));
 }
 
 /** Las líneas de una spec, con `miraAdelante` si ahí se puede nombrar una etapa posterior. */

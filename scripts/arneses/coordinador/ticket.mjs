@@ -137,6 +137,7 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion, previa) 
     t.reanudacion = reanudacion;
   }
   const motivos = [t.decision && 'decisión de producto',t.bloqueos.join(', '),t.prs.length && 'PR abierto',
+    !activo && t.etapas.length && 'Espera etapas '+t.etapas.join(', '),
     t.commit && !reanudacion && 'mención en '+t.commit,t.ocupados.join(', '),!activo && t.cambios.join(', '),
     t.estado !== STATUS.todo && !(activo && t.estado === STATUS.inProgress) && t.estado].filter(Boolean);
   const activas = await reservas(dir);

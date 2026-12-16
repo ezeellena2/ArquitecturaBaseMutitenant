@@ -1,4 +1,5 @@
 import { PLAN, clase, documentos, etapaDe, leerEtapas, lineaDeEstado, palabraDe } from '../clases.mjs';
+import { programa } from '../../coordinador/programa.mjs';
 
 export const nombre = 'estados';
 
@@ -23,8 +24,9 @@ function deDocumento(ctx, archivo, estado, etapas) {
   const numero = etapaDe(archivo);
   const etapa = numero === null ? undefined : etapas.get(numero);
   if (etapa && etapa.cerrada !== (palabra === 'cerrado')) {
-    const real = `${archivo}: dice «${palabra}» y el plan de desarrollo da la E${numero} por ${etapa.cerrada ? 'cerrada' : 'pendiente'}`;
-    return ctx.crear({ archivo, linea: estado.linea, tipo: 'estado-distinto', clave: `E${numero}`, real, accion: 'humano' });
+    const clave = typeof numero==='number' ? 'E'+numero : numero;
+    const real = `${archivo}: dice «${palabra}» y el plan de desarrollo da la ${clave} por ${etapa.cerrada ? 'cerrada' : 'pendiente'}`;
+    return ctx.crear({ archivo, linea: estado.linea, tipo: 'estado-distinto', clave, real, accion: 'humano' });
   }
   if (palabra !== 'cerrado') return null;
   const real = `${archivo}: terminó y sigue en el árbol`;
@@ -36,6 +38,8 @@ function deDocumento(ctx, archivo, estado, etapas) {
 export async function detectar(ctx) {
   const etapas = await leerEtapas(ctx);
   const out = etapasSinCerrar(ctx, etapas);
+  for (const f of programa.filter(f=>f.plan && f.spec && !/^E\d+$/.test(f.id)))
+    etapas.set(f.id,{cerrada:f.estado==='verificada' || f.estado==='código listo'});
   for (const archivo of documentos(ctx)) {
     if (clase(archivo) !== 'de-paso') continue;
     const estado = lineaDeEstado(await ctx.leer(archivo));

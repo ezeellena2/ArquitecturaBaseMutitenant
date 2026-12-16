@@ -42,6 +42,24 @@ Consultá la [guía visual de los 32 temas](../../docs/guides/reglas-del-cambio.
 
 Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 
+## Programa de entregas
+
+El coordinador y el conductor consultan el mismo orden de la [hoja de ruta](../../docs/plans/2026-09-27-plan-de-desarrollo.md). El operador necesita distinguir una entrega verificada de un diseño aprobado y un bloqueo de etapa de una reserva de archivos.
+
+| Acción | Alcance y referencia | Si falla | Prueba |
+|---|---|---|---|
+| Consultar el programa local | Planes, especificaciones y decisiones del repositorio | Rechazar referencias desconocidas, duplicados y ciclos | Casos del grafo en `coordinador/programa.test.mjs` |
+| Elegir un ticket | Cruzar la cola de Jira y las dependencias de etapa antes de reservar | Excluirlo de candidatos y mostrar el requisito | Cola, comparación y reserva sin escribir en Jira |
+| Iniciar un plan | Verificar requisitos antes de programar | Detenerse ante un requisito abierto o sin comprobación | Conductor con agentes falsos |
+
+El programa no asigna tickets, no cambia permisos del producto y no hace llamadas a proveedores. La comprobación de disponibilidad técnica no implica autorización para iniciar trabajo.
+
+Desde la raíz del back, `node scripts/arneses/coordinador/programa.mjs` lista las etapas. Con `--json` devuelve el estado, los requisitos directos, los que faltan y los tickets asociados. Con `--plan docs/plans/2026-12-16-etapa-soporte.md` devuelve código 1 mientras falte N12. El lector de cada plan informa el resultado al conductor, que frena ante un bloqueo o una lectura incompleta.
+
+Actualizá [el programa](coordinador/etapas.mjs) al aprobar una dependencia o verificar una entrega. Las filas representan condiciones de entrada. En planes de varias fases la clave indica la primera fase, y el contrato y las tareas internas conservan el orden del plan. `verificada` satisface una dependencia. Un diseño aprobado, una entrega externa por confirmar o el código listo por sí solos no la satisfacen. Validá el cambio con `node --test scripts/arneses/coordinador/programa.test.mjs` y `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. N11 puede avanzar desde N4, N6 y N8. N12 requiere también la rama de N10. El cobro real espera facturación de Plataforma, y el modo de prueba tiene su propio recorrido.
+
+La cola conserva por separado los bloqueos de Jira y los del programa. La comparación de paralelos y el inicio de una reserva exigen ambos para los tickets vinculados. Los trabajos ya reservados conservan su flujo de revisión y entrega. Las pruebas de Diseño, entorno real y proveedor se comprueban en su etapa.
+
 ## Cómo elegir el siguiente arreglo
 
 Desde la raíz del back, con `JIRA_EMAIL`, `JIRA_TOKEN` y `GITHUB_TOKEN` en el entorno y acceso de lectura a KAN y ambos repos, corré

@@ -6,11 +6,28 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { detectar, ejecutar, listarArneses } from '../arnes.mjs';
 import { git } from '../comun/git.mjs';
-import { claveDelPlan, indexarSpec, nombresNuevos, parsearDiff } from './etapa.mjs';
+import { claveDelPlan, indexarSpec, nombresNuevos, parsearDiff, leerSpec } from './etapa.mjs';
 import { cambiosDeMigracion, componenteNuevo, ERROR, esCodigoDeError, rutasDeController, rutasNuevasDeOpenApi } from './extraer.mjs';
 
 const dirArneses = join(dirname(fileURLToPath(import.meta.url)), '..');
 const temporales = [];
+
+test('Soporte requiere su spec principal y lee sus partes sin agregar otras etapas',async()=>{
+  const raiz=await mkdtemp(join(tmpdir(),'spec-soporte-'));
+  temporales.push(raiz);
+  const carpeta=join(raiz,'docs/plans/formularios');
+  await mkdir(carpeta,{recursive:true});
+  const plan=join(raiz,'docs/plans/2026-12-16-etapa-soporte.md');
+  await writeFile(plan,'**Spec:** [Soporte](formularios/soporte.md)');
+  await assert.rejects(leerSpec(raiz,plan,'soporte'),/soporte.md/);
+  for (const archivo of ['soporte','soporte-parte-datos','n1-bandeja'])
+    await writeFile(join(carpeta,archivo+'.md'),'# '+archivo);
+  const {archivos}=await leerSpec(raiz,plan,'soporte');
+  assert.equal(archivos.length,3);
+  assert.ok(archivos.some(a=>a.endsWith('soporte-parte-datos.md')));
+  await writeFile(plan,'**Spec:** [Otra](formularios/n1-bandeja.md)');
+  await assert.rejects(leerSpec(raiz,plan,'soporte'),/soporte.md/);
+});
 after(() => Promise.all(temporales.map((t) => rm(t, { recursive: true, force: true }))));
 
 const PLAN = 'docs/plans/2026-11-30-etapa-99-prueba.md';

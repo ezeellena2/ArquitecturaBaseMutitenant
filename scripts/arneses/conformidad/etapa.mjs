@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { isAbsolute, join, relative, win32 } from 'node:path';
 import { git } from '../comun/git.mjs';
+import { porPlan, declaraciones } from '../coordinador/programa.mjs';
 
 export const CARPETA_SPECS = 'docs/plans/formularios';
 export const CONTRATO = 'docs/contracts/openapi.json';
@@ -93,6 +94,15 @@ export async function leerSpec(raizBack, rutaPlan, clave) {
   const cabecera = textoPlan.split(/\r?\n/).find((l) => /\bSpec:/.test(l)) ?? '';
   const elegidas = new Set([...cabecera.matchAll(/([A-Za-z0-9-]+\.md)/g)].map((m) => m[1]).filter((a) => disponibles.includes(a)));
   const numero = clave.match(/^(\d\d)-/)?.[1];
+  const principal = porPlan(rutaPlan)?.spec;
+  if (principal && !numero) {
+    const {propias,nombres} = declaraciones(textoPlan,principal);
+    if (!propias) throw new Error('La línea Spec debe corresponder a '+principal+'.md');
+    for (const nombre of nombres) {
+      if (!disponibles.includes(nombre+'.md')) throw new Error('Falta '+nombre+'.md');
+      elegidas.add(nombre+'.md');
+    }
+  }
   if (numero) for (const a of disponibles) if (a.startsWith(`${numero}-`)) elegidas.add(a);
   for (const spec of [...elegidas]) {
     const tallo = spec.replace(/\.md$/, '');

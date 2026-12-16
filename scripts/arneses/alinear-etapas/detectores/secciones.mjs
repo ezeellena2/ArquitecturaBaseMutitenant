@@ -19,12 +19,12 @@ export async function detectar(ctx) {
   const hallazgos = [];
   const etapas = await leerEtapas(ctx);
   for (const etapa of etapas.filter((e) => !esParte(e.archivo))) {
-    const propias = etapas.filter((e) => e.numero === etapa.numero);
+    const propias = etapas.filter((e) => e.id === etapa.id);
     const titulos = propias.flatMap((e) => ctx.markdown.secciones(e.texto)).map((s) => s.titulo.replace(/^\d+[a-z]?\.\s*/, ''));
     const faltan = FORMATO.filter(([, patron]) => !titulos.some((t) => patron.test(t))).map(([seccion]) => seccion);
     if (!faltan.length) continue;
-    const real = `E${etapa.numero}: ${faltan.length === 1 ? 'falta' : 'faltan'} ${enPalabras(faltan)}`;
-    hallazgos.push(ctx.crear({ archivo: etapa.archivo, linea: 1, tipo: 'faltan-secciones', clave: `E${etapa.numero}`, real, accion: 'humano' }));
+    const real = `${etapa.id}: ${faltan.length === 1 ? 'falta' : 'faltan'} ${enPalabras(faltan)}`;
+    hallazgos.push(ctx.crear({ archivo: etapa.archivo, linea: 1, tipo: 'faltan-secciones', clave: etapa.id, real, accion: 'humano' }));
   }
   return hallazgos;
 }

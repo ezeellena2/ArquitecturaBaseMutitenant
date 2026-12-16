@@ -98,6 +98,15 @@ async function entorno(t) {
   return {ejecutar, poner, corte, roots};
 }
 
+test('el programa frena un inicio de Soporte sin tocar la reserva ni depender de enlaces Jira',async t=>{
+  const {ejecutar,corte,roots}=await entorno(t);
+  await corte(preparar([incidencia(811)],[]));
+  assert.match(await ejecutar(['preparar','KAN-811']),/No iniciar .*N12/);
+  assert.match(await ejecutar(['paralelos','KAN-811']),/Espera etapas N12/);
+  await assert.rejects(ejecutar(['iniciar','KAN-811',service,prueba]),/Espera etapas N12/);
+  await assert.rejects(access(join(roots.back,'.local/arneses/coordinador/KAN-811.activo.json')), {code:'ENOENT'});
+});
+
 test('retomar exige la mención revisada y su motivo, sin saltear PR ni nuevas menciones', async t => {
   const {ejecutar, roots, corte, poner} = await entorno(t);
   const mencionar = async (repo, titulo) => {

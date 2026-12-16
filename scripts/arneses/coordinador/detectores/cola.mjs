@@ -53,6 +53,7 @@ function fila(t) {
     t.fallos && 'Casos fallidos en el último informe local (' + t.fallos + ')',
     ...t.prs.map(enlace), t.decision && 'Decisión pendiente',
     t.bloqueos.length && 'Bloquean ' + t.bloqueos.map(ticket).join(', '),
+    t.etapas?.length && 'Espera etapas ' + t.etapas.join(', '),
     t.commit && 'Mención en ' + t.commit,
     t.cambios.length && 'Cambio local en ' + t.cambios.map(limpiar).join(', '),
     t.ocupados.length && 'En trabajo con archivo común ' + t.ocupados.map(ticket).join(', '),
@@ -100,7 +101,8 @@ export async function detectar(ctx) {
   ctx.avisar(datos.fecha + ' · ' + r.todos.length + ' sin épicas · ' + r.pendientes.length +
     ' por hacer · ' + r.pendientes.filter(t => t.bloqueos.length).length + ' con bloqueos abiertos · ' +
     r.revision.length + ' en revisión · ' + r.revisar.length + ' sin PR por título.');
-  ctx.avisar(r.listos.length + ' candidatos. Primeros por tipo y prioridad ' + r.listos.slice(0,5).map(t => t.key).join(', '));
+  ctx.avisar(r.pendientes.filter(t=>t.etapas.length).length+' con requisitos de etapa pendientes. '+
+    r.listos.length + ' candidatos. Primeros por tipo y prioridad ' + r.listos.slice(0,5).map(t => t.key).join(', '));
   ctx.avisar('Cola completa en ' + ruta);
   if (r.antiguo) return [ctx.crear({archivo, tipo:'fecha', clave:'corte', accion:'humano',
     real:'Actualizá el corte antes de tomar trabajo.'})];

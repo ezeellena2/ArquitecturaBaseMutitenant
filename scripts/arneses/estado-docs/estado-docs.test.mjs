@@ -30,6 +30,14 @@ function contexto({ archivos = {}, cerradas = [8, 9], commits = {}, ultimoDelDoc
 }
 
 const tipos = (hallazgos) => hallazgos.map((h) => h.tipo);
+
+test('cerrar N1 en la ficha no cierra la etapa ni se confunde con la E1', async () => {
+  const archivo='docs/plans/formularios/n1-bandeja.md';
+  const ctx=contexto({archivos:{[archivo]:'# N1\n\n**Estado:** cerrado\n'}});
+  const hallazgo=(await estados.detectar(ctx)).find(h=>h.archivo===archivo);
+  assert.equal(hallazgo.tipo,'estado-distinto');
+  assert.equal(hallazgo.clave,'N1');
+});
 const plan = (etapa, estado) => ({ [`docs/plans/2026-10-16-etapa-${etapa}-algo.md`]: `# Etapa ${etapa}\n\n**Estado:** ${estado}\n` });
 
 test('formato: un archivo fuera de las carpetas de la ficha no tiene lugar', async () => {
