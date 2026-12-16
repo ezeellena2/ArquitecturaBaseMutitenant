@@ -116,7 +116,7 @@ test('retomar exige la mención revisada y su motivo, sin saltear PR ni nuevas m
   await assert.rejects(ejecutar(['iniciar',key,...args]),/PR abierto/);
   await corte();
   await ejecutar(['iniciar',key,...args]);
-  const estado = JSON.parse(await readFile(join(roots.back,'.local/arneses/coordinador/activo.json'),'utf8'));
+  const estado = JSON.parse(await readFile(join(roots.back,'.local/arneses/coordinador/KAN-90001.activo.json'),'utf8'));
   assert.deepEqual(estado.reanudacion,{commit,motivo});
   await poner(service,'class ReadingService { int x; }');
   assert.match(await ejecutar(['revisar',key]),/Queda la lectura/);
@@ -677,6 +677,10 @@ test('un error exige rojo real y verde sobre la misma prueba, luego comprueba el
   await poner(spec,testReal);
   await assert.rejects(ejecutar(['rojo',key],async()=>({codigo:1,stdout:'module not found'})),/aserción/);
   await ejecutar(['rojo',key]);
+  // El rojo sigue acreditando el fallo en su corte. La verificación se hace sobre el nuevo.
+  const ajena = 'back/src/Infrastructure/Caching/SharedCache.cs';
+  await poner(ajena,'class SharedCache {}');
+  await confirmar(roots,ajena);
   await poner(src,'export const n=2;');
   await assert.rejects(ejecutar(['entregar',key]),/verific/i);
   await poner(spec,testReal+'\n// cambio');
@@ -744,4 +748,108 @@ test('verificar otra vez y fallar invalida el verde previo y un error sin rojo n
   await assert.rejects(ejecutar(['entregar',key]),/rojo/i);
   await assert.rejects(ejecutar(['verificar',key,interno],async()=>({codigo:1})),/Falló/);
   await assert.rejects(ejecutar(['entregar',key]),/verific/i);
+});
+
+const otra = 'KAN-90002';
+const dato = 'back/scripts/arneses/caso/dato.test.mjs';
+const otro = 'back/scripts/arneses/otro/otro.test.mjs';
+const corteDoble = () => preparar([incidencia(90001,'10000',['ReadingService.cs']),incidencia(90002,'10000',['RolePage.tsx'])],[]);
+
+test('reservas: planifica sin escribir, detecta nombres inciertos, dependencias y rutas aunque no estén editadas', async t=>{
+  const {corte,ejecutar,roots}=await entorno(t);
+  const datos=corteDoble();
+  datos.tickets.push(...preparar([incidencia(90003),incidencia(90004,'10000',['ReadingService.cs']),
+    incidencia(90005,'10000',['Borrado.cs'])],[]).tickets);
+  await corte(datos);
+  const plan=await ejecutar(['paralelos']);
+  assert.match(plan,/Grupo 1 · KAN-90001, KAN-90002/);
+  assert.match(plan,/Grupo 2 · KAN-90004/);
+  assert.match(plan,/KAN-90003 .*sin rutas/i);
+  assert.match(plan,/KAN-90005 .*Borrado.cs/i);
+  await ejecutar(['iniciar',key,service,prueba]);
+  assert.match(await ejecutar(['preparar',otra,prueba]),/No iniciar .*KAN-90001.*ReadingTests/);
+  await assert.rejects(ejecutar(['iniciar',otra,prueba.toUpperCase().replace('BACK','back')]),/KAN-90001/);
+  await assert.rejects(ejecutar(['iniciar',otra,'back/src/App.Api/Contracts/Foo.cs']),/compartid/);
+  await assert.rejects(ejecutar(['iniciar',otra,'back/src/App.Infrastructure/Migrations/Next.cs']),/compartid/);
+  await assert.rejects(ejecutar(['iniciar',otra,'back/Directory.Build.props']),/compartid/);
+  await assert.rejects(ejecutar(['iniciar','KAN-90004',otro]),/KAN-90001/);
+  datos.tickets[0].bloqueos=[otra];
+  await corte(datos);
+  await assert.rejects(ejecutar(['iniciar',otra,ui]),/KAN-90001/);
+  await corte(corteDoble());
+  await ejecutar(['iniciar',otra,ui,'back/tests/App.IntegrationTests/Contracts/GrowingTableIndexPlanTests.cs']);
+  await assert.rejects(ejecutar(['ampliar',otra,prueba]),/KAN-90001/);
+  await ejecutar(['liberar',otra]);
+  await assert.rejects(ejecutar(['iniciar',key,service]),/Reserva local/);
+  await ejecutar(['liberar',key]);
+  await access(join(roots.back,'.local/arneses/coordinador/entrada.json'));
+});
+
+test('reservas: serializa inicios simultáneos y ampliaciones sin ocupar la fila de pruebas',async t=>{
+  const {corte,ejecutar}=await entorno(t);
+  await corte(corteDoble());
+  const carrera=async (accion,ruta)=>{
+    const r=await Promise.allSettled([key,otra].map(k=>ejecutar([accion,k,ruta])));
+    assert.equal(r.filter(x=>x.status==='fulfilled').length,1);
+    const i=r.findIndex(x=>x.status==='rejected');
+    assert.match(r[i].reason.message,/KAN-9000[12]/);
+    return [key,otra][i];
+  };
+  const libre=await carrera('iniciar',dato);
+  await ejecutar(['iniciar',libre,otro]);
+  await carrera('ampliar',prueba);
+});
+
+test('reservas: convive con activo.json, aísla dos pruebas del mismo repo y conserva la entrega del vecino',async t=>{
+  const {corte,poner,ejecutar,roots}=await entorno(t);
+  const datos=corteDoble();
+  for(const x of datos.tickets)x.error=false;
+  await corte(datos);
+  const dir=join(roots.back,'.local/arneses/coordinador');
+  await poner('back/.local/arneses/coordinador/activo.json',JSON.stringify({key,rutas:[dato],previas:[]}));
+  await poner(dato,'// primer caso');
+  const ok={codigo:0,stdout:'# pass 1'};
+  await ejecutar(['verificar',key],async (_,opts)=>{
+    await ejecutar(['iniciar',otra,otro]);
+    await poner(otro,'// segundo caso');
+    await assert.rejects(access(join(opts.cwd,otro.slice(5))),/ENOENT/);
+    await ejecutar(['verificar',otra],async (_,b)=>{
+      await assert.rejects(access(join(b.cwd,dato.slice(5))),/ENOENT/);
+      return ok;
+    });
+    await ejecutar(['entregar',otra]);
+    await ejecutar(['liberar',otra]);
+    return ok;
+  });
+  await ejecutar(['entregar',key]);
+  for(const [k,r] of [[key,dato],[otra,otro]]){
+    const e=JSON.parse(await readFile(join(dir,k+'.entrega.json'),'utf8'));
+    assert.deepEqual(Object.keys(e.archivos.back),[r.slice(5)]);
+  }
+  await poner(otro,'// edición sin dueño');
+  await assert.rejects(ejecutar(['entregar',key]),/otro.test.mjs/);
+  await ejecutar(['liberar',key]);
+});
+
+test('reservas: entregar sobre la base probada conserva el corte y no acredita un PR sobre código nuevo',async t=>{
+  const {ejecutar,poner,roots}=await entorno(t);
+  await ejecutar(['iniciar',key,prueba]);
+  await poner(prueba,'namespace App.UnitTests; class ReadingTests { int n; }');
+  const base=(await git(roots.back,['rev-parse','HEAD'])).trim();
+  await ejecutar(['verificar',key],async ()=>({codigo:0,stdout:'total: 1\nfailed: 0\nsucceeded: 1\nskipped: 0'}));
+  const ajena='back/src/App.Infrastructure/Caching/SharedCache.cs';
+  await poner(ajena,'class SharedCache {}');
+  await confirmar(roots,ajena);
+  await assert.rejects(ejecutar(['entregar',key]),/SharedCache/);
+  const entregar=()=>ejecutar(['entregar',key,'--base-verificada']);
+  assert.match(await entregar(),new RegExp(base));
+  const entrega=JSON.parse(await readFile(join(roots.back,'.local/arneses/coordinador/'+key+'.entrega.json'),'utf8'));
+  assert.equal(entrega.verde.bases.back,base);
+  await poner('back/Directory.Build.props','<Project/>');
+  await confirmar(roots,'back/Directory.Build.props');
+  await assert.rejects(entregar(),/Directory.Build.props/);
+  await confirmar(roots,prueba);
+  const sha=(await git(roots.back,['rev-parse','HEAD'])).trim();
+  await assert.rejects(ejecutar(['validar-pr',key,'back',sha]),/SharedCache/);
+  await assert.rejects(entregar(),/ReadingTests/);
 });

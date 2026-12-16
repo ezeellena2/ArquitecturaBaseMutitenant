@@ -4,6 +4,16 @@ import { incidencia, pr } from './fixtures/corte.mjs';
 import { preparar, ordenar, claves } from './cola.mjs';
 import { consultar } from './fuentes.mjs';
 import { informe } from './detectores/cola.mjs';
+import { planificar } from './reservas.mjs';
+
+test('la comparación de una devolución usa el alcance revisado y muestra el cruce con la reserva activa',()=>{
+  const datos=preparar([incidencia(773),incidencia(852)],[]);
+  const activa={key:'KAN-852',rutas:['back/tests/Support/Data.cs']};
+  const reservas=new Map([[activa.key,{reserva:activa}]]);
+  const informe=ruta=>planificar(ordenar(datos),[],reservas,datos.fecha,[],[{key:'KAN-773',rutas:[ruta],vuelta:1}]);
+  assert.match(informe('back/src/Forms/Excel.cs'),/preparar KAN-773 --devolucion=1 · sin cruce de rutas/);
+  assert.match(informe('back/tests/Support/Data.cs'),/KAN-773.*Reserva local KAN-852.*Data.cs/);
+});
 
 test('un fallo ayuda a desempatar sin saltar una prioridad o un bloqueo', () => {
   const items = [incidencia(395), incidencia(773), incidencia(774), incidencia(758)];

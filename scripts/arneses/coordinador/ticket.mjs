@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile, unlink, copyFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile, unlink, copyFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -14,6 +14,7 @@ import { lectorDeCodigos } from '../reglas/listados.mjs';
 import { raizBackPorDefecto, raizFrontPorDefecto } from '../comun/repos.mjs';
 import { ejecutarProceso } from '../comun/proceso.mjs';
 import { conCandado } from '../carril.mjs';
+import { reservas, rutaReserva, incompatibles, ajenas, planificar } from './reservas.mjs';
 import { claves, ordenar } from './cola.mjs';
 import { inspeccionar } from './detectores/cola.mjs';
 import { comprobarBases, conCopia, delimitar } from './alcance.mjs';
@@ -26,7 +27,7 @@ import { areas, comprobarTicket } from '../../docs-site/impacto.mjs';
 
 const leerJson = async ruta => JSON.parse(await readFile(ruta,'utf8'));
 const unica = lista => [...new Set(lista)];
-const uso = 'ticket.mjs preparar|iniciar|ampliar|rojo|revisar|verificar|entregar|validar-pr|liberar|metricas|consumo|revision KAN-123';
+const uso = 'ticket.mjs paralelos|preparar|iniciar|ampliar|rojo|revisar|verificar|entregar|validar-pr|liberar|metricas|consumo|revision KAN-123';
 const faltante = 'Actualizá el coordinador con actualizar.mjs o importá el corte completo con --stdin.';
 export async function guias(back, copiar = false) {
   for (const nombre of ['ticket/SKILL.md','ticket/estandar.md','pr/SKILL.md']) {
@@ -138,7 +139,17 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion, previa) 
   const motivos = [t.decision && 'decisión de producto',t.bloqueos.join(', '),t.prs.length && 'PR abierto',
     t.commit && !reanudacion && 'mención en '+t.commit,t.ocupados.join(', '),!activo && t.cambios.join(', '),
     t.estado !== STATUS.todo && !(activo && t.estado === STATUS.inProgress) && t.estado].filter(Boolean);
-  return {local,t,motivos};
+  const activas = await reservas(dir);
+  motivos.push(...incompatibles(cola,t,alcance,activas));
+  if (activo) {
+    const propia = activas.get(key)?.reserva;
+    if (!propia) throw new Error('Reserva local inexistente para '+key);
+    local.ajenas = await ajenas(dir,local,propia,activas,r=>{
+      const p=archivo(roots,r);
+      return existsSync(p) ? readFileSync(p) : null;
+    });
+  }
+  return {local,t,motivos,cola,activas};
 }
 
 async function inspeccionarCambios(roots, cambios, individuales) {
@@ -200,7 +211,7 @@ async function inspeccionarCambios(roots, cambios, individuales) {
   return {texto:textos.join('\n'), textoBack:fuentesBack.join('\n'), huella:hash.digest('hex'), avisos};
 }
 
-async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, estado, interno) {
+async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, estado, interno, baseProbada) {
   if (reserva.bases) await comprobarBases(roots,reserva.bases,local.bases,reserva.rutas,true);
   const cambios = delimitar(local,reserva);
   const individuales = accion==='rojo' && reserva.devolucion ? {} : null;
@@ -230,8 +241,11 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
   }
   if (accion==='revisar') return informe+'\nSolo revisión estática. Falta ejecutar.\n'+pasos.map(p=>p.cmd.join(' ')).join('\n');
   const exigeRojo = t.error || reserva.devolucion?.exigeRojo;
-  if (!rojo && exigeRojo && reserva.rojo)
-    await comprobarBases(roots,reserva.rojo.bases,local.bases,reserva.rutas);
+  if (!rojo && exigeRojo && reserva.rojo) {
+    // El rojo demuestra el defecto en su corte. Nunca sustituye el verde de la base de entrega.
+    const destino = accion==='entregar' ? reserva.verificado?.bases ?? local.bases : local.bases;
+    await comprobarBases(roots,reserva.rojo.bases,destino,reserva.rutas,false,true);
+  }
   async function confirmarCorte() {
     const {local:final,motivos} = await situacion(roots,t.key,dir,true,reserva.rutas,reserva.reanudacion);
     if (motivos.length) throw new Error('No continuar · '+motivos.join(' · '));
@@ -243,16 +257,18 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
     const verde = reserva.verificado;
     if (!verde || verde.huella!==huella || !verde.pasos)
       throw new Error('Falta verificar el cambio actual con pruebas. Una revisión estática sola no alcanza.');
-    await comprobarBases(roots,verde.bases,local.bases,reserva.rutas);
+    await comprobarBases(roots,verde.bases,local.bases,reserva.rutas,false,baseProbada);
     const pruebas = await inspeccionarCambios(roots,cambios.filter(esPrueba));
     exigirRegresion(cambios,reserva.rojo,pruebas.huella,exigeRojo);
-    const archivos = await manifiesto(roots,cambios,local.bases);
+    const archivos = await manifiesto(roots,cambios,baseProbada ? verde.bases : local.bases);
     await confirmarCorte();
     await guardar(join(dir,t.key+'.entrega.json'),{key:t.key,archivos,verde,rojo:reserva.rojo,reanudacion:reserva.reanudacion,rutas:reserva.rutas});
     await olvidarDevolucion(dir,t.key);
     if (!reserva.entregado) await registrar(dir,t.key,'entrega');
     await guardar(estado,{...reserva,entregado:true});
-    return ['Entrega comprobada para '+t.key+'. Falta revisión independiente.',...avisos,...cambios].join('\n');
+    return ['Entrega comprobada para '+t.key+'. Falta revisión independiente.',
+      ...(baseProbada ? ['Solo sobre la base probada. No acredita el código nuevo.',...Object.entries(verde.bases).map(([repo,sha])=>repo+' '+sha)] : []),
+      ...avisos,...cambios].join('\n');
   }
   const env = {...process.env, DOTNET_CLI_UI_LANGUAGE:'en',NO_COLOR:'1'};
   for (const k of ['NODE_TEST_CONTEXT','JIRA_EMAIL','JIRA_TOKEN','GITHUB_TOKEN']) delete env[k];
@@ -279,13 +295,33 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
   return [informe,resultado,...pasos.map(p=>p.cmd.join(' ')),'Rutas modificadas',...cambios].join('\n');
 }
 
+// Serializar operaciones del mismo ticket. Solo tomar el candado común al cambiar
+// el mapa de rutas, nunca mientras se ejecuta o se espera una prueba.
 export async function flujo(roots, args, runner = ejecutarProceso) {
+  const [accion,key] = args;
+  const ejecutar = () => operar(roots,args,runner);
+  if (['preparar','paralelos','metricas','sincronizar'].includes(accion) || !/^KAN-[1-9]\d*$/.test(key))
+    return ejecutar();
+  const opciones = {esperaMaxima:15000,cadaCuanto:75};
+  return conCandado(roots.back,'ticket-'+key,()=>['iniciar','ampliar','liberar'].includes(accion)
+    ? conCandado(roots.back,'coordinador-ticket',ejecutar,opciones) : ejecutar(),opciones);
+}
+
+async function operar(roots, args, runner) {
   const [accion,key,...rutas] = args;
   if (accion === 'sincronizar' && !key) {
     await guias(roots.back,true);
     return 'Guías de ticket sincronizadas.';
   }
   const dir = join(roots.back,'.local/arneses/coordinador');
+  if (accion==='paralelos') {
+    const datos=await leerJson(join(dir,'entrada.json'));
+    const cola=ordenar(datos,await inspeccionar(roots));
+    if (cola.antiguo) throw new Error(faltante);
+    const devueltas=(await readdir(dir)).filter(n=>/^KAN-\d+\.devuelta\.json$/.test(n));
+    const pendientes=await Promise.all(devueltas.map(n=>leerJson(join(dir,n))));
+    return planificar(cola,await catalogo(roots),await reservas(dir),datos.fecha,args.slice(1),pendientes);
+  }
   if (accion==='metricas' && (!key || /^KAN-[1-9]\d*$/.test(key))) return metricas(dir,key);
   if (!/^KAN-[1-9]\d*$/.test(key)) throw new Error(uso);
   if (accion==='validar-pr') {
@@ -306,8 +342,7 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
     return metricas(dir,key);
   }
   if (!['preparar','iniciar','ampliar','revisar','rojo','verificar','entregar','liberar'].includes(accion)) throw new Error(uso);
-  const estado = join(dir,'activo.json');
-  const reserva = existsSync(estado) ? await leerJson(estado) : null;
+  const {estado=rutaReserva(dir,key),reserva} = (await reservas(dir)).get(key) ?? {};
   if (accion === 'liberar' && reserva?.key === key) {
     await registrar(dir,key,'liberar');
     await unlink(estado);
@@ -322,11 +357,13 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
     ?? (reserva?.key===key ? reserva.reanudacion : undefined);
   const interno = accion==='verificar' && rutas.length===1 && rutas[0].startsWith('--interno=')
     ? rutas.shift().slice('--interno='.length).trim() : '';
+  const baseProbada = accion==='entregar' && rutas.length===1 && rutas[0]==='--base-verificada';
+  if (baseProbada) rutas.shift();
   if (!consulta && !inicio && !ampliar && rutas.length) throw new Error(uso);
   await guias(roots.back);
   const alcance = unica([...(reserva?.key===key ? reserva.rutas : []),...rutas]);
   for (const r of alcance) archivo(roots,r);
-  const {local,t,motivos} = await situacion(roots,key,dir,reserva?.key===key,alcance,reanudacion,previa);
+  const {local,t,motivos,cola,activas} = await situacion(roots,key,dir,reserva?.key===key,alcance,reanudacion,previa);
   const indice = await catalogo(roots);
   const referencia = new RegExp('\\b'+key+'\\b');
   t.planes = indice.filter(r => r.startsWith('back/docs/plans/') && r.endsWith('.md') &&
@@ -334,15 +371,22 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
   if (consulta || inicio || ampliar) {
     const sugeridas = indice.filter(r=>t.archivos.includes(basename(r).toLowerCase()));
     const seleccion = alcance.length ? alcance : sugeridas;
+    if (consulta && reserva) motivos.push('Reserva local '+key);
+    if (consulta && !alcance.length) motivos.push(...incompatibles(cola,t,seleccion,activas));
     const informe = ficha(t,seleccion,indice,analizar(seleccion,t.titulo),local)
       + (previa ? '\nDevolución '+previa.vuelta+' · '+previa.cambios.length+' archivos revisados. Se requieren pruebas nuevas.' : '');
     const devolucion = previa && await comprobarDevolucion(roots,local,previa,r=>{
       const nombre=archivo(roots,r);
       return existsSync(nombre) ? readFileSync(nombre) : null;
     });
-    if (consulta) return informe+'\n'+(motivos.length ? 'No iniciar · '+motivos.join(' · ') : 'Consulta sin reserva.');
-    if (!rutas.length) throw new Error('Indicá las rutas exactas de código y prueba.');
     const ocupadas = rutas.filter(r=>!previa?.cambios.includes(r) && local.rutas.some(a=>a.toLowerCase()===r.toLowerCase()));
+    if (consulta) {
+      if (ocupadas.length) motivos.push('Cambios previos en '+ocupadas.join(', '));
+      const otras = [...activas.keys()].filter(k=>k!==key);
+      const nota = otras.length ? '\nOtras reservas · '+otras.join(', ') : '';
+      return informe+nota+'\n'+(motivos.length ? 'No iniciar · '+unica(motivos).join(' · ') : 'Consulta sin reserva.');
+    }
+    if (!rutas.length) throw new Error('Indicá las rutas exactas de código y prueba.');
     if (ocupadas.length) throw new Error('Cambios previos en '+ocupadas.join(', '));
     if (motivos.length) throw new Error('No iniciar · '+motivos.join(' · '));
     if (ampliar) {
@@ -372,7 +416,7 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
     }
     let ok=false;
     try {
-      const salida = await comprobar(roots,reserva,actual.t,actual.local,indice,accion,runner,dir,estado,interno);
+      const salida = await comprobar(roots,reserva,actual.t,actual.local,indice,accion,runner,dir,estado,interno,baseProbada);
       ok = Boolean(accion!=='verificar' || (await leerJson(estado)).verificado?.pasos);
       return salida;
     } finally {
@@ -389,9 +433,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = process.argv.slice(2);
   const ejecutar = () => flujo({back,front:raizFrontPorDefecto(back)},args);
   try {
-    const resultado = ['metricas','preparar'].includes(args[0]) ? await ejecutar() :
-      await conCandado(back,'coordinador-ticket',ejecutar,{esperaMaxima:3000});
-    console.log(resultado);
+    console.log(await ejecutar());
   }
   catch (e) { console.error(e.message); process.exitCode = 1; }
 }

@@ -14,6 +14,7 @@ export function afecta(ruta, rutas) {
   if (!propias.some(p=>p.startsWith(repo))) return false;
   if (/^[^/]+\/docs\/design\//.test(r) || /^[^/]+\/docs\/(?!manual\/).*\.md$/.test(r))
     return propias.some(p=>p.startsWith(repo+'docs/') && !p.startsWith(repo+'docs/manual/'));
+  if (/^[^/]+\/agents\.md$/.test(r)) return false;
   if (/^[^/]+\/\.agents\/skills\/.*\.md$/.test(r))
     return propias.some(p=>p.startsWith(repo+'.agents/') || p.startsWith(repo+'scripts/'));
   if (/^[^/]+\/scripts\/(auditoria|carga|arneses|hooks)\//.test(r)) {
@@ -26,14 +27,14 @@ export function afecta(ruta, rutas) {
 export function delimitar(local, reserva) {
   const propias = local.rutas.filter(r=>reserva.rutas.includes(r));
   const nuevas = local.rutas.filter(r=>!reserva.previas.includes(r) && !reserva.rutas.includes(r));
-  const riesgo = nuevas.filter(r=>afecta(r,reserva.rutas));
+  const riesgo = nuevas.filter(r=>!local.ajenas?.has(r) && afecta(r,reserva.rutas));
   if (riesgo.length) throw new Error('Cambios nuevos fuera del alcance. Identificá al dueño antes de continuar.\n'+riesgo.join('\n'));
   if (!propias.length) throw new Error('Sin cambios del ticket.');
   return propias;
 }
 
 // Nunca aceptar una historia divergente, ni usar el HEAD de hoy como si fuese el corte que se probó.
-export async function comprobarBases(roots, antes, ahora, rutas, soloReserva=false) {
+export async function comprobarBases(roots, antes, ahora, rutas, soloReserva=false, baseProbada=false) {
   for (const [repo, fin] of Object.entries(ahora)) {
     const base = antes?.[repo];
     if (!base || !/^[a-f0-9]{40}$/.test(base)) throw new Error('Falta la base de verificación de '+repo);
@@ -42,8 +43,15 @@ export async function comprobarBases(roots, antes, ahora, rutas, soloReserva=fal
     if ((await git(cwd,['merge-base',base,fin])).trim()!==base)
       throw new Error('La base de '+repo+' no coincide. Revisá la historia antes de verificar.');
     const diff = await git(cwd,['diff','--no-renames','--name-only','-z',base,fin,'--']);
-    const conflictos = diff.split('\0').filter(Boolean).map(p=>repo+'/'+p)
-      .filter(r=>soloReserva ? rutas.some(p=>p.toLowerCase()===r.toLowerCase()) : afecta(r,rutas));
+    const conflictos = diff.split('\0').filter(Boolean).map(p=>repo+'/'+p).filter(r=>{
+      if (rutas.some(p=>p.toLowerCase()===r.toLowerCase())) return true;
+      if (soloReserva) return false;
+      // Evidencia histórica únicamente. Nunca valida otro verde ni un PR sobre código nuevo.
+      if (baseProbada && /^[^/]+\/(src|tests)\/.*\.(cs|tsx?)$/i.test(r) &&
+          !/\/(contracts|migrations)\//i.test(r) &&
+          !rutas.some(p=>dirname(p.toLowerCase())===dirname(r.toLowerCase()))) return false;
+      return afecta(r,rutas);
+    });
     if (conflictos.length)
       throw new Error('Cambió el código que afecta al ticket. La base no coincide. Revisá antes de verificar.\n'+conflictos.join('\n'));
   }

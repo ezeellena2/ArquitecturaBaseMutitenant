@@ -67,7 +67,7 @@ export function informe(r, fecha, cortes, referencia) {
   const lineas = ['# Cola de KAN', '', 'Corte importado el ' + fecha + ' · ' + cortes.join(' · '), '',
     r.todos.length + ' tickets sin épicas · ' + r.pendientes.length + ' por hacer · ' +
     r.revision.length + ' en revisión · ' + r.prs.length + ' PR abiertos.', '',
-    'Tomá un ticket por vez y confirmá su estado en Jira. Una coincidencia por nombre de archivo o título orienta la revisión. Verificá cambios y pruebas antes de darlo por resuelto.', ''];
+    'Ejecutá `node scripts/arneses/coordinador/ticket.mjs paralelos` para repartir candidatos. Confirmá estado en Jira, alcance, pruebas y reserva por chat.', ''];
   if (r.antiguo) lineas.push('**Actualizá el corte antes de elegir. La fecha queda fuera de las últimas 24 horas.**', '');
   if (referencia) lineas.push('[Informe de regresiones usado para desempatar](' + referencia +
     '). Confirmá la versión probada antes de programar.', '');
@@ -78,7 +78,7 @@ export function informe(r, fecha, cortes, referencia) {
       '|---|---|---|---|---|', ...lista.map(fila), '');
   }
   seccion('En revisión sin clave en un título de PR abierto', r.revisar);
-  seccion('Candidatos para tomar de a uno', r.listos);
+  seccion('Candidatos para comparar antes de reservar', r.listos);
   seccion('Por hacer que requieren comprobación', r.pendientes.filter(t => !r.listos.includes(t)));
   seccion('En revisión con PR', r.revision.filter(t => t.prs.length));
   for (const estado of new Set(r.todos.map(t => t.estado))) {
