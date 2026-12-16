@@ -14,6 +14,8 @@ K0 verifica antecedentes. K1 fija contrato compartido y entrega B1. Desde entonc
 
 ### K0 · Lo que dejaron las etapas anteriores
 
+El [relevamiento K0 por dependencia y operación](2026-12-16-modulos-k0.md) separa las comprobaciones de código de las pruebas todavía pendientes. Usar su matriz para decidir qué operaciones pueden avanzar. K0 permanece abierto.
+
 | Dependencia | Comprobación antes de confiar en ella | Salida exigida |
 | --- | --- | --- |
 | E25 y Costuras | Contrastar `TenantFeatureRow`, `TenantFeatureRepository`, `PlatformFeatureWriter`, `ModuleLimitResolver` y tabla de topes declarados. | Identificar los lectores por acceso y los módulos instalados. El resolvedor actual solo devuelve techo de Plataforma. |
@@ -25,6 +27,8 @@ K0 verifica antecedentes. K1 fija contrato compartido y entrega B1. Desde entonc
 | Arnés | `alinear-etapas --detectar` no reconoce esta clave comercial. `leerSpec` debe resolver principal y tres partes. | K0 agrega detección y prueba de regresión de MS en alineación, conformidad, etapa, cierre y recorrido. Probar ausencia intencional de una parte, una ruta y un tablero. N0 conserva sus propias claves N. |
 
 ### Cambios al contrato
+
+En K1 completar O02 con los datos del aumento y su preaviso, precisar el replay de O06–O08 y agregar en T01 la consulta firmada y la cuota explícita. Contrastar la captura integrada con la redirección individual de Mercado Pago en KAN-789. Esta última es una alternativa por evaluar. Mantener la pantalla 02 y el contrato de tarjeta aprobados hasta resolver la modalidad con el usuario.
 
 El anexo de invariantes manda sobre el diagnóstico original. Se conservan 31 operaciones, con ampliaciones en P12, P16 y P17. El editor de origen existente permanece como regresión. Registrar cualquier diferencia observada en K0 antes de abrir trabajo simultáneo. Una modalidad de pago que cambie la fecha prometida exige volver a producto.
 
