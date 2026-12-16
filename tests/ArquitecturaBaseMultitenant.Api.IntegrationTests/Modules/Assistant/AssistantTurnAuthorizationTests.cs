@@ -3,9 +3,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +20,58 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 public sealed class AssistantTurnAuthorizationTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Stream_data_title_and_existence_stay_in_the_selected_organization()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business");
+        var conversation = await session.ConversationAsync();
+        var owner = session.Account.UserId;
+        var first = session.TenantId!.Value;
+        var second = await OrganizationJourney.StageAsync(session.Factory, session.Account, "Stream South", Ct);
+        session.Provider.Release();
+        using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+        using var response = await session.OpenStreamAsync(request, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        var turn = (await stream.NextAsync(Ct)).Data.GetProperty("turnId").GetGuid();
+        Assert.Equal("done", (await stream.TerminalAsync(Ct)).Event);
+
+        async Task CheckAsync(Guid organization, Guid user, Access access, bool allowed)
+        {
+            await using var scope = session.Host.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(organization, TenantKind.Business);
+            var reader = scope.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
+            var data = await reader.ReadStreamAsync(user, access, turn, Ct);
+            Assert.Equal(allowed, data is not null);
+            if (allowed) Assert.NotNull(data!.Binding?.SnapshotJson);
+            Assert.Equal(allowed, await reader.ReadTitleAsync(user, access, conversation.Id, Ct) is not null);
+            Assert.Equal(allowed, await reader.TurnExistsAsync(user, access, turn, Ct));
+        }
+
+        await CheckAsync(first, owner, Access.Business, true);
+        await CheckAsync(second, owner, Access.Business, false);
+        await CheckAsync(first, Guid.NewGuid(), Access.Business, false);
+        await CheckAsync(first, owner, Access.Consumer, false);
+        await Task.WhenAll(CheckAsync(first, owner, Access.Business, true), CheckAsync(second, owner, Access.Business, false));
+
+        // Al purgar la respuesta puede quedar el turno. El lector debe distinguirlo de un turno ajeno.
+        await using var cleanup = session.Host.Services.CreateAsyncScope();
+        var services = cleanup.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(first, TenantKind.Business);
+        var removed = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var bindingId = await db.Set<AssistantTurn>().Where(row => row.Id == turn).Select(row => row.BindingId).SingleAsync(ct);
+            var binding = await db.Set<AssistantDurableOperation>().SingleAsync(row => row.Id == bindingId, ct);
+            binding.RemoveContent();
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(removed.IsSuccess);
+        var retained = await services.GetRequiredService<IAssistantTurnRepository>().ReadStreamAsync(owner, Access.Business, turn, Ct);
+        Assert.NotNull(retained);
+        Assert.Null(retained.Binding);
+    }
 
     [Theory]
     [InlineData("consumer")]

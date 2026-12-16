@@ -228,6 +228,9 @@ public sealed class AssistantTurnRepositoryLockTests
     {
         public override bool Handles(Access access) => access == Access.Business;
         public override Task<Guid[]> ListTurnIdsAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => Task.FromResult(turnIds);
+        public override Task<AssistantTurnStreamRow?> ReadStreamAsync(Guid owner, Access access, Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public override Task<AssistantTurnTitleRow?> ReadTitleAsync(Guid owner, Access access, Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public override Task<bool> TurnExistsAsync(Guid owner, Access access, Guid id, CancellationToken ct) => throw new NotSupportedException();
         public override Task<AssistantTurnBase?> GetAsync(Guid owner, Access access, Guid id, bool forUpdate, CancellationToken ct) => throw new NotSupportedException();
         public override Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => throw new NotSupportedException();
         public override Task<AssistantConversationBase?> GetConversationAsync(Guid owner, Access access, Guid id, uint? version, CancellationToken ct) => throw new NotSupportedException();

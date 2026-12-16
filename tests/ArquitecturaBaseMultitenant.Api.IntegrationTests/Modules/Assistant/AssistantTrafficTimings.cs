@@ -25,7 +25,7 @@ internal sealed class AssistantTrafficTimings : IDisposable
     private readonly ActivityListener _listener;
     private long _start;
     private Window? _window;
-    private readonly AsyncLocal<bool> _http = new();
+    private readonly AsyncLocal<HttpPhase?> _http = new();
     private int _legal;
     private int _permissions;
     private TimeSpan _paused;
@@ -44,7 +44,7 @@ internal sealed class AssistantTrafficTimings : IDisposable
                 if (Volatile.Read(ref _window) is { } window)
                 {
                     var sql = activity.GetTagItem("db.statement") ?? activity.GetTagItem("db.query.text");
-                    window.Record(phase?.Name ?? (_http.Value ? "HTTP-stream" : "sin-fase"), sql as string);
+                    window.Record(phase?.Name ?? _http.Value?.Name ?? "sin-fase", sql as string);
                 }
                 if (phase is null) return;
                 phase.Sql.Enqueue(activity.Duration.TotalMilliseconds);
@@ -64,15 +64,34 @@ internal sealed class AssistantTrafficTimings : IDisposable
         if (sql.Contains("set_config('app.tenant_id'", StringComparison.Ordinal)) return "sesion";
         if (sql.Contains("AssistantNoticeAcceptances", StringComparison.Ordinal)) return "aviso";
         if (sql.Contains("LegalDocument", StringComparison.Ordinal) || sql.Contains("LegalAcceptances", StringComparison.Ordinal)) return "legales";
+        if (sql.Contains("UserTenantAccesses", StringComparison.Ordinal) && sql.Contains("AspNetUsers", StringComparison.Ordinal)) return "acceso";
+        if (sql.Contains("DeletionLeaseId", StringComparison.Ordinal)) return "privacidad";
+        if (sql.Contains("AssistantTurnWorks", StringComparison.Ordinal)) return "trabajo";
+        if (sql.Contains("AssistantTurns", StringComparison.Ordinal))
+        {
+            if (sql.Contains("AssistantDurableOperations", StringComparison.Ordinal)) return "turnoConVinculo";
+            if (sql.Contains("SELECT EXISTS", StringComparison.OrdinalIgnoreCase)) return "existe";
+            return "turno";
+        }
+        if (sql.Contains("AssistantDurableOperations", StringComparison.Ordinal)) return "vinculo";
+        if (sql.Contains("AssistantConversations", StringComparison.Ordinal)) return "conversacion";
+        if (sql.Contains("AssistantMessages", StringComparison.Ordinal)) return "mensajes";
+        if (sql.Contains("AssistantUsage", StringComparison.Ordinal)) return "uso";
+        if (sql.Contains("AssistantAttachments", StringComparison.Ordinal)) return "adjunto";
+        if (sql.Contains("AssistantConversationActivities", StringComparison.Ordinal)) return "actividad";
+        if (sql.Contains("Idempotenc", StringComparison.Ordinal)) return "idempotencia";
+        if (sql.Contains("pg_advisory", StringComparison.Ordinal)) return "lock";
         if (sql.Contains("UserTenantAccesses", StringComparison.Ordinal)) return "membresia";
         if (sql.Contains("AspNetUsers", StringComparison.Ordinal)) return "cuenta";
         if (sql.Contains("\"Tenants\"", StringComparison.Ordinal)) return "organizacion";
         if (sql.Contains("CacheTagVersions", StringComparison.Ordinal)) return "versiones";
-        if (sql.Contains("AssistantTurnWorks", StringComparison.Ordinal)) return "trabajo";
-        if (sql.Contains("AssistantTurns", StringComparison.Ordinal)) return "turno";
         if (sql.Contains("AssistantBinding", StringComparison.Ordinal)) return "vinculo";
         if (sql.Contains("dispatch.", StringComparison.Ordinal)) return "transporte";
         if (sql.Contains("wolverine", StringComparison.OrdinalIgnoreCase)) return "wolverine";
+        if (sql.Contains("Assistant", StringComparison.Ordinal)) return "otroIA";
+        if (sql.StartsWith("BEGIN", StringComparison.OrdinalIgnoreCase)) return "inicio";
+        if (sql.StartsWith("COMMIT", StringComparison.OrdinalIgnoreCase)) return "commit";
+        if (sql.Contains("OpenIddictTokens", StringComparison.Ordinal)) return "token";
         return "otros";
     }
 
@@ -122,15 +141,21 @@ internal sealed class AssistantTrafficTimings : IDisposable
         window.Report();
     }
 
+    // La suscripción abre la entrega. El mismo pedido continúa después de cada evento SSE.
+    private sealed class HttpPhase
+    {
+        internal string Name { get; set; } = "HTTP-stream";
+    }
+
     private sealed class HttpScope(AssistantTrafficTimings probe) : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             app.Use(async (context, invoke) =>
             {
-                probe._http.Value = true;
+                probe._http.Value = new HttpPhase();
                 try { await invoke(context); }
-                finally { probe._http.Value = false; }
+                finally { probe._http.Value = null; }
             });
             next(app);
         };
@@ -184,7 +209,17 @@ internal sealed class AssistantTrafficTimings : IDisposable
             var attributed = entries.Where(e => e.Key.Phase != "sin-fase").Sum(e => e.Value);
             output?.WriteLine($"CLIENTE {scenario} n={total} con_fase={attributed} sin_pendiente={NotPending}");
             if (scenario == "pausa-12s") Assert.Contains(entries, e => e.Key.Phase == "AssistantTurnHeartbeat");
-            Assert.Contains(entries, e => e.Key is ("HTTP-stream", "turno"));
+            // La cantidad de lotes varía si varios eventos llegan juntos. Controlamos el costo por lote.
+            int Count(string category) => _counts.GetValueOrDefault(("entrega", category));
+            var batches = Count("privacidad");
+            Assert.True(batches > 0);
+            Assert.Equal(batches, Count("turnoConVinculo"));
+            Assert.Equal(batches, Count("existe"));
+            Assert.Equal(2 * batches, Count("acceso"));
+            Assert.Equal(2 * batches, Count("aviso"));
+            Assert.Equal(0, Count("vinculo") + Count("turno") + Count("actividad"));
+            Assert.Equal(7 * batches + Count("conversacion"), Count("sesion"));
+            Assert.InRange(Count("conversacion"), 0, 1);
             Assert.Contains(entries, e => e.Key is ("posicion", "turno"));
             Assert.Contains(entries, e => e.Key.Phase == "AssistantTurnClaim");
         }
@@ -275,8 +310,11 @@ internal sealed class AssistantTrafficTimings : IDisposable
 
         public Task NotifyStopAsync(Guid turnId, CancellationToken ct) => inner.NotifyStopAsync(turnId, ct);
 
-        public Task<IAssistantTurnSignalSubscription> SubscribeUpdatesAsync(Guid turnId, CancellationToken ct) =>
-            inner.SubscribeUpdatesAsync(turnId, ct);
+        public Task<IAssistantTurnSignalSubscription> SubscribeUpdatesAsync(Guid turnId, CancellationToken ct)
+        {
+            if (probe._http.Value is { } phase) phase.Name = "entrega";
+            return inner.SubscribeUpdatesAsync(turnId, ct);
+        }
 
         public Task<IAssistantTurnSignalSubscription> SubscribeStopAsync(Guid turnId, CancellationToken ct) =>
             inner.SubscribeStopAsync(turnId, ct);

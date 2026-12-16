@@ -163,6 +163,13 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
     }
 
 
+    public Task<AssistantTurnStreamRow?> ReadStreamAsync(Guid owner, Access access, Guid id, CancellationToken ct) =>
+        Store(access).ReadStreamAsync(owner, access, id, ct);
+    public Task<AssistantTurnTitleRow?> ReadTitleAsync(Guid owner, Access access, Guid id, CancellationToken ct) =>
+        Store(access).ReadTitleAsync(owner, access, id, ct);
+    public Task<bool> TurnExistsAsync(Guid owner, Access access, Guid id, CancellationToken ct) =>
+        Store(access).TurnExistsAsync(owner, access, id, ct);
+
     public async Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid id, bool forUpdate, CancellationToken ct)
     {
         var row = await Store(access).GetAsync(owner, access, id, forUpdate, ct);

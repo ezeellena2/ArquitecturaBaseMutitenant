@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
 internal sealed class PlatformAssistantTurnStore(ApplicationDbContext db, IPlatformAssistantConversationRepository conversations)
-    : AssistantTurnStore<PlatformAssistantTurn, PlatformAssistantMessage>(db)
+    : AssistantTurnStore<PlatformAssistantTurn, PlatformAssistantMessage, PlatformAssistantDurableOperation, PlatformAssistantConversation>(db)
 {
     public override bool Handles(Access access) => access == Access.Platform;
     protected override IQueryable<PlatformAssistantTurn> Turns(Guid owner, Access access) => Db.Set<PlatformAssistantTurn>().Where(row => Db.Set<PlatformAssistantConversation>().Any(parent => parent.Id == row.ConversationId && parent.OwnerUserId == owner));
@@ -32,6 +32,9 @@ internal sealed class PlatformAssistantTurnStore(ApplicationDbContext db, IPlatf
     public override Task<int> CountUnboundAttachmentsAsync(Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct) => Db.Set<PlatformAssistantAttachment>().CountAsync(row => row.ConversationId == conversationId && row.MessageId == null && ids.Contains(row.Id), ct);
     public override AssistantTurnBase CreateTurn(Guid conversationId, DateTime nowUtc) => PlatformAssistantTurn.Create(conversationId, nowUtc);
     public override AssistantMessageBase CreateMessage(Guid conversationId, string role, string status, string? text, DateTime nowUtc) => PlatformAssistantMessage.Create(conversationId, role, status, text, nowUtc);
-    public override async Task<AssistantDurableOperationBase?> GetBindingAsync(Guid owner, Access access, Guid id, CancellationToken ct) => await Db.Set<PlatformAssistantDurableOperation>().SingleOrDefaultAsync(row => row.Id == id && row.OwnerUserId == owner, ct);
+    protected override IQueryable<PlatformAssistantDurableOperation> Bindings(Guid owner, Access access) =>
+        Db.Set<PlatformAssistantDurableOperation>().Where(row => row.OwnerUserId == owner);
+    protected override IQueryable<PlatformAssistantConversation> Conversations(Guid owner, Access access) =>
+        Db.Set<PlatformAssistantConversation>().Where(row => row.OwnerUserId == owner);
     public override async Task<AssistantTurnBase?> GetBindingTurnAsync(Guid bindingId, Guid conversationId, CancellationToken ct) => await Db.Set<PlatformAssistantTurn>().SingleOrDefaultAsync(row => row.BindingId == bindingId && row.ConversationId == conversationId, ct);
 }

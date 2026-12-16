@@ -10,6 +10,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 internal abstract class AssistantTurnStore
 {
     public abstract bool Handles(Access access);
+    public abstract Task<AssistantTurnStreamRow?> ReadStreamAsync(Guid owner, Access access, Guid id, CancellationToken ct);
+    public abstract Task<AssistantTurnTitleRow?> ReadTitleAsync(Guid owner, Access access, Guid id, CancellationToken ct);
+    public abstract Task<bool> TurnExistsAsync(Guid owner, Access access, Guid id, CancellationToken ct);
     public abstract Task<AssistantTurnBase?> GetAsync(Guid owner, Access access, Guid id, bool forUpdate, CancellationToken ct);
     public abstract Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct);
     public abstract Task<AssistantConversationBase?> GetConversationAsync(Guid owner, Access access, Guid id, uint? version, CancellationToken ct);
@@ -30,13 +33,60 @@ internal abstract class AssistantTurnStore
 /// Las lecturas iguales en la organización y en Plataforma. Las arma sobre las consultas de cada lado: <c>Turns</c> y
 /// <c>Messages</c> llevan el esquema, el dueño y, en la organización, el tenant y el acceso.
 /// </summary>
-internal abstract class AssistantTurnStore<TTurn, TMessage>(ApplicationDbContext db) : AssistantTurnStore
+internal abstract class AssistantTurnStore<TTurn, TMessage, TBinding, TConversation>(ApplicationDbContext db) : AssistantTurnStore
     where TTurn : AssistantTurnBase
     where TMessage : AssistantMessageBase
+    where TBinding : AssistantDurableOperationBase
+    where TConversation : AssistantConversationBase
 {
     protected ApplicationDbContext Db { get; } = db;
     protected abstract IQueryable<TTurn> Turns(Guid owner, Access access);
     protected abstract IQueryable<TMessage> Messages(Guid owner, Access access, Guid conversationId);
+    protected abstract IQueryable<TBinding> Bindings(Guid owner, Access access);
+    protected abstract IQueryable<TConversation> Conversations(Guid owner, Access access);
+
+    public override async Task<AssistantTurnStreamRow?> ReadStreamAsync(Guid owner, Access access, Guid id, CancellationToken ct)
+    {
+        var bindings = Bindings(owner, access).Where(row => row.SnapshotJson != null);
+        var result = await (from turn in Turns(owner, access).AsNoTracking()
+                            join binding in bindings.AsNoTracking()
+                                on new { Id = turn.BindingId, turn.ConversationId } equals new { binding.Id, binding.ConversationId } into matches
+                            from binding in matches.DefaultIfEmpty()
+                            where turn.Id == id
+                            select new
+                            {
+                                turn.ConversationId,
+                                turn.UserMessageId,
+                                turn.AssistantMessageId,
+                                turn.Status,
+                                turn.Sequence,
+                                turn.EventsJson,
+                                turn.AdmissionVersion,
+                                binding.OriginalSnapshotVersion,
+                                Version = (uint?)binding.Version,
+                                binding.SubjectUserIds,
+                                Snapshot = turn.Status == AssistantTurnStatus.Complete || turn.Status == AssistantTurnStatus.Stopped
+                                    || turn.Status == AssistantTurnStatus.Failed ? binding.SnapshotJson : null,
+                            }).SingleOrDefaultAsync(ct);
+        if (result is null) return null;
+        // xmin y la versión original (bigint) se combinan en memoria. Sin vínculo, se conserva el error de conversación.
+        var response = result.Version is { } version
+            ? new AssistantTurnBindingRow(result.OriginalSnapshotVersion ?? version, result.SubjectUserIds, result.Snapshot)
+            : null;
+        return new(result.ConversationId, result.UserMessageId, result.AssistantMessageId, result.Status,
+            result.Sequence, result.EventsJson, result.AdmissionVersion, response);
+    }
+
+    public override async Task<AssistantDurableOperationBase?> GetBindingAsync(Guid owner, Access access, Guid id, CancellationToken ct) =>
+        await Bindings(owner, access).SingleOrDefaultAsync(row => row.Id == id, ct);
+
+    public override Task<AssistantTurnTitleRow?> ReadTitleAsync(Guid owner, Access access, Guid id, CancellationToken ct) =>
+        Conversations(owner, access).AsNoTracking().Where(row => row.Id == id)
+            .Select(row => new AssistantTurnTitleRow(row.IsTitleManual, row.Version)).SingleOrDefaultAsync(ct);
+
+    public override Task<bool> TurnExistsAsync(Guid owner, Access access, Guid id, CancellationToken ct) =>
+        Turns(owner, access).AnyAsync(row => row.Id == id, ct);
+
     public override async Task<AssistantTurnBase?> GetAsync(Guid owner, Access access, Guid id, bool forUpdate, CancellationToken ct) => await (forUpdate ? Turns(owner, access) : Turns(owner, access).AsNoTracking()).SingleOrDefaultAsync(row => row.Id == id, ct);
     public override Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) =>
         Turns(owner, access).AsNoTracking().Where(row => row.ConversationId == conversationId && Db.Set<AssistantTurnWork>().Any(work => work.Id == row.Id && (work.Status == AssistantTurnStatus.Pending || work.Status == AssistantTurnStatus.Running))).Select(row => (Guid?)row.Id).SingleOrDefaultAsync(ct);

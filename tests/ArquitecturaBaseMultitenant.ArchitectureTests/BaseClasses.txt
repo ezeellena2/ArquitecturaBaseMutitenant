@@ -51,7 +51,7 @@ Domain.WhatsApp.WhatsAppTeamNoticeBase | los mismos campos y reglas en las tabla
 Domain.WhatsApp.WhatsAppTemplateBase | los mismos campos y reglas en las tablas de la organización y de plataforma
 Infrastructure.Identity.Deletion.AccountDeletionParticipant | el contrato común de los que participan en la baja de una cuenta
 Infrastructure.Modules.Assistant.Persistence.Repositories.AssistantTurnStore | deja usar sin genéricos el repositorio de turnos
-Infrastructure.Modules.Assistant.Persistence.Repositories.AssistantTurnStore`2 | el mismo repositorio de turnos para organización y plataforma
+Infrastructure.Modules.Assistant.Persistence.Repositories.AssistantTurnStore`4 | comparte las lecturas de turnos, mensajes, vínculos y conversaciones entre organización y Plataforma
 Infrastructure.Persistence.Interceptors.BeforeSaveInterceptor | un solo recorrido del guardado para los interceptores que sellan
 Infrastructure.Persistence.Repositories.ConversationTopicStore`2 | el mismo repositorio para los temas de Formularios y de WhatsApp
 Infrastructure.Reports.ReportDatasetQuery`1 | paginado y filtros comunes de cada conjunto de datos de reportes

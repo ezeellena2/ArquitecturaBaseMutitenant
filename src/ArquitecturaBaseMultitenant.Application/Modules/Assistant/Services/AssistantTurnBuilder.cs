@@ -20,17 +20,16 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
     {
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
-        var turn = await turns.GetAsync(Owner, Access, id, false, ct);
+        var turn = await turns.ReadStreamAsync(Owner, Access, id, ct);
         if (turn is null) return AssistantErrors.TurnNotFound;
-        var binding = await durable.GetByIdAsync(Owner, Access, turn.BindingId, ct);
-        if (binding?.SnapshotJson is null) return AssistantErrors.ConversationNotFound;
+        if (turn.Binding is not { } binding) return AssistantErrors.ConversationNotFound;
         var frames = new List<AssistantTurnFrame>();
         if (after < 0) frames.Add(AssistantTurnJson.Frame("start", 0,
             new AssistantStartEventResponse(id, turn.UserMessageId, turn.AssistantMessageId, turn.AdmissionVersion ?? binding.Version)));
         frames.AddRange(AssistantTurnJson.Restore<List<AssistantTurnFrame>>(turn.EventsJson).Where(frame => frame.Sequence > after));
         if (frames.Any(frame => frame.Event == "title"))
         {
-            var conversation = await turns.GetConversationAsync(Owner, Access, turn.ConversationId, null, ct);
+            var conversation = await turns.ReadTitleAsync(Owner, Access, turn.ConversationId, ct);
             if (conversation is null) return AssistantErrors.ConversationNotFound;
             if (conversation.IsTitleManual) frames.RemoveAll(frame => frame.Event == "title");
             for (var index = 0; index < frames.Count; index++)
@@ -43,7 +42,8 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         var terminal = turn.Status is AssistantTurnStatus.Complete or AssistantTurnStatus.Stopped or AssistantTurnStatus.Failed;
         if (terminal && turn.Sequence + 1 > after)
         {
-            var snapshot = await PresentAuthoringAsync(turn, Restore(binding), ct);
+            if (binding.SnapshotJson is null) return AssistantErrors.ConversationNotFound;
+            var snapshot = await PresentAuthoringAsync(id, turn.Status, Restore(binding.SnapshotJson, binding.Version), ct);
             frames.Add(snapshot.ErrorCode is { } code
                 ? AssistantTurnJson.Frame("error", turn.Sequence + 1, new AssistantErrorEventResponse(id, code, id.ToString("N"), null, AssistantFailedStatus.Failed))
                 : AssistantTurnJson.Frame("done", turn.Sequence + 1, snapshot.Result));
@@ -53,7 +53,7 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         if (allowed.IsFailure) return allowed.Error;
         var safe = await privacy.CheckAsync(Owner, binding.SubjectUserIds, ct);
         if (safe.IsFailure) return safe.Error;
-        if (await turns.GetAsync(Owner, Access, id, false, ct) is null) return AssistantErrors.TurnNotFound;
+        if (!await turns.TurnExistsAsync(Owner, Access, id, ct)) return AssistantErrors.TurnNotFound;
         return new AssistantTurnRead(frames, terminal);
     }
     internal async Task<Result<IdempotentReplayResponse>> ReplayAsync(IdempotentReference reference, CancellationToken ct)
@@ -64,7 +64,7 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         if (binding is null || binding.Reference != reference || !AssistantSnapshotRetentionPolicy.HasContent(binding, clock.GetUtcNow().UtcDateTime)) return AssistantErrors.ConversationNotFound;
         Guid turnId;
         try { turnId = AssistantTurnJson.Restore<Guid>(binding.SnapshotJson!); }
-        catch (System.Text.Json.JsonException) { turnId = Restore(binding).Result.TurnId; }
+        catch (System.Text.Json.JsonException) { turnId = Restore(binding.SnapshotJson!, binding.Version).Result.TurnId; }
         var turn = await turns.GetAsync(Owner, Access, turnId, false, ct);
         if (turn is null) return AssistantErrors.ConversationNotFound;
         if (turn.Status is AssistantTurnStatus.Pending or AssistantTurnStatus.Running) return AssistantErrors.TurnInProgress;
@@ -75,16 +75,16 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         binding = await durable.GetByIdAsync(Owner, Access, reference.Id, ct);
         if (binding is null || !AssistantSnapshotRetentionPolicy.HasContent(binding, clock.GetUtcNow().UtcDateTime)
             || await turns.GetAsync(Owner, Access, turnId, false, ct) is not { } current) return AssistantErrors.ConversationNotFound;
-        var snapshot = await PresentAuthoringAsync(current, Restore(binding), ct);
+        var snapshot = await PresentAuthoringAsync(current.Id, current.Status, Restore(binding.SnapshotJson!, binding.Version), ct);
         return new IdempotentReplayResponse<AssistantTurnResultResponse>(reference, snapshot.Result);
     }
 
-    private async Task<AssistantTurnSnapshot> PresentAuthoringAsync(IAssistantTurn turn, AssistantTurnSnapshot snapshot, CancellationToken ct)
+    private async Task<AssistantTurnSnapshot> PresentAuthoringAsync(Guid id, AssistantTurnStatus status, AssistantTurnSnapshot snapshot, CancellationToken ct)
     {
         if (snapshot.ErrorCode is not null || snapshot.Result.Message.Proposal?.AuthoringCheck() is not { } proposal) return snapshot;
         var current = await proposals.CurrentAsync(Owner, Access, proposal.ProposalId, ct);
-        if (current is { State: AssistantProposalState.New } && turn.Status == AssistantTurnStatus.Complete)
-            current = current with { TurnId = turn.Id };
+        if (current is { State: AssistantProposalState.New } && status == AssistantTurnStatus.Complete)
+            current = current with { TurnId = id };
         return snapshot with { Result = snapshot.Result with { Message = snapshot.Result.Message with { Proposal = current } } };
     }
     /// <summary>Lo que selló el turno para las herramientas de acciones (0068 §6), con su modelo; null si no ofrece ninguna.</summary>
@@ -145,15 +145,15 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         var work = await turns.GetWorkAsync(id, false, ct);
         return work is not null && !work.IsTerminal && work.LeaseId == lease && !work.StopRequested && work.DeadlineAtUtc > clock.GetUtcNow().UtcDateTime;
     }
-    private static AssistantTurnSnapshot Restore(AssistantDurableOperationRow binding)
+    private static AssistantTurnSnapshot Restore(string json, uint version)
     {
-        var snapshot = AssistantTurnJson.Restore<AssistantTurnSnapshot>(binding.SnapshotJson!);
+        var snapshot = AssistantTurnJson.Restore<AssistantTurnSnapshot>(json);
         return snapshot with
         {
             Result = snapshot.Result with
             {
-                ConversationVersion = snapshot.Result.ConversationVersion == 0 ? binding.Version : snapshot.Result.ConversationVersion,
-                Message = snapshot.Result.Message with { Version = binding.Version },
+                ConversationVersion = snapshot.Result.ConversationVersion == 0 ? version : snapshot.Result.ConversationVersion,
+                Message = snapshot.Result.Message with { Version = version },
             }
         };
     }
