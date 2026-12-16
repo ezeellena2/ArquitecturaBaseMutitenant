@@ -40,9 +40,10 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
         await using var admin = new NpgsqlConnection(factory.AdminConnectionString);
         await admin.OpenAsync(ct);
         await using var sessions = new NpgsqlCommand("""
-            SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND application_name=$1
+            SELECT count(*) FROM pg_stat_activity WHERE datname = @database AND application_name = @application
             """, admin);
-        sessions.Parameters.AddWithValue(runtime.ApplicationName);
+        sessions.Parameters.AddWithValue("database", factory.DatabaseName);
+        sessions.Parameters.AddWithValue("application", runtime.ApplicationName);
         // El servidor puede tardar en retirar el backend que acaba de cerrar.
         for (var i = 0; i < 20 && await sessions.ExecuteScalarAsync(ct) is not 0L; i++) await Task.Delay(50, ct);
         Assert.Equal(0L, await sessions.ExecuteScalarAsync(ct));
