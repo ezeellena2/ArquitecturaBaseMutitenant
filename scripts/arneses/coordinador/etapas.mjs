@@ -36,15 +36,17 @@ const formularios = ['Catálogos','Campos de catálogo','Formularios','Respuesta
 local('E12',formularios[0],'BASE12',codigo);
 formularios.slice(1).forEach((nombre,i)=>local('E'+(13+i),nombre,
   i===0 ? 'BASE12' : i===5 ? 'PRE18' : 'E'+(12+i),verificada));
-local('INTEGRAL','Arquitectura y prueba integral E12–E25 · decisión 313',
-  'E25 E12 ACCIONES COSTURAS EXTERNA TRABAJOS RABBIT REV-AUD',pendiente,[274]);
+local('PASADA','Iniciar revisión de arquitectura y prueba integral E12–E25',
+  'E25 RABBIT REV-AUD',pendiente,[274]);
+local('INTEGRAL','Completar el bloque y sus verificaciones diferidas · decisión 313',
+  'PASADA E12 ACCIONES COSTURAS EXTERNA TRABAJOS');
 
 const mq = pasos('RabbitMQ');
 mq('M1','Transporte y contratos locales','',verificada);
 mq('M2','Convivencia local','M1',verificada);
 mq('M3','Difusiones y recuperación','M2',curso);
 mq('M4.7-A','Medición completa del asistente','M2',verificada);
-mq('M4.7-B','Reservas bloqueadas y conciliación','M2',curso);
+mq('M4.7-B','Reservas bloqueadas y conciliación','M2');
 mq('M4.7-C','Acceso y entrega del asistente','M4.7-A',verificada);
 mq('M4.7-D','Consumo por destinatario y recuperación individual','M2',curso,[],'10-mensajeria');
 mq('M4','Verificación de entrega por familia','M3 M4.7-B M4.7-C M4.7-D');

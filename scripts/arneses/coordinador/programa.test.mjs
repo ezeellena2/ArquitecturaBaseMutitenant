@@ -43,3 +43,12 @@ test('sin bloqueo en Jira, un pedido de soporte igual espera al Centro',()=>{
   assert.deepEqual(r.listos.map(t=>t.key),['KAN-773']);
   assert.deepEqual(r.todos.find(t=>t.key==='KAN-811').etapas,['N12']);
 });
+
+test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no al iniciar KAN-274',()=>{
+  const filas=evaluar(programa);
+  const inicio=filas.find(f=>f.tickets.includes('KAN-274'));
+  const cierre=filas.find(f=>f.id==='INTEGRAL');
+  assert.deepEqual(inicio.faltan,['RABBIT','REV-AUD']);
+  for (const id of [inicio.id,'E12','EXTERNA','ACCIONES','COSTURAS']) assert.ok(cierre.requiere.includes(id));
+  assert.ok(filas.find(f=>f.id==='H01').faltan.includes(cierre.id));
+});
