@@ -201,6 +201,20 @@ internal sealed class OutboxDrain(
         return await store.FindNextDueAtUtcAsync(channels, afterUtc, ct);
     }
 
+    // UnitOfWork ya confirmó el aviso junto con el reintento. Evita agendarlo de nuevo al cerrar este pase.
+    // La marca local solo optimiza el pase. No interviene al reservar ni decide si se guarda una señal durable.
+    internal void NoteScheduledRetry(DateTime dueUtc)
+    {
+        // Usar la misma precisión que la fecha que devuelve PostgreSQL.
+        dueUtc = dueUtc.AddTicks(-(dueUtc.Ticks % TimeSpan.TicksPerMicrosecond));
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        lock (_scheduleLock)
+        {
+            if (dueUtc > nowUtc && (_scheduledDueAtUtc is not { } existing || existing <= nowUtc || dueUtc < existing))
+                _scheduledDueAtUtc = dueUtc;
+        }
+    }
+
     private void ClearElapsedSchedule(DateTime nowUtc)
     {
         lock (_scheduleLock)

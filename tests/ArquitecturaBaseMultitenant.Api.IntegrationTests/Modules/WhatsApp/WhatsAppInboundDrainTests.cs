@@ -17,6 +17,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,21 +47,25 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         var phoneNumberId = "drain-fast-" + Guid.NewGuid().ToString("N")[..12];
         var consumer = new NotifyingInboundConsumer(phoneNumberId);
 
-        await using var host = factory.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> Copy(bool consumeHere) => factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("WhatsApp:PhoneNumberId", phoneNumberId);
             builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
             builder.UseSetting("WhatsApp:AppSecret", Secret);
             builder.UseSetting("WhatsApp:VerifyToken", "drain-fixture-verify");
-            builder.UseSetting("WhatsApp:ProcessInboundInBackground", "true");
+            builder.UseSetting("WhatsApp:ProcessInboundInBackground", consumeHere ? "true" : "false");
             builder.UseSetting("Queues:FallbackPollSeconds", "30");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IWhatsAppInboundConsumer>();
-                services.AddScoped<IWhatsAppInboundConsumer>(_ => consumer);
+                if (consumeHere) services.AddScoped<IWhatsAppInboundConsumer>(_ => consumer);
             });
         });
-        using var client = host.CreateClient();
+        // La copia que devuelve el 200 a Meta no consume. La otra ya está escuchando cuando llega el webhook.
+        await using var host = Copy(consumeHere: true);
+        using var listener = host.CreateClient();
+        await using var producer = Copy(consumeHere: false);
+        using var client = producer.CreateClient();
 
         // Calienta LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir.
         var warmupWamid = "wamid.warmup." + Guid.NewGuid().ToString("N");

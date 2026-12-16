@@ -1,19 +1,20 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
-using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
@@ -28,13 +29,15 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Commit_enqueues_one_signal_even_for_multiple_rows_and_rollback_leaves_zero()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Commit_enqueues_one_signal_even_for_multiple_rows_and_rollback_leaves_zero(bool consumeHere)
     {
         var recordingQueue = new RecordingMessageQueue();
         await using var host = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
+            builder.UseSetting("Messaging:Outbox:DrainInBackground", consumeHere ? "true" : "false");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IMessageQueue>();
@@ -91,9 +94,9 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
 
         Assert.Equal(2, recordingQueue.ImmediateDrainSignals);
 
-        // 4. Rollback real contra Wolverine/PostgreSQL (con DrainInBackground=true): no queda ni OutboxMessage ni sobre de DrainOutbox.
+        // 4. Rollback real contra Wolverine/PostgreSQL en una copia sin oyente para poder contar los sobres.
         await using var realQueueHost = factory.WithWebHostBuilder(builder =>
-            builder.UseSetting("Messaging:Outbox:DrainInBackground", "true"));
+            builder.UseSetting("Messaging:Outbox:DrainInBackground", "false"));
         using var __ = realQueueHost.CreateClient();
 
         var envelopesBefore = await CountDrainEnvelopesAsync();
@@ -125,6 +128,112 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(envelopesBefore, await CountDrainEnvelopesAsync());
     }
 
+    [Fact]
+    public async Task Reserving_persists_a_wakeup_and_an_interrupted_attempt_is_not_sent_twice()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var clock = new FakeTimeProvider(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        await using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(clock);
+        }));
+        using var client = host.CreateClient();
+        const string channel = OutboxChannel.Email;
+        await EnqueuePayloadAsync(host.Services, channel, "only-once");
+        await using (var rollback = host.Services.CreateAsyncScope())
+        {
+            var services = rollback.ServiceProvider;
+            var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                Assert.NotNull(await services.GetRequiredService<IOutboxDispatchStore>().ClaimNextAsync([channel], ct));
+                return Result.Failure(Error.Conflict("Test.Rollback", "Rollback."));
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(result.IsFailure);
+        }
+        Assert.Empty(await ScheduledAsync());
+
+        OutboxDispatchClaim claim;
+        await using (var first = host.Services.CreateAsyncScope())
+        {
+            var dispatch = first.ServiceProvider.GetRequiredService<IOutboxDispatchService>();
+            claim = Assert.IsType<OutboxDispatchClaim>((await dispatch.ClaimNextAsync([channel], Ct)).Value);
+        }
+        // Se interrumpe el proceso antes de que el drenaje pueda calcular la próxima fecha.
+        var wakeup = Assert.Single(await ScheduledAsync());
+        await using var second = host.Services.CreateAsyncScope();
+        var db = second.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var reserved = await db.OutboxMessages.AsNoTracking().SingleAsync(row => row.Id == claim.MessageId, Ct);
+        Assert.NotNull(reserved.LeaseExpiresAtUtc);
+        Assert.True(wakeup >= reserved.LeaseExpiresAtUtc);
+        clock.SetUtcNow(new DateTimeOffset(wakeup, TimeSpan.Zero));
+        var successor = second.ServiceProvider.GetRequiredService<IOutboxDispatchService>();
+        Assert.Null((await successor.ClaimNextAsync([channel], Ct)).Value);
+        await successor.CompleteAsync(claim.MessageId, claim.LeaseId, OutboxDeliveryReceipt.Accepted(), Ct);
+        var settled = await db.OutboxMessages.AsNoTracking().SingleAsync(row => row.Id == claim.MessageId, Ct);
+        Assert.Equal(OutboxStatus.Uncertain, settled.Status);
+        Assert.Equal(OutboxMessage.InterruptedCode, settled.LastErrorCode);
+        Assert.Equal(1, settled.Attempts);
+        // El oyente sigue apagado. Ni el reclamo sin trabajo ni la confirmación vieja prolongan la cadena.
+        Assert.Equal(wakeup, Assert.Single(await ScheduledAsync()));
+
+        async Task<List<DateTime>> ScheduledAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.SqlQuery<DateTime>($"""
+                SELECT execution_time AS "Value" FROM messaging.wolverine_queue_outbox_scheduled
+                WHERE message_type = 'messaging.drain-outbox'
+                UNION ALL
+                SELECT execution_time FROM messaging.wolverine_incoming_envelopes
+                WHERE message_type = 'messaging.drain-outbox' AND status = 'Scheduled'
+                """).ToListAsync(Ct);
+        }
+    }
+
+    [Theory]
+    [InlineData("retry")]
+    [InlineData("defer")]
+    [InlineData("release")]
+    public async Task The_next_attempt_has_its_signal_as_soon_as_the_reservation_is_settled(string outcome)
+    {
+        var channel = $"attempt-{Guid.NewGuid():N}"[..24];
+        var signals = new RecordingMessageQueue();
+        var sender = new NotifyingChannelSender(channel);
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IChannelSender>();
+            services.AddScoped<IChannelSender>(_ => sender);
+            services.RemoveAll<IMessageQueue>();
+            services.AddScoped<IMessageQueue>(_ => signals);
+        }));
+        using var client = host.CreateClient();
+        await EnqueuePayloadAsync(host.Services, channel, "retry-once");
+        await using var scope = host.Services.CreateAsyncScope();
+        var dispatch = scope.ServiceProvider.GetRequiredService<IOutboxDispatchService>();
+        var claim = Assert.IsType<OutboxDispatchClaim>((await dispatch.ClaimNextAsync([channel], Ct)).Value);
+        Assert.Single(signals.DelayedSignals);
+        Assert.Equal(1, signals.ImmediateDrainSignals);
+
+        if (outcome == "release")
+        {
+            Assert.True((await dispatch.ReleaseAsync(claim.MessageId, claim.LeaseId, Ct)).IsSuccess);
+            Assert.Equal(2, signals.ImmediateDrainSignals);
+            return;
+        }
+
+        var receipt = outcome == "retry"
+            ? OutboxDeliveryReceipt.Rejected("Test.Transient", retryable: true)
+            : OutboxDeliveryReceipt.Deferred("Test.Defer", deferDelay: TimeSpan.FromMinutes(1));
+        Assert.True((await dispatch.CompleteAsync(claim.MessageId, claim.LeaseId, receipt, Ct)).IsSuccess);
+        // La confirmación ya dejó el próximo intento, incluso si el proceso muere antes de terminar el pase.
+        Assert.Equal(2, signals.DelayedSignals.Count);
+        Assert.InRange(signals.DelayedSignals[1], TimeSpan.FromSeconds(15), TimeSpan.FromMinutes(1));
+        await host.Services.GetRequiredService<IOutboxDrain>().DrainAsync(Ct);
+        Assert.Equal(2, signals.DelayedSignals.Count);
+        Assert.False(sender.WaitForPayloadAsync("retry-once").IsCompleted);
+    }
+
     private static readonly TimeSpan SignalBound = TimeSpan.FromSeconds(5);
 
     [Fact]
@@ -145,20 +254,30 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         });
         using var _ = host.CreateClient();
 
+        // La API que escribe tiene el consumo local apagado. La otra ya está escuchando, sin otro arranque ni rescate.
+        var local = new NotifyingChannelSender(isolatedChannel);
+        await using var producer = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Messaging:Outbox:DrainInBackground", "false");
+            builder.ConfigureTestServices(services => services.AddScoped<IChannelSender>(_ => local));
+        });
+        using var producerClient = producer.CreateClient();
+
         // Calienta la conexión LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir.
         var warmupWaiter = sender.WaitForPayloadAsync("warmup-payload");
-        await EnqueuePayloadAsync(host.Services, isolatedChannel, "warmup-payload");
+        await EnqueuePayloadAsync(producer.Services, isolatedChannel, "warmup-payload");
         await warmupWaiter.WaitAsync(TimeSpan.FromSeconds(15), Ct);
 
         var measuredPayload = $"fast-email-{Guid.NewGuid():N}";
         var deliveryWaiter = sender.WaitForPayloadAsync(measuredPayload);
         var stopwatch = Stopwatch.StartNew();
 
-        await EnqueuePayloadAsync(host.Services, isolatedChannel, measuredPayload);
+        await EnqueuePayloadAsync(producer.Services, isolatedChannel, measuredPayload);
         // Lo que se prueba es que sale por la señal y no por la consulta de respaldo (30 s). Localmente tarda menos de 1 s;
         // el tope de 5 s deja margen a un runner cargado del CI, donde 1 s fallaba sin que la señal faltara (13/12).
         await deliveryWaiter.WaitAsync(SignalBound, Ct);
         stopwatch.Stop();
+        Assert.False(local.WaitForPayloadAsync(measuredPayload).IsCompleted);
 
         Assert.True(
             stopwatch.Elapsed < SignalBound,
@@ -257,8 +376,7 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
         var unitOfWork = enqueueSignal
             ? scope.ServiceProvider.GetRequiredService<IUnitOfWork>()
-            : ActivatorUtilities.CreateInstance<UnitOfWork>(scope.ServiceProvider,
-                Options.Create(new OutboxOptions { DrainInBackground = false }));
+            : ActivatorUtilities.CreateInstance<UnitOfWork>(scope.ServiceProvider, new Lazy<IMessageQueue?>(() => null));
 
         var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var result = await unitOfWork.ExecuteInTransactionAsync(_ =>

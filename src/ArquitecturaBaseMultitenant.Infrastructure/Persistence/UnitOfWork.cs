@@ -1,7 +1,6 @@
 using System.Data;
 using System.Data.Common;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
-using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -12,7 +11,6 @@ using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
@@ -23,8 +21,7 @@ internal sealed partial class UnitOfWork(
     IRecentPlatformProofContext recentProofs,
     TimeProvider clock,
     ILogger<UnitOfWork> logger,
-    Lazy<IMessageQueue?>? messageQueue = null,
-    IOptions<OutboxOptions>? outboxOptions = null) : IUnitOfWork
+    Lazy<IMessageQueue?>? messageQueue = null) : IUnitOfWork
 {
     private IDbContextTransaction? _transaction;
 
@@ -68,13 +65,7 @@ internal sealed partial class UnitOfWork(
                 return result;
             }
 
-            if (dbContext.ChangeTracker.Entries<OutboxMessage>().Any(entry => entry.State == EntityState.Added)
-                && (outboxOptions?.Value.DrainInBackground ?? true)
-                && messageQueue?.Value is { } queue
-                && queue is not DisabledMessageQueue)
-            {
-                await queue.SendAsync(new DrainOutbox(null), cancellationToken);
-            }
+            await EnqueueOutboxSignalsAsync(cancellationToken);
 
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -101,6 +92,34 @@ internal sealed partial class UnitOfWork(
             _transaction = null;
             await transaction.DisposeAsync();
         }
+    }
+
+    // DrainInBackground controla al consumidor local. Otra copia puede drenar las filas de este commit.
+    // La reserva deja su propio aviso antes de la llamada externa. Si la copia cae, al vencer se concilia como
+    // «Sin confirmar» sin repetir el envío. Un reintento guarda su nueva fecha y el aviso en el mismo commit.
+    private async Task EnqueueOutboxSignalsAsync(CancellationToken ct)
+    {
+        var immediate = false;
+        HashSet<DateTime>? dueDates = null;
+        foreach (var entry in dbContext.ChangeTracker.Entries<OutboxMessage>())
+        {
+            if (entry.State == EntityState.Added) immediate = true;
+            if (entry.State == EntityState.Modified && entry.Property(message => message.LeaseId).IsModified
+                && (entry.Entity.LeaseExpiresAtUtc ?? entry.Entity.NextAttemptAtUtc) is { } dueUtc)
+                (dueDates ??= []).Add(dueUtc);
+        }
+        if (!immediate && dueDates is null) return;
+        if (messageQueue?.Value is not { } queue || queue is DisabledMessageQueue) return;
+        if (dueDates is not null)
+        {
+            foreach (var dueUtc in dueDates)
+            {
+                var delay = dueUtc - clock.GetUtcNow().UtcDateTime;
+                if (delay > TimeSpan.Zero) await queue.SendAsync(new DrainOutbox(null), delay, ct);
+                else immediate = true;
+            }
+        }
+        if (immediate) await queue.SendAsync(new DrainOutbox(null), ct);
     }
 
     /// <summary>
