@@ -4,30 +4,73 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Services/Capabilities/CapabilityInvoker.cs` y `src/shared/assistant-actions/AssistantProposalDialog.tsx` del front.
+1. [N8 · Catálogo de eventos, empresas y secuencias](n8-secuencias.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [permisos](../../rules/permisos.md), [idempotencia](../../rules/idempotencia.md), [cuotas](../../rules/cuotas.md), [logs](../../rules/logs.md), [auditoria](../../rules/auditoria.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Services/Capabilities/CapabilityInvoker.cs`, `Api/Modules/Integrations/Mcp/Writers/RoleMcpWriter.cs`, `src/shared/assistant-actions/AssistantProposalDialog.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Consultar externamente, preparar borradores y solicitar ejecuciones de reglas ya aprobadas sin delegar poderes de administración.
 
+La misma ejecución puede consultarse en la app y solicitarse desde un sistema externo con la autoridad correspondiente.
+
+**Condición de seguridad.** La IA nunca guarda desde CapabilityReadOnlyScope. En app se revisa en el formulario ordinario. Una automatización autónoma se ejecuta en servicio de aplicación fuera de la lectura con el mandato previo. La clave de credencial no suplanta una identidad humana.
+
 ## Pantallas
 
-`NT-Asistente`, `NT-Integraciones`, `NT-Ejecucion` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N9. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `NT-Asistente` | Chat → tarjeta. Mostrar qué se entendió, origen, alcance, cambios, costo y permisos faltantes. Abrir la pantalla ordinaria para guardar o confirmar. En WhatsApp mostrar vínculo de revisión. | En móvil regresar al chat tras cancelar. Una referencia ambigua exige elegir entre opciones autorizadas. No sustituir una autorización vencida con texto del modelo. |
+| `NT-Integraciones` | Desde una regla aprobada elegir credencial vigente, operaciones, finalidad, alcance, vencimiento y máximo. Mostrar qué puede consultar o disparar, aprobar o revocar con prueba y motivo. | En móvil mostrar límites antes de confirmar. Una credencial revocada aparece inactiva. No mostrar claves ni permitir que una integración apruebe su mandato. |
+| `NT-Ejecucion` | Consultar una ejecución por referencia. Ver causa, revisión, ámbito autorizado, fecha y estado. Solicitar disparo de una regla aprobada sobre un hecho existente. | En teléfono repetir una solicitud perdida devuelve el mismo recibo. Sin mandato o revisión válida no se ofrecen destinatarios alternativos. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `NT-Asistente` | Tarjeta del Asistente | `F1` · `AutomationProposal.tsx` |
+| `NT-Integraciones` | `/automatizaciones/reglas/{id}/mandatos` | `F2` · `ExecutionMandatesPage.tsx` |
+| `NT-Ejecucion` | `/automatizaciones/ejecuciones/{id}` | `F3` · `ExecutionRequestsPage.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- GET R/capabilities → disponibilidad por operación.
-- POST R/executions {ruleId,revision,originRef,occurrenceRef} con notifications.execute y autoridad del hecho → 202 {executionId,state}.
-- GET R/rules/{id}/mandates con notifications.read. POST R/rules/{id}/mandates {revision,actorRef,scope,purpose,limit,expiresAtUtc,approvalRef} y POST R/mandates/{id}/revoke {reason,version} con notifications.approve y prueba reciente del responsable. El mandato hereda los máximos de la aprobación y se invalida al cambiar la revisión o revocar la credencial. Operaciones humanas en NT-Integraciones.
-- GET R/executions/{id} con permiso de lectura y del origen.
-- POST /mcp mediante catálogo existente.
-- Notifications.Execution.NotApproved (409), Notifications.Execution.OutsideMandate (403) solo para regla visible.
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/organization/automations/capabilities` | B+ · `automations.read` | `operation?, scope?` | 200 capacidades habilitadas y motivos seguros | `GET` |
+| `GET /api/organization/automations/rules/{id}/mandates` | B+ · `automations.read` | `page` | 200 mandatos sin secretos | `GET` |
+| `POST /api/organization/automations/rules/{id}/mandates` | B+ · `automations.approve` | `revision, actorRef, scope, purpose, limit, expiresAtUtc, approvalRef` | 201 mandato | `H` |
+| `POST /api/organization/automations/mandates/{id}/revoke` | B+ · `automations.approve` | `reason, version` | 200 versión revocada | `H` |
+| `POST /api/organization/automations/executions` | B+ · `automations.execute` | `ruleId, revision, originRef, occurrenceRef` | 202 executionId,state | `W executions.create@1` |
+| `GET /api/organization/automations/executions/{id}` | B+ · `automations.read` | — | 200 state,revision,reason?,updatedAtUtc | `GET` |
+| `POST /mcp` | M · `integrationCall` | `contrato MCP existente` | respuesta de la herramienta autorizada | `T` |
+
+### Errores propios
+
+- `Notifications.Execution.NotApproved` · 409 ante revisión obsoleta
+- `Notifications.Execution.OutsideMandate` · 403 solo sobre recurso autorizado
+- `Notifications.Execution.PayloadMismatch` · 409 para clave repetida con cambio
+- `Notifications.Execution.InvalidFields` · 400 si se agrega audiencia o cuerpo.
+
+**Execution.** La solicitud admite solo ruleId, revision, originRef y occurrenceRef. Resolver actor, mandato y empresa desde la autoridad. El recibo informa executionId y state. Revalidar la referencia incluso para repetir un recibo. Las herramientas publican una descripción limitada y ejemplos ficticios que nunca incluyen credenciales reales.
 
 ## Datos
 
-NotificationExecutionMandates por regla y revisión, emisor autorizado, ámbito, propósito, tope, caducidad y revocación. NotificationExecutionRequests con referencia durable de idempotencia, vínculo a credencial o actor, estado y efecto único. Índices por mandato, hecho y período. Sin prompt almacenado en el diagnóstico.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| T | `AutomationExecutionMandates` | `RuleId:g, Revision:i, ActorRef:g, ScopeRef:g, Purpose:k, Limit:i, ExpiresAtUtc:t, RevokedAtUtc:t?, ApprovalRef:g` | Índice actor, regla y revisión. Revocar por credencial e identidad |
+| T | `AutomationExecutionRequests` | `MandateId:g, OccurrenceId:g, InputDigest:h, EffectKey:h, State:k, OperationRef:g, RequestedAtUtc:t` | Única clave causal y binding por actor. Conservar durante replay |
+| T | `AutomationMandateUsage` | `MandateId:g, WindowStartUtc:t, Reserved:i, Consumed:i` | Única mandato y ventana. Bloquear al reservar incluso en múltiples réplicas |
+
+**Despliegue y reversión.** Publicar primero lectura, después guardado de borradores y por último ejecución por mandato. Inicializar sin mandatos. Retirar descubrimiento y bloquear invocación directa al revocar, sin eliminar evidencia durable ni fingir el resultado del proveedor.
 
 **Carga y aislamiento.** Descubrimiento por catálogo y permisos agrupados, filtros y límites del servidor, cuota integrationCall y sin esperar proveedores dentro del scope de lectura.
 
@@ -39,11 +82,15 @@ NotificationExecutionMandates por regla y revisión, emisor autorizado, ámbito,
 
 3. Diferenciar lectura privada, reporte agregado, gestión de borrador y ejecución de revisión. Registro sin identidad humana para Integraciones. Sin herramienta de aprobación, reenviar inciertos, autorizar contactos, cambiar mínimos o sustituir cuenta. Documentar ejemplos exitosos y errores seguros en el inventario MCP.
 
+### Orden de implementación
+
+El [plan de N9](../2026-12-15-etapa-n9-asistente-mcp.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/ExecutionMandate.cs` y termina la parte específica en `Application/Modules/Automations/Services/AutomationExecutionReadSource.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n9-asistente-mcp.md#front).
+
 ## Acciones del asistente
 
-notificationexecutions.create@1 → POST R/executions en NT-Ejecucion con efecto declarado. org_notification_execution@1 y notification_execution_totals@1. Registrar fuente de guardado, writer, binding durable, docs y ejemplos. Las herramientas propias requieren exclusión de lectura humana tanto en descubrimiento como ejecución.
+NT-Ejecucion declara executions.create por la ruta ordinaria y binding durable. org_automation_execution y dataset automation_execution_totals por origen, estado y período. El servidor separa tools/list, descubrimiento y tools/call. Ejemplos en la ficha de MCP sin exponer credenciales. Revocar, aprobar y ampliar mandato son exclusivamente humanos.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
@@ -51,7 +98,9 @@ N8 y KAN-341. Inventariar por etapa las capacidades, acciones, reports, excepcio
 
 ## Decisiones tomadas
 
-Asistente e integraciones preparan propuestas y disparan reglas aprobadas dentro de su autorización. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Lectura, propuesta y ejecución autorizada por credencial con mandato vigente, mismo efecto aunque cambie la clave externa.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-002, NOT-004, NOT-005, NOT-020, NOT-030, NOT-035, NOT-049.
 
 ## Fuera de esta etapa
 
@@ -61,8 +110,13 @@ Aprobar mediante una credencial o usar el chat como canal para transferir datos 
 
 Consultar con credencial de Delta y revocarla entre listado y llamada. Repetir solicitud tras perder respuesta. Cambiar el público por argumento extra y rechazar. Validar propuesta en chat web, enlace de WhatsApp y reporte sin dimensión empresarial explícita.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Credencial de Delta ve una herramienta | Revocarla antes de invocar | Lista actualizada y llamada directa denegada |
+| Hecho ya aceptado | Repetir con otra clave y luego alterar el cuerpo | Un efecto y rechazo del intento de cambio |
+| Asistente de WhatsApp | Solicitar ampliar la campaña a una nueva región | Propuesta para revisar en la app sin activar ni modificar el corte |
+| Mandato con una unidad disponible | Dos réplicas reciben hechos distintos | Solo una reserva y la otra queda limitada |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N9 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

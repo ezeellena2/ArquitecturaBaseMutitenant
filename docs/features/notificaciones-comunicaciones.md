@@ -1,13 +1,13 @@
 # Comunicaciones y pantallas
 
-Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N1–N12. Las pantallas y operaciones siguientes están pendientes. El [plan de desarrollo](../plans/2026-12-15-notificaciones.md) identifica la entrega, sus requisitos y la verificación.
+Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N0–N12. Las pantallas y operaciones siguientes están pendientes. El [plan de desarrollo](../plans/2026-12-15-notificaciones.md) identifica la entrega, sus requisitos y la verificación.
 
 ## Recorrido por acceso
 
 | Quién | Desde dónde | Qué puede hacer en el diseño |
 |---|---|---|
 | Alicia, operadora de Plataforma | Configuración y Comunicaciones | Fijar topes y políticas por riesgo, habilitar canales, enviar comunicados por tema a organizaciones y comprobar la cobertura B2B. |
-| Noelia, administradora de Delta | Configuración → Notificaciones | Designar responsables, verificar un canal institucional, configurar remitentes, costos, reglas, plantillas, campañas y aprobaciones. |
+| Noelia, administradora de Delta | Automatizaciones y campañas | Designar responsables, verificar un canal institucional, configurar remitentes, costos, reglas, plantillas, campañas y aprobaciones. |
 | Martín, miembro de Delta | Campana → Avisos | Resolver una tarea con su permiso, guardar una novedad, elegir un resumen o programar un recordatorio. |
 | Inés, cliente con cuenta | Personal → Avisos y Mi cuenta | Ver su lado de una interacción, elegir el canal por organización y tema, dar o retirar autorizaciones. |
 | Bruno, contacto sin cuenta | Canal autorizado | Recibir únicamente lo habilitado y gestionar una baja acotada sin crear una cuenta. |
@@ -74,10 +74,10 @@ Para WhatsApp se usa el número de la organización y el circuito de [plantillas
 
 | Modalidad | Qué valida el sistema |
 |---|---|
-| Confirmación propia reforzada | Autor con permiso de activación y prueba reciente de segundo factor sobre la revisión exacta. |
+| Confirmación propia reforzada | El autor revisa alcance, costo y cambios, aporta motivo y confirma la revisión exacta. Para alto riesgo se exige evidencia reciente admitida. Sin ella corresponde revisión independiente. |
 | Aprobación independiente | Otra persona con permiso y alcance suficientes acepta o devuelve con motivo. La misma cuenta con otro rol sigue siendo el autor. |
 | Cambio después de aprobar | Si cambia contenido, canal, finalidad, criterio de selección, alcance, presupuesto o efecto autorizado se crea un borrador nuevo. La aprobación anterior no se traslada. |
-| Campaña cerrada | La audiencia queda fijada al aprobar mediante una selección versionada. Las revocaciones la reducen. Los nuevos integrantes quedan afuera. |
+| Campaña cerrada | La selección se materializa por lotes antes de la revisión y se sella al aprobar. Las revocaciones la reducen. Los nuevos integrantes quedan afuera. |
 | Regla continua | Se aprueba un criterio, origen, propósito, roles, límites y vigencia. Cada hecho nuevo debe cumplir ese perímetro y los permisos actuales. Ampliar el criterio exige otra confirmación humana. |
 
 Si se exige otra persona y no hay ninguna habilitada, el editor explica el bloqueo. El Asistente y una credencial pueden preparar borradores y solicitar la ejecución de reglas aprobadas. No pueden aprobar, ampliar el público, cambiar el destinatario de un caso ni disminuir un mínimo de Plataforma.
@@ -88,10 +88,82 @@ Ver [integración con áreas y sistemas externos](notificaciones-integracion.md)
 
 1. La autoridad del origen determina las finalidades admisibles. Un texto comercial no puede declararse incidente para saltar preferencias. El editor muestra el motivo cuando una combinación se excluye.
 2. El servidor calcula el riesgo a partir de finalidad, canal, tipo de destinatario, volumen acumulado del período, costo máximo y sensibilidad de los campos. Agrupa envíos relacionados para que dividir una campaña no eluda los controles. Aplica todas las políticas coincidentes y elige la más exigente. Sin política aplicable la salida queda bloqueada.
-3. La revisión muestra autor, destinatarios elegibles y excluidos, gasto máximo, versiones de contenido y políticas, plazo y diferencia con la revisión anterior. Para aprobar se vuelven a comprobar el permiso y la prueba reciente. Una misma persona con dos accesos no satisface la revisión independiente.
+3. La revisión muestra autor, destinatarios elegibles y excluidos, gasto máximo, versiones de contenido y políticas, plazo y diferencia con la revisión anterior. Para aprobar se vuelven a comprobar permisos, política y la evidencia que exija el riesgo. Una misma persona con dos accesos no satisface la revisión independiente.
 4. Si cambian los límites durante el envío, bloquear las unidades aún no admitidas que hayan quedado fuera de política. Mantener los recibos de las ya aceptadas. La persona puede reducir y volver a presentar el borrador. Un cambio de revisión no envía otra vez a quienes ya recibieron el mismo hecho.
 
 Por ejemplo, Plataforma admite confirmación propia para una convocatoria interna. Delta exige revisión independiente para ese tema. La administradora de Delta puede preparar y someter la convocatoria, pero tiene que resolverla otra persona con el alcance necesario. Si Plataforma exige revisión independiente para una promoción externa, ninguna organización puede rebajarla.
+
+## Qué administra cada panel (N0–N12)
+
+En el diseño, **Avisos** es el espacio de la persona. **Automatizaciones y campañas** aparece en la organización con la capacidad comercial correspondiente. **Comunicaciones de servicio** sigue siendo accesible para los responsables aunque la organización no compre el módulo. El menú de Plataforma tiene sus propias políticas, comunicaciones, canales y operación. Los controles que administra cada persona se habilitan por permisos efectivos.
+
+| Configuración | Qué ve quien administra | Cuándo cambia una salida ya preparada |
+|---|---|---|
+| Plan y habilitación | Funcionalidad contratada, prueba, fecha de suspensión, origen del límite y máximo efectivo. | Una baja impide admitir trabajos nuevos. La limpieza y las revocaciones continúan. |
+| Riesgo | Tema, finalidad, sensibilidad, volumen acumulado, costo máximo, modalidad y vencimiento de aprobación. | Si cambia el riesgo o el alcance autorizado, vuelve a revisión. |
+| Canales y remitentes | Capacidades verificadas, dominio o número, proveedor, estado, prueba autorizada, última comprobación y estado de incidentes. | Un remitente revocado interrumpe lo que aún se puede cancelar. |
+| Preferencias | Finalidad, emisor, canal, horario silencioso, zona, pausa, frecuencia y seguimiento de objetos. | Evaluar en la hora efectiva de envío. Una pausa no extiende la vigencia. |
+| Públicos | Procedencia, versión, corte, cobertura, exclusiones, incidencias de carga y responsable de la revisión. | La baja excluye a la persona. Un nuevo contacto espera otro corte. |
+| Operación | Atraso, recibos, costo, fallas confirmadas, resultados sin confirmar y frenos vigentes. | Reabrir exige que hayan desaparecido todos los bloqueos aplicables. |
+
+### Confirmar por cuenta propia o pedir otra revisión (N4)
+
+Al guardar, la pantalla muestra una diferencia legible entre el borrador y la última versión aprobada. Indica qué campos cambiaron, si creció el público y cuánto puede costar. El autor puede continuar con su propia confirmación cuando la política lo admite. Para alto riesgo la aplicación comprueba la evidencia reciente habilitada en ese acceso. Escribir la cantidad de destinatarios puede ayudar a revisar el alcance, pero carece de valor como prueba de identidad.
+
+Si ese acceso carece de evidencia suficiente, se solicita a otra persona habilitada. La solicitud queda pendiente cuando nadie puede aceptarla. Un administrador no puede resolverla cambiando de rol, entrando desde otro dispositivo o modificando el mínimo en la misma operación. El operador de Plataforma mantiene el control de segundo factor de su propio acceso.
+
+| Estado de la revisión | Acción humana | Resultado |
+|---|---|---|
+| Borrador | Guardar o ensayar | Conserva la versión activa anterior. Ninguna salida del borrador. |
+| En preparación | Consultar avance o cancelar | El conjunto incompleto todavía no se puede aprobar. |
+| Lista para revisar | Presentar a revisión o confirmar en el modo permitido | Quedan fijados el contenido, el alcance y los límites. |
+| Pendiente | Aprobar o devolver con motivo | Una devolución exige cambios y otra presentación. |
+| Aprobada | Programar o activar | Solo se admiten hechos y destinos que sigan siendo elegibles. |
+| Pausada | Revisar y reanudar | Mantiene el límite original. Una ampliación exige otra aprobación. |
+| Detenida, vencida o retirada | Consultar resultados o duplicar como borrador | No se reabre el envío ni se renuevan permisos. |
+
+### Plantillas y ejemplos (N4)
+
+El contenido de la interfaz y las plantillas de sistema se entregan en español e inglés. Delta puede redactar una plantilla solo en castellano y, más adelante, agregar una variante en inglés. Cambiar el idioma del menú no traduce lo escrito por la organización. La variante debe ser compatible con el formato y el idioma exigidos por el canal. Si no hay una variante autorizada ni alternativa definida, se explica el bloqueo.
+
+El editor ofrece variables del origen como nombre visible del recurso, fecha y estado. La vista previa usa casos ficticios y muestra cuándo faltan datos requeridos. Las acciones dirigen a páginas registradas que vuelven a comprobar permiso. La previsualización nunca concede acceso a la respuesta del formulario ni expone un adjunto privado.
+
+### Entrega institucional cuando cambia la organización (N5)
+
+| Estado | Seguridad, privacidad, legales o facturación imprescindibles | Servicio ordinario o comercial |
+|---|---|---|
+| Activa | Responsables habilitados y canal institucional verificado según el tema | Servicio según destinatarios configurados. Comercial solo con autorización específica. |
+| Suspendida | Solo temas clasificados como esenciales y destinos expresamente habilitados para esa situación. Sin reactivar sesiones. | Se omite y se conserva el motivo de cobertura. |
+| En traslado técnico | Mantener la intención dentro de su vigencia y esperar al destino habilitado. | No ejecutar durante el cierre del destino. Revalidar al volver. |
+| Cerrada | No realizar nuevas entregas de este circuito. | Sin envío. |
+
+No hay un botón de operador para saltar una suspensión ni una derivación automática a todas las personas dueñas. Si falta un destino habilitado se informa la falta de cobertura. Un incidente que cambia de severidad se actualiza con una revisión vinculada. La acción «Acusar recibo» registra una aceptación institucional y no modifica permisos ni resuelve una tarea de negocio.
+
+### Cuentas y contactos externos (N6–N7)
+
+Una importación recorre el archivo registrado, verifica procedencia y presenta filas admisibles, duplicadas, descartadas o pendientes de aclaración. Una dirección por sí sola no prueba consentimiento. La persona administradora puede bloquear un contacto. Para volver a habilitarlo se necesita evidencia nueva del titular. No se ofrece una búsqueda de cuentas del sistema por teléfono o correo.
+
+- **Inés tiene cuenta.** Abre Mi cuenta, elige Delta y desactiva promociones por correo. Los mensajes de Bosque y sus tareas como miembro de Delta conservan su estado. Su preferencia tiene efecto aunque la campaña se haya aprobado.
+- **Bruno no tiene cuenta.** El enlace de gestión del mensaje abre una confirmación acotada sin sesión. El resultado es neutro aunque el enlace ya se haya utilizado. La baja automática del cliente de correo es un circuito separado.
+- **Elena usa WhatsApp.** Una baja recibida por el canal se refleja en futuras evaluaciones. Una importación anterior no puede rehabilitar el destino. Difusiones muestra el mismo envío que la campaña multicanal.
+
+### Una secuencia que se puede explicar (N8)
+
+Una solicitud no resuelta se muestra en la campana. A la siguiente hora hábil, si continúa pendiente y hay autorización, el equipo recibe una comunicación. Un acuse verificado detiene ese escalamiento. Una lectura sin acuse solo cuenta como lectura. Si el canal desconoce el estado de lectura, la regla necesita una rama explícita para ese caso. El reloj y el calendario se muestran en la simulación antes de activar.
+
+El destinatario puede seguir o silenciar un recurso que todavía puede consultar. La elección se evalúa dentro de sus preferencias generales. Silenciar un ticket no retira el consentimiento de todo el tema ni bloquea una comunicación obligatoria. El tope de frecuencia de la organización impide que dos campañas relacionadas usen por separado la misma disponibilidad.
+
+### Tres maneras de probar
+
+| Acción | Datos | Resultado y costo |
+|---|---|---|
+| Probar sin enviar | Borrador y caso permitido o ejemplo | Evaluación puntual sin guardar entregas, reservar consumo ni llamar a un proveedor. |
+| Ensayar | Escenario registrado ficticio y reloj de prueba | Resultados aislados y comparables. Adaptadores simulados, sin comunicación real. |
+| Enviar prueba | Remitente habilitado y destino de control verificado | Operación real con permiso, confirmación y costo informado. Nunca toma los contactos del corte. |
+
+### Cancelar y volver a contratar
+
+Al cancelar, se detienen nuevas admisiones y se distinguen los mensajes todavía cancelables de los que un proveedor ya aceptó. Los retiros, quejas, conciliación y vencimientos siguen funcionando. Al volver, la configuración conservada dentro de retención se presenta en pausa. La pantalla muestra cambios de remitente, miembro, plantilla, conexión y consentimiento. El administrador resuelve cada impedimento y reanuda las versiones válidas. No se reproducen campañas terminadas ni períodos omitidos.
 
 ## Carpetas
 
@@ -99,4 +171,4 @@ Por ejemplo, Plataforma admite confirmación propia para una convocatoria intern
 
 ## Lo verifica
 
-`NotificationsTests` y `NotificationsPage.test.tsx` cubren la experiencia vigente. Para el diseño N1–N12, la [matriz de aceptación](../plans/2026-12-15-notificaciones-verificacion.md) incluye cambio de acceso, baja, aprobaciones y apertura de enlaces.
+`NotificationsTests` y `NotificationsPage.test.tsx` cubren la experiencia vigente. Para el diseño N0–N12, la [matriz de aceptación](../plans/2026-12-15-notificaciones-verificacion.md) incluye cambio de acceso, baja, aprobaciones y apertura de enlaces.

@@ -4,47 +4,113 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Services/Platform/PlatformActionGuard.cs` y `src/areas/business/settings/pages/SettingsPage.tsx` del front.
+1. [N4 · Políticas, plantillas y aprobaciones](n4-politicas.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [permisos](../../rules/permisos.md), [multitenancy](../../rules/multitenancy.md), [auditoria](../../rules/auditoria.md), [emails](../../rules/emails.md), [trabajos-de-fondo](../../rules/trabajos-de-fondo.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Services/Platform/PlatformActionGuard.cs`, `Application/Services/Notifications/OrganizationPendingNotificationSource.cs`, `src/areas/business/settings/pages/SettingsPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Comunicar a organizaciones seleccionadas, gestionar incidentes y obtener acuses institucionales sin acceder a sus bandejas privadas.
 
+Un incidente institucional mantiene su identidad al cambiar el texto y se resuelve una sola vez.
+
+**Condición de seguridad.** Durante suspensión admitir únicamente seguridad de cuenta, privacidad, avisos legales o facturación esenciales según política. Resolver solo responsables autorizados o canal institucional verificado. Un operador no puede imponer otro destino. Cierre definitivo excluye. Aceptar acuse solo dentro de un acceso permitido.
+
 ## Pantallas
 
-`Plat-NT-Comunicados`, `Plat-NT-Editor`, `Plat-NT-Resultado`, `NT-Responsables` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N5. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `Plat-NT-Comunicados` | Plataforma → Comunicaciones. Buscar tema, severidad y estado. Ver inicio, cobertura, pendientes de acuse y último cambio. Crear, actualizar incidente o resolver. | En móvil mostrar estado y cobertura. Señalar destinatarios todavía en preparación. Un operador de lectura no recibe acciones de cambio. |
+| `Plat-NT-Editor` | Elegir tema, prioridad, segmento de organizaciones, período, idiomas, canales, acuse y plazo. Preparar corte, revisar exclusiones por suspensión o cierre y enviar a aprobación. | En teléfono dividir selección y revisión. Un cambio de corte, contenido o severidad invalida confirmación. Sin destino válido ofrecer corregir y nunca elegir otros miembros. |
+| `Plat-NT-Resultado` | Desde el comunicado, ver organizaciones objetivo, omitidas por política, sin canal, pendientes, alcanzadas y con acuse. Filtrar por motivo seguro. Abrir la línea temporal institucional. | En teléfono ofrecer detalle de organización sin personas, contenido privado ni direcciones. Mostrar cobertura parcial mientras haya bases en mantenimiento. |
+| `NT-Responsables` | Organización → Comunicados de servicio. Elegir tema, responsables, roles y canal institucional. Verificar por desafío, reemplazar o revocar. Explicar qué mensajes pueden llegar durante suspensión. | En teléfono desafío en pantalla propia con reenvío limitado. Cambiar dirección invalida la anterior. Sin suscripción comercial se mantiene la gestión. |
+| `NT-Comunicado-Lectura` | Desde campana o Comunicados abrir texto, fecha de vigencia, actualizaciones, estado del incidente y acción permitida. Acusar recepción para la organización con confirmación explícita. | En móvil ver la última actualización primero. Distinguir lectura personal de acuse institucional. Un segundo responsable ve el acuse ya registrado y la hora. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `Plat-NT-Comunicados` | `/plataforma/comunicaciones` | `F1` · `BulletinsPage.tsx` |
+| `Plat-NT-Editor` | `/plataforma/comunicaciones/{id}` | `F2` · `BulletinEditorPage.tsx` |
+| `Plat-NT-Resultado` | `/plataforma/comunicaciones/{id}/cobertura` | `F3` · `BulletinCoveragePage.tsx` |
+| `NT-Responsables` | `/comunicados/responsables` | `F4` · `BulletinTopicsPage.tsx` |
+| `NT-Comunicado-Lectura` | `/comunicados/{id}` | `F5` · `BulletinReceiptPage.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- CRUD P/bulletins {topic,severity,selection,templateRevision,startsAtUtc,endsAtUtc,ackRequired}.
-- POST P/bulletins/{id}/preview, /schedule, /update, /stop y /resolve con revisión.
-- GET P/bulletins/{id}/coverage por cursor. platform.notifications.read/manage/approve. GET/PUT B/topics/{key} {roleIds,verifiedEndpointId?,version} con notifications.responsibles.manage.
-- POST B/endpoints/verify {topic,channel,destination} → 202 con referencia opaca. POST B/endpoints/confirm {challengeId,proof} → referencia verificada. Limitar solicitudes, intentos y duración. Invalidar el desafío si se modifica la dirección.
-- GET B/bulletins y GET B/bulletins/{id} → comunicados accesibles al responsable vigente del tema. Incluir versión y estado de acuse sin la lista de otros destinatarios.
-- POST B/bulletins/{id}/ack con notifications.ack → acuse.
-- Notifications.Topic.Unverified (409), Notifications.Bulletin.Closed (409).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/platform/notifications/bulletins` | P · `platform.notifications.read` | `state?, topic?, page` | 200 página de Bulletin | `GET` |
+| `GET /api/platform/notifications/bulletins/{id}` | P · `platform.notifications.read` | — | 200 Bulletin,revision,version | `GET` |
+| `POST /api/platform/notifications/bulletins` | P · `platform.notifications.manage` | `topic, severity, selection, templateRevision, startsAtUtc, endsAtUtc, ackRequired` | 201 borrador | `P` |
+| `PUT /api/platform/notifications/bulletins/{id}` | P · `platform.notifications.manage` | `selection, templateRevision, startsAtUtc, endsAtUtc, ackRequired, version` | 200 versión | `P` |
+| `DELETE /api/platform/notifications/bulletins/{id}` | P · `platform.notifications.manage` | `version` | 204 borrador | `P` |
+| `POST /api/platform/notifications/bulletins/{id}/preview` | P · `platform.notifications.read` | `revision` | 200 proyección de cobertura | `P` |
+| `POST /api/platform/notifications/bulletins/{id}/prepare` | P · `platform.notifications.manage` | `revision` | 202 corte en preparación | `P` |
+| `POST /api/platform/notifications/bulletins/{id}/schedule` | P · `platform.notifications.manage` | `revision, approvalRef, reason, version` | 200 versión | `P` |
+| `POST /api/platform/notifications/bulletins/{id}/update` | P · `platform.notifications.manage` | `revision, approvalRef, reason, version` | 200 versión | `P` |
+| `POST /api/platform/notifications/bulletins/{id}/stop` | P · `platform.notifications.manage` | `revision, approvalRef, reason, version` | 200 versión | `P` |
+| `POST /api/platform/notifications/bulletins/{id}/resolve` | P · `platform.notifications.manage` | `revision, approvalRef, reason, version` | 200 versión | `P` |
+| `GET /api/platform/notifications/bulletins/{id}/coverage` | P · `platform.notifications.read` | `after?, state?` | 200 cursor de organización y motivo | `GET` |
+| `GET /api/organization/communications/topics/{key}` | B · `notifications.responsibles.manage` | — | 200 roleIds,memberRefs,verifiedEndpointId?,version | `GET` |
+| `PUT /api/organization/communications/topics/{key}` | B · `notifications.responsibles.manage` | `roleIds, memberRefs, verifiedEndpointId?, version` | 200 versión | `H` |
+| `POST /api/organization/communications/endpoints/verify` | B · `notifications.responsibles.manage` | `topic, channel, destination` | 202 challengeId | `H` |
+| `POST /api/organization/communications/endpoints/confirm` | B · `notifications.responsibles.manage` | `challengeId, proof` | 200 endpointRef | `H` |
+| `DELETE /api/organization/communications/endpoints/{id}` | B · `notifications.responsibles.manage` | `version` | 204 | `H` |
+| `GET /api/organization/communications/bulletins` | B · `notifications.receive` | `after?, topic?` | 200 cursor de Bulletin | `GET` |
+| `GET /api/organization/communications/bulletins/{id}` | B · `notifications.receive` | — | 200 texto habilitado,estado de acuse | `GET` |
+| `POST /api/organization/communications/bulletins/{id}/ack` | B · `notifications.ack` | `incidentRevision` | 200 primer acuse | `H` |
+| `GET /api/organization/communications/endpoints/{id}` | B · `notifications.responsibles.manage` | — | 200 canal enmascarado,estado,version | `GET` |
+
+### Errores propios
+
+- `Notifications.Topic.Unverified` · 409 antes de usar un destino
+- `Notifications.Bulletin.Closed` · 409 al acusar fuera de plazo
+- `Notifications.Bulletin.InvalidScope` · 422 ante segmento imposible
+- `Notifications.Topic.InvalidChallenge` · 422 para prueba inválida o vencida.
+
+**Bulletin.** id, incidentId, revision, topic, severity, startsAtUtc, endsAtUtc, ackRequired, state y version. El lector institucional agrega texto de la revisión y estado de acuse. El lector de Plataforma expone totales por razón. El de una organización nunca recibe las demás organizaciones del segmento. Una actualización de contenido se guarda en nueva revisión antes de aplicar update.
 
 ## Datos
 
-PlatformBulletins y PlatformBulletinTargets centrales con unicidad por comunicado, revisión y organización. OrganizationNoticeResponsibles, VerifiedInstitutionalEndpoints y BulletinReceipts del núcleo con alcance de organización. Unicidad por episodio y organización para acuse. Referencias escalares entre autoridades. Sin copias de direcciones en la proyección de Plataforma.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| G | `PlatformBulletins` | `IncidentId:g, Revision:i, Topic:k, Severity:k, Selection:j, TemplateRevision:i, StartsAtUtc:t, EndsAtUtc:t, AckRequired:b, State:k` | Única incidente y revisión. Índice estado y vigencia |
+| G | `PlatformBulletinTargets` | `BulletinId:g, Revision:i, OrganizationRef:g, State:k, Reason:k?, AcknowledgedAtUtc:t?` | Única por comunicado, revisión y organización sin personas |
+| T | `OrganizationNoticeResponsibles` | `Topic:k, RoleId:g?, MembershipPeriodId:g?, EndpointRef:g?` | Una referencia tipada por fila. Índice por tema |
+| T | `VerifiedInstitutionalEndpoints` | `Channel:k, DestinationRef:g, ChallengeHash:h?, ExpiresAtUtc:t?, VerifiedAtUtc:t?, RevokedAtUtc:t?` | Reemplazo revoca versión anterior. Purgar desafío al consumirse |
+| T | `BulletinReceipts` | `IncidentId:g, Revision:i, MembershipPeriodId:g, AcknowledgedAtUtc:t` | Primer acuse por incidente y organización. Confirmar al agregado por referencia |
+
+**Despliegue y reversión.** Dar de alta temas sin completar direcciones por inferencia. Comenzar por una organización de control y cobertura sin envío. Al volver, detener nuevas selecciones y mantener acuses y soluciones del incidente ya abiertos.
 
 **Carga y aislamiento.** Paginar por organización y resolver destinatarios en su propio destino. Una dedicada caída no retiene las demás. Conciliar por objetivo sin transacción distribuida.
 
 ## Pasos
 
-1. Plataforma elige tema, severidad, organizaciones explícitas o segmento autorizado por plan, módulo y estado, período, traducciones, canales, acción permitida y acuse. Congelar la selección al aprobar. No incluir futuras altas en campañas cerradas. Distinguir comunicaciones de continuidad, facturación, activación y promoción optativa. No degradar los mensajes fijos de identidad.
+1. Plataforma elige tema, severidad, organizaciones explícitas o segmento autorizado por plan, módulo y estado, período, traducciones, canales, acción permitida y acuse. Materializar el conjunto antes de aprobar y sellarlo al aprobar. No incluir futuras altas en campañas cerradas. Distinguir comunicaciones de continuidad, facturación, activación y promoción optativa. No degradar los mensajes fijos de identidad.
 
 2. Cada organización designa responsables por tema con permiso vigente y un canal institucional verificado. El alta de una dirección exige desafío de control, cuota y caducidad. Al editarla se invalida la anterior. Los responsables se resuelven localmente. Un canal institucional no puede recibir contenido privado de miembros. Si no hay destino habilitado, Plataforma solo recibe la falta de cobertura. Sin envío general por defecto.
 
 3. Incidente abierto → actualización → resolución. Los mensajes se vinculan por incidente y revisión. El acuse institucional lo realiza una persona autorizada en su acceso de Organización. Registrar el primero válido y devolver el mismo resultado en repeticiones. Cerrar el incidente suprime recordatorios. Un responsable saliente no conserva acceso.
 
+### Orden de implementación
+
+El [plan de N5](../2026-12-15-etapa-n5-plataforma.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Notifications/PlatformBulletin.cs` y termina la parte específica en `Infrastructure/Notifications/BulletinTargetReader.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n5-plataforma.md#front).
+
 ## Acciones del asistente
 
-notificationtopics.edit@1 → PUT B/topics/{key} en NT-Responsables prepara la selección. Confirmar destino y acusar recibo exigen persona. org_service_bulletins@1 y service_bulletin_coverage@1 solo para el ámbito autorizado de la organización. Sin herramientas MCP de operadores ni acceso a la lista global.
+org_service_bulletins y dataset service_bulletin_coverage limitados al tema propio con resultados por estado. Los cambios de responsables y de canal institucional afectan autorización, por eso se confirma en la pantalla humana. Sin writers sobre identidad, acuse ni Plataforma.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
@@ -52,7 +118,9 @@ N4, canal institucional verificable, contactos temáticos y reglas de mantenimie
 
 ## Decisiones tomadas
 
-Distribución temática por responsables y canal institucional verificado. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Comunicación institucional, acuse por organización y control de cobertura independientes de la compra del módulo.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-006, NOT-009, NOT-012, NOT-016, NOT-028, NOT-036, NOT-040, NOT-052, NOT-053.
 
 ## Fuera de esta etapa
 
@@ -62,8 +130,13 @@ Mensajes de una organización a clientes y uso de números WABA de clientes por 
 
 Comunicar mantenimiento a Delta y Bosque. Probar Delta sin suscripción, Bosque sin responsable, alta tardía, destino institucional reemplazado y dos acuses simultáneos. Verificar que Alicia vea cobertura pero no miembros o contenido privado.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| 5.000 organizaciones con estados mixtos | Congelar por segmento y sumar un alta tardía | No aumenta el corte y se distinguen omisiones sin personas |
+| Cuenta suspendida | Probar novedad y aviso esencial al destino verificado | Solo se admite el tema esencial sin habilitar sesión suspendida |
+| Dos responsables | Acusar a la vez desde copias distintas | Mismo acuse y una sola confirmación central |
+| Incidente con recordatorio pendiente | Resolver antes del plazo | Los mensajes siguientes se suprimen y la historia sigue vinculada |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N5 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

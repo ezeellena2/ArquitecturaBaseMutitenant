@@ -1,63 +1,122 @@
 # N5 · Plataforma comunica a organizaciones
 
-**Estado:** pendiente · [Spec](formularios/n5-plataforma.md) · [Orden de desarrollo](2026-12-15-notificaciones.md)
+**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+
+**Spec:** [n5-plataforma.md](formularios/n5-plataforma.md)
+
+**Resultado exigido.** Comunicación institucional, acuse por organización y control de cobertura independientes de la compra del módulo.
+
+**Escenario de entrega.** Un incidente institucional mantiene su identidad al cambiar el texto y se resuelve una sola vez. No aumenta el corte y se distinguen omisiones sin personas.
 
 ## Forma de trabajo
 
-[Modo rápido](../guides/conducir-una-etapa.md). Programar contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos dirigidos, última revisión y cierre dejan **Código listo**. Luego `verificar-etapa.js` sobre el corte mientras se desarrolla la siguiente. Sin puerta adicional. Cada fila sigue la [matriz de pruebas](2026-12-15-notificaciones-verificacion.md). (R) señala revisión adversarial.
+[Conductor](../guides/conducir-una-etapa.md) en modo rápido. Programar primero el contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos individuales, última revisión y cierre dejan **Código listo**. La verificación sobre el corte da el segundo hito. Cada fila indica qué commit espera. El orden interno es conservador para evitar que dos tareas compartan archivos o migración. Back y front pueden avanzar en paralelo después de K1. (R) exige revisión adversarial en el cierre.
+
+### Referencias que se contrastan al arrancar
+
+- `Application/Services/Platform/PlatformActionGuard.cs`
+- `Application/Services/Notifications/OrganizationPendingNotificationSource.cs`
+- `Api/Notifications/LiveNoticeStreamAuthorizer.cs`
+- `Api/Controllers/Account/NotificationsController.cs`
+
+Rutas de producción del back relativas a `src/ArquitecturaBaseMultitenant.<capa>`. Las del front son relativas a su repositorio. Cada ruta de destino es una previsión. Mantener el archivo existente cuando corresponda y colocar tests de dominio, aplicación, integración o arquitectura en su proyecto. El test específico indicado en la tabla se crea o amplía con el comportamiento de la última columna.
 
 ## Contrato
 
-- [ ] **K0 · Lo que dejó la etapa anterior.** N4, canal institucional verificable, contactos temáticos y reglas de mantenimiento de E10. Separar la capacidad de recibir avisos de servicio del módulo pago. Confrontar `Application/Services/Platform/PlatformActionGuard.cs` y `src/areas/business/settings/pages/SettingsPage.tsx` con los [tableros solicitados](2026-12-15-notificaciones-diseno.md). Confirmar la aprobación de Plat-NT-Comunicados, Plat-NT-Editor, Plat-NT-Resultado, NT-Responsables y sus variantes antes de programar.
-- [ ] **K1 (R).** Publicar los [verbos, cuerpos, errores y permisos](formularios/n5-plataforma.md#contrato) según [contrato común](2026-12-15-notificaciones-contratos.md) en `Api/Contracts/Notifications/PlatformBulletinContracts.cs` y `Api/Controllers/Notifications/PlatformBulletinController.cs`. Separar controllers por acceso y capacidad. Modelo de borde en `Api/Controllers/Account/NotificationsController.cs`. Probar `PlatformBulletinContractTests.cs`, OpenAPI y `npm run contracts` en el front. Ejemplos de éxito y error disponibles para ambos carriles.
+### K0 · Lo que dejaron las etapas anteriores (R) · pendiente
 
-> Contrato N5. Leé docs/plans/2026-12-15-etapa-n5-plataforma.md, la spec y las fichas. Comprobá K0 y anotá las diferencias. Cerrá K1 con ejemplos y contratos generados. Avisá qué operaciones y tipos pueden consumir ambos carriles.
+N4, canal institucional verificable, contactos temáticos y reglas de mantenimiento de E10. Separar la capacidad de recibir avisos de servicio del módulo pago.
+
+- Contrastar el caso «Un incidente institucional mantiene su identidad al cambiar el texto y se resuelve una sola vez.» con las fuentes, los [datos y la conducta](formularios/n5-plataforma.md#datos). Resolver antes de dividir el trabajo los tipos, dueños y permisos de cada referencia.
+- Cotejar con el [pedido de Diseño](2026-12-15-notificaciones-diseno.md) los 5 elementos de esta tanda y sus pares en teléfono. Comprobar el tablero aprobado, estado alternativo y regreso desde cada enlace. Solo se programa la pantalla aprobada.
+- **Riesgo a resolver.** Durante suspensión admitir únicamente seguridad de cuenta, privacidad, avisos legales o facturación esenciales según política. Resolver solo responsables autorizados o canal institucional verificado. Un operador no puede imponer otro destino. Cierre definitivo excluye. Aceptar acuse solo dentro de un acceso permitido.
+
+### K1 · Espera K0 (R) · pendiente
+
+Publicar las **21 operaciones** del [contrato de la spec](formularios/n5-plataforma.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+
+| Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
+|---|---|---|
+| `Api/Controllers/Platform/PlatformBulletinController.cs` | 12 · `platform.notifications.read`, `platform.notifications.manage` | Operador individual, evidencia y motivo donde corresponda. Sin entrar a una organización desde la transacción. |
+| `Api/Controllers/Organization/OrganizationBulletinController.cs` | 9 · `notifications.responsibles.manage`, `notifications.receive`, `notifications.ack` | Disponible sin compra. Probar exmiembro y miembro sin permiso. |
+
+Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `BulletinContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **No aumenta el corte y se distinguen omisiones sin personas.**
+
+> Contrato N5. Tomá docs/plans/2026-12-15-etapa-n5-plataforma.md. Completá K0 y K1. Comprobá en particular «5.000 organizaciones con estados mixtos». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+
+### Límites físicos de esta entrega
+
+Plataforma gestiona publicación y proyección de cobertura. La recepción de servicio se mantiene en el núcleo de Organización. Los operadores no abren una sesión de cliente ni leen su lista de miembros. Los perfiles de envío son los operativos de N3.
 
 ## Back
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| B1 (R) | `Application/Services/Notifications/PlatformBulletinService.cs` y su interfaz. Modelo real en `Application/Services/Platform/PlatformActionGuard.cs`. Congelar destinos centrales, resolver responsables en la organización, verificar canal y confirmar acuse único. Mantener la recepción esencial en núcleo. | `PlatformBulletinServiceTests.cs`. Probar la transición permitida, la denegada y la repetida. |
-| B2 (R) | `Infrastructure/Persistence/` y configuraciones de los [datos](formularios/n5-plataforma.md#datos) por destino. Agregar migración, RLS, vigencia y cierre. Tomar `NotificationReadsMigrationTests.cs` y `LiveNoticesMultiCopyTests.cs` como referencias de integración. | `PlatformBulletinIsolationTests.cs` y `PlatformBulletinConcurrencyTests.cs` con dos copias y versiones. |
-| B3 (R) | `Application/Resources/` y catálogo de permisos por acceso. Integrar acciones, lectores y cobertura de la sección IA. | `PlatformBulletinCapabilityTests.cs`. Revocar acceso entre descubrimiento y ejecución. |
+| Estado y tarea | Espera | Destino y cambio | Referencia y prueba dirigida |
+|---|---|---|---|
+| Pendiente · B1 (R) | K1 | `Domain/Notifications/PlatformBulletin.cs` · Modelar incidente, actualización, cierre, vigencia y corte. Separar propósito institucional de comercial | `Domain/Authorization/Role.cs` · `BulletinPlatformBulletinTests.cs` → Resolver impide nuevas actualizaciones ordinarias y no cambia el corte aprobado |
+| Pendiente · B2 (R) | B1 | `Application/Services/Platform/BulletinService.cs` · Autorizar operador, segmentar por plan, módulo y estado, validar revisión y registrar motivo | `Application/Services/Platform/PlatformActionGuard.cs` · `BulletinServiceTests.cs` → Alta posterior excluida, ausencia de permiso no revela organizaciones |
+| Pendiente · B3 (R) | B2 | `Application/Services/Platform/BulletinCoverageService.cs` · Paginar y agregar por objetivo ocultando miembros y direcciones. Exponer pendiente y omisión además de éxito | `Application/Services/Platform/PlatformActionGuard.cs` · `BulletinCoverageServiceTests.cs` → Una dedicada fuera de servicio disminuye cobertura sin bloquear otras |
+| Pendiente · B4 (R) | B3 | `Application/Services/Notifications/InstitutionalEndpointService.cs` · Verificar control de canal, caducidad y cuota, reemplazar identidad y revocar el desafío previo | `Application/Services/Platform/PlatformActionGuard.cs` · `BulletinInstitutionalEndpointServiceTests.cs` → Desafío repetido no valida la dirección reemplazante |
+| Pendiente · B5 (R) | B4 | `Application/Services/Notifications/TopicResponsibilityService.cs` · Administrar roles y responsables por tema. Revalidar membresía y resolver suspensión por política central | `Application/Services/Platform/PlatformActionGuard.cs` · `BulletinTopicResponsibilityServiceTests.cs` → No se usa lista de dueños como alternativa implícita |
+| Pendiente · B6 (R) | B5 | `Application/Services/Notifications/BulletinReceptionService.cs` · Recibir objetivo en el ámbito propio sin suscripción y proyectar contenido mínimo. Usar canal institucional central autorizado cuando la suspensión impide entrar | `Application/Services/Platform/PlatformActionGuard.cs` · `BulletinReceptionServiceTests.cs` → Retiro de Automations preserva avisos de servicio |
+| Pendiente · B7 (R) | B6 | `Application/Services/Notifications/BulletinReceiptService.cs` · Registrar primer acuse del incidente y su confirmación recuperable al agregado | `Application/Services/Platform/PlatformActionGuard.cs` · `BulletinReceiptServiceTests.cs` → Corte posterior al commit local no produce otro acuse |
+| Pendiente · B8 (R) | B7 | `Infrastructure/Notifications/BulletinTargetReader.cs` · Descubrir por lotes los objetivos vencidos sin iterar todos los espacios ni usar acceso de operador en segundo plano | `Application/Services/Notifications/OrganizationPendingNotificationSource.cs` · `BulletinTargetReaderTests.cs` → Presión de 5.000 objetivos con progreso entre destinos |
+| Pendiente · B9 (R) | B8 | `Infrastructure/Persistence/Configurations/BulletinConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros por destino. Separar la configuración del núcleo y la del módulo. Una migración por destino bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `BulletinMigrationTests.cs` → No aumenta el corte y se distinguen omisiones sin personas |
+| Pendiente · B10 (R) | B9 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/BulletinIsolationTests.cs` · Ejecutar la misma operación visible, ajena y revocada en dos copias. Cubrir cierre, purga y exclusión de datos del perfil anterior | `LiveNoticesMultiCopyTests.cs` · `BulletinIsolationTests.cs` → Los mensajes siguientes se suprimen y la historia sigue vinculada |
+| Pendiente · B11 (R) | B10 | `Application/Services/Notifications/BulletinReadSource.cs` · Aplicar la matriz de acciones de esta etapa. Separar fuentes, adaptadores y pruebas de exclusión humana. Actualizar el inventario MCP solo para capacidades efectivamente registradas | `RoleActionSource.cs` · `BulletinCapabilityTests.cs` → La ruta y el permiso coinciden con la operación y se rechaza el acceso revocado |
 
-**Carga en B1 y B2.** Paginar por organización y resolver destinatarios en su propio destino. Una dedicada caída no retiene las demás. Conciliar por objetivo sin transacción distribuida.
+**Datos bajo control de la migración.** `PlatformBulletins`, `PlatformBulletinTargets`, `OrganizationNoticeResponsibles`, `VerifiedInstitutionalEndpoints`, `BulletinReceipts`. La primera tarea que use una tabla introduce su mapeo y lector mínimo en la misma unidad compilable. La tarea de persistencia integra las configuraciones, revisa el inventario de tablas, ejecuta la migración y compara el snapshot. Registrar sujetos en la exportación y el cierre y comprobar la purga también en organizaciones suspendidas.
 
-> Back N5. Usá docs/plans/2026-12-15-etapa-n5-plataforma.md y el contrato cerrado. Completá B1–B3 por caso de uso, con los límites de la spec. Hacé primero el test que falla, el cambio mínimo, el test dirigido y el build. Actualizá las fichas afectadas.
+**Trabajo con carga.** Paginar por organización y resolver destinatarios en su propio destino. Una dedicada caída no retiene las demás. Conciliar por objetivo sin transacción distribuida.
+
+**Paso entre versiones.** Dar de alta temas sin completar direcciones por inferencia. Comenzar por una organización de control y cobertura sin envío. Al volver, detener nuevas selecciones y mantener acuses y soluciones del incidente ya abiertos.
+
+> Back N5. Seguí docs/plans/2026-12-15-etapa-n5-plataforma.md con el contrato cerrado. Ejecutá B1 a B11 en orden. Hacé fallar el caso «Probar novedad y aviso esencial al destino verificado», implementá y comprobá «Solo se admite el tema esencial sin habilitar sesión suspendida». Un test dirigido y el build por tarea. Conservá los límites de dependencias y la autoridad de cada capa.
 
 ## Front
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| F1 (R) | `src/areas/platform/notifications/pages/BulletinsPage.tsx` y páginas hermanas por tablero. Patrón actual en `src/areas/business/settings/pages/SettingsPage.tsx`. Editor y cobertura en Plataforma, verificación del canal y acuse en Organización. Mostrar organizaciones sin cobertura. | `BulletinsPage.test.tsx` con datos del recorrido, permisos y foco. |
-| F2 (R) | Consultas tipadas, menú, acciones y traducciones del área. Integrar accesos existentes que llegan a esta pantalla. Usar `src/layouts/notifications/NotificationsPage.tsx` y `src/shared/api/liveNotices.test.ts` para cambios de contexto. | `PlatformBulletinAccess.test.tsx` con cambio de acceso, respuesta tardía, recurso perdido y versión anterior. |
-| F3 | Preparar scripts y JSON de verificación al implementar las escenas. | Validar datos ficticios, estados y navegación sin ejecutar la pasada entera. |
+Referencia real para estructura y estados en `src/areas/business/settings/pages/SettingsPage.tsx`. El detalle funcional de cada fila está en [Pantallas](formularios/n5-plataforma.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
-> Front N5. Seguí docs/plans/2026-12-15-etapa-n5-plataforma.md y el lienzo aprobado. Cerrá F1–F3 con el cliente generado, casos de error y recorrido. Corré test dirigido, tsc -b y lint de lo tocado. No habilites funciones de otra etapa.
+| Tarea | Espera | Tablero y destino | Prueba de interacción |
+|---|---|---|---|
+| Pendiente · F1 (R) | K1 | `Plat-NT-Comunicados` → `src/areas/platform/notifications/pages/BulletinsPage.tsx` | `BulletinsPage.test.tsx` · En móvil mostrar estado y cobertura. Señalar destinatarios todavía en preparación. Un operador de lectura no recibe acciones de cambio. |
+| Pendiente · F2 (R) | F1 | `Plat-NT-Editor` → `src/areas/platform/notifications/pages/BulletinEditorPage.tsx` | `BulletinEditorPage.test.tsx` · En teléfono dividir selección y revisión. Un cambio de corte, contenido o severidad invalida confirmación. Sin destino válido ofrecer corregir y nunca elegir otros miembros. |
+| Pendiente · F3 (R) | F2 | `Plat-NT-Resultado` → `src/areas/platform/notifications/pages/BulletinCoveragePage.tsx` | `BulletinCoveragePage.test.tsx` · En teléfono ofrecer detalle de organización sin personas, contenido privado ni direcciones. Mostrar cobertura parcial mientras haya bases en mantenimiento. |
+| Pendiente · F4 (R) | F3 | `NT-Responsables` → `src/areas/business/communications/pages/BulletinTopicsPage.tsx` | `BulletinTopicsPage.test.tsx` · En teléfono desafío en pantalla propia con reenvío limitado. Cambiar dirección invalida la anterior. Sin suscripción comercial se mantiene la gestión. |
+| Pendiente · F5 (R) | F4 | `NT-Comunicado-Lectura` → `src/areas/business/communications/pages/BulletinReceiptPage.tsx` | `BulletinReceiptPage.test.tsx` · En móvil ver la última actualización primero. Distinguir lectura personal de acuse institucional. Un segundo responsable ve el acuse ya registrado y la hora. |
+
+Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
+
+> Front N5. Tomá docs/plans/2026-12-15-etapa-n5-plataforma.md. Con K1 cerrado, resolvé F1 a F5 con los estados descritos en la spec. Mostrá cómo se verifica «Segmentar activas, suspendidas y cerradas. Publicar un mantenimiento con actualización, resolverlo, simular correos aceptados sin lectura y comprobar que solo el acuse institucional cuenta. Probar sin suscripción.» con los datos de prueba. Corré prueba dirigida, tsc -b y lint de lo tocado. Registrá la entrada al recorrido sin repetir la verificación de la etapa.
 
 ## IA, reportes y MCP de la etapa
 
-notificationtopics.edit@1 → PUT B/topics/{key} en NT-Responsables prepara la selección. Confirmar destino y acusar recibo exigen persona. org_service_bulletins@1 y service_bulletin_coverage@1 solo para el ámbito autorizado de la organización. Sin herramientas MCP de operadores ni acceso a la lista global.
+org_service_bulletins y dataset service_bulletin_coverage limitados al tema propio con resultados por estado. Los cambios de responsables y de canal institucional afectan autorización, por eso se confirma en la pantalla humana. Sin writers sobre identidad, acuse ni Plataforma.
 
-B3 y F2 contrastan con `/arquitectura-ia`, la [receta de acciones](../guides/agregar-una-accion-al-asistente.md) y la matriz común. Verificar lectura en `READ ONLY`, inventario de escrituras y denegación por permiso perdido.
+No se agrega un guardado conversacional en esta etapa. Las operaciones humanas con efectos quedan en su trámite autorizado.
+
+
+
+Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSource.cs`. Declarar filtros en la consulta base, dimensiones y medidas tipadas. Revisar `McpDocumentationTests`, `AssistantActionDeclarationTests` y `CapabilityCoverageTests`. Las rutas H de la spec llevan razón humana y exclusión comprobada sin elevar el máximo histórico.
 
 ## Revisión y cierre
 
-Distribución temática por responsables y canal institucional verificado. Revisar el escenario de carga y los riesgos de aislamiento y efectos con [backlog](../backlog.md). Actualizar `docs/features/notificaciones.md`, las fichas de origen y los `AGENTS.md` afectados. Pasar la verificación al backlog al retirar este plan. E10 tiene que haber resuelto los requisitos de almacenamiento y transporte antes del uso productivo.
+**Cobertura B2B y acuse.** Durante suspensión admitir únicamente seguridad de cuenta, privacidad, avisos legales o facturación esenciales según política. Resolver solo responsables autorizados o canal institucional verificado. Un operador no puede imponer otro destino. Cierre definitivo excluye. Aceptar acuse solo dentro de un acceso permitido. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, comunicaciones, remitentes y permisos, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
-## Verificación de la etapa N5
+## Verificación de la etapa n5-plataforma
+
+Segmentar activas, suspendidas y cerradas. Publicar un mantenimiento con actualización, resolverlo, simular correos aceptados sin lectura y comprobar que solo el acuse institucional cuenta. Probar sin suscripción.
 
 Comunicar mantenimiento a Delta y Bosque. Probar Delta sin suscripción, Bosque sin responsable, alta tardía, destino institucional reemplazado y dos acuses simultáneos. Verificar que Alicia vea cobertura pero no miembros o contenido privado.
 
-En el front preparar `scripts/test-e2e-real-n5.mjs`, `scripts/recorrido-usuario-n5.mjs`, `docs/design/recorridos/n5-plataforma.json` y `scripts/galeria-etapa-n5.mjs`. Cubrir Plat-NT-Comunicados, Plat-NT-Editor, Plat-NT-Resultado, NT-Responsables, pares móviles, 1440, 390 y 320, con quiebre a 768. Aplicar [controles comunes](2026-12-15-notificaciones-verificacion.md), incluidos los permisos para proveedores reales.
+En el front, `scripts/test-e2e-real-n5.mjs` recorre los casos de [Cómo se cierra](formularios/n5-plataforma.md#cómo-se-cierra). `scripts/recorrido-usuario-n5.mjs` y `docs/design/recorridos/n5-plataforma.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n5.mjs` contrasta `Plat-NT-Comunicados`, `Plat-NT-Editor`, `Plat-NT-Resultado`, `NT-Responsables`, `NT-Comunicado-Lectura` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 
-- **Usa de las anteriores.** [N4 · Políticas, plantillas y aprobaciones](2026-12-15-etapa-n4-politicas.md) y los requisitos de K0.
-- **Deja para las siguientes.** Plataforma comunica a organizaciones como base para [N6 · Clientes, consentimientos y campañas](2026-12-15-etapa-n6-clientes.md).
+- **Usa de las anteriores.** [N4](2026-12-15-etapa-n4-politicas.md) · Política efectiva, contenido revisado, doble control y simulación aislada utilizables por comunicados y campañas.
+- **Deja para las siguientes.** Comunicación institucional, acuse por organización y control de cobertura independientes de la compra del módulo. Consumidores directos [N6](2026-12-15-etapa-n6-clientes.md).
 
 ## Cambios al contrato
 
 ## Para decidir
 
-La aprobación visual queda en Diseño. Ver [alcance de producto y decisiones](2026-12-15-notificaciones.md#decisiones-y-alcance).
+Las [siete decisiones de producto](2026-12-15-notificaciones.md#decisiones-y-alcance) están confirmadas. La validación visual pertenece al lienzo de esta tanda.

@@ -4,32 +4,94 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Modules/Forms/Services/FormApprovalService.cs` y `src/modules/forms/pages/FormRulesPage.tsx` del front.
+1. [N1 · Bandeja e historial del núcleo](n1-bandeja.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [trabajos-de-fondo](../../rules/trabajos-de-fondo.md), [concurrencia](../../rules/concurrencia.md), [modulos](../../rules/modulos.md), [modulos-habilitados](../../rules/modulos-habilitados.md), [fechas-y-zonas](../../rules/fechas-y-zonas.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Modules/Forms/Services/FormApprovalService.cs`, `Application/Modules/Forms/Services/FormApprovalsNotificationSource.cs`, `src/modules/forms/pages/FormRulesPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Entregar recordatorios gratuitos y un primer escalamiento de aprobaciones por campana. Instalar y retirar la automatización sin afectar al núcleo.
 
+Cada escalamiento consulta al dueño del caso al abrir, al vencer y antes de mostrar.
+
+**Condición de seguridad.** Usar TenantId del espacio Personal con el turno registrado y guardar propietario en la fila. Reservar Lane a definiciones que lo declaren. La espera por hora no ocupa hilo ni conexión. Calendario descubre vencimientos. El rescate técnico depende de la familia de transporte.
+
 ## Pantallas
 
-`NT-Recordatorios`, `NT-Recordatorio`, `NT-Reglas`, `NT-Regla`, `NT-Simulacion`, `NT-Agenda` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N2. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `NT-Recordatorios` | Avisos → Mis recordatorios. Buscar por recurso permitido y filtrar próximos, cumplidos y cancelados. Mostrar fecha local, zona, origen y estado. Acción de editar o cancelar sobre pendientes. | En teléfono agrupar por fecha civil con más resultados al final. Al vencer durante una edición cerrar el editor con el estado actual sin crear otra ocurrencia. |
+| `NT-Recordatorio` | Desde un recurso registrado o desde Personal, elegir día, hora y zona. Mostrar el próximo instante efectivo y el vínculo al recurso. Confirmar, reprogramar o cancelar con versión. | En teléfono usar controles de fecha del sistema. Fecha pasada, hora inexistente, recurso revocado y doble toque tienen explicación y salida. Mostrar la corrección por cambio horario antes de guardar. |
+| `NT-Reglas` | Organización → Automatizaciones y campañas → Reglas. Filtrar por origen, estado y vigencia. Mostrar revisión activa y borrador, próxima evaluación y menú de acciones. Referenciar reglas inmediatas de Forms en su editor. | Sin módulo se retira la navegación. En teléfono distinguir el estado activo del borrador. Pausar exige leer el efecto sobre el trabajo recuperable. |
+| `NT-Regla` | Elegir formulario con aprobación, demora y rol de organización. Leer la frase resultante, ver vigencia y exclusiones. Guardar borrador, probar y activar desde revisión humana. | En móvil una decisión por sección. Duplicado abre la definición accesible. Si falta el rol, impedir activación y permitir corregir. No revelar miembros. |
+| `NT-Simulacion` | Desde el borrador seleccionar caso autorizado, instante y zona. Presentar cronología con decisiones de ejecutar, omitir o esperar, sin listar personas ni destinos. | En móvil lista vertical. Revocar el caso durante la vista y eliminar los datos. Volver al editor sin producir entradas, cuota de envío ni auditoría de entrega. |
+| `NT-Agenda` | Desde una regla o el área listar próxima fecha efectiva, origen, revisión y estado. Filtrar por rango, regla y estado. Abrir detalle autorizado de la causa. | En móvil fecha y estado primero. Mostrar atraso, cancelación por corrección y cambio de revisión. La agenda vacía explica si nunca hubo un caso elegible. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `NT-Recordatorios` | `/avisos/recordatorios` | `F1` · `ReminderList.tsx` |
+| `NT-Recordatorio` | Diálogo de recordatorio en `/avisos/recordatorios` | `F2` · `ReminderEditor.tsx` |
+| `NT-Reglas` | `/automatizaciones/reglas` | `F3` · `AutomationRulesPage.tsx` |
+| `NT-Regla` | `/automatizaciones/reglas/{id}` | `F4` · `AutomationRuleEditorPage.tsx` |
+| `NT-Simulacion` | Panel de prueba en `/automatizaciones/reglas/{id}` | `F5` · `AutomationPreviewPage.tsx` |
+| `NT-Agenda` | `/automatizaciones/agenda` | `F6` · `AutomationSchedulePage.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- GET/POST U/reminders, PUT/DELETE U/reminders/{id} {origin?,localDate,time,zone,version?} → recordatorio o 204.
-- CRUD R/rules {name,formId,delayMinutes,roleId,version?}. Alta y edición generan un borrador inactivo. No aceptar el estado como campo editable.
-- POST R/rules/{id}/activate, /pause y /resume {revision,version}. Activar o reanudar requiere confirmación humana y una revisión válida.
-- POST R/rules/preview {draft,sampleId?,atUtc} → {eligible,steps,reason}.
-- GET R/schedule → agenda paginada. Leer con notifications.read y configurar con notifications.manage más política Forms.
-- Notifications.Rule.InvalidOrigin (422), Notifications.Rule.Duplicate (409).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/me/notifications/reminders` | C · `propio` | `state?, from?, to?, page` | 200 página de Reminder | `GET` |
+| `GET /api/organization/me/notifications/reminders` | B · `propio` | `state?, from?, to?, page` | 200 página de Reminder | `GET` |
+| `GET /api/me/notifications/reminders/{id}` | C · `propio` | — | 200 Reminder,version | `GET` |
+| `GET /api/organization/me/notifications/reminders/{id}` | B · `propio` | — | 200 Reminder,version | `GET` |
+| `POST /api/me/notifications/reminders` | C · `propio` | `origin?, localDate, time, zone` | 201 Reminder | `A personalreminders.create@1` |
+| `POST /api/organization/me/notifications/reminders` | B · `propio` | `origin?, localDate, time, zone` | 201 Reminder | `H` |
+| `PUT /api/me/notifications/reminders/{id}` | C · `propio` | `localDate, time, zone, version` | 200 versión | `A personalreminders.edit@1` |
+| `PUT /api/organization/me/notifications/reminders/{id}` | B · `propio` | `localDate, time, zone, version` | 200 versión | `H` |
+| `DELETE /api/me/notifications/reminders/{id}` | C · `propio` | `version` | 204 | `A personalreminders.remove@1` |
+| `DELETE /api/organization/me/notifications/reminders/{id}` | B · `propio` | `version` | 204 | `H` |
+| `GET /api/organization/automations/rules` | B+ · `automations.read` | `search?, state?, source?, page` | 200 página de Rule | `GET` |
+| `GET /api/organization/automations/rules/{id}` | B+ · `automations.read` | — | 200 Rule,activeRevision?,draftRevision?,version | `GET` |
+| `POST /api/organization/automations/rules` | B+ · `automations.manage` | `name, formId, delayMinutes, roleId` | 201 borrador | `W rules.create@1` |
+| `PUT /api/organization/automations/rules/{id}` | B+ · `automations.manage` | `name, formId, delayMinutes, roleId, version` | 200 versión | `W rules.edit@1` |
+| `DELETE /api/organization/automations/rules/{id}` | B+ · `automations.manage` | `version` | 204 solo borrador | `W rules.remove@1` |
+| `POST /api/organization/automations/rules/{id}/activate` | B+ · `automations.manage` | `revision, version, reason` | 200 versión | `H` |
+| `POST /api/organization/automations/rules/{id}/pause` | B+ · `automations.manage` | `revision, version, reason` | 200 versión | `H` |
+| `POST /api/organization/automations/rules/{id}/resume` | B+ · `automations.manage` | `revision, version, reason` | 200 versión | `H` |
+| `POST /api/organization/automations/rules/preview` | B+ · `automations.manage` | `draft, sampleId?, atUtc` | 200 eligible,steps,reason | `L` |
+| `GET /api/organization/automations/schedule` | B+ · `automations.read` | `from, to, state?, ruleId?, page` | 200 página de próximas ocurrencias | `GET` |
+
+### Errores propios
+
+- `Notifications.Rule.Duplicate` · 409 ante la misma firma activa
+- `Notifications.Rule.InvalidOrigin` · 422 por rol u origen incompatible
+- `Notifications.Reminder.Past` · 422 si ya venció
+- `Notifications.Rule.Resolved` · 409 al actuar sobre un episodio cerrado.
+
+**Reminder y Rule.** Un recordatorio conserva id, origin opcional en Personal, localDate, time, zone, dueAtUtc, state y version. La regla devuelve id, name, formId, delayMinutes, roleId, estado, revisión activa y revisión editable. El servidor deriva la firma. La simulación responde pasos con fecha prevista, estado y motivo seguro. No devuelve integrantes del rol.
 
 ## Datos
 
-NotificationReminders con propietario, período, DueAtUtc, OccurrenceId y referencia opcional. NotificationRules y NotificationRuleRevisions por organización con número de revisión único. NotificationScheduledSteps por tarea, episodio, revisión y paso, Attempts y NextAttemptAtUtc. Reutilizar la reserva del mecanismo de turnos. Índice parcial de pendientes por próxima fecha y organización. Confirmar hecho y obligación inicial juntos. Incluir todos los ítems reintentables en ItemTypes.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
 
-El calendario descubre vencimientos por índice y destino autorizado con `IScheduledJob` y la frecuencia admitida en E10. Para Business usar `TenantJobRunner` sobre organizaciones descubiertas y `PerOrganizationTurn`. En Personal procesar por propietario en el destino central con exclusión compartida. El trabajo del reloj solo materializa vencimientos. La recuperación técnica sigue el transporte vigente de cada familia. No crear un temporizador por regla.
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| P | `PersonalReminders` | `OwnerId:g, OriginId:g?, OccurrenceId:g, DueAtUtc:t, Zone:k, State:k` | Única propietario y ocurrencia. Índice activo DueAtUtc,Id |
+| T | `MemberReminders` | `MembershipPeriodId:g, OriginId:g, OccurrenceId:g, DueAtUtc:t, Zone:k, State:k` | Índice por período y fecha. Cancelar al cerrar |
+| T | `AutomationRules` | `Name:s, ActiveRevision:i?, DraftRevision:i?, State:k` | Índice estado y nombre. Única firma funcional activa en la revisión |
+| T | `AutomationRuleRevisions` | `RuleId:g, Revision:i, FormId:g, RoleId:g, DelayMinutes:i, Signature:h, EffectiveAtUtc:t?` | Única regla y revisión. Evitar dos activas con firma idéntica |
+| T | `AutomationScheduledSteps` | `RuleId:g, Revision:i, EpisodeId:g, OccurrenceId:g, StepKey:k, DueAtUtc:t, State:k, Attempts:i, NextAttemptAtUtc:t?` | Única por episodio, regla, ocurrencia y paso. Índice parcial vencimientos y reintentos |
+
+**Despliegue y reversión.** Probar la instalación sin reglas y con una aprobación abierta anterior al alta. Sembrar solo el catálogo y los límites en pantalla. Activar para episodios posteriores. Al retirar Automations invalidar su agenda, mantener los recordatorios y ejecutar la guía de retiro con base vacía.
 
 **Carga y aislamiento.** Separar turnos del núcleo y del módulo. Reclamar lotes por destino, guardar cursor de expansión y resolver roles por página. Sin recorrido ciego de organizaciones.
 
@@ -41,11 +103,15 @@ El calendario descubre vencimientos por índice y destino autorizado con `ISched
 
 3. La simulación valida el caso sin grabar, reservar envíos ni mostrar preferencias, cantidades privadas o miembros. En el vencimiento, serializar con Forms siguiendo su orden de locks. Corrección y anulación reemplazan o cancelan el episodio. La pausa cancela pendientes recuperables. La reanudación cubre hechos nuevos.
 
+### Orden de implementación
+
+El [plan de N2](../2026-12-15-etapa-n2-escalamientos.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Notifications/PersonalReminder.cs` y termina la parte específica en `Infrastructure/Modules/Automations/AutomationsInfrastructureModule.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n2-escalamientos.md#front).
+
 ## Acciones del asistente
 
-notificationreminders.create/edit/remove@1 para U/reminders en diálogo personal. notificationrules.create/edit/remove@1 para borradores R/rules en NT-Regla y listado. org_notification_rules@1, org_notification_schedule@1 y org_notification_simulate@1. Los writers solo gestionan borradores. La activación, la pausa y la reanudación requieren la pantalla humana. Preview es lectura con excepción HTTP específica. Dataset de agenda por estado y tipo autorizado.
+NT-Recordatorio prepara operaciones propias. NT-Regla permite writer sobre el borrador apagado. NT-Simulacion usa org_automation_preview y el origen autoriza la muestra. org_automation_rules y org_automation_schedule consultan estado. Dataset automation_schedule por estado, tipo y día con cantidad de ocurrencias. Activar, pausar y reanudar conservan intervención humana.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
@@ -53,7 +119,9 @@ N1 verificada en el contrato. Confirmar el turno vigente, la exclusión de autor
 
 ## Decisiones tomadas
 
-Recordatorios propios gratuitos por campana. Regla de seguimiento limitada a un rol de organización y una demora. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+El núcleo recuerda sin suscripción. Automations escalona una sola vez la tarea de aprobación todavía abierta.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-001, NOT-004, NOT-005, NOT-006, NOT-010, NOT-014, NOT-018, NOT-022, NOT-024, NOT-035, NOT-046, NOT-048, NOT-054.
 
 ## Fuera de esta etapa
 
@@ -63,8 +131,13 @@ Condiciones sobre respuestas, correo y programación por empresa.
 
 Crear recordatorio A → B → A. Decidir antes, durante y después del plazo. Corregir el formulario, quitar el rol y retirar el módulo. Encolar 600 ítems frente a uno de otra organización con Redis caído. Confirmar que recordar sigue funcionando sin el módulo.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| A las 9 fijar el lunes, pasar al martes y volver al lunes | Llegan los tres vencimientos | Solo la identidad final genera la novedad |
+| Rol sin miembros vigentes | Vencer la espera | Supresión explícita y ninguna derivación al autor |
+| Tarea en aprobación | Corregir o resolver en el mismo instante | Coordinar por episodio, descartar trabajo recuperable y aceptar un solo resultado |
+| Suscripción cancelada | Crear un recordatorio y consultar reglas | Recordatorio funciona y el módulo responde 404 |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N2 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

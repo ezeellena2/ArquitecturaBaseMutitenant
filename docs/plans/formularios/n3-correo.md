@@ -4,29 +4,87 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Services/Messaging/OutboxDispatchService.cs` y `src/modules/assistant/components/AssistantReportCard.tsx` del front.
+1. [N2 · Recordatorios y escalamientos](n2-escalamientos.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [trabajos-de-fondo](../../rules/trabajos-de-fondo.md), [idempotencia](../../rules/idempotencia.md), [emails](../../rules/emails.md), [numeros-y-moneda](../../rules/numeros-y-moneda.md), [cuotas](../../rules/cuotas.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Services/Messaging/OutboxDispatchService.cs`, `Infrastructure/Messaging/OutboxDrain.cs`, `src/modules/assistant/components/AssistantReportCard.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Enviar correo mínimo a miembros y un resumen diario autorizado. Distinguir rechazo comprobado, vencimiento y resultado incierto.
 
+Un proveedor demora la respuesta mientras otro proceso intenta recuperar el trabajo.
+
+**Condición de seguridad.** La aceptación y el mensaje se confirman en el destino receptor. Ante pérdida de respuesta, consultar la clave original. No confundir intento de transporte con nueva intención humana. El proveedor se espera fuera de toda transacción y una revisión no libera una reserva incierta.
+
 ## Pantallas
 
-`NT-Resumen`, `NT-Entregas`, `NT-Diagnostico`, `NT-Revision` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N3. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `NT-Resumen` | Avisos de Organización → Entrega por correo. Elegir desactivado, inmediato o resumen diario, zona, hora, silencio y pausa. Mostrar próxima salida y correo verificado enmascarado. | En teléfono mostrar el efecto de cruzar medianoche y el próximo día hábil cuando corresponda a un calendario instalado. Sin correo verificado ofrecer ir a Mi cuenta. Evitar resumen vacío. |
+| `NT-Entregas` | Agenda → Entregas. Filtrar por estado, canal, finalidad y período. Mostrar referencia, fecha de admisión, último resultado y próximo intento. Exportar solo con permiso vigente. | En teléfono el detalle sustituye columnas secundarias. Separar aceptación de lectura. Sin permiso de origen desaparece también de totales y descarga. |
+| `NT-Diagnostico` | Desde un aviso propio, «¿Por qué no me llegó?». Mostrar elegibilidad, pausa, silencio, vencimiento o canal pendiente de verificar. Enlazar preferencias propias. | En móvil una explicación y una acción. No identificar reglas privadas, roles o decisiones de otro usuario. El administrador solo recibe una causa operacional. |
+| `NT-Revision` | Desde entrega incierta, ver tiempos y evidencia segura, solicitar conciliación y registrar motivo. Solo ante fallo confirmado recuperable ofrecer reintento manual, con vista previa del efecto. | En teléfono separar revisión de reintento. Doble clic conserva la operación original. Un recibo tardío durante la confirmación invalida la acción. |
+| `Plat-NT-Remitentes` | Plataforma → Canales de servicio. Separar identidad del remitente operativo, dominio, verificación, entorno, proveedor disponible, cuota y estado. Probar con dirección de control autorizada. | En teléfono ocultar material de conexión. Credencial inválida o falta de capacidad impide habilitar. Un fallo del grupo operativo no toca códigos ni invitaciones. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `NT-Resumen` | `/avisos/resumen` | `F1` · `DigestPreferencesPage.tsx` |
+| `NT-Entregas` | `/automatizaciones/entregas` | `F2` · `NoticeDeliveriesPage.tsx` |
+| `NT-Diagnostico` | `/avisos/diagnostico/{id}` | `F3` · `MyDeliveryDiagnosisPage.tsx` |
+| `NT-Revision` | `/automatizaciones/entregas/{id}/revision` | `F4` · `DeliveryReviewPage.tsx` |
+| `Plat-NT-Remitentes` | `/plataforma/comunicaciones/remitentes` | `F5` · `OperationalSendersPage.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- GET/PUT U/digest {mode,time,zone,quietFrom?,quietTo?,pausedUntilUtc?,version} → preferencia.
-- GET H/diagnosis/{id} → motivo propio seguro.
-- GET R/deliveries y /{id} con notifications.read.
-- POST R/deliveries/{id}/retry y /review {reason,version} con notifications.manage y permiso del origen → 202 o revisión.
-- Notifications.Delivery.Uncertain (409), Notifications.Delivery.Expired (409), Notifications.Delivery.NotApplicable (409).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/organization/automations/me/digest` | B+ · `propio` | — | 200 mode,time,zone,quietFrom?,quietTo?,pausedUntilUtc?,version | `GET` |
+| `PUT /api/organization/automations/me/digest` | B+ · `propio` | `mode, time, zone, quietFrom?, quietTo?, pausedUntilUtc?, version` | 200 versión | `H` |
+| `GET /api/organization/automations/me/diagnosis/{id}` | B+ · `propio` | — | 200 reason,nextAtUtc?,action? | `GET` |
+| `GET /api/organization/automations/deliveries` | B+ · `automations.read` | `after?, from, to, channel?, purpose?, state?` | 200 cursor de Delivery | `GET` |
+| `GET /api/organization/automations/deliveries/{id}` | B+ · `automations.read` | — | 200 Delivery,receiptSummary,version | `GET` |
+| `POST /api/organization/automations/deliveries/{id}/review` | B+ · `automations.manage` | `reason, version` | 200 versión | `H` |
+| `POST /api/organization/automations/deliveries/{id}/retry` | B+ · `automations.manage` | `reason, version` | 200 versión y operationId | `H` |
+| `GET /api/organization/automations/delivery-operations/{id}` | B+ · `automations.read` | — | 200 state,reason,retryAtUtc? | `GET` |
+| `GET /api/platform/notifications/operational-senders` | P · `platform.notifications.read` | `page` | 200 página remitentes | `GET` |
+| `PUT /api/platform/notifications/operational-senders/{id}` | P · `platform.notifications.manage` | `profileRef, domainRef, limits, version, reason` | 200 versión | `P` |
+| `POST /api/platform/notifications/operational-senders/{id}/test` | P · `platform.notifications.manage` | `testEndpointRef, revision` | 202 operationId | `P` |
+| `GET /api/platform/notifications/operational-senders/{id}` | P · `platform.notifications.read` | — | 200 estado,perfil,version | `GET` |
+| `GET /api/platform/notifications/sender-tests/{id}` | P · `platform.notifications.read` | — | 200 estado,resultado seguro | `GET` |
+
+### Errores propios
+
+- `Notifications.Delivery.Uncertain` · 409 bloquea reenvío
+- `Notifications.Delivery.Expired` · 409 al vencer
+- `Notifications.Delivery.NotApplicable` · 409 sin rechazo comprobado
+- `Notifications.Delivery.AcceptanceMismatch` · 409 si cambia la huella
+- `Notifications.Digest.InvalidWindow` · 422 si el intervalo es ambiguo.
+
+**Delivery.** id, channel, purpose, state, admittedAtUtc, expiresAtUtc, lastOutcome, nextAttemptAtUtc opcional, canReview, canRetry y version. El modo del resumen es apagado, inmediato o diario. Para silencio exigir ambos extremos y permitir cruce de medianoche. Antes del primer uso de un perfil operativo provisionar el registro inactivo en la configuración central, con costos y capacidad del ambiente.
 
 ## Datos
 
-NotificationDigestSubscriptions por miembro y período. NotificationDeliveries por clave lógica de efecto, canal e intento autorizado, referencia de aceptación, motivo, vigencia y estado. Índices de conciliación, período y limpieza. Reutilizar aceptación durable de E10 y propósito específico en WindowQuotaPurpose. Mantener evidencia mínima de efecto hasta cerrar el horizonte de reentrega.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| T | `AutomationDigests` | `MembershipPeriodId:g, Mode:k, NextDueAtUtc:t?, LocalTime:time, Zone:k, QuietFrom:time?, QuietTo:time?, PausedUntilUtc:t?` | Única por período. Índice próxima ventana |
+| T | `DigestWindows` | `SubscriptionId:g, CivilDate:date, DueAtUtc:t, State:k, LastEntryId:g?` | Única suscripción y día civil. Índice vencimientos |
+| T | `AutomationDeliveries` | `EffectKey:h, SubjectRef:g, OccurrenceId:g, Channel:k, Purpose:k, State:k, AcceptanceRef:g?, ExpiresAtUtc:t, Reason:k?` | Única efecto y canal, índice estado y vencimiento |
+| T | `DeliveryAttempts` | `DeliveryId:g, AttemptId:g, ProviderRef:g?, StartedAtUtc:t, FinishedAtUtc:t?, Outcome:k, ParentAttemptId:g?` | Única por intento. No destruir evidencia abierta |
+| G | `DeliveryAcceptances` | `AuthorityId:g, ScopeRef:g, EffectKey:h, PayloadDigest:h, MessageId:g, AcceptedAtUtc:t` | Contrato a cargo de H07. Única autoridad, ámbito y efecto. Mismo destino que outbox, sin segunda tabla si H07 ya lo resuelve |
+| G | `OperationalSenderProfiles` | `Purpose:k, DomainRef:g, ProfileRef:g, State:k, LimitRef:g` | Único perfil activo por entorno y finalidad. Reserva separada de identidad |
+
+**Despliegue y reversión.** Instalar primero el lector de resultados y el comprobante de aceptación H07. Poner el canal en modo de ensayo. Comparar un día civil de ventanas. Abrir un perfil de prueba controlada. Para revertir, congelar admisión, drenar y consultar efectos existentes por clave.
 
 **Carga y aislamiento.** Una página de referencias por resumen, sin cargar toda la historia. Devolver conexiones locales antes de esperar al proveedor. Rotar organizaciones y preservar orden por destino.
 
@@ -38,11 +96,15 @@ NotificationDigestSubscriptions por miembro y período. NotificationDeliveries p
 
 3. Reservar presupuesto por efecto, canal y período. Proteger los cupos de códigos e invitaciones. Mantener KAN-475, prioridad Notice y vigencia original. No convertir un proveedor que aceptó el mensaje en entrega leída.
 
+### Orden de implementación
+
+El [plan de N3](../2026-12-15-etapa-n3-correo.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/AutomationDelivery.cs` y termina la parte específica en `Application/Services/Platform/OperationalSenderService.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n3-correo.md#front).
+
 ## Acciones del asistente
 
-notificationdigest.edit@1 en NT-Resumen → PUT U/digest. Lecturas privadas excluidas de MCP. org_notification_delivery_status@1 y notification_deliveries@1 agregados por finalidad, canal y estado con notifications.read. Exportar exige notifications.export y autorización del origen. Revisión y reintento son humanos.
+NT-Resumen solo admite preferencia del miembro. org_automation_delivery_status y dataset automation_deliveries por finalidad, canal, período y resultado. Cantidad de efectos distintos, sin direcciones. Exportar exige automations.export y permiso del origen. Incertidumbre, revisión y reintento son humanos.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
@@ -50,7 +112,9 @@ N2 y aceptación idempotente del despacho aprobada en H07. Comprobar presupuesto
 
 ## Decisiones tomadas
 
-Primer canal externo por correo a miembro. WhatsApp tiene entrega propia en N7. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Aceptación idempotente por efecto, correo operativo separado de identidad y diagnóstico propio.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-008, NOT-009, NOT-012, NOT-016, NOT-019, NOT-024, NOT-030, NOT-032, NOT-043, NOT-044, NOT-047, NOT-053.
 
 ## Fuera de esta etapa
 
@@ -60,8 +124,13 @@ Direcciones externas arbitrarias, WhatsApp y reporte nominal.
 
 Cortar tras commit receptor, repetir recepción y verificar una obligación. Revocar correo, rol y módulo antes del despacho. Probar zona que repite hora, resumen vacío, suspensión, cuota agotada y entrega incierta sin fallback ni reintento MCP.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Receptor confirma y se corta la respuesta | Repetir con misma clave y luego cuerpo alterado | Recuperar una aceptación y rechazar el segundo contenido |
+| Horario silencioso cruza medianoche | Cambiar de zona y perder visibilidad del único ítem | Suprimir el resumen sin cobrar envío |
+| Llamada externa vencida sin respuesta | Operador solicita revisión y llega recibo tardío | Conservar reserva hasta conciliación, ningún segundo mensaje |
+| Caída prolongada | Recuperar varios días vencidos | Como máximo un resumen vigente por período y sin inundar el proveedor |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N3 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

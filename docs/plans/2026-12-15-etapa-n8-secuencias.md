@@ -1,63 +1,129 @@
 # N8 · Catálogo de eventos, empresas y secuencias
 
-**Estado:** pendiente · [Spec](formularios/n8-secuencias.md) · [Orden de desarrollo](2026-12-15-notificaciones.md)
+**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+
+**Spec:** [n8-secuencias.md](formularios/n8-secuencias.md)
+
+**Resultado exigido.** Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada.
+
+**Escenario de entrega.** El administrador de una empresa edita casos de su empresa sin conocer datos de otra. Ningún dato de Sur en listado, herramientas ni reporte.
 
 ## Forma de trabajo
 
-[Modo rápido](../guides/conducir-una-etapa.md). Programar contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos dirigidos, última revisión y cierre dejan **Código listo**. Luego `verificar-etapa.js` sobre el corte mientras se desarrolla la siguiente. Sin puerta adicional. Cada fila sigue la [matriz de pruebas](2026-12-15-notificaciones-verificacion.md). (R) señala revisión adversarial.
+[Conductor](../guides/conducir-una-etapa.md) en modo rápido. Programar primero el contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos individuales, última revisión y cierre dejan **Código listo**. La verificación sobre el corte da el segundo hito. Cada fila indica qué commit espera. El orden interno es conservador para evitar que dos tareas compartan archivos o migración. Back y front pueden avanzar en paralelo después de K1. (R) exige revisión adversarial en el cierre.
+
+### Referencias que se contrastan al arrancar
+
+- `Api/Controllers/Organization/CompanyRolesController.cs`
+- `Application/Modules/Forms/Services/FormCatalogService.cs`
+- `Application/Modules/Forms/Services/FormApprovalService.cs`
+- `tests/ArquitecturaBaseMultitenant.ArchitectureTests/ScheduledJobFrequencyArchitectureTests.cs`
+
+Rutas de producción del back relativas a `src/ArquitecturaBaseMultitenant.<capa>`. Las del front son relativas a su repositorio. Cada ruta de destino es una previsión. Mantener el archivo existente cuando corresponda y colocar tests de dominio, aplicación, integración o arquitectura en su proyecto. El test específico indicado en la tabla se crea o amplía con el comportamiento de la última columna.
 
 ## Contrato
 
-- [ ] **K0 · Lo que dejó la etapa anterior.** N7 y módulos de Forms, catálogos y atención. Verificar permisos efectivos y la semántica empresarial real de cada origen. Definir calendario de negocio con datos de referencia. Confrontar `Application/Modules/Forms/Services/FormCatalogService.cs` y `src/modules/forms/pages/CatalogsPage.tsx` con los [tableros solicitados](2026-12-15-notificaciones-diseno.md). Confirmar la aprobación de NT-Origenes, NT-Secuencia, NT-Calendario, NT-Simulacion-Temporal y sus variantes antes de programar.
-- [ ] **K1 (R).** Publicar los [verbos, cuerpos, errores y permisos](formularios/n8-secuencias.md#contrato) según [contrato común](2026-12-15-notificaciones-contratos.md) en `Api/Modules/Notifications/Contracts/NotificationSequenceContracts.cs` y `Api/Modules/Notifications/Controllers/NotificationSequenceController.cs`. Separar controllers por acceso y capacidad. Modelo de borde en `Api/Controllers/Account/NotificationsController.cs`. Probar `NotificationSequenceContractTests.cs`, OpenAPI y `npm run contracts` en el front. Ejemplos de éxito y error disponibles para ambos carriles.
+### K0 · Lo que dejaron las etapas anteriores (R) · pendiente
 
-> Contrato N8. Leé docs/plans/2026-12-15-etapa-n8-secuencias.md, la spec y las fichas. Comprobá K0 y anotá las diferencias. Cerrá K1 con ejemplos y contratos generados. Avisá qué operaciones y tipos pueden consumir ambos carriles.
+N7 y módulos de Forms, catálogos y atención. Verificar permisos efectivos y la semántica empresarial real de cada origen. Definir calendario de negocio con datos de referencia.
+
+- Contrastar el caso «El administrador de una empresa edita casos de su empresa sin conocer datos de otra.» con las fuentes, los [datos y la conducta](formularios/n8-secuencias.md#datos). Resolver antes de dividir el trabajo los tipos, dueños y permisos de cada referencia.
+- Cotejar con el [pedido de Diseño](2026-12-15-notificaciones-diseno.md) los 6 elementos de esta tanda y sus pares en teléfono. Comprobar el tablero aprobado, estado alternativo y regreso desde cada enlace. Solo se programa la pantalla aprobada.
+- **Riesgo a resolver.** Una respuesta, lectura, acuse y resolución son señales diferentes. Una lectura desconocida jamás dispara por sí sola una condición negativa. Revalidar el permiso de cada ámbito y el grafo de referencias completo incluidas las publicaciones anteriores.
+
+### K1 · Espera K0 (R) · pendiente
+
+Publicar las **24 operaciones** del [contrato de la spec](formularios/n8-secuencias.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+
+| Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
+|---|---|---|
+| `Api/Modules/Automations/Controllers/BusinessAutomationSequenceController.cs` | 9 · `automations.read`, `automations.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+| `Api/Modules/Automations/Controllers/CompanyAutomationSequenceController.cs` | 11 · `company.automations.read`, `company.automations.manage` | Comparar empresa ajena, permiso específico, cualquier empresa y delegación revocada. |
+| `Api/Controllers/Account/PersonalAutomationSequenceController.cs` | 2 · `propio` | Un usuario con dos accesos conserva el estado personal. |
+| `Api/Controllers/Account/BusinessSelfAutomationSequenceController.cs` | 2 · `propio` | Miembro activo sin rol de administración y credencial sin persona. |
+
+Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `AutomationSequenceContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Ningún dato de Sur en listado, herramientas ni reporte.**
+
+> Contrato N8. Tomá docs/plans/2026-12-15-etapa-n8-secuencias.md. Completá K0 y K1. Comprobá en particular «Empresa Norte delegada». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+
+### Límites físicos de esta entrega
+
+Forms conserva cálculo y ACL de respuesta y catálogo. Calendario y secuencia viven en Automations. La preferencia por objeto pertenece al núcleo. Las rutas de empresa separan autorización empresarial y de organización.
 
 ## Back
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| B1 (R) | `Application/Modules/Notifications/Services/NotificationSequenceService.cs` y su interfaz. Modelo real en `Application/Modules/Forms/Services/FormCatalogService.cs`. Registrar hechos de cada origen, política de empresa, calendario y evaluador de pasos finitos con salida por resolución. | `NotificationSequenceServiceTests.cs`. Probar la transición permitida, la denegada y la repetida. |
-| B2 (R) | `Infrastructure/Modules/Notifications/Persistence/` y configuraciones de los [datos](formularios/n8-secuencias.md#datos) por destino. Agregar migración, RLS, vigencia y cierre. Tomar `NotificationReadsMigrationTests.cs` y `LiveNoticesMultiCopyTests.cs` como referencias de integración. | `NotificationSequenceIsolationTests.cs` y `NotificationSequenceConcurrencyTests.cs` con dos copias y versiones. |
-| B3 (R) | `Application/Resources/` y catálogo de permisos por acceso. Integrar acciones, lectores y cobertura de la sección IA. | `NotificationSequenceCapabilityTests.cs`. Revocar acceso entre descubrimiento y ejecución. |
+| Estado y tarea | Espera | Destino y cambio | Referencia y prueba dirigida |
+|---|---|---|---|
+| Pendiente · B1 (R) | K1 | `Domain/Automations/AutomationSequence.cs` · Validar nodos, tipos, saltos, salidas, ciclos entre reglas y límites configurados. Prohibir causalidad por el propio envío | `Domain/Authorization/Role.cs` · `AutomationSequenceTests.cs` → Ciclo transitivo inválido y escalamiento finito válido |
+| Pendiente · B2 (R) | B1 | `Domain/Automations/AutomationCalendar.cs` · Combinar semana civil, fin de mes, feriados y silencio. Aceptar ventana flexible solo si se autorizó | `Domain/Authorization/Role.cs` · `AutomationSequenceAutomationCalendarTests.cs` → Mes corto y cambio de hora dan una sola ocurrencia |
+| Pendiente · B3 (R) | B2 | `Application/Modules/Forms/Services/FormCatalogService.cs` · Publicar cambios relevantes de opciones por clave estable y lote. Incorporar hechos autorizados de documento sin trasladar cálculos | `Application/Modules/Forms/Services/FormCatalogService.cs` · `AutomationSequenceFormCatalogServiceTests.cs` → Renombrar, retirar, importar y repetir sin disparo espurio |
+| Pendiente · B4 (R) | B3 | `Application/Modules/Automations/Services/AutomationOriginService.cs` · Construir catálogo versionado y resolver campos y permisos por lote. Delegación exclusiva en hechos empresariales | `Application/Modules/Forms/Services/FormCatalogService.cs` · `AutomationSequenceAutomationOriginServiceTests.cs` → Omitir filtro no amplía la empresa permitida |
+| Pendiente · B5 (R) | B4 | `Application/Modules/Automations/Services/TimelineService.cs` · Compartir evaluador de condiciones y cálculo de próxima fecha con simulación pura. Resolver evidencia de interacción por tipo | `Application/Modules/Forms/Services/FormCatalogService.cs` · `AutomationSequenceTimelineServiceTests.cs` → Lectura desconocida o canal sin recibo no satisface no leído |
+| Pendiente · B6 (R) | B5 | `Application/Services/Notifications/NoticeFollowService.cs` · Aplicar elección por objeto, prioridad de baja y retiro al terminar relación | `Application/Modules/Forms/Services/FormCatalogService.cs` · `AutomationSequenceNoticeFollowServiceTests.cs` → Silenciar un ticket no cancela un tema institucional obligatorio |
+| Pendiente · B7 (R) | B6 | `Infrastructure/Modules/Automations/Persistence/Readers/SequenceDueReader.cs` · Buscar próximos pasos sin expandir años y reprogramar por generación de episodio | `Infrastructure/Persistence/Readers/RoleReader.cs` · `AutomationSequenceSequenceDueReaderTests.cs` → Dos réplicas y edición simultánea conservan una sola transición |
+| Pendiente · B8 (R) | B7 | `Infrastructure/Modules/Automations/Persistence/Configurations/AutomationSequenceConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros por destino. Separar la configuración del núcleo y la del módulo. Una migración por destino bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `AutomationSequenceMigrationTests.cs` → Ningún dato de Sur en listado, herramientas ni reporte |
+| Pendiente · B9 (R) | B8 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/AutomationSequenceIsolationTests.cs` · Ejecutar la misma operación visible, ajena y revocada en dos copias. Cubrir cierre, purga y exclusión de datos del perfil anterior | `LiveNoticesMultiCopyTests.cs` · `AutomationSequenceIsolationTests.cs` → Se conserva período confirmado y se cancelan pasos obsoletos |
+| Pendiente · B10 (R) | B9 | `Application/Modules/Automations/Services/AutomationSequenceReadSource.cs` · Aplicar la matriz de acciones de esta etapa. Separar fuentes, adaptadores y pruebas de exclusión humana. Actualizar el inventario MCP solo para capacidades efectivamente registradas | `RoleActionSource.cs` · `AutomationSequenceCapabilityTests.cs` → La ruta y el permiso coinciden con la operación y se rechaza el acceso revocado |
 
-**Carga en B1 y B2.** Limitar nodos, expansión, horizonte, repeticiones y coincidencias en pantalla. Persistir la próxima ocurrencia y resolver por rango, sin materializar años de agenda.
+**Datos bajo control de la migración.** `AutomationCalendars`, `AutomationSequences`, `AutomationEpisodes`, `AutomationInteractions`, `PersonalNoticeFollows`, `MemberNoticeFollows`. La primera tarea que use una tabla introduce su mapeo y lector mínimo en la misma unidad compilable. La tarea de persistencia integra las configuraciones, revisa el inventario de tablas, ejecuta la migración y compara el snapshot. Registrar sujetos en la exportación y el cierre y comprobar la purga también en organizaciones suspendidas.
 
-> Back N8. Usá docs/plans/2026-12-15-etapa-n8-secuencias.md y el contrato cerrado. Completá B1–B3 por caso de uso, con los límites de la spec. Hacé primero el test que falla, el cambio mínimo, el test dirigido y el build. Actualizá las fichas afectadas.
+**Trabajo con carga.** Limitar nodos, expansión, horizonte, repeticiones y coincidencias en pantalla. Persistir la próxima ocurrencia y resolver por rango, sin materializar años de agenda.
+
+**Paso entre versiones.** Publicar primero lectores de tipos y calendario. Representar la regla sencilla como una secuencia equivalente de un paso conservando episodio y claves anteriores. Validar paridad por simulación. Congelar secuencias incompatibles al revertir.
+
+> Back N8. Seguí docs/plans/2026-12-15-etapa-n8-secuencias.md con el contrato cerrado. Ejecutá B1 a B10 en orden. Hacé fallar el caso «Reprocesar la misma importación», implementá y comprobá «La clave estable evita nueva ocurrencia». Un test dirigido y el build por tarea. Conservá los límites de dependencias y la autoridad de cada capa.
 
 ## Front
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| F1 (R) | `src/modules/notifications/pages/NotificationSequencePage.tsx` y páginas hermanas por tablero. Patrón actual en `src/modules/forms/pages/CatalogsPage.tsx`. Selector de alcance, editor de pasos, manejo de calendario, simulación temporal y vínculos en áreas de origen. | `NotificationSequencePage.test.tsx` con datos del recorrido, permisos y foco. |
-| F2 (R) | Consultas tipadas, menú, acciones y traducciones del área. Integrar accesos existentes que llegan a esta pantalla. Usar `src/layouts/notifications/NotificationsPage.tsx` y `src/shared/api/liveNotices.test.ts` para cambios de contexto. | `NotificationSequenceAccess.test.tsx` con cambio de acceso, respuesta tardía, recurso perdido y versión anterior. |
-| F3 | Preparar scripts y JSON de verificación al implementar las escenas. | Validar datos ficticios, estados y navegación sin ejecutar la pasada entera. |
+Referencia real para estructura y estados en `src/modules/forms/pages/CatalogsPage.tsx`. El detalle funcional de cada fila está en [Pantallas](formularios/n8-secuencias.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
-> Front N8. Seguí docs/plans/2026-12-15-etapa-n8-secuencias.md y el lienzo aprobado. Cerrá F1–F3 con el cliente generado, casos de error y recorrido. Corré test dirigido, tsc -b y lint de lo tocado. No habilites funciones de otra etapa.
+| Tarea | Espera | Tablero y destino | Prueba de interacción |
+|---|---|---|---|
+| Pendiente · F1 (R) | K1 | `NT-Origenes` → `src/modules/automations/pages/AutomationOriginsPage.tsx` | `AutomationOriginsPage.test.tsx` · En teléfono describir el evento en lenguaje de negocio. Un módulo apagado retira sus orígenes y deja la revisión dependiente pausada. |
+| Pendiente · F2 (R) | F1 | `NT-Secuencia` → `src/modules/automations/pages/AutomationSequencePage.tsx` | `AutomationSequencePage.test.tsx` · En móvil un paso por tarjeta numerada. Mostrar ramas sin salida, referencias cruzadas y ciclo directo antes de publicar. Desconocido no equivale a no leído. |
+| Pendiente · F3 (R) | F2 | `NT-Calendario` → `src/modules/automations/pages/AutomationCalendarPage.tsx` | `AutomationCalendarPage.test.tsx` · En teléfono agenda cronológica. Ver hora faltante o repetida y día sin disponibilidad. Un cambio genera nueva revisión y no resucita períodos ejecutados. |
+| Pendiente · F4 (R) | F3 | `NT-Simulacion-Temporal` → `src/modules/automations/pages/TimelinePreviewPage.tsx` | `TimelinePreviewPage.test.tsx` · En teléfono lista vertical antes y después. Nunca enviar ni avanzar el cursor. Un cambio de permisos elimina la muestra. |
+| Pendiente · F5 (R) | F4 | `NT-Empresa` → `src/modules/automations/pages/CompanyAutomationsPage.tsx` | `CompanyAutomationsPage.test.tsx` · En teléfono confirmar contexto al cambiar de empresa. Una asignación revocada limpia la lista. Sin autoridad empresarial no aparece la delegación. |
+| Pendiente · F6 (R) | F5 | `NT-Seguimiento` → `src/shared/notifications/components/ObjectFollowing.tsx` | `ObjectFollowing.test.tsx` · En teléfono acción en menú del recurso. El silencio no bloquea comunicaciones obligatorias. Al retirar acceso desaparece la referencia y se cancela lo recuperable. |
+
+Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
+
+> Front N8. Tomá docs/plans/2026-12-15-etapa-n8-secuencias.md. Con K1 cerrado, resolvé F1 a F6 con los estados descritos en la spec. Mostrá cómo se verifica «En Norte editar un calendario y simular una secuencia. En Sur intentar abrirla. Repetir el caso al quitar permiso específico, al conservar AnyCompany y al reasignar el caso. Confirmar que la opción de catálogo usa ID estable.» con los datos de prueba. Corré prueba dirigida, tsc -b y lint de lo tocado. Registrá la entrada al recorrido sin repetir la verificación de la etapa.
 
 ## IA, reportes y MCP de la etapa
 
-notificationcalendars.create/edit/remove@1 y notificationsequences.edit@1. Acciones diferenciadas por empresa con requisito Company. org_notification_origins@1 y org_notification_timeline@1. Dataset por empresa solo tras filtro base. MCP consulta y guarda borradores dentro del alcance. No entregar el grafo al modelo como código.
+NT-Empresa prepara datos planos del borrador empresarial y NT-Seguimiento una preferencia propia. org_automation_origins y org_automation_timeline resuelven por origen. Dataset automation_steps por empresa autorizada, paso y salida. Los grafos, calendarios y condiciones complejas se preparan en el editor, con enlace desde la propuesta sin Items anidados.
 
-B3 y F2 contrastan con `/arquitectura-ia`, la [receta de acciones](../guides/agregar-una-accion-al-asistente.md) y la matriz común. Verificar lectura en `READ ONLY`, inventario de escrituras y denegación por permiso perdido.
+Guardados que se prueban con una propuesta tipada por acceso y recurso, cada uno con su versión separada.
+
+- `companyrules.create@1` → `POST /api/companies/{companyId}/automations/rules`
+- `companyrules.edit@1` → `PUT /api/companies/{companyId}/automations/rules/{id}`
+- `companyrules.remove@1` → `DELETE /api/companies/{companyId}/automations/rules/{id}`
+- `personalfollows.edit@1` → `PUT /api/me/notifications/follows/{id}`
+
+Usar `Application/Modules/Automations/Services/AutomationSequenceActionSource.cs` como destino de propuestas siguiendo `Application/Services/Roles/RoleActionSource.cs`. Implementar los writers dentro de `Api/Modules/Automations/` por recurso, con `Api/Modules/Forms/FormCatalogMcpWriter.cs` de referencia. Comparar el digest del pedido y reautorizar al reanudar.
+
+Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSource.cs`. Declarar filtros en la consulta base, dimensiones y medidas tipadas. Revisar `McpDocumentationTests`, `AssistantActionDeclarationTests` y `CapabilityCoverageTests`. Las rutas H de la spec llevan razón humana y exclusión comprobada sin elevar el máximo histórico.
 
 ## Revisión y cierre
 
-Catálogo cerrado de tipos registrados y combinaciones configurables. La delegación por empresa se propone para orígenes con autoridad explícita. Revisar el escenario de carga y los riesgos de aislamiento y efectos con [backlog](../backlog.md). Actualizar `docs/features/notificaciones.md`, las fichas de origen y los `AGENTS.md` afectados. Pasar la verificación al backlog al retirar este plan. E10 tiene que haber resuelto los requisitos de almacenamiento y transporte antes del uso productivo.
+**Alcance empresarial y precisión temporal.** Una respuesta, lectura, acuse y resolución son señales diferentes. Una lectura desconocida jamás dispara por sí sola una condición negativa. Revalidar el permiso de cada ámbito y el grafo de referencias completo incluidas las publicaciones anteriores. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, integraciones, Asistente y MCP, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
-## Verificación de la etapa N8
+## Verificación de la etapa n8-secuencias
+
+En Norte editar un calendario y simular una secuencia. En Sur intentar abrirla. Repetir el caso al quitar permiso específico, al conservar AnyCompany y al reasignar el caso. Confirmar que la opción de catálogo usa ID estable.
 
 Publicar y renombrar una opción sin duplicar. Probar Norte y Sur con una membresía revocada, filtro omitido y recurso transversal. Simular fin de mes, feriado, hora repetida, acuse tardío y un ciclo. Cancelar una secuencia tras corregir el caso.
 
-En el front preparar `scripts/test-e2e-real-n8.mjs`, `scripts/recorrido-usuario-n8.mjs`, `docs/design/recorridos/n8-secuencias.json` y `scripts/galeria-etapa-n8.mjs`. Cubrir NT-Origenes, NT-Secuencia, NT-Calendario, NT-Simulacion-Temporal, pares móviles, 1440, 390 y 320, con quiebre a 768. Aplicar [controles comunes](2026-12-15-notificaciones-verificacion.md), incluidos los permisos para proveedores reales.
+En el front, `scripts/test-e2e-real-n8.mjs` recorre los casos de [Cómo se cierra](formularios/n8-secuencias.md#cómo-se-cierra). `scripts/recorrido-usuario-n8.mjs` y `docs/design/recorridos/n8-secuencias.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n8.mjs` contrasta `NT-Origenes`, `NT-Secuencia`, `NT-Calendario`, `NT-Simulacion-Temporal`, `NT-Empresa`, `NT-Seguimiento` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 
-- **Usa de las anteriores.** [N7 · WhatsApp y conversaciones](2026-12-15-etapa-n7-whatsapp.md) y los requisitos de K0.
-- **Deja para las siguientes.** Catálogo de eventos, empresas y secuencias como base para [N9 · Asistente y servidor MCP](2026-12-15-etapa-n9-asistente-mcp.md).
+- **Usa de las anteriores.** [N7](2026-12-15-etapa-n7-whatsapp.md) · Canal de organización certificado y conversaciones enlazadas desde reglas o campañas sin motor de envío paralelo.
+- **Deja para las siguientes.** Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada. Consumidores directos [N9](2026-12-15-etapa-n9-asistente-mcp.md), [N11](2026-12-15-etapa-n11-canales.md).
 
 ## Cambios al contrato
 
 ## Para decidir
 
-La aprobación visual queda en Diseño. Ver [alcance de producto y decisiones](2026-12-15-notificaciones.md#decisiones-y-alcance).
+Las [siete decisiones de producto](2026-12-15-notificaciones.md#decisiones-y-alcance) están confirmadas. La validación visual pertenece al lienzo de esta tanda.

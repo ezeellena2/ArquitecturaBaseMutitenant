@@ -1,6 +1,6 @@
 # Entrega, escala y recuperación
 
-Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [Wolverine](../architecture/wolverine.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue define las garantías de entrega del [programa N1–N12](../plans/2026-12-15-notificaciones.md). Depende de la resolución de almacenamiento y transporte de E10.
+Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [Wolverine](../architecture/wolverine.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue define las garantías de entrega del [programa N0–N12](../plans/2026-12-15-notificaciones.md). Depende de la resolución de almacenamiento y transporte de E10.
 
 ## Tres registros distintos
 
@@ -75,10 +75,77 @@ Ante un pico de fallos, detener nuevas admisiones del canal afectado, conservar 
 
 Ver [matriz de pruebas y operación](../plans/2026-12-15-notificaciones-verificacion.md).
 
+## Cómo interviene cada control antes de salir (N3–N12)
+
+La decisión se toma con la hora efectiva, la revisión sellada y el contexto vigente. Una comparación desconocida, como la falta de evidencia de consentimiento, no autoriza una salida.
+
+| Orden | Control | Qué hacer si falla |
+|---|---|---|
+| 1 | Destino actual, autoridad, asignación, generación y barrera de traslado | Detener por mantenimiento sin gastar un intento de proveedor. |
+| 2 | Emisor habilitado, módulo, estado de organización y frenos aplicables | Registrar supresión o pausa según motivo. Mantener operativos retiro e identidad. |
+| 3 | Revisión, episodio, mandato, audiencia y visibilidad vigente del recurso | Invalidar la intención recuperable. No redirigir automáticamente. |
+| 4 | Vinculación, autorización del contacto, supresión transversal, destino y formato | Omitir o volver a revisión. Un retiro posterior invalida cualquier reserva de salida pendiente. |
+| 5 | Vigencia, calendario, silencio, agrupación y preferencia | Calcular el próximo instante autorizado. Vencer si queda fuera del plazo. |
+| 6 | Límite de frecuencia, saldo, cupo y reserva del costo máximo | Reservar de forma atómica por emisor, sujeto y ventana. Aplazar solo mientras sea admisible. |
+| 7 | Adaptador, proveedor, identidad de efecto y resultado previo | Recuperar aceptación o iniciar el primer intento permitido. Ante duda, conciliar. |
+
+La frecuencia se determina sobre la ventana de salida efectiva. Una previsión anterior al horario silencioso no reserva indefinidamente el cupo. Dos campañas de Delta comparten el límite del destinatario en Delta sin consultar el padrón de Bosque. Los topes se fijan en el panel con unidad, vigencia y ámbito. La reserva se confirma al conocer el resultado y se libera solo con evidencia compatible.
+
+### Varias señales para una misma persona
+
+**Agrupación de ráfagas.** Recibir varias actualizaciones del mismo expediente dentro de una ventana corta permite consolidarlas por emisor, asunto, episodio, destinatario y finalidad. La primera llegada fija el máximo de espera. Una actualización posterior no puede posponer indefinidamente la salida.
+
+**Resumen periódico.** Se determina por suscripción y día civil. Puede reunir asuntos distintos del mismo ámbito. Solo incorpora las referencias que aún se pueden consultar. Un aviso urgente no entra en el resumen si su finalidad exige entrega inmediata.
+
+**Interacción y seguimiento.** Las señales de visto, leído, acuse y resolución tienen productores distintos. Un canal sin evidencia de lectura devuelve desconocido. Seguir un objeto no supera una baja del canal. Silenciarlo afecta solo la comunicación que admite esa preferencia.
+
+### Proveedor alternativo y canal alternativo
+
+Primero se evalúan proveedores certificados del mismo canal. Solo después puede considerarse otro canal explícitamente incluido en la revisión. Cada intento revalida costo, remitente, autorización, vigencia y efecto. Una aceptación o una incertidumbre detienen ambas alternativas. Un escalamiento previsto para el caso de ausencia de acuse es otra obligación y conserva su propia condición de salida.
+
+| Canal | Aceptación que se puede registrar | Prueba de retiro o fallo |
+|---|---|---|
+| Campana | Entrada durable disponible para el período activo. SSE invita a consultar. | Miembro retirado antes de abrir y origen apagado. |
+| Correo | Aceptación técnica, rebote, queja y rechazo son resultados distintos. | Dominio suspendido, baja automática y queja posterior a aceptación. |
+| WhatsApp | Mensaje propio del módulo y eventos autenticados del proveedor. | Perder plantilla o vínculo, cierre de ventana y baja. |
+| Banda interna | Contenido autorizado con vencimiento y referencia de episodio. | Descartar no acusa ni resuelve. |
+| Push web | Instalación vinculada y señal sin datos privados. | Cambiar de cuenta entre señal y apertura. |
+| Push móvil | Instalación de app registrada y token rotado. | Probar pantalla bloqueada en teléfono y retirar dispositivo. |
+| SMS | Segmentos presupuestados, estado del proveedor y baja por el mecanismo del canal. | Un cambio de codificación que supera el presupuesto cancela admisión. |
+| Webhook | Evento versionado, autenticado y con identidad de repetición. | Destino retirado, respuesta tardía y evento repetido. |
+| Chat | Espacio y canal de equipo previamente registrados. | Una pérdida de pertenencia deja el destino fuera del conjunto elegible. |
+
+### Correo masivo, quejas y bajas
+
+Separar credenciales y capacidad de códigos e invitaciones, avisos operativos y campañas. Exigir identidad de remitente comercial verificada, control de costo y confirmación de autenticación del dominio antes de habilitar el tráfico. Para actualizaciones del mismo incidente, conservar referencias de hilo solo cuando coincidan audiencia autorizada, emisor y destinatario y el canal lo permita.
+
+La pantalla de preferencias permite gestionar el contacto. La baja de un clic para clientes de correo usa otro POST conforme al [RFC 8058](https://www.rfc-editor.org/rfc/rfc8058.html). La política de [Gmail para remitentes](https://support.google.com/a/answer/81126?hl=en) distingue tráfico masivo y mensajes de marketing o suscripción. Probar por separado apertura automática de un GET, confirmación manual y baja automática repetida. Ninguna prueba de retiro se incluye en trazas, registros de proxy ni analítica.
+
+En Argentina, el control previo de publicidad incluye revisar el artículo 27 de la [Ley 25.326](https://www.argentina.gob.ar/normativa/nacional/64790/actualizacion) y el aviso y mecanismo de retiro de la [Disposición 4/2009](https://www.argentina.gob.ar/normativa/nacional/disposici%C3%B3n-4-2009-151221/texto). El responsable del canal debe validar aplicabilidad, textos, vigencia y jurisdicción antes de habilitarlo. Una certificación técnica no acredita por sí misma cumplimiento jurídico.
+
+| Evento autenticado | Decisión |
+|---|---|
+| Rebote temporal | Guardar motivo y consultar estado del proveedor. Reintentar solo con certeza de que corresponde, dentro del plazo. |
+| Destino inválido permanente | Suprimir el destino afectado. Exigir evidencia para una dirección nueva. |
+| Queja o retiro | Bloquear admisiones compatibles y propagar la supresión aun con módulo suspendido. |
+| Duplicado o señal fuera de orden | Comprobar identidad y conservar la evidencia más completa sin revertir una baja. |
+| Resultado contradictorio | Separar la entrega para conciliación y mantener la reserva que siga sin confirmarse. |
+
+## Guía de incidente y recuperación (N12)
+
+1. Abrir el diagnóstico con una referencia opaca y confirmar la fase afectada. Distinguir demora de origen, cola, receptor y proveedor.
+2. Aplicar el freno de menor alcance suficiente. Una suspensión de organización y otra del proveedor pueden coexistir. Levantar una no elimina la otra.
+3. Identificar obligaciones sin admitir, reservadas, inciertas y aceptadas. Preservar recibos y claves. En restauración, aislar primero la copia antigua y cambiar linaje.
+4. Conciliar asignación y posición, restaurar retiros posteriores al respaldo y obtener evidencia del proveedor. Eliminar la incertidumbre o mantener cerrado el subconjunto afectado.
+5. Validar lectura, permisos y cupo en un tramo controlado. Comparar efectos únicos y costo por moneda con el período esperado. Reabrir por bloques solo con motivo, permisos e identidad comprobados.
+6. Detener otra vez si reaparece la causa. Registrar tiempo de detección, alcance, recuperación y campos pendientes sin publicar contenido personal.
+
+El panel distingue población seleccionada, elegibles, exclusiones, admisiones, aceptaciones, entregas confirmadas, incertidumbres y acuses. La cobertura de un incidente usa organizaciones objetivo como denominador. La tasa de entrega confirmada identifica los canales que reportan entrega. El costo reservado no se suma al costo consumido de la misma obligación. Una comparación de dos audiencias pequeñas no debe revelar a un contacto.
+
 ## Carpetas
 
 `Application/Services/Messaging/` administra el despacho. `Infrastructure/Notifications/` implementa los avisos en vivo y `Infrastructure/Queues/` reúne el transporte. La ubicación definitiva de los nuevos registros depende del inventario de E10-H.
 
 ## Lo verifica
 
-`LiveNoticesMultiCopyTests` comprueba los avisos en vivo. `ConnectionBudgetTests` y `QueuedMessageFairnessArchitectureTests` controlan restricciones de infraestructura. Las nuevas pruebas de entrega, corte y traslado están especificadas en los planes de N1–N12.
+`LiveNoticesMultiCopyTests` comprueba los avisos en vivo. `ConnectionBudgetTests` y `QueuedMessageFairnessArchitectureTests` controlan restricciones de infraestructura. Las nuevas pruebas de entrega, corte y traslado están especificadas en los planes de N0–N12.

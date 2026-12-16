@@ -1,6 +1,6 @@
 # Verificación y reglas del Centro de avisos
 
-**Estado:** insumo · se retira cuando los controles estén en los tests, fichas y verificaciones de [N1–N12](2026-12-15-notificaciones.md).
+**Estado:** insumo · se retira cuando los controles estén en los tests, fichas y verificaciones de [N0–N12](2026-12-15-notificaciones.md).
 
 ## Control antes de empezar
 
@@ -44,6 +44,47 @@ La carga siguiente es sintética. Los límites de negocio se leen del panel de P
 ### Criterio de salida
 
 Cero fugas entre accesos, dobles efectos admitidos por la misma identidad, salidas nuevas tras revocación comprobada, avances de cursor sobre páginas incompletas y reintentos ciegos de inciertos. Cada intención queda explicada por estado vigente, cancelación, supresión, vencimiento, resultado o revisión pendiente. Un proveedor sin prueba real autorizada figura pendiente de certificación.
+
+## Pruebas integrales del programa
+
+Preparar áreas, organizaciones, miembros, contactos con y sin cuenta, empresas y proveedores ficticios independientes. Cada escenario tiene una variación positiva y otra de exclusión. Las cantidades son datos de laboratorio, no límites incorporados al producto. No se envían pruebas masivas reales.
+
+| Caso | Preparación y acción | Resultado a contrastar |
+|---|---|---|
+| 1 · Comunicado B2B | Seleccionar 5.000 organizaciones entre activas, suspendidas y cerradas. Una sin responsable, una dedicada en traslado y otra sin suscripción. Actualizar el incidente. | Objetivos únicos, estados explicables, acuse por organización. No incluir altas posteriores, miembros de otras organizaciones ni detalles privados en cobertura. Mantenimiento ordinario omitido durante suspensión. |
+| 2 · Decisión en el plazo | Poner una demora ficticia de 48 h, avanzar el reloj y ejecutar Forms y escalamiento en dos réplicas en ambos órdenes. | El cierre primero descarta el aviso. La admisión primero obliga a revalidar antes de emitir. Lo ya aceptado se contabiliza una sola vez. |
+| 3 · Campaña B2C | Preparar 100.000 contactos, cambiar un destino, retirar autorizaciones y simular caída, rebote, queja y señal tardía. | Corte materializado por páginas, exclusiones verificables y ningún alta tardía. Reserva y consumo por moneda. No usar el perfil de acceso como alternativa. |
+| 4 · Propuesta e integración | Confirmar una campaña preparada por el Asistente. Con otra credencial modificar el segmento o una plantilla referenciada y repetir la solicitud. | La revisión aprobada no se modifica en el lugar. El nuevo contenido vuelve a autorización y el mandato original no ejecuta la ampliación. |
+| 5 · Fuente remota | Consultar vencimientos por ambos túneles con posición estable. Cortar en la página dos, repetir registros y devolver una página truncada. | Sin históricos al crear línea base. Posición conservada al último lote completo, sin cierre por vacío técnico ni efecto repetido al volver. |
+| 6 · Cambio de destino | Mudar una organización con obligaciones abiertas, aceptación sin respuesta y baja posterior al respaldo. Intentar escribir desde la versión vieja. | Barrera y generación rechazan escritura obsoleta. Reconciliar por identidad, impedir envíos inciertos y propagar retiros antes de abrir. |
+| 7 · Una cuenta, cinco relaciones | Tres organizaciones laborales, dos relaciones como cliente. Cambiar de acceso con SSE abierto, caché caliente, un aviso guardado y una respuesta en vuelo. | Invalidación selectiva. Sin referencias del acceso anterior en título, contador, búsqueda, detalle o retorno. Nueva membresía no hereda el período anterior. |
+| 8 · Escala | Modelar diez réplicas, provocar pérdida de Redis y desconectar el consumidor después de iniciar la entrega. Ejecutar solo en topología presupuestada. | Sin locks locales autoritativos. Diferenciar desconexión recuperable de terminación del host. Reponer señales sin repetir una llamada incierta ni agotar el pool común. |
+| 9 · Suscripción | Suspender y cancelar con campañas, resúmenes y observaciones activas. Recibir una baja en ese intervalo y volver a contratar. | El núcleo sigue atendiendo preferencias y bajas. Solo vuelve lo retenido, en pausa. Revalidar credenciales, alcance y vigencia. Cero disparos históricos. |
+| 10 · Extensión | Registrar Soporte ficticio, una respuesta pública y una interna. Simular dos versiones, un canal sin recibos y retirar la extensión. | Solo la respuesta autorizada produce hecho. Evaluador intacto, sin opción de lectura no soportada ni referencias duras al módulo. |
+
+### Modelo de capacidad y evidencia antes de habilitar
+
+1. Para cada combinación de 100, 1.000 y 10.000 organizaciones, registrar proporción activa, distribución de tamaño, eventos por segundo y objetivos por evento. Incluir un emisor con un millón de obligaciones acumuladas y otro con una sola. Repetir en historial corto y plurianual con estadísticas e índices actualizados.
+2. Estimar demanda por canal como suma de hechos multiplicados por elegibles y probabilidad de elección de ese canal. Medir el ahorro real por agrupación. Separar candidatos, efectos admitidos, llamadas y recibos. Una reentrega del broker no incrementa por sí sola la cuenta de mensajes enviados.
+3. Para una cola con entrada estable y capacidad superior, estimar el tiempo de vaciado dividiendo pendientes por la diferencia entre tasas de salida y entrada. Cuando la salida no supera la entrada, frenar nuevas admisiones de menor prioridad. Evitar prometer una fecha de recuperación imposible.
+4. Por servidor sumar los máximos de pools de ambas versiones, conexiones fuera de pool, escuchas, locks y plazas de operación. Contrastar con el límite del entorno y su margen. No extrapolar el perfil B1ms a más réplicas o a otra cantidad de destinos.
+5. Tomar una sola línea base con reloj y proveedor controlados. Separar p95 de planificación, admisión y respuesta del proveedor. Fijar SLO por familia y horario operativo antes de la prueba. Para recuperación acordar RPO por clase de datos y RTO por servicio. Rechazar el corte cuando falte presupuesto aprobado o evidencia reproducible.
+
+| Evidencia requerida | Responsable | Motivo de bloqueo |
+|---|---|---|
+| Curva de demanda, capacidad y espera del emisor pequeño | Mensajería | Atraso creciente con carga sostenida, falta de progreso entre organizaciones o falta de reserva para identidad. |
+| Consultas por aviso y reconexión de SSE | API y datos | Acceso revocado que sigue recibiendo datos o agotamiento del pool en reconexión. |
+| Duración de traslado y restauración, posiciones y diferencias | E10-H y operación | Datos fuera del RPO, RTO incumplido, linaje antiguo habilitado o retiro posterior sin conciliar. |
+| Aceptación e incertidumbre por canal | Responsable del adaptador | Recibo duplicado que cobra dos veces, ausencia de salida ante incertidumbre o alternativa ciega. |
+| Costo y ritmo por moneda, alcance y finalidad | Plataforma y organización | Desvío del presupuesto, emisor sin verificar o cargo repetido por un mismo efecto. |
+| Accesibilidad y tamaño de entrada | Front | Afectar teclado, lector, foco y anchos. Medir el conjunto de Inicio Business con el presupuesto vigente de `tamano.mjs`, sin asumir que una página futura ya lo excede. |
+
+### Comprobación del arnés antes de declarar un verde
+
+- Verificar el archivo que devuelve `leerSpec` para cada plan, incluida la selección negativa donde falta su cabecera. Cada resultado contiene su propio plan y su spec. Confirmar con `rutaApi` que el índice reconoce el verbo y el camino de cada fila.
+- Contar por separado detección automática, ejecución del lector y pruebas de conducta. `alinear-etapas` usa hoy especificaciones numéricas. El soporte de las N en índices, edades, cierre y controles de 501 queda en N0. Un resultado vacío de ese detector no acredita las nuevas etapas.
+- Contrastar cada `F` con la escena y los estados móviles, y cada `B` con archivo, orden de espera y caso dirigido. Comparar `H` y `L` de Business con las categorías HTTP exactas. Las rutas `W` requieren acción y writer. `A` jamás se expone a una credencial.
+- El montaje del sitio verifica cuatro páginas de Notificaciones y navegación a los Markdown de trabajo. El [registro de 54 puntos](2026-12-16-notificaciones-trazabilidad.md) vincula decisión, entrega y prueba. El [contrato de extensión](2026-12-15-notificaciones-contratos.md) conserva las fronteras compartidas.
 
 ## Cómo correr cada etapa
 

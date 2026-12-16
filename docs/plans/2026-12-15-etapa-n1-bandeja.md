@@ -1,63 +1,124 @@
 # N1 · Bandeja e historial del núcleo
 
-**Estado:** pendiente · [Spec](formularios/n1-bandeja.md) · [Orden de desarrollo](2026-12-15-notificaciones.md)
+**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+
+**Spec:** [n1-bandeja.md](formularios/n1-bandeja.md)
+
+**Resultado exigido.** Lectura propia en dos accesos, ciclo de membresía y actualización desde otra copia.
+
+**Escenario de entrega.** Una persona que vuelve a la misma organización conserva su cuenta y comienza otro período de avisos. Solo la transición válida produce entrada y el otro intento devuelve conflicto.
 
 ## Forma de trabajo
 
-[Modo rápido](../guides/conducir-una-etapa.md). Programar contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos dirigidos, última revisión y cierre dejan **Código listo**. Luego `verificar-etapa.js` sobre el corte mientras se desarrolla la siguiente. Sin puerta adicional. Cada fila sigue la [matriz de pruebas](2026-12-15-notificaciones-verificacion.md). (R) señala revisión adversarial.
+[Conductor](../guides/conducir-una-etapa.md) en modo rápido. Programar primero el contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos individuales, última revisión y cierre dejan **Código listo**. La verificación sobre el corte da el segundo hito. Cada fila indica qué commit espera. El orden interno es conservador para evitar que dos tareas compartan archivos o migración. Back y front pueden avanzar en paralelo después de K1. (R) exige revisión adversarial en el cierre.
+
+### Referencias que se contrastan al arrancar
+
+- `Domain/Tenancy/Member.cs`
+- `Application/Services/Invitations/InvitationIssuer.cs`
+- `Application/Services/Notifications/NotificationService.cs`
+- `Application/Modules/Forms/Services/FormApprovalService.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Identity/NotificationReadsMigrationTests.cs`
+
+Rutas de producción del back relativas a `src/ArquitecturaBaseMultitenant.<capa>`. Las del front son relativas a su repositorio. Cada ruta de destino es una previsión. Mantener el archivo existente cuando corresponda y colocar tests de dominio, aplicación, integración o arquitectura en su proyecto. El test específico indicado en la tabla se crea o amplía con el comportamiento de la última columna.
 
 ## Contrato
 
-- [ ] **K0 · Lo que dejó la etapa anterior.** E10-H con destino personal, operativo, bajas y RLS resueltos. Confirmar contrato de campana, límite 50 y eventos de decisión de Forms. Confrontar `Application/Services/Notifications/NotificationService.cs` y `src/layouts/notifications/NotificationsPage.tsx` con los [tableros solicitados](2026-12-15-notificaciones-diseno.md). Confirmar la aprobación de NT-Bandeja, NT-Preferencias y sus variantes antes de programar.
-- [ ] **K1 (R).** Publicar los [verbos, cuerpos, errores y permisos](formularios/n1-bandeja.md#contrato) según [contrato común](2026-12-15-notificaciones-contratos.md) en `Api/Contracts/Notifications/NotificationEntryContracts.cs` y `Api/Controllers/Notifications/NotificationEntryController.cs`. Separar controllers por acceso y capacidad. Modelo de borde en `Api/Controllers/Account/NotificationsController.cs`. Probar `NotificationEntryContractTests.cs`, OpenAPI y `npm run contracts` en el front. Ejemplos de éxito y error disponibles para ambos carriles.
+### K0 · Lo que dejaron las etapas anteriores (R) · pendiente
 
-> Contrato N1. Leé docs/plans/2026-12-15-etapa-n1-bandeja.md, la spec y las fichas. Comprobá K0 y anotá las diferencias. Cerrá K1 con ejemplos y contratos generados. Avisá qué operaciones y tipos pueden consumir ambos carriles.
+N0 resuelve las parejas. Inventariar accesos, altas y reingresos, destino híbrido de cada tabla, cierre y baja, tarea de Forms y autorización actual de campana. Conservar la lista de 50 y la ruta antigua de leído.
+
+- Contrastar el caso «Una persona que vuelve a la misma organización conserva su cuenta y comienza otro período de avisos.» con las fuentes, los [datos y la conducta](formularios/n1-bandeja.md#datos). Resolver antes de dividir el trabajo los tipos, dueños y permisos de cada referencia.
+- Cotejar con el [pedido de Diseño](2026-12-15-notificaciones-diseno.md) los 3 elementos de esta tanda y sus pares en teléfono. Comprobar el tablero aprobado, estado alternativo y regreso desde cada enlace. Solo se programa la pantalla aprobada.
+- **Riesgo a resolver.** La fila Member y JoinedAtUtc permanecen al volver. Capturar MembershipPeriodId desde la autoridad de membresía, nunca del cliente. Cerrar el período previo antes de abrir otro. Suspender oculta, la baja termina. Revalidar al abrir y al entregar.
+
+### K1 · Espera K0 (R) · pendiente
+
+Publicar las **11 operaciones** del [contrato de la spec](formularios/n1-bandeja.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+
+| Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
+|---|---|---|
+| `Api/Controllers/Account/SharedNoticeHistoryController.cs` | 7 · `propio+Platform`, `propio` | Preservar cliente anterior y no dar a Platform el historial nuevo. |
+| `Api/Controllers/Account/PersonalNoticeHistoryController.cs` | 2 · `propio` | Un usuario con dos accesos conserva el estado personal. |
+| `Api/Controllers/Account/BusinessSelfNoticeHistoryController.cs` | 2 · `propio` | Miembro activo sin rol de administración y credencial sin persona. |
+
+Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `NoticeHistoryContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Solo la transición válida produce entrada y el otro intento devuelve conflicto.**
+
+> Contrato N1. Tomá docs/plans/2026-12-15-etapa-n1-bandeja.md. Completá K0 y K1. Comprobá en particular «Aprobación en una copia y rechazo en otra». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+
+### Límites físicos de esta entrega
+
+La campana sigue en Account. Los nuevos contenedores de página se montan desde cada área, sin agrandar el paquete inicial. Forms implementa su publicación y autorización en su módulo. Las dos proyecciones de N1 se configuran por separado.
 
 ## Back
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| B1 (R) | `Application/Services/Notifications/NotificationEntryService.cs` y su interfaz. Modelo real en `Application/Services/Notifications/NotificationService.cs`. Hacer la transición en Forms y resolver en lote la visibilidad actual. Implementar resumen, historial, preferencias y marcas con compatibilidad del lector anterior. | `NotificationEntryServiceTests.cs`. Probar la transición permitida, la denegada y la repetida. |
-| B2 (R) | `Infrastructure/Persistence/` y configuraciones de los [datos](formularios/n1-bandeja.md#datos) por destino. Agregar migración, RLS, vigencia y cierre. Tomar `NotificationReadsMigrationTests.cs` y `LiveNoticesMultiCopyTests.cs` como referencias de integración. | `NotificationEntryIsolationTests.cs` y `NotificationEntryConcurrencyTests.cs` con dos copias y versiones. |
-| B3 (R) | `Application/Resources/` y catálogo de permisos por acceso. Integrar acciones, lectores y cobertura de la sección IA. | `NotificationEntryCapabilityTests.cs`. Revocar acceso entre descubrimiento y ejecución. |
+| Estado y tarea | Espera | Destino y cambio | Referencia y prueba dirigida |
+|---|---|---|---|
+| Pendiente · B1 (R) | K1 | `Domain/Tenancy/Member.cs` · Incorporar rotación de período en alta y reingreso, separada de JoinedAtUtc. Cubrir invitación, baja, suspensión y cierre | `Domain/Authorization/Role.cs` · `NoticeHistoryMemberTests.cs` → Reinvitar la misma fila asigna otro período sin reescribir la fecha histórica |
+| Pendiente · B2 (R) | B1 | `Domain/Notifications/MemberNoticeEntry.cs` · Separar PersonalNoticeEntry y marcas personales de una tarea viva. Vigencia y guardado independientes | `Domain/Authorization/Role.cs` · `NoticeHistoryMemberNoticeEntryTests.cs` → Guardar no amplía plazo y dos leídos son equivalentes |
+| Pendiente · B3 (R) | B2 | `Application/Services/Notifications/NoticePeriodService.cs` · Resolver período por sesión y generación y cerrar acceso previo en el flujo de invitaciones. Rechazar caché obsoleta | `Application/Services/Notifications/NotificationService.cs` · `NoticeHistoryNoticePeriodServiceTests.cs` → El trabajo de un período cerrado no se entrega tras reingreso |
+| Pendiente · B4 (R) | B3 | `Application/Modules/Forms/Services/FormApprovalService.cs` · Publicar hecho mínimo de decisión junto a la transición mediante puerto. Incluir origen y actor humano permitido sin motivo privado | `Application/Services/Notifications/NotificationService.cs` · `NoticeHistoryFormApprovalServiceTests.cs` → Rollback no deja entrada, repetición de decisión no duplica |
+| Pendiente · B5 (R) | B4 | `Application/Services/Notifications/NoticeHistoryService.cs` · Separar consulta por cursor de detalle. Agrupar reautorización por origen y limitar páginas de relleno | `Application/Services/Notifications/NotificationService.cs` · `NoticeHistoryServiceTests.cs` → Página de invisibles conserva continuación sin total oculto |
+| Pendiente · B6 (R) | B5 | `Application/Services/Notifications/NotificationService.cs` · Mantener semántica de campana y POST anterior. Resolver por clase, priorizar pendientes, completar novedades e invalidar tema | `Application/Services/Notifications/NotificationService.cs` · `NoticeHistoryNotificationServiceTests.cs` → Cliente viejo ignora tipo nuevo y puede marcar una entrada visible |
+| Pendiente · B7 (R) | B6 | `Application/Services/Notifications/NoticePreferenceService.cs` · Separar preferencia y marcado en NoticeMarkService. Guardar en ámbito actual y refrescar por generación | `Application/Services/Notifications/NotificationService.cs` · `NoticeHistoryNoticePreferenceServiceTests.cs` → Desactivar el resumen no oculta historial ni cambia otro perfil |
+| Pendiente · B8 (R) | B7 | `Infrastructure/Persistence/Readers/NoticeHistoryReader.cs` · Proyectar por titular y período antes de ordenar. Usar índice de fecha e Id y purga acotada por destino | `Infrastructure/Persistence/Readers/RoleReader.cs` · `NoticeHistoryReaderTests.cs` → Mismo instante y dos páginas sin pérdidas, consulta acotada al duplicar historial |
+| Pendiente · B9 (R) | B8 | `Infrastructure/Persistence/Configurations/NoticeHistoryConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros por destino. Separar la configuración del núcleo y la del módulo. Una migración por destino bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `NoticeHistoryMigrationTests.cs` → Solo la transición válida produce entrada y el otro intento devuelve conflicto |
+| Pendiente · B10 (R) | B9 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/NoticeHistoryIsolationTests.cs` · Ejecutar la misma operación visible, ajena y revocada en dos copias. Cubrir cierre, purga y exclusión de datos del perfil anterior | `LiveNoticesMultiCopyTests.cs` · `NoticeHistoryIsolationTests.cs` → El listado se invalida y no conserva el asunto |
+| Pendiente · B11 (R) | B10 | `Application/Services/Notifications/NoticeHistoryActionSource.cs` · Aplicar la matriz de acciones de esta etapa. Separar fuentes, adaptadores y pruebas de exclusión humana. Actualizar el inventario MCP solo para capacidades efectivamente registradas | `RoleActionSource.cs` · `NoticeHistoryCapabilityTests.cs` → La ruta y el permiso coinciden con la operación y se rechaza el acceso revocado |
 
-**Carga en B1 y B2.** Filtrar por propietario antes del cursor y reautorizar por lotes. Acotar el trabajo aunque haya páginas enteras invisibles y devolver continuación sin revelar cuántas se descartaron.
+**Datos bajo control de la migración.** `MembershipPeriods`, `PersonalNoticeEntries`, `MemberNoticeEntries`, `PersonalNoticePreferences`, `MemberNoticePreferences`. La primera tarea que use una tabla introduce su mapeo y lector mínimo en la misma unidad compilable. La tarea de persistencia integra las configuraciones, revisa el inventario de tablas, ejecuta la migración y compara el snapshot. Registrar sujetos en la exportación y el cierre y comprobar la purga también en organizaciones suspendidas.
 
-> Back N1. Usá docs/plans/2026-12-15-etapa-n1-bandeja.md y el contrato cerrado. Completá B1–B3 por caso de uso, con los límites de la spec. Hacé primero el test que falla, el cambio mínimo, el test dirigido y el build. Actualizá las fichas afectadas.
+**Trabajo con carga.** Filtrar por propietario antes del cursor y reautorizar por lotes. Acotar el trabajo aunque haya páginas enteras invisibles y devolver continuación sin revelar cuántas se descartaron.
+
+**Paso entre versiones.** Partir de una copia anterior con un miembro activo. Abrir el período inicial una única vez, sin reconstruir decisiones privadas del pasado. Poner los lectores antes del primer evento nuevo. La reversión detiene la proyección y deja operativa la campana original.
+
+> Back N1. Seguí docs/plans/2026-12-15-etapa-n1-bandeja.md con el contrato cerrado. Ejecutá B1 a B11 en orden. Hacé fallar el caso «Recibir la novedad 51 y guardarla desde el historial», implementá y comprobá «La campana conserva 50 y el cursor recupera la entrada sin doble marca». Un test dirigido y el build por tarea. Conservá los límites de dependencias y la autoridad de cada capa.
 
 ## Front
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| F1 (R) | `src/layouts/notifications/NotificationHistoryPage.tsx` y páginas hermanas por tablero. Patrón actual en `src/layouts/notifications/NotificationsPage.tsx`. Separar atención y novedades. Mantener el foco al guardar, recargar desde SSE y vaciar datos al cambiar de acceso. | `NotificationHistoryPage.test.tsx` con datos del recorrido, permisos y foco. |
-| F2 (R) | Consultas tipadas, menú, acciones y traducciones del área. Integrar accesos existentes que llegan a esta pantalla. Usar `src/layouts/notifications/NotificationsPage.tsx` y `src/shared/api/liveNotices.test.ts` para cambios de contexto. | `NotificationEntryAccess.test.tsx` con cambio de acceso, respuesta tardía, recurso perdido y versión anterior. |
-| F3 | Preparar scripts y JSON de verificación al implementar las escenas. | Validar datos ficticios, estados y navegación sin ejecutar la pasada entera. |
+Referencia real para estructura y estados en `src/layouts/notifications/NotificationsPage.tsx`. El detalle funcional de cada fila está en [Pantallas](formularios/n1-bandeja.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
-> Front N1. Seguí docs/plans/2026-12-15-etapa-n1-bandeja.md y el lienzo aprobado. Cerrá F1–F3 con el cliente generado, casos de error y recorrido. Corré test dirigido, tsc -b y lint de lo tocado. No habilites funciones de otra etapa.
+| Tarea | Espera | Tablero y destino | Prueba de interacción |
+|---|---|---|---|
+| Pendiente · F1 (R) | K1 | `NT-Bandeja` → `src/shared/notifications/components/NotificationHistory.tsx` | `NotificationHistory.test.tsx` · S-082 sale del resumen, sigue localizable y se puede guardar. En teléfono mostrar asunto, fecha y menú de fila. Ante 404 retirar la fila. Una fuente caída muestra cobertura parcial y reintento sin borrar el resto. |
+| Pendiente · F2 (R) | F1 | `NT-Preferencias` → `src/shared/notifications/components/NoticePreferences.tsx` | `NoticePreferences.test.tsx` · Alternar en Personal no modifica Delta. En móvil la explicación precede al control. Conflicto ofrece «Ver lo nuevo» y mantiene el valor aún no aplicado. |
+| Pendiente · F3 (R) | F2 | `NT-Abrir` → `src/shared/notifications/components/NoticeReturn.tsx` | `NoticeReturn.test.tsx` · Probar desde Bosque un vínculo de Delta en teléfono. Cancelar devuelve a la sesión anterior. Vencido, inexistente y ajeno muestran la misma salida segura. Nunca mostrar el asunto antes de autorizar. |
+
+Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
+
+> Front N1. Tomá docs/plans/2026-12-15-etapa-n1-bandeja.md. Con K1 cerrado, resolvé F1 a F3 con los estados descritos en la spec. Mostrá cómo se verifica «Partir de 50 tareas actuales y una novedad adicional. Abrir desde el historial en teléfono, marcar desde cliente anterior, cambiar de acceso y revertir una decisión. Un enlace de vuelta conserva solo filtros autorizados.» con los datos de prueba. Corré prueba dirigida, tsc -b y lint de lo tocado. Registrá la entrada al recorrido sin repetir la verificación de la etapa.
 
 ## IA, reportes y MCP de la etapa
 
-notificationpreferences.edit@1 en NT-Preferencias → PUT U/preferences con requisito del acceso, acción independiente por acceso. Lectura propia exclusivamente humana. Ningún dataset nominal ni herramienta MCP personal. Marcar leído y guardar son estado de sesión.
+Propuesta de preferencia en NT-Preferencias por acceso, sin exponer datos de bandeja ni operaciones de sesión a credenciales. Leer y guardar son marcas del titular. Sin dataset de entradas personales.
 
-B3 y F2 contrastan con `/arquitectura-ia`, la [receta de acciones](../guides/agregar-una-accion-al-asistente.md) y la matriz común. Verificar lectura en `READ ONLY`, inventario de escrituras y denegación por permiso perdido.
+Guardados que se prueban con una propuesta tipada por acceso y recurso, cada uno con su versión separada.
+
+- `personalnoticepreferences.edit@1` → `PUT /api/me/notifications/preferences`
+
+Usar `Application/Services/Notifications/NoticeHistoryActionSource.cs` como destino de propuestas siguiendo `Application/Services/Roles/RoleActionSource.cs`. Las propuestas personales no tienen writer de credencial.
+
+Mantener la clasificación de escrituras compartidas con Business y el rechazo de credenciales sin identidad humana.
 
 ## Revisión y cierre
 
-Bandeja, historial y preferencias en núcleo. Las tareas pendientes conservan su autoridad original. Revisar el escenario de carga y los riesgos de aislamiento y efectos con [backlog](../backlog.md). Actualizar `docs/features/notificaciones.md`, las fichas de origen y los `AGENTS.md` afectados. Pasar la verificación al backlog al retirar este plan. E10 tiene que haber resuelto los requisitos de almacenamiento y transporte antes del uso productivo.
+**No ampliar el alcance de la campana.** La fila Member y JoinedAtUtc permanecen al volver. Capturar MembershipPeriodId desde la autoridad de membresía, nunca del cliente. Cerrar el período previo antes de abrir otro. Suspender oculta, la baja termina. Revalidar al abrir y al entregar. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, bandeja y fuentes de Forms, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
-## Verificación de la etapa N1
+## Verificación de la etapa n1-bandeja
+
+Partir de 50 tareas actuales y una novedad adicional. Abrir desde el historial en teléfono, marcar desde cliente anterior, cambiar de acceso y revertir una decisión. Un enlace de vuelta conserva solo filtros autorizados.
 
 Aprobar S-082 en otra copia, abrir el aviso 51, guardarlo y retirar el permiso. Probar rollback, lecturas simultáneas, ID de otra cuenta, fuente caída, reconexión SSE y reingreso con nueva membresía. Verificar que el cliente anterior no pierda avisos vivos.
 
-En el front preparar `scripts/test-e2e-real-n1.mjs`, `scripts/recorrido-usuario-n1.mjs`, `docs/design/recorridos/n1-bandeja.json` y `scripts/galeria-etapa-n1.mjs`. Cubrir NT-Bandeja, NT-Preferencias, pares móviles, 1440, 390 y 320, con quiebre a 768. Aplicar [controles comunes](2026-12-15-notificaciones-verificacion.md), incluidos los permisos para proveedores reales.
+En el front, `scripts/test-e2e-real-n1.mjs` recorre los casos de [Cómo se cierra](formularios/n1-bandeja.md#cómo-se-cierra). `scripts/recorrido-usuario-n1.mjs` y `docs/design/recorridos/n1-bandeja.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n1.mjs` contrasta `NT-Bandeja`, `NT-Preferencias`, `NT-Abrir` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 
-- **Usa de las anteriores.** E10, almacenamiento híbrido, catálogo comercial y fuentes de la campana de E21.
-- **Deja para las siguientes.** Bandeja e historial del núcleo como base para [N2 · Recordatorios y escalamientos](2026-12-15-etapa-n2-escalamientos.md).
+- **Usa de las anteriores.** [N0](2026-12-16-etapa-n0-cimientos.md) · Inventario N0–N12, claves alfanuméricas, lector de versiones y lienzo separado comprobables. Deja contratos de extensión, sin emisión.
+- **Deja para las siguientes.** Lectura propia en dos accesos, ciclo de membresía y actualización desde otra copia. Consumidores directos [N2](2026-12-15-etapa-n2-escalamientos.md).
 
 ## Cambios al contrato
 
 ## Para decidir
 
-La aprobación visual queda en Diseño. Ver [alcance de producto y decisiones](2026-12-15-notificaciones.md#decisiones-y-alcance).
+Las [siete decisiones de producto](2026-12-15-notificaciones.md#decisiones-y-alcance) están confirmadas. La validación visual pertenece al lienzo de esta tanda.

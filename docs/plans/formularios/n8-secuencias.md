@@ -4,29 +4,99 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Modules/Forms/Services/FormCatalogService.cs` y `src/modules/forms/pages/CatalogsPage.tsx` del front.
+1. [N7 · WhatsApp y conversaciones](n7-whatsapp.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [fechas-y-zonas](../../rules/fechas-y-zonas.md), [datos-de-referencia](../../rules/datos-de-referencia.md), [permisos](../../rules/permisos.md), [multitenancy](../../rules/multitenancy.md), [rendimiento](../../rules/rendimiento.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Modules/Forms/Services/FormCatalogService.cs`, `Application/Modules/Forms/Services/FormApprovalService.cs`, `src/modules/forms/pages/CatalogsPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Configurar reglas por alcance, múltiples pasos y condiciones tipadas. Sumar orígenes sin duplicar el lenguaje de reglas de Forms.
 
+El administrador de una empresa edita casos de su empresa sin conocer datos de otra.
+
+**Condición de seguridad.** Una respuesta, lectura, acuse y resolución son señales diferentes. Una lectura desconocida jamás dispara por sí sola una condición negativa. Revalidar el permiso de cada ámbito y el grafo de referencias completo incluidas las publicaciones anteriores.
+
 ## Pantallas
 
-`NT-Origenes`, `NT-Secuencia`, `NT-Calendario`, `NT-Simulacion-Temporal` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N8. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `NT-Origenes` | Reglas → Orígenes. Listar hechos disponibles, dueño, tipo de ámbito, campos, operadores y motivo de fin. Vincular al editor original de formulario o catálogo. | En teléfono describir el evento en lenguaje de negocio. Un módulo apagado retira sus orígenes y deja la revisión dependiente pausada. |
+| `NT-Secuencia` | Editor vertical de pasos. Agregar espera, condición, canal, referencia de plantilla, escalamiento y salida. Elegir leído, visto, acuse o respuesta solo si el canal lo acredita. Reordenar con teclado. | En móvil un paso por tarjeta numerada. Mostrar ramas sin salida, referencias cruzadas y ciclo directo antes de publicar. Desconocido no equivale a no leído. |
+| `NT-Calendario` | Definir zona, semana laboral, excepciones, cierre de mes y ventana flexible. Anticipar próximas fechas y mostrar el efecto en reglas dependientes. | En teléfono agenda cronológica. Ver hora faltante o repetida y día sin disponibilidad. Un cambio genera nueva revisión y no resucita períodos ejecutados. |
+| `NT-Simulacion-Temporal` | Elegir origen, ejemplo, fecha, zona y resultado del paso previo. Mostrar cronología propuesta y real, ajustes, motivo y freno por límite. Comparar revisiones. | En teléfono lista vertical antes y después. Nunca enviar ni avanzar el cursor. Un cambio de permisos elimina la muestra. |
+| `NT-Empresa` | Desde la empresa activa ver y administrar solo reglas con origen empresarial comprobado. Mostrar empresa en título y revisión. El selector no duplica permisos de toda la organización. | En teléfono confirmar contexto al cambiar de empresa. Una asignación revocada limpia la lista. Sin autoridad empresarial no aparece la delegación. |
+| `NT-Seguimiento` | En un recurso registrado elegir seguir, silenciar hasta una fecha o restablecer. Mostrar tema, canal opcional y precedencia frente a preferencias generales. | En teléfono acción en menú del recurso. El silencio no bloquea comunicaciones obligatorias. Al retirar acceso desaparece la referencia y se cancela lo recuperable. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `NT-Origenes` | `/automatizaciones/origenes` | `F1` · `AutomationOriginsPage.tsx` |
+| `NT-Secuencia` | `/automatizaciones/reglas/{id}/secuencia` | `F2` · `AutomationSequencePage.tsx` |
+| `NT-Calendario` | `/automatizaciones/calendarios/{id}` | `F3` · `AutomationCalendarPage.tsx` |
+| `NT-Simulacion-Temporal` | Panel en `/automatizaciones/reglas/{id}/secuencia` | `F4` · `TimelinePreviewPage.tsx` |
+| `NT-Empresa` | `/empresas/{companyId}/automatizaciones` | `F5` · `CompanyAutomationsPage.tsx` |
+| `NT-Seguimiento` | Acción del recurso de origen | `F6` · `ObjectFollowing.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- GET R/origins y /origins/{key}/fields → esquema permitido.
-- CRUD R/calendars {zone,week,exceptions}.
-- PUT R/rules/{id}/sequence {sourceRevision,scope,steps,calendarId,ends,version}.
-- POST R/rules/timeline {draft,example,range} → vista acotada. Variante E/rules con company.notifications.read/manage y permiso del origen.
-- Notifications.Sequence.Cycle (422), Notifications.Scope.Incompatible (422), Notifications.Calendar.NoOccurrence (422).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/organization/automations/origins` | B+ · `automations.read` | `scope?, search?, page` | 200 página de descriptores | `GET` |
+| `GET /api/organization/automations/origins/{key}/fields` | B+ · `automations.read` | `revision` | 200 campos,operadores,capacidades | `GET` |
+| `GET /api/organization/automations/calendars` | B+ · `automations.read` | `page` | 200 página de calendarios | `GET` |
+| `GET /api/organization/automations/calendars/{id}` | B+ · `automations.read` | — | 200 Calendar,version | `GET` |
+| `POST /api/organization/automations/calendars` | B+ · `automations.manage` | `name, zone, week, exceptions` | 201 calendario | `H` |
+| `PUT /api/organization/automations/calendars/{id}` | B+ · `automations.manage` | `name, zone, week, exceptions, version` | 200 versión | `H` |
+| `DELETE /api/organization/automations/calendars/{id}` | B+ · `automations.manage` | `version` | 204 sin uso | `H` |
+| `PUT /api/organization/automations/rules/{id}/sequence` | B+ · `automations.manage` | `sourceRevision, scope, steps, calendarId, ends, version` | 200 versión | `H` |
+| `POST /api/organization/automations/rules/timeline` | B+ · `automations.manage` | `draft, exampleRef, range` | 200 lista temporal acotada | `L` |
+| `GET /api/companies/{companyId}/automations/rules` | E+ · `company.automations.read` | `page, source?` | 200 página del ámbito | `GET` |
+| `GET /api/companies/{companyId}/automations/rules/{id}` | E+ · `company.automations.read` | — | 200 Rule,version | `GET` |
+| `POST /api/companies/{companyId}/automations/rules` | E+ · `company.automations.manage` | `sourceRef, name, templateRef` | 201 borrador | `W companyrules.create@1` |
+| `PUT /api/companies/{companyId}/automations/rules/{id}` | E+ · `company.automations.manage` | `name, templateRef, version` | 200 versión | `W companyrules.edit@1` |
+| `DELETE /api/companies/{companyId}/automations/rules/{id}` | E+ · `company.automations.manage` | `version` | 204 borrador | `W companyrules.remove@1` |
+| `PUT /api/companies/{companyId}/automations/rules/{id}/sequence` | E+ · `company.automations.manage` | `sourceRevision, steps, calendarId, ends, version` | 200 versión | `H` |
+| `POST /api/companies/{companyId}/automations/rules/{id}/submit` | E+ · `company.automations.manage` | `revision, reason, version` | 200 versión | `H` |
+| `POST /api/companies/{companyId}/automations/rules/{id}/pause` | E+ · `company.automations.manage` | `revision, reason, version` | 200 versión | `H` |
+| `POST /api/companies/{companyId}/automations/rules/timeline` | E+ · `company.automations.manage` | `draft, exampleRef, range` | 200 simulación de empresa | `L` |
+| `GET /api/me/notifications/follows/{id}` | C · `propio` | `origin` | 200 choice,mutedUntilUtc?,version | `GET` |
+| `GET /api/organization/me/notifications/follows/{id}` | B · `propio` | `origin` | 200 choice,mutedUntilUtc?,version | `GET` |
+| `PUT /api/me/notifications/follows/{id}` | C · `propio` | `origin, choice, mutedUntilUtc?, version` | 200 versión | `A personalfollows.edit@1` |
+| `PUT /api/organization/me/notifications/follows/{id}` | B · `propio` | `origin, choice, mutedUntilUtc?, version` | 200 versión | `H` |
+| `POST /api/companies/{companyId}/automations/rules/{id}/activate` | E+ · `company.automations.manage` | `revision, approvalRef, version` | 200 versión | `H` |
+| `POST /api/companies/{companyId}/automations/rules/{id}/resume` | E+ · `company.automations.manage` | `revision, approvalRef, version` | 200 versión | `H` |
+
+### Errores propios
+
+- `Notifications.Sequence.Cycle` · 422 por ciclo directo o indirecto
+- `Notifications.Scope.Incompatible` · 422 ante empresa sin autoridad
+- `Notifications.Calendar.NoOccurrence` · 422 si no existe fecha dentro del horizonte
+- `Notifications.Signal.Unsupported` · 422 cuando el canal no acredita el estado.
+
+**Calendar y Sequence.** La semana contiene tramos locales sin superposición. Las excepciones tienen fecha civil y tramos o cierre. Cada paso tiene identidad estable, tipo, condición, referencias de salida y final explícito. El autor de empresa presenta su revisión. La persona aprobadora debe estar habilitada en la organización y en la empresa de ese caso. La simulación devuelve pasos con hora prevista, efectiva y causa del ajuste.
 
 ## Datos
 
-NotificationCalendars y excepciones por fecha civil. Secuencia inmutable por revisión con StepKey estable y referencia de origen tipada. NotificationEpisodes identifica apertura y cierre. Índices por empresa, origen, episodio y próxima fecha. Al cambiar un calendario generar otra ocurrencia sin revivir las anteriores.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| T | `AutomationCalendars` | `CalendarId:g, Revision:i, Zone:k, Week:j, Exceptions:j, State:k` | Única calendario y revisión. Validar excepción por fecha |
+| T | `AutomationSequences` | `RuleId:g, Revision:i, CompanyId:g?, SourceRevision:i, CalendarRevision:i, Steps:j, Ends:j, Digest:h` | Única regla y revisión. Índice por empresa y vigencia |
+| T | `AutomationEpisodes` | `Origin:k, OriginId:g, EpisodeId:g, CompanyId:g?, OpenedAtUtc:t, ClosedAtUtc:t?, Generation:i` | Única apertura y cierre por hecho del origen |
+| T | `AutomationInteractions` | `EffectKey:h, Kind:k, EventRef:h, OccurredAtUtc:t, ReceivedAtUtc:t` | Única señal verificable por canal y emisor. Índice efecto y tipo |
+| P | `PersonalNoticeFollows` | `OwnerId:g, Origin:k, ObjectId:g, Choice:k, MutedUntilUtc:t?` | Única titular y objeto |
+| T | `MemberNoticeFollows` | `MembershipPeriodId:g, Origin:k, ObjectId:g, Choice:k, MutedUntilUtc:t?` | Única período y objeto. Depurar tras perder acceso |
+
+**Despliegue y reversión.** Publicar primero lectores de tipos y calendario. Representar la regla sencilla como una secuencia equivalente de un paso conservando episodio y claves anteriores. Validar paridad por simulación. Congelar secuencias incompatibles al revertir.
 
 **Carga y aislamiento.** Limitar nodos, expansión, horizonte, repeticiones y coincidencias en pantalla. Persistir la próxima ocurrencia y resolver por rango, sin materializar años de agenda.
 
@@ -38,11 +108,15 @@ NotificationCalendars y excepciones por fecha civil. Secuencia inmutable por rev
 
 3. Habilitar delegación por empresa solo en hechos con autoridad empresarial explícita. Roles organizacionales efectivos y asignaciones AnyCompany o SpecificCompany de la empresa concreta. Una lista de empresas del respondente no concede visibilidad. Una regla multialcance conserva proyecciones separadas. Exigir autorización sobre cada alcance al crear, editar y simular.
 
+### Orden de implementación
+
+El [plan de N8](../2026-12-15-etapa-n8-secuencias.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/AutomationSequence.cs` y termina la parte específica en `Infrastructure/Modules/Automations/Persistence/Readers/SequenceDueReader.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n8-secuencias.md#front).
+
 ## Acciones del asistente
 
-notificationcalendars.create/edit/remove@1 y notificationsequences.edit@1. Acciones diferenciadas por empresa con requisito Company. org_notification_origins@1 y org_notification_timeline@1. Dataset por empresa solo tras filtro base. MCP consulta y guarda borradores dentro del alcance. No entregar el grafo al modelo como código.
+NT-Empresa prepara datos planos del borrador empresarial y NT-Seguimiento una preferencia propia. org_automation_origins y org_automation_timeline resuelven por origen. Dataset automation_steps por empresa autorizada, paso y salida. Los grafos, calendarios y condiciones complejas se preparan en el editor, con enlace desde la propuesta sin Items anidados.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
@@ -50,7 +124,9 @@ N7 y módulos de Forms, catálogos y atención. Verificar permisos efectivos y l
 
 ## Decisiones tomadas
 
-Catálogo cerrado de tipos registrados y combinaciones configurables. La delegación por empresa se propone para orígenes con autoridad explícita. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-005, NOT-006, NOT-016, NOT-024, NOT-033, NOT-035, NOT-036, NOT-042, NOT-043, NOT-045, NOT-047.
 
 ## Fuera de esta etapa
 
@@ -60,8 +136,13 @@ Ejecución arbitraria de scripts o consultas SQL y atribuir propiedad de un regi
 
 Publicar y renombrar una opción sin duplicar. Probar Norte y Sur con una membresía revocada, filtro omitido y recurso transversal. Simular fin de mes, feriado, hora repetida, acuse tardío y un ciclo. Cancelar una secuencia tras corregir el caso.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Empresa Norte delegada | Omitir filtro de empresa y editar una regla de Sur | Ningún dato de Sur en listado, herramientas ni reporte |
+| Opción de catálogo cambia de nombre | Reprocesar la misma importación | La clave estable evita nueva ocurrencia |
+| Primer paso carece de evidencia de lectura | Evaluar condición de no leído | Rama desconocida explícita, sin concluir falta de lectura |
+| Fin de mes y feriado | Cambiar zona tras una ejecución y corregir el caso | Se conserva período confirmado y se cancelan pasos obsoletos |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N8 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

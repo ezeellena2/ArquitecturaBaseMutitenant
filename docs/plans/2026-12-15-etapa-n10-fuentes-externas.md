@@ -1,63 +1,125 @@
 # N10 · MCP saliente y bases externas
 
-**Estado:** pendiente · [Spec](formularios/n10-fuentes-externas.md) · [Orden de desarrollo](2026-12-15-notificaciones.md)
+**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+
+**Spec:** [n10-fuentes-externas.md](formularios/n10-fuentes-externas.md)
+
+**Resultado exigido.** Lectura externa declarada, entrada de hechos registrada y reanudación segura por posición y versión.
+
+**Escenario de entrega.** Un sistema externo observa un vencimiento. La regla se dispara después de confirmar el vínculo con un recurso local. Se mantiene la primera posición, se deduplica al volver y no se infiere baja por vacío.
 
 ## Forma de trabajo
 
-[Modo rápido](../guides/conducir-una-etapa.md). Programar contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos dirigidos, última revisión y cierre dejan **Código listo**. Luego `verificar-etapa.js` sobre el corte mientras se desarrolla la siguiente. Sin puerta adicional. Cada fila sigue la [matriz de pruebas](2026-12-15-notificaciones-verificacion.md). (R) señala revisión adversarial.
+[Conductor](../guides/conducir-una-etapa.md) en modo rápido. Programar primero el contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos individuales, última revisión y cierre dejan **Código listo**. La verificación sobre el corte da el segundo hito. Cada fila indica qué commit espera. El orden interno es conservador para evitar que dos tareas compartan archivos o migración. Back y front pueden avanzar en paralelo después de K1. (R) exige revisión adversarial en el cierre.
+
+### Referencias que se contrastan al arrancar
+
+- `Application/Modules/Integrations/Services/IntegrationCredentialService.cs`
+- `Application/Services/Capabilities/CapabilityInvoker.cs`
+- `Application/Modules/Integrations/Services/IntegrationCredentialExpiryNotificationSource.cs`
+- `tests/ArquitecturaBaseMultitenant.ArchitectureTests/ExternalWaitQueueTests.cs`
+
+Rutas de producción del back relativas a `src/ArquitecturaBaseMultitenant.<capa>`. Las del front son relativas a su repositorio. Cada ruta de destino es una previsión. Mantener el archivo existente cuando corresponda y colocar tests de dominio, aplicación, integración o arquitectura en su proyecto. El test específico indicado en la tabla se crea o amplía con el comportamiento de la última columna.
 
 ## Contrato
 
-- [ ] **K0 · Lo que dejó la etapa anterior.** N9. KAN-476 implementado y autorización explícita para observaciones programadas fuera del chat. KAN-477 con K0, ADR definitiva, dos túneles y lectura declarada habilitada. Hasta entonces, validar contratos con dobles y mantener cada conector real apagado. Confrontar `Application/Modules/Integrations/Services/IntegrationCredentialService.cs` y `src/modules/integrations/components/IntegrationCredentialEditor.tsx` con los [tableros solicitados](2026-12-15-notificaciones-diseno.md). Confirmar la aprobación de NT-Fuente-Externa, NT-Mapeo, NT-Sincronizacion y sus variantes antes de programar.
-- [ ] **K1 (R).** Publicar los [verbos, cuerpos, errores y permisos](formularios/n10-fuentes-externas.md#contrato) según [contrato común](2026-12-15-notificaciones-contratos.md) en `Api/Modules/Notifications/Contracts/NotificationObservationContracts.cs` y `Api/Modules/Notifications/Controllers/NotificationObservationController.cs`. Separar controllers por acceso y capacidad. Modelo de borde en `Api/Controllers/Account/NotificationsController.cs`. Probar `NotificationObservationContractTests.cs`, OpenAPI y `npm run contracts` en el front. Ejemplos de éxito y error disponibles para ambos carriles.
+### K0 · Lo que dejaron las etapas anteriores (R) · pendiente
 
-> Contrato N10. Leé docs/plans/2026-12-15-etapa-n10-fuentes-externas.md, la spec y las fichas. Comprobá K0 y anotá las diferencias. Cerrá K1 con ejemplos y contratos generados. Avisá qué operaciones y tipos pueden consumir ambos carriles.
+N9 para identidad y credenciales. Verificar por separado KAN-476 más autorización explícita de observación automática, y KAN-477 con su K0, ADR definitiva, lectura declarada y ambos modos de túnel. Para recepción entrante exigir emisor registrado y contrato sellado. Se ensaya con dobles hasta que cada familia esté autorizada.
+
+- Contrastar el caso «Un sistema externo observa un vencimiento. La regla se dispara después de confirmar el vínculo con un recurso local.» con las fuentes, los [datos y la conducta](formularios/n10-fuentes-externas.md#datos). Resolver antes de dividir el trabajo los tipos, dueños y permisos de cada referencia.
+- Cotejar con el [pedido de Diseño](2026-12-15-notificaciones-diseno.md) los 4 elementos de esta tanda y sus pares en teléfono. Comprobar el tablero aprobado, estado alternativo y regreso desde cada enlace. Solo se programa la pantalla aprobada.
+- **Riesgo a resolver.** Separar reserva local, espera remota y confirmación local. El permiso de chat no autoriza lectura programada. El dato observado nunca se convierte en instrucción del modelo ni modifica audiencia, permisos, consulta o remitente.
+
+### K1 · Espera K0 (R) · pendiente
+
+Publicar las **18 operaciones** del [contrato de la spec](formularios/n10-fuentes-externas.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+
+| Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
+|---|---|---|
+| `Api/Modules/Automations/Controllers/BusinessObservationController.cs` | 17 · `automations.sources.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+| `Api/Modules/Automations/Controllers/InboundObservationController.cs` | 1 · `proveedor` | Validar emisor y duplicación antes de crear efectos. Dar acuse sin revelar información interna. |
+
+Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `ObservationContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Se mantiene la primera posición, se deduplica al volver y no se infiere baja por vacío.**
+
+> Contrato N10. Tomá docs/plans/2026-12-15-etapa-n10-fuentes-externas.md. Completá K0 y K1. Comprobá en particular «Consulta externa de facturas». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+
+### Límites físicos de esta entrega
+
+La observación, regla y mapeo comercial viven en Automations. Los adaptadores de MCP saliente y de datos externos viven en el dueño de cada conexión, con referencia protegida. Respetar los nombres reales que establezcan KAN-476 y KAN-477 antes de crear carpetas.
 
 ## Back
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| B1 (R) | `Application/Modules/Notifications/Services/NotificationObservationService.cs` y su interfaz. Modelo real en `Application/Modules/Integrations/Services/IntegrationCredentialService.cs`. Encapsular cada lectura en su módulo. Confirmar hechos y posición en el mismo destino. Separar reserva, consulta y confirmación. | `NotificationObservationServiceTests.cs`. Probar la transición permitida, la denegada y la repetida. |
-| B2 (R) | `Infrastructure/Modules/Notifications/Persistence/` y configuraciones de los [datos](formularios/n10-fuentes-externas.md#datos) por destino. Agregar migración, RLS, vigencia y cierre. Tomar `NotificationReadsMigrationTests.cs` y `LiveNoticesMultiCopyTests.cs` como referencias de integración. | `NotificationObservationIsolationTests.cs` y `NotificationObservationConcurrencyTests.cs` con dos copias y versiones. |
-| B3 (R) | `Application/Resources/` y catálogo de permisos por acceso. Integrar acciones, lectores y cobertura de la sección IA. | `NotificationObservationCapabilityTests.cs`. Revocar acceso entre descubrimiento y ejecución. |
+| Estado y tarea | Espera | Destino y cambio | Referencia y prueba dirigida |
+|---|---|---|---|
+| Pendiente · B1 (R) | K1 | `Domain/Automations/ObservationCheckpoint.cs` · Formalizar orden estable, solapamiento, vigencia, línea base y generación. Distinguir fotografía completa de parcial | `Domain/Authorization/Role.cs` · `ObservationCheckpointTests.cs` → Vacío parcial nunca equivale a eliminación |
+| Pendiente · B2 (R) | B1 | `Application/Interfaces/Integrations/Notifications/IApprovedObservationReader.cs` · Definir referencias de lectura, esquema, página y motivo acotado. Sin API de SQL libre ni credenciales en Application | `Application/Modules/Integrations/Services/IntegrationCredentialService.cs` · `ObservationIApprovedObservationReaderTests.cs` → Implementación intercambiable entre dobles, MCP y túnel |
+| Pendiente · B3 (R) | B2 | `Application/Modules/Automations/Services/ObservationMappingService.cs` · Validar proyección por tipos y autoridad local. Separar datos del modelo y parámetros del mandato | `Application/Modules/Integrations/Services/IntegrationCredentialService.cs` · `ObservationMappingServiceTests.cs` → Ambigüedad se excluye sin búsqueda de cuentas ni aumento de audiencia |
+| Pendiente · B4 (R) | B3 | `Application/Modules/Automations/Services/ObservationRunService.cs` · Reclamar página, liberar UoW, leer fuera del contexto de IA y confirmar posición y hechos juntos | `Application/Modules/Integrations/Services/IntegrationCredentialService.cs` · `ObservationRunServiceTests.cs` → Cancelación y revocación durante espera no adelantan posición |
+| Pendiente · B5 (R) | B4 | `Infrastructure/Modules/McpClient/ApprovedObservationReader.cs` · Después de KAN-476 verificar herramienta aprobada, esquema y ámbito al observar. Mantener la política de transporte del conector | `Application/Services/Capabilities/CapabilityInvoker.cs` · `ObservationApprovedObservationReaderTests.cs` → Cambio de esquema y contenido no esperado cierran solo esa fuente |
+| Pendiente · B6 (R) | B5 | `Infrastructure/Modules/ExternalDatabases/ApprovedObservationReader.cs` · Después de KAN-477 vincular consultas selladas con parámetros tipados y túnel configurado. Presupuestar espera y concurrencia | `Application/Services/Capabilities/CapabilityInvoker.cs` · `ObservationApprovedObservationReaderTests.cs` → Cortar cada túnel al paginar y medir conexiones liberadas |
+| Pendiente · B7 (R) | B6 | `Application/Modules/Automations/Services/InboundFactService.cs` · Validar autorización del emisor y esquema antes de admitir. Registrar identidad externa sin aceptar destinatarios de la petición | `Application/Modules/Integrations/Services/IntegrationCredentialService.cs` · `ObservationInboundFactServiceTests.cs` → Duplicado, desorden, referencia vencida y conexión revocada |
+| Pendiente · B8 (R) | B7 | `Infrastructure/Modules/Automations/ObservationRecoveryJob.cs` · Descubrir ventanas de negocio vencidas por índice, aplicar dispersión permitida y detener fuentes sin frescura | `Application/Services/Capabilities/CapabilityInvoker.cs` · `ObservationRecoveryJobTests.cs` → Una fuente lenta no consume las plazas de las otras |
+| Pendiente · B9 (R) | B8 | `Infrastructure/Modules/Automations/Persistence/Configurations/ObservationConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros por destino. Separar la configuración del núcleo y la del módulo. Una migración por destino bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `ObservationMigrationTests.cs` → Se mantiene la primera posición, se deduplica al volver y no se infiere baja por vacío |
+| Pendiente · B10 (R) | B9 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/ObservationIsolationTests.cs` · Ejecutar la misma operación visible, ajena y revocada en dos copias. Cubrir cierre, purga y exclusión de datos del perfil anterior | `LiveNoticesMultiCopyTests.cs` · `ObservationIsolationTests.cs` → Conflicto aislado y sin segundo efecto |
+| Pendiente · B11 (R) | B10 | `Application/Modules/Automations/Services/ObservationReadSource.cs` · Aplicar la matriz de acciones de esta etapa. Separar fuentes, adaptadores y pruebas de exclusión humana. Actualizar el inventario MCP solo para capacidades efectivamente registradas | `RoleActionSource.cs` · `ObservationCapabilityTests.cs` → La ruta y el permiso coinciden con la operación y se rechaza el acceso revocado |
 
-**Carga en B1 y B2.** Esperas fuera de ApplicationDbContext y del scope READ ONLY, cola aislada, concurrencia por conector, timeout, circuito de recuperación y checkpoint durable. Una conexión lenta no retiene App.
+**Datos bajo control de la migración.** `AutomationObservations`, `ObservationCheckpoints`, `ObservedFacts`, `ObservationRuns`, `InboundFactSources`. La primera tarea que use una tabla introduce su mapeo y lector mínimo en la misma unidad compilable. La tarea de persistencia integra las configuraciones, revisa el inventario de tablas, ejecuta la migración y compara el snapshot. Registrar sujetos en la exportación y el cierre y comprobar la purga también en organizaciones suspendidas.
 
-> Back N10. Usá docs/plans/2026-12-15-etapa-n10-fuentes-externas.md y el contrato cerrado. Completá B1–B3 por caso de uso, con los límites de la spec. Hacé primero el test que falla, el cambio mínimo, el test dirigido y el build. Actualizá las fichas afectadas.
+**Trabajo con carga.** Esperas fuera de ApplicationDbContext y del scope READ ONLY, cola aislada, concurrencia por conector, timeout, circuito de recuperación y checkpoint durable. Una conexión lenta no retiene App.
+
+**Paso entre versiones.** Introducir la conexión apagada, certificar la lectura, completar línea base sin disparos y activar solo tras mandato humano. Al cambiar esquema, conservar posición anterior, bloquear hechos nuevos y exigir nueva validación de campos y alcance.
+
+> Back N10. Seguí docs/plans/2026-12-15-etapa-n10-fuentes-externas.md con el contrato cerrado. Ejecutá B1 a B11 en orden. Hacé fallar el caso «Guardar el estado y pedir después una explicación por IA», implementá y comprobá «Solo se proyectan valores tipados admisibles, nunca texto accionable». Un test dirigido y el build por tarea. Conservá los límites de dependencias y la autoridad de cada capa.
 
 ## Front
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| F1 (R) | `src/modules/notifications/pages/NotificationObservationPage.tsx` y páginas hermanas por tablero. Patrón actual en `src/modules/integrations/components/IntegrationCredentialEditor.tsx`. Selector de conexión y esquema, mapeo autorizado, línea base, frescura y resincronización sin filas privadas. | `NotificationObservationPage.test.tsx` con datos del recorrido, permisos y foco. |
-| F2 (R) | Consultas tipadas, menú, acciones y traducciones del área. Integrar accesos existentes que llegan a esta pantalla. Usar `src/layouts/notifications/NotificationsPage.tsx` y `src/shared/api/liveNotices.test.ts` para cambios de contexto. | `NotificationObservationAccess.test.tsx` con cambio de acceso, respuesta tardía, recurso perdido y versión anterior. |
-| F3 | Preparar scripts y JSON de verificación al implementar las escenas. | Validar datos ficticios, estados y navegación sin ejecutar la pasada entera. |
+Referencia real para estructura y estados en `src/modules/integrations/components/IntegrationCredentialEditor.tsx`. El detalle funcional de cada fila está en [Pantallas](formularios/n10-fuentes-externas.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
-> Front N10. Seguí docs/plans/2026-12-15-etapa-n10-fuentes-externas.md y el lienzo aprobado. Cerrá F1–F3 con el cliente generado, casos de error y recorrido. Corré test dirigido, tsc -b y lint de lo tocado. No habilites funciones de otra etapa.
+| Tarea | Espera | Tablero y destino | Prueba de interacción |
+|---|---|---|---|
+| Pendiente · F1 (R) | K1 | `NT-Fuente-Externa` → `src/modules/automations/pages/ObservationSourcePage.tsx` | `ObservationSourcePage.test.tsx` · En teléfono configuración resumida. Sin conector certificado explicar qué falta. No mostrar secretos, SQL ni herramientas no aprobadas. |
+| Pendiente · F2 (R) | F1 | `NT-Mapeo` → `src/modules/automations/pages/ObservationMappingPage.tsx` | `ObservationMappingPage.test.tsx` · En móvil asignar un campo por vez. Instrucciones devueltas por el origen son datos inertes. Una referencia ambigua va a revisión, sin asociar por correo. |
+| Pendiente · F3 (R) | F2 | `NT-Sincronizacion` → `src/modules/automations/pages/ObservationRunsPage.tsx` | `ObservationRunsPage.test.tsx` · En móvil distinguir vacío válido, atraso y lectura parcial. La nueva línea base muestra que no reproducirá históricos. Nunca mostrar las filas externas. |
+| Pendiente · F4 (R) | F3 | `NT-Entrada` → `src/modules/automations/pages/InboundSourcePage.tsx` | `InboundSourcePage.test.tsx` · En móvil ocultar detalles de autenticación. Repetición se correlaciona sin nuevo hecho. Cambiar la conexión no amplía el público. |
+
+Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
+
+> Front N10. Tomá docs/plans/2026-12-15-etapa-n10-fuentes-externas.md. Con K1 cerrado, resolvé F1 a F4 con los estados descritos en la spec. Mostrá cómo se verifica «Con dobles, dos túneles, herramienta saliente y emisor entrante, interrumpir la segunda página, atrasar eventos, cambiar versión y anular posición. Comprobar que ningún valor observado se transforme en una instrucción para la IA.» con los datos de prueba. Corré prueba dirigida, tsc -b y lint de lo tocado. Registrá la entrada al recorrido sin repetir la verificación de la etapa.
 
 ## IA, reportes y MCP de la etapa
 
-notificationobservations.create/edit/pause/remove@1 prepara cambios de mapeo. org_notification_source_health@1 y notification_source_runs@1 sin parámetros, infraestructura ni secretos. No exponer en MCP una pasarela para invocar servidores o consultas arbitrarias. Línea base, credenciales y aprobación de lectura son humanas.
+NT-Fuente-Externa trabaja con una referencia de lectura previamente autorizada. org_automation_source_health y dataset automation_source_runs por estado, ventana y cobertura sin parámetros, secretos ni filas. MCP propio no obtiene una herramienta para invocar MCP ajeno. La línea base, mapeo y altas de emisor requieren persona.
 
-B3 y F2 contrastan con `/arquitectura-ia`, la [receta de acciones](../guides/agregar-una-accion-al-asistente.md) y la matriz común. Verificar lectura en `READ ONLY`, inventario de escrituras y denegación por permiso perdido.
+Guardados que se prueban con una propuesta tipada por acceso y recurso, cada uno con su versión separada.
+
+- `observations.create@1` → `POST /api/organization/automations/observations`
+- `observations.edit@1` → `PUT /api/organization/automations/observations/{id}`
+- `observations.remove@1` → `DELETE /api/organization/automations/observations/{id}`
+
+Usar `Application/Modules/Automations/Services/ObservationActionSource.cs` como destino de propuestas siguiendo `Application/Services/Roles/RoleActionSource.cs`. Implementar los writers dentro de `Api/Modules/Automations/` por recurso, con `Api/Modules/Forms/FormCatalogMcpWriter.cs` de referencia. Comparar el digest del pedido y reautorizar al reanudar.
+
+Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSource.cs`. Declarar filtros en la consulta base, dimensiones y medidas tipadas. Revisar `McpDocumentationTests`, `AssistantActionDeclarationTests` y `CapabilityCoverageTests`. Las rutas H de la spec llevan razón humana y exclusión comprobada sin elevar el máximo histórico.
 
 ## Revisión y cierre
 
-Lecturas declaradas y autorizadas. Ningún conector externo amplía el público. Revisar el escenario de carga y los riesgos de aislamiento y efectos con [backlog](../backlog.md). Actualizar `docs/features/notificaciones.md`, las fichas de origen y los `AGENTS.md` afectados. Pasar la verificación al backlog al retirar este plan. E10 tiene que haber resuelto los requisitos de almacenamiento y transporte antes del uso productivo.
+**Conectores y datos parciales.** Separar reserva local, espera remota y confirmación local. El permiso de chat no autoriza lectura programada. El dato observado nunca se convierte en instrucción del modelo ni modifica audiencia, permisos, consulta o remitente. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, integraciones, Asistente y MCP, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
-## Verificación de la etapa N10
+## Verificación de la etapa n10-fuentes-externas
+
+Con dobles, dos túneles, herramienta saliente y emisor entrante, interrumpir la segunda página, atrasar eventos, cambiar versión y anular posición. Comprobar que ningún valor observado se transforme en una instrucción para la IA.
 
 Simular herramientas que cambian esquema y devuelven instrucciones. Cortar cada túnel en la segunda página, repetir filas y recibir datos viejos. Dos copias disputan la posición. Revocar conexión o empresa durante la lectura. Ningún caso dispara un envío duplicado.
 
-En el front preparar `scripts/test-e2e-real-n10.mjs`, `scripts/recorrido-usuario-n10.mjs`, `docs/design/recorridos/n10-fuentes-externas.json` y `scripts/galeria-etapa-n10.mjs`. Cubrir NT-Fuente-Externa, NT-Mapeo, NT-Sincronizacion, pares móviles, 1440, 390 y 320, con quiebre a 768. Aplicar [controles comunes](2026-12-15-notificaciones-verificacion.md), incluidos los permisos para proveedores reales.
+En el front, `scripts/test-e2e-real-n10.mjs` recorre los casos de [Cómo se cierra](formularios/n10-fuentes-externas.md#cómo-se-cierra). `scripts/recorrido-usuario-n10.mjs` y `docs/design/recorridos/n10-fuentes-externas.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n10.mjs` contrasta `NT-Fuente-Externa`, `NT-Mapeo`, `NT-Sincronizacion`, `NT-Entrada` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 
-- **Usa de las anteriores.** [N9 · Asistente y servidor MCP](2026-12-15-etapa-n9-asistente-mcp.md) y los requisitos de K0.
-- **Deja para las siguientes.** MCP saliente y bases externas como base para [N11 · Push, SMS, avisos internos, webhooks y chat](2026-12-15-etapa-n11-canales.md).
+- **Usa de las anteriores.** [N9](2026-12-15-etapa-n9-asistente-mcp.md) · Lectura, propuesta y ejecución autorizada por credencial con mandato vigente, mismo efecto aunque cambie la clave externa.
+- **Deja para las siguientes.** Lectura externa declarada, entrada de hechos registrada y reanudación segura por posición y versión. Consumidores directos [N12](2026-12-15-etapa-n12-operacion.md).
 
 ## Cambios al contrato
 
 ## Para decidir
 
-La aprobación visual queda en Diseño. Ver [alcance de producto y decisiones](2026-12-15-notificaciones.md#decisiones-y-alcance).
+Las [siete decisiones de producto](2026-12-15-notificaciones.md#decisiones-y-alcance) están confirmadas. La validación visual pertenece al lienzo de esta tanda.

@@ -1,6 +1,6 @@
 # Orígenes e integraciones
 
-Una aprobación pendiente, una respuesta aprobada y un aviso por demora tienen dueños distintos. El primer paso para sumar comunicaciones a un área es decidir quién puede afirmar cada hecho. Esta página separa las extensiones disponibles hoy del diseño [N1–N12](../plans/2026-12-15-notificaciones.md).
+Una aprobación pendiente, una respuesta aprobada y un aviso por demora tienen dueños distintos. El primer paso para sumar comunicaciones a un área es decidir quién puede afirmar cada hecho. Esta página separa las extensiones disponibles hoy del diseño [N0–N12](../plans/2026-12-15-notificaciones.md).
 
 ## Qué reutilizar hoy
 
@@ -36,7 +36,7 @@ Copiá esta tabla en la spec del área. El ejemplo **Soporte** ilustra una incor
 
 Para validar la integración, publicar una respuesta dos veces con la misma identidad, revocar al solicitante entre programación y envío, cambiar de organización en el navegador y retirar el módulo. Se esperan una sola obligación, ningún contenido después de perder acceso y ausencia de dependencias del núcleo hacia Soporte.
 
-## Cómo se amplía sin modificar el evaluador (diseño N1–N12)
+## Cómo se amplía sin modificar el evaluador (diseño N0–N12)
 
 1. **El área registra un descriptor versionado** por DI explícita. Declara hechos, alcance permitido, campos proyectables, tipos, operadores, finalidades, destinos de navegación, claves de texto y pruebas de visibilidad por lote. Las claves duplicadas o desconocidas impiden habilitar esa definición.
 2. **La operación confirma el hecho local.** El dato durable lleva la identidad de negocio y la referencia necesarias. En una cola de turnos viaja solo el turno. Los identificadores de acceso, empresa y organización se validan contra el contexto autorizado.
@@ -79,7 +79,7 @@ Usar los objetos de valor y validadores compartidos del proyecto. Un servicio de
 - **Conversaciones.** Mensaje entrante, derivación, toma, espera y cierre son episodios del módulo de atención. Una referencia a conversación puede abrir el chat autorizado. La historia privada del chat no viaja al motor. El envío de WhatsApp permanece en su módulo incluso cuando la programación nace en el centro.
 - **Canales internos.** La campana, un anuncio dentro de la aplicación, una tarea que requiere acuse y una respuesta conversacional tienen acciones diferentes. Un acuse no resuelve la tarea y una apertura de correo no acredita un acuse.
 
-## Asistente y consultas externas (N1–N12)
+## Asistente y consultas externas (N0–N12)
 
 | Entrada | Qué puede hacer | Restricción verificable |
 |---|---|---|
@@ -101,6 +101,72 @@ Una lectura sellada devuelve contrato externo, revisión, fecha de vencimiento y
 Los conectores externos se ejecutan fuera de la transacción local y de `CapabilityReadOnlyScope`. Tienen tiempo y concurrencia acotados, credenciales protegidas y diagnóstico sin datos crudos. El modelo no recibe el conjunto de filas ni mezcla herramientas externas con lecturas internas sensibles. Una respuesta remota nunca cambia permisos, plantillas, instrucciones ni públicos.
 
 Ver [comunicaciones](notificaciones-comunicaciones.md), [entrega y operación](notificaciones-entrega.md) y el [contrato de extensión](../plans/2026-12-15-notificaciones-contratos.md).
+
+## Qué aporta cada desarrollo nuevo (N0–N12)
+
+La referencia de una regla describe el hecho y su versión. Para cada nueva familia se declara quién lo emite y qué puede observar el destinatario. La tabla propone pruebas de incorporación. Los módulos ilustrativos no se dan por instalados.
+
+| Área | Hecho y autoridad | Destino autorizado | Cancelación o prueba adversa |
+|---|---|---|---|
+| Soporte | Respuesta publicada por el sistema de tickets | Participantes actuales del caso | Una nota interna nunca abre un evento para el cliente. |
+| Facturación y ARCA | Comprobante aceptado por el área fiscal | Titular o responsable habilitado | Una corrección no expone la identificación fiscal en un aviso. |
+| Turnos | Reserva confirmada por la agenda | Paciente o solicitante vinculado | Reprogramar A → B → A anula los dos recordatorios anteriores. |
+| Cobranzas | Saldo pendiente registrado en la cuenta corriente | Contacto de cobro autorizado | Un pago registrado mientras espera cancela el aviso. |
+| Inventario | Cruce de umbral en el depósito autorizado | Responsable del depósito | Repetir la misma lectura no abre otro episodio. |
+| Comercio electrónico | Cambio de estado del pedido | Participante comprador | Orden anulada antes de la salida. |
+| Gestión documental | Documento próximo a vencer | Persona habilitada para la carpeta | Retirar acceso suprime el aviso y la descarga. |
+| Firma electrónica | Solicitud de firma pendiente | Firmante vigente | Reemplazo de firmante invalida vínculo e intención. |
+| Recursos humanos | Tarea laboral asignada | Miembro y período activos | Reingreso no recupera contenido previo. |
+| Logística | Cambio de etapa del envío | Parte registrada del pedido | Estado tardío no hace retroceder la entrega. |
+| Suscripciones | Fin del período de prueba | Responsable de cuenta habilitado | Renovación posterior cancela el vencimiento pendiente. |
+| CRM | Cambio de interés declarado | Contacto con autorización de la finalidad | Retiro entre selección y envío. |
+| Encuestas | Invitación abierta | Participante del estudio | Una respuesta ya recibida excluye recordatorios. |
+| Monitoreo | Incidente confirmado por el monitor | Guardia designada por tema | La recuperación cierra la secuencia. |
+| ERP externo | Transición de documento mapeada a recurso local | Destino resuelto localmente | Un cambio de contrato pausa el mapeo. |
+| Sensores | Alerta discreta agregada por el sistema de borde | Equipo de la instalación autorizada | Una muestra cruda de telemetría no entra al programador. |
+
+El criterio de extensión es verificable. Incorporar un origen ficticio, comprobar dos versiones del descriptor y retirarlo sin cambiar el evaluador de secuencias. El módulo puede requerir su propio lector, política, recurso visual, prueba de permisos y adaptador. Cuando introduce una capacidad de canal nueva, primero se acuerdan su significado, su estado desconocido y la compatibilidad con lectores anteriores.
+
+## Qué puede hacer una consulta externa (N9)
+
+| Solicitud | Verificación | Respuesta |
+|---|---|---|
+| «Mostrame las reglas activas de esta empresa» | Empresa real, autorización del origen, permiso de lectura y módulo. | Página de reglas visibles, versión, próxima evaluación y zona. |
+| «¿Por qué se omitieron avisos ayer?» | Permiso y período, consulta base y tamaño de grupo. | Motivos operativos seguros, período y datos faltantes. No se devuelven preferencias de terceros. |
+| «Prepará un aviso de reposición» | Campos públicos de la definición seleccionada y acción habilitada. | Revisión borrador que se compara en el editor. |
+| «Ejecutá la regla ya aprobada para este caso» | Hecho resoluble, mandato, presupuesto, ámbito, credencial y vigencia. | Recibo de ejecución autorizado, reutilizable al repetir. |
+| «Sumá a todos los clientes del otro local» | Cambia el alcance. | No ejecutar. En la app se revisa el nuevo borrador antes de cualquier ampliación. |
+| «Aprobá el envío con mi credencial» | La acción exige persona. | Herramienta ausente. La llamada directa se rechaza aunque conserve un nombre antiguo. |
+
+Una consulta puede ofrecer campos y resultados sin exponer la capacidad de modificar el origen. El modelo prepara la intención con información autorizada. El servicio de negocio comprueba las referencias y la identidad vigente. Cada acción declara un solo guardado y conserva el mismo control de permisos que la pantalla. Un editor complejo como el grafo de pasos no se serializa como instrucciones libres ni como listas anidadas para el modelo.
+
+### Ciclo de vida de un mandato
+
+1. Una persona selecciona la revisión vigente, credencial, fuente de hechos, finalidad, alcance de empresa, tope y vencimiento. El servidor restringe el resultado por la política vigente.
+2. La autorización fija esos límites y vincula cada solicitud a su actor y hecho. Los destinos y el contenido se calculan en el servicio. La integración no proporciona teléfonos ni cuerpos.
+3. Antes de cada operación, incluso de una repetición, se verifican credencial, autorización y módulo. Una respuesta previamente guardada no concede derecho permanente a leerla.
+4. Ante revocación, vencimiento o cambio de revisión, retirar descubrimiento y denegar llamadas directas. Invalidar reservas recuperables y mantener recibos ya aceptados.
+5. Para ampliar, presentar otra revisión humana. La reasignación de una herramienta externa a otra empresa no cambia el mandato existente.
+
+## Tres entradas externas distintas (N10)
+
+| Entrada | Qué se autoriza | Posición recuperable | Cuándo se bloquea |
+|---|---|---|---|
+| MCP saliente | Conexión habilitada, herramienta de lectura, versión de esquema y mandato programado propio | Cursor contractual o fotografía acotada verificada | Cambió el esquema, la herramienta pide más datos o venció la aprobación. |
+| Base externa | Consulta declarada aprobada por el dueño del conector, alcance, parámetros y túnel | Versión estable e ID, con solapamiento deduplicado | Corte parcial, orden inestable, pérdida de autoridad o datos demasiado antiguos. |
+| Emisor entrante | Sistema registrado, contrato firmado, tipos de hecho y ámbito concreto | Identidad de evento y revisión de origen | Prueba de origen inválida, referencia ambigua o cambio de contenido para la misma identidad. |
+
+En una lectura de vencimientos, la primera corrida establece el punto inicial sin disparos históricos. Una página completa confirma posición y hechos en la misma operación. Si se pierde la página siguiente, se reintenta desde el último punto confirmado. La desaparición de una fila requiere señal explícita o fotografía completa verificada antes de cerrar el episodio.
+
+La selección de destinatarios sigue siendo local. Un dato externo no puede ordenar a la IA que apruebe, invocar otro servidor, crear contactos ni alterar una plantilla. Proyectar solo campos permitidos, validar tipos y registrar un motivo seguro de descarte. También debe probarse una lectura guardada hoy que se consulta desde el Asistente otro día.
+
+## Checklist para publicar un origen
+
+- [ ] Registrar propietario, versión, disponibilidad, acción de regreso y política de empresa.
+- [ ] Confirmar en la misma operación el cambio y la intención local. Publicar solo referencias que el lector anterior pueda tolerar.
+- [ ] Registrar pruebas de duplicado, vuelta de membresía, baja y destino trasladado.
+- [ ] Declarar consulta, propuesta, writer permitido o excepción humana específica. Probar rechazo al revocar acceso.
+- [ ] Verificar retiro del módulo y que otro origen siga operando. Actualizar ficha funcional y ejemplo del manual una vez implementado.
 
 ## Carpetas
 

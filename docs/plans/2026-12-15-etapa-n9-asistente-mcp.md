@@ -1,63 +1,121 @@
 # N9 · Asistente y servidor MCP
 
-**Estado:** pendiente · [Spec](formularios/n9-asistente-mcp.md) · [Orden de desarrollo](2026-12-15-notificaciones.md)
+**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+
+**Spec:** [n9-asistente-mcp.md](formularios/n9-asistente-mcp.md)
+
+**Resultado exigido.** Lectura, propuesta y ejecución autorizada por credencial con mandato vigente, mismo efecto aunque cambie la clave externa.
+
+**Escenario de entrega.** La misma ejecución puede consultarse en la app y solicitarse desde un sistema externo con la autoridad correspondiente. Lista actualizada y llamada directa denegada.
 
 ## Forma de trabajo
 
-[Modo rápido](../guides/conducir-una-etapa.md). Programar contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos dirigidos, última revisión y cierre dejan **Código listo**. Luego `verificar-etapa.js` sobre el corte mientras se desarrolla la siguiente. Sin puerta adicional. Cada fila sigue la [matriz de pruebas](2026-12-15-notificaciones-verificacion.md). (R) señala revisión adversarial.
+[Conductor](../guides/conducir-una-etapa.md) en modo rápido. Programar primero el contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos individuales, última revisión y cierre dejan **Código listo**. La verificación sobre el corte da el segundo hito. Cada fila indica qué commit espera. El orden interno es conservador para evitar que dos tareas compartan archivos o migración. Back y front pueden avanzar en paralelo después de K1. (R) exige revisión adversarial en el cierre.
+
+### Referencias que se contrastan al arrancar
+
+- `Application/Services/Capabilities/CapabilityInvoker.cs`
+- `Api/Modules/Integrations/Mcp/Writers/RoleMcpWriter.cs`
+- `tests/ArquitecturaBaseMultitenant.ArchitectureTests/AssistantActionDeclarationTests.cs`
+- `tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverageTests.cs`
+- `tests/ArquitecturaBaseMultitenant.ArchitectureTests/McpDocumentationTests.cs`
+
+Rutas de producción del back relativas a `src/ArquitecturaBaseMultitenant.<capa>`. Las del front son relativas a su repositorio. Cada ruta de destino es una previsión. Mantener el archivo existente cuando corresponda y colocar tests de dominio, aplicación, integración o arquitectura en su proyecto. El test específico indicado en la tabla se crea o amplía con el comportamiento de la última columna.
 
 ## Contrato
 
-- [ ] **K0 · Lo que dejó la etapa anterior.** N8 y KAN-341. Inventariar por etapa las capacidades, acciones, reports, excepciones humanas y contratos vigentes. Confirmar el actor de integración y las restricciones de ADR 0064, 0068 y 0074. Confrontar `Application/Services/Capabilities/CapabilityInvoker.cs` y `src/shared/assistant-actions/AssistantProposalDialog.tsx` con los [tableros solicitados](2026-12-15-notificaciones-diseno.md). Confirmar la aprobación de NT-Asistente, NT-Integraciones, NT-Ejecucion y sus variantes antes de programar.
-- [ ] **K1 (R).** Publicar los [verbos, cuerpos, errores y permisos](formularios/n9-asistente-mcp.md#contrato) según [contrato común](2026-12-15-notificaciones-contratos.md) en `Api/Modules/Notifications/Contracts/NotificationExecutionContracts.cs` y `Api/Modules/Notifications/Controllers/NotificationExecutionController.cs`. Separar controllers por acceso y capacidad. Modelo de borde en `Api/Controllers/Account/NotificationsController.cs`. Probar `NotificationExecutionContractTests.cs`, OpenAPI y `npm run contracts` en el front. Ejemplos de éxito y error disponibles para ambos carriles.
+### K0 · Lo que dejaron las etapas anteriores (R) · pendiente
 
-> Contrato N9. Leé docs/plans/2026-12-15-etapa-n9-asistente-mcp.md, la spec y las fichas. Comprobá K0 y anotá las diferencias. Cerrá K1 con ejemplos y contratos generados. Avisá qué operaciones y tipos pueden consumir ambos carriles.
+N8 y KAN-341. Inventariar por etapa las capacidades, acciones, reports, excepciones humanas y contratos vigentes. Confirmar el actor de integración y las restricciones de ADR 0064, 0068 y 0074.
+
+- Contrastar el caso «La misma ejecución puede consultarse en la app y solicitarse desde un sistema externo con la autoridad correspondiente.» con las fuentes, los [datos y la conducta](formularios/n9-asistente-mcp.md#datos). Resolver antes de dividir el trabajo los tipos, dueños y permisos de cada referencia.
+- Cotejar con el [pedido de Diseño](2026-12-15-notificaciones-diseno.md) los 3 elementos de esta tanda y sus pares en teléfono. Comprobar el tablero aprobado, estado alternativo y regreso desde cada enlace. Solo se programa la pantalla aprobada.
+- **Riesgo a resolver.** La IA nunca guarda desde CapabilityReadOnlyScope. En app se revisa en el formulario ordinario. Una automatización autónoma se ejecuta en servicio de aplicación fuera de la lectura con el mandato previo. La clave de credencial no suplanta una identidad humana.
+
+### K1 · Espera K0 (R) · pendiente
+
+Publicar las **7 operaciones** del [contrato de la spec](formularios/n9-asistente-mcp.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+
+| Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
+|---|---|---|
+| `Api/Modules/Automations/Controllers/BusinessAutomationAccessController.cs` | 6 · `automations.read`, `automations.approve`, `automations.execute` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+| `Api/Modules/Integrations/Mcp/` | 1 · `integrationCall` | Mantener el borde MCP actual sin ruta paralela. |
+
+Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `AutomationAccessContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Lista actualizada y llamada directa denegada.**
+
+> Contrato N9. Tomá docs/plans/2026-12-15-etapa-n9-asistente-mcp.md. Completá K0 y K1. Comprobá en particular «Credencial de Delta ve una herramienta». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+
+### Límites físicos de esta entrega
+
+El catálogo de Integraciones permanece neutral. El módulo dueño aporta la acción y el writer. La tarjeta del chat pertenece al Asistente y el editor se resuelve por registro, nunca por importación directa entre módulos.
 
 ## Back
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| B1 (R) | `Application/Modules/Notifications/Services/NotificationExecutionService.cs` y su interfaz. Modelo real en `Application/Services/Capabilities/CapabilityInvoker.cs`. Validar mandatos y referencias de hecho en el servicio ordinario. Resolver descubrimiento, invocación y repetición con credencial revocada. | `NotificationExecutionServiceTests.cs`. Probar la transición permitida, la denegada y la repetida. |
-| B2 (R) | `Infrastructure/Modules/Notifications/Persistence/` y configuraciones de los [datos](formularios/n9-asistente-mcp.md#datos) por destino. Agregar migración, RLS, vigencia y cierre. Tomar `NotificationReadsMigrationTests.cs` y `LiveNoticesMultiCopyTests.cs` como referencias de integración. | `NotificationExecutionIsolationTests.cs` y `NotificationExecutionConcurrencyTests.cs` con dos copias y versiones. |
-| B3 (R) | `Application/Resources/` y catálogo de permisos por acceso. Integrar acciones, lectores y cobertura de la sección IA. | `NotificationExecutionCapabilityTests.cs`. Revocar acceso entre descubrimiento y ejecución. |
+| Estado y tarea | Espera | Destino y cambio | Referencia y prueba dirigida |
+|---|---|---|---|
+| Pendiente · B1 (R) | K1 | `Domain/Automations/ExecutionMandate.cs` · Fijar identidad, alcance, vigencia, revisión, máximo y revocación. Separar solicitud y efecto causal | `Domain/Authorization/Role.cs` · `AutomationAccessExecutionMandateTests.cs` → Permiso superior de la credencial nunca amplía el mandato |
+| Pendiente · B2 (R) | B1 | `Application/Modules/Automations/Services/ExecutionMandateService.cs` · Emitir desde autorización humana sellada, revalidar al revocar y registrar motivo | `Application/Services/Capabilities/CapabilityInvoker.cs` · `AutomationAccessExecutionMandateServiceTests.cs` → Credencial vencida antes de emisión deja rechazo sin información privada |
+| Pendiente · B3 (R) | B2 | `Application/Modules/Automations/Services/AutomationExecutionService.cs` · Resolver hecho en origen, autorización, cuota, unicidad y efecto. Sin cuerpo ni destinatarios del modelo | `Application/Services/Capabilities/CapabilityInvoker.cs` · `AutomationAccessAutomationExecutionServiceTests.cs` → Replay con otra clave produce el mismo recibo autorizado |
+| Pendiente · B4 (R) | B3 | `Application/Services/Capabilities/CapabilityInvoker.cs` · Verificar separación de lectura y guardado sin introducir dependencias a módulos. Registrar invocación y tiempo con metadatos mínimos | `Application/Services/Capabilities/CapabilityInvoker.cs` · `AutomationAccessCapabilityInvokerTests.cs` → La lectura no escribe aunque la herramienta reciba parámetros inesperados |
+| Pendiente · B5 (R) | B4 | `Api/Modules/Automations/AutomationExecutionMcpWriter.cs` · Enlazar operación con binding de Integraciones por puerto permitido y validación contra catálogo. Evitar referencias entre módulos | `Application/Services/Capabilities/CapabilityInvoker.cs` · `AutomationAccessAutomationExecutionMcpWriterTests.cs` → Reanudar consulta tras revocación deniega el resultado antes de devolver replay |
+| Pendiente · B6 (R) | B5 | `Application/Modules/Automations/Services/AutomationExecutionReadSource.cs` · Declarar respuesta operativa y reporte agregado. Actualizar inventario MCP y casos de documentación en la etapa | `Application/Services/Capabilities/CapabilityInvoker.cs` · `AutomationAccessAutomationExecutionReadSourceTests.cs` → Reporte omitiendo empresa mantiene el universo permitido |
+| Pendiente · B7 (R) | B6 | `Infrastructure/Modules/Automations/Persistence/Configurations/AutomationAccessConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros por destino. Separar la configuración del núcleo y la del módulo. Una migración por destino bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `AutomationAccessMigrationTests.cs` → Lista actualizada y llamada directa denegada |
+| Pendiente · B8 (R) | B7 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/AutomationAccessIsolationTests.cs` · Ejecutar la misma operación visible, ajena y revocada en dos copias. Cubrir cierre, purga y exclusión de datos del perfil anterior | `LiveNoticesMultiCopyTests.cs` · `AutomationAccessIsolationTests.cs` → Solo una reserva y la otra queda limitada |
+| Pendiente · B9 (R) | B8 | `Application/Modules/Automations/Services/AutomationAccessReadSource.cs` · Aplicar la matriz de acciones de esta etapa. Separar fuentes, adaptadores y pruebas de exclusión humana. Actualizar el inventario MCP solo para capacidades efectivamente registradas | `RoleActionSource.cs` · `AutomationAccessCapabilityTests.cs` → La ruta y el permiso coinciden con la operación y se rechaza el acceso revocado |
 
-**Carga en B1 y B2.** Descubrimiento por catálogo y permisos agrupados, filtros y límites del servidor, cuota integrationCall y sin esperar proveedores dentro del scope de lectura.
+**Datos bajo control de la migración.** `AutomationExecutionMandates`, `AutomationExecutionRequests`, `AutomationMandateUsage`. La primera tarea que use una tabla introduce su mapeo y lector mínimo en la misma unidad compilable. La tarea de persistencia integra las configuraciones, revisa el inventario de tablas, ejecuta la migración y compara el snapshot. Registrar sujetos en la exportación y el cierre y comprobar la purga también en organizaciones suspendidas.
 
-> Back N9. Usá docs/plans/2026-12-15-etapa-n9-asistente-mcp.md y el contrato cerrado. Completá B1–B3 por caso de uso, con los límites de la spec. Hacé primero el test que falla, el cambio mínimo, el test dirigido y el build. Actualizá las fichas afectadas.
+**Trabajo con carga.** Descubrimiento por catálogo y permisos agrupados, filtros y límites del servidor, cuota integrationCall y sin esperar proveedores dentro del scope de lectura.
+
+**Paso entre versiones.** Publicar primero lectura, después guardado de borradores y por último ejecución por mandato. Inicializar sin mandatos. Retirar descubrimiento y bloquear invocación directa al revocar, sin eliminar evidencia durable ni fingir el resultado del proveedor.
+
+> Back N9. Seguí docs/plans/2026-12-15-etapa-n9-asistente-mcp.md con el contrato cerrado. Ejecutá B1 a B9 en orden. Hacé fallar el caso «Repetir con otra clave y luego alterar el cuerpo», implementá y comprobá «Un efecto y rechazo del intento de cambio». Un test dirigido y el build por tarea. Conservá los límites de dependencias y la autoridad de cada capa.
 
 ## Front
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| F1 (R) | `src/modules/notifications/pages/NotificationExecutionPage.tsx` y páginas hermanas por tablero. Patrón actual en `src/shared/assistant-actions/AssistantProposalDialog.tsx`. Tarjeta de propuesta, explicación del alcance, vínculo de WhatsApp y consulta de ejecución en Integraciones. | `NotificationExecutionPage.test.tsx` con datos del recorrido, permisos y foco. |
-| F2 (R) | Consultas tipadas, menú, acciones y traducciones del área. Integrar accesos existentes que llegan a esta pantalla. Usar `src/layouts/notifications/NotificationsPage.tsx` y `src/shared/api/liveNotices.test.ts` para cambios de contexto. | `NotificationExecutionAccess.test.tsx` con cambio de acceso, respuesta tardía, recurso perdido y versión anterior. |
-| F3 | Preparar scripts y JSON de verificación al implementar las escenas. | Validar datos ficticios, estados y navegación sin ejecutar la pasada entera. |
+Referencia real para estructura y estados en `src/shared/assistant-actions/AssistantProposalDialog.tsx`. El detalle funcional de cada fila está en [Pantallas](formularios/n9-asistente-mcp.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
-> Front N9. Seguí docs/plans/2026-12-15-etapa-n9-asistente-mcp.md y el lienzo aprobado. Cerrá F1–F3 con el cliente generado, casos de error y recorrido. Corré test dirigido, tsc -b y lint de lo tocado. No habilites funciones de otra etapa.
+| Tarea | Espera | Tablero y destino | Prueba de interacción |
+|---|---|---|---|
+| Pendiente · F1 (R) | K1 | `NT-Asistente` → `src/modules/assistant/components/AutomationProposal.tsx` | `AutomationProposal.test.tsx` · En móvil regresar al chat tras cancelar. Una referencia ambigua exige elegir entre opciones autorizadas. No sustituir una autorización vencida con texto del modelo. |
+| Pendiente · F2 (R) | F1 | `NT-Integraciones` → `src/modules/automations/pages/ExecutionMandatesPage.tsx` | `ExecutionMandatesPage.test.tsx` · En móvil mostrar límites antes de confirmar. Una credencial revocada aparece inactiva. No mostrar claves ni permitir que una integración apruebe su mandato. |
+| Pendiente · F3 (R) | F2 | `NT-Ejecucion` → `src/modules/automations/pages/ExecutionRequestsPage.tsx` | `ExecutionRequestsPage.test.tsx` · En teléfono repetir una solicitud perdida devuelve el mismo recibo. Sin mandato o revisión válida no se ofrecen destinatarios alternativos. |
+
+Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
+
+> Front N9. Tomá docs/plans/2026-12-15-etapa-n9-asistente-mcp.md. Con K1 cerrado, resolvé F1 a F3 con los estados descritos en la spec. Mostrá cómo se verifica «Inspeccionar web, WhatsApp del Asistente y MCP propio. Ejecutar con mandato acotado, intentar un destinatario extra, revocar la credencial durante replay y verificar que el historial no entregue datos ajenos.» con los datos de prueba. Corré prueba dirigida, tsc -b y lint de lo tocado. Registrá la entrada al recorrido sin repetir la verificación de la etapa.
 
 ## IA, reportes y MCP de la etapa
 
-notificationexecutions.create@1 → POST R/executions en NT-Ejecucion con efecto declarado. org_notification_execution@1 y notification_execution_totals@1. Registrar fuente de guardado, writer, binding durable, docs y ejemplos. Las herramientas propias requieren exclusión de lectura humana tanto en descubrimiento como ejecución.
+NT-Ejecucion declara executions.create por la ruta ordinaria y binding durable. org_automation_execution y dataset automation_execution_totals por origen, estado y período. El servidor separa tools/list, descubrimiento y tools/call. Ejemplos en la ficha de MCP sin exponer credenciales. Revocar, aprobar y ampliar mandato son exclusivamente humanos.
 
-B3 y F2 contrastan con `/arquitectura-ia`, la [receta de acciones](../guides/agregar-una-accion-al-asistente.md) y la matriz común. Verificar lectura en `READ ONLY`, inventario de escrituras y denegación por permiso perdido.
+Guardados que se prueban con una propuesta tipada por acceso y recurso, cada uno con su versión separada.
+
+- `executions.create@1` → `POST /api/organization/automations/executions`
+
+Usar `Application/Modules/Automations/Services/AutomationAccessActionSource.cs` como destino de propuestas siguiendo `Application/Services/Roles/RoleActionSource.cs`. Implementar los writers dentro de `Api/Modules/Automations/` por recurso, con `Api/Modules/Forms/FormCatalogMcpWriter.cs` de referencia. Comparar el digest del pedido y reautorizar al reanudar.
+
+Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSource.cs`. Declarar filtros en la consulta base, dimensiones y medidas tipadas. Revisar `McpDocumentationTests`, `AssistantActionDeclarationTests` y `CapabilityCoverageTests`. Las rutas H de la spec llevan razón humana y exclusión comprobada sin elevar el máximo histórico.
 
 ## Revisión y cierre
 
-Asistente e integraciones preparan propuestas y disparan reglas aprobadas dentro de su autorización. Revisar el escenario de carga y los riesgos de aislamiento y efectos con [backlog](../backlog.md). Actualizar `docs/features/notificaciones.md`, las fichas de origen y los `AGENTS.md` afectados. Pasar la verificación al backlog al retirar este plan. E10 tiene que haber resuelto los requisitos de almacenamiento y transporte antes del uso productivo.
+**Matriz de delegación.** La IA nunca guarda desde CapabilityReadOnlyScope. En app se revisa en el formulario ordinario. Una automatización autónoma se ejecuta en servicio de aplicación fuera de la lectura con el mandato previo. La clave de credencial no suplanta una identidad humana. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, integraciones, Asistente y MCP, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
-## Verificación de la etapa N9
+## Verificación de la etapa n9-asistente-mcp
+
+Inspeccionar web, WhatsApp del Asistente y MCP propio. Ejecutar con mandato acotado, intentar un destinatario extra, revocar la credencial durante replay y verificar que el historial no entregue datos ajenos.
 
 Consultar con credencial de Delta y revocarla entre listado y llamada. Repetir solicitud tras perder respuesta. Cambiar el público por argumento extra y rechazar. Validar propuesta en chat web, enlace de WhatsApp y reporte sin dimensión empresarial explícita.
 
-En el front preparar `scripts/test-e2e-real-n9.mjs`, `scripts/recorrido-usuario-n9.mjs`, `docs/design/recorridos/n9-asistente-mcp.json` y `scripts/galeria-etapa-n9.mjs`. Cubrir NT-Asistente, NT-Integraciones, NT-Ejecucion, pares móviles, 1440, 390 y 320, con quiebre a 768. Aplicar [controles comunes](2026-12-15-notificaciones-verificacion.md), incluidos los permisos para proveedores reales.
+En el front, `scripts/test-e2e-real-n9.mjs` recorre los casos de [Cómo se cierra](formularios/n9-asistente-mcp.md#cómo-se-cierra). `scripts/recorrido-usuario-n9.mjs` y `docs/design/recorridos/n9-asistente-mcp.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n9.mjs` contrasta `NT-Asistente`, `NT-Integraciones`, `NT-Ejecucion` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 
-- **Usa de las anteriores.** [N8 · Catálogo de eventos, empresas y secuencias](2026-12-15-etapa-n8-secuencias.md) y los requisitos de K0.
-- **Deja para las siguientes.** Asistente y servidor MCP como base para [N10 · MCP saliente y bases externas](2026-12-15-etapa-n10-fuentes-externas.md).
+- **Usa de las anteriores.** [N8](2026-12-15-etapa-n8-secuencias.md) · Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada.
+- **Deja para las siguientes.** Lectura, propuesta y ejecución autorizada por credencial con mandato vigente, mismo efecto aunque cambie la clave externa. Consumidores directos [N10](2026-12-15-etapa-n10-fuentes-externas.md), [N12](2026-12-15-etapa-n12-operacion.md).
 
 ## Cambios al contrato
 
 ## Para decidir
 
-La aprobación visual queda en Diseño. Ver [alcance de producto y decisiones](2026-12-15-notificaciones.md#decisiones-y-alcance).
+Las [siete decisiones de producto](2026-12-15-notificaciones.md#decisiones-y-alcance) están confirmadas. La validación visual pertenece al lienzo de esta tanda.

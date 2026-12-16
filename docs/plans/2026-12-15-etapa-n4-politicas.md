@@ -1,63 +1,130 @@
 # N4 · Políticas, plantillas y aprobaciones
 
-**Estado:** pendiente · [Spec](formularios/n4-politicas.md) · [Orden de desarrollo](2026-12-15-notificaciones.md)
+**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+
+**Spec:** [n4-politicas.md](formularios/n4-politicas.md)
+
+**Resultado exigido.** Política efectiva, contenido revisado, doble control y simulación aislada utilizables por comunicados y campañas.
+
+**Escenario de entrega.** Una empresa con una sola administradora puede confirmar dentro de su límite. Para un alcance superior queda pendiente hasta que exista evidencia admisible o alguien independiente. Se rechaza y sigue vigente la anterior.
 
 ## Forma de trabajo
 
-[Modo rápido](../guides/conducir-una-etapa.md). Programar contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos dirigidos, última revisión y cierre dejan **Código listo**. Luego `verificar-etapa.js` sobre el corte mientras se desarrolla la siguiente. Sin puerta adicional. Cada fila sigue la [matriz de pruebas](2026-12-15-notificaciones-verificacion.md). (R) señala revisión adversarial.
+[Conductor](../guides/conducir-una-etapa.md) en modo rápido. Programar primero el contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos individuales, última revisión y cierre dejan **Código listo**. La verificación sobre el corte da el segundo hito. Cada fila indica qué commit espera. El orden interno es conservador para evitar que dos tareas compartan archivos o migración. Back y front pueden avanzar en paralelo después de K1. (R) exige revisión adversarial en el cierre.
+
+### Referencias que se contrastan al arrancar
+
+- `Application/Services/Platform/PlatformSettingsService.cs`
+- `Api/Authorization/RecentPlatformProof.cs`
+- `Application/Services/Platform/PlatformActionGuard.cs`
+- `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/VersionedContractTests.cs`
+
+Rutas de producción del back relativas a `src/ArquitecturaBaseMultitenant.<capa>`. Las del front son relativas a su repositorio. Cada ruta de destino es una previsión. Mantener el archivo existente cuando corresponda y colocar tests de dominio, aplicación, integración o arquitectura en su proyecto. El test específico indicado en la tabla se crea o amplía con el comportamiento de la última columna.
 
 ## Contrato
 
-- [ ] **K0 · Lo que dejó la etapa anterior.** N3 y máximos de módulos activos. Confirmar prueba reciente de segundo factor en cada acceso y reglas comerciales de suspensión. Crear el flujo reforzado para Business cuando falte, antes de permitir activaciones. Confrontar `Application/Services/Platform/PlatformSettingsService.cs` y `src/areas/platform/settings/pages/PlatformSettingsPage.tsx` con los [tableros solicitados](2026-12-15-notificaciones-diseno.md). Confirmar la aprobación de Plat-NT-Politicas, NT-Politicas, NT-Plantillas, NT-Plantilla, NT-Aprobaciones y sus variantes antes de programar.
-- [ ] **K1 (R).** Publicar los [verbos, cuerpos, errores y permisos](formularios/n4-politicas.md#contrato) según [contrato común](2026-12-15-notificaciones-contratos.md) en `Api/Modules/Notifications/Contracts/NotificationPolicyContracts.cs` y `Api/Modules/Notifications/Controllers/NotificationPolicyController.cs`. Separar controllers por acceso y capacidad. Modelo de borde en `Api/Controllers/Account/NotificationsController.cs`. Probar `NotificationPolicyContractTests.cs`, OpenAPI y `npm run contracts` en el front. Ejemplos de éxito y error disponibles para ambos carriles.
+### K0 · Lo que dejaron las etapas anteriores (R) · pendiente
 
-> Contrato N4. Leé docs/plans/2026-12-15-etapa-n4-politicas.md, la spec y las fichas. Comprobá K0 y anotá las diferencias. Cerrá K1 con ejemplos y contratos generados. Avisá qué operaciones y tipos pueden consumir ambos carriles.
+N3 aporta propósito, presupuesto y perfil operacional. Confirmar permisos individuales de Plataforma, roles de organización y procedencia de cualquier prueba de identidad Business. RecentPlatformProof permanece exclusivo de operadores. Sin evidencia empresarial compatible, el modo propio de alto riesgo queda indisponible y se exige revisión independiente.
+
+- Contrastar el caso «Una empresa con una sola administradora puede confirmar dentro de su límite. Para un alcance superior queda pendiente hasta que exista evidencia admisible o alguien independiente.» con las fuentes, los [datos y la conducta](formularios/n4-politicas.md#datos). Resolver antes de dividir el trabajo los tipos, dueños y permisos de cada referencia.
+- Cotejar con el [pedido de Diseño](2026-12-15-notificaciones-diseno.md) los 8 elementos de esta tanda y sus pares en teléfono. Comprobar el tablero aprobado, estado alternativo y regreso desde cada enlace. Solo se programa la pantalla aprobada.
+- **Riesgo a resolver.** Sellar contenido, audiencia, reglas referenciadas, dominio, costo, moneda, vigencia, canal y versión de política. Comparar contra lo efectivamente mostrado. Rechazar mutaciones indirectas. El autor no se convierte en revisor por cambiar de rol.
+
+### K1 · Espera K0 (R) · pendiente
+
+Publicar las **36 operaciones** del [contrato de la spec](formularios/n4-politicas.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+
+| Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
+|---|---|---|
+| `Api/Controllers/Platform/PlatformNoticeGovernanceController.cs` | 17 · `platform.notifications.read`, `platform.notifications.manage`, `platform.notifications.approve` | Operador individual, evidencia y motivo donde corresponda. Sin entrar a una organización desde la transacción. |
+| `Api/Modules/Automations/Controllers/BusinessNoticeGovernanceController.cs` | 19 · `automations.read`, `automations.manage`, `automations.approve` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+
+Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `NoticeGovernanceContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Se rechaza y sigue vigente la anterior.**
+
+> Contrato N4. Tomá docs/plans/2026-12-15-etapa-n4-politicas.md. Completá K0 y K1. Comprobá en particular «Mínimo independiente de Plataforma». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+
+### Límites físicos de esta entrega
+
+Separar políticas, plantillas y aprobaciones institucionales de las definiciones de organización. Solo compartir invariantes y esquemas de campos neutrales. Los recursos de sistema conservan paridad. El texto empresarial nunca se incluye en resx del núcleo.
 
 ## Back
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| B1 (R) | `Application/Modules/Notifications/Services/NotificationPolicyService.cs` y su interfaz. Modelo real en `Application/Services/Platform/PlatformSettingsService.cs`. Separar mínimos centrales, política local, revisión de plantilla y aprobación. Enlazar al mecanismo de prueba reciente de cada acceso. | `NotificationPolicyServiceTests.cs`. Probar la transición permitida, la denegada y la repetida. |
-| B2 (R) | `Infrastructure/Modules/Notifications/Persistence/` y configuraciones de los [datos](formularios/n4-politicas.md#datos) por destino. Agregar migración, RLS, vigencia y cierre. Tomar `NotificationReadsMigrationTests.cs` y `LiveNoticesMultiCopyTests.cs` como referencias de integración. | `NotificationPolicyIsolationTests.cs` y `NotificationPolicyConcurrencyTests.cs` con dos copias y versiones. |
-| B3 (R) | `Application/Resources/` y catálogo de permisos por acceso. Integrar acciones, lectores y cobertura de la sección IA. | `NotificationPolicyCapabilityTests.cs`. Revocar acceso entre descubrimiento y ejecución. |
+| Estado y tarea | Espera | Destino y cambio | Referencia y prueba dirigida |
+|---|---|---|---|
+| Pendiente · B1 (R) | K1 | `Domain/Automations/AutomationPolicy.cs` · Resolver restricciones por finalidad, canal, riesgo, costo y volumen acumulado. Denegar combinaciones sin regla aplicable | `Domain/Authorization/Role.cs` · `NoticeGovernanceAutomationPolicyTests.cs` → Dividir lotes no elude el mínimo de aprobación |
+| Pendiente · B2 (R) | B1 | `Domain/Automations/AutomationApproval.cs` · Modelar decisión única, huella de dependencias, vigencia, autor y estados de devolución | `Domain/Authorization/Role.cs` · `NoticeGovernanceAutomationApprovalTests.cs` → Cambiar un campo indirecto invalida lo sellado |
+| Pendiente · B3 (R) | B2 | `Application/Services/Platform/NoticePolicyService.cs` · Gestionar mínimos globales, motivo y SecurityEvent con prueba de Plataforma. Publicar generación | `Application/Services/Platform/PlatformSettingsService.cs` · `NoticeGovernanceNoticePolicyServiceTests.cs` → Reducción concurre con activación sin permitir una política local más débil |
+| Pendiente · B4 (R) | B3 | `Application/Modules/Automations/Services/EffectivePolicyService.cs` · Calcular el efectivo contra la generación vigente y revalidar admisiones diferidas | `Application/Services/Platform/PlatformSettingsService.cs` · `NoticeGovernanceEffectivePolicyServiceTests.cs` → Falta de política o generación obsoleta detiene solo la combinación afectada |
+| Pendiente · B5 (R) | B4 | `Application/Modules/Automations/Services/TemplateRevisionService.cs` · Validar idioma elegido, campos permitidos y destino registrado. Separar renderizador de datos ficticios y contenido real | `Application/Services/Platform/PlatformSettingsService.cs` · `NoticeGovernanceTemplateRevisionServiceTests.cs` → Una variable retirada bloquea la revisión y una variante voluntaria funciona |
+| Pendiente · B6 (R) | B5 | `Application/Services/Platform/PlatformNoticeTemplateService.cs` · Mantener revisión institucional es/en y paridad tipada sin importar el módulo comercial | `Application/Services/Platform/PlatformSettingsService.cs` · `NoticeGovernancePlatformNoticeTemplateServiceTests.cs` → Traducción incompleta no publica y una actualización no edita lo aprobado |
+| Pendiente · B7 (R) | B6 | `Application/Modules/Automations/Services/ApprovalService.cs` · Verificar identidad humana, revisión y prueba Business admitida o segunda persona. Releer permisos después del lock | `Application/Services/Platform/PlatformSettingsService.cs` · `NoticeGovernanceApprovalServiceTests.cs` → Sin revisor disponible ni evidencia suficiente permanece pendiente |
+| Pendiente · B8 (R) | B7 | `Application/Services/Platform/PlatformNoticeApprovalService.cs` · Aplicar doble control a operadores por permisos individuales y prueba reciente sobre esa revisión | `Application/Services/Platform/PlatformSettingsService.cs` · `NoticeGovernancePlatformNoticeApprovalServiceTests.cs` → Cambiar operador o caducar prueba antes de guardar obliga a revalidar |
+| Pendiente · B9 (R) | B8 | `Infrastructure/Modules/Automations/SimulationSink.cs` · Aislar resultados del entorno de ensayo y rechazar un destino real en la composición de DI | `Api/Authorization/RecentPlatformProof.cs` · `NoticeGovernanceSimulationSinkTests.cs` → Aunque falte un adaptador simulado no se utiliza el de producción |
+| Pendiente · B10 (R) | B9 | `Infrastructure/Modules/Automations/Persistence/Configurations/NoticeGovernanceConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros por destino. Separar la configuración del núcleo y la del módulo. Una migración por destino bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `NoticeGovernanceMigrationTests.cs` → Se rechaza y sigue vigente la anterior |
+| Pendiente · B11 (R) | B10 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/NoticeGovernanceIsolationTests.cs` · Ejecutar la misma operación visible, ajena y revocada en dos copias. Cubrir cierre, purga y exclusión de datos del perfil anterior | `LiveNoticesMultiCopyTests.cs` · `NoticeGovernanceIsolationTests.cs` → Cero solicitudes reales y resultados ficticios aislados |
+| Pendiente · B12 (R) | B11 | `Application/Modules/Automations/Services/NoticeGovernanceReadSource.cs` · Aplicar la matriz de acciones de esta etapa. Separar fuentes, adaptadores y pruebas de exclusión humana. Actualizar el inventario MCP solo para capacidades efectivamente registradas | `RoleActionSource.cs` · `NoticeGovernanceCapabilityTests.cs` → La ruta y el permiso coinciden con la operación y se rechaza el acceso revocado |
 
-**Carga en B1 y B2.** Resolver política efectiva por lote y generación. Indexar revisiones activas y no recalcular todas las organizaciones al editar un máximo.
+**Datos bajo control de la migración.** `PlatformNoticePolicies`, `AutomationPolicies`, `PlatformNoticeTemplates`, `AutomationTemplates`, `PlatformNoticeApprovals`, `AutomationApprovals`, `AutomationSimulationRuns`. La primera tarea que use una tabla introduce su mapeo y lector mínimo en la misma unidad compilable. La tarea de persistencia integra las configuraciones, revisa el inventario de tablas, ejecuta la migración y compara el snapshot. Registrar sujetos en la exportación y el cierre y comprobar la purga también en organizaciones suspendidas.
 
-> Back N4. Usá docs/plans/2026-12-15-etapa-n4-politicas.md y el contrato cerrado. Completá B1–B3 por caso de uso, con los límites de la spec. Hacé primero el test que falla, el cambio mínimo, el test dirigido y el build. Actualizá las fichas afectadas.
+**Trabajo con carga.** Resolver política efectiva por lote y generación. Indexar revisiones activas y no recalcular todas las organizaciones al editar un máximo.
+
+**Paso entre versiones.** Sembrar categorías y bloquear las sin política. Migrar reglas internas a revisiones sin ampliar facultades. Informar las que requieran revisión y pausar solo las incompatibles. Al volver, mantener la política más restrictiva vigente.
+
+> Back N4. Seguí docs/plans/2026-12-15-etapa-n4-politicas.md con el contrato cerrado. Ejecutá B1 a B12 en orden. Hacé fallar el caso «Intentar confirmar como revisor y luego usar otra cuenta elegible», implementá y comprobá «Solo la identidad distinta puede aprobar». Un test dirigido y el build por tarea. Conservá los límites de dependencias y la autoridad de cada capa.
 
 ## Front
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| F1 (R) | `src/modules/notifications/pages/NotificationPoliciesPage.tsx` y páginas hermanas por tablero. Patrón actual en `src/areas/platform/settings/pages/PlatformSettingsPage.tsx`. Tabla de herencia, comparación de versiones, formulario bilingüe y bandeja de revisión con control de identidad. | `NotificationPoliciesPage.test.tsx` con datos del recorrido, permisos y foco. |
-| F2 (R) | Consultas tipadas, menú, acciones y traducciones del área. Integrar accesos existentes que llegan a esta pantalla. Usar `src/layouts/notifications/NotificationsPage.tsx` y `src/shared/api/liveNotices.test.ts` para cambios de contexto. | `NotificationPolicyAccess.test.tsx` con cambio de acceso, respuesta tardía, recurso perdido y versión anterior. |
-| F3 | Preparar scripts y JSON de verificación al implementar las escenas. | Validar datos ficticios, estados y navegación sin ejecutar la pasada entera. |
+Referencia real para estructura y estados en `src/areas/platform/settings/pages/PlatformSettingsPage.tsx`. El detalle funcional de cada fila está en [Pantallas](formularios/n4-politicas.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
-> Front N4. Seguí docs/plans/2026-12-15-etapa-n4-politicas.md y el lienzo aprobado. Cerrá F1–F3 con el cliente generado, casos de error y recorrido. Corré test dirigido, tsc -b y lint de lo tocado. No habilites funciones de otra etapa.
+| Tarea | Espera | Tablero y destino | Prueba de interacción |
+|---|---|---|---|
+| Pendiente · F1 (R) | K1 | `Plat-NT-Politicas` → `src/areas/platform/notifications/pages/PlatformNoticePoliciesPage.tsx` | `PlatformNoticePoliciesPage.test.tsx` · En móvil mostrar primero el valor efectivo. Rechazar huecos, solapamientos ambiguos y cambios sin motivo. Publicación concurrente fuerza comparación. |
+| Pendiente · F2 (R) | F1 | `NT-Politicas` → `src/modules/automations/pages/LocalNoticePoliciesPage.tsx` | `LocalNoticePoliciesPage.test.tsx` · En móvil apilar los tres valores con rótulo. Una reducción de Plataforma muestra qué se detuvo sin reactivar lo anterior. |
+| Pendiente · F3 (R) | F2 | `NT-Plantillas` → `src/modules/automations/pages/NoticeTemplatesPage.tsx` | `NoticeTemplatesPage.test.tsx` · En teléfono mantener idioma y revisión. No permitir borrar una revisión usada. Sin permiso de edición conservar lectura cuando corresponda. |
+| Pendiente · F4 (R) | F3 | `NT-Plantilla` → `src/modules/automations/pages/NoticeTemplateEditorPage.tsx` | `NoticeTemplateEditorPage.test.tsx` · En móvil alternar edición y vista previa sin perder el texto. Campo retirado invalida la publicación. Sin variante requerida no emitir. No exigir dos traducciones al cliente. |
+| Pendiente · F5 (R) | F4 | `Plat-NT-Plantillas` → `src/areas/platform/notifications/pages/PlatformNoticeTemplatesPage.tsx` | `PlatformNoticeTemplatesPage.test.tsx` · En teléfono señalar idioma faltante sin duplicar formularios. Una categoría de identidad reservada no se ofrece en promociones. Falta de paridad bloquea publicación. |
+| Pendiente · F6 (R) | F5 | `NT-Aprobaciones` → `src/modules/automations/pages/AutomationApprovalsPage.tsx` | `AutomationApprovalsPage.test.tsx` · Mostrar si se necesita prueba reciente, si es el mismo autor o si venció la revisión. En móvil fijar el resumen de costo antes de confirmar, sin ocultar diferencias. |
+| Pendiente · F7 (R) | F6 | `Plat-NT-Aprobaciones` → `src/areas/platform/notifications/pages/PlatformBulletinApprovalsPage.tsx` | `PlatformBulletinApprovalsPage.test.tsx` · En móvil explicar el bloqueo de identidad. Si se retira el permiso antes de aceptar, cerrar el detalle y no modificar la aprobación. |
+| Pendiente · F8 (R) | F7 | `NT-Ensayo` → `src/modules/automations/pages/AutomationSandboxPage.tsx` | `AutomationSandboxPage.test.tsx` · En teléfono conservar la advertencia en cada paso. Un adaptador sin soporte de ensayo bloquea el escenario. Salir nunca convierte el ensayo en envío. |
+
+Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
+
+> Front N4. Tomá docs/plans/2026-12-15-etapa-n4-politicas.md. Con K1 cerrado, resolvé F1 a F8 con los estados descritos en la spec. Mostrá cómo se verifica «En dos sesiones comparar una revisión, retirar un permiso en la segunda, cambiar una variante asociada y confirmar el bloqueo. Repetir en Plataforma, como Business con riesgo bajo y con revisión independiente obligatoria.» con los datos de prueba. Corré prueba dirigida, tsc -b y lint de lo tocado. Registrá la entrada al recorrido sin repetir la verificación de la etapa.
 
 ## IA, reportes y MCP de la etapa
 
-notificationtemplates.create/edit/remove@1 y notificationpolicies.edit@1 en NT-Plantilla y NT-Politicas → rutas R. Lecturas org_notification_templates@1 y org_notification_policy@1. Reporte de revisiones por estado. Escritores solo de borrador. Cambiar mínimo, confirmar, devolver y aprobar son operaciones humanas. Plataforma permanece fuera del MCP Business.
+NT-Plantilla prepara un idioma por operación. org_automation_templates, org_automation_policy y dataset automation_approvals por estado y finalidad, sin texto, prueba ni autor. La simulación persistida es una orden humana, distinta de la vista previa de lectura. Políticas y aprobaciones tienen trámite propio. Las operaciones P quedan fuera del catálogo Business.
 
-B3 y F2 contrastan con `/arquitectura-ia`, la [receta de acciones](../guides/agregar-una-accion-al-asistente.md) y la matriz común. Verificar lectura en `READ ONLY`, inventario de escrituras y denegación por permiso perdido.
+Guardados que se prueban con una propuesta tipada por acceso y recurso, cada uno con su versión separada.
+
+- `templates.create@1` → `POST /api/organization/automations/templates`
+- `templates.edit@1` → `PUT /api/organization/automations/templates/{id}`
+- `templates.remove@1` → `DELETE /api/organization/automations/templates/{id}`
+
+Usar `Application/Modules/Automations/Services/NoticeGovernanceActionSource.cs` como destino de propuestas siguiendo `Application/Services/Roles/RoleActionSource.cs`. Implementar los writers dentro de `Api/Modules/Automations/` por recurso, con `Api/Modules/Forms/FormCatalogMcpWriter.cs` de referencia. Comparar el digest del pedido y reautorizar al reanudar.
+
+Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSource.cs`. Declarar filtros en la consulta base, dimensiones y medidas tipadas. Revisar `McpDocumentationTests`, `AssistantActionDeclarationTests` y `CapabilityCoverageTests`. Las rutas H de la spec llevan razón humana y exclusión comprobada sin elevar el máximo histórico.
 
 ## Revisión y cierre
 
-Dos modos elegibles dentro de mínimos de Plataforma. El cambio de alcance requiere una nueva decisión humana. Revisar el escenario de carga y los riesgos de aislamiento y efectos con [backlog](../backlog.md). Actualizar `docs/features/notificaciones.md`, las fichas de origen y los `AGENTS.md` afectados. Pasar la verificación al backlog al retirar este plan. E10 tiene que haber resuelto los requisitos de almacenamiento y transporte antes del uso productivo.
+**Aprobaciones y ediciones indirectas.** Sellar contenido, audiencia, reglas referenciadas, dominio, costo, moneda, vigencia, canal y versión de política. Comparar contra lo efectivamente mostrado. Rechazar mutaciones indirectas. El autor no se convierte en revisor por cambiar de rol. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, comunicaciones, remitentes y permisos, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
-## Verificación de la etapa N4
+## Verificación de la etapa n4-politicas
+
+En dos sesiones comparar una revisión, retirar un permiso en la segunda, cambiar una variante asociada y confirmar el bloqueo. Repetir en Plataforma, como Business con riesgo bajo y con revisión independiente obligatoria.
 
 Intentar bajar el mínimo heredado. Aprobar desde otro rol de la misma identidad. Dos revisores compiten. Cambiar público tras aprobar. Quitar el permiso del revisor. Probar la versión anterior de una plantilla y desactivar un proveedor.
 
-En el front preparar `scripts/test-e2e-real-n4.mjs`, `scripts/recorrido-usuario-n4.mjs`, `docs/design/recorridos/n4-politicas.json` y `scripts/galeria-etapa-n4.mjs`. Cubrir Plat-NT-Politicas, NT-Politicas, NT-Plantillas, NT-Plantilla, NT-Aprobaciones, pares móviles, 1440, 390 y 320, con quiebre a 768. Aplicar [controles comunes](2026-12-15-notificaciones-verificacion.md), incluidos los permisos para proveedores reales.
+En el front, `scripts/test-e2e-real-n4.mjs` recorre los casos de [Cómo se cierra](formularios/n4-politicas.md#cómo-se-cierra). `scripts/recorrido-usuario-n4.mjs` y `docs/design/recorridos/n4-politicas.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n4.mjs` contrasta `Plat-NT-Politicas`, `NT-Politicas`, `NT-Plantillas`, `NT-Plantilla`, `Plat-NT-Plantillas`, `NT-Aprobaciones`, `Plat-NT-Aprobaciones`, `NT-Ensayo` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 
-- **Usa de las anteriores.** [N3 · Correo, resúmenes y diagnóstico](2026-12-15-etapa-n3-correo.md) y los requisitos de K0.
-- **Deja para las siguientes.** Políticas, plantillas y aprobaciones como base para [N5 · Plataforma comunica a organizaciones](2026-12-15-etapa-n5-plataforma.md).
+- **Usa de las anteriores.** [N3](2026-12-15-etapa-n3-correo.md) · Aceptación idempotente por efecto, correo operativo separado de identidad y diagnóstico propio.
+- **Deja para las siguientes.** Política efectiva, contenido revisado, doble control y simulación aislada utilizables por comunicados y campañas. Consumidores directos [N5](2026-12-15-etapa-n5-plataforma.md), [N11](2026-12-15-etapa-n11-canales.md).
 
 ## Cambios al contrato
 
 ## Para decidir
 
-La aprobación visual queda en Diseño. Ver [alcance de producto y decisiones](2026-12-15-notificaciones.md#decisiones-y-alcance).
+Las [siete decisiones de producto](2026-12-15-notificaciones.md#decisiones-y-alcance) están confirmadas. La validación visual pertenece al lienzo de esta tanda.

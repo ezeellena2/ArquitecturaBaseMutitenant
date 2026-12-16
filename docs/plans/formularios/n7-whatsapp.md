@@ -4,28 +4,72 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Modules/WhatsApp/Services/WhatsAppWaitingNoticeService.cs` y `src/modules/whatsapp/templates/pages/TemplatesPage.tsx` del front.
+1. [N6 · Clientes, consentimientos y campañas](n6-clientes.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [modulos](../../rules/modulos.md), [permisos](../../rules/permisos.md), [telefonos](../../rules/telefonos.md), [cuotas](../../rules/cuotas.md), [datos-personales](../../rules/datos-personales.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Modules/WhatsApp/Services/WhatsAppWaitingNoticeService.cs`, `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs`, `src/modules/whatsapp/templates/pages/TemplatesPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Enviar por la WABA de la organización, relacionar la conversación con el aviso y conservar un dueño de cada efecto.
 
+Una campaña con WhatsApp abre el envío original y respeta el estado de ese número.
+
+**Condición de seguridad.** No copiar el consentimiento local de WhatsApp en dos campos editables. Para un destino migrado, el registro de autorización del núcleo es autoridad de finalidad. WhatsApp sigue siendo autoridad de vínculo, estado del número, plantilla, ventana y baja del canal. Una negativa de cualquiera impide admitir.
+
 ## Pantallas
 
-`NT-WhatsApp`, `NT-Canal-Estado`, `NT-Conversacion` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N7. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `NT-WhatsApp` | Desde regla o campaña elegir cuenta y número propios, plantilla autorizada, finalidad, idioma y correspondencia de parámetros. Mostrar alcance y costo antes de guardar. | En móvil destacar el número elegido. Plantilla retirada, ventana cerrada o cuenta ajena bloquean la salida. No ofrecer números de Plataforma. |
+| `NT-Canal-Estado` | Desde diagnóstico ver configuración efectiva, disponibilidad por número, idioma y plantilla, sincronización y resultado correlacionado con Difusiones. Enlazar al editor original. | En móvil separar disponibilidad de resultado. Ante desconexión mostrar última comprobación y suspender nuevas admisiones sin enviar de nuevo. |
+| `NT-Conversacion` | Desde entrega autorizada abrir conversación existente, ver relación con campaña, respuesta, derivación y baja. Desde Difusiones abrir la misma ejecución por referencia. | En móvil volver a la conversación y conservar posición. Perder el permiso elimina el vínculo. Con solo WhatsApp contratado subsiste la difusión simple. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `NT-WhatsApp` | Panel en regla o campaña | `F1` · `WhatsAppDeliveryPage.tsx` |
+| `NT-Canal-Estado` | `/automatizaciones/canales/whatsapp` | `F2` · `WhatsAppAvailabilityPage.tsx` |
+| `NT-Conversacion` | Dentro de la conversación autorizada de WhatsApp | `F3` · `NoticeConversation.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- GET R/whatsapp/options?purpose&after → opciones autorizadas.
-- PUT R/rules/{id}/whatsapp o R/campaigns/{id}/whatsapp {numberRef,templateRef,locale,bindings,version} → borrador.
-- GET R/deliveries/{id}/conversation → referencia permitida. Requiere notifications.manage o notifications.campaigns.manage y derecho del módulo sobre número y conversación.
-- Notifications.Channel.Unavailable (409), Notifications.Template.Stale (409).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/organization/automations/whatsapp/options` | B+ · `automations.read` | `purpose, after?, senderRef?` | 200 cursor de plantillas y capacidades | `GET` |
+| `PUT /api/organization/automations/rules/{id}/whatsapp` | B+ · `automations.manage` | `senderRef, templateRef, locale, bindingsRef, version` | 200 versión borrador | `W rulewhatsapp.edit@1` |
+| `PUT /api/organization/automations/campaigns/{id}/whatsapp` | B+ · `automations.campaigns.manage` | `senderRef, templateRef, locale, bindingsRef, version` | 200 versión borrador | `W campaignwhatsapp.edit@1` |
+| `GET /api/organization/automations/deliveries/{id}/conversation` | B+ · `automations.read` | — | 200 conversationRef si accesible | `GET` |
+| `GET /api/organization/automations/whatsapp/health` | B+ · `automations.channels.manage` | `senderRef` | 200 estado,comprobación,restricción | `GET` |
+| `GET /api/organization/automations/campaigns/{id}/broadcast` | B+ · `automations.campaigns.manage` | — | 200 vínculo autorizado a difusión | `GET` |
+
+### Errores propios
+
+- `Notifications.Channel.Unavailable` · 409 si número caído
+- `Notifications.Template.Stale` · 409 al cambiar aprobación
+- `Notifications.Conversation.NotFound` · 404 por falta de visibilidad
+- `Notifications.Binding.InvalidPurpose` · 422 al mezclar promoción y servicio.
+
+**Binding.** Referencias del número, plantilla, configuración de variables y revisión de destino. La configuración apunta a un conjunto validado de bindings del módulo, nunca a un mapa arbitrario proveniente del chat. La consulta de disponibilidad responde último control, alcance y restricciones. Una referencia de conversación se reautoriza en WhatsApp al abrirla.
 
 ## Datos
 
-NotificationChannelBindings por definición, revisión y canal con IDs locales de número y plantilla. Índice único de correlación por emisor, evento e ID externo protegido. WhatsApp mantiene mensajes, ventanas, estados y recibos. Resumen en NotificationDeliveries sin copiar cuerpos o archivos.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| T | `AutomationWhatsAppBindings` | `DefinitionRef:g, Revision:i, SenderRef:g, TemplateRef:g, Locale:k, BindingsRef:g` | Única por definición y versión. Sin secretos ni contenido de conversación |
+| T | `WhatsAppEffectLinks` | `EffectKey:h, BroadcastRef:g?, MessageRef:g?, ProviderRef:h?, State:k` | Dueño WhatsApp. Única por efecto y emisor. Correlación aun con módulo comercial retirado |
+| T | `WhatsAppConsentPositions` | `ContactRef:g, SourceSequence:i, DestinationRevision:i, AppliedAtUtc:t` | Posición de proyección por vínculo. No contiene una segunda elección editable |
+
+**Despliegue y reversión.** Copiar al padrón solo evidencia válida y retiros del canal, conservando la procedencia. Comparar decisiones en lectura paralela sin emitir. Cortar por número y finalidad. Si difieren, mantener supresión y devolver el control al flujo previo sin duplicar la obligación.
 
 **Carga y aislamiento.** Delegar la espera de Meta al ejecutor existente, limitar por número y organización, paginar opciones y correlacionar recibos sin buscar por teléfono en todas las cuentas.
 
@@ -37,11 +81,15 @@ NotificationChannelBindings por definición, revisión y canal con IDs locales d
 
 3. Para una difusión o aviso de espera existente conservar el motor de WhatsApp y consultar su resultado. Migrar una política fija solo mediante corte por equipo, propósito y episodio, preservando lo ya enviado y la reversión. Sin nueva vía para acciones de E21. Registrar respuesta, derivación, toma, resolución y baja con identificador del proveedor y evento idempotente.
 
+### Orden de implementación
+
+El [plan de N7](../2026-12-15-etapa-n7-whatsapp.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/WhatsApp/WhatsAppCustomer.cs` y termina la parte específica en `Infrastructure/Modules/WhatsApp/Persistence/WhatsAppEffectLinkConfiguration.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n7-whatsapp.md#front).
+
 ## Acciones del asistente
 
-notificationwhatsapp.edit@1 abre NT-WhatsApp y guarda la selección en la ruta del tipo de borrador. org_notification_whatsapp_availability@1 y dimensión WhatsApp en notification_deliveries@1. Exponer a MCP solo opciones autorizadas y guardado de borrador. La conversación requiere su propia autorización.
+NT-WhatsApp usa dos IDs separados para los dos recursos, con referencias ya validadas. org_automation_whatsapp_availability y dimensión WhatsApp en automation_deliveries. Para conversaciones se conservan los permisos, lector y exclusiones del propio módulo.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
@@ -49,7 +97,9 @@ N6, módulo WhatsApp activo y configuración propia válida. Identificar todos l
 
 ## Decisiones tomadas
 
-Número propio de la organización. WhatsApp mantiene su circuito de entrega. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Canal de organización certificado y conversaciones enlazadas desde reglas o campañas sin motor de envío paralelo.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-005, NOT-006, NOT-011, NOT-022, NOT-034, NOT-051.
 
 ## Fuera de esta etapa
 
@@ -59,8 +109,13 @@ Uso comercial del número de Plataforma y transferencia implícita de difusiones
 
 Cerrar la ventana después de programar. Revocar plantilla en una WABA, quitar el número y cambiar el contacto vinculado. Repetir webhook, recibir baja y demorar recibo de aceptación. Probar E21 y aviso por equipo simultáneos sin duplicación. Retirar WhatsApp y conservar correo.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Solo WhatsApp instalado | Crear difusión y luego contratar automatizaciones | El historial permanece y no se repite la difusión |
+| Número correcto al programar | Revocar plantilla antes de salir | Estado no elegible, ningún texto libre sustituto |
+| Baja durante transición de padrón | Repetir webhook y resincronizar | Una misma supresión efectiva y ningún envío provisional |
+| Mensaje con aceptación dudosa | Consultar conversación sin permiso | Ningún cambio de canal ni entrega de conversación |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N7 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

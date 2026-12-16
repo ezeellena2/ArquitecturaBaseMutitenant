@@ -4,29 +4,105 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Modules/WhatsApp/Services/WhatsAppTemplateService.cs` y `src/modules/whatsapp/templates/pages/TemplatesPage.tsx` del front.
+1. [N4 · Políticas, plantillas y aprobaciones](n4-politicas.md), [N6 · Clientes, consentimientos y campañas](n6-clientes.md), [N8 · Catálogo de eventos, empresas y secuencias](n8-secuencias.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [telefonos](../../rules/telefonos.md), [datos-personales](../../rules/datos-personales.md), [cuotas](../../rules/cuotas.md), [modulos](../../rules/modulos.md), [trabajos-de-fondo](../../rules/trabajos-de-fondo.md), [numeros-y-moneda](../../rules/numeros-y-moneda.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Modules/WhatsApp/Services/WhatsAppTemplateService.cs`, `Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs`, `src/modules/whatsapp/templates/pages/TemplatesPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Administrar un catálogo ampliable de canales con certificación independiente y alternativas preaprobadas.
 
+Una organización habilita canales por finalidad y el destinatario elige entre opciones autorizadas.
+
+**Condición de seguridad.** Separar el segundo proveedor del mismo canal del salto entre canales. Una aceptación, una duda o un freno de política bloquean repeticiones automáticas. Ante certeza de no aceptación se reevalúan todas las condiciones para cada alternativa.
+
 ## Pantallas
 
-`NT-Canales`, `NT-Canal`, `NT-Dispositivos`, `NT-Preferencia-Canal` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N11. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `Plat-NT-Canales` | Plataforma → Catálogo. Habilitar adaptadores por finalidad, proveedor y entorno. Ver evidencia de certificación, capacidades, máximos y costo. Desactivar por incidente con motivo y alcance. | En teléfono separar instalado de certificado. Una familia sin receptor probado conserva estado pendiente. No habilitar por herencia accidental. |
+| `NT-Canales` | Organización → Canales. Listar solo familias disponibles, remitente, alcance, salud, último ensayo y consumo. Elegir proveedor principal y alternativo certificado. | En móvil mostrar advertencias de costo y verificación. Suspender uno conserva bajas y no cambia automáticamente la autorización del segundo. |
+| `NT-Canal` | Elegir adaptador y conexión protegida. Configurar contenido permitido, espacio de chat o destino verificado, recibos, prueba de control y prioridades. Separar alternativa de proveedor de alternativa de canal. | En teléfono mostrar el orden final y su costo. Resultado incierto bloquea ambas alternativas. Un destino inválido no dispara una llamada de prueba libre. |
+| `NT-Dispositivos` | Desde el acceso activo solicitar permiso contextual y registrar instalación web o móvil. Ver última actividad, retirar vínculo y explicar permiso del sistema operativo. | En teléfono probar bloqueo y reapertura. Al cerrar sesión se desvincula. Con permiso denegado ofrecer ayuda y conservar la bandeja. La siguiente cuenta no ve datos de la anterior. |
+| `NT-Preferencia-Canal` | Preferencias → Canales por emisor y finalidad. Habilitar dentro de lo permitido y ordenar alternativas. Mostrar costos y motivos de opciones deshabilitadas. | En móvil reordenar con botones accesibles. Un retiro impide usar ese canal como alternativa. Al cambiar de acceso recargar desde cero. |
+| `NT-Aviso-Interno` | Banda contextual en la aplicación, título breve, acción accesible, vigencia y opción de descartar. Para acuse obligatorio mantener referencia en bandeja hasta decidir. | En móvil no tapar navegación ni formulario. No robar foco. Descartar la banda no equivale a acusar recibo. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `Plat-NT-Canales` | `/plataforma/comunicaciones/canales` | `F1` · `ChannelCatalogPage.tsx` |
+| `NT-Canales` | `/automatizaciones/canales` | `F2` · `ChannelBindingsPage.tsx` |
+| `NT-Canal` | `/automatizaciones/canales/{id}` | `F3` · `ChannelBindingEditorPage.tsx` |
+| `NT-Dispositivos` | `/avisos/dispositivos` | `F4` · `NoticeDevices.tsx` |
+| `NT-Preferencia-Canal` | `/avisos/canales` | `F5` · `ChannelChoices.tsx` |
+| `NT-Aviso-Interno` | Banda en el acceso activo | `F6` · `InAppBanner.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- GET P/channels y PUT P/channels/{key} {enabled,limits,capabilities,version,reason}.
-- CRUD R/channel-bindings {kind,senderRef,credentialRef,scope,version?}.
-- POST R/channel-bindings/{id}/verify y /test. POST/DELETE U/devices y /{id}.
-- PUT U/channel-preferences {choices,version}. platform.notifications.manage, notifications.channels.manage o propietario.
-- Notifications.Channel.Unsupported (422), Notifications.Channel.NotVerified (409).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/platform/notifications/channels` | P · `platform.notifications.read` | `page` | 200 familias y certificaciones | `GET` |
+| `PUT /api/platform/notifications/channels/{key}` | P · `platform.notifications.manage` | `enabled, limits, capabilities, reason, version` | 200 versión | `P` |
+| `GET /api/organization/automations/channel-bindings` | B+ · `automations.channels.manage` | `kind?, page` | 200 conexiones por canal | `GET` |
+| `GET /api/organization/automations/channel-bindings/{id}` | B+ · `automations.channels.manage` | — | 200 Binding,version | `GET` |
+| `POST /api/organization/automations/channel-bindings` | B+ · `automations.channels.manage` | `kind, senderRef, profileRef, scopeRef` | 201 borrador | `W channels.create@1` |
+| `PUT /api/organization/automations/channel-bindings/{id}` | B+ · `automations.channels.manage` | `senderRef, profileRef, scopeRef, version` | 200 versión | `W channels.edit@1` |
+| `DELETE /api/organization/automations/channel-bindings/{id}` | B+ · `automations.channels.manage` | `version` | 204 borrador | `W channels.remove@1` |
+| `POST /api/organization/automations/channel-bindings/{id}/verify` | B+ · `automations.channels.manage` | `revision, testEndpointRef` | 202 operationId | `H` |
+| `POST /api/organization/automations/channel-bindings/{id}/test` | B+ · `automations.channels.manage` | `revision, testEndpointRef` | 202 operationId | `H` |
+| `POST /api/organization/automations/channel-bindings/{id}/activate` | B+ · `automations.channels.manage` | `approvalRef, version, reason` | 200 versión | `H` |
+| `POST /api/organization/automations/channel-bindings/{id}/disable` | B+ · `automations.channels.manage` | `approvalRef, version, reason` | 200 versión | `H` |
+| `PUT /api/organization/automations/rules/{id}/alternatives` | B+ · `automations.manage` | `providerOrder, channelOrder, version` | 200 versión borrador | `H` |
+| `GET /api/me/notifications/devices` | C · `propio` | `page` | 200 instalaciones propias | `GET` |
+| `GET /api/organization/me/notifications/devices` | B · `propio` | `page` | 200 instalaciones propias | `GET` |
+| `POST /api/me/notifications/devices` | C · `propio` | `installationProof, kind, subscription` | 201 instalación | `H` |
+| `POST /api/organization/me/notifications/devices` | B · `propio` | `installationProof, kind, subscription` | 201 instalación | `H` |
+| `DELETE /api/me/notifications/devices/{id}` | C · `propio` | `version` | 204 | `H` |
+| `DELETE /api/organization/me/notifications/devices/{id}` | B · `propio` | `version` | 204 | `H` |
+| `GET /api/me/notifications/channel-preferences` | C · `propio` | `issuerRef, purpose` | 200 choices,version | `GET` |
+| `GET /api/organization/me/notifications/channel-preferences` | B · `propio` | `issuerRef, purpose` | 200 choices,version | `GET` |
+| `PUT /api/me/notifications/channel-preferences` | C · `propio` | `issuerRef, purpose, choices, version` | 200 versión | `H` |
+| `PUT /api/organization/me/notifications/channel-preferences` | B · `propio` | `issuerRef, purpose, choices, version` | 200 versión | `H` |
+| `POST /api/me/notifications/banners/{id}/dismiss` | C · `propio` | `occurrenceRef` | 204 | `H` |
+| `POST /api/organization/me/notifications/banners/{id}/dismiss` | B · `propio` | `occurrenceRef` | 204 | `H` |
+| `POST /api/webhooks/notifications/channels/{profileRef}` | W · `proveedor` | `providerEventRef, kind, effectRef, occurredAtUtc` | 202 recepción | `T` |
+| `GET /api/organization/automations/channel-bindings/{id}/operations/{operationId}` | B+ · `automations.channels.manage` | — | 200 estado y motivo | `GET` |
+
+### Errores propios
+
+- `Notifications.Channel.Unsupported` · 422 sin capacidad
+- `Notifications.Channel.NotVerified` · 409 por prueba vencida
+- `Notifications.Channel.Uncertified` · 409 sin receptor
+- `Notifications.Device.Revoked` · 409 instalación retirada
+- `Notifications.Routing.InvalidAlternative` · 422 ante ciclo.
+
+**Binding y Device.** El vínculo informa id, kind, perfil, remitente, alcance, capacidades disponibles, estado de prueba, última verificación y version. El dispositivo devuelve ID opaco, tipo, estado y última actividad sin eco del token. El orden de alternativas forma parte de la revisión aprobada. Los cambios de prioridad no afectan una orden que ya fue aceptada.
 
 ## Datos
 
-PlatformChannelPolicies centrales. NotificationChannelBindings incorpora adaptador y referencia protegida. NotificationDevices por propietario, acceso y huella de instalación. NotificationDeliveryReceipts con unicidad por proveedor, destino y evento. Verificación temporal y rotación. Limpieza de tokens inválidos y desvinculación inmediata. Webhook conserva el mínimo de auditoría.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| G | `PlatformChannelPolicies` | `Kind:k, ProfileRef:g, Capabilities:j, CertifiedAtUtc:t?, Limits:j, Enabled:b` | Única familia, perfil y entorno |
+| T | `AutomationChannelBindings` | `Kind:k, SenderRef:g, ProfileRef:g, ScopeRef:g, State:k, VerifiedAtUtc:t?` | Índice por ámbito y canal. Sin secretos |
+| T | `AutomationRoutingPolicies` | `RuleId:g, Revision:i, ProviderOrder:j, ChannelOrder:j` | Una por revisión. Orden finito sin repetir candidatos |
+| P | `PersonalNoticeDevices` | `OwnerId:g, InstallationDigest:h, SubscriptionRef:g, LastSeenUtc:t, RevokedAtUtc:t?` | Titular y huella. Purgar al desvincular |
+| T | `MemberNoticeDevices` | `MembershipPeriodId:g, InstallationDigest:h, SubscriptionRef:g, LastSeenUtc:t, RevokedAtUtc:t?` | Período y huella. Revocar al terminar la relación |
+| T | `ChannelDeliveryReceipts` | `ProfileRef:g, EventRef:h, EffectKey:h, Kind:k, ReceivedAtUtc:t` | Única perfil y evento. Conservar incertidumbre pendiente |
+| T | `AutomationChannelCosts` | `EffectKey:h, ProfileRef:g, Units:i, Amount:m, State:k` | Reserva única por candidato, efecto y período |
+| P | `PersonalChannelChoices` | `OwnerId:g, IssuerRef:g, Purpose:k, Choices:j` | Única cuenta, emisor y tema |
+| T | `MemberChannelChoices` | `MembershipPeriodId:g, Purpose:k, Choices:j` | Única período y tema |
+
+**Despliegue y reversión.** Registrar todos los adaptadores desactivados. Certificar cada familia con su entorno, capacidades, costo y recuperación. Habilitar organización de control por perfil. Al retirar, detener admisiones y procesar recibos y bajas de lo ya aceptado.
 
 **Carga y aislamiento.** Separar consumidores por perfil de espera y duración, cuotas por proveedor y organización. Reservar costo por efecto, sin pools propios por canal ni envíos en peticiones de UI.
 
@@ -40,19 +116,25 @@ PlatformChannelPolicies centrales. NotificationChannelBindings incorpora adaptad
 
 4. Certificar por separado interno, web, móvil, SMS, webhook y chat. La falta de receptor o proveedor deja el adaptador deshabilitado y su certificación pendiente. Las demás familias conservan su propio estado.
 
+### Orden de implementación
+
+El [plan de N11](../2026-12-15-etapa-n11-canales.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/DeliveryRoute.cs` y termina la parte específica en `Application/Modules/Automations/Services/ChannelReceiptService.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n11-canales.md#front).
+
 ## Acciones del asistente
 
-notificationchannels.edit@1 y notificationchannelpreferences.edit@1 preparan opciones sin credenciales ni direcciones. org_notification_channel_health@1 y dimensión adaptador en resultados. Exclusión humana de dispositivos y verificación. No exponer una acción de HTTP libre ni un destino arbitrario.
+NT-Canal permite preparar una selección de referencias preexistentes. org_automation_channel_health y dimensión adaptador en automation_deliveries. Sin activación, secretos, dispositivos o destinos arbitrarios en herramientas. Las preferencias sensibles y el orden de alternativas se revisan en pantalla.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
-N10 como orden de entrega. Reutilizar N4, N6 y el contrato de adaptadores. Verificar credenciales, consentimiento, costo, entorno de prueba y capacidades de cada proveedor. Confirmar la existencia de una app receptora para publicación móvil nativa.
+N4 políticas, N6 supresión, N7 transporte por puerto y N8 secuencias. N10 aporta hechos opcionales y no condiciona la instalación de canales. Identificar para cada adaptador proveedor, costo, propietario, receptor, entorno de prueba y permiso de uso real.
 
 ## Decisiones tomadas
 
-Plataforma habilita cada familia y la organización configura sus canales. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Seis familias adicionales certificables por separado. Configuración y salida diferenciadas por proveedor, canal, finalidad y contexto.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-005, NOT-006, NOT-026, NOT-034, NOT-036, NOT-041, NOT-042, NOT-044, NOT-053.
 
 ## Fuera de esta etapa
 
@@ -62,8 +144,13 @@ Acceso automático a contactos de un dispositivo y habilitar adaptadores por el 
 
 Probar seis adaptadores con dobles y su contrato de rechazo, duplicado, demora, aceptación e incertidumbre. Cambiar usuario del navegador, revocar dispositivo y retirar chat. Probar costo de SMS, webhook repetido, acuse en otra copia y alternativa excluida por consentimiento.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Push en navegador compartido | Salir y autenticar otra cuenta antes de recibir | Aviso genérico sin contenido y vínculo anterior inservible |
+| SMS requiere más segmentos | Superar presupuesto antes del envío | No hay llamada ni salto de canal fuera de política |
+| Primer proveedor rechaza sin aceptar | Segundo proveedor devuelve duda | La cadena se detiene antes del próximo canal |
+| Webhook repetido y baja del espacio de chat | Recibir señal tardía | Un recibo y ninguna nueva entrega a espacio revocado |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N11 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

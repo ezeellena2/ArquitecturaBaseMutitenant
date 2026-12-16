@@ -4,27 +4,82 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Services/Messaging/MessageQuotaGuard.cs` y `src/modules/assistant/components/AssistantReportCard.tsx` del front.
+1. [N9 · Asistente y servidor MCP](n9-asistente-mcp.md), [N10 · MCP saliente y bases externas](n10-fuentes-externas.md), [N11 · Push, SMS, avisos internos, webhooks y chat](n11-canales.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [logs](../../rules/logs.md), [archivos](../../rules/archivos.md), [auditoria](../../rules/auditoria.md), [rendimiento](../../rules/rendimiento.md), [cache](../../rules/cache.md), [datos-personales](../../rules/datos-personales.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Services/Messaging/MessageQuotaGuard.cs`, `Infrastructure/Persistence/Readers/AuditEntryDatasetSource.cs`, `src/modules/assistant/components/AssistantReportCard.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Administrar capacidad, calidad, auditoría y recuperación. Comprobar de punta a punta el programa en varias copias y destinos.
 
+Un operador investiga un deterioro de entrega usando la referencia compartida por el administrador sin ver el cuerpo del mensaje.
+
+**Condición de seguridad.** Una orden de freno tiene revisión ascendente. Para reabrir deben estar levantados todos los frenos aplicables. Jamás liberar una reserva incierta por antigüedad sola ni mezclar monedas. Plataforma observa salud sin reconstruir contenido.
+
 ## Pantallas
 
-`NT-Resultados`, `Plat-NT-Operacion`, `NT-Detalle-Ejecucion` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N12. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `NT-Resultados` | Resultados → Elegir período, zona, canal, finalidad y ámbito. Mostrar denominadores, exclusiones, consumo por moneda y cobertura. Exportar con vencimiento y control de descarga. | En móvil mostrar tendencia y detalle accesible sin gráficos obligatorios. Suprimir cohortes identificables y combinaciones que las reconstruyan. Atraso visible. |
+| `Plat-NT-Operacion` | Plataforma → Operación. Comparar demora por fase, organización habilitada, familia, proveedor, presión de conexiones y pendientes. Congelar, conciliar o reabrir con motivo y prueba reciente. | En teléfono separar consulta de cambio operativo. Mostrar alcance antes de confirmar y límites aún activos. El freno comercial no desactiva Identidad. |
+| `NT-Detalle-Ejecucion` | Desde resultados abrir cronología por referencia opaca, obligación, intento, recibo y motivo seguro. Vincular al origen solo con permiso. Contrastar demora prevista y real. | En teléfono un hecho por fila. Diferenciar falta de confirmación, entrega y lectura. La evidencia tardía se agrega sin borrar la incertidumbre anterior. |
+| `Plat-NT-Recuperacion` | Desde incidente revisar aislamiento, linaje, posiciones, supresiones, conciliación y orden de apertura. Mostrar responsables y verificaciones pendientes, habilitar el siguiente tramo autorizado. | En móvil solo controles cuyo alcance se puede revisar completo. Evidencia faltante mantiene el bloqueo. El panel no restaura bases ni ejecuta comandos. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `NT-Resultados` | `/automatizaciones/resultados` | `F1` · `AutomationResultsPage.tsx` |
+| `Plat-NT-Operacion` | `/plataforma/comunicaciones/operacion` | `F2` · `NoticeOperationsPage.tsx` |
+| `NT-Detalle-Ejecucion` | `/automatizaciones/resultados/{id}` | `F3` · `AutomationTracePage.tsx` |
+| `Plat-NT-Recuperacion` | `/plataforma/comunicaciones/recuperacion/{id}` | `F4` · `RecoveryChecklistPage.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- GET R/results {period,channel?,purpose?,scope?} y GET P/operations {period,family?,provider?} → métricas con denominador y cobertura.
-- POST P/operations/{id}/freeze, /reconcile y /resume {reason,version} → 202. notifications.read/export con permiso vivo de origen. platform.notifications.read/operate con prueba reciente para escritura.
-- Notifications.Operation.Unreconciled (409).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/organization/automations/results` | B+ · `automations.read` | `from, to, zone, channel?, purpose?, scope?, after?` | 200 resultados,denominadores,cobertura | `GET` |
+| `GET /api/organization/automations/results/{id}/timeline` | B+ · `automations.read` | `after?` | 200 cronología autorizada | `GET` |
+| `POST /api/organization/automations/results/exports` | B+ · `automations.export` | `period, dimensions, format` | 202 exportId | `H` |
+| `GET /api/organization/automations/results/exports/{id}` | B+ · `automations.export` | — | 200 estado,archivo temporal autorizado | `GET` |
+| `GET /api/platform/notifications/operations` | P · `platform.notifications.read` | `period, family?, provider?, organizationRef?, page` | 200 salud y alertas | `GET` |
+| `GET /api/platform/notifications/operations/{id}` | P · `platform.notifications.read` | — | 200 alcance,restricciones,versión | `GET` |
+| `POST /api/platform/notifications/operations/{id}/freeze` | P · `platform.notifications.operate` | `reason, scope, version` | 200 versión y operationId | `P` |
+| `POST /api/platform/notifications/operations/{id}/reconcile` | P · `platform.notifications.operate` | `reason, scope, version` | 200 versión y operationId | `P` |
+| `POST /api/platform/notifications/operations/{id}/resume` | P · `platform.notifications.operate` | `reason, scope, version` | 200 versión y operationId | `P` |
+| `GET /api/platform/notifications/recoveries/{id}` | P · `platform.notifications.operate` | — | 200 verificaciones,estado,version | `GET` |
+| `POST /api/platform/notifications/recoveries/{id}/advance` | P · `platform.notifications.operate` | `phase, evidenceRef, reason, version` | 200 versión | `P` |
+| `GET /api/platform/notifications/operations/{id}/orders/{operationId}` | P · `platform.notifications.operate` | — | 200 fase y estado | `GET` |
+
+### Errores propios
+
+- `Notifications.Operation.Unreconciled` · 409 si quedan dudas de la fase
+- `Notifications.Operation.StaleScope` · 409 al cambiar el alcance
+- `Notifications.Export.Forbidden` · 403 ante revocación propia
+- `Notifications.Results.InvalidRange` · 422 ante período incompatible.
+
+**Results y Recovery.** Devolver rango y zona aplicados, fecha de corte, cobertura, numerador, denominador y gastos agrupados por moneda. Una exportación informa referencia y vencimiento. La solicitud de freno identifica el alcance registrado. La respuesta incluye generación y referencia de operación. La recuperación expone fase, prerrequisitos comprobados y motivos seguros de bloqueo.
 
 ## Datos
 
-Proyecciones agregadas por ámbito, período, canal y moneda con posición comprobable. Reconstruibles desde efectos autorizados, sin destinatarios en el agregado de Plataforma. Incidentes y órdenes de operación centrales por versión, motivo y actor. Exportación temporal en StoredFiles con vencimiento y reautorización de descarga.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| T | `AutomationResultBuckets` | `PeriodStartUtc:t, Channel:k, Purpose:k, ScopeRef:g, Currency:k, Count:i, Amount:m, SourcePosition:s` | Única período, dimensiones y moneda. Reconstruible |
+| G | `NoticeHealthBuckets` | `WindowUtc:t, Family:k, ProviderRef:g, OrganizationRef:g?, OldestUtc:t?, Coverage:k, Position:s` | Índice familia y fecha, sin titulares |
+| G | `NoticeOperationOrders` | `ScopeRef:g, Family:k, Kind:k, Generation:i, Reason:k, ActorRef:g, CreatedAtUtc:t, State:k` | Única generación por alcance. Conservar motivo auditable |
+| G | `NoticeRecoverySteps` | `IncidentId:g, Phase:k, EvidenceRef:g, ActorRef:g, CompletedAtUtc:t?` | Única fase e incidente. Sin contenido ni secretos |
+| T | `AutomationResultExports` | `RequestedBy:g, ScopeDigest:h, FileRef:g?, ExpiresAtUtc:t, State:k` | Vínculo a StoredFiles y sujetos. Depuración y revocación |
+
+**Despliegue y reversión.** Reconstruir agregados hasta una posición estable. Comparar totales y moneda con un conjunto de efectos conciliados. Activar vista y después órdenes. Ante divergencia, retirar los agregados de lectura y preservar el freno efectivo mientras se reconstruyen.
 
 **Carga y aislamiento.** Agregados incrementales, consultas acotadas y exportación por lotes. Medir con tráfico mixto, pool reducido y convivencia de versiones. Diferenciar espera de cola, base y proveedor.
 
@@ -36,11 +91,15 @@ Proyecciones agregadas por ámbito, período, canal y moneda con posición compr
 
 3. Validar restauración, migración en ambas direcciones, duplicados, corte de transporte, doble versión, cambios de identidad y bajas. Generar el manual de operación, la matriz de adaptadores certificados y el orden de recuperación. Mantener cerrada cualquier familia sin recibos reconciliados.
 
+### Orden de implementación
+
+El [plan de N12](../2026-12-15-etapa-n12-operacion.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Notifications/NoticeOperationOrder.cs` y termina la parte específica en `Infrastructure/Notifications/NoticeHealthReader.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n12-operacion.md#front).
+
 ## Acciones del asistente
 
-org_notification_results@1, notification_channel_performance@1 y notification_costs@1 por moneda. Consulta MCP agregada autorizada. No hay ABM de negocio nuevo. Operaciones críticas quedan fuera del Asistente y MCP por requerir prueba reciente y actor de Plataforma.
+org_automation_results y datasets automation_channel_performance y automation_costs por período, canal, propósito y moneda. Consultas autorizadas en MCP sin exportación directa del panel. No se agrega ABM operativo al Asistente. Las órdenes de emergencia y la recuperación son de operadores.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
@@ -48,7 +107,9 @@ N11 y matriz de certificación de canales. Reunir versiones habilitadas, cuotas,
 
 ## Decisiones tomadas
 
-Cobertura medible por canal y recuperación sin repetir efectos. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Matriz de certificación, métricas explicables, frenos mínimos y recuperación con resultados de los tres accesos.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-006, NOT-009, NOT-018, NOT-019, NOT-025, NOT-029, NOT-032, NOT-037, NOT-039, NOT-054.
 
 ## Fuera de esta etapa
 
@@ -58,8 +119,13 @@ Administración de secretos desde reportes, acceso a mensajes privados o recuper
 
 Comparar totales con efectos únicos y recibos tardíos. Consultar cohortes pequeñas y descargas después de revocación. Trasladar con dos copias y estados inciertos. Aislar una caída externa. Verificar los recorridos completos de las tres audiencias y la incorporación de un origen ficticio sin modificar el evaluador.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Recibos duplicados y tardíos | Comparar agregado con historial | Contar efectos únicos, señalar cobertura y separar monedas |
+| Descarga preparada | Retirar permiso entre generación y clic | Negar descarga y retirar vínculo |
+| Dos frenos superpuestos | Levantar solo el del proveedor | La organización sigue bloqueada y la identidad operativa |
+| Recuperación desde respaldo | Cambiar linaje con un efecto incierto | No abrir hasta resolver o aislar su alcance y reconstituir retiros |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N12 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

@@ -4,31 +4,123 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs` y `src/modules/whatsapp/broadcasts/pages/NewBroadcastPage.tsx` del front.
+1. [N5 · Plataforma comunica a organizaciones](n5-plataforma.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [datos-personales](../../rules/datos-personales.md), [archivos](../../rules/archivos.md), [emails](../../rules/emails.md), [auditoria](../../rules/auditoria.md), [cuotas](../../rules/cuotas.md), [idempotencia](../../rules/idempotencia.md), [numeros-y-moneda](../../rules/numeros-y-moneda.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs`, `Domain/WhatsApp/WhatsAppCustomer.cs`, `src/modules/whatsapp/broadcasts/pages/NewBroadcastPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Permitir comunicaciones B2C por correo y bandeja personal para cuentas vinculadas y por correo para contactos externos habilitados.
 
+Un público de cien mil contactos se prepara por páginas y puede perder integrantes entre aprobación y envío.
+
+**Condición de seguridad.** Preparar un corte recuperable fuera de HTTP. Fijar posición de origen, versión de segmento y hash del conjunto antes de aprobar. Una fuente sin instantánea reproducible necesita materialización completa verificada. Cada envío vuelve a comprobar supresión y autorización. Una importación nunca otorga derechos por coincidencia de correo.
+
 ## Pantallas
 
-`NT-Publicos`, `NT-Campana`, `NT-Campana-Revision`, `NT-Consentimientos`, `NT-Baja` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N6. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `NT-Publicos` | Campañas → Públicos. Elegir finalidad, fuente autorizada y condiciones tipadas. Estimar, comparar exclusiones, preparar corte y ver avance por páginas. Guardar segmento reutilizable. | En móvil condiciones verticales y resumen sin listado nominal. Un origen cambiado requiere recalcular. Una estimación no autoriza el envío. |
+| `NT-Campana` | Combinar corte, contenido, remitente, canal, presupuesto, frecuencia y horario. Mostrar costo máximo, guardar, ensayar y probar solo con destino de control. Presentar a revisión. | En móvil pasos con resumen persistente. Bloquear remitente no verificado, tope superado y audiencia en preparación. Diferenciar prueba real de ensayo. |
+| `NT-Campana-Revision` | Desde borrador, revisar versión de audiencia, finalidad, plantilla, costo, volumen y cambios. Aprobar en circuito N4, programar, pausar, reanudar o detener. Mostrar lo que ya fue aceptado. | En móvil mostrar destino y costo antes de confirmar. Una baja reduce el envío. Una ampliación origina otra revisión y nunca añade filas al corte aprobado. |
+| `NT-Consentimientos` | Organización → Preferencias de contacto. Buscar dentro del padrón autorizado, filtrar por tema y canal, revisar origen de evidencia, retiro y supresión. Bloquear contacto o abrir importación. | En teléfono mostrar estado y fecha, ocultar destino completo. La retirada se conserva con módulo apagado. No conceder consentimiento en nombre del cliente. |
+| `NT-Importacion` | Elegir archivo registrado, identificar procedencia y mapear campos permitidos. Ensayar validación, revisar altas, duplicados y exclusiones. Confirmar lote y consultar su progreso. | En teléfono ofrecer resumen y motivos de fila sin consultar identidades globales. Ante interrupción reanudar sin duplicados. Evidencia ausente mantiene al contacto excluido. |
+| `NT-Suscripciones-Organizaciones` | Personal → Mi cuenta → Organizaciones. Elegir emisor y tema, revisar autorizaciones y activar o retirar canales propios con destino verificado. Confirmar cambios y ver vigencia. | En teléfono resaltar la organización antes de retirar. No aparecen roles laborales. Un cambio en Delta no altera Bosque y prevalece frente a una importación. |
+| `NT-Baja` | Enlace de correo en el dominio principal. Sin sesión mostrar la confirmación acotada al canal y finalidad. Al confirmar, mostrar resultado neutro y salida sin redirigir a otro acceso. | En teléfono acción visible sin rastreo ni contenido privado. Visita automática, prueba vencida y doble envío no revelan contactos. El POST automático del proveedor es independiente. |
+| `NT-Dominio` | Configuración → Remitentes comerciales. Elegir dominio verificado o proveedor admitido. Mostrar estado de autenticación, límites, costo por organización, salud y remitente de prueba. | En teléfono presentar cada requisito en una fila. Dominio pendiente o suspendido impide publicar. Nunca usar el remitente de ingreso como reserva. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `NT-Publicos` | `/automatizaciones/publicos` | `F1` · `AudienceEditorPage.tsx` |
+| `NT-Campana` | `/automatizaciones/campanas/{id}` | `F2` · `CampaignEditorPage.tsx` |
+| `NT-Campana-Revision` | `/automatizaciones/campanas/{id}/revision` | `F3` · `CampaignReviewPage.tsx` |
+| `NT-Consentimientos` | `/comunicados/consentimientos` | `F4` · `ConsentRegisterPage.tsx` |
+| `NT-Importacion` | `/automatizaciones/importaciones/{id}` | `F5` · `ConsentImportPage.tsx` |
+| `NT-Suscripciones-Organizaciones` | `/cuenta/suscripciones` | `F6` · `ContactSubscriptionsPage.tsx` |
+| `NT-Baja` | `/avisos/gestionar` | `F7` · `ContactOptOutPage.tsx` |
+| `NT-Dominio` | `/automatizaciones/remitentes` | `F8` · `SendingIdentityPage.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- CRUD R/audiences {name,criteria,purpose} y R/campaigns {audienceRevision,templateRevision,purpose,channel,schedule,budget}.
-- GET R/consents por finalidad, canal y estado. POST R/consents/import {fileRef,sourceRevision,purpose,channel} → 202 con resultado paginado de aceptados y excluidos por evidencia. POST R/consents/{id}/suppress {reason,version} permite bloquear, sin conceder una nueva autorización. Requieren notifications.consents.manage y acceso al vínculo. El alta positiva procede del titular o de la evidencia validada.
-- POST R/campaigns/{id}/estimate, /test, /submit, /schedule, /pause, /resume y /stop con {revision,version}. La prueba agrega testEndpointRef. La programación exige approvalRef y fecha vigente. notifications.campaigns.manage más origen, notifications.approve al aprobar.
-- GET C/subscriptions y GET C/subscriptions/{id} → vínculos propios por organización y tema. PUT C/subscriptions/{id} {choices,version} → {version}. Revalidar el destino para cualquier alta.
-- GET /avisos/gestionar de app principal.
-- POST /api/public/notification-preferences/revoke {proof} → 204 neutro con cuota, controller anónimo explícito.
-- Notifications.Audience.Changed (409), Notifications.Consent.Missing (422 solo para configuración propia).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/organization/automations/audiences` | B+ · `automations.campaigns.manage` | `search?, page` | 200 página de Audience | `GET` |
+| `GET /api/organization/automations/audiences/{id}` | B+ · `automations.campaigns.manage` | — | 200 criteria,revision,version | `GET` |
+| `POST /api/organization/automations/audiences` | B+ · `automations.campaigns.manage` | `name, purpose, criteriaRef` | 201 borrador | `W audiences.create@1` |
+| `PUT /api/organization/automations/audiences/{id}` | B+ · `automations.campaigns.manage` | `name, purpose, criteriaRef, version` | 200 versión | `W audiences.edit@1` |
+| `PUT /api/organization/automations/audiences/{id}/criteria` | B+ · `automations.campaigns.manage` | `criteria, version` | 200 versión | `H` |
+| `DELETE /api/organization/automations/audiences/{id}` | B+ · `automations.campaigns.manage` | `version` | 204 borrador | `W audiences.remove@1` |
+| `POST /api/organization/automations/audiences/{id}/snapshots` | B+ · `automations.campaigns.manage` | `revision, sourcePosition` | 202 snapshotId | `H` |
+| `GET /api/organization/automations/audiences/{id}/snapshots/{snapshotId}` | B+ · `automations.campaigns.manage` | — | 200 avance,estado,corte,exclusiones | `GET` |
+| `GET /api/organization/automations/campaigns` | B+ · `automations.campaigns.manage` | `purpose?, state?, page` | 200 página de Campaign | `GET` |
+| `GET /api/organization/automations/campaigns/{id}` | B+ · `automations.campaigns.manage` | — | 200 Campaign,revision,version | `GET` |
+| `POST /api/organization/automations/campaigns` | B+ · `automations.campaigns.manage` | `name, snapshotRef, templateRef, purpose, channel, senderRef, budget` | 201 borrador | `W campaigns.create@1` |
+| `PUT /api/organization/automations/campaigns/{id}` | B+ · `automations.campaigns.manage` | `name, snapshotRef, templateRef, senderRef, budget, version` | 200 versión | `W campaigns.edit@1` |
+| `DELETE /api/organization/automations/campaigns/{id}` | B+ · `automations.campaigns.manage` | `version` | 204 borrador | `W campaigns.remove@1` |
+| `POST /api/organization/automations/campaigns/{id}/estimate` | B+ · `automations.campaigns.manage` | `revision` | 200 cantidad,costo máximo,cobertura | `L` |
+| `POST /api/organization/automations/campaigns/{id}/test` | B+ · `automations.campaigns.manage` | `revision, testEndpointRef` | 202 testId | `H` |
+| `PUT /api/organization/automations/campaigns/{id}/schedule` | B+ · `automations.campaigns.manage` | `schedule, version` | 200 versión borrador | `H` |
+| `POST /api/organization/automations/campaigns/{id}/submit` | B+ · `automations.campaigns.manage` | `revision, approvalRef?, reason, version` | 200 versión | `H` |
+| `POST /api/organization/automations/campaigns/{id}/start` | B+ · `automations.campaigns.manage` | `revision, approvalRef?, reason, version` | 200 versión | `H` |
+| `POST /api/organization/automations/campaigns/{id}/pause` | B+ · `automations.campaigns.manage` | `revision, approvalRef?, reason, version` | 200 versión | `H` |
+| `POST /api/organization/automations/campaigns/{id}/resume` | B+ · `automations.campaigns.manage` | `revision, approvalRef?, reason, version` | 200 versión | `H` |
+| `POST /api/organization/automations/campaigns/{id}/stop` | B+ · `automations.campaigns.manage` | `revision, approvalRef?, reason, version` | 200 versión | `H` |
+| `GET /api/organization/communications/consents` | B · `notifications.consents.manage` | `purpose?, channel?, state?, page` | 200 padrón minimizado | `GET` |
+| `POST /api/organization/communications/consents/{id}/suppress` | B · `notifications.consents.manage` | `reason, version` | 200 versión | `H` |
+| `POST /api/organization/automations/consent-imports` | B+ · `automations.consents.manage` | `fileRef, sourceRevision, purpose, channel, mode` | 202 batchId | `H` |
+| `GET /api/organization/automations/consent-imports/{id}` | B+ · `automations.consents.manage` | `after?` | 200 avance y motivos por fila | `GET` |
+| `GET /api/me/communications/subscriptions` | C · `propio` | `page` | 200 página de vínculos | `GET` |
+| `GET /api/me/communications/subscriptions/{id}` | C · `propio` | — | 200 emisor,choices,version | `GET` |
+| `PUT /api/me/communications/subscriptions/{id}` | C · `propio` | `choices, destinationRevision, version` | 200 versión | `H` |
+| `POST /api/public/notification-preferences/revoke` | Z · `anónimo` | `proof` | 204 neutro | `T` |
+| `POST /api/public/notification-preferences/one-click/{proof}` | Z · `anónimo` | `List-Unsubscribe=One-Click` | 204 neutro | `T` |
+| `GET /api/organization/automations/senders` | B+ · `automations.channels.manage` | `page` | 200 remitentes propios | `GET` |
+| `POST /api/organization/automations/senders` | B+ · `automations.channels.manage` | `domainRef, profileRef, purpose` | 201 pendiente | `H` |
+| `POST /api/organization/automations/senders/{id}/verify` | B+ · `automations.channels.manage` | `reason, version` | 200 versión | `H` |
+| `POST /api/organization/automations/senders/{id}/disable` | B+ · `automations.channels.manage` | `reason, version` | 200 versión | `H` |
+| `POST /api/webhooks/notifications/mail/{profileRef}` | W · `proveedor` | `evento firmado y eventRef` | 202 acuse técnico | `T` |
+| `GET /api/organization/automations/senders/{id}` | B+ · `automations.channels.manage` | — | 200 dominio,perfil,estado,version | `GET` |
+| `GET /api/organization/automations/campaigns/{id}/tests/{testId}` | B+ · `automations.campaigns.manage` | — | 200 estado y motivo | `GET` |
+
+### Errores propios
+
+- `Notifications.Audience.Changed` · 409 por corte o revisión diferente
+- `Notifications.Campaign.OverBudget` · 422 excede costo
+- `Notifications.Consent.Missing` · 422 solo sobre configuración administrable
+- `Notifications.Sender.Unverified` · 409 antes de activar
+
+**Campaign y Audience.** Un público devuelve definición, finalidad, versión y estado del corte. Una campaña incorpora id, snapshotRef, templateRef, senderRef, channel, purpose, budget, schedule, estado y revisión. Para una edición nueva de criterios, crear primero un borrador con selección vacía no publicable o referencia válida. En preview, test y submit comprobar la revisión solicitada. En start y resume exigir approvalRef vigente. Pausar o detener no requiere conceder otra aprobación.
 
 ## Datos
 
-NotificationConsents y retiros por emisor, contacto, finalidad, canal y versión de destino. NotificationAudiences, NotificationCampaigns y CampaignRecipients por revisión y referencia local. Prueba de baja protegida, mínima, temporal y revocable. Copia personal en su propio ámbito sin FK a miembros Business. Índice de supresión y cursor de ejecución por campaña.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| T | `ContactAuthorizations` | `ContactRef:g, DestinationRevision:i, Purpose:k, Channel:k, Source:k, TextRevision:i, EvidenceRef:g?, GrantedAtUtc:t?, RevokedAtUtc:t?, State:k` | Núcleo. Única sujeto, destino, finalidad y canal. Índice supresiones |
+| T | `ContactAuthorizationEvents` | `AuthorizationId:g, Sequence:i, Action:k, OccurredAtUtc:t, EvidenceDigest:h` | Núcleo. Historia mínima por autorización y secuencia |
+| P | `PersonalSubscriptions` | `OwnerId:g, PartyRef:g, IssuerRef:g, Purpose:k, Channel:k, State:k, Position:i` | Proyección personal. Única por titular, vínculo, finalidad y canal |
+| T | `AutomationAudiences` | `AudienceId:g, Revision:i, Name:s, Criteria:j, Purpose:k` | Única audiencia y revisión |
+| T | `AudienceSnapshots` | `AudienceId:g, Revision:i, SourcePosition:s, Digest:h?, State:k, LastKey:s?, Total:i` | Índice por estado. Sin sellar hasta completar |
+| T | `CampaignRecipients` | `SnapshotId:g, ContactRef:g, DestinationRevision:i, PartyRef:g?, Eligibility:k` | Única corte y contacto. Cursor por corte e Id |
+| T | `AutomationCampaigns` | `CampaignId:g, Revision:i, SnapshotId:g, TemplateRef:g, SenderRef:g, Schedule:j, Budget:m, State:k` | Única revisión, índice por estado e inicio |
+| T | `ConsentImportRuns` | `FileRef:g, SourceRevision:i, Position:i, State:k, ExpiresAtUtc:t` | Clave por archivo, procedencia y versión. Purga del vínculo |
+| T | `SendingIdentities` | `DomainRef:g, ProfileRef:g, Purpose:k, State:k, VerifiedAtUtc:t?` | Única por remitente y versión de destino |
+| G | `UnsubscribeProofs` | `ProofHash:h, AuthorityRef:g, BindingRef:g, ExpiresAtUtc:t, ConsumedAtUtc:t?` | Núcleo. Huella única y ruta de autoridad protegida |
+| T | `MailFeedbackEvents` | `ProfileRef:g, ProviderEventRef:h, EffectKey:h, Kind:k, ReceivedAtUtc:t` | Núcleo. Única por perfil y evento, ordenar evidencia sin contenido |
+| G | `ContactSuppressionBarriers` | `BindingRef:g, Purpose:k, Channel:k, Generation:i, BlockedAtUtc:t, ConfirmedAtUtc:t?` | Núcleo. Clave opaca por vínculo, finalidad y canal. Un retiro pendiente impide admisión local y remota |
+| T | `ContactFrequencyWindows` | `SubjectRef:g, Purpose:k, WindowStartUtc:t, Reserved:i, Sent:i` | Única sujeto, propósito y ventana. Cupo adicional transversal por emisor |
+
+**Despliegue y reversión.** Habilitar primero retiro y supresión en todos los destinos, después altas verificadas y recién entonces campañas. Conciliar la posición de retiros antes de abrir un emisor. Al desactivar la venta, mantener preferencias y recepción de quejas.
 
 **Carga y aislamiento.** Selección por páginas con corte estable, deduplicación por identidad autorizada y cuota por lote. Revalidar supresiones sin descargar la lista al navegador.
 
@@ -36,15 +128,19 @@ NotificationConsents y retiros por emisor, contacto, finalidad, canal y versión
 
 1. Alta del destinatario por vínculo autorizado, formulario de preferencias o importación con evidencia verificable. Registrar canal, destino, finalidad, procedencia, texto aceptado y retiro. Las altas importadas sin evidencia quedan excluidas. No buscar cuentas de otras organizaciones. Una fusión de contactos exige evidencia de identidad y conserva las restricciones más fuertes.
 
-2. El administrador elige segmento tipado por recursos visibles, tema, remitente, contenido, frecuencia, costo y corte. Las campañas de servicio requieren relación válida. Las comerciales exigen autorización específica vigente. Al aprobar congelar la selección. Programar, pausar, detener y conciliar. Reanudar mantiene el corte. Volver a verificar cada contacto al enviar. Una prueba usa un destino de prueba propio verificado y nunca la audiencia real.
+2. El administrador elige segmento tipado por recursos visibles, tema, remitente, contenido, frecuencia, costo y corte. Las campañas de servicio requieren relación válida. Las comerciales exigen autorización específica vigente. Preparar el conjunto antes de la aprobación y sellarlo al aprobar. Programar, pausar, detener y conciliar. Reanudar mantiene el corte. Volver a verificar cada contacto al enviar. Una prueba usa un destino de prueba propio verificado y nunca la audiencia real.
 
-3. Para cuentas vinculadas, proyectar la parte compartida mediante ActivePartyPolicy y un participante por lado. La copia Consumer solo muestra información compartida. Para contactos externos, GET de gestión presenta una confirmación neutra. POST retira exclusivamente el canal del emisor y finalidad autorizados. Enlace opaco de uso limitado, expiración, sin identificador público, cookies de operador, rastreadores ni tokens en logs. Una baja invalida pendientes y prevalece sobre una importación repetida.
+3. Para cuentas vinculadas, proyectar la parte compartida mediante ActivePartyPolicy y un participante por lado. La copia Consumer solo muestra información compartida. Para contactos externos, GET de la pantalla `/avisos/gestionar` presenta una confirmación neutra. POST retira exclusivamente el canal del emisor y finalidad autorizados. Enlace opaco de uso limitado, expiración, sin identificador público, cookies de operador, rastreadores ni tokens en logs. Una baja invalida pendientes y prevalece sobre una importación repetida.
+
+### Orden de implementación
+
+El [plan de N6](../2026-12-15-etapa-n6-clientes.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Notifications/ContactAuthorization.cs` y termina la parte específica en `Application/Services/Notifications/MailFeedbackService.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n6-clientes.md#front).
 
 ## Acciones del asistente
 
-notificationaudiences y notificationcampaigns con create/edit/remove@1 en NT-Publicos y NT-Campana, solo borradores en MCP. notificationsubscriptions.edit@1 en Mi cuenta. org_campaign_status@1 y campaign_outcomes@1 con controles de cohortes. Autorización de contacto, baja y aprobación quedan fuera de MCP.
+NT-Publicos y NT-Campana aceptan borradores con referencias existentes. La edición de condiciones anidadas queda en el editor. org_campaign_status, org_audience_estimate y dataset campaign_outcomes por canal, período y propósito con grupos protegidos. El padrón, los desafíos y las autorizaciones no se exponen a credenciales.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
@@ -52,7 +148,9 @@ N5, autoridad de la interacción compartida resuelta en H09 y políticas comerci
 
 ## Decisiones tomadas
 
-Cuentas vinculadas y contactos externos autorizados. Aprobación humana para ampliar el público. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Cortes verificables, preferencias independientes del módulo comercial, baja sin cuenta y campaña B2C con remitente autorizado.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-002, NOT-005, NOT-006, NOT-011, NOT-012, NOT-018, NOT-023, NOT-030, NOT-031, NOT-034, NOT-035, NOT-036, NOT-041, NOT-046, NOT-053, NOT-054.
 
 ## Fuera de esta etapa
 
@@ -62,8 +160,13 @@ Número de WhatsApp y cambios del alcance empresarial.
 
 Inés pertenece también a Delta. Verificar su lado Personal y un contacto externo sin cuenta. Importar sin consentimiento, retirar mientras el lote espera, repetir el enlace, cambiar de dirección y probar exclusiones de Bosque. Revisar que no haya crecimiento de la audiencia congelada.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| 100.000 contactos y un retiro a mitad de lote | Interrumpir entre páginas y repetir el cursor | El corte no crece y el retirado no recibe otra admisión |
+| Bruno recibe correo opcional | Abrir GET de gestión y luego POST automático dos veces | GET no retira, POST suprime una sola vez sin revelar identidad |
+| Se revoca en Personal con la operativa caída | Intentar emitir desde una copia atrasada | El bloqueo central impide admitir hasta reconciliar |
+| Llega una queja antes de la aceptación técnica | Repetir el recibo y luego importar evidencia antigua | La supresión prevalece y se revisa el perfil |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N6 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

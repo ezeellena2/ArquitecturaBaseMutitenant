@@ -4,7 +4,7 @@
 
 ## Texto para Diseño
 
-> Diseñá el Centro de avisos del [programa de notificaciones](2026-12-15-notificaciones.md). Trabajá por entregas N1–N12. Antes de cada tanda, contrastá los nombres propuestos abajo con el lienzo vigente y la spec correspondiente. Usá datos ficticios y las piezas de Gestión de usuarios. Entregá tableros de escritorio y teléfono, comportamiento a 768 y control a 320, estados, navegación y recorridos JSON. Devolvé los nombres definitivos y el enlace al lienzo para reemplazar los propuestos. No mezcles controles de etapas futuras en una pantalla anterior.
+> Diseñá el Centro de avisos del [programa de notificaciones](2026-12-15-notificaciones.md). Abrí un lienzo independiente «Centro de avisos · Automatizaciones y campañas», como el de Módulos y suscripciones. N0 verifica el registro y el vínculo del lienzo. Dibujá por tandas N1–N12. Antes de cada tanda, contrastá los nombres propuestos abajo con el lienzo vigente y la spec correspondiente. Usá datos ficticios y las piezas de Gestión de usuarios. Entregá tableros de escritorio y teléfono, comportamiento a 768 y control a 320, estados, navegación y recorridos JSON. Devolvé los nombres definitivos y el enlace al lienzo para reemplazar los propuestos. No mezcles controles de etapas futuras en una pantalla anterior.
 
 La referencia local es la [guía del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/lienzo/README.md). La edición del lienzo corresponde a Diseño. Los nombres siguientes son encargos pendientes, **no tableros aprobados**. Cada nombre incluye su par `M-`. Verificá en `canvas.json` qué versión sigue publicada. Reservá los nombres actuales de Avisos para sus pantallas vigentes.
 
@@ -19,42 +19,53 @@ La referencia local es la [guía del lienzo](https://github.com/ezeellena2/Arqui
 
 | Acceso | Entrada | Destino |
 |---|---|---|
-| Persona | Campana, «Ver avisos» y Mi cuenta | Atención, novedades, guardados, recordatorios y permisos por remitente |
+| Persona | Campana, «Ver avisos» y Mi cuenta | Atención, novedades con filtro de guardados, recordatorios y permisos por remitente |
 | Organización, miembro | Campana, Mi cuenta y acciones de un registro | Datos propios del acceso activo |
-| Organización, administración | Configuración → Notificaciones | Reglas, agenda, contenido, públicos, campañas, entregas, conexiones y resultados según permiso |
+| Organización, administración | Automatizaciones y campañas | Reglas, agenda, contenido, públicos, campañas, entregas, conexiones y resultados según permiso |
 | Plataforma | Configuración → Comunicaciones y menú de operaciones | Políticas, disponibilidad, comunicados B2B, aprobaciones, capacidad y diagnóstico agregado |
 | Contacto externo | Enlace de gestión del aviso | Baja o gestión mínima del canal y finalidad de ese emisor, sin entrar en una cuenta |
 | Asistente | Tarjeta de propuesta | Editor real, diferencia, alcance y confirmación según política. En WhatsApp, «Revisar en la app» |
 
-## Tableros y escenas por tanda
+## Entrega requerida
 
-| Tanda y nombres propuestos | Contenido y recorrido que hay que dibujar | Referencias para copiar |
+Hay **61 vistas y componentes** en el inventario. Cada referencia incluye su estado de escritorio y su par `M-`. Una banda, una tarjeta y un diálogo se muestran dentro de su anfitrión. Registrar el identificador de cada escena y la ruta al artefacto real en la guía. No dar por hecho que dos variantes equivalen a dos archivos físicos. Seguir el antecedente `LIENZOS_APARTE` y comprobar la carga del JSON alternativo en recorrido y galería. N0 tiene prueba del catálogo pero carece de pantalla de producto.
+
+Las especificaciones enlazadas detallan para cada referencia entrada, campos, acciones, estados límite y respuesta en teléfono. Partir de los modelos ya aprobados de la última columna. Las rutas de archivos son destinos propuestos. Evitar que una pieza compartida importe módulos. Cada acceso monta su propio contenedor y adapta la navegación.
+
+| Tanda | Referencias de escritorio y móvil | Modelos del sistema |
 |---|---|---|
-| N1 · `NT-Bandeja`, `NT-Preferencias` | Abrir campana → ver atención → novedades → guardar la decisión S-082 → volver desde el caso. Mostrar más de 50, información parcial, guardado vencido y pérdida de acceso. Personal sin novedades. Plataforma conserva la campana vigente. | `Campana`, `Campana-21`, `Campana-Plat`, `M-Campana-Personal`, `Cuenta`, `Otro-Acceso` |
-| N2 · `NT-Recordatorios`, `NT-Recordatorio`, `NT-Reglas`, `NT-Regla`, `NT-Simulacion`, `NT-Agenda` | Menú del recurso → elegir fecha y zona → editar y cancelar. Alta de regla con frase guiada y prueba lateral sobre caso permitido. Mostrar rol vacío, solapamiento exacto, pausa, cambio de revisión y efecto sobre lo pendiente. | Recorrido `aprobar-o-rechazar.json`, `armar-las-reglas.json` y `crear-un-rol-y-asignarlo.json` |
-| N3 · `NT-Resumen`, `NT-Entregas`, `NT-Diagnostico`, `NT-Revision` | Configurar silencio que cruza medianoche, resumen y ejemplo de correo. Separar «Mis avisos» de la historia administrativa. Fallo confirmado admite reintento. «Sin confirmar» permite registrar revisión. | `WA-Difusion-Resultados`, `Config-Plat-Base2` |
-| N4 · `Plat-NT-Politicas`, `NT-Politicas`, `NT-Plantillas`, `NT-Plantilla`, `NT-Aprobaciones` | Mostrar valor heredado, máximo, efectivo y motivo. Preparar plantilla en dos idiomas, vista previa sin datos privados y diferencia de revisión. Alternar confirmación propia reforzada y revisión independiente. | `Config-Plat`, `Config-Plat-Modulos`, `WA-Plantilla-Nueva` |
-| N5 · `Plat-NT-Comunicados`, `Plat-NT-Editor`, `Plat-NT-Resultado`, `NT-Responsables` | Plataforma elige tema y organizaciones, previsualiza, valida exclusiones y programa. Delta define quién recibe según tema. Mostrar actualización de incidente, acuse, destinatario inexistente y pausa de emergencia. | `Campana-Plat`, `Config-Plat`, `WA-Difusion-Nueva` |
-| N6 · `NT-Publicos`, `NT-Campana`, `NT-Campana-Revision`, `NT-Consentimientos`, `NT-Baja` | Delimitar audiencia, revisar permisos, remitente y costo. Mostrar un cliente con cuenta y un contacto sin cuenta. Inés retira el canal desde su espacio. Bruno confirma baja desde enlace externo. Éxito neutro ante enlace usado o inválido. | `WA-Difusiones`, `WA-Difusion-Resultados`, `M-Otro-Acceso-Persona` |
-| N7 · `NT-WhatsApp`, `NT-Canal-Estado`, `NT-Conversacion` | Conectar envío existente del módulo, número, WABA, plantilla, idioma y alcance. Ventana cerrada, aprobación revocada, baja, mensaje en duda, conversación y derivación a una persona. | `WA-Plantillas`, `WA-Chats-Avisos`, `M-WA-Conversacion-Avisos` |
-| N8 · `NT-Origenes`, `NT-Secuencia`, `NT-Calendario`, `NT-Simulacion-Temporal` | Seleccionar evento de catálogo, empresa y política. Dibujar línea de tiempo, ramas de salida, espera, acuse, próxima fecha, simulación y bloqueo por ciclo. Vínculo de solo lectura desde el origen. | `FRM-Catalogo-Filtros`, `FRM-Catalogo-Opciones`, recorrido `armar-un-catalogo.json` |
-| N9 · `NT-Asistente`, `NT-Integraciones`, `NT-Ejecucion` | Preguntar por un resultado, preparar borrador en tarjeta, comparar revisión y abrir para aprobar. Mostrar permisos de credencial, ejecución de regla aprobada e intento de ampliar público rechazado. | `MCP-Integraciones-Org`, `Rol-MCP` |
-| N10 · `NT-Fuente-Externa`, `NT-Mapeo`, `NT-Sincronizacion` | Elegir conexión y lectura aprobadas, mapear referencia local, fecha y estado, simular con muestra ficticia. Mostrar esquema cambiado, origen atrasado, congelar, resincronizar y retomar. | `MCP-Cliente`, `MCP-Cliente-Probar`, `Config-Plat-BX` |
-| N11 · `NT-Canales`, `NT-Canal`, `NT-Dispositivos`, `NT-Preferencia-Canal` | Activar adaptador, probar con destino autorizado, revocar dispositivo, ver canal caído, ordenar alternativas y probar que una entrega incierta detiene la secuencia. | `Config-Plat`, `Cuenta` |
-| N12 · `NT-Resultados`, `Plat-NT-Operacion`, `NT-Detalle-Ejecucion` | Métricas por canal y finalidad, cobertura parcial, exportación autorizada, cola envejecida, límite de costo, mantenimiento y conciliación. Plataforma ve indicadores operativos sin cuerpos privados. | `Config-Plat`, `WA-Difusion-Resultados` |
+| [N1 · Bandeja e historial del núcleo](formularios/n1-bandeja.md#pantallas) | `NT-Bandeja`, `NT-Preferencias`, `NT-Abrir` | `Campana`, `Campana-21`, `Campana-Plat`, `M-Campana-Personal`, `Cuenta`, `Otro-Acceso` |
+| [N2 · Recordatorios y escalamientos](formularios/n2-escalamientos.md#pantallas) | `NT-Recordatorios`, `NT-Recordatorio`, `NT-Reglas`, `NT-Regla`, `NT-Simulacion`, `NT-Agenda` | Recorrido `aprobar-o-rechazar.json`, `armar-las-reglas.json` y `crear-un-rol-y-asignarlo.json` |
+| [N3 · Correo, resúmenes y diagnóstico](formularios/n3-correo.md#pantallas) | `NT-Resumen`, `NT-Entregas`, `NT-Diagnostico`, `NT-Revision`, `Plat-NT-Remitentes` | `WA-Difusion-Resultados`, `Config-Plat-Base2` |
+| [N4 · Políticas, plantillas y aprobaciones](formularios/n4-politicas.md#pantallas) | `Plat-NT-Politicas`, `NT-Politicas`, `NT-Plantillas`, `NT-Plantilla`, `Plat-NT-Plantillas`, `NT-Aprobaciones`, `Plat-NT-Aprobaciones`, `NT-Ensayo` | `Config-Plat`, `Config-Plat-Modulos`, `WA-Plantilla-Nueva` |
+| [N5 · Plataforma comunica a organizaciones](formularios/n5-plataforma.md#pantallas) | `Plat-NT-Comunicados`, `Plat-NT-Editor`, `Plat-NT-Resultado`, `NT-Responsables`, `NT-Comunicado-Lectura` | `Campana-Plat`, `Config-Plat`, `WA-Difusion-Nueva` |
+| [N6 · Clientes, consentimientos y campañas](formularios/n6-clientes.md#pantallas) | `NT-Publicos`, `NT-Campana`, `NT-Campana-Revision`, `NT-Consentimientos`, `NT-Importacion`, `NT-Suscripciones-Organizaciones`, `NT-Baja`, `NT-Dominio` | `WA-Difusiones`, `WA-Difusion-Resultados`, `M-Otro-Acceso-Persona` |
+| [N7 · WhatsApp y conversaciones](formularios/n7-whatsapp.md#pantallas) | `NT-WhatsApp`, `NT-Canal-Estado`, `NT-Conversacion` | `WA-Plantillas`, `WA-Chats-Avisos`, `M-WA-Conversacion-Avisos` |
+| [N8 · Catálogo de eventos, empresas y secuencias](formularios/n8-secuencias.md#pantallas) | `NT-Origenes`, `NT-Secuencia`, `NT-Calendario`, `NT-Simulacion-Temporal`, `NT-Empresa`, `NT-Seguimiento` | `FRM-Catalogo-Filtros`, `FRM-Catalogo-Opciones`, recorrido `armar-un-catalogo.json` |
+| [N9 · Asistente y servidor MCP](formularios/n9-asistente-mcp.md#pantallas) | `NT-Asistente`, `NT-Integraciones`, `NT-Ejecucion` | `MCP-Integraciones-Org`, `Rol-MCP` |
+| [N10 · MCP saliente y bases externas](formularios/n10-fuentes-externas.md#pantallas) | `NT-Fuente-Externa`, `NT-Mapeo`, `NT-Sincronizacion`, `NT-Entrada` | `MCP-Cliente`, `MCP-Cliente-Probar`, `Config-Plat-BX` |
+| [N11 · Push, SMS, avisos internos, webhooks y chat](formularios/n11-canales.md#pantallas) | `Plat-NT-Canales`, `NT-Canales`, `NT-Canal`, `NT-Dispositivos`, `NT-Preferencia-Canal`, `NT-Aviso-Interno` | `Config-Plat`, `Cuenta` |
+| [N12 · Resultados, operación y cierre integral](formularios/n12-operacion.md#pantallas) | `NT-Resultados`, `Plat-NT-Operacion`, `NT-Detalle-Ejecucion`, `Plat-NT-Recuperacion` | `Config-Plat`, `WA-Difusion-Resultados` |
+
+## Orden de navegación y entregas
+
+1. **N1–N3.** Resolver en Avisos el caso S-082 desde dos accesos. Agregar el recordatorio desde el origen. Repetir con escalamiento y correo incierto. La organización sin módulo conserva el historial y los recordatorios.
+2. **N4–N6.** Configurar los mínimos antes de preparar el contenido. Recorrer el modo propio y el independiente. Cambiar a Plataforma para el comunicado y volver a la organización para el acuse. Recorrer por separado importación empresarial, suscripciones personales y baja sin cuenta.
+3. **N7–N9.** Desde Difusiones llegar a la campaña, desde el calendario simular el vencimiento y desde el Asistente abrir el editor. Comparar acceso empresarial, credencial externa y autorización humana. La credencial no tiene una sesión de usuario simulada.
+4. **N10–N12.** Probar una conexión observada, pausar por pérdida de frescura y revisar cobertura incompleta. Ver proveedor alternativo, cambio de canal y sus dos bloqueos ante incertidumbre. Terminar con diagnóstico y recuperación por fases.
 
 ## Composición de las pantallas principales
 
 ### Bandeja y atención
 
-Encabezado con el perfil activo, acceso a preferencias y «Nuevo recordatorio» desde N2. Tres pestañas. Atención conserva las agrupaciones del módulo y enlaza «Ver todos». Novedades y Guardados usan búsqueda, área, estado y tipo seguidos de fecha, origen, asunto, estado y acciones en columnas propias. Al volver del detalle se recuperan filtros y posición mientras siga vigente el acceso. En teléfono, flecha de volver, nombre del perfil y acciones de fila en hoja.
+Encabezado con el perfil activo, acceso a preferencias y «Nuevo recordatorio» desde N2. Usar secciones de área para Atención y Novedades, nunca pestañas para filtrar la lista. Atención conserva las agrupaciones del módulo y enlaza «Ver todos». Novedades usa búsqueda, área, estado y tipo. Guardados es una opción de «Filtros». Mostrar fecha, origen, asunto, estado y acciones en columnas propias. Al volver del detalle se recuperan filtros y posición mientras siga vigente el acceso. En teléfono, flecha de volver, nombre del perfil y acciones de fila en hoja.
 
 ### Editor y aprobación de campañas
 
 1. **Qué comunicar.** Remitente, categoría, finalidad, plantilla e idioma. Mostrar qué ajustes vienen fijados por Plataforma.
 2. **A quién.** Fuente, alcance y exclusiones. No presentar resultados de segmentos que la persona no puede consultar. Mostrar por qué un número total puede reducirse antes del envío.
 3. **Cuándo y por dónde.** Programación, zona, vigencia, presupuesto y canal disponible. Vista previa en el formato del canal.
-4. **Revisión.** Diferencia contra la última revisión aprobada, límites, destinatarios estimados autorizados y responsable. «Confirmar con segundo factor» o «Solicitar aprobación». Desde otra cuenta, «Aprobar» o «Devolver con motivo». En una campaña activa, «Detener los envíos pendientes» explica lo que ya salió.
+4. **Revisión.** Diferencia contra la última revisión aprobada, límites, destinatarios estimados autorizados y responsable. «Confirmar esta revisión» o «Solicitar aprobación». Desde otra cuenta, «Aprobar» o «Devolver con motivo». En una campaña activa, «Detener los envíos pendientes» explica lo que ya salió.
 
 ### Editor de automatizaciones
 

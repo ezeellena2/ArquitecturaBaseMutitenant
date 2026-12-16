@@ -4,30 +4,117 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Services/Platform/PlatformSettingsService.cs` y `src/areas/platform/settings/pages/PlatformSettingsPage.tsx` del front.
+1. [N3 · Correo, resúmenes y diagnóstico](n3-correo.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [permisos](../../rules/permisos.md), [auditoria](../../rules/auditoria.md), [textos-libres](../../rules/textos-libres.md), [textos-y-traducciones](../../rules/textos-y-traducciones.md), [validacion](../../rules/validacion.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Services/Platform/PlatformSettingsService.cs`, `Api/Authorization/RecentPlatformProof.cs`, `src/areas/platform/settings/pages/PlatformSettingsPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Configurar desde los paneles mínimos de riesgo, canales, máximos, plantillas multilingües y los dos modos de aprobación.
 
+Una empresa con una sola administradora puede confirmar dentro de su límite. Para un alcance superior queda pendiente hasta que exista evidencia admisible o alguien independiente.
+
+**Condición de seguridad.** Sellar contenido, audiencia, reglas referenciadas, dominio, costo, moneda, vigencia, canal y versión de política. Comparar contra lo efectivamente mostrado. Rechazar mutaciones indirectas. El autor no se convierte en revisor por cambiar de rol.
+
 ## Pantallas
 
-`Plat-NT-Politicas`, `NT-Politicas`, `NT-Plantillas`, `NT-Plantilla`, `NT-Aprobaciones` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N4. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `Plat-NT-Politicas` | Configuración → Riesgo. Seleccionar finalidad, canal y tramo de volumen o costo, definir mínimo de aprobación, máximo, frecuencia, retención y vigencia. Simular impacto, ingresar motivo y confirmar con prueba de Plataforma. | En móvil mostrar primero el valor efectivo. Rechazar huecos, solapamientos ambiguos y cambios sin motivo. Publicación concurrente fuerza comparación. |
+| `NT-Politicas` | Configuración de Organización → Controles. Comparar mínimo heredado, valor solicitado y efectivo por unidad y período. Permitir solo mayor control y explicar las reglas afectadas. | En móvil apilar los tres valores con rótulo. Una reducción de Plataforma muestra qué se detuvo sin reactivar lo anterior. |
+| `NT-Plantillas` | Listar por finalidad, canal, idioma y estado. Crear, duplicar como borrador, comparar, retirar o abrir dependencias. Mostrar qué versión está publicada. | En teléfono mantener idioma y revisión. No permitir borrar una revisión usada. Sin permiso de edición conservar lectura cuando corresponda. |
+| `NT-Plantilla` | Editor con asunto, texto, campos admitidos, destino interno y vista previa ficticia. Una versión en el idioma escrito. Agregar variante voluntaria y elegir alternativa explícita por canal. | En móvil alternar edición y vista previa sin perder el texto. Campo retirado invalida la publicación. Sin variante requerida no emitir. No exigir dos traducciones al cliente. |
+| `Plat-NT-Plantillas` | Plataforma → Plantillas de servicio. Crear y revisar variantes es/en con paridad de variables, tema, severidad y acción interna. Mostrar vista por canal y diferencias. | En teléfono señalar idioma faltante sin duplicar formularios. Una categoría de identidad reservada no se ofrece en promociones. Falta de paridad bloquea publicación. |
+| `NT-Aprobaciones` | Desde revisión o bandeja de aprobaciones, comparar contenido, corte, costo, período y exclusiones. Confirmar por cuenta propia según riesgo o enviar a otra persona. Aprobar o devolver con motivo. | Mostrar si se necesita prueba reciente, si es el mismo autor o si venció la revisión. En móvil fijar el resumen de costo antes de confirmar, sin ocultar diferencias. |
+| `Plat-NT-Aprobaciones` | Cola independiente de operadores. Ver tema, alcance institucional, revisión, gasto y motivo. Validar permiso individual y prueba reciente. En revisión independiente excluir al autor. | En móvil explicar el bloqueo de identidad. Si se retira el permiso antes de aceptar, cerrar el detalle y no modificar la aprobación. |
+| `NT-Ensayo` | Desde una revisión elegir escenario ficticio, reloj y destinos de prueba simulados. Mostrar claramente «Ensayo», acciones que se habrían generado y diferencias con el último resultado. | En teléfono conservar la advertencia en cada paso. Un adaptador sin soporte de ensayo bloquea el escenario. Salir nunca convierte el ensayo en envío. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `Plat-NT-Politicas` | `/plataforma/comunicaciones/politicas` | `F1` · `PlatformNoticePoliciesPage.tsx` |
+| `NT-Politicas` | `/automatizaciones/politicas` | `F2` · `LocalNoticePoliciesPage.tsx` |
+| `NT-Plantillas` | `/automatizaciones/plantillas` | `F3` · `NoticeTemplatesPage.tsx` |
+| `NT-Plantilla` | `/automatizaciones/plantillas/{id}` | `F4` · `NoticeTemplateEditorPage.tsx` |
+| `Plat-NT-Plantillas` | `/plataforma/comunicaciones/plantillas` | `F5` · `PlatformNoticeTemplatesPage.tsx` |
+| `NT-Aprobaciones` | `/automatizaciones/aprobaciones` | `F6` · `AutomationApprovalsPage.tsx` |
+| `Plat-NT-Aprobaciones` | `/plataforma/comunicaciones/aprobaciones` | `F7` · `PlatformBulletinApprovalsPage.tsx` |
+| `NT-Ensayo` | `/automatizaciones/ensayos/{id}` | `F8` · `AutomationSandboxPage.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- GET P/policies/{purpose} y R/policies/{purpose} → valores y origen efectivo. PUT con {risk,minimumApproval,limits,channels,version,reason} → {version}. R solo prepara cambios locales y no puede reducir mínimos. POST R/policies/{purpose}/apply {revision,approvalRef,version} activa tras confirmación humana autorizada.
-- CRUD P/templates y R/templates {name,purpose,locales,fields,action,version?}.
-- POST …/templates/preview {draft,locale} → vista ficticia.
-- GET …/approvals.
-- POST …/approvals/{id}/submit, /confirm, /approve, /return {revision,version,reason?}. platform.notifications.manage o notifications.manage. Aprobar requiere el permiso approve del ámbito.
-- Notifications.Policy.Weaker (422), Notifications.Approval.Stale (409), Notifications.Approval.SameActor (403).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/platform/notifications/policies/{purpose}` | P · `platform.notifications.read` | `channel, risk` | 200 inherited,requested,effective,version | `GET` |
+| `GET /api/organization/automations/policies/{purpose}` | B+ · `automations.read` | `channel, risk` | 200 inherited,requested,effective,version | `GET` |
+| `PUT /api/platform/notifications/policies/{purpose}` | P · `platform.notifications.manage` | `channel, risk, limits, minimumApproval, reason, version` | 200 versión de propuesta | `P` |
+| `PUT /api/organization/automations/policies/{purpose}` | B+ · `automations.manage` | `channel, risk, limits, minimumApproval, reason, version` | 200 versión de propuesta | `H` |
+| `POST /api/platform/notifications/policies/{purpose}/apply` | P · `platform.notifications.approve` | `revision, approvalRef, version, reason` | 200 versión | `P` |
+| `POST /api/organization/automations/policies/{purpose}/apply` | B+ · `automations.approve` | `revision, approvalRef, version, reason` | 200 versión | `H` |
+| `GET /api/platform/notifications/templates` | P · `platform.notifications.read` | `search?, purpose?, channel?, page` | 200 página de Template | `GET` |
+| `GET /api/organization/automations/templates` | B+ · `automations.read` | `search?, purpose?, channel?, page` | 200 página de Template | `GET` |
+| `GET /api/platform/notifications/templates/{id}` | P · `platform.notifications.read` | — | 200 Template,variables,revision,version | `GET` |
+| `GET /api/organization/automations/templates/{id}` | B+ · `automations.read` | — | 200 Template,variables,revision,version | `GET` |
+| `POST /api/platform/notifications/templates` | P · `platform.notifications.manage` | `name, purpose, channel, locale, subject?, body, actionRef?` | 201 borrador | `P` |
+| `POST /api/organization/automations/templates` | B+ · `automations.manage` | `name, purpose, channel, locale, subject?, body, actionRef?` | 201 borrador | `W templates.create@1` |
+| `PUT /api/platform/notifications/templates/{id}` | P · `platform.notifications.manage` | `name, locale, subject?, body, actionRef?, version` | 200 versión | `P` |
+| `PUT /api/organization/automations/templates/{id}` | B+ · `automations.manage` | `name, locale, subject?, body, actionRef?, version` | 200 versión | `W templates.edit@1` |
+| `DELETE /api/platform/notifications/templates/{id}` | P · `platform.notifications.manage` | `version` | 204 borrador | `P` |
+| `DELETE /api/organization/automations/templates/{id}` | B+ · `automations.manage` | `version` | 204 borrador | `W templates.remove@1` |
+| `POST /api/platform/notifications/templates/{id}/publish` | P · `platform.notifications.manage` | `revision, approvalRef, version` | 200 versión | `P` |
+| `POST /api/platform/notifications/templates/{id}/retire` | P · `platform.notifications.manage` | `revision, approvalRef, version` | 200 versión | `P` |
+| `POST /api/organization/automations/templates/{id}/publish` | B+ · `automations.manage` | `revision, approvalRef, version` | 200 versión | `H` |
+| `POST /api/organization/automations/templates/{id}/retire` | B+ · `automations.manage` | `revision, approvalRef, version` | 200 versión | `H` |
+| `POST /api/platform/notifications/templates/preview` | P · `platform.notifications.manage` | `draft, locale, fixtureRef` | 200 representación ficticia | `P` |
+| `POST /api/organization/automations/templates/preview` | B+ · `automations.manage` | `draft, locale, fixtureRef` | 200 representación ficticia | `L` |
+| `GET /api/platform/notifications/approvals` | P · `platform.notifications.approve` | `state?, purpose?, page` | 200 página de Approval | `GET` |
+| `GET /api/organization/automations/approvals` | B+ · `automations.approve` | `state?, purpose?, page` | 200 página de Approval | `GET` |
+| `GET /api/platform/notifications/approvals/{id}` | P · `platform.notifications.approve` | — | 200 revisión,diferencias,version | `GET` |
+| `GET /api/organization/automations/approvals/{id}` | B+ · `automations.approve` | — | 200 revisión,diferencias,version | `GET` |
+| `POST /api/platform/notifications/approvals` | P · `platform.notifications.manage` | `resourceRef, revision, reason` | 201 solicitud sellada | `P` |
+| `POST /api/organization/automations/approvals` | B+ · `automations.manage` | `resourceRef, revision, reason` | 201 solicitud sellada | `H` |
+| `POST /api/platform/notifications/approvals/{id}/confirm` | P · `platform.notifications.approve` | `revision, version, reason, reviewDigest` | 200 versión | `P` |
+| `POST /api/platform/notifications/approvals/{id}/approve` | P · `platform.notifications.approve` | `revision, version, reason, reviewDigest` | 200 versión | `P` |
+| `POST /api/platform/notifications/approvals/{id}/return` | P · `platform.notifications.approve` | `revision, version, reason, reviewDigest` | 200 versión | `P` |
+| `POST /api/organization/automations/approvals/{id}/confirm` | B+ · `automations.approve` | `revision, version, reason, reviewDigest` | 200 versión | `H` |
+| `POST /api/organization/automations/approvals/{id}/approve` | B+ · `automations.approve` | `revision, version, reason, reviewDigest` | 200 versión | `H` |
+| `POST /api/organization/automations/approvals/{id}/return` | B+ · `automations.approve` | `revision, version, reason, reviewDigest` | 200 versión | `H` |
+| `POST /api/organization/automations/simulations` | B+ · `automations.manage` | `revisionRef, fixtureRef, clockUtc` | 202 runId | `H` |
+| `GET /api/organization/automations/simulations/{id}` | B+ · `automations.manage` | `after?` | 200 cursor de efectos ficticios | `GET` |
+
+### Errores propios
+
+- `Notifications.Policy.Weaker` · 422 por reducción inválida
+- `Notifications.Approval.Stale` · 409 al cambiar firma
+- `Notifications.Approval.SameActor` · 403 ante autoaprobación independiente
+- `Notifications.Approval.ProofRequired` · 403 sin evidencia exigida
+- `Notifications.Template.MissingField` · 422 si falta parámetro.
+
+**Policy y Template.** El objeto de política expone origen del valor, unidad y vigencia. Approval identifica objeto, versión, huella, elegibilidad del actor y plazo. La prueba reciente se obtiene de la sesión verificada. La UI nunca declara que ella misma verificó al actor. Para gobierno inicial, la política instalada de Plataforma rige su propia modificación. Mientras no haya mínimo efectivo, bloquear activaciones.
 
 ## Datos
 
-PlatformNoticePolicies y PlatformNoticeTemplates centrales. NotificationPolicies, NotificationTemplates y revisiones operativas. ApprovalRequests y decisiones separadas físicamente por ámbito, únicas por objeto, revisión y transición. Persistir huella de revisión, actor, instante y motivo seguro. Auditar sin contenido. Índices por estado y vencimiento.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| G | `PlatformNoticePolicies` | `Purpose:k, Channel:k, Risk:k, Limits:j, MinimumApproval:k, Revision:i, EffectiveAtUtc:t` | Única por combinación y revisión, sin huecos activos |
+| T | `AutomationPolicies` | `Purpose:k, Channel:k, Risk:k, Limits:j, MinimumApproval:k, PlatformRevision:i, Revision:i` | Índice por clave y revisión. Recalcular al subir el mínimo |
+| G | `PlatformNoticeTemplates` | `TemplateId:g, Revision:i, Locale:k, Subject:s, Body:s, Fields:j, ActionRef:k?, State:k` | Única por plantilla, versión e idioma. Paridad del sistema |
+| T | `AutomationTemplates` | `TemplateId:g, Revision:i, Locale:k?, Subject:s?, Body:s, Fields:j, ActionRef:k?, State:k` | Variantes explícitas, una predeterminada por plantilla y revisión |
+| G | `PlatformNoticeApprovals` | `ResourceRef:g, Revision:i, Digest:h, AuthorId:g, ReviewerId:g?, State:k, ExpiresAtUtc:t, Reason:k` | Índice por objeto y estado, identidad de operador |
+| T | `AutomationApprovals` | `ResourceRef:g, Revision:i, Digest:h, PolicyRevision:i, AuthorId:g, ReviewerId:g?, State:k, ExpiresAtUtc:t, Reason:k` | Única decisión por revisión y transición. Conservar motivo mínimo |
+| T | `AutomationSimulationRuns` | `RevisionRef:g, ActorRef:g, FixtureRef:g, ClockUtc:t, State:k, ExpiresAtUtc:t` | Por actor autorizado y vencimiento. Sin contenido real |
+
+**Despliegue y reversión.** Sembrar categorías y bloquear las sin política. Migrar reglas internas a revisiones sin ampliar facultades. Informar las que requieran revisión y pausar solo las incompatibles. Al volver, mantener la política más restrictiva vigente.
 
 **Carga y aislamiento.** Resolver política efectiva por lote y generación. Indexar revisiones activas y no recalcular todas las organizaciones al editar un máximo.
 
@@ -35,23 +122,29 @@ PlatformNoticePolicies y PlatformNoticeTemplates centrales. NotificationPolicies
 
 1. Plataforma define políticas por finalidad, canal, riesgo y tamaño, con umbrales, costo máximo, ritmos, retención, vigencia y modo mínimo. Una organización puede restringir más. Previsualizar qué campañas y reglas quedan fuera. Una reducción detiene las nuevas admisiones inválidas y revalida las pendientes. Toda modificación global exige motivo, segundo factor reciente y SecurityEvent. El mismo operador no entra a una organización para despachar.
 
-2. Las plantillas tienen propietario, asunto, cuerpo, idioma, variables tipadas, acción interna y versión. Comparar revisiones y renderizar con datos ficticios. Si faltan traducciones o parámetros, impedir publicación. El texto comercial no admite credenciales, HTML libre ni enlaces suministrados por el modelo. Sin copiar comunicaciones obligatorias.
+2. Las plantillas tienen propietario, asunto, cuerpo, idioma, variables tipadas, acción interna y versión. Comparar revisiones y renderizar con datos ficticios. Para contenido provisto por el sistema exigir es/en. Para contenido de la organización aceptar el idioma elegido y variantes voluntarias. Bloquear ante falta de un parámetro o variante obligatoria del canal. El texto comercial no admite credenciales, HTML libre ni enlaces suministrados por el modelo. Sin copiar comunicaciones obligatorias.
 
 3. Flujo borrador → pendiente de aprobación → aprobado o devuelto → activo → pausado o retirado. Confirmación propia reforzada o aprobación por otra identidad. Sellar alcance, plantilla, finalidad, canal, criterio, vigencia, costo y revisión de política. Al cambiar alguno, reevaluar y solicitar nueva autorización. Doble aprobación concurrente resuelve una vez. Impedir reducción de control por el mismo acto a aprobar.
 
+### Orden de implementación
+
+El [plan de N4](../2026-12-15-etapa-n4-politicas.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/AutomationPolicy.cs` y termina la parte específica en `Infrastructure/Modules/Automations/SimulationSink.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n4-politicas.md#front).
+
 ## Acciones del asistente
 
-notificationtemplates.create/edit/remove@1 y notificationpolicies.edit@1 en NT-Plantilla y NT-Politicas → rutas R. Lecturas org_notification_templates@1 y org_notification_policy@1. Reporte de revisiones por estado. Escritores solo de borrador. Cambiar mínimo, confirmar, devolver y aprobar son operaciones humanas. Plataforma permanece fuera del MCP Business.
+NT-Plantilla prepara un idioma por operación. org_automation_templates, org_automation_policy y dataset automation_approvals por estado y finalidad, sin texto, prueba ni autor. La simulación persistida es una orden humana, distinta de la vista previa de lectura. Políticas y aprobaciones tienen trámite propio. Las operaciones P quedan fuera del catálogo Business.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
-N3 y máximos de módulos activos. Confirmar prueba reciente de segundo factor en cada acceso y reglas comerciales de suspensión. Crear el flujo reforzado para Business cuando falte, antes de permitir activaciones.
+N3 aporta propósito, presupuesto y perfil operacional. Confirmar permisos individuales de Plataforma, roles de organización y procedencia de cualquier prueba de identidad Business. RecentPlatformProof permanece exclusivo de operadores. Sin evidencia empresarial compatible, el modo propio de alto riesgo queda indisponible y se exige revisión independiente.
 
 ## Decisiones tomadas
 
-Dos modos elegibles dentro de mínimos de Plataforma. El cambio de alcance requiere una nueva decisión humana. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Política efectiva, contenido revisado, doble control y simulación aislada utilizables por comunicados y campañas.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-002, NOT-004, NOT-005, NOT-006, NOT-016, NOT-027, NOT-035, NOT-041, NOT-046, NOT-049, NOT-050.
 
 ## Fuera de esta etapa
 
@@ -61,8 +154,13 @@ Despacho masivo y fuentes externas.
 
 Intentar bajar el mínimo heredado. Aprobar desde otro rol de la misma identidad. Dos revisores compiten. Cambiar público tras aprobar. Quitar el permiso del revisor. Probar la versión anterior de una plantilla y desactivar un proveedor.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Mínimo independiente de Plataforma | Delta pide confirmación propia | Se rechaza y sigue vigente la anterior |
+| Un mismo autor con dos roles | Intentar confirmar como revisor y luego usar otra cuenta elegible | Solo la identidad distinta puede aprobar |
+| Revisión pendiente | Editar variante o cambiar segmento referenciado por MCP | Huella distinta, nueva revisión obligatoria |
+| Ensayo de secuencia | Configurar canal real y observar sus llamadas | Cero solicitudes reales y resultados ficticios aislados |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N4 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

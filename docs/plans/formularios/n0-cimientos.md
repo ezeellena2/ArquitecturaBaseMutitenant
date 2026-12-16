@@ -1,0 +1,89 @@
+# N0 · Preparación, identidad y contratos de extensión (spec)
+
+**Estado:** pendiente · [Plan de ejecución](../2026-12-16-etapa-n0-cimientos.md) · [Programa de notificaciones](../2026-12-15-notificaciones.md)
+
+## Qué leer
+
+1. [Arquitectura del arnés](../../architecture/arnes.md) y [orden de desarrollo](../2026-09-27-plan-de-desarrollo.md).
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [documentacion](../../rules/documentacion.md), [capas-y-flujo](../../rules/capas-y-flujo.md), [tests](../../rules/tests.md), [duplicacion](../../rules/duplicacion.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Services/Notifications/NotificationService.cs`, `scripts/arneses/conformidad/etapa.mjs`, `layouts/notifications/NotificationsPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
+
+## Qué se construye
+
+Conseguir que cada cambio pueda verificarse contra su spec y que el alta de un origen deje definidos propietario, período, permiso y recuperación antes de escribir el primer aviso.
+
+Etapa técnica transversal
+
+**Condición de seguridad.** El falso verde consiste en contar el plan como si fuera su propia spec. Ejecutar una prueba negativa por cada detector. No confundir aprobación de Diseño con existencia del nombre de un archivo.
+
+## Pantallas
+
+Sin interfaz nueva. El manifiesto del lienzo alternativo y los recorridos se verifican con referencias de prueba. El primer tablero de producto pertenece a N1.
+
+## Contrato
+
+Sin rutas HTTP nuevas ni cambios en OpenAPI. El contrato es interno, versionado y verificable.
+
+| Pieza | Requisito | Rechazo |
+|---|---|---|
+| Índice | Clave única y plan con línea `Spec:`, resolución exacta aun si existe n10 | Duplicado, falta de archivo, referencia a una etapa ajena o parte sin principal |
+| Origen | Identidad versionada, ámbito, operador permitido, comprobación por lote, clave causal, política de vencimiento y salida | Autoridad ausente o campo fuera del descriptor |
+| Canal | Capacidades instaladas, prueba de destino, idempotencia, costo, recepción y conciliación por efecto | Canal sin certificación o sin evidencia de la señal solicitada |
+| Membresía | Identidad de período emitida por la autoridad central y generación verificable | Período cerrado, asignación antigua o membresía suspendida |
+| Destino | Ámbito vigente, asignación, linaje, barrera y generación. Una operación fija un solo destino | Cambio durante la operación. Volver a resolver antes de repetir |
+| Cobertura | Clasificación de cada escritura según actor, acceso, acción, writer y exclusión HTTP | Una exclusión genérica o una acción declarada sin ruta |
+
+**Compatibilidad.** La clave durable conserva tipo, versión, dueño y referencia causal. Para un productor nuevo se despliega antes un lector que puede ignorar de manera segura el tipo desconocido. El registro de UI verifica disponibilidad sin cargar la pantalla.
+
+## Datos
+
+Sin tablas nuevas. El inventario de H01 debe distinguir ubicación física de clasificación. La referencia de período se implementa en N1 y la aceptación entre destinos se valida con H07 antes de N3.
+
+**Despliegue y reversión.** Hacer que un cambio de la clave o del nombre de la spec rompa el test. Los trece pares deben poder detectarse en el checkout y en el corte verificado.
+
+**Carga y aislamiento.** El catálogo se valida una vez al componer. Las pruebas de generación no deben consultar una tabla por módulo ni abrir un pool por regla. Separar consumo de las dos versiones y reserva de administración.
+
+## Pasos
+
+1. Leer las trece parejas. La clave n1-bandeja se conserva junto a las etapas numéricas y no se confunde con n10. El índice distingue programada, cerrada y verificada. Una etapa sin spec, un nombre duplicado o un cierre sin código falla con ruta exacta.
+2. Vincular con Diseño un manifiesto del lienzo independiente. Validar una referencia aprobada, otra propuesta y una ausente. Solo la aprobada habilita programación de UI. Una etapa técnica sin UI debe poder cerrar sin tablero falso.
+3. Registrar hechos versionados con dueño único por DI. Verificar que una comunicación simple pueda existir sin Automations, Forms, WhatsApp o Integraciones. Reservar la clave `automations` al módulo comercial. `Notifications` sigue nombrando al núcleo.
+4. Acordar con Identidad el comienzo del período en la transición legítima a activo, cierre al perder pertenencia y nueva identidad al reingresar. Acordar con E10 el contrato de idempotencia, destino, mantenimiento, baja y cierre. Cada requisito tiene una etapa consumidora, sin realizar un segundo desarrollo de transporte.
+5. Clasificar cada operación por acceso, autoridad del origen, guardado humano o writer. Verificar el inventario calculado de excepciones con un ejemplo nuevo legítimo y otro sin razón. La propuesta de cobertura debe rechazar este último.
+
+### Orden de implementación
+
+El [plan de N0](../2026-12-16-etapa-n0-cimientos.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `scripts/arneses/conformidad/etapa.mjs` y termina la parte específica en `tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverageTests.cs`. En paralelo, el front comprueba manifiesto, recorridos y clave de cierre sin introducir funcionalidad.
+
+## Acciones del asistente
+
+No hay acciones de negocio, herramientas ni datasets para publicar. Definir el test de clasificación que diferencia sesión propia, edición estructurada, propuesta simple, operación con mandato y acción exclusiva humana. Probar que el alta de un writer sin acción y una ruta sin clasificación fallen.
+
+## Qué verificar al arrancar
+
+Comparar el corte del back, front y E10. Verificar compatibilidad de claves, catálogo de permisos, topología y lectores anteriores. La validación de N0 admite dobles. Ningún resultado simulado acredita capacidad productiva.
+
+## Decisiones tomadas
+
+Inventario N0–N12, claves alfanuméricas, lector de versiones y lienzo separado comprobables. Deja contratos de extensión, sin emisión.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-004, NOT-007, NOT-009, NOT-013, NOT-014, NOT-015, NOT-030.
+
+## Fuera de esta etapa
+
+Quedan fuera las pantallas funcionales, la elección de proveedores y la ejecución de traslados. E10 conserva la propiedad de transporte, aceptación entre destinos y barreras. N1 implementa el período acordado y sus tablas.
+
+## Cómo se cierra
+
+Retirar una referencia de spec en una copia controlada y esperar error. Restaurarla y resolver el plan y su única spec. Registrar un origen de ensayo dos veces y rechazar la composición. Probar reingreso, módulo retirado y receptor de otra generación con dobles.
+
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Una pareja bien formada | Cambiar solo el título de la etapa | La clave persiste y se leen ambos archivos |
+| Una etapa cerrada con contrato temporal | Dejar un 501 en una copia | El control señala la acción y el dueño antes del cierre |
+| Vigencias y entrega ensayadas | Cambiar asignación entre reserva y aceptación | Se consulta al mismo dueño del efecto sin admitir trabajo en el destino viejo |
+
+## Requisitos previos
+
+Mantener íntegros los controles de etapas anteriores y no ejecutar envíos. Registrar por separado los requisitos de E10, del catálogo comercial y de los conectores pendientes.

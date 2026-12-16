@@ -1,63 +1,123 @@
 # N3 · Correo, resúmenes y diagnóstico
 
-**Estado:** pendiente · [Spec](formularios/n3-correo.md) · [Orden de desarrollo](2026-12-15-notificaciones.md)
+**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+
+**Spec:** [n3-correo.md](formularios/n3-correo.md)
+
+**Resultado exigido.** Aceptación idempotente por efecto, correo operativo separado de identidad y diagnóstico propio.
+
+**Escenario de entrega.** Un proveedor demora la respuesta mientras otro proceso intenta recuperar el trabajo. Recuperar una aceptación y rechazar el segundo contenido.
 
 ## Forma de trabajo
 
-[Modo rápido](../guides/conducir-una-etapa.md). Programar contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos dirigidos, última revisión y cierre dejan **Código listo**. Luego `verificar-etapa.js` sobre el corte mientras se desarrolla la siguiente. Sin puerta adicional. Cada fila sigue la [matriz de pruebas](2026-12-15-notificaciones-verificacion.md). (R) señala revisión adversarial.
+[Conductor](../guides/conducir-una-etapa.md) en modo rápido. Programar primero el contrato y después back y front en paralelo. Revisión conjunta con suites y detectores, arreglos individuales, última revisión y cierre dejan **Código listo**. La verificación sobre el corte da el segundo hito. Cada fila indica qué commit espera. El orden interno es conservador para evitar que dos tareas compartan archivos o migración. Back y front pueden avanzar en paralelo después de K1. (R) exige revisión adversarial en el cierre.
+
+### Referencias que se contrastan al arrancar
+
+- `Application/Services/Messaging/OutboxDispatchService.cs`
+- `Infrastructure/Messaging/OutboxDrain.cs`
+- `Application/Interfaces/Integrations/Messaging/IOutbox.cs`
+- `Application/Services/Messaging/MessageQuotaGuard.cs`
+- `Infrastructure/Queues/FileDispatchHost.cs`
+
+Rutas de producción del back relativas a `src/ArquitecturaBaseMultitenant.<capa>`. Las del front son relativas a su repositorio. Cada ruta de destino es una previsión. Mantener el archivo existente cuando corresponda y colocar tests de dominio, aplicación, integración o arquitectura en su proyecto. El test específico indicado en la tabla se crea o amplía con el comportamiento de la última columna.
 
 ## Contrato
 
-- [ ] **K0 · Lo que dejó la etapa anterior.** N2 y aceptación idempotente del despacho aprobada en H07. Comprobar presupuesto SMTP, contratos de vigencia y observadores de salida. Confrontar `Application/Services/Messaging/OutboxDispatchService.cs` y `src/modules/assistant/components/AssistantReportCard.tsx` con los [tableros solicitados](2026-12-15-notificaciones-diseno.md). Confirmar la aprobación de NT-Resumen, NT-Entregas, NT-Diagnostico, NT-Revision y sus variantes antes de programar.
-- [ ] **K1 (R).** Publicar los [verbos, cuerpos, errores y permisos](formularios/n3-correo.md#contrato) según [contrato común](2026-12-15-notificaciones-contratos.md) en `Api/Modules/Notifications/Contracts/NotificationDeliveryContracts.cs` y `Api/Modules/Notifications/Controllers/NotificationDeliveryController.cs`. Separar controllers por acceso y capacidad. Modelo de borde en `Api/Controllers/Account/NotificationsController.cs`. Probar `NotificationDeliveryContractTests.cs`, OpenAPI y `npm run contracts` en el front. Ejemplos de éxito y error disponibles para ambos carriles.
+### K0 · Lo que dejaron las etapas anteriores (R) · pendiente
 
-> Contrato N3. Leé docs/plans/2026-12-15-etapa-n3-correo.md, la spec y las fichas. Comprobá K0 y anotá las diferencias. Cerrá K1 con ejemplos y contratos generados. Avisá qué operaciones y tipos pueden consumir ambos carriles.
+N2 y aceptación idempotente del despacho aprobada en H07. Comprobar presupuesto SMTP, contratos de vigencia y observadores de salida.
+
+- Contrastar el caso «Un proveedor demora la respuesta mientras otro proceso intenta recuperar el trabajo.» con las fuentes, los [datos y la conducta](formularios/n3-correo.md#datos). Resolver antes de dividir el trabajo los tipos, dueños y permisos de cada referencia.
+- Cotejar con el [pedido de Diseño](2026-12-15-notificaciones-diseno.md) los 5 elementos de esta tanda y sus pares en teléfono. Comprobar el tablero aprobado, estado alternativo y regreso desde cada enlace. Solo se programa la pantalla aprobada.
+- **Riesgo a resolver.** La aceptación y el mensaje se confirman en el destino receptor. Ante pérdida de respuesta, consultar la clave original. No confundir intento de transporte con nueva intención humana. El proveedor se espera fuera de toda transacción y una revisión no libera una reserva incierta.
+
+### K1 · Espera K0 (R) · pendiente
+
+Publicar las **13 operaciones** del [contrato de la spec](formularios/n3-correo.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+
+| Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
+|---|---|---|
+| `Api/Modules/Automations/Controllers/BusinessDeliveryController.cs` | 8 · `propio`, `automations.read`, `automations.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+| `Api/Controllers/Platform/PlatformDeliveryController.cs` | 5 · `platform.notifications.read`, `platform.notifications.manage` | Operador individual, evidencia y motivo donde corresponda. Sin entrar a una organización desde la transacción. |
+
+Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `DeliveryContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Recuperar una aceptación y rechazar el segundo contenido.**
+
+> Contrato N3. Tomá docs/plans/2026-12-15-etapa-n3-correo.md. Completá K0 y K1. Comprobá en particular «Receptor confirma y se corta la respuesta». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+
+### Límites físicos de esta entrega
+
+Los perfiles operativos pertenecen a Plataforma. La selección de resumen del miembro y las entregas configurables pertenecen al módulo. Los contratos entre bases van en la autoridad de Mensajería. El proveedor no se referencia desde Domain ni desde el servicio de aprobación.
 
 ## Back
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| B1 (R) | `Application/Modules/Notifications/Services/NotificationDeliveryService.cs` y su interfaz. Modelo real en `Application/Services/Messaging/OutboxDispatchService.cs`. Implementar suscripción, agrupación diaria, aceptación idempotente en Mensajería y conciliación de resultados. Proteger reservas y vigencia. | `NotificationDeliveryServiceTests.cs`. Probar la transición permitida, la denegada y la repetida. |
-| B2 (R) | `Infrastructure/Modules/Notifications/Persistence/` y configuraciones de los [datos](formularios/n3-correo.md#datos) por destino. Agregar migración, RLS, vigencia y cierre. Tomar `NotificationReadsMigrationTests.cs` y `LiveNoticesMultiCopyTests.cs` como referencias de integración. | `NotificationDeliveryIsolationTests.cs` y `NotificationDeliveryConcurrencyTests.cs` con dos copias y versiones. |
-| B3 (R) | `Application/Resources/` y catálogo de permisos por acceso. Integrar acciones, lectores y cobertura de la sección IA. | `NotificationDeliveryCapabilityTests.cs`. Revocar acceso entre descubrimiento y ejecución. |
+| Estado y tarea | Espera | Destino y cambio | Referencia y prueba dirigida |
+|---|---|---|---|
+| Pendiente · B1 (R) | K1 | `Domain/Automations/AutomationDelivery.cs` · Separar estados de admisión, intento, aceptación e incertidumbre. Enlazar intentos causales y vigencia inmutable | `Domain/Authorization/Role.cs` · `DeliveryAutomationDeliveryTests.cs` → Rechazo recuperable habilita nuevo intento y el estado incierto nunca lo habilita |
+| Pendiente · B2 (R) | B1 | `Application/Modules/Automations/Services/DigestService.cs` · Resolver preferencia propia y calendario, agrupación breve por episodio separada de ventana diaria y silencio | `Application/Services/Messaging/OutboxDispatchService.cs` · `DeliveryDigestServiceTests.cs` → Repetición de hora civil y ventana nocturna producen una sola programación |
+| Pendiente · B3 (R) | B2 | `Application/Modules/Automations/Services/DigestAssemblyService.cs` · Releer referencias y elegibilidad al componer. Generar contenido mínimo por DisplayFormatter y destino canónico | `Application/Services/Messaging/OutboxDispatchService.cs` · `DeliveryDigestAssemblyServiceTests.cs` → Revocación durante espera, lista vacía y falta de correo verificado |
+| Pendiente · B4 (R) | B3 | `Application/Services/Messaging/OutboxDispatchService.cs` · Integrar aceptación definida por H07 y observador recuperable por referencia. No acoplar commits entre destinos ni repetir observadores | `Application/Services/Messaging/OutboxDispatchService.cs` · `DeliveryOutboxDispatchServiceTests.cs` → Pérdida de respuesta en ambas direcciones y cambio de generación |
+| Pendiente · B5 (R) | B4 | `Application/Modules/Automations/Services/DeliveryAdmissionService.cs` · Reservar presupuesto por identidad de efecto y propósito. Aplicar KAN-475 y proteger prioridades de códigos | `Application/Services/Messaging/OutboxDispatchService.cs` · `DeliveryAdmissionServiceTests.cs` → Volumen de resúmenes no consume el cupo de Identidad |
+| Pendiente · B6 (R) | B5 | `Infrastructure/Messaging/OutboxDrain.cs` · Conectar perfil de salida operacional acordado en E10, medir servicio y freno separado antes de habilitar. No multiplicar hosts por regla | `Infrastructure/Messaging/OutboxDrain.cs` · `DeliveryOutboxDrainTests.cs` → Proveedor demorado, reserva de conexiones respetada y progreso de otra organización |
+| Pendiente · B7 (R) | B6 | `Application/Modules/Automations/Services/DeliveryReviewService.cs` · Separar revisión de reintento y lector de diagnóstico propio. Correlacionar recepción tardía con versión | `Application/Services/Messaging/OutboxDispatchService.cs` · `DeliveryReviewServiceTests.cs` → Dos operadores revisan el mismo efecto y un único cambio prospera |
+| Pendiente · B8 (R) | B7 | `Application/Services/Platform/OperationalSenderService.cs` · Administrar perfil, verificación y prueba aislada bajo permiso individual. Sin exponer secretos | `Application/Services/Messaging/OutboxDispatchService.cs` · `DeliveryOperationalSenderServiceTests.cs` → Dominio no verificado bloquea admisión incluso desde otra réplica |
+| Pendiente · B9 (R) | B8 | `Infrastructure/Modules/Automations/Persistence/Configurations/DeliveryConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros por destino. Separar la configuración del núcleo y la del módulo. Una migración por destino bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `DeliveryMigrationTests.cs` → Recuperar una aceptación y rechazar el segundo contenido |
+| Pendiente · B10 (R) | B9 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/DeliveryIsolationTests.cs` · Ejecutar la misma operación visible, ajena y revocada en dos copias. Cubrir cierre, purga y exclusión de datos del perfil anterior | `LiveNoticesMultiCopyTests.cs` · `DeliveryIsolationTests.cs` → Como máximo un resumen vigente por período y sin inundar el proveedor |
+| Pendiente · B11 (R) | B10 | `Application/Modules/Automations/Services/DeliveryReadSource.cs` · Aplicar la matriz de acciones de esta etapa. Separar fuentes, adaptadores y pruebas de exclusión humana. Actualizar el inventario MCP solo para capacidades efectivamente registradas | `RoleActionSource.cs` · `DeliveryCapabilityTests.cs` → La ruta y el permiso coinciden con la operación y se rechaza el acceso revocado |
 
-**Carga en B1 y B2.** Una página de referencias por resumen, sin cargar toda la historia. Devolver conexiones locales antes de esperar al proveedor. Rotar organizaciones y preservar orden por destino.
+**Datos bajo control de la migración.** `AutomationDigests`, `DigestWindows`, `AutomationDeliveries`, `DeliveryAttempts`, `DeliveryAcceptances`, `OperationalSenderProfiles`. La primera tarea que use una tabla introduce su mapeo y lector mínimo en la misma unidad compilable. La tarea de persistencia integra las configuraciones, revisa el inventario de tablas, ejecuta la migración y compara el snapshot. Registrar sujetos en la exportación y el cierre y comprobar la purga también en organizaciones suspendidas.
 
-> Back N3. Usá docs/plans/2026-12-15-etapa-n3-correo.md y el contrato cerrado. Completá B1–B3 por caso de uso, con los límites de la spec. Hacé primero el test que falla, el cambio mínimo, el test dirigido y el build. Actualizá las fichas afectadas.
+**Trabajo con carga.** Una página de referencias por resumen, sin cargar toda la historia. Devolver conexiones locales antes de esperar al proveedor. Rotar organizaciones y preservar orden por destino.
+
+**Paso entre versiones.** Instalar primero el lector de resultados y el comprobante de aceptación H07. Poner el canal en modo de ensayo. Comparar un día civil de ventanas. Abrir un perfil de prueba controlada. Para revertir, congelar admisión, drenar y consultar efectos existentes por clave.
+
+> Back N3. Seguí docs/plans/2026-12-15-etapa-n3-correo.md con el contrato cerrado. Ejecutá B1 a B11 en orden. Hacé fallar el caso «Cambiar de zona y perder visibilidad del único ítem», implementá y comprobá «Suprimir el resumen sin cobrar envío». Un test dirigido y el build por tarea. Conservá los límites de dependencias y la autoridad de cada capa.
 
 ## Front
 
-| Pendiente | Archivos previstos y trabajo | Prueba dirigida |
-|---|---|---|
-| F1 (R) | `src/modules/notifications/pages/NotificationDeliveriesPage.tsx` y páginas hermanas por tablero. Patrón actual en `src/modules/assistant/components/AssistantReportCard.tsx`. Separar estado propio y resultados del equipo. Ocultar reintento en incertidumbre. Mostrar próximo horario y motivo de supresión. | `NotificationDeliveriesPage.test.tsx` con datos del recorrido, permisos y foco. |
-| F2 (R) | Consultas tipadas, menú, acciones y traducciones del área. Integrar accesos existentes que llegan a esta pantalla. Usar `src/layouts/notifications/NotificationsPage.tsx` y `src/shared/api/liveNotices.test.ts` para cambios de contexto. | `NotificationDeliveryAccess.test.tsx` con cambio de acceso, respuesta tardía, recurso perdido y versión anterior. |
-| F3 | Preparar scripts y JSON de verificación al implementar las escenas. | Validar datos ficticios, estados y navegación sin ejecutar la pasada entera. |
+Referencia real para estructura y estados en `src/modules/assistant/components/AssistantReportCard.tsx`. El detalle funcional de cada fila está en [Pantallas](formularios/n3-correo.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
-> Front N3. Seguí docs/plans/2026-12-15-etapa-n3-correo.md y el lienzo aprobado. Cerrá F1–F3 con el cliente generado, casos de error y recorrido. Corré test dirigido, tsc -b y lint de lo tocado. No habilites funciones de otra etapa.
+| Tarea | Espera | Tablero y destino | Prueba de interacción |
+|---|---|---|---|
+| Pendiente · F1 (R) | K1 | `NT-Resumen` → `src/modules/automations/pages/DigestPreferencesPage.tsx` | `DigestPreferencesPage.test.tsx` · En teléfono mostrar el efecto de cruzar medianoche y el próximo día hábil cuando corresponda a un calendario instalado. Sin correo verificado ofrecer ir a Mi cuenta. Evitar resumen vacío. |
+| Pendiente · F2 (R) | F1 | `NT-Entregas` → `src/modules/automations/pages/NoticeDeliveriesPage.tsx` | `NoticeDeliveriesPage.test.tsx` · En teléfono el detalle sustituye columnas secundarias. Separar aceptación de lectura. Sin permiso de origen desaparece también de totales y descarga. |
+| Pendiente · F3 (R) | F2 | `NT-Diagnostico` → `src/modules/automations/pages/MyDeliveryDiagnosisPage.tsx` | `MyDeliveryDiagnosisPage.test.tsx` · En móvil una explicación y una acción. No identificar reglas privadas, roles o decisiones de otro usuario. El administrador solo recibe una causa operacional. |
+| Pendiente · F4 (R) | F3 | `NT-Revision` → `src/modules/automations/pages/DeliveryReviewPage.tsx` | `DeliveryReviewPage.test.tsx` · En teléfono separar revisión de reintento. Doble clic conserva la operación original. Un recibo tardío durante la confirmación invalida la acción. |
+| Pendiente · F5 (R) | F4 | `Plat-NT-Remitentes` → `src/areas/platform/notifications/pages/OperationalSendersPage.tsx` | `OperationalSendersPage.test.tsx` · En teléfono ocultar material de conexión. Credencial inválida o falta de capacidad impide habilitar. Un fallo del grupo operativo no toca códigos ni invitaciones. |
+
+Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
+
+> Front N3. Tomá docs/plans/2026-12-15-etapa-n3-correo.md. Con K1 cerrado, resolvé F1 a F5 con los estados descritos en la spec. Mostrá cómo se verifica «Ejecutar la misma ocurrencia contra base compartida y dedicada, simular respuesta perdida, observar reserva incierta y medir que siga entrando un código de acceso. Hacer la prueba real solo con remitente y destino controlados.» con los datos de prueba. Corré prueba dirigida, tsc -b y lint de lo tocado. Registrá la entrada al recorrido sin repetir la verificación de la etapa.
 
 ## IA, reportes y MCP de la etapa
 
-notificationdigest.edit@1 en NT-Resumen → PUT U/digest. Lecturas privadas excluidas de MCP. org_notification_delivery_status@1 y notification_deliveries@1 agregados por finalidad, canal y estado con notifications.read. Exportar exige notifications.export y autorización del origen. Revisión y reintento son humanos.
+NT-Resumen solo admite preferencia del miembro. org_automation_delivery_status y dataset automation_deliveries por finalidad, canal, período y resultado. Cantidad de efectos distintos, sin direcciones. Exportar exige automations.export y permiso del origen. Incertidumbre, revisión y reintento son humanos.
 
-B3 y F2 contrastan con `/arquitectura-ia`, la [receta de acciones](../guides/agregar-una-accion-al-asistente.md) y la matriz común. Verificar lectura en `READ ONLY`, inventario de escrituras y denegación por permiso perdido.
+No se agrega un guardado conversacional en esta etapa. Las operaciones humanas con efectos quedan en su trámite autorizado.
+
+
+
+Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSource.cs`. Declarar filtros en la consulta base, dimensiones y medidas tipadas. Revisar `McpDocumentationTests`, `AssistantActionDeclarationTests` y `CapabilityCoverageTests`. Las rutas H de la spec llevan razón humana y exclusión comprobada sin elevar el máximo histórico.
 
 ## Revisión y cierre
 
-Primer canal externo por correo a miembro. WhatsApp tiene entrega propia en N7. Revisar el escenario de carga y los riesgos de aislamiento y efectos con [backlog](../backlog.md). Actualizar `docs/features/notificaciones.md`, las fichas de origen y los `AGENTS.md` afectados. Pasar la verificación al backlog al retirar este plan. E10 tiene que haber resuelto los requisitos de almacenamiento y transporte antes del uso productivo.
+**Continuidad del despacho operativo.** La aceptación y el mensaje se confirman en el destino receptor. Ante pérdida de respuesta, consultar la clave original. No confundir intento de transporte con nueva intención humana. El proveedor se espera fuera de toda transacción y una revisión no libera una reserva incierta. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, comunicaciones, remitentes y permisos, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
-## Verificación de la etapa N3
+## Verificación de la etapa n3-correo
+
+Ejecutar la misma ocurrencia contra base compartida y dedicada, simular respuesta perdida, observar reserva incierta y medir que siga entrando un código de acceso. Hacer la prueba real solo con remitente y destino controlados.
 
 Cortar tras commit receptor, repetir recepción y verificar una obligación. Revocar correo, rol y módulo antes del despacho. Probar zona que repite hora, resumen vacío, suspensión, cuota agotada y entrega incierta sin fallback ni reintento MCP.
 
-En el front preparar `scripts/test-e2e-real-n3.mjs`, `scripts/recorrido-usuario-n3.mjs`, `docs/design/recorridos/n3-correo.json` y `scripts/galeria-etapa-n3.mjs`. Cubrir NT-Resumen, NT-Entregas, NT-Diagnostico, NT-Revision, pares móviles, 1440, 390 y 320, con quiebre a 768. Aplicar [controles comunes](2026-12-15-notificaciones-verificacion.md), incluidos los permisos para proveedores reales.
+En el front, `scripts/test-e2e-real-n3.mjs` recorre los casos de [Cómo se cierra](formularios/n3-correo.md#cómo-se-cierra). `scripts/recorrido-usuario-n3.mjs` y `docs/design/recorridos/n3-correo.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n3.mjs` contrasta `NT-Resumen`, `NT-Entregas`, `NT-Diagnostico`, `NT-Revision`, `Plat-NT-Remitentes` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 
-- **Usa de las anteriores.** [N2 · Recordatorios y escalamientos](2026-12-15-etapa-n2-escalamientos.md) y los requisitos de K0.
-- **Deja para las siguientes.** Correo, resúmenes y diagnóstico como base para [N4 · Políticas, plantillas y aprobaciones](2026-12-15-etapa-n4-politicas.md).
+- **Usa de las anteriores.** [N2](2026-12-15-etapa-n2-escalamientos.md) · El núcleo recuerda sin suscripción. Automations escalona una sola vez la tarea de aprobación todavía abierta.
+- **Deja para las siguientes.** Aceptación idempotente por efecto, correo operativo separado de identidad y diagnóstico propio. Consumidores directos [N4](2026-12-15-etapa-n4-politicas.md).
 
 ## Cambios al contrato
 
 ## Para decidir
 
-La aprobación visual queda en Diseño. Ver [alcance de producto y decisiones](2026-12-15-notificaciones.md#decisiones-y-alcance).
+Las [siete decisiones de producto](2026-12-15-notificaciones.md#decisiones-y-alcance) están confirmadas. La validación visual pertenece al lienzo de esta tanda.

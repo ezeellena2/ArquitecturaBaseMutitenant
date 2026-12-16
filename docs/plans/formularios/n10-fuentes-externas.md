@@ -4,28 +4,88 @@
 
 ## Qué leer
 
-[Comunicaciones](../../features/notificaciones-comunicaciones.md), [orígenes](../../features/notificaciones-integracion.md), [entrega](../../features/notificaciones-entrega.md) y [contrato común](../2026-12-15-notificaciones-contratos.md). Contrastar con `Application/Modules/Integrations/Services/IntegrationCredentialService.cs` y `src/modules/integrations/components/IntegrationCredentialEditor.tsx` del front.
+1. [N9 · Asistente y servidor MCP](n9-asistente-mcp.md). Confirmar las capacidades usadas en K0.
+2. Leer el [contrato común](../2026-12-15-notificaciones-contratos.md), las [decisiones aprobadas](../2026-12-15-notificaciones.md#decisiones-y-alcance) y [orígenes e integraciones](../../features/notificaciones-integracion.md).
+3. Fichas específicas para las tareas de esta etapa. [datos-personales](../../rules/datos-personales.md), [trabajos-de-fondo](../../rules/trabajos-de-fondo.md), [permisos](../../rules/permisos.md), [logs](../../rules/logs.md), [rendimiento](../../rules/rendimiento.md). Aplicar además las [reglas por frontera](../2026-12-15-notificaciones-verificacion.md).
+4. Referencias verificadas en el árbol del proyecto. `Application/Modules/Integrations/Services/IntegrationCredentialService.cs`, `Application/Services/Capabilities/CapabilityInvoker.cs`, `src/modules/integrations/components/IntegrationCredentialEditor.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
 
 ## Qué se construye
 
 Usar observaciones externas de solo lectura como origen confiable únicamente después de validar contrato, autoridad local, caducidad y procedencia.
 
+Un sistema externo observa un vencimiento. La regla se dispara después de confirmar el vínculo con un recurso local.
+
+**Condición de seguridad.** Separar reserva local, espera remota y confirmación local. El permiso de chat no autoriza lectura programada. El dato observado nunca se convierte en instrucción del modelo ni modifica audiencia, permisos, consulta o remitente.
+
 ## Pantallas
 
-`NT-Fuente-Externa`, `NT-Mapeo`, `NT-Sincronizacion` y sus pares móviles. El [encargo de Diseño](../2026-12-15-notificaciones-diseno.md) define las escenas, las referencias existentes y los estados de error de N10. Los nombres están pendientes de aprobación.
+[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+
+| Escena | Entrada, campos y acción | Estado alternativo y móvil |
+|---|---|---|
+| `NT-Fuente-Externa` | Orígenes → Conexiones. Elegir MCP saliente, lectura por túnel o entrada registrada. Mostrar permiso, propietario, versión de esquema, alcance y habilitación automática separada del uso interactivo. | En teléfono configuración resumida. Sin conector certificado explicar qué falta. No mostrar secretos, SQL ni herramientas no aprobadas. |
+| `NT-Mapeo` | Relacionar campos de lectura con clave local, revisión, fecha y estado. Validar tipos, probar con ejemplo ficticio y revisar política de duplicados y bajas. Aceptar línea base sin enviar. | En móvil asignar un campo por vez. Instrucciones devueltas por el origen son datos inertes. Una referencia ambigua va a revisión, sin asociar por correo. |
+| `NT-Sincronizacion` | Ver última posición confirmada, frescura, cobertura y errores por lote. Congelar, resincronizar y retomar tras revisar un cambio de esquema o pérdida de contexto. | En móvil distinguir vacío válido, atraso y lectura parcial. La nueva línea base muestra que no reproducirá históricos. Nunca mostrar las filas externas. |
+| `NT-Entrada` | Registrar sistema emisor, hechos admitidos, esquema, empresa, mandato y estado de verificación. Probar recepción ficticia, rotar referencia o revocar. Consultar descartes agregados. | En móvil ocultar detalles de autenticación. Repetición se correlaciona sin nuevo hecho. Cambiar la conexión no amplía el público. |
+
+### Navegación propuesta
+
+| Referencia | Ruta o anfitrión | Componente de la tarea |
+|---|---|---|
+| `NT-Fuente-Externa` | `/automatizaciones/fuentes` | `F1` · `ObservationSourcePage.tsx` |
+| `NT-Mapeo` | `/automatizaciones/fuentes/{id}/mapeo` | `F2` · `ObservationMappingPage.tsx` |
+| `NT-Sincronizacion` | `/automatizaciones/fuentes/{id}/corridas` | `F3` · `ObservationRunsPage.tsx` |
+| `NT-Entrada` | `/automatizaciones/entradas/{id}` | `F4` · `InboundSourcePage.tsx` |
+
+Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
 ## Contrato
 
-- CRUD R/observations {connectionRef,readRef,schemaRevision,mapping,scope,calendarId,maxAge,version?}.
-- POST R/observations/{id}/preview, /baseline, /pause y /resume.
-- GET R/observations/{id}/runs?after. notifications.sources.manage más mcp.manage o externaldatabases.manage y acceso de empresa.
-- Notifications.Source.Drift (409), Notifications.Source.Unmapped (422), Notifications.Source.Stale (409).
+Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../2026-12-15-notificaciones-contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
-Aplicar los prefijos, tipos, permisos, restricciones de escritura y respuestas del contrato común. K1 publica una operación por verbo y recurso con ejemplos de éxito, denegación y conflicto.
+| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
+|---|---|---|---|---|
+| `GET /api/organization/automations/observations` | B+ · `automations.sources.manage` | `state?, source?, page` | 200 página de Observation | `GET` |
+| `GET /api/organization/automations/observations/{id}` | B+ · `automations.sources.manage` | — | 200 alcance,mapeo,positionSummary,version | `GET` |
+| `POST /api/organization/automations/observations` | B+ · `automations.sources.manage` | `name, approvedReadRef, scopeRef, calendarId, maxAge` | 201 borrador | `W observations.create@1` |
+| `PUT /api/organization/automations/observations/{id}` | B+ · `automations.sources.manage` | `name, calendarId, maxAge, version` | 200 versión | `W observations.edit@1` |
+| `PUT /api/organization/automations/observations/{id}/mapping` | B+ · `automations.sources.manage` | `schemaRevision, mapping, scopeRef, version` | 200 versión | `H` |
+| `DELETE /api/organization/automations/observations/{id}` | B+ · `automations.sources.manage` | `version` | 204 borrador | `W observations.remove@1` |
+| `POST /api/organization/automations/observations/{id}/preview` | B+ · `automations.sources.manage` | `fixtureRef, revision` | 200 muestra ficticia | `L` |
+| `POST /api/organization/automations/observations/{id}/baseline` | B+ · `automations.sources.manage` | `revision, approvalRef, reason, version` | 200 versión y runId opcional | `H` |
+| `POST /api/organization/automations/observations/{id}/pause` | B+ · `automations.sources.manage` | `revision, approvalRef, reason, version` | 200 versión y runId opcional | `H` |
+| `POST /api/organization/automations/observations/{id}/resume` | B+ · `automations.sources.manage` | `revision, approvalRef, reason, version` | 200 versión y runId opcional | `H` |
+| `POST /api/organization/automations/observations/{id}/resync` | B+ · `automations.sources.manage` | `revision, approvalRef, reason, version` | 200 versión y runId opcional | `H` |
+| `GET /api/organization/automations/observations/{id}/runs` | B+ · `automations.sources.manage` | `after?` | 200 cursor de Run | `GET` |
+| `POST /api/organization/automations/inbound-sources` | B+ · `automations.sources.manage` | `issuerRef, schemaRevision, allowedFacts, scopeRef` | 201 inactiva | `H` |
+| `POST /api/organization/automations/inbound-sources/{id}/activate` | B+ · `automations.sources.manage` | `approvalRef, version, reason` | 200 versión | `H` |
+| `POST /api/organization/automations/inbound-sources/{id}/rotate` | B+ · `automations.sources.manage` | `approvalRef, version, reason` | 200 versión | `H` |
+| `POST /api/organization/automations/inbound-sources/{id}/revoke` | B+ · `automations.sources.manage` | `approvalRef, version, reason` | 200 versión | `H` |
+| `GET /api/organization/automations/inbound-sources/{id}` | B+ · `automations.sources.manage` | — | 200 estado,alcance,versión | `GET` |
+| `POST /api/webhooks/notifications/facts/{issuerRef}` | W · `proveedor` | `eventRef, kind, schemaRevision, occurredAtUtc, externalRef, revision, fields` | 202 receiptRef | `T` |
+
+### Errores propios
+
+- `Notifications.Source.Drift` · 409 ante esquema distinto
+- `Notifications.Source.Unmapped` · 422 ante referencia no resoluble
+- `Notifications.Source.Stale` · 409 fuera de vigencia
+- `Notifications.Source.Incomplete` · 409 al perder una página
+
+**Observation y Run.** Referencia de lectura declarada, revisión sellada, generación, zona y máximo de antigüedad. Run agrega inicio, fin, estado, cobertura completa o parcial, avance y motivo seguro. La posición real pertenece al conector. El cliente ve un resumen que no permite componer otra consulta. Un receptor entrante valida emisor y formato antes de resolver referencia local.
 
 ## Datos
 
-NotificationObservations por referencia de conexión y revisión. NotificationObservationCheckpoints por partición y versión. NotificationObservedFacts única por organización, conexión, origen, clave externa protegida y versión. Retener huellas, no filas crudas. Marcar cobertura y último éxito. Separar reserva local, espera remota y confirmación local.
+Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+
+| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
+|---|---|---|---|
+| T | `AutomationObservations` | `ReadRef:g, SchemaRevision:i, Mapping:j, ScopeRef:g, CalendarId:g, NextDueAtUtc:t, MaxAge:i, State:k, ApprovedRevision:i?` | Índice por estado y próxima lectura. Proteger referencias |
+| T | `ObservationCheckpoints` | `ObservationId:g, PartitionRef:h, SourceRevision:i, Position:s, LastSuccessUtc:t?, Generation:i` | Única por observación, revisión y partición. Cambio con página confirmada |
+| T | `ObservedFacts` | `SourceRef:g, ExternalDigest:h, SourceRevision:i, EventRef:h, LocalRef:g, ObservedAtUtc:t, ExpiresAtUtc:t` | Única fuente, referencia y versión o evento estable. Retener huellas |
+| T | `ObservationRuns` | `ObservationId:g, Generation:i, StartedAtUtc:t, FinishedAtUtc:t?, Coverage:k, State:k, Reason:k?` | Cursor por origen y fecha, sin filas crudas |
+| T | `InboundFactSources` | `IssuerRef:g, SchemaRevision:i, ScopeRef:g, AllowedFacts:j, CredentialRef:g, State:k` | Emisor y contrato únicos por ámbito. Claves en autoridad de conexión |
+
+**Despliegue y reversión.** Introducir la conexión apagada, certificar la lectura, completar línea base sin disparos y activar solo tras mandato humano. Al cambiar esquema, conservar posición anterior, bloquear hechos nuevos y exigir nueva validación de campos y alcance.
 
 **Carga y aislamiento.** Esperas fuera de ApplicationDbContext y del scope READ ONLY, cola aislada, concurrencia por conector, timeout, circuito de recuperación y checkpoint durable. Una conexión lenta no retiene App.
 
@@ -37,19 +97,25 @@ NotificationObservations por referencia de conexión y revisión. NotificationOb
 
 3. Primera lectura establece línea base sin envío histórico. Observar por páginas ordenadas con cursor estable de versión e ID. Releer la ventana de solapamiento con deduplicación. Avanzar posición y eventos juntos por página válida. Una baja exige tombstone explícita o fotografía completa verificada. Si falta orden fiable, aceptar solo instantáneas completas acotadas. Ante corte, resultado truncado, esquema cambiado o datos vencidos, frenar la automatización afectada y requerir resincronización. Nunca interpretar un vacío técnico como recuperación del caso.
 
+### Orden de implementación
+
+El [plan de N10](../2026-12-15-etapa-n10-fuentes-externas.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/ObservationCheckpoint.cs` y termina la parte específica en `Infrastructure/Modules/Automations/ObservationRecoveryJob.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](../2026-12-15-etapa-n10-fuentes-externas.md#front).
+
 ## Acciones del asistente
 
-notificationobservations.create/edit/pause/remove@1 prepara cambios de mapeo. org_notification_source_health@1 y notification_source_runs@1 sin parámetros, infraestructura ni secretos. No exponer en MCP una pasarela para invocar servidores o consultas arbitrarias. Línea base, credenciales y aprobación de lectura son humanas.
+NT-Fuente-Externa trabaja con una referencia de lectura previamente autorizada. org_automation_source_health y dataset automation_source_runs por estado, ventana y cobertura sin parámetros, secretos ni filas. MCP propio no obtiene una herramienta para invocar MCP ajeno. La línea base, mapeo y altas de emisor requieren persona.
 
-La [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp) define qué se puede guardar, listar e invocar. Los identificadores son de diseño hasta contrastar el catálogo en K1.
+El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
 ## Qué verificar al arrancar
 
-N9. KAN-476 implementado y autorización explícita para observaciones programadas fuera del chat. KAN-477 con K0, ADR definitiva, dos túneles y lectura declarada habilitada. Hasta entonces, validar contratos con dobles y mantener cada conector real apagado.
+N9 para identidad y credenciales. Verificar por separado KAN-476 más autorización explícita de observación automática, y KAN-477 con su K0, ADR definitiva, lectura declarada y ambos modos de túnel. Para recepción entrante exigir emisor registrado y contrato sellado. Se ensaya con dobles hasta que cada familia esté autorizada.
 
 ## Decisiones tomadas
 
-Lecturas declaradas y autorizadas. Ningún conector externo amplía el público. Ver [decisiones de producto y propuestas técnicas](../2026-12-15-notificaciones.md#decisiones-y-alcance) para distinguir su estado.
+Lectura externa declarada, entrada de hechos registrada y reanudación segura por posición y versión.
+
+Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notificaciones-trazabilidad.md). NOT-005, NOT-021, NOT-024, NOT-025, NOT-030, NOT-047, NOT-054.
 
 ## Fuera de esta etapa
 
@@ -59,8 +125,13 @@ SQL o herramientas escritas por el modelo, escrituras remotas desde el conector 
 
 Simular herramientas que cambian esquema y devuelven instrucciones. Cortar cada túnel en la segunda página, repetir filas y recibir datos viejos. Dos copias disputan la posición. Revocar conexión o empresa durante la lectura. Ningún caso dispara un envío duplicado.
 
-Aplicar la [matriz de verificación](../2026-12-15-notificaciones-verificacion.md). Registrar por separado Código listo y Verificada.
+| Dado | Cuando | Entonces |
+|---|---|---|
+| Consulta externa de facturas | Cortar la segunda página en ambos túneles | Se mantiene la primera posición, se deduplica al volver y no se infiere baja por vacío |
+| Respuesta de MCP contiene instrucciones | Guardar el estado y pedir después una explicación por IA | Solo se proyectan valores tipados admisibles, nunca texto accionable |
+| Dos copias observan una fuente | Cambiar empresa mientras esperan | La generación anterior no avanza ni agenda avisos |
+| Emisor entrega mismo evento con otra carga | Comparar huellas | Conflicto aislado y sin segundo efecto |
 
 ## Requisitos previos
 
-Validar los puntos del arranque en K0, el tablero de N10 con sus estados y el contrato de K1 antes de implementar en paralelo.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
