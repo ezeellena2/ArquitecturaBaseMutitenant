@@ -3,7 +3,7 @@
 **Regla:** todo texto del sistema que ve una persona sale de resources, en **es** (neutral) y en **en**. La cultura (`es-AR`, `en-US`) define el idioma y el formato.
 
 ## Cómo se hace
-1. Sumar la clave en el `.resx` del tema, en `Application/Resources/` (o en `Modules/<Módulo>/Resources/` si es de un módulo), y en su `.en.resx`, con los mismos argumentos.
+1. Sumar la clave al `.resx` del tema y a su `.en.resx`. El núcleo usa `Application/Resources/` y cada módulo usa sus propios recursos. Los argumentos pueden cambiar de orden y formato. Conservá los mismos nombres e índices en ambos idiomas. `{{0}}` es texto literal.
 2. Leerla con el envoltorio `<Tema>Texts` del mismo archivo (`ErrorTexts`, `ValidationTexts`, `FormattingTexts`…), nunca con `IStringLocalizer`.
 3. Claves: un error usa su código (`Roles.Role.HasUsers`) y `Title.<ErrorType>`; un permiso, `Permission.<código>`; una acción de auditoría, `AuditAction.<código>`.
 4. Identificadores, logs y mensajes de excepción, en inglés.
@@ -13,10 +13,9 @@ public static class ErrorTexts
 {
     internal static ResourceManager ResourceManager { get; } =
         new("ArquitecturaBaseMultitenant.Application.Resources.Errors", typeof(ErrorTexts).Assembly);
-
     public static string? Find(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture);
-
     public static string Get(string key) => Find(key) ?? key;
+}
 ```
 ### Qué cultura se usa
 - **En una petición:** la de `Accept-Language`, si está habilitada en `ICultureCatalog`.
@@ -38,10 +37,10 @@ public static class ErrorTexts
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Un literal en español o en inglés que vea la persona | no se traduce | la revisión (ningún test) |
-| Una clave en un solo idioma, o argumentos distintos entre idiomas | el otro idioma muestra la clave o falla al formatear | `ResourceParityTests` |
+| Un literal visible o usar `IStringLocalizer` | se pierde el circuito de traducción del tema | el [arnés del cambio](../guides/reglas-del-cambio.md) detecta `IStringLocalizer` y los literales en `WithMessage`. Los otros literales requieren revisión |
+| Una clave en un solo idioma, o argumentos distintos entre idiomas | el otro idioma muestra la clave o falla al formatear | el arnés compara las claves agregadas, editadas y retiradas en los pares de recursos de Application y Api. `ResourceParityTests` comprueba las familias registradas de Application |
 | Mandar el texto de un enum | el back manda el valor (`"Active"`) y el front lo traduce | la revisión (ningún test) |
-| Tuteo, «tenant» o una palabra retirada en un resource | rompe el estilo del producto | `VoseoTests`, `RetiredWordsTests` |
+| Tuteo, «tenant» o una palabra retirada en un resource | rompe el estilo del producto | el arnés frena «tenant» visible en ambos idiomas y respeta nombres como `{TenantName}`. `VoseoTests` y `RetiredWordsTests` revisan el vocabulario en Application |
 | Un texto del núcleo que nombra a un módulo | queda colgado al quitar el módulo | `CoreTextsNeutralTests` |
 
 | Excepción | Dónde | Motivo |
@@ -50,7 +49,7 @@ public static class ErrorTexts
 ## Copiá de
 - `Application/Resources/ErrorTexts.cs` · `Application/Resources/Errors.resx`
 ## Lo verifica
-- `ResourceParityTests` (E1): las mismas claves y argumentos en es y en, por archivo.
+- `ResourceParityTests` (E1) compara las claves y los argumentos de los recursos del núcleo que enumera y de los módulos instalados en Application.
 - `ErrorCodeTests` (E0): cada código de error, también de un módulo, tiene su texto en los dos idiomas.
 - `VoseoTests` (E12): ningún tuteo ni «tenant» en los resources del núcleo y de los módulos.
 - `RetiredWordsTests` (E12): ninguna palabra retirada («Deshabilitar», «Eliminar»).

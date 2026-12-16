@@ -1,12 +1,12 @@
 # Arneses del cambio
 
-Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 18 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 21 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
 
 ## Qué pasa cuando hacés un commit
 
 ```mermaid
 flowchart TD
-  A["Preparás un cambio"] --> B{"¿Incluye C# de src fuera de migraciones?"}
+  A["Preparás un cambio"] --> B{"¿Tocaste C# o recursos en src fuera de migraciones?"}
   B -->|No| C["Sigue el resto del commit"]
   B -->|Sí| D["El arnés lee el cambio preparado"]
   D --> E{"¿Hay errores?"}
@@ -24,6 +24,8 @@ flowchart TD
 ```
 
 **Ejemplo de un commit parcial.** Cambiaste dos métodos del mismo archivo y preparaste solo el primero. El arnés lee el archivo preparado para entender el contexto, por ejemplo qué atributos tiene el método. Informa las líneas tocadas, las llamadas atravesadas por el cambio y el retiro de protecciones reconocidas. El segundo método queda para cuando lo prepares.
+
+**Si solo cambiaste una traducción**, también se ejecuta el control. Compara las claves que agregaste, editaste o quitaste con su pareja en el otro idioma. Una traducción que todavía no preparaste en Git queda fuera del commit.
 
 | Momento | Qué entra | Dónde lo ves |
 |---|---|---|
@@ -45,7 +47,7 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
-## Los 18 temas
+## Los 21 temas
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -96,6 +98,39 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | [Correos](../rules/emails.md) | Declarar una propiedad pública de instancia `string` terminada en `Email` en Domain, Infrastructure.Identity o Application.Models, salvo entradas `*Request` y `*Query` de este último | Validar el correo con una expresión regular o `.EmailAddress()`, o pasarlo a minúsculas a mano en Application |
 | [Teléfonos](../rules/telefonos.md) | Declarar una propiedad de instancia `string` terminada en `Phone` o `PhoneNumber` en Domain o Infrastructure.Identity | Usar `PhoneNumber.Create` sobre el pedido, una expresión regular o la biblioteca directamente en Application |
 | [Identificación fiscal](../rules/identificacion-fiscal.md) | Escribir el tipo fijo `"AR-CUIT"`, `"AR-CUIL"` o `"AR-DNI"` en código de producción | Declarar un documento como texto o entero suelto en Domain, o pasar datos del pedido a `TaxId.Restore` |
+
+### Textos libres, traducciones y datos personales
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Textos libres](../rules/textos-libres.md) | Repetir el largo como número en una llamada como `HasMaxLength(100)` o `MaximumLength(100)` | Usar `RawText` en una descripción o volver a recortar un nombre del pedido con `Trim()` |
+| [Textos y traducciones](../rules/textos-y-traducciones.md) | Dejar una clave sin pareja, cambiar los argumentos en un idioma, mostrar «tenant» o usar `IStringLocalizer` | El estilo, el sentido de la traducción y el contexto de los literales requieren revisión humana |
+| [Datos personales](../rules/datos-personales.md) | Borrar directamente una cuenta o una aceptación legal, o abrir otra transacción o alcance desde un participante de baja | Consultar datos globales de identidad desde un módulo |
+
+## Cómo cambiar un mensaje en dos idiomas
+
+Supongamos que una pantalla muestra cuántos caracteres admite una descripción. El largo se define en `TextLimits.Description`. Los textos reciben ese valor como argumento para que el mensaje acompañe cualquier cambio del límite.
+
+```mermaid
+flowchart TD
+  A["Editás el mensaje en español"] --> B{"¿La clave existe en inglés?"}
+  B -->|Falta| C["Prepará la traducción"]
+  B -->|Sí| D{"¿Ambos mensajes reciben los mismos argumentos?"}
+  D -->|Falta uno| E["Corregí el argumento en el idioma que corresponda"]
+  D -->|Sí| F["La clave pasa la comparación"]
+  style C fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style E fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style F fill:#dcfce7,stroke:#15803d,color:#14532d
+```
+
+| Español | Inglés | Resultado |
+|---|---|---|
+| `Ingresá como máximo {MaxLength} caracteres.` | `Enter up to {MaxLength} characters.` | Pasa. El sistema completa el mismo dato en ambos idiomas. |
+| `Ingresá como máximo {MaxLength} caracteres.` | `Enter up to 500 characters.` | Frena. El número quedó fijo y falta el argumento. |
+
+**El texto que escribe la persona** se trata de otra forma. Una descripción puede conservar saltos de línea. Para un nombre, `CleanName` convierte varios espacios internos en uno. El validador de largo por sí solo conserva esos espacios.
+
+**Cuando la persona da de baja su cuenta**, se anonimiza la identidad y se retiran la IP y el agente del navegador de las aceptaciones. Se conservan el documento aceptado, su versión y la fecha. El arnés puede detectar un borrado directo. Verificar que cada tabla tenga su política de retención y que los reintentos respeten el aislamiento requiere las pruebas de arquitectura e integración.
 
 ## Por qué importa el uso del teléfono
 

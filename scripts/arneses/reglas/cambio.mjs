@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { git } from '../comun/git.mjs';
 import { inspeccionar } from './reglas.mjs';
 import { esControlador } from './http.mjs';
+import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
 
 function esFuente(archivo) {
   return /^src\/.*\.cs$/.test(archivo) && !archivo.includes('/Migrations/');
@@ -96,17 +97,26 @@ export function revisarArchivo(archivo, texto, diff) {
 
 export async function controlar(raiz, revisiones = ['--cached']) {
   const diff = await git(raiz, ['diff','--no-color','--no-ext-diff','--no-textconv','--find-renames',
-    '--src-prefix=a/','--dst-prefix=b/','--diff-filter=ACMR','-U9999999', ...revisiones,
-    '--','src/*.cs',':(exclude)**/Migrations/**']);
-  const salida = [];
+    '--src-prefix=a/','--dst-prefix=b/','--diff-filter=ACDMR','-U9999999', ...revisiones,
+    '--','src/*.cs','src/*.resx',':(exclude)**/Migrations/**']);
+  const salida = [], recursos = [];
+  const indice = revisiones.includes('--cached');
+  const base = indice ? 'HEAD' : revisiones[0];
+  const destino = indice ? '' : revisiones.at(-1);
   for (const parche of diff.split(/^diff --git /m)) {
-    const ruta = /^\+\+\+ b\/([^\r\n\t]+)/m.exec(parche)?.[1];
-    if (!ruta || !esFuente(ruta)) continue;
-    const texto = parche.slice(parche.indexOf('\n@@ ')).split(/\r?\n/).slice(2)
-      .filter(l => l.startsWith('+') || l.startsWith(' ')).map(l => l.slice(1)).join('\n');
-    salida.push(...revisarArchivo(ruta, texto, parche));
+    const anterior = /^(?:--- a\/|rename from )([^\r\n\t]+)/m.exec(parche)?.[1];
+    const ruta = /^(?:\+\+\+ b\/|rename to )([^\r\n\t]+)/m.exec(parche)?.[1];
+    const inicio = parche.indexOf('\n@@ ');
+    const filas = inicio < 0 ? [] : parche.slice(inicio).split(/\r?\n/).slice(2);
+    const version = signo => filas.filter(l => l.startsWith(signo) || l.startsWith(' ')).map(l => l.slice(1)).join('\n');
+    if (esRecurso(anterior) && anterior !== ruta)
+      recursos.push({archivo:anterior,antes:filas.length ? version('-') : await leerRecurso(raiz,base,anterior),despues:''});
+    if (esRecurso(ruta))
+      recursos.push({archivo:ruta,antes:anterior === ruta ? version('-') : '',
+        despues:filas.length ? version('+') : await leerRecurso(raiz,destino,ruta)});
+    if (ruta && esFuente(ruta) && filas.length) salida.push(...revisarArchivo(ruta,version('+'),parche));
   }
-  return salida;
+  return salida.concat(await revisarRecursos(raiz,recursos,destino));
 }
 
 export function describir(h) {

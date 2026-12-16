@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { STATUS } from '../../../.github/bot/config.mjs';
 import { git } from '../comun/git.mjs';
 import { describir, revisarArchivo } from '../reglas/cambio.mjs';
+import { esRecurso, revisarRecursos } from '../reglas/recursos.mjs';
 import { raizBackPorDefecto, raizFrontPorDefecto } from '../comun/repos.mjs';
 import { ejecutarProceso } from '../comun/proceso.mjs';
 import { conCandado } from '../carril.mjs';
@@ -132,7 +133,7 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion) {
 }
 
 async function inspeccionarCambios(roots, cambios) {
-  const errores = [], textos = [], avisos = [];
+  const errores = [], textos = [], avisos = [], recursos = [];
   const hash = createHash('sha256');
   for (const ruta of cambios.sort()) {
     const nombre = archivo(roots,ruta);
@@ -148,6 +149,7 @@ async function inspeccionarCambios(roots, cambios) {
       : bytes && !bytes.includes(0) ? bytes.toString() : '';
     if (/^(?:<<<<<<< |=======\r?$|>>>>>>> )/m.test(agregado)) errores.push('Conflicto sin resolver en '+ruta);
     errores.push(...revisarLineas(ruta,agregado));
+    if (repo === 'back' && esRecurso(rel)) recursos.push({archivo:rel,despues:bytes?.toString() ?? ''});
     if (repo === 'back' && bytes && rel.endsWith('.cs')) {
       for (const h of revisarArchivo(rel,bytes.toString(),diff))
         (h.aviso ? avisos : errores).push(describir(h));
@@ -155,6 +157,7 @@ async function inspeccionarCambios(roots, cambios) {
     if (ruta.endsWith('.md') && existe) errores.push(...revisarEnlaces(roots,nombre,bytes.toString()));
     textos.push(agregado, ...lineas.filter(l=>l.startsWith('-')));
   }
+  for (const h of await revisarRecursos(roots.back,recursos)) errores.push(describir(h));
   if (errores.length) throw new Error(errores.join('\n'));
   return {texto:textos.join('\n'), huella:hash.digest('hex'), avisos};
 }

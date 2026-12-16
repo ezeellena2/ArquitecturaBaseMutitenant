@@ -173,6 +173,17 @@ test('la selección ignora el nombre del proyecto y activa pruebas por operacion
   assert.ok(analizar([ruta], 'rows.ExecuteUpdateAsync(ct)').controles.includes('TransactionBoundaryTests'));
 });
 
+test('la revisión de un ticket contrasta los recursos nuevos sin agregar a Git', async t => {
+  const {ejecutar,poner} = await entorno(t);
+  const es = 'back/src/App.Application/Resources/Labels.resx';
+  const en = es.replace('.resx','.en.resx');
+  await ejecutar(['iniciar',key,es,en]);
+  await poner(es,'<root><data name="Label"><value>Nombre {0}</value></data></root>');
+  await assert.rejects(ejecutar(['revisar',key]),/Labels.resx:1.*textos-y-traducciones.*Labels.en.resx/);
+  await poner(en,'<root><data name="Label"><value>Name {0}</value></data></root>');
+  assert.doesNotMatch(await ejecutar(['revisar',key]),/Error .*textos-y-traducciones/);
+});
+
 test('un PR, un bloqueo, una copia vieja o una guía divergente impiden iniciar', async t => {
   const {ejecutar, corte, poner} = await entorno(t);
   const issue = incidencia(90001);

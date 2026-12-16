@@ -3,6 +3,7 @@ import { revisarOperaciones } from './operaciones.mjs';
 import { revisarReplicas, revisarLiteral } from './replicas.mjs';
 import { revisarValores, revisarFormato } from './valores.mjs';
 import { revisarContactos } from './contactos.mjs';
+import { revisarTextos } from './textos.mjs';
 
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const persistencia = infra + 'Persistence/';
@@ -61,6 +62,7 @@ export function inspeccionar(archivo, texto, tocada) {
     for (const {valor,posicion} of formatos) revisarFormato(archivo,valor,posicion,codigo,marcar);
     revisarValores(archivo,codigo,buscar,marcar);
     revisarContactos(archivo,codigo,buscar,marcar);
+    revisarTextos(archivo,codigo,buscar,marcar);
   }
   return hallazgos;
 }

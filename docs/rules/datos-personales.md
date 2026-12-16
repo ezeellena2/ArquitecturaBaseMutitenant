@@ -4,7 +4,7 @@
 
 ## Cómo se hace
 1. **Legales:** `LegalDocuments` y `LegalDocumentContents` guardan cada versión publicada por idioma, y no se editan.
-2. **Aceptación:** `LegalAcceptances` guarda la cuenta, el documento, la versión, la fecha UTC, la IP y el agente del navegador. Al eliminar la cuenta se conserva la prueba y se retiran la IP y el agente.
+2. **Aceptación.** El pedido puede traer una confirmación booleana. Al aceptar, `LegalAcceptances` guarda la cuenta, el documento, la versión y la fecha UTC. La IP y el agente del navegador son opcionales. Al completar la baja, `ClearPersonalMetadata` retira ambos y conserva la prueba.
 3. **Registro:** el consentimiento explícito vigente se guarda en la misma unidad de trabajo que crea la identidad; Google entra por un formulario `POST` con antiforgery.
 4. **Versión nueva:** `LegalAcceptanceMiddleware` responde 403 `Legal.AcceptanceRequired` a quien tiene que aceptarla.
 5. **Contactos de ingreso:** se agregan y cambian con `LoginMethodEditor`, probando la posesión. Los recorridos de registro, invitaciones, métodos y baja están en [Identidad](../features/identidad.md).
@@ -27,20 +27,22 @@
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Una aceptación booleana sin versión ni fecha, o editar un legal publicado | se pierde la prueba de qué aceptó | `LegalAcceptanceTests` |
-| Borrar la auditoría o la identidad física en la baja | la historia tiene que seguir nombrando a alguien | `IdentityRetentionTests` |
+| Guardar solo un sí o un no como prueba, o editar un legal publicado | se pierde la versión aceptada y el momento | `LegalAcceptanceTests` comprueba la versión aceptada. La inmutabilidad del contenido se revisa aparte |
+| Borrar la auditoría, la identidad o la prueba legal en la baja | se pierde el historial | el [arnés del cambio](../guides/reglas-del-cambio.md) frena borrados directos reconocidos. `AccountDeletionProcessingTests` comprueba la anonimización |
+| Abrir otro alcance o transacción en el participante de baja | se puede limpiar la organización equivocada o confirmar solo parte de la baja | el arnés detecta llamadas directas. `AccountDeletionParticipantsTests` prueba el alcance y la repetición |
 | Saltear la gracia de la baja, o exportar datos de una empresa como personales | la persona puede arrepentirse; lo de la empresa no es suyo | la revisión (ningún test) |
-| Leer o escribir contactos de ingreso fuera de `LoginMethods`, o las copias de `AspNetUsers` a mano | una sola fuente de verdad | `IdentityStorageAccessTests` |
+| Usar las copias de `AspNetUsers` como fuente de contactos o consultar identidad desde un módulo | los contactos se resuelven por `LoginMethods` a través de adaptadores autorizados | el arnés avisa en módulos y frena comparaciones directas reconocidas del valor de ingreso en readers y repositorios. `IdentityStorageAccessTests` controla los accesos globales |
 | Activar un método sin probar la posesión, o dejar la cuenta sin un método propio activo | se toma una cuenta ajena | la revisión (ningún test) |
-| Una tabla con datos personales sin purga declarada, o purgar con un rol que saltea RLS | el dato quedaría para siempre o cruzaría organizaciones | `PersonalDataPurgeTests` |
+| Una tabla con datos personales sin purga declarada, o purgar con un rol que saltea RLS | el dato quedaría para siempre o cruzaría organizaciones | `PersonalDataPurgeTests` revisa las tablas del núcleo por nombre de columna. El aislamiento y la cobertura de cada módulo requieren pruebas propias |
 
 ## Copiá de
 - `Domain/Legal/LegalDocument.cs` y `LegalAcceptance.cs`.
 - `Domain/Authentication/LoginMethod.cs` y `Application/Services/Identity/LoginMethodEditor.cs`.
 
 ## Lo verifica
-- `PersonalDataPurgeTests` (E12): cada tabla del núcleo con datos personales dice quién la purga o por qué se conserva.
-- `IdentityRetentionTests` (E12): cada plazo, la última que queda, dos organizaciones sin cruce y la auditoría que sigue nombrando a quien ya no tiene nombre.
+- `PersonalDataPurgeTests` (E12) exige una política para las tablas del núcleo con columnas personales reconocidas.
+- `IdentityRetentionTests` (E12) prueba los plazos de códigos, ingresos, sesiones y contadores de cuota.
+- `AccountDeletionParticipantsTests` (E12) y `AccountDeletionProcessingTests` (E12) prueban el alcance, los reintentos y la anonimización de la cuenta.
 - `InvitationRetentionAdversarialTests` (E12): una organización suspendida o cerrada también se purga.
 - `IdentityStorageAccessTests` (E2): solo los adaptadores declarados leen las tablas globales de identidad.
 - `SensitiveToStringLoggingTests` (E0): un pedido con datos personales no los muestra al loguearse.

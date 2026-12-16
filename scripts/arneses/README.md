@@ -22,9 +22,9 @@ El [hook de commit](../hooks/pre-commit) lee el índice de Git, incluso con un c
 
 **Dónde ver los hallazgos.** En la terminal del commit o del ticket aparece cada error o aviso con archivo, línea y ficha. En GitHub abrí **Actions → Compilar y probar → corrida → Summary → Reglas del cambio**. El detalle también queda en **Compilar y tests rápidos → Revisar reglas del cambio**. Cada aviso indica qué revisar. Un error impide continuar.
 
-El piloto lee el contexto de los archivos C# modificados en `src/` salvo `Migrations/`. Informa solo las líneas modificadas o una llamada atravesada por un cambio. Si se quita una protección, indica el lugar de la baja. Los errores frenan la entrega. Los avisos piden revisar el caso.
+El piloto lee el contexto de los archivos C# modificados en `src/` salvo `Migrations/`. Informa las líneas modificadas, las llamadas atravesadas por un cambio y el retiro de protecciones reconocidas. Para los `.resx` de Application y Api compara solo las claves agregadas, modificadas o retiradas con el otro idioma del mismo índice o commit. En tickets usa los recursos de la reserva y, para una pareja sin cambios, HEAD. Los errores frenan la entrega. Los avisos piden revisar el caso.
 
-Consultá la [guía visual de los 18 temas](../../docs/guides/reglas-del-cambio.md) para distinguir los errores que frenan el commit de los avisos que requieren revisión. En Mintlify está en **Desarrollo → Cómo trabajamos → Arneses del cambio**.
+Consultá la [guía visual de los 21 temas](../../docs/guides/reglas-del-cambio.md) para distinguir los errores que frenan el commit de los avisos que requieren revisión. En Mintlify está en **Desarrollo → Cómo trabajamos → Arneses del cambio**.
 
 Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 

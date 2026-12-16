@@ -4,8 +4,9 @@
 set -euo pipefail
 
 mapfile -t archivos < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')
-[ "${#archivos[@]}" -eq 0 ] && exit 0
+if [ "${#archivos[@]}" -eq 0 ] && git diff --cached --quiet -- 'src/*.resx'; then exit 0; fi
 node scripts/arneses/reglas/cambio.mjs
+[ "${#archivos[@]}" -eq 0 ] && exit 0
 command -v dotnet >/dev/null 2>&1 || { echo "pre-commit: no hay dotnet; no controlo el formato." >&2; exit 0; }
 
 # Por proyecto (src/<P> o tests/<P>): con la raíz como carpeta, dotnet format recorre también .local/ y sus copias, y
