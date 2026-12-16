@@ -17,11 +17,8 @@ public interface IWhatsAppBroadcastReader
     Task<PagedResult<WhatsAppRecipientResponse>> ListRecipientsAsync(Guid broadcastId, WhatsAppBroadcastDetailRequest request, CancellationToken ct);
     /// <summary>Las difusiones que le salieron a un contacto, la más nueva primero.</summary>
     Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId, WhatsAppContactBroadcastListRequest request, CancellationToken ct);
-    /// <summary>
-    /// Si hay alguna en pausa, o cancelada con mensajes que siguen en la cola sin reservar, la cancelación sea de cuando sea
-    /// (KAN-387): con los números sanos, las únicas que pueden tener mensajes en la cola que no tienen que salir.
-    /// </summary>
-    Task<bool> AnyStoppedAsync(CancellationToken ct);
+    /// <summary>La primera revisión vencida con salidas sin reserva que aún requieren retiro o conciliación.</summary>
+    Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>Si la difusión está en pausa o cancelada: lo que dejó en la cola no sale (la cola lo mira al mandarlo).</summary>
     Task<bool> IsStoppedAsync(Guid id, CancellationToken ct);
     /// <summary>La difusión que más tiempo lleva esperando para salir, salvo las de <paramref name="skipped"/>, o null.</summary>
@@ -30,7 +27,7 @@ public interface IWhatsAppBroadcastReader
     /// <summary>Una difusión con algún mensaje que sigue en la cola sin reservar, o null.</summary>
     Task<Guid?> FindNextQueuedAsync(CancellationToken ct);
     /// <summary>Las difusiones con algún mensaje que sigue en la cola sin reservar, por id, con lo que decide si hay que sacarlo.</summary>
-    Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct, bool onlyStopped = false);
     /// <summary>Los números vigentes de la organización, del primero que se conectó al último, para elegir por cuál sale una difusión.</summary>
     Task<IReadOnlyList<WhatsAppBroadcastChannelRow>> ListSendingChannelsAsync(CancellationToken ct);
     /// <summary>A cuántos contactos distintos les salió una difusión desde esa fecha (el tope de Meta es por 24 horas).</summary>

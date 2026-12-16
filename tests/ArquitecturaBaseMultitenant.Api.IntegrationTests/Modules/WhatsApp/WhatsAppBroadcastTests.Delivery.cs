@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -43,11 +44,13 @@ public sealed partial class WhatsAppBroadcastTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
     public async Task A_deadline_after_enqueue_prevents_the_post_and_releases_only_the_unsent_recipient(
-        bool expireOutbox, bool loseNotification)
+        bool expireOutbox, bool loseNotification, bool loseClosing)
     {
         var meta = new FakeMeta();
         await using var host = MetaHost(meta);
@@ -86,8 +89,8 @@ public sealed partial class WhatsAppBroadcastTests
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        await DeliverAsync(host);
-        if (loseNotification)
+        if (!loseClosing) await DeliverAsync(host);
+        if (loseNotification && !loseClosing)
         {
             await using var scope = host.Services.CreateAsyncScope();
             using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
@@ -100,6 +103,84 @@ public sealed partial class WhatsAppBroadcastTests
         Assert.Equal("Paused", Status(detail));
         Assert.Equal("Pending", Assert.Single(Recipients(detail)).Item2);
         Assert.Equal(0, await QueuedCountAsync(host, tenantId, id));
+        if (!loseClosing) return;
+
+        // El 100 % estaba en cola, sin señal de cierre, con el drenaje detenido o su resultado sin notificar.
+        var paused = detail.GetProperty("broadcast");
+        Assert.True(paused.GetProperty("canReschedule").GetBoolean());
+        Assert.Equal(1, paused.GetProperty("pending").GetInt32());
+        Assert.Equal(0, paused.GetProperty("queued").GetInt32());
+        await DispatchAsync(host);
+        var start = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddHours(1);
+        var request = new { version = paused.GetProperty("version").GetUInt32(), scheduledAtUtc = start };
+        var scheduled = await JsonAsync(WhatsAppAttentionJourney.PostAsync(owner,
+            $"/api/organization/whatsapp/broadcasts/{id}/reschedule", request, Ct));
+        Assert.Equal(revision + 1, scheduled.GetProperty("scheduleRevision").GetInt32());
+        Assert.Equal("Scheduled", scheduled.GetProperty("status").GetString());
+        Assert.Equal(0, meta.Count(phone, "promo_limite"));
+    }
+
+    [Fact]
+    public async Task Missed_close_recovers_only_safe_recipients_and_waits_for_the_other_replica()
+    {
+        var meta = new FakeMeta();
+        await using var host = MetaHost(meta);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var phones = Enumerable.Range(0, 4).Select(_ => WhatsAppAttentionJourney.NewPhone()).ToArray();
+        var id = await StageDueBroadcastAsync(host, owner, anonymous, "Promo mixta", "promo_mixta", phones);
+        await DispatchAsync(host);
+
+        var lease = Guid.NewGuid();
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var entered = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var repo = services.GetRequiredService<IWhatsAppBroadcastRepository>();
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var campaign = await repo.GetForUpdateAsync(id, null, ct);
+                var ids = (await repo.ListQueuedAsync(id, null, 5, ct)).Select(r => r.OutboxMessageId!.Value).ToArray();
+                var rows = await db.OutboxMessages.Where(m => ids.Contains(m.Id)).OrderBy(m => m.Id).ToArrayAsync(ct);
+                Assert.Equal(4, rows.Length);
+                var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+                var leases = new[] { Guid.NewGuid(), Guid.NewGuid(), lease };
+                for (var i = 0; i < leases.Length; i++)
+                    Assert.Equal(OutboxClaimResult.Claimed, rows[i].TryClaim(leases[i], nowUtc, TimeSpan.FromMinutes(2), 3));
+                Assert.True(rows[0].TryComplete(leases[0], OutboxAttemptOutcome.Accepted, "wamid.accepted", null, nowUtc, TimeSpan.FromSeconds(1), 3));
+                Assert.True(rows[1].TryComplete(leases[1], OutboxAttemptOutcome.Uncertain, null, null, nowUtc, TimeSpan.FromSeconds(1), 3));
+                db.Entry(campaign!).Property(row => row.EffectiveSendUntilUtc).CurrentValue = nowUtc;
+                services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                    AuditActorKind.System, Guid.Empty, tenantId, "Mixed delivery deadline fixture", nowUtc));
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await DispatchAsync(host);
+        var waiting = (await DetailAsync(owner, id)).GetProperty("broadcast");
+        Assert.Equal(1, waiting.GetProperty("queued").GetInt32());
+        Assert.Equal(1, waiting.GetProperty("pending").GetInt32());
+        Assert.False(waiting.GetProperty("canReschedule").GetBoolean());
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var entered = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var held = await db.OutboxMessages.SingleAsync(m => m.TenantId == tenantId && m.LeaseId == lease, ct);
+                Assert.True(held.TryRelease(lease));
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        await DispatchAsync(host);
+        var detail = await DetailAsync(owner, id);
+        Assert.True(detail.GetProperty("broadcast").GetProperty("canReschedule").GetBoolean());
+        Assert.Equal(new[] { "Pending", "Pending", "Sent", "Uncertain" }, Recipients(detail).Select(r => r.Item2).Order().ToArray());
+        Assert.All(phones, phone => Assert.Equal(0, meta.Count(phone, "promo_mixta")));
     }
 
     [Fact]

@@ -1386,9 +1386,9 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
     /// <summary>El lector de siempre, que después de listar una cola con la difusión del gancho corre una vez lo que tenga.</summary>
     private sealed class HookedBroadcastReader(IWhatsAppBroadcastReader inner, QueueReadHook hook) : IWhatsAppBroadcastReader
     {
-        public async Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct)
+        public async Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct, bool onlyStopped = false)
         {
-            var rows = await inner.ListQueuedAsync(ct);
+            var rows = await inner.ListQueuedAsync(ct, onlyStopped);
             if (rows.Any(row => row.BroadcastId == hook.BroadcastId) && Interlocked.Exchange(ref hook.Next, null) is { } next)
                 await next();
             return rows;
@@ -1403,7 +1403,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
             WhatsAppBroadcastDetailRequest request, CancellationToken ct) => inner.ListRecipientsAsync(broadcastId, request, ct);
         public Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId,
             WhatsAppContactBroadcastListRequest request, CancellationToken ct) => inner.ListForContactAsync(contactId, request, ct);
-        public Task<bool> AnyStoppedAsync(CancellationToken ct) => inner.AnyStoppedAsync(ct);
+        public Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, CancellationToken ct) => inner.FindExpiredQueuedAsync(nowUtc, ct);
         public Task<bool> IsStoppedAsync(Guid id, CancellationToken ct) => inner.IsStoppedAsync(id, ct);
         public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct,
             Guid? broadcastId = null) => inner.FindNextDueAsync(nowUtc, skipped, ct, broadcastId);

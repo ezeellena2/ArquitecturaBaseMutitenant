@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
-/// Cada minuto manda las difusiones que ya tienen que salir o retira de la cola lo pausado, cancelado o con módulo apagado,
+/// Cada cinco minutos despacha las difusiones pendientes, concilia cierres vencidos y retira salidas frenadas,
 /// descubriendo primero en una sola consulta las organizaciones con trabajo pendiente (ADR 0076 §5, KAN-420). Se apaga cuando
 /// la instalación no procesa en segundo plano (las pruebas llaman <see cref="RunOnceAsync"/> a mano).
 /// </summary>

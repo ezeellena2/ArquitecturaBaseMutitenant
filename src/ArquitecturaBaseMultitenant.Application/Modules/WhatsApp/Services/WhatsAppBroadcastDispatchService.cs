@@ -136,14 +136,15 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         resolution.PauseReason is { } reason ? (resolution.Blocker?.Id, reason) : null;
 
     /// <summary>
-    /// La primera difusión con cola que no tiene que salir: pausada o cancelada (KAN-54), o frenada por la regla de envío. Con
-    /// todos los números sanos y sin pausadas ni canceladas con cola no hay ninguna, y no recorre la cola (KAN-42).
+    /// Primero concilia los cierres omitidos, incluso si el outbox ya venció. Con números sanos, de la cola activa
+    /// solo interesan las pausadas o canceladas. La decisión se vuelve a tomar bajo el bloqueo de la difusión.
     /// </summary>
     private async Task<Guid?> FindNextStoppedAsync(CancellationToken ct)
     {
-        if (await channels.AllConnectedAsync(ct) && !await reader.AnyStoppedAsync(ct)) return null;
+        if (await reader.FindExpiredQueuedAsync(clock.GetUtcNow().UtcDateTime, ct) is { } expired) return expired;
+        var onlyStopped = await channels.AllConnectedAsync(ct);
         var resolutions = new Dictionary<Guid, WhatsAppBroadcastResolution>();
-        foreach (var queued in await reader.ListQueuedAsync(ct))
+        foreach (var queued in await reader.ListQueuedAsync(ct, onlyStopped))
         {
             if (IsHalted(queued.Status)) return queued.BroadcastId;
             if (!resolutions.TryGetValue(queued.TemplateId, out var resolution))

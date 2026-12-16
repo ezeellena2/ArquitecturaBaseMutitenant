@@ -153,13 +153,21 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         .Select(row => new WhatsAppContactBroadcastResponse(row.BroadcastId, row.Name, row.SentAtUtc, row.Status))
         .ToPagedResultAsync(request, ct);
 
-    // La cancelada se busca desde la cola de la organización, no desde su historial: cuesta lo que está por salir (KAN-42, KAN-387).
-    public async Task<bool> AnyStoppedAsync(CancellationToken ct) =>
-        await Broadcasts().AnyAsync(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Paused, ct)
-        || await (from queued in QueuedRecipients()
-                  join broadcast in Broadcasts() on queued.BroadcastId equals broadcast.Id
-                  where broadcast.Status == WhatsAppBroadcastStatus.Cancelled
-                  select queued.Id).AnyAsync(ct);
+    // El outbox puede estar vencido y sin próximo intento. La cola de salida ya no lo ve, pero falta asentar el resultado.
+    public Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var available = from recipient in context.Set<WhatsAppBroadcastRecipient>().AsNoTracking()
+                        join message in context.OutboxMessages.AsNoTracking() on recipient.OutboxMessageId equals (Guid?)message.Id
+                        where recipient.TenantId == tenantId && recipient.Status == WhatsAppRecipientStatus.Queued
+                            && message.TenantId == tenantId && message.Channel == "whatsapp" && message.Priority == OutboxPriority.Notice
+                            && message.LeaseId == null
+                        select recipient;
+        return Broadcasts().Where(b => (b.Status == WhatsAppBroadcastStatus.Sending || b.Status == WhatsAppBroadcastStatus.Paused)
+                && b.EffectiveSendUntilUtc <= nowUtc
+                && available.Any(r => r.BroadcastId == b.Id && r.ScheduleRevision == b.ScheduleRevision))
+            .OrderBy(b => b.EffectiveSendUntilUtc).ThenBy(b => b.Id).Select(b => (Guid?)b.Id).FirstOrDefaultAsync(ct);
+    }
 
     public Task<bool> IsStoppedAsync(Guid id, CancellationToken ct) =>
         Broadcasts().AnyAsync(broadcast => broadcast.Id == id
@@ -192,9 +200,10 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct) =>
+    public async Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct, bool onlyStopped = false) =>
         await (from queued in QueuedRecipients()
                join broadcast in Broadcasts() on queued.BroadcastId equals broadcast.Id
+               where !onlyStopped || broadcast.Status == WhatsAppBroadcastStatus.Paused || broadcast.Status == WhatsAppBroadcastStatus.Cancelled
                select new { broadcast.Id, broadcast.TemplateId, broadcast.Status })
             .Distinct()
             .OrderBy(row => row.Id)
