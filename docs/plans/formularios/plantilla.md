@@ -26,13 +26,15 @@ Cada tablero con su nombre real del lienzo, los estados que se dibujan, el recor
 
 ## Contrato ✓
 
-- **Rutas:** método, ruta, permiso, qué pide y qué devuelve. Las que cambian dicen qué suman.
+- **Rutas y aislamiento.** Por operación indicá método, ruta, acceso, organización o empresa, dueño, módulo, permiso efectivo, entrada y salida. Incluí los rechazos y la revocación entre lectura, ejecución y entrega.
 - **Errores:** código, tipo y cuándo.
 - **Idempotencia y concurrencia:** qué `POST` lleva `[Idempotent]` y qué lleva versión.
 
 ## Datos ✓
 
 Tablas y columnas nuevas, con su tipo, regla, RLS, índices y migración. Si no hay, se dice: «Sin tablas nuevas».
+
+Para cada proceso por evento indicá familia RabbitMQ, identidad del efecto, outbox, señal, turnos, reintentos y recuperación. Separá calendario y transición de familias anteriores. Para cada estado compartido indicá la autoridad, el alcance de clave y qué pasa si solo una réplica pierde Redis. Aplicá [concurrencia y escalado horizontal](../../guides/nuevo-desarrollo.md#4-probá-concurrencia-y-escalado-horizontal). Justificá lo que no aplique.
 
 ## Pasos ✓
 
@@ -43,7 +45,10 @@ Back y front, por separado y en orden. Cada paso dice qué hace, sus archivos, e
 
 ## Acciones del asistente ✓
 
-Lo que la IA puede preparar en las pantallas de esta etapa que crean, editan o eliminan (268 y [ADR 0068](../../decisions/0068-acciones-del-asistente.md)): cada acción con su id (`<área>.<verbo>@1`), su pantalla, su permiso y la ruta que guarda, según la [receta](../../guides/agregar-una-accion-al-asistente.md). Si la etapa no declara ninguna, se dice por qué: solo lee, nace en borrador (0057) o pide la prueba reciente.
+Completá la [matriz por operación](../../guides/nuevo-desarrollo.md#matriz-por-operación) incluso si el módulo solo consulta. Identificá cada acción (`<área>.<verbo>@1`), pantalla, adaptador, permiso y ruta de guardado según la [receta](../../guides/agregar-una-accion-al-asistente.md), [ADR 0068](../../decisions/0068-acciones-del-asistente.md) y [ADR 0074](../../decisions/0074-ia-integral-reportes-y-mcp.md). Cada exclusión lleva su motivo.
+
+| Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
+|---|---|---|---|---|---|
 
 ## Qué verificar al arrancar ✓
 
@@ -61,6 +66,8 @@ Lo que no se vuelve a preguntar.
 Lo único, junto con «Requisitos previos» y «Qué verificar», que puede nombrar una etapa posterior (78).
 
 ## Cómo se cierra ✓
+
+Asigná las pruebas de aislamiento, apagado, retiro y reentrega entre copias. Medí cero consultas periódicas nuevas de pendientes en reposo. Probá la caída parcial y la recuperación de Redis si interviene. Identificá la ficha en `docs/features/`, su matriz vigente, el manual, los enlaces y la verificación de publicación en Mintlify.
 
 La revisión de la etapa, con su lista de control ([conducir una etapa](../../guides/conducir-una-etapa.md)), más lo propio: lo que recorre su verificación, el segundo hito, sobre una copia del corte (los casos del E2E real, los pasos del recorrido y los tableros de la galería; en el plan, la sección «Verificación de la etapa») y, si la etapa manda algo por WhatsApp, la prueba con Meta. No hay puerta por etapa.
 

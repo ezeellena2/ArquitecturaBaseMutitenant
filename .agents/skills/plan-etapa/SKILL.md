@@ -9,7 +9,7 @@ El plan tiene que poder ejecutarse sin adivinar. Las decisiones de producto las 
 
 ## Qué hacer
 
-1. **Corré el control:** `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. La etapa no puede tener hallazgos propios. Si a su spec le falta algo, se completa con `docs/plans/formularios/plantilla.md` antes de planificar.
+1. **Prepará la spec.** Si falta, creala con [la plantilla](../../../docs/plans/formularios/plantilla.md) y enlazala. Aplicá los [controles de nuevo desarrollo](../../../docs/guides/nuevo-desarrollo.md) y completá la matriz por operación. Corré `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. Comprobá que el detector incluye la clave, la spec y sus partes. Si las omite, registrá la brecha y asigná la corrección con su prueba antes de acreditar la etapa. Resolvé los hallazgos propios.
 2. **Leé las fuentes:**
    - la spec de la etapa en `docs/plans/formularios/`, empezando por su sección «Qué leer»;
    - las decisiones de la §5 de la hoja de ruta de formularios que aplican;
@@ -33,7 +33,7 @@ El plan tiene que poder ejecutarse sin adivinar. Las decisiones de producto las 
    - **Cambios al contrato:** vacía; la usan los chats si algo cambia.
    - **Para decidir:** cada punto con opciones y una recomendada.
 
-   El plan lo escribe Claude, porque no hay Codex desde el 2026-11-08: la Guía, o los chats que ella abre por grupo de etapas. La Guía revisa los planes juntos antes de commitearlos.
+   En las tareas asigná las filas de la matriz y sus pruebas, el alta o actualización de la ficha funcional, el manual y la publicación. Para workers por evento indicá familia RabbitMQ, señal, recuperación y prueba de reposo sin sondeo. Para estado compartido indicá la autoridad y la prueba con varias réplicas, pérdida parcial de Redis y recuperación.
 6. **Revisá el plan antes de dárselo al usuario.** Tiene que aplicar las ADR nuevas, el contrato tiene que estar completo y nada puede quedar condicional.
    - **La etapa usa solo lo que dejaron las anteriores** (pedido del usuario, 2026-10-25). Lo que usa, prueba o dibuja tiene que estar hecho antes. Lo que necesita una etapa posterior pasa a esa etapa.
    - **Lo que suma la etapa aparece en todas las pantallas que ya existen.** Por ejemplo, un tipo de pregunta nuevo se ve en la planilla, el detalle y el PDF, si ya están.

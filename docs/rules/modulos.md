@@ -21,6 +21,8 @@
 5. **Tests del módulo:** las referencias, los inventarios exclusivos y su parte de `RouteIsolationMatrixTests` viven en su carpeta de tests, y los archivos partial aportan solo sus entradas. Las guardas mixtas conservan su parte del núcleo y sus controles sintéticos.
 6. **Su guía de retiro:** [WhatsApp](../guides/quitar-whatsapp.md), [Asistente](../guides/quitar-asistente.md), [Formularios](../guides/quitar-formularios.md) e [Integraciones](../guides/quitar-integraciones.md). Nombra lo que queda afuera de las carpetas del módulo y lo usa (un test, su grupo de permisos, un `EmbeddedResource` con la ruta literal), con qué hacer.
 
+7. **Matriz de cada módulo.** Completá en la spec y mantené en la ficha la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-operación). Implementá acciones del Asistente, consultas, reportes y capacidades MCP con la misma autorización del servicio. Justificá por operación las exclusiones. Probá descubrimiento y ejecución directa con permiso revocado, otra organización y módulo apagado. Al retirar el módulo, sus capacidades salen del catálogo sin afectar las demás.
+
 ### Cuándo cambia algo
 - **Apagar y retirar son operaciones distintas.** Al apagar para una organización se conservan tablas, datos y permisos. Al retirar se eliminan carpetas, registros y tablas según la guía. Probá el retiro una vez en la etapa del módulo, con base vacía, compilando y corriendo los tests sin él.
 - Lo que la migración del módulo creó por SQL a mano (una clave diferida) EF no lo ve: la migración que lo quita lo suelta en su `Up` y lo recrea en su `Down` ([migración](../guides/migracion.md)).
@@ -46,6 +48,7 @@
 - **Webhook y outbox:** `Api/Modules/WhatsApp/Controllers/WhatsAppWebhookController.cs` e `Infrastructure/Modules/WhatsApp/WhatsAppChannelSender.cs`.
 
 ## Lo verifica
+- `AssistantActionDeclarationTests`, `CapabilityCoverageTests` y `McpDocumentationTests` (E18) cruzan declaraciones de acciones, escrituras Business y documentación del catálogo. La revisión compara la matriz con las pruebas del área.
 - `ModuleIsolationTests` (E8) comprueba que el núcleo y los demás módulos no dependan de un módulo opcional fuera de la composición.
 - `ModuleControllersTests` (E8): los controllers de un módulo declaran su módulo del catálogo y el núcleo no tiene ninguno.
 - `CoreTextsNeutralTests` (E12): los textos del núcleo no nombran un módulo, y un resto olvidado de un retiro falla.

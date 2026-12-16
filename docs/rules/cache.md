@@ -9,6 +9,10 @@
 4. **Al escribir, como siempre,** con la unidad de trabajo ([guardado](guardado.md)): `CacheTagCollector` junta las etiquetas de lo que cambia, `CacheGenerationInterceptor` las avanza en la misma transacción y las invalida en Redis después del commit. Un rollback no avanza nada. Vale igual para seeds, workers e Identity.
 5. **Una caché nueva** entra en la lista `Inventory` de `CacheArchitectureTests` y en la tabla de la ADR 0052, con su clave, su vencimiento y sus etiquetas.
 
+### Varias réplicas
+- Todas las API y consumidores comparten una autoridad lógica por clave y ambiente. No repartas una misma cuota o exclusión entre Redis independientes. Probá cambio de primario si hay varios nodos, pérdida de conexión de una sola copia, recuperación y lectura tras revocar permisos en otra copia.
+- Diferenciá [cuotas de pedidos](cuotas.md) de límites estrictos de negocio. Sin Redis, `IExclusiveSlots` puede dar un lugar local por copia. Si el límite debe sobrevivir entre copias, usá la [barrera de PostgreSQL](concurrencia.md), restricción o actualización atómica correspondiente. Cancelá al perder la reserva y verificá titularidad antes de confirmar el efecto.
+
 ### Cuándo cambia algo
 - **Datos cambiados por SQL** (una migración de datos) se saltean el guardado: se avanza a mano la generación de sus etiquetas con `INSERT … ON CONFLICT ("Tag") DO UPDATE SET "Generation" = "Generation" + 1` sobre `platform."CacheTagVersions"`. En los tests, `CacheGenerations.AdvanceAsync`.
 - **La clave física** es `arquitecturabasemt:<ambiente>:v<esquema>:<clave lógica>:g<generaciones>`. La primera generación es la identidad de la base, un número al azar que fija la migración: una base recreada nunca lee lo que otra dejó en Redis.
@@ -39,6 +43,7 @@
 - `Infrastructure/Caching/RolePermissionCache.cs` para una clave privada y una carga con seguridad por fila.
 
 ## Lo verifica
+- `DistributedRateLimitTests` (E9) cubre cuotas entre dos API con caída y vuelta de Redis. `RedisExclusiveSlotsTests` (E18) cubre pérdida de la reserva. La conmutación entre nodos se verifica aparte en la topología del despliegue.
 - `CacheArchitectureTests` (E9): solo `Infrastructure/Caching` toca Redis, toda lectura sale del inventario, guarda DTO y no arma claves a mano.
 - `BannedSymbols.txt` (E12): las cachés en memoria rompen el build.
 - `DistributedCacheTests` (E9): un commit se lee en la otra copia sin esperar, un rollback no avanza nada, una carga que cruza un commit no guarda lo viejo y sin Redis se responde con `/health` en Degraded.

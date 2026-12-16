@@ -19,18 +19,30 @@ Comprobá cupo, sincronización con GitHub, CI, trabajo compartido y procesos se
 
 Leé la ficha del área, decisiones vigentes, spec y plan si existen, los punteros de las carpetas y el código real que resuelve un caso parecido. Si te dieron un chat o un traspaso, recuperá lo decidido y contrastalo con ambos lados de la implementación. Distinguí lo vigente de lo propuesto. No vuelvas a consultar decisiones tomadas. Resolvé lo técnico y consultá solo cambios de producto o contradicciones con reglas escritas.
 
-Antes de implementar, resumí en el plan existente o en el chat qué cambia, para quién, qué queda fuera y qué puede fallar. Por cada flujo usá esta fila, agrupando los que compartan controles. Para un cambio chico alcanza una frase.
+Para un desarrollo nuevo, **creá o actualizá la spec antes del código** con la [plantilla](../../../docs/plans/formularios/plantilla.md). Enlazala desde la hoja de ruta o el índice correspondiente. Si ampliás un área, integrá el cambio en su spec vigente. Para una etapa prepará el plan ejecutable con [plan-etapa](../plan-etapa/SKILL.md) cuando estén resueltas sus dependencias y el diseño. Una revisión de solo lectura queda en el chat. Un arreglo puntual sigue su flujo.
+
+En la spec indicá qué cambia, para quién, qué queda fuera y qué puede fallar. Agrupá flujos que compartan controles.
 
 | Acción y acceso | Dueño del dato y dependencias | Regla y archivo real de referencia | Falla y resultado esperado | Prueba o control que lo demuestra |
 |---|---|---|---|---|
 
 Recorré las preguntas de la guía y la tabla «Si vas a…» de cada repo. Leé las fichas que se activan, incluso por efectos indirectos. Si falta cobertura, decidí qué prueba o arnés agregar. Retomá esta comprobación cuando cambie el alcance. Si el pedido incluye implementar, seguí de corrido con lo resuelto.
 
-## 3. Ejecutá y comprobá
+## 3. Controles que se deciden antes del contrato
 
-- Definí el contrato antes de separar back y front. Para tableros seguí [Diseño](../../../.agents/skills/diseno-multitenant/SKILL.md) y para acciones, reportes y MCP, [arquitectura-ia](../../../.agents/skills/arquitectura-ia/SKILL.md), cuando apliquen. Si usás una copia local, mandan las skills versionadas del back.
+Para cada operación completá la [matriz de la guía](../../../docs/guides/nuevo-desarrollo.md#matriz-por-operación). Asigná a cada control una tarea y una prueba. Si un control no aplica, explicá por qué.
+
+- **Aislamiento y permisos.** Definí acceso, dueño, alcance, RLS, módulo y permiso efectivo. Cubrí dos organizaciones, dos empresas, el mismo usuario cambiando de acceso y una revocación con trabajo en vuelo. Revalidá también en colas, archivos, avisos, reportes y MCP.
+- **Workers.** Para trabajo nuevo por evento usá RabbitMQ mediante el puerto común, outbox transaccional y señal. Cero consultas periódicas a la base para buscar pendientes. Distinguí calendario y familias en transición según [ADR 0083](../../../docs/decisions/0083-transporte-rabbitmq.md). Probá reposo, caída, reconexión y reentrega.
+- **Escalado horizontal.** Diseñá para varias API y consumidores sin afinidad. Identificá qué garantiza PostgreSQL y qué comparte Redis. Probá competencia, caída parcial, cambio de primario y recuperación según [caché](../../../docs/rules/cache.md). No des por probado un conjunto de nodos con una prueba de un solo Redis.
+- **Asistente, reportes y MCP.** Aplicá [arquitectura-ia](../../../.agents/skills/arquitectura-ia/SKILL.md) en todo módulo, al planificar y al cerrar. Inventariá acciones, lecturas internas, datasets y exposición externa. Implementá las capacidades admitidas junto al desarrollo, con pruebas de autorización y exclusiones explícitas.
+
+## 4. Ejecutá y comprobá
+
+- Definí el contrato antes de separar back y front. Para tableros seguí [Diseño](../../../.agents/skills/diseno-multitenant/SKILL.md). Si usás una copia local, mandan las skills versionadas del back.
 - Seguí la guía para desarrollar con prueba dirigida, verificar las dependencias opcionales, revisar el diff y documentar. Ante una falla comprobá la causa y los caminos hermanos. Corregí lo propio sin aflojar guardas ni aumentar líneas base.
-- Entregá el resultado frente a los casos pedidos, las decisiones técnicas relevantes, los controles ejecutados y sus límites. Diferenciá pruebas previstas de pruebas que pasaron y documentación local de publicación verificada. Para una etapa mantené separados «Código listo» y «Verificada».
+- Con la implementación, creá o actualizá la ficha en `docs/features/`, su matriz vigente, el manual y los demás [documentos del cambio](../../../docs/rules/documentacion.md). Comprobá que los arneses reconocen la spec, las rutas y las pruebas. Compará la matriz con el código y el catálogo real. Un control sin cobertura queda pendiente.
+- Entregá el resultado frente a los casos pedidos, las decisiones técnicas relevantes, los controles ejecutados y sus límites. Enlazá spec, ficha y manual según el alcance. Diferenciá pruebas previstas de pruebas que pasaron y documentación local de publicación verificada. Para una etapa mantené separados «Código listo» y «Verificada».
 
 **Ejemplos de alcance**
 

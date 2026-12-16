@@ -19,13 +19,13 @@ Guardián de **solo lectura** (no modifica archivos ni corre procesos pesados) p
    - [`docs/decisions/0068-acciones-del-asistente.md`](../../../docs/decisions/0068-acciones-del-asistente.md) y [`docs/decisions/0074-ia-integral-reportes-y-mcp.md`](../../../docs/decisions/0074-ia-integral-reportes-y-mcp.md);
    - [`docs/plans/2026-09-27-plan-de-desarrollo.md`](../../../docs/plans/2026-09-27-plan-de-desarrollo.md) (estado real de las etapas y filas de IA/reportes/MCP).
 
-2. **Cruzar el código real de `src/` contra los tres pilares (un «terminado» se comprueba contra el código, nunca contra planes):**
+2. **Cruzar la [matriz por operación](../../../docs/guides/nuevo-desarrollo.md#matriz-por-operación) de cada módulo con el código real.** Al planificar, señalá las filas sin tarea, prueba o exclusión fundada. Al cerrar, compará en ambos sentidos rutas, pantallas, acciones, lecturas, datasets y herramientas publicadas con la ficha funcional. Incluí descubrimiento y ejecución tras revocar permisos o apagar el módulo. Un «terminado» se comprueba contra el código.
    - **Pilar 1 · ABMs en el Asistente (`IAssistantActionSource`):**
      - Listar todos los controllers de `src/ArquitecturaBaseMultitenant.Api/Controllers/` y `src/ArquitecturaBaseMultitenant.Api/Modules/*/Controllers/` que tienen operaciones `POST`, `PUT`, `PATCH` o `DELETE` de negocio (excluyendo auth/webhooks/técnicos).
      - Cruzarlos contra todas las implementaciones de `IAssistantActionSource` en `src/` y sus adaptadores en el front (`../ArquitecturaBaseMutitenantFront/src/`).
      - Marcar qué altas, ediciones, bajas («Dar de baja» / «Reactivar») o eliminaciones todavía no tienen acción declarada.
    - **Pilar 2 · Consultas de negocio y reportes a pedido (`IAssistantTool` + `IReportDatasetSource`):**
-     - Listar las herramientas de lectura en `Modules/Assistant/` y las fuentes `IReportDatasetSource` registradas.
+     - Listar las capacidades de lectura de `IReadCapabilitySource`, las herramientas de `Modules/Assistant/` y las fuentes `IReportDatasetSource` registradas. Verificar cuáles descubre `McpCapabilityCatalog` con credenciales distintas. Una lectura interna no implica autorización externa.
      - Verificar que toda entidad operativa consultable por la organización tenga lectura puntual y, cuando corresponda a listados/métricas cruzables, su dataset semántico con dimensiones/métricas cerradas, `FORCE RLS`, permiso vivo y moneda explícita en `Money`.
    - **Pilar 3 · Servidor MCP e Integraciones externas (catálogo neutral y credenciales por organización):**
      - Verificar `Api/Modules/Integrations/Mcp/`, las credenciales `ITenantOwned` con ADR 0061, la cuota `integrationCall`, la idempotencia y la auditoría por credencial. Usar `CapabilityCoverageTests` para cruzar las escrituras Business con los `IMcpActionWriter` y su lista cerrada de pendientes. Usar `McpDocumentationTests` para cruzar la ficha `docs/features/mcp.md` con las lecturas, reportes, acciones y feedback del catálogo.

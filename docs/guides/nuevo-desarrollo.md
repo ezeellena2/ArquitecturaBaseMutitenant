@@ -8,7 +8,7 @@ Empezá por una acción concreta. ¿Quién la inicia, con qué acceso, qué pued
 
 - Consultá [AGENTS.md](../../AGENTS.md), los punteros locales, las [reglas](../rules/README.md), la ficha funcional, las [decisiones](../decisions/README.md) y los [estándares](../architecture/estandares.md). Distinguí los estándares definidos de los propuestos. Para un área nueva seguí [agregar un área](agregar-un-area.md). [Roles](../features/roles.md) es el ejemplo general y [Personal](../features/personal.md) el de B2C.
 - Al traer algo de ArquitecturaBase, leé sus dos repos como referencia. Compará por recorrido la pantalla, el contrato, las reglas, el almacenamiento, las integraciones, los casos de error, los tests y las mejoras posteriores. Para cada diferencia indicá qué conservar, adaptar o descartar, por qué y cómo comprobar la equivalencia. Señalá lo que falta verificar. Un traspaso por sí solo no demuestra cobertura.
-- Antes de programar, asociá a cada riesgo una regla, un archivo real que resuelva algo parecido y una prueba con resultado observable. Aprovechá el plan o el chat para hacerlo. Si el pedido termina en análisis, dejá ahí las pruebas propuestas y las decisiones abiertas.
+- Para un desarrollo nuevo creá o actualizá la [spec](../plans/formularios/plantilla.md) antes de programar. Enlazala y asociá cada riesgo a una regla, un archivo de referencia y una prueba con resultado observable. El plan de etapa asigna los pasos a tareas concretas. Si pidieron solo revisar, entregá los hallazgos y pruebas propuestas en el chat.
 
 ## 2. Delimitá responsabilidades y dependencias
 
@@ -35,6 +35,20 @@ Aplicá Clean Architecture, Clean Code y SOLID sobre el [flujo del proyecto](../
 - **Lecturas.** Acotá en la base antes de materializar. Elegí [página o cursor](../rules/paginado-y-busqueda.md), filtros comunes con el conteo, desempate único e índice acorde al ámbito y al orden. Probá empates, página fuera de rango, datos ajenos y cantidad de consultas al crecer el lote. Evitá N+1 y la descarga de todas las páginas en el front.
 - **Contrato.** Precisá rutas, cuerpos, versiones, permisos, [cuotas](../rules/cuotas.md), respuestas y [errores](../rules/result-y-errores.md). Aplicá [validación](../rules/validacion.md) y [API HTTP](../rules/api-http.md). Actualizá los inventarios de rutas y aislamiento. Si cambia OpenAPI, regenerá los tipos del front con `npm run contracts` y adaptá sus lectores en el mismo trabajo. Para una etapa seguí [contrato y trabajo en paralelo](etapa-en-paralelo.md).
 
+### Matriz por operación
+
+En todo módulo completá esta matriz en la spec. Incluí cada ruta y acción de pantalla, también consultas, archivos, procesos automáticos y configuraciones. Agrupá solo las operaciones con la misma autorización y conducta. Cada celda identifica su implementación prevista o el motivo preciso de la exclusión. Al implementar, llevá la versión vigente a la ficha funcional y enlazala desde las fichas relacionadas.
+
+| Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
+|---|---|---|---|---|---|
+| Ejemplo de consulta de un listado | Empresa, organización activa, permiso de lectura | Consulta sin escritura | Lector paginado y dataset de conteos autorizados | Lectura y reporte con credencial habilitada para ese alcance | Comparar resultados, totales y exportación en A y B. Revocar entre descubrimiento y ejecución |
+| Ejemplo de acuse personal | Sesión de la persona destinataria | Exclusivo de la persona al ver el contenido | Consultar conserva el estado de lectura | Excluido porque una credencial técnica no es el destinatario | Verificar que precarga, bot y credencial no consuman novedades |
+
+1. **Acciones.** Para cada alta, edición, baja, reactivación y eliminación indicá ID y versión, pantalla, adaptador, datos permitidos, permiso y ruta de guardado. La IA prepara en modo de lectura y la persona confirma en la pantalla real. Aplicá [la receta del asistente](agregar-una-accion-al-asistente.md).
+2. **Consultas y reportes.** Registrá la lectura puntual y la búsqueda. Para datos operativos analizables implementá el dataset semántico con dimensiones, métricas, filtros y límites cerrados, transacción de solo lectura y RLS. Aplicá visibilidad antes de ordenar, paginar, contar o exportar. Probá también que un campo reservado no se pueda inferir mediante filtros.
+3. **MCP.** Incorporá al [catálogo existente](../features/mcp.md) las lecturas, reportes y escrituras admitidas por [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md). Usá el mismo servicio de Application, credencial de la organización, permisos efectivos, cuota `integrationCall`, auditoría e idempotencia por credencial para las escrituras. Documentá las exclusiones por operación. Las credenciales técnicas no heredan una sesión humana ni los permisos de Plataforma.
+4. **Pruebas.** Cruzá la matriz con las rutas, el cliente generado y el catálogo descubierto por cada perfil. Probá tanto listar como invocar directamente tras revocar el permiso o apagar el módulo. Verificá también la aplicación sin Asistente o Integraciones instalados. `AssistantActionDeclarationTests`, `CapabilityCoverageTests` y `McpDocumentationTests` controlan declaraciones e inventarios. Las pruebas de conducta demuestran el aislamiento efectivo.
+
 ## 4. Probá concurrencia y escalado horizontal
 
 Para cada escritura explicá qué impide que dos pedidos válidos rompan la misma regla. Suponé que llegan a réplicas distintas, sin afinidad de sesión. Un bloqueo en memoria solo protege a una de ellas. Probalo con dos actores sincronizados sobre el recurso compartido. Verificá el estado final y cuántos efectos salieron.
@@ -46,6 +60,23 @@ Para cada escritura explicá qué impide que dos pedidos válidos rompan la mism
 | Doble clic, reconexión o respuesta perdida | Aplicá [idempotencia](../rules/idempotencia.md) a los POST que crean o envían. Conservá la clave por operación y elegí el modo adecuado. Probá repetición en curso, terminada y con otro cuerpo. Cubrí también dos claves distintas para la misma regla de negocio. |
 | Caída antes o después del commit, mensaje repetido o proveedor sin respuesta | Guardá la intención en la transacción y ejecutá el efecto externo después. Probá rollback, reentrega y recuperación con [trabajos de fondo](../rules/trabajos-de-fondo.md). Si el proveedor pudo aceptar el envío, aplicá [resultado incierto](../decisions/0066-lo-que-no-se-sabe-si-salio.md) antes de reintentar. |
 | Una organización concentra el tráfico o una réplica reinicia | Pasá las preguntas de [rendimiento](../rules/rendimiento.md). Revisá recursos ocupados en espera y en reposo, lotes, turnos, límites distribuidos y [caché por generaciones](../rules/cache.md). Comprobá que otra organización pueda avanzar y nunca reciba datos de la primera. |
+
+### Workers por evento y RabbitMQ
+
+Para cada trabajo nuevo identificá el hecho que lo despierta, la familia, la cola, el dueño del dato y del efecto, la identidad estable, el plazo, los reintentos y cómo recuperar un resultado incierto. Aplicá [trabajos de fondo](../rules/trabajos-de-fondo.md) y la [transición por familia](../decisions/0083-transporte-rabbitmq.md).
+
+- Encolá mediante `IMessageQueue` en la unidad de trabajo del cambio. El outbox queda en el mismo destino operativo. Infrastructure conecta con RabbitMQ. Antes de habilitar una familia verificá la ruta, los lectores de ambas versiones, el tratamiento de fallidos y la reversión. Un solo productor por efecto. Respetá el transporte vigente de las familias anteriores hasta el corte.
+- Esperá señales. El publicador activa la escucha antes de drenar al arrancar o reconectar. Los reintentos corresponden a trabajo identificado. Nunca agregues consultas periódicas de pendientes en un worker, cron, chequeo de salud, métrica ni pantalla. Reservá Hangfire para calendario y respetá los rescates existentes durante la transición.
+- Validá ámbito, destino y contrato al consumir. La clave de reparto no autoriza. Entrá al alcance correcto antes de abrir conexión. Revalidá permisos, pertenencia y módulo cuando el efecto dependa de ellos. Usá turnos por organización ante ráfagas. Confirmá la entrega solo con resultado durable o continuación recuperable.
+- Medí SQL por origen con varias réplicas y la cola vacía. Exigí **cero consultas periódicas nuevas para descubrir pendientes**. Separá el mantenimiento común. Probá rollback, caída tras commit, pérdida del publicador, reconexión, reentrega tras el efecto y reversión. Verificá recuperación, un solo efecto por identidad y progreso de otra organización.
+
+### Varias réplicas y Redis
+
+Declará en la spec quién decide cada invariante. Todas las copias comparten la misma autoridad lógica por clave. Si se despliegan varios nodos Redis, probá con esa topología el cambio de primario y la desconexión de una sola API mientras la otra sigue operando. Varios Redis independientes no coordinan un cupo global.
+
+- Con la caché caliente, revocá un permiso en una copia y consultá desde otra. Repetí con Redis lento, caído y recuperado. Verificá que se respeten las generaciones y que no se mezclen organizaciones o accesos.
+- Disputá el último cupo desde dos copias. Para cuotas HTTP comprobá el paso a PostgreSQL y la vuelta. Para exclusión estricta de negocio usá la garantía transaccional de [concurrencia](../rules/concurrencia.md). Simulá pérdida de la reserva con un proveedor en vuelo y respuesta tardía del dueño anterior.
+- Registrá qué topología se probó realmente. Una prueba con dos API y un Redis cubre el uso compartido. La conmutación de varios nodos requiere su propia prueba en el entorno que la ofrece.
 
 **Ejemplo de traspaso de Soporte.** Si un pedido local se confirmó y se perdió la respuesta de Jira, simulá esa pérdida y la reentrega del mensaje. Comprobá que se pueda consultar el pedido local, que se reconcilie el resultado antes de volver a crear y que otra organización no lo encuentre por ID, búsqueda ni adjunto. La clave HTTP por sí sola no cubre la entrega al proveedor.
 
@@ -65,6 +96,6 @@ Usá [resources es/en](../rules/textos-y-traducciones.md) e i18next con claves y
 ## 7. Verificá y publicá lo que cambió
 
 - Cerrá cada tarea de código con su prueba dirigida y el build de la solución del back o, en el front, Vitest dirigido, `tsc -b` y lint de lo tocado. Antes del commit revisá el diff por uso real, entradas hostiles e ingreso, volumen y escala. Respetá el flujo de tickets y los [dos hitos de una etapa](conducir-una-etapa.md). Las suites completas y el recorrido tienen su momento en esos hitos.
-- Mantené la [documentación](../rules/documentacion.md) junto al cambio. Actualizá la ficha funcional, los punteros, reglas, decisiones y operación que cambien. Para cada cambio funcional incluí en el manual la tarea, «Para probar», resultado esperado y prueba automatizada por repo afectado. Renová la captura con datos ficticios si cambia la pantalla. Los planes y las evidencias privadas quedan fuera del sitio.
+- Creá o actualizá la [ficha funcional](../rules/documentacion.md) en `docs/features/` con su matriz vigente, «Carpetas» y «Lo verifica». Enlazá las fichas de Asistente, reportes y MCP, los punteros de carpetas nuevas, la guía de retiro y la configuración u operación afectada. Incorporá cada cambio funcional al manual con «Para probar», resultado esperado y prueba automatizada por repo afectado. Renová la captura con datos ficticios si cambia la pantalla. Los planes, las specs y las evidencias privadas quedan fuera del sitio.
 - Si agregás una página, revisá su ubicación en [el menú](../../scripts/docs-site/build.mjs). Probá el convertidor con `node --test scripts/docs-site/build.test.mjs` y la salida con `node scripts/docs-site/build.mjs` cuando corresponda. Revisá los enlaces generados.
 - Commiteá solo las rutas propias según el flujo vigente. Al llegar a `main`, [el workflow](../../.github/workflows/docs-site.yml) valida la web y genera la rama `docs-site`. Solo CI escribe esa rama. Comprobá la ejecución correspondiente y la página en Mintlify antes de anunciarla como publicada. Si la entrega queda en un PR, el CI sigue en cola o la web aún muestra la versión anterior, indicá qué falta.

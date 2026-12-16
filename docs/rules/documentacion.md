@@ -29,6 +29,11 @@
 7. **Al cerrar una etapa,** se suma a `ClosedStages` en los dos repos, lo que sirve de su plan pasa a sus vivos y el plan se retira con `git rm` (queda en `git log --diff-filter=D -- <ruta>`).
 8. **La web (Mintlify)** se arma sola en cada push a `main` con `manual/`, `despliegue/`, `rules/`, `features/`, `architecture/`, `guides/`, `operations/` y `decisions/` ([`scripts/docs-site/`](../../scripts/docs-site/build.mjs) y la rama `docs-site`, que escribe solo CI). Se edita siempre el Markdown de `docs/`, nunca la web ni esa rama.
 9. **Para saber qué está viejo:** `node scripts/arneses/arnes.mjs estado-docs --detectar`, que no gasta tokens. Una contradicción de sentido solo la ve quien lee.
+### Entregables de un desarrollo
+Antes de programar una funcionalidad nueva, creá o actualizá su [spec](../plans/formularios/plantilla.md) y enlazala desde el índice o la hoja de ruta. La spec incluye la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-operación). El plan de etapa asigna tareas y pruebas. Verificá que el detector reconozca la spec y sus partes antes de interpretar un informe vacío.
+
+Con la implementación, creá o actualizá la ficha funcional con la matriz real, «Carpetas» y «Lo verifica». Enlazá manual, fichas de canales, operación y retiro según corresponda. Verificá menú, enlaces y publicación en Mintlify. Los planes y specs quedan en Git. Un análisis de solo lectura no publica cambios.
+
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
