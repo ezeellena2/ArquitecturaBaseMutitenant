@@ -2,6 +2,8 @@
 
 **Estado:** en curso · la tabla dice el estado de cada etapa. Lo que quedó para después está en el [backlog](../backlog.md).
 
+[Traspaso 22 de ArquitecturaBase · back y front](2026-12-16-traspaso-22.md) recibido el 16/12/2026. Pendiente de revisión por área. Incluye diferencias desde el 29/11, contratos y controles de adaptación. Mantiene el orden de trabajo y las decisiones ya aprobadas.
+
 Orden vigente: **8 → 8b → 11 → 9 → base → base 2 → acciones y costuras, a la vez → 12 → 13 → 14 → 15 → 16 → 17 → base de mensajería y trabajos → migración de los 23 workers → costuras pre-E18 (Parte 1: núcleo y Redis → Parte 2: outbox y despertadores → Parte 3: rendimiento y SSE) → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → módulos y suscripciones**. [AGENTS.md](../../AGENTS.md) define el modo rápido:
 contrato primero; back y front a la vez; la revisión en paralelo, con los tests enteros; los arreglos; la última revisión de código y el cierre, sin puerta por etapa. Cada etapa tiene dos hitos: «Código listo», con el conductor, y «Verificada», con el contrato, el E2E real, la galería y el recorrido sobre una copia del corte, mientras se programa la siguiente ([conducir una etapa](../guides/conducir-una-etapa.md)). Tras un arreglo se verifica sólo lo afectado.
 La tabla indica el estado; las reglas y conducta viven en fichas, ADR y features.
