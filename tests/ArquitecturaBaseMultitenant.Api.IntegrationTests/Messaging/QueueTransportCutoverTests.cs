@@ -37,19 +37,7 @@ public sealed partial class FileTransportCutoverTests
         var definitions = app.Services.GetRequiredService<QueuedMessageCatalog>().All
             .Where(x => x.Queue != "files" && x.Identity != "whatsapp.trigger-broadcast").ToArray();
         var queues = definitions.Select(x => x.Queue).Distinct().ToArray();
-        foreach (var queue in queues)
-        {
-            await channel.QueueDeclareAsync("failed." + queue, true, false, false,
-                new Dictionary<string, object?> { ["x-queue-type"] = "quorum" }, cancellationToken: ct);
-            await channel.QueueDeclareAsync("dispatch." + queue, true, false, false, new Dictionary<string, object?>
-            {
-                ["x-queue-type"] = "quorum",
-                ["x-overflow"] = "reject-publish",
-                ["x-dead-letter-exchange"] = "",
-                ["x-dead-letter-routing-key"] = "failed." + queue,
-                ["x-dead-letter-strategy"] = "at-least-once"
-            }, cancellationToken: ct);
-        }
+        await DeclareQueuesAsync(channel, queues, ct);
         var observed = new ConcurrentQueue<Type>();
         await using var consumer = app.WithWebHostBuilder(builder =>
         {
@@ -109,21 +97,29 @@ public sealed partial class FileTransportCutoverTests
             WHERE route_generation=2 AND published_at IS NULL AND delivery_at IS NOT NULL
             """);
         Assert.Equal((long)definitions.Length, await count.ExecuteScalarAsync(ct));
-        // Una copia tomó ambas señales globales y murió antes de cerrarlas. Los envíos individuales
+        // Una copia tomó señales globales y turnos y murió antes de cerrarlas. Los envíos individuales
         // se reservan en sus propias tablas y no se deducen del resultado de este aviso.
         await using var abandon = admin.CreateCommand("""
-            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,status,attempt_token,lease_expires_at)
-            SELECT origin,effect_key,revision,'sending',gen_random_uuid(),now()-interval '1 second'
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at)
+            SELECT origin,effect_key,revision,tenant_id,'sending',gen_random_uuid(),now()-interval '1 second'
             FROM dispatch.dispatch_events WHERE queue IN ('outbox','whatsappinbound')
+                OR contract IN ('forms.execute-action','whatsapp.download-chat-media','whatsapp.copy-form-action-notices',
+                                'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios')
             """);
-        var drains = definitions.Count(entry => entry.Queue is "outbox" or "whatsappinbound");
+        var drains = definitions.Count(entry => entry.Queue is "outbox" or "whatsappinbound"
+            || typeof(IOrganizationTurnMessage).IsAssignableFrom(entry.MessageType));
         Assert.Equal(drains, await abandon.ExecuteNonQueryAsync(ct));
         using var started = consumer.CreateClient();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
         await WaitForAsync(admin, $"SELECT count(*)={definitions.Length} FROM dispatch.dispatch_effects WHERE status IN ('done','review','failed')", null, timeout.Token);
-        await using var recovered = admin.CreateCommand("SELECT count(*)::int FROM dispatch.dispatch_effects WHERE status='done' AND attempts=2");
-        Assert.Equal(drains, await recovered.ExecuteScalarAsync(ct));
+        await using var recovered = admin.CreateCommand("""
+            SELECT array_agg(e.contract || '/' || f.status || '/' || f.attempts ORDER BY e.contract COLLATE "C")
+            FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
+            """);
+        var expected = definitions.Select(entry => entry.Identity + "/done/" +
+            (entry.IsDrainSignal || typeof(IOrganizationTurnMessage).IsAssignableFrom(entry.MessageType) ? "2" : "1"));
+        Assert.Equal(expected.Order(StringComparer.Ordinal), (string[])(await recovered.ExecuteScalarAsync(ct))!);
         Assert.Equal(definitions.Select(x => x.MessageType.Name).Order(), observed.Select(x => x.Name).Order());
         foreach (var queue in queues)
         {
@@ -147,6 +143,23 @@ public sealed partial class FileTransportCutoverTests
             await using var apply = new NpgsqlCommand(script, db, tx);
             await apply.ExecuteNonQueryAsync(ct);
             await tx.CommitAsync(ct);
+        }
+    }
+
+    private static async Task DeclareQueuesAsync(RabbitMQ.Client.IChannel channel, string[] queues, CancellationToken ct)
+    {
+        foreach (var queue in queues)
+        {
+            await channel.QueueDeclareAsync("failed." + queue, true, false, false,
+                new Dictionary<string, object?> { ["x-queue-type"] = "quorum" }, cancellationToken: ct);
+            await channel.QueueDeclareAsync("dispatch." + queue, true, false, false, new Dictionary<string, object?>
+            {
+                ["x-queue-type"] = "quorum",
+                ["x-overflow"] = "reject-publish",
+                ["x-dead-letter-exchange"] = "",
+                ["x-dead-letter-routing-key"] = "failed." + queue,
+                ["x-dead-letter-strategy"] = "at-least-once"
+            }, cancellationToken: ct);
         }
     }
 

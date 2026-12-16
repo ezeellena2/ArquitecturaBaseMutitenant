@@ -365,7 +365,7 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(immediateBeforeCutoff + 1, recordingQueue.ImmediateDrainSignals);
     }
 
-    private static async Task EnqueuePayloadAsync(
+    internal static async Task EnqueuePayloadAsync(
         IServiceProvider rootServices,
         string channel,
         string payload,
@@ -457,7 +457,7 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         }
     }
 
-    private sealed class NotifyingChannelSender(string key) : IChannelSender
+    internal sealed class NotifyingChannelSender(string key) : IChannelSender
     {
         private readonly ConcurrentDictionary<string, TaskCompletionSource> _waiters = new(StringComparer.Ordinal);
 

@@ -1,7 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
+using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
@@ -12,10 +15,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// al terminar. Un turno que vence antes (un archivo nuevo, el rescate) reemplaza al agendado para más tarde, que al llegar
 /// termina sin trabajar: la organización no espera un reintento lejano para lo nuevo. Si la transacción en la que se encoló
 /// se deshace o falla, la marca se suelta sola (KAN-706): las siguientes encolan enseguida y no esperan a que venza. Una marca
-/// que vence sin turno (una copia caída) la retoma el rescate.
+/// que vence sin turno (una copia caída) la retoma el rescate. Desde el primer corte de la familia la marca y el
+/// sobre se confirman juntos en PostgreSQL, incluso al volver a Wolverine mientras se drena RabbitMQ.
 /// </summary>
 internal sealed class OrganizationTurnQueue(IOrganizationTurnMarks marks, IMessageQueue queue, QueuedMessageCatalog catalog,
-    TimeProvider clock, AfterCommitInterceptor? transactions = null)
+    TimeProvider clock, AfterCommitInterceptor? transactions = null, ApplicationDbContext? db = null)
     : IOrganizationTurnQueue
 {
     internal static readonly TimeSpan MarkMargin = TimeSpan.FromMinutes(30);
@@ -39,6 +43,14 @@ internal sealed class OrganizationTurnQueue(IOrganizationTurnMarks marks, IMessa
             var turn = create(turnId, lane);
             if (turn.TurnId != turnId || turn.Lane != lane)
                 throw new InvalidOperationException("The organization turn must carry the id and the lane it was created with.");
+
+            db?.RequireTransaction();
+            if (await ReserveAsync(turn, turnId, "enqueue", delay, delay + MarkMargin, ct) is { } held)
+            {
+                if (!held) continue;
+                await queue.SendAsync(turn, delay, ct);
+                return turn;
+            }
 
             var key = Key(turn);
             if (!await marks.TryHoldAsync(key, turnId, clock.GetUtcNow() + delay, replaceLater: true, delay + MarkMargin, ct)) continue;
@@ -70,14 +82,33 @@ internal sealed class OrganizationTurnQueue(IOrganizationTurnMarks marks, IMessa
     /// Toma o renueva la marca para el turno que empieza ahora; <paramref name="turnId"/> es el suyo o, para un turno de la
     /// versión anterior sin id, uno nuevo. False si otro turno de la organización es el vigente, aunque esté agendado.
     /// </summary>
-    internal Task<bool> TryHoldAsync(IOrganizationTurnMessage turn, Guid turnId, TimeSpan duration, CancellationToken ct) =>
+    internal async Task<bool> TryHoldAsync(IOrganizationTurnMessage turn, Guid turnId, TimeSpan duration, CancellationToken ct)
+    {
         // Un carril fuera de los declarados no es vigente: termina sin trabajar.
-        turn.Lane < 0 || turn.Lane >= Lanes(turn.GetType())
-            ? Task.FromResult(false)
-            : marks.TryHoldAsync(Key(turn), turnId, clock.GetUtcNow(), replaceLater: false, duration + MarkMargin, ct);
+        if (turn.Lane < 0 || turn.Lane >= Lanes(turn.GetType())) return false;
+        return await ReserveAsync(turn, turnId, "consume", TimeSpan.Zero, duration + MarkMargin, ct)
+            ?? await marks.TryHoldAsync(Key(turn), turnId, clock.GetUtcNow(), replaceLater: false, duration + MarkMargin, ct);
+    }
 
-    internal Task ReleaseAsync(IOrganizationTurnMessage turn, Guid turnId, CancellationToken ct) =>
-        marks.ReleaseAsync(Key(turn), turnId, ct);
+    internal async Task ReleaseAsync(IOrganizationTurnMessage turn, Guid turnId, CancellationToken ct)
+    {
+        if (await ReserveAsync(turn, turnId, "release", TimeSpan.Zero, TimeSpan.Zero, ct) is null)
+            await marks.ReleaseAsync(Key(turn), turnId, ct);
+    }
+
+    // Solo NULL permite usar Redis. Ante un error SQL se aborta. Un productor concurrente espera a que el
+    // anterior confirme o revierta. Si pierde la marca, la fila sigue bloqueada hasta confirmar sus propios
+    // ítems y el consumidor no puede soltarla y mirar el próximo vencimiento antes de ese commit.
+    private async Task<bool?> ReserveAsync(IOrganizationTurnMessage turn, Guid turnId, string operation,
+        TimeSpan delay, TimeSpan duration, CancellationToken ct)
+    {
+        if (db is null) return null;
+        var definition = catalog.GetRequired(turn.GetType());
+        return await db.Database.SqlQuery<bool?>($"""
+            SELECT messaging.hold_turn({definition.Queue}, {definition.Identity}, {turn.TenantId}::uuid,
+                {turn.Lane}, {turnId}, {operation}, {delay}, {duration}) AS "Value"
+            """).SingleAsync(ct);
+    }
 
     // La marca es de cada mensaje de turno en su cola (las descargas y los avisos en whatsapp no se tapan uno al otro) y de
     // cada carril; el carril 0 conserva la clave de un solo carril.

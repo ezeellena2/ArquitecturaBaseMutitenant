@@ -36,7 +36,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
 {
-    private const string Secret = "drain-webhook-fixture-secret";
+    internal const string Secret = "drain-webhook-fixture-secret";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static readonly TimeSpan SignalBound = TimeSpan.FromSeconds(5);
@@ -283,7 +283,7 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         return id;
     }
 
-    private static Task<HttpResponseMessage> PostSignedWebhookAsync(
+    internal static Task<HttpResponseMessage> PostSignedWebhookAsync(
         HttpClient client,
         string phoneNumberId,
         string from,

@@ -66,7 +66,7 @@ internal sealed class DispatchReceiver(
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            if (claim.Message is not DeleteStoredFiles && !definition.IsDrainSignal) return new("review", true, Reject);
+            if (claim.Message is not (DeleteStoredFiles or IOrganizationTurnMessage) && !definition.IsDrainSignal) return new("review", true, Reject);
         }
 
         if (claim.Attempt > definition.RetryDelays.Count) return new("failed", true, Reject);
@@ -147,7 +147,7 @@ internal sealed class DispatchReceiver(
     private Reservation Decide(Snapshot snapshot, DateTimeOffset now)
     {
         var abandoned = snapshot.Status == "sending";
-        if (abandoned && snapshot.Body.Message is not DeleteStoredFiles && snapshot.Body.Definition?.IsDrainSignal != true)
+        if (abandoned && snapshot.Body.Message is not (DeleteStoredFiles or IOrganizationTurnMessage) && snapshot.Body.Definition?.IsDrainSignal != true)
             return new("review", snapshot.FirstUnknown);
         if (snapshot.Superseded) return new("done", snapshot.FirstUnknown);
         if (snapshot.Body is { Status: DispatchReadStatus.Ready, Definition: { } definition, Message: { } message })

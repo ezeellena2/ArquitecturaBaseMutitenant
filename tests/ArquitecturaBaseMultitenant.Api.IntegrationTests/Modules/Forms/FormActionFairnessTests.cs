@@ -207,7 +207,7 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
             .SingleAsync(Ct));
     }
 
-    private static async Task<Guid[]> CaptureAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid ownerId, int count)
+    internal static async Task<Guid[]> CaptureAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid ownerId, int count)
     {
         var capture = await FormActionExecutionTests.PrepareCaptureAsync(host.Services, tenantId, ownerId,
             [new(FormRuleEvent.Received, [], [new(FormRuleActionKind.BuildPdf)])]);
@@ -234,7 +234,7 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
             .RunAsync(scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, Ct);
     }
 
-    private static Task<int> CountAsync(WebApplicationFactory<Program> host, Guid tenantId, FormActionExecutionState state) =>
+    internal static Task<int> CountAsync(WebApplicationFactory<Program> host, Guid tenantId, FormActionExecutionState state) =>
         InTenantAsync(host, tenantId, sp => Db(sp).Set<FormActionExecution>().CountAsync(row => row.State == state, Ct));
 
     private static Task<int> DueAsync(WebApplicationFactory<Program> host, Guid tenantId) =>
@@ -253,7 +253,7 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
     }
 
     /// <summary>Un PDF lento: tarda en prepararse y anota la respuesta al confirmarse.</summary>
-    private sealed class SlowPdf(ConcurrentQueue<Guid> built) : IFormActionEffect
+    internal sealed class SlowPdf(ConcurrentQueue<Guid> built) : IFormActionEffect
     {
         public FormRuleActionKind Kind => FormRuleActionKind.BuildPdf;
 
