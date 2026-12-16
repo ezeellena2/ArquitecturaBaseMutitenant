@@ -65,20 +65,7 @@ internal static class AssistantChannelProposalPolicy
             }
             else if (item.DefinitionId is not null) return null;
 
-            var used = item.Used?.Where(field => field is not null && candidates.TryGetValue(field.FormId, out var form)
-                && (field.FieldId is null || form.Questions.Any(question => question.FieldId == field.FieldId)))
-                .DistinctBy(field => (field.FormId, field.FieldId)).Select(field => CanonicalLabel(field, candidates[field.FormId])).ToArray() ?? [];
-            IReadOnlyList<StructuredCapturedValue> prefill = [];
-            if (item.DefinitionId is { } target)
-            {
-                var questions = candidates[target].Questions.ToDictionary(question => question.FieldId);
-                prefill = item.Prefill?.Where(value => value is not null && questions.ContainsKey(value.FieldId))
-                    .DistinctBy(value => value.FieldId).Select(value => CleanPrefill(value, questions[value.FieldId].Type))
-                    .OfType<StructuredCapturedValue>().ToArray() ?? [];
-            }
-            var reply = item.Kind == ConversationActionKind.ExactReply && item.CaseId is { } exact
-                ? cases[exact].Action.Text : item.Reply;
-            output.Add(item with { Reply = reply, Used = used, Prefill = prefill });
+            output.Add(CleanAction(item, candidates, cases));
         }
 
         return new ConversationProposal(output, CleanTopic(supplied.MissingForm, turn))
@@ -86,6 +73,26 @@ internal static class AssistantChannelProposalPolicy
             UnansweredTopic = output.Any(action => action.Kind == ConversationActionKind.Handoff)
                 ? CleanTopic(supplied.UnansweredTopic, turn) : null,
         };
+    }
+
+    private static ConversationProposedAction CleanAction(ConversationProposedAction item,
+        Dictionary<Guid, StructuredFormOfferCandidate> candidates,
+        Dictionary<Guid, ConversationAgentCase> cases)
+    {
+        var used = item.Used?.Where(field => field is not null && candidates.TryGetValue(field.FormId, out var form)
+            && (field.FieldId is null || form.Questions.Any(question => question.FieldId == field.FieldId)))
+            .DistinctBy(field => (field.FormId, field.FieldId)).Select(field => CanonicalLabel(field, candidates[field.FormId])).ToArray() ?? [];
+        IReadOnlyList<StructuredCapturedValue> prefill = [];
+        if (item.DefinitionId is { } target)
+        {
+            var questions = candidates[target].Questions.ToDictionary(question => question.FieldId);
+            prefill = item.Prefill?.Where(value => value is not null && questions.ContainsKey(value.FieldId))
+                .DistinctBy(value => value.FieldId).Select(value => CleanPrefill(value, questions[value.FieldId].Type))
+                .OfType<StructuredCapturedValue>().ToArray() ?? [];
+        }
+        var reply = item.Kind == ConversationActionKind.ExactReply && item.CaseId is { } exact
+            ? cases[exact].Action.Text : item.Reply;
+        return item with { Reply = reply, Used = used, Prefill = prefill };
     }
 
     private static StructuredCapturedValue? CleanPrefill(StructuredCapturedValue value, StructuredQuestionType type) =>

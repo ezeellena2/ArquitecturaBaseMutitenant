@@ -46,7 +46,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAttachmentService.cs | AssistantAttachmentService.UploadAsync(Guid, AssistantUploadRequest, CancellationToken) | - | 66
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAuthoringAdmissionPolicy.cs | AssistantAuthoringAdmissionPolicy.ResolveAsync(ExecutionActor, Guid, IReadOnlyList<Guid>, AssistantAuthoringKind?, CancellationToken) | 30 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantChannelProposalPolicy.cs | AssistantChannelProposalPolicy.Parse(string?, ConversationTurn, ConversationAgentConfig) | 35 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConfigurationPolicy.cs | AssistantConfigurationPolicy.ResolveAsync(bool, CancellationToken) | 32 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConversationPolicy.cs | AssistantConversationPolicy.IsAvailableLinkAsync(AssistantLinkResponse, CancellationToken) | 43 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantCostPolicy.cs | AssistantCostPolicy.Calculate(AssistantPriceSnapshot, AssistantCallUsage, bool, bool) | 31 | -
@@ -84,7 +83,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFl
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.cs | WhatsAppFlowBuilder.BuildQuestionControl(StructuredFormQuestion, string, JsonObject, string, int) | - | 132
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.cs | WhatsAppFlowBuilder.BuildRuntimeData(StructuredFormVersion, string, IReadOnlyDictionary<Guid, IReadOnlyList<WhatsAppFlowRuntimeOption>>?) | - | 71
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.cs | WhatsAppFlowBuilder.CheckQuestion(int, StructuredFormQuestion, List<StructuredFormIssue>) | 28 | 63
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowReplyClaimWriter.cs | WhatsAppFlowReplyClaimWriter.WriteClaimAsync(WhatsAppInboundClaim, Guid, WhatsAppLiveNoticeIssuer, CancellationToken) | 48 | 159
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowReplyVerifier.cs | WhatsAppFlowReplyVerifier.Verify(string?, string, string, string, string?, Guid?) | 35 | 89
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowSessionBuilder.cs | WhatsAppFlowSessionBuilder.Build(WhatsAppChat, StructuredRecipient, Guid?, StructuredSendableForm, WhatsAppFlowBindingRow, WhatsAppChannel, string, string?, DateTime, int, DateTime, IReadOnlyList<StructuredCapturedValue>?, Guid?, StructuredDocumentAttachment?, WhatsAppFlowReissue?) | 33 | 127
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFormActionPayloadBuilder.cs | WhatsAppFormActionPayloadBuilder.BuildAsync(StructuredActionMessage, WhatsAppChat, Guid, DateTime, CancellationToken) | 28 | -
@@ -92,7 +90,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFo
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFormSendService.cs | WhatsAppFormSendService.ListFormsAsync(WhatsAppInbox, Guid, WhatsAppSendableFormListRequest, CancellationToken) | - | 73
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppOrganizationInboundWriter.cs | WhatsAppOrganizationInboundWriter.ConsumeAsync(WhatsAppInboundContext, CancellationToken) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppStructuredFormChannel.cs | WhatsAppStructuredFormChannel.ExecuteBindingAsync(WhatsAppFlowBindingRow, string, WhatsAppBuiltFlow, CancellationToken) | 30 | 123
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/WhatsAppModule.cs | WhatsAppModule.AddWhatsAppModule(IServiceCollection) | - | 233
+src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/WhatsAppModule.cs | WhatsAppModule.AddWhatsAppModule(IServiceCollection) | - | 232
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/AuthRegistration.cs | AuthRegistration.AddAuth(IServiceCollection) | - | 62
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/GoogleAccountResolver.cs | GoogleAccountResolver.ResolveAsync(ExternalSignInRequest, ExternalLogin?, PersonalSpaceDraft?, CancellationToken) | - | 77
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/LoginVerifier.cs | LoginVerifier.VerifyAsync(VerifyLoginCodeRequest, LoginCodeDestination, AccessSelectionRequest?, LoginInvitationsContext?, CancellationToken) | 28 | -
@@ -155,7 +153,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/RuntimeRoleValida
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/TenantIsolationModelValidator.cs | TenantIsolationModelValidator.IsKnownGlobal(Type) | 45 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/TenantIsolationModelValidator.cs | TenantIsolationModelValidator.Validate(IReadOnlyModel, IReadOnlyDictionary<Type, string>?) | 32 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Seed/PlatformSeeder.cs | PlatformSeeder.SeedAsync(PlatformOwnerSeed?, ReferenceDataSeedSnapshot, CancellationToken) | 28 | 92
-src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/UnitOfWork.cs | UnitOfWork.ExecuteInTransactionAsync<1>(Func<CancellationToken, Task<TResult>>, CommitPolicy, CancellationToken) | - | 64
 src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuedMessageCatalog.cs | QueuedMessageCatalog..ctor(IEnumerable<IQueuedMessageContributor>, IEnumerable<QueuedMessageListenerRegistration>?, bool) | - | 78
 src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs | QueuesRegistration.AddQueues(IServiceCollection, IConfiguration, IHostEnvironment) | - | 62
 src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobCatalogSync.cs | ScheduledJobCatalogSync.SyncCoreAsync(bool, bool, CancellationToken) | - | 77

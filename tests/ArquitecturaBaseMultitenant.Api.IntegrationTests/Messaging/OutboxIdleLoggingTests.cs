@@ -14,8 +14,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 /// <summary>
 /// Comprueba que un drenaje o un rescate sin mensajes no genere registros informativos en reposo.
 /// </summary>
-[Collection(ApiTestGroup.Name)]
-public sealed class OutboxIdleLoggingTests(ApiFactory factory)
+// Una base propia evita que las altas de otros casos de la colección dejen avisos reales en esta cola vacía.
+public sealed class OutboxIdleLoggingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
     public async Task Empty_drain_and_idle_rescue_do_not_write_information_logs()

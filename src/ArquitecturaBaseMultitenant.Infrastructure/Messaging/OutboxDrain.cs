@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -206,7 +207,7 @@ internal sealed class OutboxDrain(
     internal void NoteScheduledRetry(DateTime dueUtc)
     {
         // Usar la misma precisión que la fecha que devuelve PostgreSQL.
-        dueUtc = dueUtc.AddTicks(-(dueUtc.Ticks % TimeSpan.TicksPerMicrosecond));
+        dueUtc = StoredInstant.Truncate(dueUtc);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         lock (_scheduleLock)
         {

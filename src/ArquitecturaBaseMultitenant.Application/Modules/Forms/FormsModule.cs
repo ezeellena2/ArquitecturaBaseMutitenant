@@ -32,10 +32,7 @@ public static class FormsModule
         services.AddSingleton<IFeatureDefinitionContributor, FormsFeatureDefinitionContributor>();
         services.AddScoped<IModuleCapabilityContributor, FormsCapabilityContributor>();
         services.AddScoped<IModuleLimitContributor, FormsModuleLimitContributor>();
-        services.AddScoped<IModuleActivationObserver, FormsModuleActivationObserver>();
-        services.AddScoped<FormActivationWriter>();
-        services.AddScoped<IFormActivationService, FormActivationService>();
-        services.AddScoped<IQueuedMessageConsumer<ResumeFormActivation>>(provider => provider.GetRequiredService<IFormActivationService>());
+        AddFormActivation(services);
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
         services.AddSingleton<IAuditTextSource, FormsAuditTextSource>();
         services.AddScoped<IFormCatalogService, FormCatalogService>();
@@ -235,5 +232,13 @@ public static class FormsModule
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant,
             FormsMembershipEndParticipant>();
         return services;
+    }
+
+    private static void AddFormActivation(IServiceCollection services)
+    {
+        services.AddScoped<IModuleActivationObserver, FormsModuleActivationObserver>();
+        services.AddScoped<FormActivationWriter>();
+        services.AddScoped<IFormActivationService, FormActivationService>();
+        services.AddScoped<IQueuedMessageConsumer<ResumeFormActivation>>(provider => provider.GetRequiredService<IFormActivationService>());
     }
 }

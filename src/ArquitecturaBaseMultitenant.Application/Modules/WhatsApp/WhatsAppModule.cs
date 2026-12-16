@@ -132,9 +132,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppFlowReplyLossService, WhatsAppFlowReplyLossService>();
         services.AddScoped<IQueuedMessageConsumer<Models.ResendLostFlowReply>>(provider =>
             provider.GetRequiredService<IWhatsAppFlowReplyLossService>());
-        services.AddScoped<IWhatsAppInboundService, WhatsAppInboundService>();
-        services.AddScoped<WhatsAppInboundGuard>();
-        services.AddScoped<WhatsAppInboundRetryWriter>();
+        AddInboundProcessing(services);
         services.AddScoped<ILoginCodeAdmission, WhatsAppCodeQuotaIssuer>();
         services.AddScoped<ILoginCodeChannel, WhatsAppLoginCodeChannel>();
         // Reemplaza la versión apagada del núcleo, que se registra antes con TryAdd (C12 de la E12 y B6 de la E14).
@@ -280,6 +278,13 @@ public static class WhatsAppModule
         services.AddScoped<PersonalWhatsAppChatLinkGuard>();
         services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;
+    }
+
+    private static void AddInboundProcessing(IServiceCollection services)
+    {
+        services.AddScoped<IWhatsAppInboundService, WhatsAppInboundService>();
+        services.AddScoped<WhatsAppInboundGuard>();
+        services.AddScoped<WhatsAppInboundRetryWriter>();
     }
 
     private static void AddTemplateSync(IServiceCollection services)

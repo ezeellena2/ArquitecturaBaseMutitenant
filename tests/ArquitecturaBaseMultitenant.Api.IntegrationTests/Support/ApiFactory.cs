@@ -13,6 +13,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Idempotency;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using Testcontainers.PostgreSql;
 
@@ -214,8 +215,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             }));
         if (OmittedModuleDataSeed is { } omitted)
         {
-            builder.ConfigureTestServices(services => services.Remove(services.Single(registration =>
-                registration.ServiceType == typeof(IModuleDataSeedContributor) && registration.ImplementationType == omitted)));
+            builder.ConfigureTestServices(services =>
+            {
+                services.Remove(services.Single(registration =>
+                    registration.ServiceType == typeof(IModuleDataSeedContributor) && registration.ImplementationType == omitted));
+                // ForMigrationBeforeBankEntities prepara datos para versiones que todavía no tenían la cola outbox.
+                // Mantener las filas de negocio sin generar avisos modernos al crear las cuentas de la prueba.
+                // Los sobres explícitos y las guardas de Down sobre las colas reales siguen intactos.
+                services.AddScoped(_ => new Lazy<IMessageQueue?>(() => null));
+            });
         }
         if (!BackgroundJobs)
         {

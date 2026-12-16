@@ -85,24 +85,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         var waId = PhoneNumber.Create(contact.WaId).Value;
         await chats.LockAsync(channel.Id, waId.Value, ct);
 
-        WhatsAppFlowSession? session = null;
-        if (WhatsAppFlowReplyVerifier.TryExtractFlowToken(rawJson, out var flowToken, out _))
-        {
-            session = await sessions.GetByTokenHashForUpdateAsync(tokens.Hash(flowToken!), ct);
-        }
-
-        WhatsAppChat? sessionChat = null;
-        if (session is not null)
-        {
-            sessionChat = await chats.GetByIdForUpdateAsync(session.ConversationId, ct);
-            if (sessionChat is null || sessionChat.ChannelId != channel.Id
-                || !string.Equals(sessionChat.WaId, waId.Value, StringComparison.Ordinal))
-            {
-                session = null;
-                sessionChat = null;
-            }
-        }
-
+        var (session, sessionChat) = await FindMatchingSessionAsync(rawJson, channel.Id, waId, ct);
         var clampedOccurredAtUtc = message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc;
         var existingChatMessage = await chats.GetByWamidAsync(message.Wamid, ct);
         if (session is null && await FindReceivingSessionAsync(existingChatMessage, ct) is not null)
@@ -118,18 +101,43 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         }
 
         // Sin sesión vigente o cuando llega un segundo nfm_reply con otro wamid sobre una sesión ya consumida: entra como no reconocido.
-        if (session is null
-            || session.LocationState == WhatsAppFlowLocationState.Requested
-            || session.State is not (WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving)
-            || (existingChatMessage is not null && existingChatMessage.ChatId != session.ConversationId)
-            || (session.State == WhatsAppFlowSessionState.Receiving && session.ResponseMessageId != existingChatMessage?.Id)
-            || (session.ResponseMessageId is { } boundMsgId && boundMsgId != existingChatMessage?.Id))
+        if (session is null || !CanAttach(session, existingChatMessage))
         {
             await WriteUnrecognizedReplyAsync(channel, waId, message, existingChatMessage, clampedOccurredAtUtc, nowUtc, liveNotices, ct);
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
-        var effectiveOccurredAtUtc = AlignReplyTimestamp(clampedOccurredAtUtc, session.SentAtUtc, sessionChat!.LastMessageAtUtc);
+        var (chatMessage, effectiveOccurredAtUtc) = await AttachReplyAsync(session, sessionChat!, existingChatMessage,
+            waId, message, clampedOccurredAtUtc, nowUtc, liveNotices, ct);
+        var reply = new AttachedReply(claim, organizationId, channel, message, session, chatMessage, effectiveOccurredAtUtc, nowUtc);
+        return await VerifyReplyAsync(reply, rawJson, inbound, ct);
+    }
+
+    private static bool CanAttach(WhatsAppFlowSession session, WhatsAppChatMessage? existing) =>
+        session.LocationState != WhatsAppFlowLocationState.Requested
+        && session.State is WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving
+        && (existing is null || existing.ChatId == session.ConversationId)
+        && (session.State != WhatsAppFlowSessionState.Receiving || session.ResponseMessageId == existing?.Id)
+        && (session.ResponseMessageId is null || session.ResponseMessageId == existing?.Id);
+
+    private async Task<(WhatsAppFlowSession? Session, WhatsAppChat? Chat)> FindMatchingSessionAsync(
+        string rawJson, Guid channelId, PhoneNumber waId, CancellationToken ct)
+    {
+        if (!WhatsAppFlowReplyVerifier.TryExtractFlowToken(rawJson, out var flowToken, out _)) return (null, null);
+        var session = await sessions.GetByTokenHashForUpdateAsync(tokens.Hash(flowToken!), ct);
+        if (session is null) return (null, null);
+        var chat = await chats.GetByIdForUpdateAsync(session.ConversationId, ct);
+        if (chat is null || chat.ChannelId != channelId || !string.Equals(chat.WaId, waId.Value, StringComparison.Ordinal))
+            return (null, null);
+        return (session, chat);
+    }
+
+    private async Task<(WhatsAppChatMessage Message, DateTime OccurredAtUtc)> AttachReplyAsync(
+        WhatsAppFlowSession session, WhatsAppChat sessionChat, WhatsAppChatMessage? existingChatMessage,
+        PhoneNumber waId, WhatsAppMessage message, DateTime clampedOccurredAtUtc, DateTime nowUtc,
+        WhatsAppLiveNoticeIssuer liveNotices, CancellationToken ct)
+    {
+        var effectiveOccurredAtUtc = AlignReplyTimestamp(clampedOccurredAtUtc, session.SentAtUtc, sessionChat.LastMessageAtUtc);
 
         if (session.Inbox == WhatsAppInbox.Customers)
         {
@@ -152,6 +160,17 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         session.AttachResponse(chatMessage.Id);
         await liveNotices.OrganizationAsync([sessionChat.Id], ct);
 
+        return (chatMessage, effectiveOccurredAtUtc);
+    }
+
+    private sealed record AttachedReply(
+        WhatsAppInboundClaim Claim, Guid OrganizationId, WhatsAppInboundChannel Channel, WhatsAppMessage Message,
+        WhatsAppFlowSession Session, WhatsAppChatMessage ChatMessage, DateTime EffectiveOccurredAtUtc, DateTime NowUtc);
+
+    private async Task<Result<WhatsAppFlowReplyClaimResult>> VerifyReplyAsync(
+        AttachedReply reply, string rawJson, WhatsAppInboundRetryWriter inbound, CancellationToken ct)
+    {
+        var (claim, organizationId, _, message, session, chatMessage, _, nowUtc) = reply;
         // El vencimiento siempre compara la hora firmada por Meta contra ExpiresAtUtc (§6.7 y §14).
         if (message.OccurredAtUtc > session.ExpiresAtUtc)
         {
@@ -208,6 +227,12 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
+        return PrepareCapture(reply, verification);
+    }
+
+    private Result<WhatsAppFlowReplyClaimResult> PrepareCapture(AttachedReply reply, WhatsAppFlowReplyVerification verification)
+    {
+        var (claim, organizationId, channel, message, session, chatMessage, effectiveOccurredAtUtc, nowUtc) = reply;
         var capturedValues = verification.Values!;
         if (session.LocationState == WhatsAppFlowLocationState.Received)
         {
@@ -227,7 +252,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             claim,
             organizationId,
             session.Id,
-            sessionChat.Id,
+            session.ConversationId,
             chatMessage.Id,
             effectiveOccurredAtUtc,
             message.OriginalUserId,

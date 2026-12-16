@@ -103,6 +103,7 @@ public sealed class DispatchMessageReaderTests(ApiFactory factory)
             fields[parameter.Name!] = parameter.ParameterType switch
             {
                 var t when t == typeof(Guid) => Guid.NewGuid(),
+                var t when t == typeof(Guid?) => null,
                 var t when t == typeof(IReadOnlyList<Guid>) => new[] { Guid.NewGuid() },
                 var t when t == typeof(DateTime) => new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc),
                 _ => throw new InvalidOperationException($"{type.Name}.{parameter.Name}")
