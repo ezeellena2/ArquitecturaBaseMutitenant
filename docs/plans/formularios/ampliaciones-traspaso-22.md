@@ -1,6 +1,6 @@
 # Ampliaciones del traspaso 22 · spec complementaria
 
-**Estado:** pendiente · Ocho decisiones de producto aprobadas el 16/12/2026. Falta implementar y verificar cada una en su entrega. Esta spec complementa los contratos de las áreas existentes, sin constituir una etapa. [Hoja de ruta](../2026-09-27-plan-de-desarrollo.md) · [Decisiones 317–324](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22).
+**Estado:** pendiente · Producto y [diseño](#diseño-aprobado-del-traspaso-22) aprobados el 16/12/2026. Falta implementar y verificar cada una en su entrega. Esta spec complementa los contratos de las áreas existentes, sin constituir una etapa. [Hoja de ruta](../2026-09-27-plan-de-desarrollo.md) · [Decisiones 317–324](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22).
 
 ## Qué leer ✓
 
@@ -52,11 +52,24 @@ KAN-664 no requiere extraer metadatos, conservar EXIF ni adquirir nuevos datos p
 
 ## Pantallas ✓
 
-Usar [el lienzo versionado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/e3da0f55/docs/design/lienzo), Tinta compacta y componentes compartidos. Conservar los pares de escritorio y teléfono de FRM-Editor, FRM-Catalogos, FRM-Respuestas, WA-Chats y BX-Conexion. La aprobación de producto no aprueba tableros nuevos.
+### Diseño aprobado del traspaso 22
 
-- En el editor y publicación mostrar modos, incompatibilidades y continuidad al republicar. En WA-Chats preparar franja, detalle, pausa y descarte, revisión al reactivar, ventana cerrada y previsualización de plantilla. En el agente integrar el límite con los existentes.
-- En catálogos incluir motivo accesible del bloqueo, confirmación y conflicto. En el visor validar el rótulo al navegar entre fotos. En BX mostrar empresa o alcance general en lista, edición, prueba y suspensión. Respetar el selector de túnel aprobado.
-- En configuración de IA mostrar capacidades, prueba, cambio de clave y recuperación. En Plataforma preparar lista y detalle de tareas, programación, historial y confirmación independiente. Completar los estados faltantes con Diseño antes de programar. Sin alterar las 61 pantallas aprobadas del Centro.
+**Aprobación del usuario · 16/12/2026.** Los [32 tableros del manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f434fe936b75d4363d041e8bd2d4a862a6ef5eb7/docs/design/estudio/T22-Modalidad/canvas.json) corresponden al [corte presentado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/a5dd2f524cbe15ab0df2e822d2bcc8593c8f4b0c/docs/design/estudio/T22-Modalidad). Son 16 pares de escritorio y teléfono en Genérico, Nexobyte, Tower Travel y Del Sud, con 128 combinaciones de tablero y marca. Cada ID de la tabla incluye su par con prefijo `M-`. La revisión de cada uno figura en `controles.*.revisiones`.
+
+Los [16 recorridos de Diseño](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/f434fe936b75d4363d041e8bd2d4a862a6ef5eb7/docs/design/recorridos) tienen 64 pasos. Para cada decisión usar `traspaso22-<número>-escritorio.json` y `traspaso22-<número>-telefono.json`. Los números identifican decisiones, sin crear etapas. Conservar [el lienzo versionado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/e3da0f55/docs/design/lienzo) para el resto de cada pantalla. Aplicar Tinta compacta y los componentes propios.
+
+| Decisión | Tableros aprobados | Qué contrastar al implementar |
+|---|---|---|
+| 317 · Formularios y WhatsApp | `T22-Modalidad`, `T22-Participante`, `T22-Carga`, `T22-Limites` | Modo, compatibilidad y publicación por versión. Contacto sin navegación interna, corrección, adjuntos y confirmación única del resumen vigente. Franja en Chats, lectura restringida, pausa y descarte. En Límites, ubicar junto a los demás topes el de mensajes de la persona por carga y comprobar la derivación. |
+| 318 · Asistente | `T22-Proveedor`, `T22-Modelos` | Credencial propia o de Plataforma, cambio de destino, capacidades, prueba de herramientas, costo e incertidumbre. Personal solo recibe la oferta habilitada. |
+| 319 · E10 | `T22-Tareas`, `T22-Horario` | Lista, programación, permisos independientes, historial y confirmación para ejecutar. Separar aceptación de resultado y contemplar coincidencias de horario. |
+| 320 · Catálogos | `T22-Catalogos` | Acción en el menú, motivo accesible sin revelar dependencias privadas, cantidad de opciones propias, confirmación y uso concurrente. |
+| 321 · WhatsApp | `T22-Plantilla` | Retomar o enviar el Flow exacto. Revisar destinatario, número, idioma, vista previa y costo. Conservar el borrador si se cierra la ventana. |
+| 322 · KAN-784 en KAN-477 | `T22-Bases`, `T22-Conexion`, `T22-Asistencia` | Mantener el selector BX de túnel. Mostrar alcance en lista, edición, prueba y asistencia. Verificar cambio de empresa, suspensión y resultados antiguos. |
+| 323 · KAN-825 | `T22-Reactivar`, `T22-Pendientes` | Módulos refleja el derecho efectivo. La bandeja autorizada resuelve entradas anteriores vigentes. Distinguir vencimiento, resolución concurrente y entrega incierta. |
+| 324 · KAN-664 | `T22-Visor` | Fecha de respuesta en ambas vistas y al cambiar de foto. Cubrir borrador, zona, ausencia de dato y captura solo con fuente fiable. |
+
+Son ejemplos los datos, importes, nombres de pilotos, horarios y topes. Las copias locales y revisiones posteriores quedan fuera de este alcance. Si cambia una fuente o el tema, comparar con la revisión aprobada y presentar solo las diferencias visuales que correspondan. Se conservan Soporte, los 61 diseños del Centro y los demás tableros de Módulos.
 
 ## Contrato ✓
 
@@ -141,6 +154,6 @@ No se incorpora prellenado automático de bloques, proveedores arbitrarios, SQL 
 
 ## Cómo se cierra ✓
 
-Cada dueño verifica contrato, aislamiento en dos organizaciones y dos empresas, cambio a Personal, revocación con trabajo en vuelo, apagado y retiro del módulo. Probar competencia de dos copias, fallo parcial de Redis, versiones simultáneas, traslado y recuperación por efecto. Comprobar 404 ajeno y 403 por permiso insuficiente. Medir consultas y consumo en reposo. Para interfaz, teclado, lector, teléfono, escritorio, ambos idiomas, vacío, fallo, reintento y conflicto sin perder el borrador.
+Cada dueño verifica contrato, aislamiento en dos organizaciones y dos empresas, cambio a Personal, revocación con trabajo en vuelo, apagado y retiro del módulo. Probar competencia de dos copias, fallo parcial de Redis, versiones simultáneas, traslado y recuperación por efecto. Comprobar 404 ajeno y 403 por permiso insuficiente. Medir consultas y consumo en reposo. Para interfaz, contrastar las vistas de la entrega con las cuatro marcas a 1440 y 390, comprobar 768 y 320, teclado, lector, ambos idiomas, vacío, fallo, reintento y conflicto sin perder el borrador. La aprobación visual no certifica las traducciones, los proveedores ni la implementación.
 
 Actualizar ficha, matriz, manual y casos del área al implementar. Ejecutar la integración de Meta y de IA solo con autorización y en el hito correspondiente. Los dobles no certifican el proveedor real. Registrar el cierre en la entrega responsable sin repetir verificaciones del bloque anterior.

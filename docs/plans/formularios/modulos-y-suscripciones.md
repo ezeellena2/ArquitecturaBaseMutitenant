@@ -154,6 +154,8 @@ Van a cada persona activa con `modules.manage` en la organización y con el corr
 
 ## Pantallas ✓
 
+**KAN-825.** El 16/12/2026 se aprobaron los [pares T22-Reactivar y T22-Pendientes](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) en las cuatro marcas. El primero informa la disponibilidad efectiva y el segundo corresponde a la bandeja autorizada de WhatsApp. Esta aprobación se limita a la decisión 323.
+
 **Aprobados** por el usuario el 2026-11-24, en su lienzo aparte (v4, página «Módulos y suscripciones», con su índice `Indice-modulos`), porque el principal no tiene lugar: lo abre la tarjeta «Contrata módulos» del índice del lienzo v183, y la guía los recorre en el capítulo del mismo nombre. Cada uno lleva su teléfono a 390 px (`M-`), salvo `Mensajes-Modulos`, y estos estados: cargando, vacío, error con «Reintentar», sin permiso, un módulo suspendido y, en Plataforma, una organización suspendida o cerrada. Valen las de toda la app (160 a 164, 173 a 175, 180, 261 a 264 y 269): las acciones de una fila van en su ⋮. Los tableros fijan además que «Suscribirme» también va en el ⋮, que el detalle de un estado (hasta cuándo, el próximo cobro o el motivo de un rechazo) va en su (i), y que el pedido de una organización cerrada muestra Aprobar y Rechazar apagados, con su motivo. Los precios que muestran son de ejemplo.
 
 | Tablero | Qué muestra |
@@ -238,6 +240,6 @@ Dos hitos según el plan MS. Al revisar y verificar incluir:
 - K0 documenta las dependencias de E10-H, mensajería y calificación de proveedor. Para la galería definitiva se aprueban las nuevas variantes del Estudio. La aprobación de las siete decisiones ya está registrada.
 
 - La E25 y las Costuras de módulos, cerradas.
-- Los tableros de «Pantallas», aprobados el 2026-11-24.
+- Los tableros de «Pantallas» del 24/11/2026 y la ampliación de KAN-825 del 16/12/2026.
 - Una cuenta de Mercado Pago de la plataforma con su entorno de prueba, que abre el usuario, y una URL pública para el webhook (el túnel, en desarrollo).
 - Las seis plantillas, mandadas a Meta al empezar.

@@ -182,7 +182,7 @@ Las tareas de datos, permisos, efectos fuera del sistema y aislamiento (B1 a B5)
 
 ## 12. Tableros aprobados
 
-El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e3da0f55/docs/design/lienzo/canvas-bx.json#L186) resolvió la elección del modo. La organización elige en BX-Conexion y el túnel de Plataforma se muestra deshabilitado con el motivo si no está habilitado para esa organización. Mantener los pares de escritorio y teléfono. Tras K0, contrastar BX-Probar con los nuevos resultados de identidad y visibilidad y completar únicamente estados que falten.
+El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e3da0f55/docs/design/lienzo/canvas-bx.json#L186) resolvió la elección del modo. La organización elige en BX-Conexion y el túnel de Plataforma se muestra deshabilitado con el motivo si no está habilitado para esa organización. Mantener los pares de escritorio y teléfono. Para KAN-784 se suman los [pares aprobados de la decisión 322](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) del 16/12/2026. Usar `T22-Bases` en la lista, `T22-Conexion` para alcance, prueba y suspensión, y `T22-Asistencia` para el operador autorizado. Tras K0, contrastar identidad y visibilidad con BX-Probar y estas vistas. Presentar solo diferencias nuevas.
 
 - `/org/configuracion` › Bases externas:
   - lista vacía y con datos;

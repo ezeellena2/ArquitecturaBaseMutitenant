@@ -198,7 +198,7 @@ El panel, la distribución automática y las mudanzas sin interrupción quedan p
 
 ## Operación y pruebas reales
 
-**Antes de promover.** Cruzar [reposo y recuperación](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación) con [Auditoría](2026-12-16-auditoria-tecnica.md) y KAN-850, 853–857. Medir consultas por rol, memoria, consumo de Redis, conexiones, logs y trazas sin usuario, con SSE abierto y con carga. Separar costos por réplica y por destino de los costos por operación. Probar registro de recurrentes con bloqueo abandonado y arranque sin servidor de trabajos. El estado de preparación exige registro correcto donde corresponde. El panel técnico sigue de solo lectura. La [gestión funcional de Plataforma](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) está aprobada. K1 fija la lista de tareas configurables y sus permisos. B5 cubre programación, ejecución, registro y recuperación. F4 incorpora lista, detalle, edición y confirmación conforme al tablero local que se apruebe. I1 comprueba competencia entre copias y continuidad con el panel técnico en lectura.
+**Antes de promover.** Cruzar [reposo y recuperación](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación) con [Auditoría](2026-12-16-auditoria-tecnica.md) y KAN-850, 853–857. Medir consultas por rol, memoria, consumo de Redis, conexiones, logs y trazas sin usuario, con SSE abierto y con carga. Separar costos por réplica y por destino de los costos por operación. Probar registro de recurrentes con bloqueo abandonado y arranque sin servidor de trabajos. El estado de preparación exige registro correcto donde corresponde. El panel técnico sigue de solo lectura. La [gestión funcional de Plataforma](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) está aprobada. K1 fija la lista de tareas configurables y sus permisos. B5 cubre programación, ejecución, registro y recuperación. F4 incorpora lista, detalle, edición y confirmación según los [pares aprobados T22-Tareas y T22-Horario](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22). I1 comprueba competencia entre copias y continuidad con el panel técnico en lectura.
 
 En I1 conservar KAN-654. Sumar al piloto autorizado los estados de KAN-810 y la recuperación del mismo envío de KAN-667. Validar plantilla exacta de Flow y carga conversacional cuando estén implementadas. Si llegan después de I1, aplicar esos casos al habilitar el canal. Ningún doble equivale a entrega real.
 
@@ -212,6 +212,8 @@ Completar [Despliegue](../despliegue/azure.md) con los comandos concretos de P1�
 - **Prueba.** Ensayo de backup/restore y checklist de lanzamiento en I1; detector en 0. Guardas de configuración/contrato cubren lo ejecutable; no tests que comparen párrafos
 
 ### F4 · Preparar el recorrido de las pantallas
+
+Para la decisión 319 usar `traspaso22-319-escritorio.json` y `traspaso22-319-telefono.json` en las cuatro marcas. Cubrir permisos de consulta, programación y ejecución por separado, cambios de horario, confirmación, historial y resultado incierto.
 
 MSW, e2e, captura/galería y recorrido E10, documentación de la conducta cambiada
 
@@ -246,7 +248,7 @@ Leer este plan y sus cuatro anexos antes de programar. Seguir las reglas de cada
 
 - **Coordinación.** Resolver H01, publicar K1 en ambos repos, coordinar back y front, registrar los cortes y reunir las cuentas para I1.
 - **Back.** Implementar B1–B12 y H02–H10 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
-- **Front.** Regenerar tipos tras K1. Cubrir F1–F4, F6, F7 y los errores de E10-H. Mantener la sesión como prueba de identidad, sin historial nuevo ni URL pública. Usar los tableros aprobados de Cuenta, M-Cuenta y Mensajes. Pedir a Diseño los estados faltantes.
+- **Front.** Regenerar tipos tras K1. Cubrir F1–F4, F6, F7 y los errores de E10-H. Mantener la sesión como prueba de identidad, sin historial nuevo ni URL pública. Usar los tableros aprobados de Cuenta, M-Cuenta y Mensajes. Para tareas usar los tableros aprobados de F4. Presentar a Diseño solo estados nuevos que no estén cubiertos.
 
 ## Relación con otras etapas
 

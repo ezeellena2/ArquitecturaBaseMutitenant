@@ -19,7 +19,7 @@ K0 verifica antecedentes. K1 fija contrato compartido y entrega B1. Desde entonc
 | [E10 mensajería](2026-12-15-etapa-10-mensajeria.md) | Comprobar transporte activo por familia, versión y generación. Registrar ruta RabbitMQ por contrato, agenda, cuarentena, rescate y acuse. | No proyectar una validación local como corte en Azure. Bloquear el traspaso de familias sin recuperación reproducible. |
 | [Proveedor de prueba](https://ezequielellena0003.atlassian.net/browse/KAN-789) | Aplicar la tabla K0 de la matriz. Validar la modalidad individual, programación, pagos, rechazo, cambio de tarjeta, precio, firma, cuenta y cancelación. | Documentar evidencia y diferencias sin secretos. Una hipótesis fallida impide habilitar esa modalidad. Sin proveedor real usar dobles solo para el circuito local. |
 | Meta y facturación | Comprobar remitente, seis plantillas por idioma y clasificación de los ocho hechos. Confirmar restricción Real. | Solicitar operación con proveedor únicamente al ejecutar con autorización. ARCA real queda en KAN-802. |
-| Diseño | Revisar las 13 parejas en cuatro marcas. Confirmar por tablero y variante. | Conservar los originales. Llevar al contrato todo cambio visible aprobado. |
+| Diseño | Revisar las 13 parejas propias en cuatro marcas. KAN-825 ya cuenta con los [dos pares aprobados de la decisión 323](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22). | Conservar los originales. Llevar al contrato todo cambio visible aprobado. |
 | Arnés | `alinear-etapas --detectar` no reconoce esta clave comercial. `leerSpec` debe resolver principal y tres partes. | K0 agrega detección y prueba de regresión de MS en alineación, conformidad, etapa, cierre y recorrido. Probar ausencia intencional de una parte, una ruta y un tablero. N0 conserva sus propias claves N. |
 
 ### Cambios al contrato
@@ -75,7 +75,7 @@ Los caminos de producción, referencias y pruebas dirigidas de cada fila están 
 | Tarea | Destino y referencia de Pasos | Prueba adicional |
 | --- | --- | --- |
 | F1 · K1 | Clientes Business y Platform desde contratos, patrón de recuperaciones | Esquemas estrictos, lector transitorio, `Money`, 422 y clave conservada al reintentar. |
-| F2 R · F1 | `ModulesPage.tsx`, navegación y permisos | Uso, obligación y oferta independientes. Menú, URL, sesión cambiada y baja tras retiro. |
+| F2 R · F1 | `ModulesPage.tsx`, navegación y permisos | Uso, obligación y oferta independientes. Menú, URL, sesión cambiada y baja tras retiro. KAN-825 muestra la reactivación y abre la revisión solo con permiso de bandeja. |
 | F3 R · F2 | Diálogos y adaptador de propuesta según Usuarios | D1, D3, D6 y D7. Confirmación, foco, pedido obsoleto, archivo de otro administrador y eliminación en curso. |
 | F4 R · F1/F2 | `SubscribePage.tsx`, origen del SDK según `embeddedSignup.ts` | Consentimiento vacío, token de un uso, importe nuevo, pendiente tras recarga y cierre del formulario. |
 | F5 R · F1 | Catálogo, ficha y precio según legales | Fechas límite, activación parcial y cuota con aumento diferido. |
@@ -104,7 +104,7 @@ Antes de cerrar actualizar fichas, manuales es/en cuando correspondan, soporte o
 2. Con proveedor falso, alta en prueba, cambio de precio, rechazo, recuperación, tarjeta, baja, recontratación y acuse del contrato anterior. Conciliar después de restaurar y acreditar un solo derecho por período.
 3. Ensayar corte parcial de Redis, pérdida de una réplica y pérdida total del broker. Conservar entrega aceptada, recuperar pendiente e investigar incierta. Medir reposo sin sondeo. Simular traslado durante exportación y disputa en primer lote.
 4. En entorno de prueba autorizado ejecutar la matriz K0, plantillas y canales permitidos. Registrar qué se observó y qué queda fuera del simulador. Real sigue cerrado.
-5. Galería y recorrido del [diseño](2026-12-16-modulos-diseno.md). Verificar controles de accesibilidad, 320, 390, 768 y 1440, textos largos, ambos idiomas y cuatro marcas. Verificación del diseño y de la implementación son hitos distintos.
+5. Galería y recorrido del [diseño](2026-12-16-modulos-diseno.md). Verificar controles de accesibilidad, 320, 390, 768 y 1440, textos largos, ambos idiomas y cuatro marcas. Para KAN-825 recorrer `T22-Reactivar` y `T22-Pendientes` en ambos tamaños. Verificación del diseño y de la implementación son hitos distintos.
 6. Entregar a N0 identidad, revisión, política del efecto, vigencia, anulación, canal activo, permisos y procedimiento de rescate. Confirmar que E10 y MS cumplieron las condiciones de la hoja de ruta antes de arrancar N0.
 
 ## Para decidir con el usuario

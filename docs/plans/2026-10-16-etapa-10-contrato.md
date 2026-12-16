@@ -38,7 +38,7 @@ Decisiones técnicas: nuevo puerto neutral `IAccountDataExportSource` en Applica
 
 ### Tareas configurables de Plataforma
 
-[Decisión 319](2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22) · K1, B5, F4 e I1 de [E10](2026-10-16-etapa-10-despliegue.md). Conservar el panel técnico de solo lectura. En Configuración de Plataforma ofrecer únicamente los trabajos que el registro declare configurables, con operaciones y frecuencias permitidas por tarea. Sin invocación arbitraria por nombre, código o parámetros libres. Las obligaciones de seguridad, retención, recuperación y conciliación no se pueden anular. Los horarios propios de una organización siguen en su módulo.
+[Decisión 319](2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22) · K1, B5, F4 e I1 de [E10](2026-10-16-etapa-10-despliegue.md). [Diseño aprobado de la decisión 319](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) en `T22-Tareas` y `T22-Horario` con sus pares móviles. Conservar el panel técnico de solo lectura. En Configuración de Plataforma ofrecer únicamente los trabajos que el registro declare configurables, con operaciones y frecuencias permitidas por tarea. Sin invocación arbitraria por nombre, código o parámetros libres. Las obligaciones de seguridad, retención, recuperación y conciliación no se pueden anular. Los horarios propios de una organización siguen en su módulo.
 
 Contrato previsto bajo `/api/platform/scheduled-jobs`, con acceso exclusivo de operador y permisos individuales separados para consultar, administrar y ejecutar. Declararlos en catálogo, traducciones y contrato. No usar roles de organización.
 

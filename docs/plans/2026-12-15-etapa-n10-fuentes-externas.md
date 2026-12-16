@@ -116,7 +116,7 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 
 ## Verificación de la etapa n10-fuentes-externas
 
-Dentro de AV-10B, B6 y B10, probar [KAN-784](2026-12-07-bases-externas-por-tunel.md#kan-784--alcance-por-empresa) con conexión general y de empresa. Retirar Sur mientras se lee la segunda página. Sin avisos, avance de posición ni acceso a la copia local de Sur desde Norte. La otra empresa continúa. Si el conector no está disponible, ejecutar el contrato con dobles y reservar el ensayo integrado a su entrega.
+En AV-10B, tomar como referencia de alcance y suspensión los [pares aprobados T22-Bases y T22-Conexion](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) de KAN-477. Dentro de B6 y B10, probar [KAN-784](2026-12-07-bases-externas-por-tunel.md#kan-784--alcance-por-empresa) con conexión general y de empresa. Retirar Sur mientras se lee la segunda página. Sin avisos, avance de posición ni acceso a la copia local de Sur desde Norte. La otra empresa continúa. Si el conector no está disponible, ejecutar el contrato con dobles y reservar el ensayo integrado a su entrega.
 
 Cruzar AV-10A, AV-10B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 

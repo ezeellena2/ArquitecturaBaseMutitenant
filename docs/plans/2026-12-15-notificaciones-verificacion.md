@@ -43,7 +43,7 @@ La carga siguiente es sintética. Los límites de negocio se leen del panel de P
 
 ### Variantes de los casos existentes del traspaso 22
 
-Sin cambiar los 27 casos ni los tableros, aplicar estas variantes en las tareas dueñas. La [comparación de SSE](2026-12-16-traspaso-22.md#redis-y-sse) aporta antecedentes. C8 de origen no es una dependencia.
+Conservar los 27 casos y los 61 diseños del Centro. Para los cruces con otras áreas usar los [tableros aprobados del traspaso 22](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) como referencia de esas áreas. Aplicar las variantes en las tareas dueñas. La [comparación de SSE](2026-12-16-traspaso-22.md#redis-y-sse) aporta antecedentes. C8 de origen no es una dependencia.
 
 - **N0–N2.** Dos pestañas y dos réplicas. Perder una publicación, caer Redis, recibir 429 y cambiar de acceso durante la reconexión. Contar relecturas por tema. Al volver, solo datos vigentes y autorizados. Una lectura no confirma una tarea. Una credencial técnica no consume novedades de una persona.
 - **N3–N8.** Combinar correo aceptado, WhatsApp incierto y bandeja disponible. Reentregar el turno durante un traslado y revocar una plantilla o el consentimiento antes de la salida. Recuperar por destino sin repetir correo ni sustituir plantilla por texto libre. Separar emisor de Plataforma, organización, empresa y destinatario B2C. En AV-07A distinguir revisión humana de KAN-825, plantilla de Flow y difusión. Reservar para Soporte sus episodios y reingreso [D1–D5](formularios/soporte.md).

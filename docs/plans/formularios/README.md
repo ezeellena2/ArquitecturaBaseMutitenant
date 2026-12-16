@@ -2,7 +2,7 @@
 
 Cada etapa del bloque tiene acá su spec, y todas van hacia el mismo [formato](plantilla.md): qué leer, pantallas, contrato, datos, pasos, qué verificar al arrancar y cómo se cierra. Las decisiones de producto están en la [§5 de la hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), y el alcance de cada etapa, en su §3. Se escriben antes de programar, para que al programar no haya que pensar de nuevo.
 
-La [spec complementaria del traspaso 22](ampliaciones-traspaso-22.md) distribuye las decisiones 317–324 entre las áreas y planes existentes. Las verificaciones de E12–E25 siguen referidas al alcance original.
+La [spec complementaria del traspaso 22](ampliaciones-traspaso-22.md) distribuye las decisiones 317–324 entre las áreas y planes existentes. La [matriz de diseño aprobada](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) vincula los 16 pares de escritorio y teléfono con sus recorridos en las cuatro marcas. Las verificaciones de E12–E25 siguen referidas al alcance original.
 
 **Soporte · clave `soporte`.** Una etapa independiente después de N0–N12, antes de ARCA. [Spec y 36 tableros aprobados](soporte.md) · [H1–H9 y X1–X5](soporte-parte-contratos-y-pruebas.md) · [Matriz y auditoría](soporte-parte-matriz-y-auditoria.md) · [Plan S1–S7](../2026-12-16-etapa-soporte.md). El descubrimiento automático de esta clave queda en K0. Hasta acreditarlo, verificar manualmente los siete recorridos funcionales y las 28 guías de Diseño.
 
