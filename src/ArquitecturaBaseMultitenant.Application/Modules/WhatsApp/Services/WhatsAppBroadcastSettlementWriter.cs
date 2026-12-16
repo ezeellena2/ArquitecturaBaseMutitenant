@@ -96,6 +96,6 @@ internal sealed class WhatsAppBroadcastSettlementWriter(IWhatsAppBroadcastReposi
     private static bool AwaitingAcceptance(WhatsAppBroadcastRecipient recipient) =>
         recipient.Status == WhatsAppRecipientStatus.Queued || recipient.Status == WhatsAppRecipientStatus.Sent && recipient.QueuedAtUtc is null;
 
-    private WhatsAppConsolidatedOutcome Outcome(WhatsAppBroadcastDelivery row) =>
+    private WhatsAppConsolidatedOutcome Outcome(WhatsAppBroadcastDeliveryRow row) =>
         WhatsAppConsolidatedOutcome.FromOutbox(row.Status, row.LastErrorCode, row.SentAtUtc ?? clock.GetUtcNow().UtcDateTime);
 }

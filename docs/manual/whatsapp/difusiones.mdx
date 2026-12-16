@@ -34,6 +34,8 @@ icon: "megaphone"
   </Step>
   <Step title="Revisá y confirmá">
     La **Vista previa** muestra el mensaje con el botón **No recibir más**, la cantidad de contactos y el costo estimado. Tocá **Revisar programación**, verificá las dos horas y confirmá.
+
+    Si el cierre coincide con el inicio, es anterior o supera el máximo, vas a ver un aviso en **Enviar hasta**. Corregí la hora y volvé a tocar **Revisar programación**. La difusión se programa cuando confirmás.
   </Step>
 </Steps>
 
@@ -49,6 +51,12 @@ Si querés continuar, tocá **Reprogramar pendientes**, elegí un inicio futuro 
 
 <Frame caption="Revisá el inicio, el cierre y el máximo permitido antes de confirmar.">
   <img src="/manual/whatsapp/img/difusiones-reprogramar.jpg" alt="Reprogramación de 18 pendientes de una difusión vencida, con horario de Buenos Aires." />
+</Frame>
+
+Antes de confirmar, comprobá la cantidad de pendientes y la zona horaria. Con **Volver** podés corregir el horario sin reprogramar.
+
+<Frame caption="La confirmación incluye solo los contactos pendientes.">
+  <img src="/manual/whatsapp/img/difusiones-confirmar.jpg" alt="Confirmación de 18 pendientes con inicio a las 9 y cierre a las 11, hora de Buenos Aires." />
 </Frame>
 
 ## Comportamientos no obvios
@@ -86,6 +94,8 @@ Si querés continuar, tocá **Reprogramar pendientes**, elegí un inicio futuro 
 | «Sin tarifa disponible» | No hay tarifas de Meta cargadas para estimar el costo: avisale a Plataforma. |
 
 ## Para probar
+
+En **Nueva difusión**, elegí **Programar** y poné la misma hora en los dos campos. Tocá **Revisar programación**. Verificá que el aviso aparezca junto al cierre y que no se abra la confirmación. Elegí un horario posterior dentro del plazo y comprobá que ahora puedas revisar los datos.
 
 En el entorno de prueba, dejá vencer una difusión con mensajes pendientes. Comprobá que quede **Pausada por vencimiento** al volver a abrirla. Elegí **Reprogramar pendientes** y probá un cierre igual al inicio. La pantalla debe impedir la confirmación. Corregí la hora y comprobá que los mensajes aceptados o en revisión queden fuera de la nueva programación.
 

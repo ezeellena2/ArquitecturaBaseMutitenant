@@ -18,7 +18,8 @@ public sealed class CapabilityCoverageTests
 
         Assert.NotEmpty(covered);
         var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes())
-            .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes()).ToHashSet(Routes);
+            .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes())
+            .Append("POST api/organization/whatsapp/broadcasts/{id}/reschedule").ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions.Keys, Routes));
         Assert.True(exemptions.Keys.Except(httpOnlyRoutes, Routes).Count() <= 105,
             "The historical MCP exception list may only shrink.");

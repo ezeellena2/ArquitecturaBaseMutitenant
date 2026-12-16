@@ -54,7 +54,7 @@ internal sealed class WhatsAppBroadcastDeliveryService(IWhatsAppBroadcastReposit
         campaign.WindowStartUtc <= nowUtc && (campaign.Status == WhatsAppBroadcastStatus.Sending
             || campaign.Status == WhatsAppBroadcastStatus.Sent && campaign.ScheduleRevision == 0);
 
-    private static bool MatchesReservation(WhatsAppBroadcastDelivery row, WhatsAppBroadcast campaign, WhatsAppOutboundMessage message)
+    private static bool MatchesReservation(WhatsAppBroadcastDeliveryRow row, WhatsAppBroadcast campaign, WhatsAppOutboundMessage message)
     {
         var legacy = row.RecipientStatus == WhatsAppRecipientStatus.Sent && row.QueuedAtUtc is null && row.ScheduleRevision == 0;
         return row.BroadcastId == campaign.Id && row.WaId == message.To && row.ScheduleRevision == campaign.ScheduleRevision

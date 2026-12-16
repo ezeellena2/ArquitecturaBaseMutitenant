@@ -88,6 +88,7 @@ POST api/organization/settings/domains	KAN-334: nivelación de Configuración, D
 POST api/organization/settings/domains/{domainid}/verify	KAN-334: nivelación de Configuración, Dominios y Página pública.
 POST api/organization/whatsapp/broadcasts	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/broadcasts/{id}/cancel	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/broadcasts/{id}/reschedule	La nueva ventana requiere que el operador revise y confirme la audiencia pendiente y el plazo en Difusiones, como el resto de envíos de KAN-334.
 POST api/organization/whatsapp/broadcasts/{id}/resume	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/contacts/import	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/contacts/import/preview	Exclusión: operación auxiliar de previsualización o validación de la pantalla.

@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 
 /// <summary>La correlación vigente en la organización. Una reserva vencida no acredita que el transporte no salió.</summary>
-public sealed record WhatsAppBroadcastDelivery(Guid OutboxMessageId, Guid BroadcastId, Guid CustomerId, string WaId,
+public sealed record WhatsAppBroadcastDeliveryRow(Guid OutboxMessageId, Guid BroadcastId, Guid CustomerId, string WaId,
     WhatsAppRecipientStatus RecipientStatus, int ScheduleRevision, DateTime? QueuedAtUtc, OutboxStatus Status,
     DateTime? NextAttemptAtUtc, Guid? LeaseId, DateTime? LeaseExpiresAtUtc, DateTime? DiscardAfterUtc, DateTime? SentAtUtc,
     string? LastErrorCode);

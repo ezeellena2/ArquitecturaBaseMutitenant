@@ -11,10 +11,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 internal sealed class WhatsAppBroadcastDeliveryReader(ApplicationDbContext context, ITenantContext tenant)
     : IWhatsAppBroadcastDeliveryReader
 {
-    public Task<WhatsAppBroadcastDelivery?> FindAsync(Guid outboxMessageId, CancellationToken ct) =>
+    public Task<WhatsAppBroadcastDeliveryRow?> FindAsync(Guid outboxMessageId, CancellationToken ct) =>
         Deliveries(outboxMessageId, null).SingleOrDefaultAsync(ct);
 
-    public async Task<IReadOnlyList<WhatsAppBroadcastDelivery>> ListSettledAsync(Guid broadcastId, int limit, CancellationToken ct) =>
+    public async Task<IReadOnlyList<WhatsAppBroadcastDeliveryRow>> ListSettledAsync(Guid broadcastId, int limit, CancellationToken ct) =>
         await Deliveries(null, broadcastId).Take(limit).ToArrayAsync(ct);
 
     public async Task<IReadOnlyList<Guid>> ListCampaignIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct)
@@ -36,7 +36,7 @@ internal sealed class WhatsAppBroadcastDeliveryReader(ApplicationDbContext conte
             && (row.Status == WhatsAppRecipientStatus.Pending || row.Status == WhatsAppRecipientStatus.Queued), ct);
     }
 
-    private IQueryable<WhatsAppBroadcastDelivery> Deliveries(Guid? outboxMessageId, Guid? settledBroadcastId)
+    private IQueryable<WhatsAppBroadcastDeliveryRow> Deliveries(Guid? outboxMessageId, Guid? settledBroadcastId)
     {
         var tenantId = tenant.RequiredTenantId;
         return from recipient in context.Set<WhatsAppBroadcastRecipient>().AsNoTracking()
@@ -48,7 +48,7 @@ internal sealed class WhatsAppBroadcastDeliveryReader(ApplicationDbContext conte
                        && (recipient.Status == WhatsAppRecipientStatus.Queued
                            || recipient.Status == WhatsAppRecipientStatus.Sent && recipient.QueuedAtUtc == null && message.Status != OutboxStatus.Sent))
                orderby message.Id
-               select new WhatsAppBroadcastDelivery(message.Id, recipient.BroadcastId, recipient.CustomerId, recipient.WaId,
+               select new WhatsAppBroadcastDeliveryRow(message.Id, recipient.BroadcastId, recipient.CustomerId, recipient.WaId,
                    recipient.Status, recipient.ScheduleRevision, recipient.QueuedAtUtc, message.Status, message.NextAttemptAtUtc,
                    message.LeaseId, message.LeaseExpiresAtUtc, message.DiscardAfterUtc, message.SentAtUtc, message.LastErrorCode);
     }

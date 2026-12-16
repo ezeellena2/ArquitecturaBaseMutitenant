@@ -116,7 +116,7 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         await RunJobAsync<WhatsAppBroadcastJob>(host);
         var broadcastSingle = probe.Disarm();
         Assert.Equal([organizations[20].TenantId], broadcastSingle.EnteredTenants);
-        Assert.Equal(WhatsAppBroadcastStatus.Sent, await ReadBroadcastStatusAsync(host, organizations[20]));
+        await AssertQueuedAsync(host, organizations[20]);
 
         probe.Arm();
         await RunJobAsync<WhatsAppFlowDeprecationJob>(host);
@@ -153,7 +153,7 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         await RunJobAsync<WhatsAppBroadcastJob>(host);
         var broadcastRaceSecond = probe.Disarm();
         Assert.Equal([organizations[22].TenantId], broadcastRaceSecond.EnteredTenants);
-        Assert.Equal(WhatsAppBroadcastStatus.Sent, await ReadBroadcastStatusAsync(host, organizations[22]));
+        await AssertQueuedAsync(host, organizations[22]);
 
         baseUtc = clock.GetUtcNow().UtcDateTime;
         await SetFlowDueAsync(host, forms, organizations[31], baseUtc.AddSeconds(-5));
@@ -320,6 +320,18 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppTeamNotice>()
             .AsNoTracking()
             .AnyAsync(notice => notice.TeamId == org.TeamId, Ct);
+    }
+
+    private static async Task AssertQueuedAsync(WebApplicationFactory<Program> host, SeededOrg org)
+    {
+        Assert.Equal(WhatsAppBroadcastStatus.Sending, await ReadBroadcastStatusAsync(host, org));
+        await using var scope = host.Services.CreateAsyncScope();
+        using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(org.TenantId);
+        var recipient = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppBroadcastRecipient>().AsNoTracking().SingleAsync(row => row.BroadcastId == org.BroadcastId, Ct);
+        Assert.Equal(WhatsAppRecipientStatus.Queued, recipient.Status);
+        Assert.NotNull(recipient.OutboxMessageId);
+        Assert.Null(recipient.SentAtUtc);
     }
 
     private static async Task<WhatsAppBroadcastStatus> ReadBroadcastStatusAsync(WebApplicationFactory<Program> host, SeededOrg org)
