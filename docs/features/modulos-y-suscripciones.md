@@ -79,6 +79,12 @@ En **Organización → Módulos**, la vista **Orígenes** permite identificar qu
 | Organización → Módulos | Orígenes de uso y vencimientos. Máximo, plan, excepción, vencimiento y límite que rige. |
 | Configuración | Plazos, cuenta del proveedor, claves enmascaradas, ambiente y recepción de eventos. El modo Real depende de facturación de Plataforma. |
 
+### Configuración de cobros
+
+En el diseño aprobado, **Plazos** y **Mercado Pago** se consultan por separado. En cada plazo podés abrir la ayuda para ver qué cambia y qué valores acepta. La ayuda se despliega junto al dato y deja visible el siguiente campo. Antes de guardar se revisan el motivo y los requisitos. Si otra persona guardó primero, compará la versión actual con tu borrador antes de decidir qué conservar.
+
+En **Mercado Pago** distinguí el ambiente, la cuenta y la recepción de eventos. Solo se muestran los últimos caracteres de las credenciales configuradas. Reemplazarlas y retirar la conexión son acciones diferentes. El retiro se bloquea si hay cobros pendientes. Mientras Plataforma no pueda facturar a las organizaciones, Real sigue bloqueado aunque la conexión de prueba funcione.
+
 ### Plazos configurables
 
 | Plazo | Inicial | Intervalo admitido |
@@ -90,6 +96,23 @@ En **Organización → Módulos**, la vista **Orígenes** permite identificar qu
 | Aviso de aumento | 30 días | 1–90 |
 
 Cada cambio requiere autorización, versión y motivo. Se conserva lo prometido a cada organización. Si la cuota del 5 de enero ya está preparada o no recibió el aviso con tiempo, conserva el precio anterior. Se vuelve a programar el aumento respetando todo el preaviso.
+
+### Qué avisos recibe la organización
+
+Los ejemplos aprobados cubren ocho hechos. Para cada persona se evalúan por separado el permiso, el destino y el canal. Si cambian antes de entregar, se vuelven a comprobar. Un correo ya aceptado se conserva aunque falte confirmar WhatsApp.
+
+| Hecho | Qué debe quedar claro | Canal previsto |
+| --- | --- | --- |
+| Resolución del pedido | Aprobar no autoriza un cobro. Al rechazar se comunica solo el motivo público | Correo y WhatsApp autorizado |
+| Fin de prueba | Fecha y continuidad por otro acceso, por ejemplo una cortesía | Correo y WhatsApp autorizado |
+| Cobro rechazado | Cuota afectada y cómo regularizarla | Correo y WhatsApp autorizado |
+| Suspensión | Alcance y qué gestión sigue disponible | Correo y WhatsApp autorizado |
+| Riesgo de eliminación | Plazo y acción antes de perder los datos, si corresponde | Correo y WhatsApp autorizado |
+| Precio nuevo | Importe y primera cuota afectada. La vigencia publicada puede diferir de la fecha efectiva | Correo y WhatsApp autorizado |
+| Baja | Fin del período y conservación de datos son fechas distintas | Solo correo |
+| Archivo disponible | Solo para quien lo solicitó y sigue autorizado. El enlace abre Módulos y allí se verifica la descarga | Solo correo |
+
+Los 18 ejemplos incluyen variantes de pedido y vigencia. Las seis plantillas de WhatsApp requieren configuración y autorización. La vista de ejemplos permite revisar el contenido sin enviar mensajes. Ver [operación y pruebas](modulos-operacion.md).
 
 ## Asistente, límites y consultas externas
 
