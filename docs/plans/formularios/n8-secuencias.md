@@ -19,7 +19,13 @@ El administrador de una empresa edita casos de su empresa sin conocer datos de o
 
 ## Pantallas
 
-[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). Propuesta en el [lienzo separado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json), pendiente de aprobación. Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n08-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n08-telefono.json). El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n08-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n08-telefono.json).
+
+**Aprobación de producto del 16/12/2026.** Pantallas 39–44 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
+
+Pares aprobados en orden de recorrido · `NT-Origenes` / `M-NT-Origenes` · `NT-Secuencia` / `M-NT-Secuencia` · `NT-Calendario` / `M-NT-Calendario` · `NT-Simulacion-Temporal` / `M-NT-Simulacion-Temporal` · `NT-Empresa` / `M-NT-Empresa` · `NT-Seguimiento` / `M-NT-Seguimiento`.
+
+**Corrección aprobada de la pantalla 41.** En «Hora repetida» se informa el [primer instante válido](../../features/notificaciones-entrega.md#tiempo-y-programación-n2-n3-y-n8) sin pedir una elección. Para la apertura excepcional del domingo 07/11/2027 a las 01:30 en Nueva York, ambas vistas muestran una única ejecución a las 05:30 UTC. La segunda aparición a las 06:30 UTC no genera otro aviso. Verificar que dos réplicas y una reentrega conserven esa misma ocurrencia.
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -145,4 +151,4 @@ Publicar y renombrar una opción sin duplicar. Probar Norte y Sur con una membre
 
 ## Requisitos previos
 
-K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

@@ -12,12 +12,12 @@ La referencia local es la [guía del lienzo](https://github.com/ezeellena2/Arqui
 |---|---|---|
 | 01–14 · N1–N3 | Aprobadas el 16/12/2026 | [N1](formularios/n1-bandeja.md#pantallas), [N2 con la pausa corregida en la 06](formularios/n2-escalamientos.md#pantallas) y [N3](formularios/n3-correo.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
 | 15–35 · N4–N6 | Aprobadas el 16/12/2026 | [N4 · Políticas y aprobaciones](formularios/n4-politicas.md#pantallas), [N5 · Comunicados institucionales](formularios/n5-plataforma.md#pantallas) y [N6 · Campañas y preferencias](formularios/n6-clientes.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
-| 36–47 · N7–N9 | En revisión | 3 parejas de WhatsApp, 6 de eventos y secuencias y 3 de Asistente y MCP. Genérico, Nexobyte, Tower Travel y Del Sud en escritorio y teléfono. |
-| 48–61 · N10–N12 | Pendientes de presentación | Cuarta tanda. |
+| 36–47 · N7–N9 | Aprobadas el 16/12/2026 | [N7 · WhatsApp](formularios/n7-whatsapp.md#pantallas), [N8 con la hora repetida corregida en la 41](formularios/n8-secuencias.md#pantallas) y [N9 · Asistente y MCP](formularios/n9-asistente-mcp.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
+| 48–61 · N10–N12 | En revisión | [N10 · Fuentes externas](formularios/n10-fuentes-externas.md#pantallas), [N11 · Canales](formularios/n11-canales.md#pantallas) y [N12 · Operación](formularios/n12-operacion.md#pantallas). 14 parejas en Genérico, Nexobyte, Tower Travel y Del Sud. |
 
 La decisión de producto se consulta en las specs. El contador del Estudio refleja las anotaciones del navegador. El estado de programación se consulta por separado en el [programa](2026-12-15-notificaciones.md).
 
-**Para decidir en la pantalla 41 de N8.** En «Hora repetida», `NT-Calendario` y `M-NT-Calendario` ofrecen elegir la aparición y muestran Buenos Aires. La [regla de programación](../features/notificaciones-entrega.md#tiempo-y-programación-n2-n3-y-n8) toma el primer instante válido. La variante propuesta reemplaza la elección por un resumen de una sola ejecución. En Nueva York, el domingo 07/11/2027, una apertura excepcional a las 01:30 se ejecutaría a las 05:30 UTC y no se repetiría a las 06:30 UTC. La comparación queda pendiente de aprobación.
+**Cuarta tanda.** Comparar en cada marca y tamaño la vista principal y el caso límite de cada recorrido. En la 50 distinguir una página faltante de una lectura vacía válida. En la 54 verificar que la duda sobre el primer intento impide cambiar de proveedor o de canal. Desde la 60 abrir la entrega de la 11, cotejar el recibo tardío y volver. En la 61 comprobar que la falta de evidencia impide reabrir y que una habilitación solo cubre el tramo previsto.
 
 ## Personas y datos de muestra
 
