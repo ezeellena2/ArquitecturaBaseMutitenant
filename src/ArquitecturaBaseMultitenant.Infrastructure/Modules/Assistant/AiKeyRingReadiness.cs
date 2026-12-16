@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
@@ -12,9 +13,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 /// coincide se anota una vez, con los ids de las claves, nunca una clave ni un control. Es el <see cref="IKeyRingReadiness"/> de la
 /// instalación: con el mismo veredicto, la cola de salida y las de los canales tampoco toman nada.
 /// </summary>
-internal sealed partial class AiKeyRingReadiness(IServiceScopeFactory scopes, ILogger<AiKeyRingReadiness> logger) : IKeyRingReadiness
+internal sealed partial class AiKeyRingReadiness(
+    IServiceScopeFactory scopes, ILogger<AiKeyRingReadiness> logger, IHostApplicationLifetime? lifetime = null) : IKeyRingReadiness
 {
-    private IReadOnlyList<Guid>? mismatched;
+    private readonly Lock _gate = new();
+    private Task<IReadOnlyList<Guid>>? _check;
 
     /// <summary>False si no coincide o si todavía no se pudo comprobar.</summary>
     public async Task<bool> MatchesAsync(CancellationToken ct)
@@ -28,9 +31,22 @@ internal sealed partial class AiKeyRingReadiness(IServiceScopeFactory scopes, IL
     }
 
     /// <summary>Las claves que no coinciden, vacío si el anillo coincide; tira, sin guardar nada, mientras la base no responde.</summary>
-    public async Task<IReadOnlyList<Guid>> CheckAsync(CancellationToken ct)
+    public Task<IReadOnlyList<Guid>> CheckAsync(CancellationToken ct)
     {
-        if (Volatile.Read(ref mismatched) is { } known) return known;
+        ct.ThrowIfCancellationRequested();
+        // La comprobación pertenece a la réplica. Si se cancela una petición solo deja de esperar esa petición.
+        Task<IReadOnlyList<Guid>> check;
+        lock (_gate)
+        {
+            if (_check is null or { IsFaulted: true } or { IsCanceled: true })
+                _check = CheckCoreAsync(lifetime?.ApplicationStopping ?? CancellationToken.None);
+            check = _check;
+        }
+        return check.WaitAsync(ct);
+    }
+
+    private async Task<IReadOnlyList<Guid>> CheckCoreAsync(CancellationToken ct)
+    {
         IReadOnlyList<Guid> found;
         await using (var scope = scopes.CreateAsyncScope())
         {
@@ -38,8 +54,8 @@ internal sealed partial class AiKeyRingReadiness(IServiceScopeFactory scopes, IL
             if (result.IsFailure) throw new InvalidOperationException("The key ring check failed: " + result.Error.Code);
             found = result.Value;
         }
-        if (Interlocked.CompareExchange(ref mismatched, found, null) is null && found.Count > 0) LogRingMismatch(logger, Keys(found));
-        return Volatile.Read(ref mismatched)!;
+        if (found.Count > 0) LogRingMismatch(logger, Keys(found));
+        return found;
     }
 
     public static string Keys(IReadOnlyList<Guid> keyIds) => string.Join(", ", keyIds.Select(keyId => "'" + keyId.ToString("D") + "'"));
