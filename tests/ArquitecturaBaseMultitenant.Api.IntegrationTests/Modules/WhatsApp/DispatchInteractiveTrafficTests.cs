@@ -1,0 +1,206 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
+
+public sealed partial class FileTransportCutoverTests
+{
+    // La variante larga se ejecuta a pedido. El mismo recorrido corto protege la prioridad en CI.
+    [Theory]
+    [InlineData(120)]
+    [InlineData(1000, Explicit = true)]
+    public async Task Interactive_messages_finish_while_a_broadcast_is_still_sending(int audience)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromMinutes(6));
+        var ct = limit.Token;
+        await using var session = await AssistantTurnTestSession.CreateAsync(access: "business", workerEnabled: false, ownServer: true);
+        var app = session.Factory;
+        var conversation = await session.ConversationAsync();
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        var (publisher, receiver) = await CreateRolesAsync(app, ct);
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        await using var broker = BuildBroker(password);
+        var factory = await StartBrokerAsync(broker, password, ct);
+        await using var connection = await factory.CreateConnectionAsync(ct);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
+        string[] queues = ["outbox", "whatsappinbound", "assistant"];
+        await DeclareQueuesAsync(channel, queues, ct);
+        await using var activate = admin.CreateCommand("""
+            UPDATE dispatch.routes SET rabbit=true, origin='local', generation=2 WHERE family=ANY($1)
+            """);
+        activate.Parameters.AddWithValue(queues);
+        Assert.Equal(queues.Length, await activate.ExecuteNonQueryAsync(ct));
+
+        var phone = "interactive-" + Guid.NewGuid().ToString("N")[..12];
+        var http = new BroadcastTraffic(audience);
+        await using var consumer = session.Replica(builder =>
+        {
+            builder.UseSetting("WhatsApp:PhoneNumberId", phone);
+            builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
+            builder.UseSetting("WhatsApp:AppSecret", WhatsAppInboundDrainTests.Secret);
+            builder.UseSetting("WhatsApp:VerifyToken", "fixture-verify");
+            builder.UseSetting("WhatsApp:ProcessInboundInBackground", "true");
+            builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
+            builder.UseSetting("FileDispatch:Enabled", "true");
+            builder.UseSetting("FileDispatch:Origin", "local");
+            builder.UseSetting("FileDispatch:AdditionalQueues", string.Join(',', queues));
+            builder.UseSetting("ConnectionStrings:file-broker", $"amqp://files:{password}@{factory.HostName}:{factory.Port}");
+            builder.UseSetting("ConnectionStrings:file-publisher", publisher);
+            builder.UseSetting("ConnectionStrings:file-receiver", receiver);
+            builder.ConfigureTestServices(services =>
+            {
+                ApiFactory.RemoveNonWolverineHostedServices(services);
+                services.AddHostedService<FileDispatchHost>();
+                services.RemoveAll<IWhatsAppInboundConsumer>();
+                services.AddScoped<IWhatsAppInboundConsumer, InteractiveReply>();
+                services.Replace(ServiceDescriptor.Singleton<IWhatsAppTemplateClient>(new WhatsAppBroadcastPacingTests.UnlimitedTemplateClient()));
+                services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => http);
+            });
+        });
+        using var client = consumer.CreateClient();
+        var (tenant, _) = await WhatsAppBroadcastPacingTests.SeedBroadcastScenarioAsync(app, true, audience, 0,
+            TimeProvider.System.GetUtcNow().UtcDateTime);
+        Assert.NotEqual(session.TenantId, tenant);
+        var timer = Stopwatch.StartNew();
+        await using (var turn = consumer.Services.CreateAsyncScope())
+        {
+            var services = turn.ServiceProvider;
+            using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
+            var broadcast = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcast>().AsNoTracking().SingleAsync(ct);
+            var trigger = new TriggerWhatsAppBroadcast(tenant, broadcast.Id, broadcast.ScheduleRevision);
+            Assert.True((await services.GetRequiredService<IWhatsAppBroadcastTriggerService>().ConsumeAsync(trigger, ct)).IsSuccess);
+        }
+        await http.Started.Task.WaitAsync(TimeSpan.FromSeconds(45), ct);
+        var start = timer.ElapsedMilliseconds;
+        session.Provider.Release();
+        var assistant = SendTurnAsync();
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(async i =>
+        {
+            using var result = await WhatsAppInboundDrainTests.PostSignedWebhookAsync(client, phone, $"+549114000000{i + 1}",
+                "wamid.interactive." + Guid.NewGuid().ToString("N"), "Consulta");
+            Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        }));
+        await http.Replied.Task.WaitAsync(TimeSpan.FromSeconds(60), ct);
+        var repliesMs = timer.ElapsedMilliseconds - start;
+        var whenReplied = http.Sent.Count;
+        var (assistantMs, whenAnswered) = await assistant;
+        Assert.Equal(1, session.Provider.Calls);
+        // El título opcional usa el mismo proveedor que la respuesta del turno.
+        Assert.InRange(session.Provider.TitleCalls, 0, 1);
+        Assert.NotEmpty(session.Provider.Invocations);
+        Assert.All(session.Provider.Invocations, call =>
+        {
+            Assert.Equal(session.TenantId, call.TenantId);
+            Assert.Equal(session.Account.UserId, call.Owner);
+            Assert.False(call.HasTransaction);
+            Assert.False(call.HasHttpRequest);
+        });
+        Assert.InRange(whenReplied, 1, audience - 1);
+        Assert.InRange(whenAnswered, 1, audience - 1);
+        await http.Completed.Task.WaitAsync(ct);
+        await WaitForAsync(admin, $"""
+            SELECT count(*)={audience} FROM platform."OutboxMessages" m
+            JOIN tenant."WhatsAppBroadcastRecipients" r ON m."Id"=r."OutboxMessageId" AND m."TenantId"=r."TenantId"
+            WHERE m."TenantId"='{tenant}' AND m."Channel"='whatsapp' AND m."Status"='Sent' AND r."Status"='Sent'
+            """, null, ct);
+        await WaitForAsync(admin, """
+            SELECT count(DISTINCT e.queue)=3 FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f
+            USING(origin,effect_key,revision) WHERE e.queue IN ('outbox','whatsappinbound','assistant')
+            AND f.status='done' AND e.published_at IS NOT NULL
+            """, null, ct);
+        Assert.Equal(audience, http.Sent.Count);
+        Assert.Equal(audience, http.Sent.Distinct().Count());
+        Assert.Equal(3, http.Replies.Count);
+        Assert.Equal(3, http.Replies.Distinct().Count());
+        foreach (var queue in queues) Assert.Equal(0u, await channel.MessageCountAsync("failed." + queue, ct));
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Audience={audience}, total={timer.ElapsedMilliseconds} ms, replies={repliesMs} ms at {whenReplied}, assistant={assistantMs} ms at {whenAnswered}");
+
+        async Task<(long, int)> SendTurnAsync()
+        {
+            using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
+                session.Path + $"/conversations/{conversation.Id:D}/messages",
+                AssistantTurnTestSession.Body(conversation, "Consulta durante la difusión"), Guid.NewGuid());
+            using var response = await session.OpenStreamAsync(request, ct);
+            using var stream = await AssistantSseTestReader.OpenAsync(response, ct);
+            Assert.Equal("done", (await stream.TerminalAsync(ct)).Event);
+            return (timer.ElapsedMilliseconds - start, http.Sent.Count);
+        }
+    }
+
+    // El bot se sustituye por una respuesta determinista. El webhook, las dos colas y la aceptación son reales.
+    private sealed class InteractiveReply(IServiceScopeFactory scopes, TimeProvider clock) : IWhatsAppInboundConsumer
+    {
+        public async Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            var until = clock.GetUtcNow().UtcDateTime.AddMinutes(10);
+            var reply = new WhatsAppOutboundMessage(context.Message.PhoneNumberId, context.Contact!.WaId,
+                string.Empty, string.Empty, [], Body: "Respuesta", ReplyExpiresAtUtc: until);
+            var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<IOutbox>().Enqueue("whatsapp", JsonSerializer.Serialize(reply),
+                    options: reply.QueueOptions(OutboxPriority.Reply, until));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, ct);
+            Assert.True(saved.IsSuccess);
+        }
+    }
+
+    private sealed class BroadcastTraffic(int audience) : HttpMessageHandler
+    {
+        public ConcurrentQueue<string> Sent { get; } = new();
+        public ConcurrentQueue<string> Replies { get; } = new();
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Replied { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var root = body.RootElement;
+            var destination = root.GetProperty("to").GetString()!;
+            if (root.TryGetProperty("template", out _))
+            {
+                Sent.Enqueue(destination);
+                Started.TrySetResult();
+                if (Sent.Count >= audience) Completed.TrySetResult();
+            }
+            else
+            {
+                Replies.Enqueue(destination);
+                if (Replies.Count >= 3) Replied.TrySetResult();
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { messages = new[] { new { id = "wamid.traffic." + Guid.NewGuid().ToString("N") } } }),
+            };
+        }
+    }
+}

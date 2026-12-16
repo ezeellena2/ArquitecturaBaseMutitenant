@@ -336,7 +336,7 @@ public sealed class WhatsAppBroadcastPacingTests
         }
     }
 
-    private static async Task<(Guid TenantId, string PhoneNumberId)> SeedBroadcastScenarioAsync(
+    internal static async Task<(Guid TenantId, string PhoneNumberId)> SeedBroadcastScenarioAsync(
         ApiFactory factory, bool coexistence, int subscribedCount, int unsubscribedCount, DateTime nowUtc)
     {
         await using var scope = factory.Services.CreateAsyncScope();
@@ -420,7 +420,7 @@ public sealed class WhatsAppBroadcastPacingTests
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    private sealed class UnlimitedTemplateClient : IWhatsAppTemplateClient
+    internal sealed class UnlimitedTemplateClient : IWhatsAppTemplateClient
     {
         public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct) =>
             throw new NotSupportedException();

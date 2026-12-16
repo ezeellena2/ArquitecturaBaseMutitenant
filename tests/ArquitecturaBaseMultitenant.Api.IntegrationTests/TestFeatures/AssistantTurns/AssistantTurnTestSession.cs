@@ -57,9 +57,10 @@ internal sealed class AssistantTurnTestSession : IAsyncDisposable
     }
 
     internal static async Task<AssistantTurnTestSession> CreateAsync(string access = "consumer", bool acceptNotice = true,
-        bool workerEnabled = true, DbCommandInterceptor? databaseObserver = null, Action<IWebHostBuilder>? configure = null)
+        bool workerEnabled = true, DbCommandInterceptor? databaseObserver = null, Action<IWebHostBuilder>? configure = null,
+        bool ownServer = false)
     {
-        var factory = new ApiFactory();
+        var factory = ownServer ? ApiFactory.WithOwnServer() : new ApiFactory();
         var provider = new AssistantTurnTestProvider { DatabaseObserver = databaseObserver };
         WebApplicationFactory<Program>? host = null;
         HttpClient? client = null;
