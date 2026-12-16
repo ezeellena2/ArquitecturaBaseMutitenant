@@ -1,6 +1,6 @@
 # ADR 0069 · Módulos y suscripciones: un solo permiso de uso, con tres maneras de prenderlo
 
-**Estado:** vigente · **Programada:** parcial · **Aceptada:** 2026-11-23
+**Estado:** enmendada · **Programada:** parcial · **Aceptada:** 2026-11-23
 
 ## Contexto
 
@@ -32,7 +32,7 @@ Antes de decidir pidió investigar, para no tener que rehacer la 12 a la 25 desp
 
 1. **Hay un solo permiso de uso por organización y módulo, y lo puede prender cualquiera de los tres caminos.**
    - **Qué miran:** `[FeatureGate]`, el filtro, los trabajos de fondo y `/api/me` siguen mirando solo `TenantFeatures`.
-   - **Una fila por origen:** `Manual` (Plataforma), `Trial` (prueba), `Approved` (pedido aprobado) o `Subscription` (pago). El módulo está prendido si alguna fila está vigente. Así, si se cae un pago, no se apaga lo que Plataforma prendió a mano.
+   - **Una fila por origen:** `Manual` (Plataforma), `Trial` (cortesía), `SelfTrial` (prueba comercial, D1), `Approved` (pedido aprobado) o `Subscription` (pago). El módulo está prendido si alguna fila está vigente. Así, si se cae un pago, no se apaga lo que Plataforma prendió a mano.
    - **`Plan`** queda solo para leer filas viejas.
    - **Lo que no se hace:** ningún módulo pregunta por precios, planes ni suscripciones. `if (tenant.Plan == "Pro")` sigue prohibido ([módulos habilitados](../rules/modulos-habilitados.md)).
 2. **La facturación alimenta el permiso desde afuera.**
@@ -70,7 +70,7 @@ Antes de decidir pidió investigar, para no tener que rehacer la 12 a la 25 desp
 7. **Lo que aprobó el usuario.** Los plazos son valores de entrada que Plataforma cambia en su configuración, con mínimo, máximo y motivo (270); no están fijos en el código.
    - **El precio:** en pesos, por módulo y por mes. Lo actualiza Plataforma, con aviso a las organizaciones antes de que rija.
    - **Una suscripción por módulo;** los paquetes, más adelante.
-   - **Prueba gratis:** de entrada 14 días, una sola vez por organización y módulo, y sin tarjeta. La maneja el sistema (`Trial`), no Mercado Pago.
+   - **Prueba gratis:** de entrada 14 días, una sola vez por organización y módulo, y sin tarjeta. La maneja el sistema (`SelfTrial`, D1), no Mercado Pago.
    - **Gracia:** de entrada 10 días después de un cobro rechazado, con todo andando, como los reintentos de Mercado Pago. Después, `Suspended`.
    - **Los datos de un módulo apagado:** de entrada se guardan 90 días, con exportación, y después se borran con aviso.
    - **La baja:** rige al fin del período pagado, sin reembolso. Un cambio de plan rige desde el próximo cobro, sin prorrateo.
@@ -90,7 +90,7 @@ Antes de decidir pidió investigar, para no tener que rehacer la 12 a la 25 desp
   - en la organización, «Módulos», con ver, pedir, probar, suscribirse, pagar y darse de baja;
   - en Plataforma, el catálogo con sus precios, los pedidos, las suscripciones, sus cobros y el tope de cada organización.
 - **La plataforma necesita facturarles a las organizaciones,** y la hoja de ruta de ARCA hoy cubre solo que las organizaciones les facturen a sus clientes. Esa etapa de ARCA suma el comprobante de la plataforma.
-- **Lo que queda abierto:** que se puedan dar dos cobros por el mismo período, y que se puedan repetir las pruebas gratis. Lo cubren la clave única del cobro y el registro de las pruebas.
+- **Unicidad.** El registro permanente impide repetir la prueba. D5 conserva los movimientos reales y una referencia aplicada por período, aun ante una reversión.
 
 ## Alternativas descartadas
 
@@ -113,3 +113,23 @@ Antes de decidir pidió investigar, para no tener que rehacer la 12 a la 25 desp
   - la gracia, la suspensión y el borrado corren una vez entre copias;
   - aislamiento: una organización no ve los pedidos, suscripciones ni cobros de otra.
 - **La prueba con Mercado Pago** se hace con su entorno de prueba y el visto bueno del usuario. Nunca con una tarjeta real ni con claves que pasen por un agente.
+
+## Enmiendas
+
+### 2026-12-16 · Contratación, continuidad y consulta
+
+D1–D7 aprobadas por el usuario. Rigen sobre las formulaciones anteriores. El [contrato de continuidad](../plans/formularios/modulos-y-suscripciones-parte-invariantes.md) define las transiciones y las pruebas.
+
+| Decisión | Conducta aprobada | Motivo |
+| --- | --- | --- |
+| D1 · Prueba | Una prueba comercial sin tarjeta por organización y módulo. Una cortesía de Plataforma tiene origen y vencimiento propios y deja intacto el beneficio. | Conservar ambos derechos aunque coincidan. |
+| D2 · Oferta | Dejar de ofrecer cierra nuevas altas. Se mantiene la gestión de pedidos, contratos y datos propios mientras exista una obligación o una ventana de exportación. | El retiro del catálogo debe permitir salir. |
+| D3 · Fin | Cancelar preserva el período pagado y toda prueba independiente hasta sus fechas. Sin otro derecho ni pago confirmado, terminar el acceso en el límite vigente y mostrar la conciliación pendiente. | Evitar tanto cobrar antes como extender la habilitación indefinidamente. |
+| D4 · Aumento | Con aviso insuficiente o cambio remoto tardío conservar el precio anterior de la cuota afectada y reprogramar con preaviso completo. Sin prorrateo. | Cumplir lo informado a cada organización. |
+| D5 · Reversión | Reembolso o contracargo abre revisión en Plataforma. Preservar hechos, comprobantes y fuentes independientes. Sin devolución ni suspensión general automática. | Un pago revertido necesita resolución trazable. |
+| D6 · Salida | Solo descarga el solicitante con permiso vigente. Otro administrador puede pedir su archivo. Escalar avisos imposibles antes de borrar. Reactivar antes del primer lote cancela la purga. Después se muestra el avance y se permite un alta limpia al terminar. | Proteger el archivo y evitar promesas de restauración parcial. |
+| D7 · Consulta | Asistente y MCP autorizado pueden consultar estado, vigencia y topes propios. Solo el Asistente puede preparar un pedido, confirmado por una persona. Reservar contratación, pruebas, medios de pago, baja, exportación y administración a la interfaz humana. | Dar información útil sin transferir consentimiento ni autoridad de operador. |
+
+El precio se versiona localmente. El adaptador debe demostrar que respeta la primera fecha individual, el precio de cada cuota y el cambio de tarjeta. [La fecha de inicio con plan asociado la fija el plan](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-configuration/subscription-associated-plan). K0 compara la autorización individual en Prueba. Queda pendiente la evidencia de proveedor. La facturación de Plataforma sigue siendo condición para Real.
+
+La habilitación comercial y el acceso técnico se evalúan por separado. Una emergencia técnica jamás inicia el borrado. La transición comercial confirma efectos locales y trabajo durable en la misma base según [0081](0081-almacenamiento-hibrido.md) y [0083](0083-transporte-rabbitmq.md). Notificaciones puede incorporar luego los hechos sin duplicar la entrega.

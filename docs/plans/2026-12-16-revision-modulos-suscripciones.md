@@ -2,7 +2,9 @@
 
 **Estado:** insumo · se retira cuando cada resolución figure en la spec, los contratos y las pruebas de la etapa dueña y se compruebe el cruce con N0.
 
-**Dictamen del 16/12/2026.** Se puede cerrar el diseño contractual y preparar la validación de Mercado Pago. La propuesta actual todavía puede adelantar un cobro, perder un derecho vigente, impedir una baja o borrar datos después de una reactivación. Mantener la programación pendiente. Los hallazgos describen riesgos del diseño y diferencias comprobadas con las piezas existentes. Ninguno representa un incidente observado en producción.
+**Actualización del 16/12.** D1–D7 aprobadas e incorporadas a la [ADR 0069](../decisions/0069-modulos-y-suscripciones.md). MS-01–16 tienen resolución y prueba exigida en [la spec](formularios/modulos-y-suscripciones-parte-invariantes.md) y [el plan](2026-12-16-etapa-ms-modulos-y-suscripciones.md). Lo siguiente conserva el diagnóstico previo. Implementación y validación pendientes.
+
+**Dictamen original del 16/12/2026.** Se puede cerrar el diseño contractual y preparar la validación de Mercado Pago. La propuesta actual todavía puede adelantar un cobro, perder un derecho vigente, impedir una baja o borrar datos después de una reactivación. Mantener la programación pendiente. Los hallazgos describen riesgos del diseño y diferencias comprobadas con las piezas existentes. Ninguno representa un incidente observado en producción.
 
 **Spec:** [Decisión aprobada](../decisions/0069-modulos-y-suscripciones.md) · [Spec](formularios/modulos-y-suscripciones.md) · [Datos y contrato](formularios/modulos-y-suscripciones-parte-datos-y-contrato.md) · [Tareas B1–B13 y F1–F9](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md) · [Matriz de operaciones, procesos, avisos y pantallas](2026-12-16-modulos-matriz-de-operaciones.md).
 
@@ -148,9 +150,9 @@ Aplicar [dos versiones](../decisions/0060-dos-versiones-conviven.md) a filas, pe
 
 El modo Real sigue cerrado por [KAN-802](https://ezequielellena0003.atlassian.net/browse/KAN-802). Exigir capacidad de emisión de Plataforma, control en servidor al guardar y al contratar, una referencia fiscal por cobro elegible y seguimiento de errores. Separar las pruebas de los comprobantes reales. Ante indisponibilidad posterior conservar la recepción y conciliación de cobros existentes y gestionar la deuda fiscal pendiente. En producción con modo Prueba no ofrecer contratación. Probar intento directo a la API, cambio concurrente de modo y credencial inválida.
 
-## Decisiones de producto que aún requieren definición
+## Decisiones de producto aprobadas tras la revisión
 
-| Escena | Recomendación para contrastar con el usuario |
+| Escena | Recomendación aprobada |
 | --- | --- |
 | D1 · Ya hubo prueba otorgada por Plataforma | Registrar la prueba comercial una sola vez. Tratar una cortesía manual como concesión diferenciada y conservar su vencimiento. |
 | D2 · Se deja de ofrecer un módulo con contratos o archivos | Retirar adquisición y mantener una vista de gestión hasta extinguir obligaciones y ventana de exportación. |
@@ -166,7 +168,7 @@ El lector `leerSpec` abrió la cabecera explícita de este informe, la spec y su
 
 ## Salida hacia N0
 
-1. Resolver D1–D7 y K0, revisar 0069 y las tres piezas de la spec. Trazar cada cambio visible al tablero afectado. Mantener prueba, múltiples orígenes, baja sin reembolso, límites, canales e integración completa.
+1. Ejecutar K0 según la spec consolidada. Trazar cada cambio visible al tablero afectado. Mantener prueba, múltiples orígenes, baja sin reembolso, límites, canales e integración completa.
 2. Contrato primero. Asociar [catálogo](https://ezequielellena0003.atlassian.net/browse/KAN-786), [pedidos](https://ezequielellena0003.atlassian.net/browse/KAN-787), [límites](https://ezequielellena0003.atlassian.net/browse/KAN-788), [ciclo de cobros](https://ezequielellena0003.atlassian.net/browse/KAN-790) y [exportación](https://ezequielellena0003.atlassian.net/browse/KAN-791) a las pruebas de la matriz. Los seis tickets 786–791 figuraban en «Tareas por hacer» al consultar Jira.
 3. Al implementar, cerrar «Código listo» y «Verificada» según el proyecto. Cubrir proveedor simulado, entorno de prueba con autorización, plantillas y galería. Actualizar fichas y manual de Mintlify con conducta comprobada. No presentar este informe como manual de funciones disponibles.
 4. Revisar conjuntamente el cierre de E10 y Módulos. Entregar a N0 catálogo de hechos, identidad y revisión, propietarios de entrega, vigencia, cancelación, recuperación, matriz de permisos y pruebas de retiro. No exigir ARCA Real ni adelantar N1–N12 como prerrequisito.

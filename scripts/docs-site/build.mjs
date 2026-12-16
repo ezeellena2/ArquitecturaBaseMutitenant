@@ -26,6 +26,7 @@ export const sections = [
       'features/organizaciones', 'features/roles', 'features/sitio-publico',
       { group: 'Plataforma', icon: 'shield', pages: ['features/plataforma', 'features/plataforma-operadores', 'features/plataforma-segundo-factor', 'features/plataforma-organizaciones', 'features/plataforma-cuentas', 'features/plataforma-recuperaciones', 'features/plataforma-legales-y-auditoria', 'features/plataforma-configuracion'] }] },
     { group: 'Módulos y contratos', dir: 'features', pages: [
+      { group: 'Módulos y suscripciones', icon: 'boxes', pages: ['features/modulos-y-suscripciones', 'features/modulos-operacion'] },
       { group: 'Formularios', icon: 'clipboard-list', pages: ['features/formularios', 'features/formularios-catalogos', 'features/formularios-personas', 'features/formularios-diseno', 'features/formularios-respuestas', 'features/formularios-reglas', 'features/formularios-documentos', 'features/formularios-integracion'] },
       { group: 'WhatsApp', icon: 'message-circle', pages: ['features/whatsapp', 'features/whatsapp-numeros', 'features/whatsapp-atencion', 'features/whatsapp-contactos', 'features/whatsapp-plantillas-y-difusiones', 'features/whatsapp-flows', 'features/whatsapp-entrega', 'features/whatsapp-privacidad'] },
       { group: 'Asistente', icon: 'sparkles', pages: ['features/asistente', 'features/asistente-configuracion', 'features/asistente-turnos', 'features/asistente-conversaciones', 'features/asistente-acciones', 'features/asistente-whatsapp'] },
@@ -48,6 +49,7 @@ const publishedDirs = new Set(sections.flatMap(s => s.groups.map(g => g.dir)));
 const manualDir = 'manual';
 // Las fichas conservan su URL y su contenido técnico. El enlace lleva a la tarea correspondiente.
 const manualForFeature = {
+  modulos: 'plataforma/modulos',
   'auditoria-tecnica': 'pruebas/auditoria-tecnica',
   identidad: 'identidad/index', personal: 'identidad/persona-o-empresa',
   inicio: 'identidad/inicio', notificaciones: 'identidad/avisos', organizaciones: 'organizacion/usuarios', roles: 'organizacion/roles',

@@ -1,0 +1,89 @@
+# Módulos y suscripciones
+
+**Diseño aprobado de producto · implementación comercial pendiente.** Hoy Plataforma puede habilitar módulos por organización y administrar el vencimiento de sus concesiones. El sistema combina las distintas fuentes de acceso. La contratación, los cobros y las nuevas consultas que se describen a continuación corresponden a la [etapa MS](../plans/2026-12-16-etapa-ms-modulos-y-suscripciones.md). La [operación y pruebas](modulos-operacion.md) distingue las comprobaciones futuras de las capacidades existentes.
+
+## Qué ve cada persona
+
+Lucía administra Grupo Delta. Puede tener acceso Personal y trabajar también en otra organización. Cuando entra a Grupo Delta, el sistema usa exclusivamente esa organización y los permisos del acceso activo. Poder administrar módulos y poder usar Formularios son facultades independientes.
+
+| Perfil | Facultades previstas |
+| --- | --- |
+| Persona en acceso Personal | Sus interacciones personales. Sin pedidos, suscripciones ni archivos privados de la organización. |
+| Integrante de la organización | Uso funcional sujeto al permiso y a la disponibilidad. Sin gestión comercial por el solo hecho de usar el módulo. |
+| Administración con `modules.manage` | Consulta, pedido, cancelación de pedido, prueba, suscripción, tarjeta, baja y exportación permitidas por estado. |
+| Operador de Plataforma | Las funciones individuales que tenga habilitadas para catálogo, precios, pedidos, suscripciones, organizaciones o configuración. |
+| Asistente | Consultar con los permisos vigentes y preparar un pedido. La persona confirma una vez en el diálogo de Módulos. |
+| Cliente MCP | Consultas de estado, vigencia y límites autorizadas por la organización, con credencial y alcance de lectura. |
+
+La [matriz de operaciones](../plans/2026-12-16-modulos-matriz-de-operaciones.md) identifica las 31 rutas, la confirmación y la exclusión de cada dato reservado.
+
+## Recorrido de una organización
+
+### Elegir y solicitar
+
+En Organización → Módulos, Lucía encuentra precio mensual en ARS, vigencia, próximo importe cuando corresponde y acciones disponibles. En el menú de Formularios elige Pedir. El pedido se crea sin texto libre. Otro administrador que lo intenta ve que ya hay un pedido pendiente. La organización puede cancelarlo mientras siga pendiente.
+
+Al aprobar, Plataforma puede fijar un vencimiento al final de un día en la zona de Grupo Delta. El acceso se habilita sin cargo. Al rechazar, se muestra únicamente el motivo comunicable. La nota de seguridad del operador permanece privada.
+
+### Probar sin tarjeta
+
+Una cortesía puede terminar el 15 de diciembre. Si Lucía nunca usó la prueba comercial, al día siguiente todavía puede probar el módulo. La prueba se usa una vez por organización y módulo, aunque cambien administradores. La decisión y el vencimiento quedan registrados.
+
+### Contratar y pagar
+
+Antes de confirmar se revisan importe, topes, primer cobro y precio anunciado. La aceptación comienza desmarcada. Si cambia la cotización, se informa la diferencia y se solicita una nueva aceptación. La tarjeta se carga mediante el proveedor de pago.
+
+Si quedan diez días de prueba, el primer cobro respeta esos diez días. Si se pierde la respuesta, la pantalla muestra «Estamos confirmando el pago». Se recupera la misma operación aun después de recargar. Al vencer la prueba sin pago confirmado, el servicio conserva únicamente las demás habilitaciones vigentes.
+
+### Entender un rechazo
+
+El primer rechazo válido abre la gracia. Los reintentos no reinician el plazo. Un pago confirmado resuelve el pendiente de la cuota. La organización puede cambiar la tarjeta. Un contracargo abre una revisión en Plataforma, y permanecen las habilitaciones independientes.
+
+Por ejemplo, la gracia termina el 26 de diciembre y existe una cortesía hasta el 31 de enero. El 27 de diciembre sigue siendo posible usar Formularios. La pantalla diferencia la suscripción afectada del acceso que sigue vigente.
+
+### Dar de baja y retirar datos
+
+La baja es definitiva y conserva el período pagado, sin reembolso. Si la contratación se cancela durante una prueba independiente, esta conserva su fecha. Cuando Plataforma retira una oferta se mantienen las operaciones necesarias para gestionar lo ya contratado.
+
+Al vencer la última habilitación comercial comienza la guarda de datos. Durante ese tiempo el administrador puede pedir un archivo. Solo la persona solicitante con permiso vigente puede descargarlo. Otro administrador puede generar uno nuevo. El archivo anterior permanece hasta que el nuevo esté listo. Si no hay un destino autorizado para el aviso previo al borrado se bloquea el borrado y se escala la incidencia.
+
+Reactivar antes de borrar conserva los datos. Una vez confirmado el primer lote, se informa «Eliminación en curso». Al terminar se permite una nueva alta sin los datos anteriores. Los comprobantes conservan su tratamiento propio.
+
+## Qué administra Plataforma
+
+| Panel | Controles previstos |
+| --- | --- |
+| Catálogo y ficha | Ofrecer, permitir pedidos, pruebas o pago. Consultar precios y suscripciones vivas. Retirar nuevas altas sin ocultar obligaciones. |
+| Nuevo precio | Monto y moneda, vigencia, límites y motivo. Precio inmutable, cobertura de aviso por contrato y aumento diferido cuando corresponda. |
+| Pedidos | Filtros, cantidades, aprobación con vencimiento o rechazo. Un pedido resuelto por otro operador requiere actualizar la vista. |
+| Suscripciones | Estado, período, próximo cobro, duplicados reales, revisión de pagos y estado de facturación. La devolución se realiza en el proveedor. |
+| Organización → Módulos | Orígenes de uso y vencimientos. Máximo, plan, excepción, vencimiento y límite que rige. |
+| Configuración | Plazos, cuenta del proveedor, claves enmascaradas, ambiente y recepción de eventos. El modo Real depende de facturación de Plataforma. |
+
+### Plazos configurables
+
+| Plazo | Inicial | Intervalo admitido |
+| --- | ---: | ---: |
+| Prueba comercial | 14 días | 1–90 |
+| Gracia | 10 días | 1–30 |
+| Conservación | 90 días | 30–365 |
+| Aviso de eliminación | 7 días | 1–30 |
+| Aviso de aumento | 30 días | 1–90 |
+
+Cada cambio requiere autorización, versión y motivo. Se conserva lo prometido a cada organización. Si la cuota del 5 de enero ya está preparada o no recibió el aviso con tiempo, conserva el precio anterior. Se vuelve a programar el aumento respetando todo el preaviso.
+
+## Asistente, límites y consultas externas
+
+Una organización tiene un plan de 500 respuestas diarias, una excepción de 800 y un máximo de 2.000. Al terminar la excepción, la consulta «¿Cuántas respuestas podemos registrar por día?» devuelve 500. Si Plataforma reduce el máximo a 350, pasan a regir 350. Se conservan los registros anteriores.
+
+La lectura segura excluye referencias financieras, medios de pago, motivos internos y archivos. Una proyección agregada tampoco puede revelarlos mediante filtros. Una credencial revocada pierde descubrimiento y ejecución. Un documento externo o una respuesta de otro MCP no concede derechos comerciales.
+
+## Carpetas
+
+- El comportamiento vigente de acceso está en [Módulos habilitados](../rules/modulos-habilitados.md), `Domain/Features`, `Application/Services/Features`, `Application/Services/Platform` y `Infrastructure/Features`.
+- La etapa prevé las áreas `Billing` del núcleo, las pantallas de organización y Plataforma y sus contribuciones por interfaces. [Decisiones D1–D7](../decisions/0069-modulos-y-suscripciones.md).
+- [Guía visual y recorrido](../plans/2026-12-16-modulos-diseno.md) y [contrato de integración](../plans/formularios/modulos-y-suscripciones-parte-invariantes.md).
+
+## Lo verifica
+
+Hoy `TenantFeatureMultipleSourcesTests`, `FeatureGateTests` y `ModuleLimitResolverTests` cubren las costuras existentes. B1–B13 y F1–F9 incorporan las pruebas comerciales de la [matriz](../plans/2026-12-16-modulos-matriz-de-operaciones.md). La aprobación de producto no acredita cobros reales, recorridos de la aplicación ni entrega efectiva de avisos.
