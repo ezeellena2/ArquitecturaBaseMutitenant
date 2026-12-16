@@ -134,6 +134,7 @@ public static class WhatsAppModule
             provider.GetRequiredService<IWhatsAppFlowReplyLossService>());
         services.AddScoped<IWhatsAppInboundService, WhatsAppInboundService>();
         services.AddScoped<WhatsAppInboundGuard>();
+        services.AddScoped<WhatsAppInboundRetryWriter>();
         services.AddScoped<ILoginCodeAdmission, WhatsAppCodeQuotaIssuer>();
         services.AddScoped<ILoginCodeChannel, WhatsAppLoginCodeChannel>();
         // Reemplaza la versión apagada del núcleo, que se registra antes con TryAdd (C12 de la E12 y B6 de la E14).

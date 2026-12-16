@@ -10,11 +10,12 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Consume y reemite la señal <see cref="DrainWhatsAppInbound"/> sobre la cola <c>work</c>, delegando en
+/// Consume y reemite la señal <see cref="DrainWhatsAppInbound"/> sobre la cola <c>whatsappinbound</c>, delegando en
 /// <see cref="IWhatsAppInboundDrain"/> (ADR 0076, KAN-423).
 /// </summary>
 internal sealed class WhatsAppInboundDrainService(
     IWhatsAppInboundDrain inboundDrain,
+    WhatsAppInboundRetryWriter retries,
     IUnitOfWork unitOfWork,
     IMessageQueue queue,
     TimeProvider clock,
@@ -24,8 +25,14 @@ internal sealed class WhatsAppInboundDrainService(
         OperationLog.RunAsync(logger, clock, "DrainWhatsAppInbound", async () =>
         {
             ArgumentNullException.ThrowIfNull(message);
+            var startedUtc = clock.GetUtcNow().UtcDateTime;
             await inboundDrain.DrainBackgroundAsync(cancellationToken);
-            return Result.Success();
+            if (message.ReactivatedOrganizationId is null || message.ResumeUntilUtc is null) return Result.Success();
+            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await retries.ContinueActivationAsync(message, startedUtc, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
     public Task<Result> EnqueueSignalAsync(CancellationToken cancellationToken) =>

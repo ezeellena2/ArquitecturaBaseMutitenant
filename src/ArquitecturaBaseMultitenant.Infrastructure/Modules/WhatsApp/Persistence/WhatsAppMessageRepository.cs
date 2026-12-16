@@ -18,6 +18,14 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         return context.Set<WhatsAppMessage>().SingleOrDefaultAsync(value => value.PhoneNumberId == phoneNumberId
             && value.Wamid == wamid && value.EventType == eventType, ct);
     }
+    public Task<DateTime?> FindNextPostponedAsync(Guid organizationId, DateTime afterUtc, DateTime untilUtc, CancellationToken ct) =>
+        (from message in context.Set<WhatsAppMessage>().AsNoTracking()
+         join channel in context.Set<WhatsAppChannel>() on message.ChannelId equals channel.Id
+         where channel.OrganizationId == organizationId && message.ProcessedAtUtc == null && message.LeaseId == null
+             && message.Status == WhatsAppMessageStatus.Pending && message.NextAttemptAtUtc > afterUtc
+             && message.NextAttemptAtUtc <= untilUtc
+         select message.NextAttemptAtUtc).MinAsync(ct);
+
     public Task<bool> HasClaimableInboundAsync(DateTime nowUtc, CancellationToken ct) =>
         FilterClaimableInbound(context.Set<WhatsAppMessage>().AsNoTracking(), nowUtc).AnyAsync(ct);
 

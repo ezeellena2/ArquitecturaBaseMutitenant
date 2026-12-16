@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -21,7 +20,7 @@ internal sealed partial class WhatsAppFlowReplyService(
     WhatsAppFlowReplyClaimWriter claimWriter,
     WhatsAppFlowReplyCompletionWriter completion,
     WhatsAppModulePolicy module,
-    IWhatsAppInboundSettings settings,
+    WhatsAppInboundRetryWriter inbound,
     WhatsAppLiveNoticeIssuer liveNotices,
     WhatsAppFlowReplyRetryWriter retries,
     IUnitOfWork unitOfWork,
@@ -46,14 +45,10 @@ internal sealed partial class WhatsAppFlowReplyService(
                     return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
                 }
 
-                if (postpone)
-                {
-                    var postponed = await messages.GetForUpdateAsync(claim.MessageId, c);
-                    postponed?.Postpone(claim.LeaseId, clock.GetUtcNow().UtcDateTime, settings.PostponeDelay);
+                if (postpone && await inbound.PostponeIfDisabledAsync(claim, c))
                     return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
-                }
 
-                return await claimWriter.WriteClaimAsync(claim, organizationId, liveNotices, c);
+                return await claimWriter.WriteClaimAsync(claim, organizationId, liveNotices, inbound, c);
             }, CommitPolicy.OnSuccess, ct);
         });
 

@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -84,6 +85,33 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
         var context = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Null((await context.Set<WhatsAppMessage>().AsNoTracking().SingleAsync(value => value.Id == id, Ct)).ProcessedAtUtc);
         Assert.Equal(0, await context.OutboxMessages.CountAsync(value => value.Channel == _probe.Channel, Ct));
+    }
+
+    [Fact]
+    public async Task Only_a_retryable_failure_owns_a_delayed_drain_and_a_stale_lease_cannot_schedule_another()
+    {
+        var queue = new WhatsAppOrganizationInboundTests.WaitingNoticeQueue();
+        await using var source = Host();
+        await using var app = source.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(queue))));
+        await ResetQueueAsync(app.Services);
+        var id = await SeedAsync(app.Services);
+        await using var scope = app.Services.CreateAsyncScope();
+        var service = Service(scope.ServiceProvider);
+        var claim = (await service.ClaimAsync(Ct)).Value!;
+        Assert.Equal(id, claim.MessageId);
+        Assert.True((await service.FailAsync(claim, Ct)).IsSuccess);
+        Assert.True((await service.FailAsync(claim, Ct)).IsSuccess);
+        var signal = Assert.Single(queue.Inbound);
+        var retry = scope.ServiceProvider.GetRequiredService<IWhatsAppInboundSettings>().RetryDelay;
+        Assert.Equal(retry, signal.Delay);
+        Assert.Null(signal.Message.TenantId);
+        _clock.Advance(retry);
+        var last = (await service.ClaimAsync(Ct)).Value!;
+        Assert.Equal(id, last.MessageId);
+        Assert.True((await service.FailAsync(last, Ct)).IsSuccess);
+        Assert.Single(queue.Inbound);
+        Assert.Null((await service.ClaimAsync(Ct)).Value);
     }
 
     [Fact]

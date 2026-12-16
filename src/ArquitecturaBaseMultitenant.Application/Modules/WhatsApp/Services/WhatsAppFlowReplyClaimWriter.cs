@@ -60,6 +60,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         WhatsAppInboundClaim claim,
         Guid organizationId,
         WhatsAppLiveNoticeIssuer liveNotices,
+        WhatsAppInboundRetryWriter inbound,
         CancellationToken ct)
     {
         var context = await guard.LockAsync(claim, ct);
@@ -196,7 +197,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             }
 
             var delay = WhatsAppFlowReplySchedule.NextDelay(message.Attempts);
-            return message.RescheduleFlowReply(claim.LeaseId, nowUtc, delay, WhatsAppMessageStatus.Pending)
+            return await inbound.RescheduleFlowAsync(message, claim.LeaseId, nowUtc, delay, WhatsAppMessageStatus.Pending, ct)
                 ? WhatsAppFlowReplyClaimResult.Deferred()
                 : WhatsAppErrors.LeaseExpired;
         }

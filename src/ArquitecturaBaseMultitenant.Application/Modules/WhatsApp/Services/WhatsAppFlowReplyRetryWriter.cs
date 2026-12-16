@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -7,12 +6,12 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Reprograma la entrada y, para archivos, guarda su despertador en la misma unidad de trabajo.</summary>
+/// <summary>Reprograma la entrada con su señal y cierra la sesión de Flow si agotó sus intentos.</summary>
 internal sealed class WhatsAppFlowReplyRetryWriter(
     IWhatsAppMessageRepository messages,
     WhatsAppFlowReplyClaimWriter claims,
     WhatsAppLiveNoticeIssuer notices,
-    IMessageQueue queue,
+    WhatsAppInboundRetryWriter inbound,
     TimeProvider clock)
 {
     public async Task<Result<bool>> WriteAsync(WhatsAppInboundClaim claim, Error? error, CancellationToken ct)
@@ -32,7 +31,7 @@ internal sealed class WhatsAppFlowReplyRetryWriter(
         var exhausted = message.Attempts > WhatsAppFlowReplySchedule.MinRetriesBeforeReject
             && (nowUtc - message.ReceivedAtUtc) >= WhatsAppFlowReplySchedule.MinTechnicalWindow;
         TimeSpan? next = exhausted ? null : WhatsAppFlowReplySchedule.NextDelay(message.Attempts);
-        if (!message.RescheduleFlowReply(claim.LeaseId, nowUtc, next, WhatsAppMessageStatus.Failed))
+        if (!await inbound.RescheduleFlowAsync(message, claim.LeaseId, nowUtc, next, WhatsAppMessageStatus.Failed, ct))
             return Result.Success(false);
 
         if (exhausted && claim.OrganizationId is { } owner
@@ -46,13 +45,9 @@ internal sealed class WhatsAppFlowReplyRetryWriter(
         WhatsAppFlowSession session, DateTime nowUtc, Error? error, CancellationToken ct)
     {
         var next = WhatsAppFlowReplySchedule.NextFileDelay(message.Attempts, nowUtc - message.ReceivedAtUtc);
-        if (!message.RescheduleFlowReply(claim.LeaseId, nowUtc, next, WhatsAppMessageStatus.Failed)) return false;
+        if (!await inbound.RescheduleFlowAsync(message, claim.LeaseId, nowUtc, next, WhatsAppMessageStatus.Failed, ct)) return false;
 
-        if (next is { } delay)
-        {
-            await queue.SendAsync(new DrainWhatsAppInbound(null), delay, ct);
-        }
-        else
+        if (next is null)
         {
             var fieldLabel = error?.Metadata?.GetValueOrDefault("fieldLabel") as string;
             var code = error?.Code == StructuredAnswerRules.FileDownloadFailedCode

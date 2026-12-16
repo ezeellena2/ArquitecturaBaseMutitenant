@@ -13,6 +13,7 @@ public interface IWhatsAppMessageRepository
     /// <summary>Sonda de solo lectura para el rescate por minuto: si existe alguna fila de la cola de entrada lista para reclamarse.</summary>
     Task<bool> HasClaimableInboundAsync(DateTime nowUtc, CancellationToken ct);
     Task<WhatsAppInboundHint?> GetProcessingHintAsync(Guid messageId, CancellationToken ct);
+    Task<DateTime?> FindNextPostponedAsync(Guid organizationId, DateTime afterUtc, DateTime untilUtc, CancellationToken ct);
     Task<WhatsAppMessage?> GetForUpdateAsync(Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppMessage>> ListPendingAsync(DateTime nowUtc, int limit, CancellationToken ct);
     /// <summary>

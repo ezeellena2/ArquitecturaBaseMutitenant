@@ -4,11 +4,13 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -21,6 +23,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -116,6 +119,61 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         Assert.NotNull(kept.EncryptedText);
         Assert.Equal(0, kept.Attempts);
         Assert.True(kept.NextAttemptAtUtc > TimeProvider.System.GetUtcNow().UtcDateTime);
+    }
+
+    [Fact]
+    public async Task Reactivation_resumes_two_postponed_inbound_messages_at_their_own_deadlines_and_then_stops()
+    {
+        var queue = new WaitingNoticeQueue();
+        await using var original = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        using var owner = WhatsAppAttentionJourney.Client(original);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, original, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        (await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct)).Dispose();
+        using var anonymous = WhatsAppAttentionJourney.Client(original);
+        var firstWamid = "wamid.early." + Guid.NewGuid().ToString("N");
+        (await WhatsAppAttentionJourney.WebhookAsync(anonymous, Inbound(
+            (number, NewPhone(), firstWamid, "Primero"),
+            (number, NewPhone(), "wamid.late." + Guid.NewGuid().ToString("N"), "Segundo")), Ct)).Dispose();
+        await DisableAsync(original, tenant);
+
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow().AddMinutes(1));
+        await using var host = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(queue));
+        }));
+        await ProcessAsync(host);
+        Assert.Empty(queue.Inbound);
+        // Una fila aplazada antes vence antes, aunque la otra siga a quince minutos.
+        await TransactionAsync(async (services, ct) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var earlier = await db.Set<WhatsAppMessage>().SingleAsync(message => message.Wamid == firstWamid, ct);
+            db.Entry(earlier).Property(message => message.NextAttemptAtUtc).CurrentValue = clock.GetUtcNow().UtcDateTime.AddMinutes(5);
+        });
+        await SetEnabledAsync(host, tenant, true);
+        var activation = Assert.Single(queue.Inbound);
+        Assert.Null(activation.Delay);
+        queue.Inbound.Clear();
+        await using var scope = host.Services.CreateAsyncScope();
+        var drain = scope.ServiceProvider.GetRequiredService<IWhatsAppInboundDrainService>();
+        Assert.True((await drain.ConsumeAsync(activation.Message, Ct)).IsSuccess);
+        var next = Assert.Single(queue.Inbound);
+        Assert.InRange(next.Delay!.Value, TimeSpan.FromMinutes(5) - TimeSpan.FromMilliseconds(1), TimeSpan.FromMinutes(5));
+        queue.Inbound.Clear();
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await ProcessAsync(host);
+        Assert.True((await drain.ConsumeAsync(next.Message, Ct)).IsSuccess);
+        Assert.Equal(["Primero"], (await ChatsAsync(host, tenant)).Select(message => message.Text));
+        var last = Assert.Single(queue.Inbound);
+        Assert.InRange(last.Delay!.Value, TimeSpan.FromMinutes(10) - TimeSpan.FromMilliseconds(1), TimeSpan.FromMinutes(10));
+        queue.Inbound.Clear();
+        clock.Advance(TimeSpan.FromMinutes(10));
+        await ProcessAsync(host);
+        Assert.True((await drain.ConsumeAsync(last.Message, Ct)).IsSuccess);
+        Assert.Empty(queue.Inbound);
+        Assert.Equal(["Primero", "Segundo"], (await ChatsAsync(host, tenant)).Select(message => message.Text).Order());
     }
 
     [Fact]
@@ -583,15 +641,21 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
     }
 
     /// <summary>Apaga el módulo e invalida la caché del host que procesa (cada host tiene la suya).</summary>
-    private static async Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId)
+    private static Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId) => SetEnabledAsync(host, tenantId, false);
+
+    private static async Task SetEnabledAsync(WebApplicationFactory<Program> host, Guid tenantId, bool enabled)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
+        using var entered = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
             var feature = await services.GetRequiredService<ApplicationDbContext>().TenantFeatures
                 .SingleAsync(value => value.TenantId == tenantId && value.FeatureKey == WhatsAppFeature.Key, ct);
-            Assert.True(feature.Update(false, feature.Source, null).IsSuccess);
+            Assert.True(feature.Update(enabled, feature.Source, null).IsSuccess);
+            if (enabled)
+                foreach (var observer in services.GetServices<IModuleActivationObserver>())
+                    await observer.OnModuleActivatedAsync(tenantId, WhatsAppFeature.Key, ct);
             services.GetRequiredService<ISecurityEventRepository>().Add(Domain.Auditing.SecurityEvent.ForTenantFeatures(
                 Domain.Auditing.AuditActorKind.System, Guid.Empty, tenantId, "WhatsApp attention fixture", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
             return Result.Success();
@@ -648,9 +712,10 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         }).ToArray(),
     });
 
-    private sealed class WaitingNoticeQueue : IMessageQueue
+    internal sealed class WaitingNoticeQueue : IMessageQueue
     {
         public ConcurrentQueue<(Guid? TenantId, TimeSpan? Delay)> Notices { get; } = new();
+        public ConcurrentQueue<(DrainWhatsAppInbound Message, TimeSpan? Delay)> Inbound { get; } = new();
 
         public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
             where TMessage : class, IQueuedMessage => Record(message, null);
@@ -660,6 +725,7 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
 
         private Task Record(IQueuedMessage message, TimeSpan? delay)
         {
+            if (message is DrainWhatsAppInbound inbound) Inbound.Enqueue((inbound, delay));
             if (message is CheckWhatsAppWaitingNotices notice)
                 Notices.Enqueue((notice.TenantId, delay));
             return Task.CompletedTask;

@@ -13,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages, WhatsAppInboundGuard guard,
     IWhatsAppInboundSettings settings, IEnumerable<IWhatsAppInboundConsumer> consumers, WhatsAppModulePolicy module,
-    WhatsAppWaitingNoticeTriggerIssuer waitingNoticeTriggers, WhatsAppLiveNoticeIssuer liveNotices, IUnitOfWork unitOfWork,
+    WhatsAppWaitingNoticeTriggerIssuer waitingNoticeTriggers, WhatsAppLiveNoticeIssuer liveNotices, WhatsAppInboundRetryWriter retries,
+    IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<WhatsAppInboundService> logger) : IWhatsAppInboundService
 {
     public Task<Result<WhatsAppInboundClaim?>> ClaimAsync(CancellationToken ct) =>
@@ -33,12 +34,7 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
                 // El número de Plataforma solo se atiende mientras está vigente; con el módulo apagado tampoco se descarta.
-                if (postpone)
-                {
-                    var postponed = await messages.GetForUpdateAsync(claim.MessageId, c);
-                    postponed?.Postpone(claim.LeaseId, clock.GetUtcNow().UtcDateTime, settings.PostponeDelay);
-                    return Result.Success();
-                }
+                if (postpone && await retries.PostponeIfDisabledAsync(claim, c)) return Result.Success();
                 var context = await guard.LockAsync(claim, c);
                 if (context is null) return Result.Success();
                 foreach (var consumer in consumers) await consumer.ConsumeAsync(context, c);
@@ -59,8 +55,7 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
         OperationLog.RunAsync(logger, clock, "FailWhatsAppInbound", () =>
             unitOfWork.ExecuteInTransactionAsync(async c =>
             {
-                var message = await messages.GetForUpdateAsync(claim.MessageId, c);
-                message?.Fail(claim.LeaseId, clock.GetUtcNow().UtcDateTime, settings.RetryDelay, settings.MaxAttempts);
+                await retries.FailAsync(claim, c);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
 }
