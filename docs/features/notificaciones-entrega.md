@@ -12,6 +12,67 @@ Para investigar la aplicación actual, consultá [trabajos de fondo](../architec
 
 La señal SSE solo invita a volver a leer. La confirmación del broker significa recepción técnica. La aceptación del proveedor, la entrega al dispositivo, la lectura, el acuse y la resolución del caso son hechos diferentes. Un canal puede desconocer varios de ellos.
 
+## RabbitMQ y operaciones directas
+
+Esta es la arquitectura prevista para el programa. El [plan de mensajería E10](../plans/2026-12-15-etapa-10-mensajeria.md) mantiene el tráfico en Wolverine hasta transferir cada familia. La [ADR 0083](../decisions/0083-transporte-rabbitmq.md) define el corte y la vuelta atrás. Antes de operar, comprobar el productor activo de la familia. Una instalación del broker o una prueba local no acreditan el traspaso.
+
+| Operación | Qué confirma la respuesta | Qué queda a cargo de otro proceso |
+|---|---|---|
+| Consultar bandeja, buscar o ver diagnóstico | Lectura directa y autorizada en el acceso actual. | Una señal SSE posterior al commit invita a releer. Al reconectar se recupera el estado persistido. |
+| Marcar leído, guardar preferencias, regla o borrador | El servicio valida permisos y versión y confirma el cambio local. | Si genera trabajo, lo registra en la misma transacción. Guardar un borrador no habilita entregas. |
+| Recibir un hecho de Formularios, otro módulo o una integración | El origen confirma el hecho y registra el trabajo durable en su outbox local. Si revierte, no se avisa. | Un consumidor autorizado evalúa la regla y expande el alcance por páginas con progreso recuperable. |
+| Programar o escalar | Se conserva la revisión, el episodio, el calendario y la condición de salida. | Hangfire conserva los trabajos de calendario. Al vencer, el transporte activo distribuye el trabajo. La entrega diferida técnica no reinterpreta una recurrencia civil. |
+| Avisar por campana, correo u otros canales | Se puede informar que el pedido quedó admitido. | El núcleo registra la entrada local que corresponda. Cada adaptador externo informa su propio resultado. La petición original no queda esperando al proveedor. |
+| Recibir un comprobante o resolver una duda | Se vincula la evidencia autenticada al intento existente. | La conciliación actualiza el estado una vez y conserva conflictos. Consultar un intento no autoriza volver a enviarlo. |
+
+Application resuelve destinatarios, permisos, propósito y estrategia. El productor escribe referencias opacas y una versión de contrato conocida. El consumidor recupera los datos mínimos dentro del ámbito autorizado. Nunca usar una clave de enrutamiento para otorgar acceso, incluir credenciales o direcciones en el nombre de cola ni conceder publicación directa al Asistente, MCP o conectores. Se aplican los mismos [contratos de integración](notificaciones-integracion.md) cualquiera sea el origen.
+
+Infrastructure adapta el transporte. Para una familia transferida, la señal transaccional despierta al publicador del outbox. Este espera confirmación de RabbitMQ y comprueba la ruta. El consumidor da acuse solo cuando tiene conclusión durable o continuación recuperable. Una caída entre ambos puntos admite reentrega. Separar concurrencia y capacidad por familia y canal según carga, con turnos por organización. La distribución entre réplicas no requiere una cola por cliente. El [corte de transporte](#transporte-y-traslado) conserva la identidad del efecto y un único productor activo.
+
+## Una regla con varios destinos (N2–N12)
+
+**Qué se autoriza.** La revisión fija emisor y ámbito, finalidad, definición del público y su corte cuando corresponda, condiciones de pertenencia, canales, contenido por variante, orden, tiempos, salida, presupuesto y aprobadores. Plataforma determina mínimos por riesgo. La organización puede endurecerlos. El Asistente y las integraciones pueden proponer borradores o disparar reglas aprobadas. Una ampliación de público exige confirmación humana y nueva revisión. Revalidar puede reducir el alcance, nunca ampliarlo por conveniencia del transporte.
+
+**Cómo se separan los resultados.** Para cada episodio y paso, identificar al sujeto dentro del ámbito, su período de pertenencia o autorización y la finalidad. Unificar coincidencias del mismo destinatario y efecto dentro de ese paso. Evitar la deduplicación global por teléfono o correo entre organizaciones, propósitos o accesos distintos. Dos canales deliberadamente acumulativos tienen efectos propios. Los candidatos alternativos compiten por satisfacer una misma obligación. Registrar la versión del destino, el intento y su reserva por separado. Ni cambiar de réplica ni recibir otra vez el turno crea una autorización nueva.
+
+| Estrategia configurable prevista | Decisión y condición de salida |
+|---|---|
+| Simultánea | Si se autorizaron campana **y** correo, cada uno progresa por separado. Un fallo de correo no repite la campana. No se promete simultaneidad de recepción. |
+| Alternativa | Si se autorizó uno **u** otro, seguir el [orden de reemplazo](#proveedor-alternativo-y-canal-alternativo). Frenar ante aceptación o duda. Una baja no habilita un desvío. |
+| Secuencial | Cada paso espera la condición declarada del anterior. Un acuse técnico no satisface una condición de lectura o de resolución. |
+| Escalonada | Al vencer el plazo volver a consultar el caso y el responsable elegible. Solo abrir otra obligación si persiste la condición aprobada, por ejemplo falta de acuse. |
+| Por preferencia | Elegir dentro de los canales autorizados para ese emisor y finalidad. Si ninguno corresponde, registrar la exclusión. |
+| Por disponibilidad | Antes del primer intento, descartar candidatos no certificados o suspendidos. Si ya hubo intento, rigen las restricciones de reemplazo. |
+| Por urgencia | La política del tema define prioridad, ventana y tratamiento de silencios. La urgencia por sí sola no habilita otro destinatario, canal o propósito. |
+| Agrupada | Consolidar ráfagas o resúmenes según [la ventana elegida](#varias-señales-para-una-misma-persona). Revalidar cada referencia antes de incluirla. |
+
+La elección queda limitada por las capacidades de cada etapa. N2 incorpora recordatorios propios por campana y escalamiento interno. N3 suma correo de miembros elegibles. N4 fija políticas y revisiones. N5 dirige comunicaciones institucionales a responsables por tema y canal verificado. N6 admite cuentas vinculadas y contactos externos autorizados para esa organización, canal y finalidad. N7 incorpora WhatsApp de la organización. N8 orquesta secuencias. N11 certifica los demás adaptadores y sus alternativas. La tabla guía el diseño de estas etapas, sin dar por disponibles todos los controles desde N2.
+
+### Ejemplo de una solicitud pendiente
+
+Para S-082, suponer una regla futura con estos plazos ilustrativos configurados en el panel. Cada fila se evalúa sobre el episodio vigente. El instante inicial es la admisión del caso, no el último reintento.
+
+| Momento | Decisión prevista | Si cambia la situación |
+|---|---|---|
+| Al admitir | Campana y correo al responsable autorizado. | Si el correo E-418 queda sin confirmar, conservar la campana y conciliar solo el correo. |
+| A los 30 minutos | WhatsApp al responsable únicamente como paso independiente aprobado por persistencia del pendiente, con número y plantilla habilitados. | Si estaba definido como reemplazo del correo, la incertidumbre de E-418 lo bloquea. |
+| A las 2 horas | Campana y correo a supervisión si la tarea sigue pendiente y el rol conserva permiso sobre ella. | Si se resolvió antes, cancelar lo recuperable. Si nadie es elegible, registrar el motivo sin elegir otro rol. |
+| A las 4 horas | Correo a gerencia solo si la regla autorizó ese nivel y persiste la condición. | Una corrección que reemplaza el episodio invalida los pasos viejos. |
+| Al resolver | Cerrar el escalamiento. Una regla de resolución puede avisar al solicitante por su canal permitido. | No retirar mensajes ya aceptados ni crear un aviso de cierre donde no esté autorizado. |
+
+Pausar una regla de N2 cancela sus pendientes recuperables. Al reanudar, solo entran hechos nuevos. Distinguir esa operación de la pausa de una campaña de N6 y de la interrupción técnica de una réplica. Un intento externo incierto sigue necesitando conciliación aunque el caso haya cerrado.
+
+### Casos de aceptación pendientes
+
+| Prueba | Resultado exigido |
+|---|---|
+| N2–N3 · Revertir la transacción y repetir luego con dos réplicas | Tras revertir no hay salida ni SSE. Tras confirmar, una reentrega conserva el efecto y un intento vencido no pisa al vigente. |
+| N3 · Cortar después de la aceptación en otra base y recibir dos comprobantes tardíos | Recuperar la misma aceptación. No duplicar envío, reserva ni consumo. La campana permanece disponible. |
+| N4–N6 · Ampliar el público, retirar una autorización e importar otra vez | Los nuevos requieren decisión humana. El retiro sigue vigente. Una organización no puede consultar el resultado de otra. |
+| N7–N11 · Simular rechazo seguro, aceptación y tiempo agotado | Solo el rechazo que acredita falta de aceptación habilita un reemplazo permitido tras revalidar. La falta de acuse se prueba como condición independiente. |
+| N8 · Resolver justo al vencer o pausar y reanudar | El orden de bloqueo del origen decide qué llegó a iniciarse. No reabrir pendientes cancelados ni perder la trazabilidad del intento ya iniciado. |
+| E10 y N12 · Cambiar de productor, recuperar con broker vacío y volver atrás | Reconciliar contra registros durables, preservar turnos y efectos, evitar publicación doble y comprobar reposo sin sondeo en la familia transferida. |
+
 ## De la operación al proveedor (N2–N3)
 
 1. El origen confirma transición, obligación local y trabajo durable en la misma base. En rollback no hay efecto. La marca de turno se libera por el mecanismo transaccional. La publicación SSE solo sale después del commit.

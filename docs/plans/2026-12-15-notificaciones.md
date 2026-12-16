@@ -11,6 +11,7 @@ La propuesta permite que Plataforma informe a sus clientes por organización, qu
 | Integrar un área nueva, el Asistente o un sistema externo | [Orígenes e integraciones](../features/notificaciones-integracion.md) |
 | Implementar con contratos consistentes | [API, registros y autoridades](2026-12-15-notificaciones-contratos.md) |
 | Dimensionar réplicas y recuperar trabajo | [Entrega y recuperación](../features/notificaciones-entrega.md) |
+| Elegir entre respuesta directa y cola, combinar destinos y probar fallos | [RabbitMQ y distribución por canal](../features/notificaciones-entrega.md#rabbitmq-y-operaciones-directas) |
 | Comprobar el resultado | [Reglas, pruebas y condiciones de salida](2026-12-15-notificaciones-verificacion.md) |
 
 ## Decisiones y alcance

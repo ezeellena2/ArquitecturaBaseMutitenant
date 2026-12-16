@@ -19,7 +19,13 @@ Cada escalamiento consulta al dueño del caso al abrir, al vencer y antes de mos
 
 ## Pantallas
 
-[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). Propuesta en el [lienzo separado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json), pendiente de aprobación. Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n02-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n02-telefono.json). El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n02-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n02-telefono.json).
+
+**Aprobación de producto del 16/12/2026.** Pantallas 04–09 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
+
+Pares aprobados en orden de recorrido con el texto corregido de la pantalla 06 · `NT-Recordatorios` / `M-NT-Recordatorios` · `NT-Recordatorio` / `M-NT-Recordatorio` · `NT-Reglas` / `M-NT-Reglas` · `NT-Regla` / `M-NT-Regla` · `NT-Simulacion` / `M-NT-Simulacion` · `NT-Agenda` / `M-NT-Agenda`.
+
+En «Pausar regla» y en «Pausa de la regla» se aprobó el mismo mensaje. «Al pausar, se cancelan los avisos pendientes que todavía pueden detenerse. Al reanudar, solo se consideran solicitudes nuevas.»
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -140,4 +146,4 @@ Crear recordatorio A → B → A. Decidir antes, durante y después del plazo. C
 
 ## Requisitos previos
 
-K0 confirma el inventario de fuentes, destino y módulos. Diseño aprueba las escenas. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
+K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../2026-12-15-notificaciones-verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

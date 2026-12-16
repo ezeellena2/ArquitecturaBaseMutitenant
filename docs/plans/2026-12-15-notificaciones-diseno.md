@@ -6,7 +6,15 @@
 
 El [manifiesto de la propuesta](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json) declara 12 páginas, 61 parejas y un control por pantalla. Abrí el [panel local](http://127.0.0.1:4179/?tablero=NT-Bandeja&marca=generico&panel=seguimiento) con el [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/estudio-diseno/README.md) iniciado. **Abrir** lleva al tablero editable. **Recorrer** presenta el caso en su tamaño y su estado alternativo. Los 24 recorridos de diseño viven en `docs/design/recorridos/avisos-nNN-{escritorio,telefono}.json`. Los recorridos de aplicación indicados en los planes son entregables posteriores.
 
-La referencia local es la [guía del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/lienzo/README.md). La edición del lienzo corresponde a Diseño. Los nombres siguientes identifican propuestas existentes, **pendientes de aprobación de producto**. Cada nombre incluye su par `M-`. Verificá en `canvas.json` qué versión sigue publicada. Reservá los nombres actuales de Avisos para sus pantallas vigentes.
+La referencia local es la [guía del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/lienzo/README.md). La edición del lienzo corresponde a Diseño. Cada nombre incluye su par `M-`. Reservá los nombres actuales de Avisos para sus pantallas vigentes.
+
+| Pantallas | Decisión de producto | Alcance |
+|---|---|---|
+| 01–14 · N1–N3 | Aprobadas el 16/12/2026 | [N1](formularios/n1-bandeja.md#pantallas), [N2 con la pausa corregida en la 06](formularios/n2-escalamientos.md#pantallas) y [N3](formularios/n3-correo.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
+| 15–35 · N4–N6 | En revisión | 8 parejas de políticas, 5 de comunicados y 8 de campañas. Genérico, Nexobyte, Tower Travel y Del Sud en escritorio y teléfono. |
+| 36–61 · N7–N12 | Pendientes de presentación | Tercera y cuarta tandas. |
+
+La decisión de producto se consulta en las specs. El contador del Estudio refleja las anotaciones del navegador. El estado de programación se consulta por separado en el [programa](2026-12-15-notificaciones.md).
 
 ## Personas y datos de muestra
 
