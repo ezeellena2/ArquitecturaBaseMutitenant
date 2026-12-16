@@ -124,7 +124,15 @@ COMMIT;
 4. Confirmar generación y transporte por familia. Producir un caso identificable, observar su efecto final y conciliar las dos colas. Si falla la orden, revertir la transacción. Si se pierde la conexión, leer el estado antes de repetir.
 5. Volver con la generación nueva y destino `wolverine`. Mantener el receptor y el publicador hasta agotar los compromisos pendientes de RabbitMQ. La marca de los turnos sigue en PostgreSQL después de revertir. No volver a un binario que solo consulta Redis. Eliminar el esquema o borrar marcas rompe esta garantía.
 
-El disparo `whatsapp.trigger-broadcast` queda en Wolverine aunque se cambie la ruta de `whatsapp`. El drenaje de salida puede alcanzar difusiones ya encoladas. Usar solo datos de prueba y canales simulados. Antes de un corte real faltan el control de vencimiento, la conciliación de aceptaciones de Meta y el ensayo de pérdida del broker por familia. El manifiesto de archivos solo sirve para archivos.
+El disparo `whatsapp.trigger-broadcast` queda en Wolverine aunque se cambie la ruta de `whatsapp`. El drenaje de salida puede alcanzar difusiones ya encoladas. Usar solo datos de prueba y canales simulados. Antes del corte, comprobar vencimientos y conciliación de aceptaciones en ambas versiones, incluida la de retorno. Volver la ruta a Wolverine conserva el trabajo ya publicado en RabbitMQ.
+
+### Pérdida de las colas con publicaciones confirmadas
+
+Un reinicio con disco íntegro conserva los diferidos. Si se reemplaza el broker por uno vacío, el publicador retoma los registros sin publicar. Los que ya tienen `published_at` quedan fuera de esa selección, incluso si todavía no hay efecto. Una cola vacía no demuestra que se haya completado el trabajo.
+
+1. Aislar el broker anterior y detener todas las copias del transporte del origen. Conservar PostgreSQL, linaje, generaciones y reservas. Distinguir pérdida confirmada de una desconexión temporal.
+2. Inventariar por origen, cola, contrato, revisión y organización. Cruzar `dispatch.dispatch_events` con `dispatch.dispatch_effects` por `origin`, `effect_key` y `revision`. Contrastar cada ID con los pendientes de negocio, los vencimientos y los fallidos. Mantener aparte las reservas, los resultados inciertos y las entregas en revisión.
+3. Para archivos, seguir el procedimiento siguiente. Para las otras familias todavía falta validar la recuperación operativa por contrato (E10). Conservar los mecanismos existentes. No borrar marcas de publicación en bloque ni repetir llamadas a proveedores por la sola ausencia de un efecto. El ensayo con mensajes sintéticos solo reabrió IDs inventariados que nunca habían llegado al consumidor.
 
 ## Recuperación manual de archivos si se pierde RabbitMQ
 
