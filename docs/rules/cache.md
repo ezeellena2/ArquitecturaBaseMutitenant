@@ -1,6 +1,6 @@
 # Caché: Redis compartido con generaciones
 
-**Regla:** Redis es la caché compartida de datos de la aplicación ([ADR 0052](../decisions/0052-cache-compartida-redis.md)). Las lecturas cacheadas pasan por `SharedCache` desde el inventario cerrado. La clave incluye las **generaciones** de sus etiquetas. El mismo commit que cambia los datos avanza esas generaciones, incluso cuando una migración debe hacerlo por SQL.
+**Regla:** Redis es la caché compartida de datos de la aplicación ([ADR 0052](../decisions/0052-cache-compartida-redis.md)). Las lecturas cacheadas pasan por `SharedCache` desde el inventario cerrado. Para datos sensibles la clave incluye las **generaciones** de sus etiquetas. Para los datos comunes enumerados abajo se invalida la clave al confirmar. El mismo commit que cambia los datos avanza esas generaciones, incluso cuando una migración debe hacerlo por SQL.
 
 ## Cómo se hace
 1. **La entrada:** `new CacheEntry(CacheKeys.Platform("settings"), [CacheTags.PlatformConfiguration], TimeSpan.FromMinutes(5))`. La clave lógica sale de `CacheKeys` (`t:`, `s:`, `u:`, `p:`) y las etiquetas, de `CacheTags`. Las de membresías, roles, asignaciones y empresas son por organización, nunca por persona.
@@ -9,6 +9,9 @@
 4. **Al escribir, como siempre,** con la unidad de trabajo ([guardado](guardado.md)): `CacheTagCollector` junta las etiquetas de lo que cambia, `CacheGenerationInterceptor` las avanza en la misma transacción y las invalida en Redis después del commit. Un rollback no avanza nada. Vale igual para seeds, workers e Identity.
 5. **Una caché nueva** entra en la lista `Inventory` de `CacheArchitectureTests` y en la tabla de la ADR 0052, con su clave, su vencimiento y sus etiquetas.
 
+- Marca de Plataforma, preferencias de organización y los cinco catálogos de referencia usan claves estables por ambiente, base y alcance. Solo la primera lectura común de una copia necesita conocer la identidad fija de la base. Una vez cargada la entrada, leerla no consulta PostgreSQL. `CacheKeys.InvalidatedBy` define las claves que `CacheTagInvalidator` elimina al confirmar una escritura. Ante una invalidación perdida o una carga concurrente que termine tarde, los valores comunes pueden durar hasta 5 minutos (marca y preferencias) o 1 hora (catálogos). El vencimiento es absoluto. La próxima lectura vuelve a cargar el dato.
+- Para accesos y el resto del inventario se conservan las generaciones. En los workers, `BeginAuthorization` agrupa las lecturas de vigencia de permisos y del Asistente dentro de **una decisión**. El alcance termina antes de la siguiente autorización. Nunca se guarda el resultado de acceso para todo el turno.
+
 ### Varias réplicas
 - Todas las API y consumidores comparten una autoridad lógica por clave y ambiente. No repartas una misma cuota o exclusión entre Redis independientes. Probá cambio de primario si hay varios nodos, pérdida de conexión de una sola copia, recuperación y lectura tras revocar permisos en otra copia.
 - Diferenciá [cuotas de pedidos](cuotas.md) de límites estrictos de negocio. Sin Redis, `IExclusiveSlots` puede dar un lugar local por copia. Si el límite debe sobrevivir entre copias, usá la [barrera de PostgreSQL](concurrencia.md), restricción o actualización atómica correspondiente. Cancelá al perder la reserva y verificá titularidad antes de confirmar el efecto.
@@ -16,7 +19,7 @@
 ### Cuándo cambia algo
 - **Datos cambiados por SQL** (una migración de datos) se saltean el guardado: se avanza a mano la generación de sus etiquetas con `INSERT … ON CONFLICT ("Tag") DO UPDATE SET "Generation" = "Generation" + 1` sobre `platform."CacheTagVersions"`. En los tests, `CacheGenerations.AdvanceAsync`.
 - **La clave física** es `arquitecturabasemt:<ambiente>:v<esquema>:<clave lógica>:g<generaciones>`. La primera generación es la identidad de la base, un número al azar que fija la migración: una base recreada nunca lee lo que otra dejó en Redis.
-- **Si las generaciones cambian mientras se carga,** el valor se descarta y se vuelve a leer; con cambios continuos se entrega una lectura directa, sin llenar la caché.
+- **En entradas sensibles, si las generaciones cambian mientras se carga,** el valor se descarta y se vuelve a leer; con cambios continuos se entrega una lectura directa, sin llenar la caché.
 - **En un pedido HTTP** las etiquetas comparten una sola lectura de `CacheTagVersions`, sin copia local de los datos. Un `JsonException` al leer un valor de otra versión se trata como ausente y se borra la clave.
 - **Una entrada caliente que vence no manda a todos a la base a la vez** (KAN-679): dentro de una copia, las lecturas de la misma clave ausente esperan una sola carga, y cada entrada vence al azar hasta un 10 % antes de lo declarado (`SharedCache.ExpirationSpread`, nunca después), así las claves cargadas juntas no vencen juntas. Entre copias, como mucho una carga por copia. Lo prueban `DistributedCacheTests`.
 - **Si Redis se cae o rechaza por memoria llena,** el pedido no se rompe: la lectura va a PostgreSQL y la escritura o la invalidación se pierden (`ResilientDistributedCache`). `/health` queda en Degraded, que responde 200, y la copia sigue en el tráfico ([ADR 0058](../decisions/0058-sin-redis-la-copia-sigue-en-el-trafico.md)).
@@ -31,7 +34,7 @@
 | Una caché fuera del inventario, o que guarda una entidad | nadie la invalida o se filtra un dato | `CacheArchitectureTests` |
 | Una clave armada a mano con `t:`, `s:`, `u:` o `p:` fuera de `CacheKeys` (y de `AdvisoryLockKeys`, que arma las de los locks) | se pierde el alcance de la organización | `CacheArchitectureTests` |
 | `IMemoryCache`, `MemoryCache`, `MemoryDistributedCache` o `AddMemoryCache` | una copia local que otra copia no invalida | `BannedSymbols.txt` (rompe el build) |
-| Invalidar a mano desde el servicio | depender de un borrado posterior al commit deja una ventana de lecturas viejas. Al confirmar la generación con los datos, las claves anteriores dejan de usarse aunque falle la limpieza de Redis | el arnés avisa por `RemoveByTagAsync` fuera del adaptador y la revisión confirma el alcance |
+| Invalidar a mano desde el servicio | El adaptador central borra los datos comunes y protege los accesos. Al confirmar la generación con los datos, las claves anteriores dejan de usarse aunque falle la limpieza de Redis | el arnés avisa por `RemoveByTagAsync` fuera del adaptador y la revisión confirma el alcance |
 | Una etiqueta por persona para datos que cambian por organización | un cambio del rol no llega a todos | `RolePermissionCacheIsolationTests` comprueba que un cambio del rol alcance a dos miembros |
 | Guardar la falla de un proveedor externo (un padrón caído) | el próximo pedido no vuelve a probar | `DistributedCacheTests` prueba una carga fallida y el reintento. Distinguí una respuesta vacía válida de una falla devuelta como dato |
 | Leer las generaciones con el contexto de quien llama | vería lo que todavía no se confirmó | `DistributedCacheTests` lee con una generación sin confirmar y cruza una carga con un commit |

@@ -23,6 +23,23 @@ internal static class CacheKeys
         return "p:" + resource;
     }
 
+    // Inventario cerrado de valores que pueden esperar al vencimiento si se pierde la invalidación.
+    // Usamos la misma lista para decidir la lectura y para borrar las claves al confirmar.
+    private static readonly string[] References =
+    [
+        Platform("ref:currencies"), Platform("ref:countries"), Platform("ref:time-zones"),
+        Platform("ref:cultures"), Platform("ref:tax-id-types"),
+    ];
+    private static readonly string[] Branding = [Platform("branding")];
+
+    internal static string[] InvalidatedBy(string tag)
+    {
+        if (tag == CacheTags.PlatformConfiguration) return Branding;
+        if (tag == CacheTags.References) return References;
+        return tag.StartsWith("t:", StringComparison.Ordinal) && tag.EndsWith(":settings", StringComparison.Ordinal)
+            ? [tag] : [];
+    }
+
     private static string Scoped(string prefix, Guid scopeId, string resource)
     {
         if (scopeId == Guid.Empty)

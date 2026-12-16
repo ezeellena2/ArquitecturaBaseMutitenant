@@ -23,6 +23,11 @@ internal sealed class CacheGenerationInterceptor(
         ON CONFLICT ("Tag") DO UPDATE SET "Generation" = platform."CacheTagVersions"."Generation" + 1
         """;
 
+    // La misma sentencia devuelve la identidad fija de la base para borrar claves después de confirmar.
+    private const string ReturnDatabase = """
+         RETURNING (SELECT "Generation" FROM platform."CacheTagVersions" WHERE "Tag" = @database)
+        """;
+    private long? _database;
     private string[] _advanced = [];
 
     public override InterceptionResult TransactionCommitting(DbTransaction transaction, TransactionEventData eventData,
@@ -31,7 +36,7 @@ internal sealed class CacheGenerationInterceptor(
         if (TakePending() is { Length: > 0 } tags)
         {
             using var command = Advance(transaction, tags);
-            command.ExecuteNonQuery();
+            _database = command.ExecuteScalar() as long?;
         }
 
         return result;
@@ -43,7 +48,7 @@ internal sealed class CacheGenerationInterceptor(
         if (TakePending() is { Length: > 0 } tags)
         {
             await using var command = Advance(transaction, tags);
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            _database = await command.ExecuteScalarAsync(cancellationToken) as long?;
         }
 
         return result;
@@ -83,7 +88,7 @@ internal sealed class CacheGenerationInterceptor(
         }
 
         SharedCache.ClearRequestGenerations(httpContextAccessor?.HttpContext);
-        return invalidator.Value.InvalidateAsync(tags);
+        return invalidator.Value.InvalidateAsync(tags, _database);
     }
 
     private string[] TakeAdvanced()
@@ -105,6 +110,14 @@ internal sealed class CacheGenerationInterceptor(
         var command = transaction.Connection!.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = AdvanceSql;
+        if (tags.Any(tag => CacheKeys.InvalidatedBy(tag).Length != 0))
+        {
+            command.CommandText += ReturnDatabase;
+            var database = command.CreateParameter();
+            database.ParameterName = "database";
+            database.Value = CacheTags.Database;
+            command.Parameters.Add(database);
+        }
         var parameter = command.CreateParameter();
         parameter.ParameterName = "tags";
         parameter.Value = tags;

@@ -1,3 +1,8 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using System.Net;
 using System.Text;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -35,6 +40,69 @@ public sealed class DistributedCacheTests(ApiFactory factory)
     private const string DeadRedis = "127.0.0.1:1";
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Warm_common_entries_need_no_SQL_and_a_commit_evicts_the_other_replica()
+    {
+        var reads = new CacheReads();
+        await using var writer = Host();
+        await using var reader = Host(counter: reads);
+        var (tenantId, _) = await NewOrganizationAsync(writer.Services);
+        await using var scope = reader.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var settings = services.GetRequiredService<ITenantSettingsReader>();
+        var branding = services.GetRequiredService<IPlatformSettingsReader>();
+        var cultures = services.GetRequiredService<ICultureCatalog>();
+        var before = await settings.FindCurrentAsync(Ct);
+        Assert.NotNull(before);
+        await branding.FindBrandingAsync(Ct);
+        await cultures.ListAsync(Ct);
+        var warm = reads.Count;
+        Assert.Equal(before, await settings.FindCurrentAsync(Ct));
+        await branding.FindBrandingAsync(Ct);
+        await cultures.ListAsync(Ct);
+        Assert.Equal(0, reads.Count - warm);
+        await SuspendAsync(writer.Services, tenantId);
+        await settings.FindCurrentAsync(Ct);
+        Assert.True(reads.Count > warm);
+    }
+
+    [Fact]
+    public async Task Worker_permissions_read_generations_once_per_decision_and_refresh_the_next_one()
+    {
+        var reads = new CacheReads();
+        await using var host = Host(counter: reads);
+        var (tenantId, userId) = await NewOrganizationAsync(host.Services);
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        var permissions = scope.ServiceProvider.GetRequiredService<IPermissionService>();
+        var first = await permissions.GetBusinessPermissionsAsync(userId, Ct);
+        Assert.Equal(tenantId, first.TenantId);
+        var warm = reads.Generations;
+        await permissions.GetBusinessPermissionsAsync(userId, Ct);
+        Assert.Equal(1, reads.Generations - warm);
+        await permissions.GetBusinessPermissionsAsync(userId, Ct);
+        Assert.Equal(2, reads.Generations - warm);
+    }
+
+    private sealed class CacheReads : DbCommandInterceptor
+    {
+        private int _count;
+        private int _generations;
+        internal int Count => Volatile.Read(ref _count);
+        internal int Generations => Volatile.Read(ref _generations);
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            if (command.CommandText.Contains("CacheTagVersions", StringComparison.Ordinal))
+                Interlocked.Increment(ref _generations);
+            return ValueTask.FromResult(result);
+        }
+    }
 
     [Fact]
     public async Task A_commit_in_one_api_is_read_by_the_other_without_waiting_for_expiration()
@@ -399,13 +467,14 @@ public sealed class DistributedCacheTests(ApiFactory factory)
     }
 
     private WebApplicationFactory<Program> Host(TenantReads? reads = null, string? redis = null,
-        string? environment = null, CommitFailureProbe? failure = null, CacheArrivals? arrivals = null) =>
+        string? environment = null, CommitFailureProbe? failure = null, CacheArrivals? arrivals = null, CacheReads? counter = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             if (redis is not null) builder.UseSetting("ConnectionStrings:cache", redis);
             if (environment is not null) builder.UseSetting("Cache:Environment", environment);
             builder.ConfigureTestServices(services =>
             {
+                if (counter is not null) services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(counter));
                 if (reads is not null)
                 {
                     var registration = services.Last(service => service.ServiceType == typeof(ITenantReader));

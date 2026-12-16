@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Roles;
 /// </summary>
 internal sealed class PermissionService(IRolePermissionCache cache, ITenantContext tenantContext,
     ICompanyReader companies, TimeProvider timeProvider, ILogger<PermissionService> logger,
-    IIntegrationPermissionReader? integrationPermissions = null) : IPermissionService
+    IIntegrationPermissionReader? integrationPermissions = null, IRequestCacheGenerations? generations = null) : IPermissionService
 {
     public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId,
         CancellationToken cancellationToken) =>
@@ -30,8 +30,11 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
     public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId,
         CancellationToken cancellationToken) =>
         OperationLog.RunValueAsync(logger, timeProvider, "GetOrganizationPermissions", async () =>
-            Permissions.OrganizationEffective(await OrganizationAsync(userId, cancellationToken),
-                (await ByCompanyAsync(userId, cancellationToken)).Values));
+        {
+            using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
+            return Permissions.OrganizationEffective(await OrganizationAsync(userId, cancellationToken),
+                (await ByCompanyAsync(userId, cancellationToken)).Values);
+        });
 
     public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId,
         CancellationToken cancellationToken) =>
@@ -42,13 +45,17 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
     public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetPermissionsByCompanyAsync(Guid userId,
         CancellationToken cancellationToken) =>
         OperationLog.RunValueAsync(logger, timeProvider, "GetPermissionsByCompany", async () =>
-            (IReadOnlyDictionary<Guid, IReadOnlyList<string>>)PerCompany(await OrganizationAsync(userId, cancellationToken),
-                await ByCompanyAsync(userId, cancellationToken)));
+        {
+            using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
+            return (IReadOnlyDictionary<Guid, IReadOnlyList<string>>)PerCompany(await OrganizationAsync(userId, cancellationToken),
+                await ByCompanyAsync(userId, cancellationToken));
+        });
 
     // Una lectura por proyección (base de la 12): las dos vistas salen de lo mismo leído.
     public Task<BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken) =>
         OperationLog.RunValueAsync(logger, timeProvider, "GetBusinessPermissions", async () =>
         {
+            using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
             var organization = await OrganizationAsync(userId, cancellationToken);
             var byCompany = await ByCompanyAsync(userId, cancellationToken);
             return new BusinessPermissions(Permissions.OrganizationEffective(organization, byCompany.Values),
@@ -73,11 +80,14 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
 
     public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>
         OperationLog.RunQuietValueAsync(logger, timeProvider, "HasPermission", async () =>
-            (await OrganizationAsync(userId, cancellationToken)).Contains(permission, StringComparer.Ordinal)
+        {
+            using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
+            return (await OrganizationAsync(userId, cancellationToken)).Contains(permission, StringComparer.Ordinal)
             // Sólo un permiso que se proyecta desde una empresa consulta las empresas.
             || Permissions.OrganizationProjectedFromCompany.Contains(permission, StringComparer.Ordinal)
                 && (await ByCompanyAsync(userId, cancellationToken)).Values
-                    .Any(own => own.Contains(permission, StringComparer.Ordinal)));
+                    .Any(own => own.Contains(permission, StringComparer.Ordinal));
+        });
 
     public Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission,
         CancellationToken cancellationToken) =>
@@ -108,6 +118,7 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
         OperationLog.RunValueAsync(logger, timeProvider, "HasCompanyRequirement", async () =>
         {
             if (companyId == Guid.Empty) throw new ArgumentException("The company id cannot be empty.", nameof(companyId));
+            using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
             var organization = await OrganizationAsync(userId, cancellationToken);
             if (organizationPermission is not null && organization.Contains(organizationPermission, StringComparer.Ordinal))
                 return true;
@@ -142,6 +153,7 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
         CancellationToken cancellationToken)
     {
         if (companyId == Guid.Empty) throw new ArgumentException("The company id cannot be empty.", nameof(companyId));
+        using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
         return await CompanyFromAsync(companyId, await OrganizationAsync(userId, cancellationToken),
             await ByCompanyAsync(userId, cancellationToken), cancellationToken);
     }

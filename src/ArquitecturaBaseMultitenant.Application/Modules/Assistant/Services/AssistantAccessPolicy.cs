@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -9,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>Rechecks the current actor, live gate and effective permissions on every internal execution.</summary>
 internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionPolicy session, IFeatureService features,
-    IPermissionService organization, IPlatformPermissionService platform, IAssistantNoticeReader notices)
+    IPermissionService organization, IPlatformPermissionService platform, IAssistantNoticeReader notices,
+    IRequestCacheGenerations? generations = null)
 {
     internal Access? CurrentAccess => user.Access;
 
@@ -34,6 +36,7 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
     {
         if (user.UserId is not { } id || user.Access is not { } current || access is { } requested && requested != current)
             return false;
+        using var decision = generations?.BeginAuthorization(id, session.BusinessTenantId);
         if (!await ActiveAsync(ct)) return false;
         if (current == Access.Business) return await CanUseInBusinessAsync(id, permissions, companyId, ct);
         if (current == Access.Platform && !await platform.HasPermissionAsync(id, PlatformPermissions.Assistant.Use, ct)) return false;
@@ -49,8 +52,10 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
     // La proyección vive sólo durante el armado de una lista. No se retiene en el servicio ni se usa para ejecutar.
     internal async Task<BusinessPermissions?> ForBusinessDiscoveryAsync(CancellationToken ct)
     {
-        if (user.UserId is not { } id || user.Access != Access.Business || session.BusinessTenantId is not { } tenantId
-            || !await ActiveAsync(ct)) return null;
+        if (user.UserId is not { } id || user.Access != Access.Business || session.BusinessTenantId is not { } tenantId)
+            return null;
+        using var decision = generations?.BeginAuthorization(id, tenantId);
+        if (!await ActiveAsync(ct)) return null;
         var granted = await organization.GetBusinessPermissionsAsync(id, ct);
         return granted.TenantId == tenantId && HasGate(granted) && await AcceptedAsync(id, ct)
             && user.UserId == id && user.Access == Access.Business && session.BusinessTenantId == tenantId ? granted : null;

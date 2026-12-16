@@ -4,4 +4,7 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Cachin
 public interface IRequestCacheGenerations
 {
     void RefreshOnNextRead();
+
+    /// <summary>Agrupa los controles de un worker únicamente durante una decisión de acceso.</summary>
+    IDisposable? BeginAuthorization(Guid userId, Guid? tenantId);
 }

@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 
 /// <summary>
-/// La única puerta a la caché compartida (ADR 0052). Lee de PostgreSQL las generaciones de las etiquetas de la entrada
+/// La única puerta a la caché compartida (ADR 0052). Para accesos lee de PostgreSQL las generaciones
 /// (reutilizando dentro del alcance de un mismo pedido HTTP una única lectura agrupada sin caché L1 de datos, KAN-470);
 /// con ellas y la versión del esquema arma la clave física. Un miss carga desde un scope propio y vuelve a leer las
 /// generaciones directo de PostgreSQL: si cambiaron en el medio, el sobre lleva las nuevas y quien lo pidió lo descarta.
@@ -32,6 +32,8 @@ internal sealed class SharedCache(
     private const string TenantIdClaim = "tenant_id";
     private const int Attempts = 3;
     private static readonly object RequestGenerationsKey = new();
+    private static readonly AsyncLocal<Authorization?> CurrentAuthorization = new();
+    private string? _database;
 
     internal async Task<TValue> GetOrLoadAsync<TState, TValue>(
         CacheEntry entry,
@@ -47,15 +49,16 @@ internal sealed class SharedCache(
             // Redis es la única caché: ninguna instancia guarda una copia propia que otra no pueda invalidar.
             Flags = HybridCacheEntryFlags.DisableLocalCache,
         };
-        string[] versioned = [CacheTags.Database, .. entry.Tags];
+        var common = entry.Tags.Length == 1 && CacheKeys.InvalidatedBy(entry.Tags[0]).Contains(entry.Key, StringComparer.Ordinal);
+        string[] versioned = common ? [] : [CacheTags.Database, .. entry.Tags];
         var httpContext = httpContextAccessor?.HttpContext;
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
-            var generations = attempt == 0 && httpContext is not null
-                ? await ReadRequestScopedGenerationsAsync(httpContext, versioned, cancellationToken)
-                : await ReadFreshGenerationsInOwnScopeAsync(versioned, cancellationToken);
+            var generations = common
+                ? await DatabaseAsync(cancellationToken)
+                : await VersionsAsync(httpContext, versioned, attempt, cancellationToken);
             var key = Key(entry, generations);
-            var fill = new Fill<TState, TValue>(versioned, state, load);
+            var fill = new Fill<TState, TValue>(versioned, generations, state, load);
             Func<CacheEnvelope<TValue>, bool>? shouldCache = entry.CacheNull
                 ? null
                 : envelope => envelope.SchemaVersion == SchemaVersion
@@ -111,13 +114,57 @@ internal sealed class SharedCache(
 
     /// <summary>La clave física, sin el prefijo de la aplicación y el ambiente que agrega Redis.</summary>
     internal static string Key(CacheEntry entry, string generations) =>
-        SchemaPrefix + ":" + entry.Key + ":g" + generations;
+        Key(entry.Key, generations);
+
+    internal static string Key(string logicalKey, string generations) =>
+        SchemaPrefix + ":" + logicalKey + ":g" + generations;
+
+    private async Task<string> DatabaseAsync(CancellationToken ct)
+    {
+        if (Volatile.Read(ref _database) is { } known) return known;
+        var identity = await ReadFreshGenerationsInOwnScopeAsync([CacheTags.Database], ct);
+        return Interlocked.CompareExchange(ref _database, identity, null) ?? identity;
+    }
+
+    IDisposable? IRequestCacheGenerations.BeginAuthorization(Guid userId, Guid? tenantId)
+    {
+        if (httpContextAccessor?.HttpContext is not null || CurrentAuthorization.Value is { Active: true }) return null;
+        return CurrentAuthorization.Value = new Authorization(userId, tenantId);
+    }
+
+    private sealed class Authorization(Guid userId, Guid? tenantId) : IDisposable
+    {
+        internal bool Active { get; private set; } = true;
+        internal RequestGenerationMemo Memo { get; } = new();
+        internal string[] Prefetch(string[] required) => BuildPrefetchTagSet(userId, tenantId, required);
+
+        public void Dispose()
+        {
+            Active = false;
+            CurrentAuthorization.Value = null;
+        }
+    }
+
+    private Task<string> VersionsAsync(HttpContext? http, string[] tags, int attempt, CancellationToken ct)
+    {
+        if (attempt == 0)
+        {
+            if (http is not null) return ReadRequestScopedGenerationsAsync(http, tags, ct);
+            if (CurrentAuthorization.Value is { Active: true } decision)
+                return ReadGroupedAsync(decision.Memo, tags, () => decision.Prefetch(tags), ct);
+        }
+
+        return ReadFreshGenerationsInOwnScopeAsync(tags, ct);
+    }
 
     void IRequestCacheGenerations.RefreshOnNextRead() => ClearRequestGenerations(httpContextAccessor?.HttpContext);
 
     /// <summary>Descarta las generaciones agrupadas del pedido HTTP actual cuando la propia petición confirma cambios.</summary>
-    internal static void ClearRequestGenerations(HttpContext? httpContext) =>
+    internal static void ClearRequestGenerations(HttpContext? httpContext)
+    {
         httpContext?.Items.Remove(RequestGenerationsKey);
+        CurrentAuthorization.Value?.Dispose();
+    }
 
     private async Task<string> ReadRequestScopedGenerationsAsync(
         HttpContext httpContext,
@@ -137,13 +184,17 @@ internal sealed class SharedCache(
             memo = current;
         }
 
-        return await ReadMemoizedAsync(memo, requiredTags,
+        return await ReadGroupedAsync(memo, requiredTags, () => BuildPrefetchTagSet(httpContext, requiredTags), cancellationToken);
+    }
+
+    private Task<string> ReadGroupedAsync(RequestGenerationMemo memo, string[] requiredTags, Func<string[]> prefetch,
+        CancellationToken cancellationToken) =>
+        ReadMemoizedAsync(memo, requiredTags,
             () => memo.Prefetched
                 ? [.. requiredTags.Where(tag => !memo.Versions.ContainsKey(tag)).Distinct(StringComparer.Ordinal)]
-                : BuildPrefetchTagSet(httpContext, requiredTags),
+                : prefetch(),
             toFetch => PopulateMemoAsync(memo, toFetch, cancellationToken),
             cancellationToken);
-    }
 
     /// <summary>
     /// Espera la carga en curso del pedido o arranca otra con lo que falta. Una carga terminada nunca cuenta como en curso:
@@ -219,36 +270,34 @@ internal sealed class SharedCache(
 
     private static string[] BuildPrefetchTagSet(HttpContext httpContext, string[] requiredTags)
     {
+        var user = httpContext.User;
+        if (user.Identity?.IsAuthenticated != true) return BuildPrefetchTagSet(Guid.Empty, null, requiredTags);
+        var userIdText = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+        Guid.TryParse(userIdText, CultureInfo.InvariantCulture, out var userId);
+        Guid.TryParse(user.FindFirstValue(TenantIdClaim), CultureInfo.InvariantCulture, out var tenantId);
+        return BuildPrefetchTagSet(userId, tenantId, requiredTags);
+    }
+
+    private static string[] BuildPrefetchTagSet(Guid userId, Guid? tenant, string[] requiredTags)
+    {
         var tags = new HashSet<string>(requiredTags, StringComparer.Ordinal)
         {
-            CacheTags.Database,
-            CacheTags.PlatformConfiguration,
-            CacheTags.PublicSites,
-            CacheTags.References,
-            CacheTags.LegalDocuments,
+            CacheTags.Database, CacheTags.PlatformConfiguration, CacheTags.PublicSites, CacheTags.LegalDocuments,
         };
-
-        var user = httpContext.User;
-        if (user.Identity?.IsAuthenticated == true)
+        if (userId != Guid.Empty)
         {
-            var userIdText = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (Guid.TryParse(userIdText, CultureInfo.InvariantCulture, out var userId) && userId != Guid.Empty)
-            {
-                tags.Add(CacheTags.Account(userId));
-                tags.Add(CacheTags.LegalAcceptances(userId));
-            }
+            tags.Add(CacheTags.Account(userId));
+            tags.Add(CacheTags.LegalAcceptances(userId));
+        }
 
-            if (Guid.TryParse(user.FindFirstValue(TenantIdClaim), CultureInfo.InvariantCulture, out var tenantId)
-                && tenantId != Guid.Empty)
-            {
-                tags.Add(CacheTags.Organization(tenantId));
-                tags.Add(CacheTags.Members(tenantId));
-                tags.Add(CacheTags.Roles(tenantId));
-                tags.Add(CacheTags.Assignments(tenantId));
-                tags.Add(CacheTags.Companies(tenantId));
-                tags.Add(CacheTags.Features(tenantId));
-                tags.Add(CacheTags.Settings(tenantId));
-            }
+        if (tenant is { } tenantId && tenantId != Guid.Empty)
+        {
+            tags.Add(CacheTags.Organization(tenantId));
+            tags.Add(CacheTags.Members(tenantId));
+            tags.Add(CacheTags.Roles(tenantId));
+            tags.Add(CacheTags.Assignments(tenantId));
+            tags.Add(CacheTags.Companies(tenantId));
+            tags.Add(CacheTags.Features(tenantId));
         }
 
         return [.. tags];
@@ -286,10 +335,12 @@ internal sealed class SharedCache(
     /// <summary>La carga de un miss, con lo que necesita para comprobar después las generaciones.</summary>
     private sealed class Fill<TState, TValue>(
         string[] tags,
+        string expected,
         TState state,
         Func<IServiceProvider, TState, CancellationToken, Task<TValue>> load)
     {
         private string[] Tags { get; } = tags;
+        private string Expected { get; } = expected;
 
         private TState State { get; } = state;
 
@@ -306,7 +357,8 @@ internal sealed class SharedCache(
         {
             fill.EnteredLoad = true;
             var value = await fill.Load(services, fill.State, cancellationToken);
-            var generations = await ReadGenerationsAsync(services, fill.Tags, cancellationToken);
+            var generations = fill.Tags.Length == 0 ? fill.Expected
+                : await ReadGenerationsAsync(services, fill.Tags, cancellationToken);
             fill.Loaded = true;
             return new CacheEnvelope<TValue>(SchemaVersion, generations, value);
         }
