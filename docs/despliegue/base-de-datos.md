@@ -72,6 +72,8 @@ El titular mantiene una sesión directa de PostgreSQL y abre la conexión AMQP d
 
 **Solo en una base descartable.** La API elige la ruta en la transacción de negocio. El publicador y el receptor de RabbitMQ deben estar habilitados antes del cambio. La salud de la API por sí sola no valida el transporte.
 
+**Dos versiones en local.** Usar la misma base, el mismo origen, Redis, RabbitMQ y un directorio de archivos compartido. Identificar las copias por su nombre de aplicación. Una versión anterior puede respetar la ruta al escribir y carecer de publicador y receptor. Con esa combinación, una sola copia nueva deja el transporte sin relevo. Para probar el relevo, reemplazar la copia anterior por otra con el transporte habilitado. Confirmar dos consumidores y un titular. Con el broker detenido y un lote pendiente, interrumpir al titular, restablecer el broker y exigir el cierre del lote por el sucesor sin generar otra alta.
+
 1. Confirmar que todas las versiones que escriben respetan `dispatch.routes`. Verificar las colas quorum `dispatch.files` y `failed.files`, las credenciales separadas de ejecución, publicación y recepción, un publicador titular, suscripciones conectadas y una entrega de prueba de extremo a extremo en el entorno aislado. Conservar Wolverine en servicio.
 2. Inventariar los archivos por ID y organización. En Wolverine mirar la salida, la entrada (incluidos los `Scheduled`), las tablas de la cola y los fallidos. En RabbitMQ mirar listos, diferidos, en curso y fallidos. Usar la consulta de eventos de la sección siguiente para distinguir pendientes del outbox, confirmados y efectos terminados. Conciliar cualquier diferencia antes de cambiar la ruta.
 3. Leer el estado con el origen asignado al ensayo. Si la consulta no devuelve exactamente una fila, frenar. Para la orden usar la generación de **la ruta**, independiente de la del publicador.
@@ -97,6 +99,7 @@ COMMIT;
 
 5. Verificar la nueva generación con la misma consulta y producir un lote de prueba. El [script](../../scripts/despliegue/cambiar-ruta-archivos.sql) rechaza órdenes vencidas o repetidas. Si hay error, ejecutar `ROLLBACK` y revisar el inventario. Ante un corte de conexión durante el commit, consultar la ruta antes de decidir. Nunca reenviar la orden con la generación siguiente a ciegas.
 6. Para revertir, repetir el inventario y elegir `wolverine` con la generación actual. Mantener el origen, el historial y ambos transportes hasta conciliar las bajas, los bytes y los efectos de cada encargo. El cambio solo afecta a encargos nuevos. No copiar pendientes entre colas ni deshacer migraciones. Si falla el consumo, volver las altas a Wolverine y recuperar los pendientes por su ruta original. Reservar la reapertura manual para pérdida comprobada del broker.
+7. **Antes de apagar la última copia con RabbitMQ**, verificar que el outbox no tenga publicaciones pendientes ni cuarentenas y que cada entrega, incluso la diferida, tenga su efecto conciliado. Comprobar también los fallidos en el broker. Una cola vacía puede ocultar un lote sin publicar. La API anterior puede estar sana y procesar rescates por Wolverine mientras queda un lote confirmado sin consumir. Si se retiró la última copia antes de tiempo, levantar una compatible con el mismo origen y almacenamiento, dejando las altas en Wolverine. Comprobar el cierre antes de retirarla.
 
 **Cierre del ensayo.** Conciliar los IDs con las bajas físicas, los efectos y las confirmaciones. Una lectura inmediata de los contadores puede mostrar datos anteriores. Tras cerrar los adaptadores de prueba, verificar que no queden entregas listas, diferidas ni sin confirmar y revisar la cola de fallidos. Si falta un efecto o los estados no coinciden, investigar antes de reabrir encargos. Hacer estas lecturas solo durante la intervención.
 
@@ -109,7 +112,8 @@ Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida co
 3. Contrastar cada ID con su última revisión, miembros, organización, archivos liberados y efectos antes de autorizarlo. Guardar el manifiesto y la generación observada fuera del repositorio. Ejemplo de inventario de **solo lectura** para el origen elegido.
 
 ```sql
-SELECT o.origin, o.lineage_id, o.generation, e.event_id, e.revision, e.tenant_id,
+SELECT o.origin, o.lineage_id, o.generation, e.route_generation, e.published_by,
+       e.event_id, e.revision, e.tenant_id,
        coalesce(m.file_id,e.effect_key) AS file_id, e.published_at, e.quarantined,
        f.status, f.lease_expires_at, e.delivery_at, f.not_before
 FROM dispatch.dispatch_owner o
