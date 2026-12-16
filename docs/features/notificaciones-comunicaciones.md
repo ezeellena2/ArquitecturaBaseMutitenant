@@ -1,0 +1,102 @@
+# Comunicaciones y pantallas
+
+Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N1–N12. Las pantallas y operaciones siguientes están pendientes. El [plan de desarrollo](../plans/2026-12-15-notificaciones.md) identifica la entrega, sus requisitos y la verificación.
+
+## Recorrido por acceso
+
+| Quién | Desde dónde | Qué puede hacer en el diseño |
+|---|---|---|
+| Alicia, operadora de Plataforma | Configuración y Comunicaciones | Fijar topes y políticas por riesgo, habilitar canales, enviar comunicados por tema a organizaciones y comprobar la cobertura B2B. |
+| Noelia, administradora de Delta | Configuración → Notificaciones | Designar responsables, verificar un canal institucional, configurar remitentes, costos, reglas, plantillas, campañas y aprobaciones. |
+| Martín, miembro de Delta | Campana → Avisos | Resolver una tarea con su permiso, guardar una novedad, elegir un resumen o programar un recordatorio. |
+| Inés, cliente con cuenta | Personal → Avisos y Mi cuenta | Ver su lado de una interacción, elegir el canal por organización y tema, dar o retirar autorizaciones. |
+| Bruno, contacto sin cuenta | Canal autorizado | Recibir únicamente lo habilitado y gestionar una baja acotada sin crear una cuenta. |
+
+La identidad de una persona puede participar en varios accesos. Los avisos de trabajo de Delta, los de Bosque y los personales se abren en contextos independientes. Plataforma conserva su sesión exclusiva y su aplicación de operadores.
+
+## Bandeja y automatizaciones (N1–N3)
+
+**Necesitan mi atención** agrupa situaciones todavía vigentes. Leer la fila o acusar recibo no decide una aprobación. «Ver todos» abre el listado del área con su autorización. **Novedades** muestra hechos dirigidos, paginados desde el más reciente. **Guardados** selecciona esas mismas novedades mientras conserven vigencia y acceso. El resumen de la campana tiene un límite propio. Una novedad anterior al puesto 50 se puede marcar desde el historial.
+
+Lucía carga una solicitud. Forms crea la tarea y determina quién puede decidir. Un administrador programa «Si la aprobación sigue pendiente después de 30 minutos, avisá a Supervisión». El plazo es un ejemplo configurable. El editor permite probar la regla con un caso visible. Al cumplirse el plazo, el motor vuelve a verificar tarea, revisión, destinatarios y exclusiones. Si Martín ya decidió, la programación se cierra. Si sigue abierta, Eva recibe un aviso de seguimiento solo si puede conocer ese caso. El rol de Supervisión no adquiere permiso para decidir.
+
+Los recordatorios propios son gratuitos en Personal y Organización. Se pueden editar o cancelar antes del vencimiento. Usan la campana. En Organización, el módulo comercial agrega correo opcional, horario silencioso y resumen diario. Al preparar el resumen se descartan elementos que hayan perdido vigencia o autorización. Si no queda ninguno, no sale el mensaje.
+
+## Panel de Plataforma y configuración de cada organización (N4–N12)
+
+| Control | Plataforma | Organización | Persona |
+|---|---|---|---|
+| Disponibilidad | Activa módulos, familias de eventos, proveedores y canales admitidos. Puede suspender salidas por un incidente. | Habilita un subconjunto y configura sus propios canales. | Elige entre canales disponibles para cada finalidad. |
+| Gobierno | Fija el mínimo de aprobación por riesgo, alcance, canal y finalidad. Se auditan motivo y versión. | Puede exigir más control. Se muestra el origen del valor efectivo. | Puede retirar una autorización. Nadie puede reotorgarla en su nombre. |
+| Límites | Administra máximos de reglas, pasos, audiencias, frecuencia, costo, retención, vigencias y consumo. | Reduce presupuestos, fecha de vencimiento, frecuencia o tamaño de un envío. | Elige silencio, pausa y agrupación para comunicaciones opcionales. |
+| Remitentes y contenido | Mantiene identidad institucional, categorías reservadas y plantillas de Plataforma. | Verifica dominio, número o conexión propia y administra idiomas, variables y revisiones. | Ve el remitente y dispone de una vía para gestionar sus preferencias. |
+| Seguimiento | Revisa salud por canal, uso, rechazo, atraso y sus propios comunicados. | Revisa resultados autorizados de sus campañas y atiende incidencias propias. | Ve su diagnóstico mientras tenga acceso al hecho. |
+| Emergencia | Puede detener una familia, proveedor u organización con motivo, permiso y prueba reciente. | Detiene sus reglas o campañas. | Puede bloquear el contacto opcional. |
+
+El panel muestra valor heredado, solicitud local, valor efectivo, unidad, alcance, vigencia y motivo. Para máximos rige el menor permitido, para controles mínimos rige el más exigente y para canales rige la intersección. Una prohibición prevalece. Reducir un máximo detiene nuevas admisiones que lo excedan. Una orden de freno se aplica también al trabajo todavía cancelable. Guardar una nueva configuración no reactiva campañas suspendidas.
+
+## Catálogo de usos
+
+| Familia | Caso concreto | Condición de cierre |
+|---|---|---|
+| Servicio y continuidad | Mantenimiento, degradación, interrupción y restablecimiento | Actualizar el mismo incidente y cancelar los recordatorios obsoletos al resolver. |
+| Cuenta y seguridad | Código, recuperación, método de acceso, aviso legal | Circuito fijo de Identidad o Plataforma. Un editor comercial no puede elegir esta categoría. |
+| Relación B2B | Alta, activación de módulo, prueba que vence, pago, renovación, factura o consumo próximo al máximo | Confirmación del área de suscripciones o facturación. |
+| Trabajo interno | Aprobación, corrección, asignación, tarea vencida, documento o conversación esperando atención | El módulo dueño resuelve, reemplaza o invalida el episodio. |
+| Operación B2C | Confirmación de pedido, retiro, entrega, turno, cambio de horario, comprobante, garantía o reposición | El área instalada confirma la transición y la parte compartida con el cliente. |
+| Atención | Ticket recibido, primera respuesta, recordatorio, derivación y cierre | Respuesta registrada, toma o resolución según el canal. |
+| Relación comercial | Bienvenida opcional, novedades, promoción, producto disponible, recuperación de interés o fidelización | Consentimiento vigente, objetivo cumplido, vencimiento, límite o baja. |
+| Participación | Encuesta, confirmación de asistencia, invitación a completar un formulario, capacitación o acuse | Acción válida en el módulo dueño, retiro o vencimiento. |
+| Integraciones | Sincronización atrasada, cambio de contrato, próxima renovación o fallo de entrega | Recuperación comprobada o revisión de un administrador autorizado. |
+
+Pedidos, turnos, facturas y otros casos ilustran cómo se conecta un producto nuevo. La plantilla solo ofrece los tipos aportados por áreas instaladas. Cada finalidad especifica su audiencia, base de autorización del producto, posibilidad de baja, contenido admitido y canales. La disponibilidad técnica de un destino no acredita permiso para usarlo.
+
+## Comunicado de Plataforma a organizaciones (N5)
+
+1. Alicia selecciona «Mantenimiento», alcance por organizaciones o módulos instalados, período, zona y nivel de urgencia. Prepara asunto, mensaje, traducciones y acción interna permitida.
+2. El sistema calcula organizaciones incluidas, excluidas y sin contacto institucional. Muestra cobertura sin entregar a Alicia los contactos personales de los miembros.
+3. Delta designa responsables por tema. La persona necesita membresía y permiso vigentes. La organización puede confirmar un canal institucional mediante una prueba de control del destino. Cambiarlo invalida la verificación anterior.
+4. Tras la aprobación se genera una obligación por organización. Un participante autorizado de Delta resuelve los destinatarios locales. La salida institucional solo recibe contenido adecuado para ese canal. Se deduplican destinatarios compatibles.
+5. Un comunicado que exige acuse distingue aceptado por el transporte, recibido en la app y confirmado por un responsable. La primera confirmación válida satisface el acuse organizacional y conserva autor y hora. Si falta un responsable, se informa «Sin responsable habilitado». Nunca se expande a todos los miembros.
+6. Una actualización de incidente referencia la anterior. El cierre cancela lo pendiente. Una organización sin el módulo comercial conserva los comunicados de servicio que le corresponden.
+
+## Campaña de una organización a sus clientes (N6–N11)
+
+Noelia prepara un aviso de reposición. Selecciona la opción publicada del catálogo y una audiencia previamente habilitada para ese propósito. Revisa la plantilla, los idiomas, la duración de la campaña, la fecha de corte, los límites por persona y el costo máximo. El editor explica las exclusiones seguras y qué cambios obligarían a volver a aprobar.
+
+Una cuenta vinculada puede recibir una novedad personal de su lado de la interacción. Un contacto externo solo recibe por el canal autorizado. El vínculo es específico del emisor. No se busca una cuenta global a partir de una dirección incluida en una lista. Una persona que además trabaja en Delta recibe el aviso comercial en su contexto de cliente.
+
+La autorización guarda emisor, sujeto o contacto, destino verificado, canal, finalidad, origen, versión del texto aceptado, momento y retiro. Una importación exige procedencia comprobable. La revocación prevalece ante una importación repetida. Una baja de Delta no cambia las preferencias de Bosque. El enlace externo permite únicamente la gestión correspondiente, con confirmación explícita, vencimiento y respuesta neutra. El acceso automático de un lector de correos no ejecuta bajas por visitar la URL.
+
+Para WhatsApp se usa el número de la organización y el circuito de [plantillas y difusiones](whatsapp-plantillas-y-difusiones.md). Una promoción mantiene el requisito de Marketing y baja. Una comunicación operativa no puede reutilizar una conversación de otra organización. La [agenda de entregas](notificaciones-entrega.md) registra el resultado del único dueño de envío.
+
+## Quién puede aprobar y qué pasa si cambia la audiencia (N4)
+
+| Modalidad | Qué valida el sistema |
+|---|---|
+| Confirmación propia reforzada | Autor con permiso de activación y prueba reciente de segundo factor sobre la revisión exacta. |
+| Aprobación independiente | Otra persona con permiso y alcance suficientes acepta o devuelve con motivo. La misma cuenta con otro rol sigue siendo el autor. |
+| Cambio después de aprobar | Si cambia contenido, canal, finalidad, criterio de selección, alcance, presupuesto o efecto autorizado se crea un borrador nuevo. La aprobación anterior no se traslada. |
+| Campaña cerrada | La audiencia queda fijada al aprobar mediante una selección versionada. Las revocaciones la reducen. Los nuevos integrantes quedan afuera. |
+| Regla continua | Se aprueba un criterio, origen, propósito, roles, límites y vigencia. Cada hecho nuevo debe cumplir ese perímetro y los permisos actuales. Ampliar el criterio exige otra confirmación humana. |
+
+Si se exige otra persona y no hay ninguna habilitada, el editor explica el bloqueo. El Asistente y una credencial pueden preparar borradores y solicitar la ejecución de reglas aprobadas. No pueden aprobar, ampliar el público, cambiar el destinatario de un caso ni disminuir un mínimo de Plataforma.
+
+Ver [integración con áreas y sistemas externos](notificaciones-integracion.md), [entrega y operación](notificaciones-entrega.md) y [pantallas para Diseño](../plans/2026-12-15-notificaciones-diseno.md).
+
+### Cómo se calcula la aprobación
+
+1. La autoridad del origen determina las finalidades admisibles. Un texto comercial no puede declararse incidente para saltar preferencias. El editor muestra el motivo cuando una combinación se excluye.
+2. El servidor calcula el riesgo a partir de finalidad, canal, tipo de destinatario, volumen acumulado del período, costo máximo y sensibilidad de los campos. Agrupa envíos relacionados para que dividir una campaña no eluda los controles. Aplica todas las políticas coincidentes y elige la más exigente. Sin política aplicable la salida queda bloqueada.
+3. La revisión muestra autor, destinatarios elegibles y excluidos, gasto máximo, versiones de contenido y políticas, plazo y diferencia con la revisión anterior. Para aprobar se vuelven a comprobar el permiso y la prueba reciente. Una misma persona con dos accesos no satisface la revisión independiente.
+4. Si cambian los límites durante el envío, bloquear las unidades aún no admitidas que hayan quedado fuera de política. Mantener los recibos de las ya aceptadas. La persona puede reducir y volver a presentar el borrador. Un cambio de revisión no envía otra vez a quienes ya recibieron el mismo hecho.
+
+Por ejemplo, Plataforma admite confirmación propia para una convocatoria interna. Delta exige revisión independiente para ese tema. La administradora de Delta puede preparar y someter la convocatoria, pero tiene que resolverla otra persona con el alcance necesario. Si Plataforma exige revisión independiente para una promoción externa, ninguna organización puede rebajarla.
+
+## Carpetas
+
+`Api/Controllers/Account/` y `Application/Services/Notifications/` mantienen la campana actual. El front la presenta en `src/layouts/notifications/`. Las páginas nuevas de cada acceso se ubican según el [mapa de pantallas](../plans/2026-12-15-notificaciones-diseno.md).
+
+## Lo verifica
+
+`NotificationsTests` y `NotificationsPage.test.tsx` cubren la experiencia vigente. Para el diseño N1–N12, la [matriz de aceptación](../plans/2026-12-15-notificaciones-verificacion.md) incluye cambio de acceso, baja, aprobaciones y apertura de enlaces.

@@ -4,6 +4,17 @@
 
 La campana y los avisos en vivo, en los tres accesos (persona, empresa y Plataforma). La campana lista lo que espera a quien mira; los avisos en vivo le dicen al front qué volver a leer sin recargar. Cómo se usa: [Avisos](../manual/identidad/avisos.mdx).
 
+## Qué está disponible y qué se está diseñando
+
+El manual describe la campana que funciona hoy. El [programa N1–N12](../plans/2026-12-15-notificaciones.md) amplía ese circuito. Las páginas de diseño distinguen las piezas existentes de las previstas. Cada entrega incorpora su tarea al manual cuando se verifica en la aplicación.
+
+| Para entender… | Consultá |
+|---|---|
+| Quién comunica, quién recibe, quién aprueba y cómo se administra | [Comunicaciones y pantallas](notificaciones-comunicaciones.md) |
+| Cómo integrar un área nueva, el Asistente, catálogos y sistemas externos | [Orígenes e integraciones](notificaciones-integracion.md) |
+| Qué se confirma, cómo se recupera un envío y cómo crece el sistema | [Entrega y operación](notificaciones-entrega.md) |
+| Qué tiene que dibujar Diseño y qué se recorre por acceso | [Encargo de pantallas](../plans/2026-12-15-notificaciones-diseno.md) |
+
 ## La campana
 
 - `GET /api/notifications` y `POST /api/notifications/{id}/read` (`NotificationsController`), con `[Access(Consumer, Business, Platform)]`, sin permiso propio ni idempotencia. Lo arma `NotificationService`.
