@@ -204,8 +204,11 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
     {
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC timestamp required.", nameof(nowUtc));
         if (!Enum.IsDefined(step)) throw new ArgumentOutOfRangeException(nameof(step));
-        if (State is WhatsAppFlowBindingState.Published or WhatsAppFlowBindingState.Failed)
-            return Error.Conflict("WhatsApp.Flow.BindingClosed", "The flow binding is already closed.");
+        // La copia pudo perder el lease después de leer Accepted. Bajo el lock debe seguir siendo su mismo paso.
+        // Validate es el nombre histórico del paso de carga y validación del JSON en Meta.
+        var expected = Step == WhatsAppFlowPublicationStep.Validate ? WhatsAppFlowPublicationStep.Upload : Step;
+        if (State != WhatsAppFlowBindingState.Accepted || expected != step)
+            return Error.Conflict("WhatsApp.Flow.BindingClosed", "The flow publication step is no longer available.");
 
         Step = step;
         State = WhatsAppFlowBindingState.InFlight;
