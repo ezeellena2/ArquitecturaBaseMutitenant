@@ -1,9 +1,9 @@
 # Números, decimales, moneda y porcentajes
 
-**Regla:** montos y cantidades son `decimal`, nunca `double`. Un importe es siempre `Money` (monto + moneda ISO 4217) y un porcentaje, una fracción. **El backend calcula y redondea; el front solo muestra.**
+**Regla:** usá `decimal` para importes y cantidades fraccionarias de negocio. Operá con `Money` (monto + moneda ISO 4217) y expresá los porcentajes como fracciones. El backend fija el resultado definitivo. El front puede anticipar el cálculo de un formulario.
 
 ## Cómo se hace
-1. **Monto:** `Money` (`Domain/ValueObjects`). JSON `{ "amount": 1234.5, "currency": "ARS" }`; en la base, dos columnas: `numeric(19,4)` y `char(3)`.
+1. **Monto.** `Money` (`Domain/ValueObjects`). En JSON viajan juntos monto y moneda, por ejemplo `{ "amount": 1234.5, "currency": "ARS" }`. Pueden persistirse por separado, habitualmente `numeric(19,4)` y `char(3)`. Al operar reunilos en `Money`, como hace `WhatsAppRate.Price`.
 2. **Sumar o restar:** solo con la misma moneda; `Money.Add` y `Money.Subtract` lanzan si difieren.
 3. **Redondear:** Application lee `MinorUnits` de `ICurrencyCatalog` y llama `money.Round(minorUnits)`, `AwayFromZero`, **por línea y después el total**. Domain no consulta el catálogo.
 4. **Otros decimales** (cantidades, tasas): `decimal` con `HasPrecision(p, s)` **explícito** en la configuración EF.
@@ -29,10 +29,10 @@ public Money Round(int minorUnits) =>
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `double` o `float` en una entidad | pierden centavos | `DecimalPrecisionTests` |
+| Propiedades `double` o `float` en una entidad | la representación binaria puede perder precisión | el [arnés de reglas](../guides/reglas-del-cambio.md) reconoce herencia directa de `Entity`. `DecimalPrecisionTests` comprueba también las subclases |
 | `decimal` sin `HasPrecision` en EF | la base elige la escala | `DecimalPrecisionTests` |
-| Un importe sin moneda | no se sabe cómo redondear ni mostrar | la revisión (ningún test) |
-| `Math.Round` sin `MidpointRounding` | redondea al par sin avisar | el build (`BannedSymbols.txt`, para `decimal`) |
+| Un importe sin moneda | no se sabe cómo redondear ni mostrar | el arnés avisa por propiedades de monto reconocibles sin moneda visible. La revisión comprueba su significado |
+| Redondear un `decimal` sin indicar `MidpointRounding` | el valor medio se redondea al par por defecto | el arnés detecta casos directos y avisa si duda del tipo. `BannedSymbols.txt` comprueba las sobrecargas decimales. Los cálculos de píxeles con `double` quedan fuera de esta regla |
 | Una lista o un `switch` de monedas o decimales | salen del catálogo | `ReferenceDataHardcodeTests` |
 | Un porcentaje como `12.5` | es una fracción | la revisión (ningún test) |
 | `ToString("N2")`, `ToString("C")` o `string.Format` con números para mostrar | el formato depende de la cultura | `NoManualFormattingTests` |

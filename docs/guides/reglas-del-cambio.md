@@ -1,6 +1,6 @@
 # Arneses del cambio
 
-Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 12 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 15 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
 
 ## Qué pasa cuando hacés un commit
 
@@ -45,7 +45,7 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
-## Los 12 temas
+## Los 15 temas
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -80,6 +80,41 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | [Caché](../rules/cache.md) | Usar una caché local o acceder directamente a Redis desde las capas de la aplicación fuera de los adaptadores | Armar una clave con prefijo de alcance o invalidar una etiqueta a mano |
 | [Cuotas](../rules/cuotas.md) | Registrar un limitador HTTP local con `AddRateLimiter`, `UseRateLimiter` o `[EnableRateLimiting]` | Retirar un perfil, repetir uno general o crear un contador local de ventana |
 | [Trabajos de fondo](../rules/trabajos-de-fondo.md) | Crear un sondeo con `PeriodicTimer`, usar las API estáticas de Hangfire, delegar la transacción a Wolverine o programar intervalos simples menores a cinco minutos | Incorporar un `IHostedService` o crear un `Timer` de tipo incierto |
+
+### Logs, fechas y dinero
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Logs](../rules/logs.md) | Llamar directamente a extensiones como `logger.LogInformation` | Retirar `OperationLog` de un servicio o pasar a un log un argumento que podría contener datos sensibles |
+| [Fechas y zonas](../rules/fechas-y-zonas.md) | Consultar el reloj global con `DateTime.UtcNow`, `DateTime.Today` y similares | Usar la zona del servidor, exponer una propiedad `DateTime` sin sufijo `Utc` o dar formato a una fecha a mano |
+| [Números y moneda](../rules/numeros-y-moneda.md) | Declarar una propiedad `double` o `float` en una clase que hereda de `Entity`, o redondear un decimal reconocido sin indicar el modo | Un posible importe sin moneda, un redondeo de tipo incierto o al par fuera de las fórmulas, o un formato numérico manual |
+
+## Una venta cerca de la medianoche
+
+Imaginá que una venta se confirma el **27 de septiembre a las 23:30** en una zona con desplazamiento de tres horas al oeste de UTC. En la base ya es 28 de septiembre. ¿En qué día del reporte aparece la venta?
+
+```mermaid
+flowchart TD
+  A["Venta local · 27 de septiembre, 23:30"] --> B["Instante UTC · 28 de septiembre, 02:30"]
+  B --> C{"¿Cómo se agrupa la venta?"}
+  C -->|Fecha de la columna UTC| D["28 de septiembre · día equivocado"]
+  C -->|Rango del día en la zona del reporte| E["27 de septiembre · día correcto"]
+  style D fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style E fill:#dcfce7,stroke:#15803d,color:#14532d
+```
+
+Para ese reporte, pedí a `ITimeZoneService.GetDayRangeUtc` los límites del día 27 en la zona elegida. Incluí el inicio y dejá afuera el límite final. Así también funciona cuando cambia el horario de verano.
+
+**Qué queda en el log.** Si falla el guardado, el código del error y la traza ayudan a encontrar el pedido. Evitá pasar el pedido completo, el correo o el mensaje de la excepción. Usá `OperationLog` para la operación y `ExceptionLog.Write` para registrar una excepción de forma saneada.
+
+**Cómo se redondea.** Supongamos que el valor exacto es `2,205` y se necesitan dos decimales. Está justo a mitad de camino entre `2,20` y `2,21`.
+
+| Qué se calcula | Regla para el empate | Resultado |
+|---|---|---|
+| Un importe con `Money.Round` | `AwayFromZero` elige el más alejado de cero | **2,21** |
+| Una fórmula de Formularios | `ToEven` elige el que termina en cifra par | **2,20** |
+
+El arnés puede detectar `decimal.Round(importe, 2)` sin modo explícito. La revisión del caso confirma qué regla corresponde y de dónde salen los decimales. Para un importe, consultá el catálogo de la moneda.
 
 ## Un ejemplo con dos copias
 

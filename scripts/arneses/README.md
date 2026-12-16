@@ -24,7 +24,7 @@ El [hook de commit](../hooks/pre-commit) lee el índice de Git, incluso con un c
 
 El piloto lee el contexto de los archivos C# modificados en `src/` salvo `Migrations/`. Informa solo las líneas modificadas o una llamada atravesada por un cambio. Si se quita una protección, indica el lugar de la baja. Los errores frenan la entrega. Los avisos piden revisar el caso.
 
-Consultá la [guía visual de los 12 temas](../../docs/guides/reglas-del-cambio.md) para distinguir los errores que frenan el commit de los avisos que requieren revisión. En Mintlify está en **Desarrollo → Cómo trabajamos → Arneses del cambio**.
+Consultá la [guía visual de los 15 temas](../../docs/guides/reglas-del-cambio.md) para distinguir los errores que frenan el commit de los avisos que requieren revisión. En Mintlify está en **Desarrollo → Cómo trabajamos → Arneses del cambio**.
 
 Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 

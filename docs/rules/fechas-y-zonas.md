@@ -1,13 +1,13 @@
 # Fechas y zonas horarias
 
-**Regla:** todo instante se guarda y viaja en **UTC**, y una fecha sin hora es `DateOnly`. El backend no convierte para mostrar: eso lo hacen `shared/format` en el front y `DisplayFormatter` en correos y WhatsApp.
+**Regla:** guardá los instantes en **UTC**. La API acepta `Z` o un desplazamiento explícito, normaliza a UTC y responde con `Z`. Una fecha sin hora es `DateOnly`. Para mostrar usá `shared/format` en el front y `DisplayFormatter` en correos y WhatsApp.
 
 ## Cómo se hace
 1. **Reloj:** `TimeProvider` inyectado, `timeProvider.GetUtcNow().UtcDateTime`; en los tests, `FakeTimeProvider`.
 2. **Instante:** `DateTime` con sufijo **`Utc`** (`CreatedAtUtc`, `ExpiresAtUtc`) y columna `timestamptz`.
 3. **Fecha civil** (vencimiento, nacimiento): `DateOnly`, columna `date`. **Hora civil** (horario de atención): `TimeOnly`, columna `time`.
 4. **JSON:** `"2026-09-27T17:35:00Z"`, `"2026-09-27"` y `"14:30:00"`. Un instante sin offset se rechaza con 400.
-5. **«Hoy» o «este mes» para una regla** (reportes, vencimientos, cuotas): `ITimeZoneService.GetDayRangeUtc(DateOnly, zona)`, nunca la cuenta a mano.
+5. **Días civiles.** Usá `ITimeZoneService.GetDayRangeUtc(fecha, zona)` con la zona del contexto. Calculá el inicio y el fin de un mes con sus límites civiles. Sumar 24 horas a un instante puede dejar afuera parte del día o incluir horas del siguiente.
 
 ```csharp
 if (text is null
@@ -34,14 +34,15 @@ if (text is null
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow` | no se pueden fijar en un test | `BannedSymbols.txt` (rompe el build) |
-| `DateTime` sin sufijo `Utc`, o con `Kind` distinto de UTC | no se sabe en qué zona está | `QueuedMessageShapeTests` (solo en mensajes de cola), la revisión |
-| Guardar la hora local o un offset | cambia con el horario de verano | la revisión (ningún test) |
+| `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow` | el reloj global impide fijar el tiempo en un test | [arnés de reglas](../guides/reglas-del-cambio.md) y `BannedSymbols.txt` |
+| Exponer un instante `DateTime` sin sufijo `Utc`, o con `Kind` distinto de UTC | el consumidor podría interpretarlo en otra zona | el arnés avisa por propiedades sin sufijo. `QueuedMessageShapeTests` verifica el nombre en mensajes. El valor requiere revisión |
+| Tomar la zona del servidor como zona de la persona o guardar solo el offset para fechas futuras | el desplazamiento puede cambiar según el día | el arnés avisa por conversiones locales reconocibles |
 | Formatear con `ToString("dd/MM/yyyy")` | el formato depende de la cultura | `NoManualFormattingTests` |
 | El mes en letras o la fecha larga | la fecha se escribe solo con números | `generar.mjs` (en el patrón), la revisión |
 
 | Excepción | Dónde | Motivo |
 |---|---|---|
+| `DateTimeKind.Unspecified` al convertir una hora civil | `TimeZoneService` | la hora de pared se interpreta con una zona explícita. El instante resultante se guarda en UTC |
 | Fecha con el mes en letras («22 Nov. 2026») | calendario de una pregunta de fecha en un formulario de WhatsApp (`CalendarPicker`) | lo dibuja Meta con su formato; lo que arma la app sigue solo con números |
 | `ToString` con formato invariante | `UtcDateTimeConverter`, `DateOnlyConverter`, `TimeOnlyConverter` | escriben el valor técnico del JSON; los declara `NoManualFormattingTests` |
 ## Copiá de

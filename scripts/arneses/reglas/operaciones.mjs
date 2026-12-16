@@ -10,7 +10,7 @@ const callbacks = new Map([
 
 // Opera sobre código sin literales ni comentarios. Una expresión termina con ; y un
 // método o clase con cuerpo, con su llave de cierre. No se usa el resultado de la acción vecina.
-function finDeclaracion(codigo, inicio) {
+export function finDeclaracion(codigo, inicio) {
   let nivel = 0, expresion = false;
   for (let i = inicio; i < codigo.length; i++) {
     if (!nivel && codigo.startsWith('=>',i)) expresion = true;
