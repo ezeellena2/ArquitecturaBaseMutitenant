@@ -1,15 +1,23 @@
 # Arneses del cambio
 
-Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio sobre lo que preparaste. Hay controles para [32 temas del back](#los-32-temas-del-back) y [15 del front](#los-15-temas-del-front). Cada hallazgo indica el archivo, la línea, qué corregir y dónde leer la regla.
+Al hacer commit, Git revisa **lo que preparaste en ese repositorio**. Primero busca infracciones a las reglas. Después ejecuta las pruebas asociadas a los archivos de producción que tocaste. En el back también comprueba el formato de los archivos C# que entran al commit.
 
-[Ver los 18 casos de revisión manual del front](#los-18-casos-de-revisión-manual-del-front) · [Ver los 12 casos de comportamiento del front](#los-12-casos-de-comportamiento-del-front) · [Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los casos 24 a 29](#seis-casos-de-réplicas-mcp-y-colas) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
+**Si algo falla**, mirá la terminal del commit. Un error frena el commit. Un aviso te pide revisar el contexto y permite continuar. [Dónde aparece cada resultado](#qué-pasa-cuando-hacés-un-commit) · [Cómo leer un mensaje](#cómo-leer-el-resultado) · [Cómo anticipar las pruebas](#cómo-ver-la-selección)
 
 ## Cobertura y alcance
 
 | Repositorio | Fichas con algún control | Fuentes con prueba asociada | Selección máxima del catálogo |
 |---|---|---|---|
-| Back | 32 de 32 | 101 rutas | 46 métodos de xUnit |
-| Front | 15 de 15 | 22 rutas | 20 archivos de Vitest |
+| Back | [32 de 32](#los-32-temas-del-back) | 101 rutas | 46 métodos de xUnit |
+| Front | [15 de 15](#los-15-temas-del-front) | 22 rutas | 20 archivos de Vitest |
+
+| Para consultar | Back | Front |
+|---|---|---|
+| Controles sobre el cambio | [13 casos de ambos repos](#los-13-casos-de-revisión-manual) | [Casos compartidos](#los-13-casos-de-revisión-manual) y [12 controles del front](#los-12-controles-del-front) |
+| Pruebas de comportamiento | [Casos 1 a 23](#los-23-casos-de-comportamiento) y [24 a 29](#seis-casos-de-réplicas-mcp-y-colas) | [Edición, reintentos y porcentajes](#qué-se-comprueba) y [casos F1 a F12](#los-12-casos-de-comportamiento-del-front) |
+| Qué requiere criterio | [9 casos revisados](#los-9-casos-de-revisión-manual) | [18 casos revisados](#los-18-casos-de-revisión-manual-del-front) |
+
+Los números de caso identifican recorridos. En la primera serie, el 7 y el 14 corresponden al front y el 18 tiene pruebas en ambos repositorios. Una misma prueba puede cubrir más de un recorrido.
 
 Los tests del arnés comparan las fichas con ejemplos que producen hallazgos. También verifican que existan las fuentes y las pruebas del [catálogo](#cómo-ver-la-selección). Por ejemplo, al preparar solo `requestUuid.ts` se ejecuta `useIdempotentMutation.test.ts`. Al preparar solo `CacheTagInvalidator.cs` se comprueba que el cambio llegue a la otra réplica.
 
@@ -332,10 +340,14 @@ flowchart TD
   G --> A
   E -->|No| H["Muestra los avisos si los hay"]
   H --> K{"¿Se seleccionaron pruebas?"}
-  K -->|No| C
+  K -->|No| M{"¿Entran archivos C# del back?"}
   K -->|Sí| L{"¿Pasaron?"}
-  L -->|Sí| C
+  L -->|Sí| M
   L -->|No| F
+  M -->|No| C
+  M -->|Sí| N{"¿Pasa el formato del índice?"}
+  N -->|Sí| C
+  N -->|No| F
   classDef freno fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
   classDef aviso fill:#fef3c7,stroke:#b45309,color:#78350f
   classDef sigue fill:#dcfce7,stroke:#15803d,color:#14532d
@@ -354,12 +366,12 @@ flowchart TD
 |---|---|---|
 | Antes del commit, con el [hook instalado](../../scripts/hooks/README.md) | Lo preparado en Git | Terminal del commit |
 | Ticket individual, al revisar, verificar o entregar | Cambios de la reserva respecto de HEAD, incluidos archivos nuevos sin agregar | Salida del coordinador |
-| GitHub Actions del back | Cambio acumulado del push o del PR | **Compilar y probar → Summary → Reglas del cambio** |
-| GitHub Actions del front | Cambio acumulado del push o del PR | **CI → Summary → Reglas del cambio del front** |
+| GitHub Actions del back | Cambio acumulado del push o del PR | [Compilar y probar](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/actions/workflows/ci.yml) → Summary → Reglas del cambio |
+| GitHub Actions del front | Cambio acumulado del push o del PR | [CI](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/actions/workflows/ci.yml) → Summary → Reglas del cambio del front |
 
 Al crear una rama sin una punta anterior, se usa el primer padre del último commit. En un PR se usa el primer padre del merge. En tickets mixtos, solo las rutas y los fragmentos modificados de C# en `src/` del back seleccionan los controles adicionales de arquitectura.
 
-En GitHub también podés abrir **Compilar y tests rápidos → Revisar reglas del cambio**. Si el error frenó el commit localmente, todavía no hay una corrida de ese cambio en GitHub.
+En GitHub, abrí la corrida del commit. El resumen muestra los hallazgos del control estático. Para ver el detalle, en el back abrí **Compilar y tests rápidos → Revisar reglas del cambio** y en el front **build-and-test → Revisar reglas del cambio del front**. Si falló una prueba de la suite, buscala en el paso que la ejecutó. Si el error frenó el commit localmente, todavía no hay una corrida de ese cambio en GitHub.
 
 ## Cómo leer el resultado
 
@@ -773,13 +785,15 @@ El arnés detecta expresiones simples como `*/2` en el horario de un `IScheduled
 
 ## Cómo probar antes de confirmar
 
-Desde la raíz del backend, prepará en Git las líneas que querés incluir. Elegí el comando según lo que quieras ver.
+Desde la raíz de cada repositorio, prepará en Git las líneas que querés incluir. Estos comandos muestran el resultado sin crear un commit.
 
-| Para qué | Comando |
-|---|---|
-| Ver los mensajes del cambio preparado | `node scripts/arneses/reglas/cambio.mjs` |
-| Revisar el último commit | `node scripts/arneses/reglas/cambio.mjs --ultimo` |
-| Generar un informe local del cambio preparado | `node scripts/arneses/arnes.mjs reglas --detectar` |
+| Para qué | Back | Front |
+|---|---|---|
+| Revisar lo preparado | `node scripts/arneses/reglas/cambio.mjs` | `node scripts/reglas/cambio.mjs` |
+| Revisar el último commit | `node scripts/arneses/reglas/cambio.mjs --ultimo` | `node scripts/reglas/cambio.mjs --ultimo` |
+| Comparar desde un commit hasta HEAD | `node scripts/arneses/reglas/cambio.mjs --desde SHA` | `node scripts/reglas/cambio.mjs --desde SHA` |
+
+Reemplazá `SHA` por el identificador del commit de base. Para generar un informe local de lo preparado en el back, ejecutá `node scripts/arneses/arnes.mjs reglas --detectar`.
 
 El análisis estático usa Git y Node. Para ver también qué pruebas ejecutaría el hook, consultá la [selección de comportamiento](#cómo-ver-la-selección). Los flujos nuevos necesitan su prueba dirigida y la revisión de los permisos, los efectos y el costo de las consultas.
 

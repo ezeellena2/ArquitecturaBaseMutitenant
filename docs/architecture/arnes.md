@@ -1,6 +1,6 @@
 # El arnés: cómo se guía a quien programa (persona o IA)
 
-> **Objetivo:** que nadie invente. Un agente que abre un archivo tiene que encontrar, en la misma carpeta o a un enlace de distancia, **la regla, el archivo modelo para copiar y el test que lo va a frenar si se equivoca**. El arnés del front es espejo de este: `../ArquitecturaBaseMutitenantFront/docs/architecture/arnes.md`.
+> Quien abre un archivo tiene que poder encontrar **la regla, un ejemplo real y el test que detecta el incumplimiento**. El back y el [front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/architecture/arnes.md) comparten esta forma de trabajo.
 
 Para ver qué pasa al preparar un commit, consultá [Arneses del cambio](../guides/reglas-del-cambio.md). Incluye el circuito, ejemplos de errores y avisos, y los comandos para probar el cambio.
 
@@ -11,7 +11,7 @@ Para ver qué pasa al preparar un commit, consultá [Arneses del cambio](../guid
 | 0. Índice | Reglas que no se negocian, "dónde va cada cosa" y la tabla "si vas a tocar X, leé Y" | `AGENTS.md` de la raíz (`CLAUDE.md` = `@AGENTS.md`) | ≤ 140 líneas |
 | 1. Fichas | Una por tema, con formato fijo (§2) | `docs/rules/<tema>.md` | 20 a 60 líneas cada una |
 | 2. Punteros por carpeta | Responsabilidad y enlace a su ficha o feature | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) en cada carpeta del mapa (§3) | 1 a 3 líneas en las carpetas de capa; una línea, a `docs/features/<área>.md`, en las carpetas de un área |
-| 3. Verificación | Tests de arquitectura, analizadores, `BannedSymbols.txt`, `CodeMetricsConfig.txt` (el umbral de CA1502), `TreatWarningsAsErrors` | `tests/*.ArchitectureTests`, `.editorconfig` | una verificación por regla |
+| 3. Verificación | [Controles del cambio](../guides/reglas-del-cambio.md#cobertura-y-alcance), pruebas de comportamiento, tests de arquitectura y analizadores | `scripts/hooks/pre-commit`, `tests/*.ArchitectureTests`, `.editorconfig`, `BannedSymbols.txt`, `CodeMetricsConfig.txt` | Cada ficha tiene algún control. Las decisiones que requieren criterio se revisan a mano. |
 
 Además hay **recetas** paso a paso en `docs/guides/` (la tabla del `AGENTS.md` raíz enlaza la de cada tarea) y un **área de referencia** (Roles): código real para copiar, no ejemplos inventados.
 
@@ -74,7 +74,7 @@ Las etapas cerradas viven en una lista explícita de `HarnessStage`, que usan `H
 
 Así, mover un archivo modelo o renombrar un test rompe el build hasta que se actualiza la guía: la documentación no puede quedar vieja en silencio.
 
-Cada CI usa solo su propio checkout: los enlaces y los tests del repo hermano se verifican cuando ese checkout está al lado, como en la máquina de quien programa, y en CI se saltean.
+El [CI del back](../../.github/workflows/ci.yml) descarga solo el back. Cuando el front está al lado, como en el entorno local, `HarnessTests` también comprueba las referencias al front. El [CI del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/.github/workflows/ci.yml) descarga ambos repositorios. Usa la rama del mismo nombre del back si existe y, en su defecto, `main`. Así puede verificar los enlaces al back y el contrato.
 
 ## 6. Mantenimiento
 
@@ -84,4 +84,4 @@ Cada CI usa solo su propio checkout: los enlaces y los tests del repo hermano se
 - **Un agente inventó algo** → se corrige el código. Si el error se puede repetir, conviene aclarar la ficha o el puntero que no lo guió, pero no es un paso del cierre.
 - Al cerrar la etapa alcanza con el detector en 0 dentro de los tests enteros de la revisión (`node scripts/arneses/arnes.mjs realinear-docs --detectar`). El arnés completo ([arneses ejecutables](../../scripts/arneses/README.md), [ADR 0037](../decisions/0037-arneses-ejecutables.md)), que arregla lo mecánico y deja en una copia aparte de `HEAD`, sin ramas, lo que hace falta mirar, se corre solo si el detector encuentra algo. `HarnessTests` sigue siendo la red final.
 
-Durante una etapa, cada cambio coherente se verifica con su test focal y el build del proyecto afectado; las integraciones relevantes se suman al tocar rutas, persistencia, autenticación o aislamiento. Las suites completas de ambos repos corren al cerrar la etapa, en su revisión; el E2E real y la comparación visual, una vez por bloque, en la prueba integral de su cierre ([conducir una etapa](../guides/conducir-una-etapa.md)). No se repiten por cada paso interno.
+Antes de cada commit, el [hook](../guides/reglas-del-cambio.md#qué-pasa-cuando-hacés-un-commit) revisa lo preparado y selecciona las pruebas asociadas. Quien programa también verifica el cambio con su prueba dirigida y la compilación correspondiente. Las suites completas corren en CI y en la revisión de la etapa. La [verificación de la etapa](../guides/conducir-una-etapa.md) incluye el E2E real, la comparación visual y los pasos de esa etapa. El recorrido completo queda para el cierre del bloque.
