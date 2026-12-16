@@ -154,10 +154,7 @@ internal static class PersistenceRegistration
         services.AddScoped<IRoleAssignmentRepository, RoleAssignmentRepository>();
         services.AddScoped<IRoleReader, RoleReader>();
         services.AddScoped<ITenantAdminLock, TenantAdminLock>();
-        services.AddScoped<UserTenantAccessReader>();
-        services.AddScoped<IActiveSessionReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
-        services.AddScoped<IUserTenantAccessReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
-        services.AddScoped<ITenantAdminReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
+        services.AddUserAccessReaders();
         services.AddScoped<IPersonalSpaceLock, PersonalSpaceLock>();
         services.AddScoped<ITenantSettingsRepository, TenantSettingsRepository>();
         services.AddScoped<ITenantSettingsReader, TenantSettingsReader>();
@@ -233,6 +230,14 @@ internal static class PersistenceRegistration
     // solo al abrirla (multitenancy.md).
     private static bool HasOpenConnection(IServiceProvider provider) =>
         provider.GetRequiredService<ApplicationDbContext>().Database.GetDbConnection().State != System.Data.ConnectionState.Closed;
+
+    private static void AddUserAccessReaders(this IServiceCollection services)
+    {
+        services.AddScoped<UserTenantAccessReader>();
+        services.AddScoped<IActiveSessionReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
+        services.AddScoped<IUserTenantAccessReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
+        services.AddScoped<ITenantAdminReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
+    }
 
     private static IServiceCollection AddReferenceCatalogs(this IServiceCollection services)
     {
