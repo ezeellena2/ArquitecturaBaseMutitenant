@@ -78,7 +78,7 @@ Cada CI usa solo su propio checkout: los enlaces y los tests del repo hermano se
 
 ## 6. Mantenimiento
 
-- **Convención transversal nueva o modificada** → ficha (o sección de una ficha existente) + verificación pertinente, mediante un test existente o nuevo cuando haga falta, y fila en la tabla "si vas a tocar X, leé Y" del `AGENTS.md` raíz si corresponde, **en el mismo commit** que el código que la introduce. Una decisión local se registra en la feature o en una línea del plan de la etapa y, si agrega lógica, se cubre con su test de conducta; no crea una ficha ni una guarda de arquitectura por sí sola.
+- **Regla nueva o modificada.** Revisá qué test la cubre y completá lo que falte. Creá o actualizá el [arnés del cambio](../guides/reglas-del-cambio.md#cuando-cambia-una-regla) y sus pruebas en el mismo commit que la ficha y el código. Si corresponde, agregá la fila en la tabla del `AGENTS.md` raíz. Una decisión local se registra en la feature o en una línea del plan de la etapa y, si agrega lógica, se cubre con su test de conducta; no crea una ficha ni una guarda de arquitectura por sí sola.
 - **Carpeta nueva del mapa** → sus dos punteros en la misma tarea.
 - **Un desarrollo terminado** → su revisión de arquitectura, una vez ([revisar-arquitectura](../guides/revisar-arquitectura.md)); lo que encuentre que se pueda controlar con código se propone como test de arquitectura.
 - **Un agente inventó algo** → se corrige el código. Si el error se puede repetir, conviene aclarar la ficha o el puntero que no lo guió, pero no es un paso del cierre.

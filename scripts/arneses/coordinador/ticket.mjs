@@ -160,6 +160,7 @@ async function inspeccionarCambios(roots, cambios, individuales) {
     const documento = repo === 'back' && esDocumento(rel);
     const front = conReglas && repo === 'front' && (
       /^src\/(?:.*\.tsx?|(?:modules\/[^/]+\/)?locales\/(?:es|en)\/.+\.json)$/.test(rel) ||
+      /^docs\/rules\/(?!README\.md$)[^/]+\.md$/.test(rel) ||
       rel === 'src/test/duplicate-code-baseline.txt' || rel === 'scripts/reglas/copias.mjs' ||
       /^scripts\/(?:test-e2e-real|recorrido-usuario|e2e-completo|e2e\/).*\.mjs$/.test(rel));
     const contexto = documento || front;

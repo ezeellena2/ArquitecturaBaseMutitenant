@@ -3,6 +3,8 @@
 **Regla:** TDD donde hay lógica. Cada conducta con reglas propias tiene un test en el proyecto y la carpeta equivalentes; los DTO, la documentación y las delegaciones simples no necesitan un test que repita su implementación. Cuándo corre cada suite lo dice la «Forma de trabajo» del [AGENTS.md raíz](../../AGENTS.md).
 
 ## Cómo se hace
+**Al crear o modificar una regla**, revisá qué test fallaría si se incumple. Reutilizalo o completá la cobertura que falte. En el mismo cambio, creá o actualizá el arnés y sus pruebas para que actúe solo sobre lo tocado. En «Lo verifica» indicá qué se comprueba y qué requiere revisión manual.
+
 1. **Para un cambio de lógica,** mirá el test rojo por la conducta que falta, implementá y repetí ese test en verde. Para documentación o configuración sin lógica, usá la comprobación pertinente: no escribas un test que solo repita el cambio.
 2. **Ubicalo según la tabla** y nombralo en inglés, como una frase: `Deleted_rows_are_hidden_from_queries_and_endpoints`.
 3. **Ruta nueva.** Registrala en `ExplicitRouteInventoryTests`. Probá el éxito y los errores del contrato. Si exige autenticación, probá el 401 sin sesión. Si exige un permiso, probá el 403 sin ese permiso. Para cada identificador cubrí el 404 con datos ajenos en la matriz de aislamiento o justificá por qué el identificador queda fuera de ese caso.
@@ -38,6 +40,7 @@
 ## Copiá de
 - `Application.UnitTests/Services/Roles/RoleServiceWriteTests.cs` y `Api.IntegrationTests/Organization/RolesTests.cs`
 ## Lo verifica
+- El arnés del cambio recuerda revisar la cobertura cuando se agrega una ficha o cambian sus criterios. Quien hace el cambio comprueba que el test y el arnés detecten el incumplimiento.
 - `BuildConfigurationTests` (E10): el CI publica la cobertura y los mutantes corren solo por semana o a pedido.
 - `RouteIsolationMatrixTests` (E9): toda ruta con identificadores tiene su caso, y los de otra organización, persona u operador dan 404.
 - `ExplicitRouteInventoryTests` (E1): la lista de rutas de la Api es exactamente la declarada.

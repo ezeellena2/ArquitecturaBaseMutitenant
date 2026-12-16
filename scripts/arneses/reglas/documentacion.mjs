@@ -35,6 +35,21 @@ function formato(archivo,texto) {
   return fallas;
 }
 
+// La plantilla deja las referencias y las pruebas a partir de «Copiá de».
+function cambioDeRegla(antes, despues) {
+  const criterios = texto => (texto ?? '').split(/^## Copiá de[ \t]*\r?$/m,1)[0]
+    .replace(/^# .*\r?\n/,'').trim().replace(/\s+/g,' ');
+  return criterios(antes) !== criterios(despues);
+}
+
+function primeraDiferencia(antes, despues) {
+  if (!antes) return 1;
+  const a = antes.split(/\r?\n/), b = despues.split(/\r?\n/);
+  let i = 0;
+  while (i < b.length && a[i] === b[i]) i++;
+  return Math.min(i+1,b.length);
+}
+
 // Comparar los dos textos evita cobrar deudas previas al editar otro párrafo.
 // Una sección eliminada se informa donde empieza la diferencia.
 export function revisarDocumento(archivo,antes,despues) {
@@ -42,13 +57,13 @@ export function revisarDocumento(archivo,antes,despues) {
   const salida = [];
   for (const [clave,h] of formato(archivo,despues)) {
     if (anteriores.has(clave)) continue;
-    if (antes && h.linea === 1) {
-      const a = antes.split(/\r?\n/), b = despues.split(/\r?\n/);
-      let i = 0;
-      while (i < b.length && a[i] === b[i]) i++;
-      h.linea = Math.min(i+1,b.length);
-    }
+    if (h.linea === 1) h.linea = primeraDiferencia(antes,despues);
     salida.push({archivo,tipo:'documentacion',...h});
+  }
+  if (/^docs\/rules\/(?!README\.md$)[^/]+\.md$/.test(archivo) &&
+      !salida.some(h=>!h.aviso) && cambioDeRegla(antes,despues)) {
+    salida.push({archivo,linea:primeraDiferencia(antes,despues),tipo:'tests',aviso:true,
+      real:'Revisá qué test cubre la regla, completalo si falta cobertura y creá o actualizá el arnés del cambio. Indicá en «Lo verifica» qué controla y qué queda para revisión manual.'});
   }
   const destino = e => e.ruta+'#'+e.ancla;
   const previos = new Set(enlaces(antes ?? '').map(destino));

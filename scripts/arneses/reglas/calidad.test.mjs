@@ -49,6 +49,27 @@ const ficha = '# Ficha\n**Regla:** algo\n## Cómo se hace\n## Prohibido\n## Copi
 const regla = 'docs/rules/ejemplo.md';
 const guia = 'docs/guides/guia.md';
 
+test('una ficha nueva o con criterios modificados recuerda revisar el test y el arnés del cambio', async t=>{
+  const {dir,escribir,commit,run} = await entorno(t);
+  const inicial = ficha.replace('## Copiá de','No repetir.\n## Copiá de');
+  await escribir(regla,inicial);
+  await escribir('docs/rules/README.md','# Índice');
+  const altas = await controlar(dir);
+  assert.deepEqual(altas.map(h=>[h.archivo,h.tipo,h.aviso]),[[regla,'tests',true]]);
+  assert.match(altas[0].real,/test.*arnés.*Lo verifica/);
+  await commit();
+  await escribir(regla,inicial.replace('No repetir.\n',''));
+  await escribir(regla,inicial,false);
+  const salida = await controlar(dir);
+  assert.deepEqual(salida.map(h=>[h.archivo,h.linea]),[[regla,5]]);
+  await commit();
+  assert.deepEqual(await controlar(dir,['HEAD^','HEAD']),salida);
+  await escribir(regla,ficha.replace('## Detalle','Nueva prueba\n## Detalle'));
+  assert.deepEqual(await controlar(dir),[]);
+  await run('rm','-f',regla);
+  assert.deepEqual(await controlar(dir),[]);
+});
+
 test('solo lo preparado, incluso si se quita una sección sin agregar líneas o hay una deuda anterior',async t=>{
   const {dir,escribir,commit} = await entorno(t);
   await escribir(regla,ficha);

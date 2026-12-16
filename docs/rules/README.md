@@ -2,6 +2,8 @@
 
 Cómo se programa en este repo. Cada ficha tiene la misma forma: **la regla** en una frase, **cómo se hace** con un ejemplo real, **qué está prohibido** y qué lo frena, **el archivo para copiar** y **los tests** que fallan si no se cumple. Buscá lo que vas a hacer y leé su ficha antes de escribir código. Es la misma tabla que «Si vas a…» del [`AGENTS.md` raíz](../../AGENTS.md), agrupada por tema; cómo se controlan las fichas está en [arnes.md](../architecture/arnes.md).
 
+Para crear o modificar una regla, seguí la [ficha de tests](tests.md) y la [guía de mantenimiento del arnés](../guides/reglas-del-cambio.md#cuando-cambia-una-regla).
+
 ## Arquitectura y código
 
 | Si vas a… | Leé |

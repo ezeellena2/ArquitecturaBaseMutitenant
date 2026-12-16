@@ -17,6 +17,31 @@ Los tests del arnés comparan las fichas con ejemplos que producen hallazgos. Ta
 
 **Qué queda afuera.** Si una fuente no figura en el catálogo, se aplican los controles estáticos que correspondan y el selector no agrega pruebas por semejanza de nombres. Las suites completas siguen en CI. De las dos revisiones manuales quedaron [4 decisiones del back](#los-9-casos-de-revisión-manual) y [8 del front](#ocho-decisiones-que-siguen-siendo-manuales) que requieren criterio. Los avisos también requieren leer el contexto.
 
+## Cuando cambia una regla
+
+En el back y en el front, quien agrega o modifica una regla **revisa primero los tests y crea o actualiza el arnés correspondiente en el mismo cambio**. Si un test ya cubre la conducta, reutilizalo.
+
+```mermaid
+flowchart TD
+  A["Regla nueva o modificada"] --> B{"¿Hay un test que falle si se incumple?"}
+  B -->|Sí| C["Reutilizarlo"]
+  B -->|Falta cobertura| D["Ampliar el test o crear el caso que falta"]
+  C --> E["Crear o actualizar el arnés"]
+  D --> E
+  E --> F["Probar un incumplimiento y un caso válido"]
+  F --> G["Confirmar que un cambio ajeno queda fuera"]
+  G --> H["Actualizar Lo verifica en la ficha"]
+```
+
+1. **Comprobá qué cubre el test.** Leé las condiciones y el resultado que exige. Una prueba que solo recorre la pantalla puede pasar aunque falte una validación.
+2. **Elegí el control más chico que sirva.** Para una llamada prohibida, revisá las líneas cambiadas. Para una conducta, asociá la prueba a sus [rutas exactas](#cómo-ver-la-selección). Si hace falta criterio, usá un aviso específico y explicá qué mirar.
+3. **Probá el alcance.** Verificá que el arnés detecte la infracción, acepte un ejemplo válido y deje afuera archivos ajenos y cambios sin preparar. Si el detector ya alcanza, agregá el nuevo caso a sus pruebas.
+4. **Actualizá la ficha.** En «Lo verifica» indicá el nombre de la prueba y la etapa en que se incorporó (`E#` entre paréntesis), qué controla el arnés y qué queda para revisión manual. Si cambia el funcionamiento del control, actualizá también esta guía.
+
+**Ejemplo.** Si cambia la regla de reintentos, revisá si el test comprueba que se reutilice la misma clave. Si solo comprueba que el segundo intento termina bien, agregá la comprobación de la clave. Verificá que el selector elija esa prueba al tocar el código de reintentos y que la omita al cambiar solo un texto.
+
+**Dónde aparece el aviso.** El arnés lee las fichas de `docs/rules/` incluidas en el cambio. Avisa una vez por ficha nueva o con cambios en «Regla», «Cómo se hace» o «Prohibido». Omite el índice y las ediciones limitadas a referencias, «Lo verifica» o «Detalle». Se ve en la terminal del commit, en el coordinador de tickets y en el resumen de GitHub Actions. El aviso permite continuar. La revisión de cobertura es obligatoria y requiere leer las pruebas.
+
 ## Qué falta comprobar
 
 Cada ficha tiene al menos un control automático. Una sola ficha puede reunir varias obligaciones. Por ejemplo, el arnés reconoce una escritura directa en `AuditEntries`. Para comprobar si el historial ocultó el correo de la persona hay que mirar qué quedó guardado después de la operación.
@@ -306,7 +331,7 @@ flowchart TD
 
 **Si solo cambiaste una traducción**, también se ejecuta el control. Compara las claves que agregaste, editaste o quitaste con su pareja en el otro idioma. Una traducción que todavía no preparaste en Git queda fuera del commit.
 
-**Si preparaste solo documentación del back**, el hook también corre. Compara las versiones de los archivos `.md` y `.mdx` de `docs/`. Las pruebas en `tests/` tienen controles propios y quedan fuera de la búsqueda de copias de producción. En el front, un cambio exclusivo de documentación salta el control rápido.
+**Si preparaste solo documentación del back**, el hook también corre. Compara las versiones de los archivos `.md` y `.mdx` de `docs/`. Las pruebas en `tests/` tienen controles propios y quedan fuera de la búsqueda de copias de producción. En el front, el hook revisa las fichas de reglas modificadas y omite el resto de la documentación. Una edición exclusiva de fichas no inicia Vitest ni pruebas de .NET.
 
 | Momento | Qué entra | Dónde lo ves |
 |---|---|---|
