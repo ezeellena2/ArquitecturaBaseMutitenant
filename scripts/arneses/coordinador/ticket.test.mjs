@@ -8,6 +8,7 @@ import { raizBackPorDefecto } from '../comun/repos.mjs';
 import { preparar } from './cola.mjs';
 import { incidencia, pr } from './fixtures/corte.mjs';
 import { flujo } from './ticket.mjs';
+import { afecta } from './alcance.mjs';
 import { analizar, exigirResultado } from './controles.mjs';
 import { consumo, resumir } from './metricas.mjs';
 import { exigirRojo } from './entrega.mjs';
@@ -114,6 +115,125 @@ test('una revisión parcial caduca con el siguiente commit del ticket y respeta 
   await assert.rejects(ejecutar(['ampliar',key,ui]),/mención/);
   await ejecutar(['liberar',key]);
   await assert.rejects(ejecutar(['iniciar',key,...args]),/mención/);
+});
+
+test('paralelo: distingue guías y herramientas de los contratos y entradas de compilación',()=>{
+  const ticket = [service,prueba,'back/docs/manual/formularios/documentos.mdx'];
+  for (const r of ['scripts/hooks/pre-commit','docs/features/avisos.md','docs/guides/reglas.md',
+    '.agents/skills/ticket/SKILL.md','scripts/arneses/coordinador/ticket.mjs','docs/despliegue/base-de-datos.md'])
+    assert.equal(afecta('back/'+r,ticket),false,r);
+  for (const r of [service,'back/Directory.Build.props','back/src/Common.cs','back/docs/contracts/v1.json',
+    'back/docs/manual/formularios/documentos.mdx'])
+    assert.equal(afecta(r,ticket),true,r);
+  assert.equal(afecta('back/scripts/arneses/otro.mjs',['back/scripts/arneses/test.mjs']),true);
+  assert.equal(afecta('back/src/App.Api/Contracts/A.cs',['front/src/Form.tsx']),true);
+  assert.equal(afecta('back/docs/guides/otro.md',['back/docs/rules/nueva.md']),true);
+});
+
+async function confirmar(roots, ruta, titulo='Cambio paralelo') {
+  const [repo,...partes] = ruta.split('/');
+  const archivo = partes.join('/');
+  await git(roots[repo],['add','--',archivo]);
+  await git(roots[repo],['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false',
+    'commit','-qm',titulo,'--',archivo]);
+  return (await git(roots[repo],['rev-parse','HEAD'])).trim();
+}
+
+test('paralelo: excluye ediciones ajenas, conserva el verde y exige el contenido exacto del PR', async t => {
+  const {ejecutar,poner,roots} = await entorno(t);
+  const src = 'back/scripts/arneses/caso/dato.mjs';
+  const spec = 'back/scripts/arneses/caso/dato.test.mjs';
+  const ajeno = 'back/scripts/auditoria/medir.mjs';
+  await poner(src,'export const n=1;');
+  await confirmar(roots,src);
+  await ejecutar(['iniciar',key,src,spec]);
+  await poner(spec,"import {test} from 'node:test'; import assert from 'node:assert/strict'; import {n} from './dato.mjs'; test('valor',()=>assert.equal(n,2));");
+  await poner(ajeno,'otro trabajo');
+  await ejecutar(['rojo',key]);
+  await poner(src,'export const n=2;');
+  let veces=0, copia;
+  await ejecutar(['verificar',key],async (_,opts)=>{
+    veces++;
+    copia = opts.cwd;
+    assert.notEqual(copia,roots.back);
+    await assert.rejects(access(join(copia,'scripts/auditoria/medir.mjs')),/ENOENT/);
+    assert.equal(await readFile(join(copia,src.slice(5)),'utf8'),'export const n=2;');
+    await confirmar(roots,ajeno);
+    await poner('front/docs/design/pagina.html','ajeno');
+    await confirmar(roots,'front/docs/design/pagina.html');
+    return {codigo:0,stdout:'# pass 1'};
+  });
+  await assert.rejects(access(copia),/ENOENT/);
+  await poner('back/docs/plans/otro.md','Plan');
+  await confirmar(roots,'back/docs/plans/otro.md');
+  await ejecutar(['entregar',key]);
+  assert.equal(veces,1);
+  const datos = JSON.parse(await readFile(join(roots.back,'.local/arneses/coordinador/'+key+'.entrega.json'),'utf8'));
+  assert.deepEqual(Object.keys(datos.archivos.back).sort(),[src.slice(5),spec.slice(5)].sort());
+  await poner('back/docs/design/captura.md','otro');
+  await confirmar(roots,'back/docs/design/captura.md');
+  await git(roots.back,['add','scripts/arneses/caso']);
+  await git(roots.back,['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false','commit','-qm','PR']);
+  const sha = (await git(roots.back,['rev-parse','HEAD'])).trim();
+  assert.match(await ejecutar(['validar-pr',key,'back',sha]),/coincide/);
+});
+
+test('paralelo: la prueba .NET conserva su resultado si entran reglas y diseños ajenos', async t => {
+  const {ejecutar,poner,roots} = await entorno(t);
+  const interno='--interno=Reordenamiento privado sin cambios de permisos ni resultados.';
+  await ejecutar(['iniciar',key,service,prueba]);
+  await poner(prueba,'namespace App.UnitTests; class ReadingTests { int n; }');
+  const regla = 'back/scripts/arneses/reglas/operaciones.mjs';
+  await poner(regla,'// Auditoría');
+  // Entra en la ruta original de Windows y supera 260 caracteres al anidar la copia.
+  const captura = 'front/docs/design/'+ 'a'.repeat(Math.max(1,248-join(roots.front,'docs/design/a.png').length)) +'.png';
+  await poner(captura,'captura');
+  await confirmar(roots,captura);
+  let build=0;
+  const salida = await ejecutar(['verificar',key,interno],async (cmd,opts)=>{
+    await assert.rejects(access(join(opts.cwd,regla.slice(5))),/ENOENT/);
+    if (cmd.includes('build')) {
+      build++;
+      assert.equal(await readFile(join(opts.cwd,'..',captura),'utf8'),'captura');
+      await confirmar(roots,regla);
+      await poner('front/docs/design/aviso.html','Avisos');
+    }
+    return {codigo:0,stdout:'total: 1\nfailed: 0\nsucceeded: 1\nskipped: 0'};
+  });
+  assert.equal(build,1);
+  assert.match(salida,/Controles ejecutados/);
+  await ejecutar(['entregar',key]);
+  const config = 'back/Directory.Packages.props';
+  await poner(config,'<Project/>');
+  await confirmar(roots,config);
+  await assert.rejects(ejecutar(['entregar',key]),/Directory.Packages.props/);
+});
+
+test('paralelo: un cambio compartido invalida el resultado y no queda copia', async t => {
+  const {ejecutar,poner,roots} = await entorno(t);
+  const interno='--interno=Prueba aislada sin cambios visibles';
+  await ejecutar(['iniciar',key,service,prueba]);
+  await poner(service,'class ReadingService { int x; }');
+  let copia;
+  await assert.rejects(ejecutar(['verificar',key,interno],async (_,opts)=>{
+    if (!copia) {
+      copia=opts.cwd;
+      await poner('back/Directory.Build.props','<Project/>');
+      await confirmar(roots,'back/Directory.Build.props');
+    }
+    return {codigo:0,stdout:'total: 1\nfailed: 0\nsucceeded: 1\nskipped: 0'};
+  }),/Directory.Build.props/);
+  await assert.rejects(access(copia),/ENOENT/);
+  await assert.rejects(ejecutar(['entregar',key]),/verificar/);
+});
+
+test('paralelo: un commit sobre una ruta reservada antes de verificar frena el ticket', async t => {
+  const {ejecutar,poner,roots}=await entorno(t);
+  await ejecutar(['iniciar',key,service,prueba]);
+  await poner(service,'class ReadingService { int cambioAjeno; }');
+  await confirmar(roots,service);
+  await poner(prueba,'namespace App.UnitTests; class ReadingTests {}');
+  await assert.rejects(ejecutar(['revisar',key]),/ReadingService.cs/);
 });
 
 test('prepara sin tomar, reserva de a uno y protege cambios de otra sesión', async t => {

@@ -76,11 +76,15 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `rojo` | Con solo los tests modificados, exige una aserción fallida por archivo. No acepta fallos de compilación, filtros vacíos ni excepciones de entorno. Para .NET se ejecuta la clase y para Vitest o Node, el archivo. Revisá que falle por el motivo esperado. |
 | `revisar` | Analiza rutas nuevas y cambios respecto de HEAD. Aparta archivos ya sucios al reservar. Las reglas y comprobaciones están en [controles.mjs](coordinador/controles.mjs). |
 | `verificar` | Ejecuta pruebas dirigidas y controles de arquitectura, build, TypeScript, lint o contratos según corresponda. Invalida la verificación previa. |
-| `entregar` | Exige verificación vigente, archivos y base sin cambios. Para lógica de C#, TS y scripts de arneses requiere pruebas permanentes en el repo correspondiente. En errores exige que sean las que fallaron antes. |
+| `entregar` | Exige verificación vigente, archivos idénticos y base compatible. Para lógica de C#, TS y scripts de arneses requiere pruebas permanentes en el repo correspondiente. En errores exige que sean las que fallaron antes. |
 | `liberar` | Quita la reserva incluso si se abandona. No da por aprobado el trabajo. |
 | `validar-pr KAN-90001 back <sha>` | Antes de publicar, compara base, rutas y contenido del commit individual con la entrega. Usá el SHA completo y repetí con `front` si corresponde. |
 | `revision KAN-90001 1 2` | Registra dos hallazgos que requieren corrección en la primera vuelta. Cero indica aprobación. Se reemplaza el dato de la misma vuelta. |
 | `metricas [KAN-90001]` | Resume tiempo transcurrido, controles, intentos, entregas, hallazgos, devoluciones y consumo registrado localmente. |
+
+**Trabajo en paralelo.** Hay una reserva de Jira por checkout. `rojo` y `verificar` ejecutan los comandos en copias temporales de ambos repos con los commits del inicio de la corrida y solo los cambios reservados. La fila pesada sigue compartida. Si otra sesión modifica una ruta reservada, coordiná con su dueño antes de continuar.
+
+`entregar` y `validar-pr` aceptan avances de la base que solo afectan rutas independientes según [alcance.mjs](coordinador/alcance.mjs), como un plan de otra etapa durante un arreglo de C#. Conservan el commit probado y exigen el contenido exacto de la entrega. Una historia divergente, un cambio en contratos compartidos o en el código o configuración del mismo repo requiere revisión. Si la verificación ya pasó, probá primero `entregar` y revisá las rutas que indique antes de repetir las pruebas.
 
 Para importar consumo, pasá por entrada estándar la salida JSON de Claude o el JSONL de Codex a `node scripts/arneses/coordinador/ticket.mjs consumo KAN-90001 codex sesion1` (o `claude`). Usá solo una sesión atribuible al ticket. Para otras herramientas, `manual` lee un objeto con `tokensEntrada`, `tokensSalida` y `costoUsd` opcional. La misma sesión reemplaza el total anterior. Solo quedan contadores en `metricas.jsonl`. No se estiman tarifas ni horas de programación.
 

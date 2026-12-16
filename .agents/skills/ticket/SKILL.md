@@ -18,6 +18,8 @@ Empezá el chat con la clave y el título. Las acciones de abajo se ejecutan des
 
 ## 1. Tomar el ticket
 
+**Sesiones en paralelo.** Mantené una sola reserva de Jira por checkout. El coordinador prueba en copias temporales con los cambios reservados. Si otra sesión avanza en tareas independientes después de tu verificación, usá `entregar` sin repetirla. Si informa un cruce, revisá las rutas con su dueño. Nunca borres cambios ajenos ni liberes y vuelvas a reservar para saltar un bloqueo.
+
 1. Leé el ticket y los comentarios. Actualizá el corte de Jira y los PR de ambos repos. Ejecutá `node scripts/arneses/coordinador/ticket.mjs preparar KAN-<n>` y confirmá el dueño. La consulta no toma el ticket.
 2. Buscá cruces antes de reservar.
    - **En Jira:** los tickets que nombran los mismos archivos, con JQL `project = KAN AND text ~ "<Archivo>"`, los de su mismo épico y los que su comentario marca como «se cruza con…».

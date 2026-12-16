@@ -5,6 +5,7 @@ import { git } from '../comun/git.mjs';
 import { fallosDeTests, resumenDeTests } from '../verificar.mjs';
 import { comandos, esPrueba } from './controles.mjs';
 import { comprobarCommit } from '../../docs-site/impacto.mjs';
+import { comprobarBases } from './alcance.mjs';
 
 export async function guardar(ruta,datos) {
   const tmp = ruta+'.'+randomUUID();
@@ -95,7 +96,8 @@ export async function validarPr(roots,dir,key,repo,sha) {
   const cwd = roots[repo];
   const padres = (await git(cwd,['rev-list','--parents','-1',sha])).trim().split(' ');
   if (padres.length!==2) throw new Error('El PR individual se prepara en un commit de un solo padre.');
-  if (padres[1]!==entrega.verde.bases[repo]) throw new Error('La base del commit no coincide con la verificación.');
+  const rutas = entrega.rutas ?? Object.entries(entrega.archivos).flatMap(([r,archivos])=>Object.keys(archivos).map(p=>r+'/'+p));
+  await comprobarBases(roots,entrega.verde.bases,{[repo]:padres[1]},rutas);
   const diff = await git(cwd,['diff','--raw','--no-abbrev','--no-renames','-z',padres[1],sha,'--']);
   const partes = diff.split('\0');
   const vistos = new Set();

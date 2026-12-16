@@ -24,6 +24,8 @@ export async function crearCopia(raiz, carpeta) {
   await excluirLocal(raiz);
   await mkdir(dirname(carpeta), { recursive: true });
   await git(dirname(carpeta), ['clone', '-q', '--local', '--no-checkout', resolve(raiz), carpeta]);
+  // En Windows una ruta que entra en el repo original puede quedar fuera al anidar la copia.
+  if (process.platform === 'win32') await git(carpeta, ['config', '--local', 'core.longpaths', 'true']);
   for (const clave of heredada) {
     const valor = (await git(raiz, ['config', '--get', clave]).catch(() => '')).trim();
     if (valor) await git(carpeta, ['config', clave, valor]);
