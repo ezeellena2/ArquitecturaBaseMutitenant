@@ -31,6 +31,14 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
   assert.equal(new Set(pages).size, pages.length);
   const manual = tabs.find(tab => tab.tab === 'Cómo funciona');
   const home = read('index.mdx');
+  const simulator = read('manual/pruebas/auditoria-tecnica.mdx');
+  const controls = read('guides/auditoria-tecnica.md').split(/\r?\n/).filter(line => /^\| A\d\d · /.test(line));
+  assert.equal(controls.length, 16);
+  for (const line of controls) {
+    const row = line.split('|').slice(1, -1).map(cell => cell.trim());
+    assert.equal(row.length, 5);
+    assert.ok(simulator.includes(JSON.stringify(row)), 'Faltan controles de ' + row[0]);
+  }
   const background = tabs.flatMap(tab => tab.groups).find(group => group.pages.includes('architecture/trabajos-de-fondo'));
   const inventory = read('architecture/trabajos-de-fondo.md');
   for (const topic of ['workers-y-consumo', 'limpiezas-y-retencion']) {

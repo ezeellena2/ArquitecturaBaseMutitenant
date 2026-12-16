@@ -30,3 +30,4 @@ Las doce reglas de la sección «Reglas que no se negocian» del [`AGENTS.md`](.
 | seguir un flujo en el código | [Cómo leer un flujo del backend](../guides/leer-backend.md) |
 | sumar un área entera | [Agregar un área](../guides/agregar-un-area.md) |
 | ver todos los estándares, definidos y propuestos | [Estándares](estandares.md) |
+| evaluar el back y el front y priorizar mejoras | [Auditoría técnica](../features/auditoria-tecnica.md) |

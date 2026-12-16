@@ -30,6 +30,7 @@ export const sections = [
       { group: 'WhatsApp', icon: 'message-circle', pages: ['features/whatsapp', 'features/whatsapp-numeros', 'features/whatsapp-atencion', 'features/whatsapp-contactos', 'features/whatsapp-plantillas-y-difusiones', 'features/whatsapp-flows', 'features/whatsapp-entrega', 'features/whatsapp-privacidad'] },
       { group: 'Asistente', icon: 'sparkles', pages: ['features/asistente', 'features/asistente-configuracion', 'features/asistente-turnos', 'features/asistente-conversaciones', 'features/asistente-acciones', 'features/asistente-whatsapp'] },
       'features/reportes', 'features/mcp', 'features/contrato-http'] },
+    { group: 'Auditoría técnica', dir: 'features', pages: ['features/auditoria-tecnica', 'guides/auditoria-tecnica'] },
     { group: 'Recetas', dir: 'guides', pages: ['guides/leer-backend', 'guides/agregar-un-area', 'guides/permiso-nuevo', 'guides/prefijo-de-backend', 'guides/migracion', 'guides/agregar-una-accion-al-asistente', 'guides/agregar-una-herramienta-al-asistente', 'guides/e2e-whatsapp', 'guides/quitar-whatsapp', 'guides/quitar-formularios', 'guides/quitar-asistente', 'guides/quitar-integraciones'] },
     { group: 'Operación', dir: 'operations', first: [] },
     { group: 'Cómo trabajamos', dir: 'guides', pages: ['guides/conducir-una-etapa', 'guides/etapa-en-paralelo', 'guides/revisar-arquitectura', 'guides/bot-de-desarrollo', 'architecture/arnes', 'guides/agregar-un-arnes'] },
@@ -47,6 +48,7 @@ const publishedDirs = new Set(sections.flatMap(s => s.groups.map(g => g.dir)));
 const manualDir = 'manual';
 // Las fichas conservan su URL y su contenido técnico. El enlace lleva a la tarea correspondiente.
 const manualForFeature = {
+  'auditoria-tecnica': 'pruebas/auditoria-tecnica',
   identidad: 'identidad/index', personal: 'identidad/persona-o-empresa',
   inicio: 'identidad/inicio', notificaciones: 'identidad/avisos', organizaciones: 'organizacion/usuarios', roles: 'organizacion/roles',
   'sitio-publico': 'organizacion/pagina-publica', plataforma: 'plataforma/index',
@@ -229,6 +231,18 @@ export function checkListed(groups, root = docsRoot) {
   }
 }
 
+// La guía es la única fuente de los nombres y las cuatro condiciones de cada área.
+function auditSimulator(source) {
+  const guide = fs.readFileSync(path.join(docsRoot, 'guides/auditoria-tecnica.md'), 'utf8');
+  const rows = guide.split(/\r?\n/).filter(line => /^\| A\d\d · /.test(line))
+    .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
+  if (rows.length !== 16 || rows.some((row, i) => row.length !== 5 || row.some(cell => !cell)
+    || !row[0].startsWith('A' + String(i + 1).padStart(2, '0') + ' · '))) {
+    throw new Error('El simulador de auditoría requiere las áreas A01–A16 en orden con cuatro controles cada una.');
+  }
+  return source.replace('/* catálogo de la guía */', () => rows.map(row => JSON.stringify(row)).join(',\n    '));
+}
+
 export function build(outDir) {
   for (const s of sections) checkListed(s.groups);
   fs.rmSync(outDir, { recursive: true, force: true });
@@ -248,7 +262,13 @@ export function build(outDir) {
   const manual = manualGroups();
   for (const page of manual.flatMap(g => g.pages)) {
     fs.mkdirSync(path.dirname(path.join(outDir, page)), { recursive: true });
-    fs.copyFileSync(path.join(docsRoot, `${page}.mdx`), path.join(outDir, `${page}.mdx`));
+    const source = path.join(docsRoot, `${page}.mdx`);
+    const target = path.join(outDir, `${page}.mdx`);
+    if (page === 'manual/pruebas/auditoria-tecnica') {
+      fs.writeFileSync(target, auditSimulator(fs.readFileSync(source, 'utf8')));
+    } else {
+      fs.copyFileSync(source, target);
+    }
   }
   // Las capturas de cada área (docs/manual/<área>/img/, las saca scripts/capturas-manual.mjs del front).
   for (const area of new Set(manual.flatMap(g => g.pages).map(p => path.posix.dirname(p)))) {

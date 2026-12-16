@@ -1,0 +1,44 @@
+# Auditoría técnica del back y del front
+
+La auditoría ayuda a decidir qué arreglar primero y a comprobar después si el arreglo funcionó. Se puede hacer hoy con la [guía de evaluación](../guides/auditoria-tecnica.md), la evidencia de ambos repositorios y el [simulador de QA](../manual/pruebas/auditoria-tecnica.mdx). La recopilación automática y el tablero histórico están pendientes en el [plan de implementación](../plans/2026-12-16-auditoria-tecnica.md) y su [spec](../plans/formularios/auditoria-tecnica.md).
+
+Es una herramienta de desarrollo. La auditoría de acciones de operadores se consulta en [Plataforma](plataforma-legales-y-auditoria.md).
+
+## Qué significa cada porcentaje
+
+Elegí un corte del back y del front, un alcance y un horizonte. Antes de mirar los resultados, fijá los controles aplicables por área. Cada control pesa una vez, aun cuando lo prueben varias herramientas o tenga cien casos. Para aprobarlo tienen que cumplirse todos sus casos obligatorios.
+
+| Resultado | Qué se sabe | Suma al avance | Suma al cumplimiento |
+|---|---|---|---|
+| Cumple | Toda la evidencia requerida confirma la regla | Sí | Sí |
+| Con reservas | Hay una limitación comprobada y acotada | Sí | No |
+| No cumple | Hay un incumplimiento confirmado | Sí | No |
+| Sin verificar | Falta evidencia, venció, se interrumpió la prueba o la herramienta falló | No | No |
+| No aplica | La pieza está fuera del alcance por una razón documentada | Fuera del total | Fuera del total |
+
+**Cumplimiento demostrado** = 100 × controles que cumplen / controles aplicables.
+**Avance** = 100 × controles evaluados / controles aplicables. Evaluados incluye cumplidos, reservas comprobadas e incumplimientos. La parte pendiente es la diferencia hasta 100 % de avance.
+
+Mostrá también las fracciones. Redondeá a un decimal solo al presentar. Con controles aplicables y ninguno evaluado, mostrá «Sin medir» y avance 0 %. Con cero aplicables, mostrá «No aplica» con la justificación. Un resultado incompleto dice «Parcial». Si hay un riesgo crítico confirmado, el área y el corte dicen **Bloqueado**, aunque todos los demás controles pasen. Conservá los números para poder comparar.
+
+Por ejemplo, si de cuatro controles pasan dos, falla uno y falta medir otro, tenés **50 % demostrado y 75 % de avance**. Si el pendiente pasa, subís al 75 % con el área completamente revisada. Si además corregís y verificás el fallo, llegás al 100 %. Ese valor describe los controles definidos para ese corte. No garantiza que no existan otros defectos.
+
+## Qué se compara
+
+- Mantené separados los horizontes **Hoy** y **Gran escala** de la [revisión de arquitectura](../guides/revisar-arquitectura.md). En su matriz de 36 criterios conservá el veredicto original. Una reserva por falta de evidencia se cuenta como «Sin verificar» en el cálculo y conserva su motivo.
+- Para cada área, mostrá porcentaje, avance, casos pendientes, problemas por gravedad y diferencia en puntos porcentuales frente al corte comparable anterior. Separá los cortes al cambiar el catálogo, el alcance, el perfil de carga o el método. Un cero medido es distinto de «Sin medir».
+- La cobertura de líneas, los mutantes detectados, el tiempo de respuesta y los errores son **mediciones independientes**. Una prueba rápida no compensa un problema de privacidad. Evitá un promedio general que esconda esas diferencias.
+- Al corregir, vinculá el cambio con el hallazgo y repetí el caso afectado. El hallazgo se cierra con evidencia del nuevo corte. Si se revisó solo una parte, conservá la última evaluación completa y rotulá el resultado nuevo como parcial.
+
+## Carpetas
+
+| Dónde | Qué consultar |
+|---|---|
+| [CI del back](../../.github/workflows/ci.yml) y CI del repositorio hermano | Pruebas, cobertura y controles de los dos proyectos |
+| [Pruebas](../rules/tests.md) y [carga](../../scripts/carga/README.md) | Alcance de los indicadores disponibles y metas de los escenarios |
+| [Revisiones](../reviews/README.md) | Dictámenes de arquitectura según el desarrollo y los commits revisados |
+| `.local/auditoria/` | Lugar reservado para el trabajo local. Los informes privados y los datos de ejecución quedan fuera de Mintlify |
+
+## Lo verifica
+
+Los [casos de QA](../manual/pruebas/auditoria-tecnica.mdx#para-probar) comprueban el cálculo. `AccessTests` y `RouteIsolationMatrixTests` sirven para contrastar permisos y aislamiento. `scripts/docs-site/build.test.mjs` comprueba que las páginas se encuentren en el menú y conduzcan al manual.

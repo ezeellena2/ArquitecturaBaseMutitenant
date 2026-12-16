@@ -1,0 +1,81 @@
+---
+title: "Cómo leer los porcentajes de la auditoría"
+sidebarTitle: "Simulador de auditoría"
+description: "Probá cómo cambian el cumplimiento y el avance cuando verificás un control o corregís un problema."
+orden: 8
+icon: "chart-no-axes-combined"
+---
+
+Elegí un área y usá los cuatro controles de su fila en el [catálogo de evaluación](/guides/auditoria-tecnica). Podés cambiar de área sin perder tu ejemplo. **Es una simulación local**. Se borra al recargar la página y no lee informes, repositorios ni datos de producción.
+
+export const Simulador = () => {
+  const catalogo = [
+    /* catálogo de la guía */
+  ]
+  const areas = catalogo.map(fila => fila[0])
+  const [area, elegir] = useState(0)
+  const [datos, guardar] = useState({})
+  const valores = datos[area] || ["P","P","P","P"]
+  const total = valores.filter(v => v !== "N").length
+  const hechos = valores.filter(v => v !== "N" && v !== "P").length
+  const buenos = valores.filter(v => v === "C").length
+  const porcentaje = n => total ? (Math.round(n * 1000 / total) / 10) : 0
+  const texto = n => String(porcentaje(n)).replace(".", ",") + " %"
+  const estilo = {color:"inherit", background:"transparent", padding:"7px", border:"1px solid #94a3b8", borderRadius:7, width:"100%", fontSize:14}
+  const barra = (nombre,n,color,etiqueta) => (
+    <div style={{marginTop:16}}>
+      <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:8}}>
+        <span>{nombre}</span>
+        <strong>{etiqueta} {total ? " (" + n + "/" + total + ")" : ""}</strong>
+      </div>
+      <div aria-hidden="true" style={{background:"rgba(148,163,184,0.25)",height:10,borderRadius:5,marginTop:6}}>
+        <div style={{width:porcentaje(n)+"%",height:"100%",borderRadius:5,background:color}} />
+      </div>
+    </div>
+  )
+  return (
+    <section aria-label="Simulador de auditoría" style={{border:"1px solid #94a3b8",borderRadius:14,padding:20,margin:"20px 0"}}>
+      <label>Área del ejemplo
+        <select style={estilo} value={area} onChange={e=>elegir(Number(e.target.value))}>
+          {areas.map((a,i)=><option key={a} value={i}>{a}</option>)}
+        </select>
+      </label>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,230px),1fr))",gap:16,marginTop:16}}>
+        {valores.map((v,i)=>(
+          <label key={i} style={{display:"flex",flexDirection:"column",gap:6,fontSize:14,lineHeight:1.4}}>
+            <strong>{areas[area].slice(0,3)}.{i+1}</strong>
+            <span style={{flexGrow:1}}>{catalogo[area][i+1]}</span>
+            <select style={estilo} value={v} onChange={e=>guardar({...datos,[area]:valores.map((x,j)=>i===j?e.target.value:x)})}>
+              <option value="P">Sin verificar</option>
+              <option value="C">Cumple</option>
+              <option value="R">Con reservas</option>
+              <option value="F">No cumple</option>
+              <option value="N">No aplica</option>
+            </select>
+          </label>
+        ))}
+      </div>
+      <output aria-live="polite" style={{display:"block"}}>
+        {total ? (
+          <div>
+            {barra("Cumplimiento demostrado",buenos,"#0d9488",hechos?texto(buenos):"Sin medir")}
+            {barra("Avance de la revisión",hechos,"#3b82f6",texto(hechos))}
+            <p>{hechos<total?"Parcial":"Revisión completa"} · Pendientes {total-hechos} · Fallos {valores.filter(v=>v==="F").length} · Reservas {valores.filter(v=>v==="R").length}</p>
+          </div>
+        ) : <p>No aplica · Justificá las exclusiones en el informe.</p>}
+      </output>
+      <button type="button" style={{fontSize:14,textDecoration:"underline"}} onClick={()=>guardar({...datos,[area]:["P","P","P","P"]})}>Reiniciar esta área</button>
+    </section>
+  )
+}
+
+<Simulador />
+
+## Para probar
+
+1. En **Concurrencia y mensajería**, marcá los controles 1 y 3 como «Cumple», el 2 como «No cumple» y dejá el 4 pendiente. Deberías ver 50 % demostrado y 75 % de avance.
+2. Marcá el 4 como «Con reservas». Terminaste de evaluar los cuatro. El avance llega al 100 % y el cumplimiento sigue en 50 %.
+3. Imaginá que ya verificaste la corrección del 2. Al cambiarlo a «Cumple», el cumplimiento sube a 75 %. Queda una reserva para revisar.
+4. Cambiá de área y volvé. La selección anterior se conserva. Reiniciá el área y comprobá «Sin medir». Si excluís los cuatro controles, debería decir «No aplica».
+
+En una auditoría real, justificá cada exclusión, vinculá las pruebas y registrá los riesgos críticos aparte. El simulador ilustra la cuenta. Para decidir qué arreglar, seguí la [ficha de auditoría](/features/auditoria-tecnica).
