@@ -4,8 +4,8 @@ const fecha = 'fechas-y-zonas';
 const numero = 'numeros-y-moneda';
 
 // El código ya tiene en blanco comentarios y literales. Una coma dentro de otra
-// llamada no separa argumentos de Round. Solo se considera una llamada completa.
-function argumentos(codigo, inicio) {
+// llamada o atributo no separa argumentos. Solo se consideran listas completas.
+export function argumentos(codigo, inicio) {
   let nivel = 0, desde = inicio;
   const args = [];
   for (let i = inicio; i < codigo.length; i++) {

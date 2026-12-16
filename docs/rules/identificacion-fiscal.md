@@ -1,11 +1,11 @@
 # Identificación fiscal y documentos (CUIT, CUIL, DNI)
 
-**Regla:** todo identificador fiscal o de persona es un `TaxId` con **país + tipo + número**, guardado **solo con dígitos** y validado con el algoritmo de su tipo. El formato con guiones es solo de presentación.
+**Regla:** Usá `TaxId` con **país, tipo y número**. El número se guarda como texto de dígitos ASCII para conservar los ceros iniciales. Validar el formato o el dígito verificador no acredita la identidad de la persona.
 
 ## Cómo se hace
 1. **Entrada:** `{ "type": "AR-CUIT", "number": "20123456786" }`. `TaxIdTypes.Code` es único por país y tipo; Application busca ese código y deriva el país del catálogo. Si recibe también `country`, comprueba que coincida con `TaxIdTypes.CountryCode`.
-2. **Tipo habilitado:** `ValidTaxIdType()` lo controla contra `ITaxIdTypeCatalog` para un dato nuevo ([datos-de-referencia](datos-de-referencia.md)).
-3. **Número:** `TaxId.Create(país, tipo del catálogo, texto)` quita guiones, puntos y espacios, corre el algoritmo del tipo (`ValidatorKey`) y devuelve `Result<TaxId>`; el error es `TaxIds.TaxId.Invalid`, atado al campo.
+2. **Tipo habilitado.** Para un dato nuevo Application consulta `ITaxIdTypeCatalog` y comprueba que el tipo esté habilitado y corresponda al uso ([datos-de-referencia](datos-de-referencia.md)). `TaxId.Create` no comprueba la habilitación.
+3. **Número.** `TaxId.Create(país, tipo del catálogo, texto)` comprueba la correspondencia con el país, quita guiones, puntos y espacios y aplica el algoritmo del tipo (`ValidatorKey`). Si falla devuelve `TaxIds.TaxId.Invalid`.
 4. **Salida (JSON):** `{ "country": "AR", "type": "AR-CUIT", "number": "20123456786" }`; `type` significa lo mismo en la entrada y en la salida.
 
 ```csharp
@@ -26,7 +26,7 @@ var valid = type.ValidatorKey switch
 - La ficha de Empresa pide solo el número. El tipo es el primero habilitado del país de la organización (la región de `TenantSettings.DefaultCulture`) que aplica a empresas (`Company` o `Both`), por `SortOrder` y después por código. En Argentina, la CUIT.
 - Si el número no cambió, se conserva el tipo guardado. Un país sin tipo para empresas no admite número (`TaxIds.TaxId.Invalid`). Lo resuelve `CompanyReferenceDataResolver`.
 ### En la base
-- `TaxCountry character(2)`, `TaxType` y `TaxNumber` con dígitos solos; `TaxId.Create` limita el tipo a 16 caracteres.
+- Empresas persiste `TaxCountry`, `TaxType` y `TaxNumber` por separado. La restricción de dígitos se aplica a `TaxNumber`. `TaxId.Restore` reconstruye el dato ya validado al leerlo.
 - Unicidad por organización cuando el dato lo pide: dos empresas de la misma organización no comparten identificación (índice `UniqueKeys.CompanyTaxId`).
 ### Mostrar y cargar
 - **Back:** `DisplayFormatter` da `20-12345678-6`, el tipo `taxId` de `docs/contracts/format-cases.json`.
@@ -35,9 +35,9 @@ var valid = type.ValidatorKey switch
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Un `string` suelto para un CUIT | se saltea el verificador | la revisión (ningún test) |
-| Guardarlo con guiones o sin validar el verificador | el mismo número no se reconoce | `TaxIdTests` (lo que arma `TaxId.Create`), la revisión |
-| Suponer que todos son argentinos | el tipo sale del catálogo y del país | `ReferenceDataHardcodeTests` |
+| Un documento suelto o un entero en lugar de `TaxId` | se puede perder el tipo o un cero inicial | el [arnés del cambio](../guides/reglas-del-cambio.md) avisa sobre propiedades sospechosas en Domain |
+| Armar un documento nuevo con `Restore` | omite las validaciones de `Create` | el arnés avisa si reconoce datos del pedido. `TaxIdTests` prueba `Create` |
+| Fijar el tipo en el código | el tipo sale del catálogo y del país | el arnés frena los literales `AR-CUIT`, `AR-CUIL` y `AR-DNI` en C# productivo. `ReferenceDataHardcodeTests` revisa el catálogo completo |
 | Copiar un CUIT de ejemplo de internet | puede ser de una persona real | la revisión: se usan los calculados de `format-cases.json` |
 ## Copiá de
 - `Domain/ValueObjects/TaxId.cs` · `Domain/ValueObjects/TaxIdValidators/ArgentineCuitValidator.cs`

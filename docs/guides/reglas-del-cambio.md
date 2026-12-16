@@ -1,6 +1,6 @@
 # Arneses del cambio
 
-Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 15 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 18 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
 
 ## Qué pasa cuando hacés un commit
 
@@ -45,7 +45,7 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
-## Los 15 temas
+## Los 18 temas
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -88,6 +88,38 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | [Logs](../rules/logs.md) | Llamar directamente a extensiones como `logger.LogInformation` | Retirar `OperationLog` de un servicio o pasar a un log un argumento que podría contener datos sensibles |
 | [Fechas y zonas](../rules/fechas-y-zonas.md) | Consultar el reloj global con `DateTime.UtcNow`, `DateTime.Today` y similares | Usar la zona del servidor, exponer una propiedad `DateTime` sin sufijo `Utc` o dar formato a una fecha a mano |
 | [Números y moneda](../rules/numeros-y-moneda.md) | Declarar una propiedad `double` o `float` en una clase que hereda de `Entity`, o redondear un decimal reconocido sin indicar el modo | Un posible importe sin moneda, un redondeo de tipo incierto o al par fuera de las fórmulas, o un formato numérico manual |
+
+### Correos, teléfonos e identificación fiscal
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Correos](../rules/emails.md) | Declarar una propiedad pública de instancia `string` terminada en `Email` en Domain, Infrastructure.Identity o Application.Models, salvo entradas `*Request` y `*Query` de este último | Validar el correo con una expresión regular o `.EmailAddress()`, o pasarlo a minúsculas a mano en Application |
+| [Teléfonos](../rules/telefonos.md) | Declarar una propiedad de instancia `string` terminada en `Phone` o `PhoneNumber` en Domain o Infrastructure.Identity | Usar `PhoneNumber.Create` sobre el pedido, una expresión regular o la biblioteca directamente en Application |
+| [Identificación fiscal](../rules/identificacion-fiscal.md) | Escribir el tipo fijo `"AR-CUIT"`, `"AR-CUIL"` o `"AR-DNI"` en código de producción | Declarar un documento como texto o entero suelto en Domain, o pasar datos del pedido a `TaxId.Restore` |
+
+## Por qué importa el uso del teléfono
+
+Una persona escribe **11 4321 5678** y elige Argentina. Si completa la ficha de una empresa, puede dejar un teléfono fijo. Si quiere ingresar con su celular, el sistema necesita un número móvil. Este ejemplo sale de las pruebas del parser.
+
+```mermaid
+flowchart TD
+  A["Argentina · 11 4321 5678"] --> B{"¿Para qué se pide?"}
+  B -->|Contacto| C["Any · admite fijo"]
+  B -->|Ingreso| D["Mobile · prueba con el 9"]
+  C --> E["Fijo · +541143215678"]
+  D --> F["Celular válido · +5491143215678"]
+  style E fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+  style F fill:#dcfce7,stroke:#15803d,color:#14532d
+```
+
+Por eso el arnés **avisa** si ve `PhoneNumber.Create(request.Phone)`. Si el texto lo escribió una persona, usá `IPhoneNumberParser` con el país y el uso. Si estás leyendo un valor ya normalizado, puede estar bien usar `Create` directamente.
+
+| Entrada de ejemplo | Qué debe conservar el cambio |
+|---|---|
+| Correo `Ana.Ventas+web@EXAMPLE.COM` | `Email.Create` devuelve `ana.ventas+web@example.com`. Quitar el punto o el alias podría mezclar cuentas. |
+| DNI `01.234.567` | Con el tipo de DNI habilitado, `TaxId.Create` conserva `01234567`. Para DNI comprueba el largo. Para CUIT y CUIL también controla prefijo y dígito verificador. |
+
+En Empresas, guardar país, tipo y número en columnas separadas es válido. El punto a revisar es dónde se validó el documento antes de guardarlo.
 
 ## Una venta cerca de la medianoche
 

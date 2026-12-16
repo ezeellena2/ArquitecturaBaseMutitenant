@@ -1,9 +1,9 @@
 # Teléfonos
 
-**Regla:** un teléfono se guarda y viaja **siempre en E.164** (`+5491123456789`), como el value object `PhoneNumber`. Lo que escribe la persona lo interpreta **el backend** con `IPhoneNumberParser` (libphonenumber), a partir del país elegido.
+**Regla:** Para interpretar el texto de entrada usá `IPhoneNumberParser` con país y uso. El resultado se guarda como `PhoneNumber` y se devuelve en E.164 (`+5491123456789`).
 
 ## Cómo se hace
-1. **Entrada:** `{ "phone": { "country": "AR", "number": "11 2345-6789" } }`, un `PhoneInputHttpRequest` con el país en ISO 3166-1 alfa-2. Si el número ya viene con `+`, el país se ignora.
+1. **Entrada.** `{ "phone": { "country": "AR", "number": "11 2345-6789" } }` es un ejemplo con país ISO 3166-1 alfa-2. Con `+` el parser determina la región por el prefijo. El contrato puede exigir igualmente un país válido.
 2. **País:** `ValidCountry()` lo controla contra `ICountryCatalog`; el selector se llena con `GET /api/reference-data`.
 3. **Servicio:** `phoneParser.Parse(country, number, PhoneUsage.X)` devuelve `Result<PhoneNumber>`, y el error va al campo con `FieldErrors.On`: `Users.Phone.Invalid` o `Users.Phone.NotMobile`.
 4. **Salida (JSON):** el E.164 como texto; el país no se manda, sale del número.
@@ -15,10 +15,10 @@ return phone.Value;
 ```
 ### Qué uso pedir
 - `PhoneUsage.Any`: fijo o celular (datos de contacto, empresas, página pública).
-- `PhoneUsage.Mobile`: solo celular (ingreso y registro con teléfono, teléfono de la cuenta).
+- `PhoneUsage.Mobile` para el teléfono de la cuenta. Admite celular o un número que la biblioteca clasifica como fijo o celular indistintamente.
 - `PhoneUsage` no nombra WhatsApp. Qué países acepta WhatsApp lo decide el módulo: [modulos](modulos.md).
 ### Casos especiales
-- **Argentina:** si a un celular le falta el 9, o viene con 0 o 15, el parser lo completa; se guarda siempre `+549…`. Mandar a Meta sin el 9 es una opción del módulo (`SendArgentineMobilesWithoutNine`), no un dato guardado.
+- **Argentina.** Con `Any`, `11 4321 5678` se interpreta como fijo. Con `Mobile`, el parser prueba agregar el 9 y acepta la variante si es un celular válido. `SendArgentineMobilesWithoutNine` solo afecta el envío a Meta.
 - **Un número que manda Meta** (webhook, Graph API, número del canal) se lee solo con `WhatsAppMetaPhone` del módulo.
 - **Buscar por teléfono:** se normaliza lo buscado con el mismo parser y se busca por el E.164.
 ### En la base
@@ -32,10 +32,10 @@ return phone.Value;
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Un teléfono como `string` crudo en Domain o en una entidad | se saltea el E.164 | `PhonePropertyTests` |
-| Guardar el número con espacios, guiones, `0` o `15`, o sin `+país` | el mismo número no se reconoce | `PhoneNumber.Create` (solo acepta E.164) |
+| Un teléfono como `string` crudo en Domain o en una entidad | se saltea el E.164 | [arnés del cambio](../guides/reglas-del-cambio.md) en Domain e Infrastructure.Identity y `PhonePropertyTests` también en entidades EF |
+| Interpretar texto de entrada solo con `PhoneNumber.Create` | tras recortar bordes solo verifica `+` y de 8 a 15 dígitos ASCII sin cero inicial | el arnés avisa ante llamadas directas con datos del pedido en Application |
 | Guardar el país aparte del número | sale del número | la revisión (ningún test) |
-| Validar con una expresión regular propia | lo decide libphonenumber | la revisión (ningún test) |
+| Validar con una expresión regular propia | lo decide libphonenumber | el arnés avisa ante usos de `Regex.IsMatch` o `PhoneNumberUtil` en Application |
 | Emojis de banderas | en Windows no se ven | la revisión (ningún test) |
 | Loguear un número completo | es un dato personal | la revisión (ningún test) |
 | Un `PhoneUsage` o un error del núcleo que nombre WhatsApp | el núcleo no conoce los módulos | `CoreTextsNeutralTests` (los textos), la revisión |
@@ -47,7 +47,7 @@ return phone.Value;
 ## Copiá de
 - `Domain/ValueObjects/PhoneNumber.cs`, que solo verifica el E.164 · `Infrastructure/Phones/LibPhoneNumberParser.cs`, el parser con `PhoneUsage` · `Infrastructure/Phones/LibPhoneNumberDisplayFormatter.cs`, la presentación
 ## Lo verifica
-- `PhonePropertyTests` (E18): ningún teléfono persiste como `string` crudo fuera de la copia de Identity.
+- `PhonePropertyTests` (E18) revisa propiedades de instancia terminadas en `Phone` o `PhoneNumber`, incluso privadas o heredadas. `PhoneNumberId` identifica un recurso externo.
 - `PhoneNumberTests` (E1): el value object acepta solo E.164.
 - `LibPhoneNumberParserTests` (E3): lo que escribe la persona, por país y por uso, incluido el 9 de Argentina.
 - `DisplayFormatterTests` (E1): el formato nacional e internacional de `format-cases.json`.

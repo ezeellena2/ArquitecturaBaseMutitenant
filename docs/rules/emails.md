@@ -1,11 +1,11 @@
 # Correos electrónicos
 
-**Regla:** toda dirección de correo pasa por el value object `Email`, que la **normaliza** y la **valida** una sola vez. Se guarda normalizada, y la comparación y la unicidad usan ese valor.
+**Regla:** El validador y el servicio comparten la misma regla de normalización y validación en `Email.Create`. Para guardar, comparar y controlar la unicidad usá `Email.Value`.
 
 ## Cómo se hace
 1. El contrato de entrada (`*HttpRequest` y el `*Request` de Application) recibe `string?`.
 2. El validador usa `ValidEmail()`, `OptionalValidEmail()` o `ContactEmailOrPhone(...)` ([validacion](validacion.md)).
-3. El servicio arma el `Email` con `EmailInput.Parse` o `EmailInput.ParseOptional`, que atan el error `Users.Email.Invalid` al campo.
+3. El servicio usa `EmailInput.Parse` o `ParseOptional`. Si el correo es inválido, devuelven `Validation.Failed` con el mensaje en el campo. `ParseOptional` admite el valor en blanco como `null`.
 4. De ahí en más, entidades, `*Row`, `*Response` y modelos internos usan `Email`, nunca `string`. EF lo mapea solo con `EmailConvention`, como `varchar(254)`.
 
 ```csharp
@@ -25,13 +25,13 @@ public static Result<Email> Parse(string? value, string field)
 - `ApplicationUser.Email` y `NormalizedEmail` (heredadas de Identity) son copias del correo principal, sin índice único, que mantiene el servicio de métodos de ingreso. Nunca se leen para buscar.
 - Cómo responde el ingreso con un correo sin cuenta: [Identidad](../features/identidad.md) ([ADR 0043](../decisions/0043-las-pantallas-dicen-si-hay-cuenta.md)). Lo que sale por correo cuenta en los topes diarios ([cuotas](cuotas.md), [ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md)).
 ### Front
-- `z.string().trim().toLowerCase().email()` solo guía con los mismos casos; decide el back.
+- `parseEmail` en `src/shared/format/email.ts` distingue la forma legible de la canónica. La decisión final la toma el backend.
 
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Un `string` suelto para un correo en una entidad, un modelo o una respuesta | se saltea la normalización | `EmailPropertyTests` |
-| Una expresión regular propia | ya valida `Email.Create` | la revisión (ningún test) |
+| Un `string` suelto para un correo en una entidad, un modelo o una respuesta | se saltea la normalización | [arnés del cambio](../guides/reglas-del-cambio.md) y `EmailPropertyTests` para propiedades públicas terminadas en `Email` |
+| Validar o normalizar por cuenta propia | ya lo resuelve `Email.Create` | el arnés avisa ante usos de `Regex.IsMatch`, `.EmailAddress()` o conversión manual a minúsculas en Application |
 | Trucos de un proveedor, como sacar los puntos o lo que va después del `+` en Gmail | mezclarían personas distintas | la revisión (ningún test) |
 | Comparar sin normalizar | dos escrituras del mismo correo no coinciden | la revisión (ningún test) |
 | Mostrar un correo completo en un log | es un dato personal: va `PersonalDataMask.Email` (`lu•••@gmail.com`) | `SensitiveToStringLoggingTests` (solo los contratos), la revisión |
@@ -44,7 +44,7 @@ public static Result<Email> Parse(string? value, string field)
 ## Copiá de
 - `Domain/ValueObjects/Email.cs` · `Application/Common/Validation/EmailInput.cs`
 ## Lo verifica
-- `EmailPropertyTests` (E1): ningún tipo de Domain, Infrastructure ni modelo de Application expone un correo como `string`, salvo pedidos y consultas de entrada.
+- `EmailPropertyTests` (E1) revisa propiedades públicas de instancia, incluso heredadas, en Domain, Infrastructure.Identity y Application.Models. En este último admite `*Request` y `*Query`.
 - `EmailTests` (E1): la normalización, los largos y el formato dan el mismo valor canónico para entradas equivalentes.
 - `SensitiveToStringLoggingTests` (E1): los contratos con datos sensibles no los muestran en `ToString`.
 ## Detalle
